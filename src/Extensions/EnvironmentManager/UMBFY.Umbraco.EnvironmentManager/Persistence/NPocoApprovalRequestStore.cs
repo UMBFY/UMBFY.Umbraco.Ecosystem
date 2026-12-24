@@ -29,7 +29,7 @@ public sealed class NPocoApprovalRequestStore : IApprovalRequestStore
         cancellationToken.ThrowIfCancellationRequested();
         Ensure.NotNull(request, nameof(request));
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         ApprovalRequestDto? existing = scope.Database.SingleOrDefault<ApprovalRequestDto>(
             $"SELECT * FROM {EnvironmentManagerConstants.ApprovalRequestsTableName} WHERE id = @0",
             request.Id);
@@ -123,7 +123,7 @@ public sealed class NPocoApprovalRequestStore : IApprovalRequestStore
         cancellationToken.ThrowIfCancellationRequested();
         Ensure.NotNull(request, nameof(request));
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         ApprovalRequestDto? existing = scope.Database.SingleOrDefault<ApprovalRequestDto>(
             $"SELECT * FROM {EnvironmentManagerConstants.ApprovalRequestsTableName} WHERE id = @0",
             request.Id);

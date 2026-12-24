@@ -75,7 +75,7 @@ public sealed class NPocoEnvironmentRegistry : IEnvironmentRegistry
             actor,
             connection);
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         EnvironmentDto? existing = scope.Database.SingleOrDefault<EnvironmentDto>(
             $"SELECT * FROM {EnvironmentManagerConstants.EnvironmentsTableName} WHERE id = @0",
             request.Id);
@@ -123,7 +123,7 @@ public sealed class NPocoEnvironmentRegistry : IEnvironmentRegistry
         name = Ensure.NotEmpty(name, nameof(name));
         Ensure.NotNull(connection, nameof(connection));
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         EnvironmentDto? existing = scope.Database.SingleOrDefault<EnvironmentDto>(
             $"SELECT * FROM {EnvironmentManagerConstants.EnvironmentsTableName} WHERE id = @0",
             id);
@@ -174,7 +174,7 @@ public sealed class NPocoEnvironmentRegistry : IEnvironmentRegistry
     public Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"DELETE FROM {EnvironmentManagerConstants.EnvironmentsTableName} WHERE id = @0",
             id);
@@ -191,7 +191,7 @@ public sealed class NPocoEnvironmentRegistry : IEnvironmentRegistry
         cancellationToken.ThrowIfCancellationRequested();
         Ensure.NotNull(connection, nameof(connection));
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         EnvironmentDto? existing = scope.Database.SingleOrDefault<EnvironmentDto>(
             $"SELECT * FROM {EnvironmentManagerConstants.EnvironmentsTableName} WHERE id = @0",
             id);

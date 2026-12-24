@@ -29,7 +29,7 @@ public sealed class NPocoImpactStore : IImpactStore
         cancellationToken.ThrowIfCancellationRequested();
         Ensure.NotNull(analysis, nameof(analysis));
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         ImpactAnalysisDto? existing = scope.Database.SingleOrDefault<ImpactAnalysisDto>(
             $"SELECT * FROM {EnvironmentManagerConstants.ImpactAnalysesTableName} WHERE id = @0",
             analysis.Id);

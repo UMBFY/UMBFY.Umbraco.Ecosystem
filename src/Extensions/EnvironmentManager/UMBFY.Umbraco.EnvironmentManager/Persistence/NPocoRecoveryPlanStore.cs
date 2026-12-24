@@ -30,7 +30,7 @@ public sealed class NPocoRecoveryPlanStore : IRecoveryPlanStore
         cancellationToken.ThrowIfCancellationRequested();
         Ensure.NotNull(plan, nameof(plan));
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         RecoveryPlanDto? existing = scope.Database.SingleOrDefault<RecoveryPlanDto>(
             $"SELECT * FROM {EnvironmentManagerConstants.RecoveryPlansTableName} WHERE id = @0",
             plan.Id);
