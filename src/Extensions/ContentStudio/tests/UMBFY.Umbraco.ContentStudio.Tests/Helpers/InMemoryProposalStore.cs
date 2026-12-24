@@ -44,6 +44,13 @@ internal sealed class InMemoryProposalStore : IProposalStore
             return Task.FromResult<IReadOnlyList<ProposalDto>>(_proposals.Values.Select(Clone).ToArray());
     }
 
+    public Task<IReadOnlyDictionary<Guid, string>> GetStatesAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+            return Task.FromResult<IReadOnlyDictionary<Guid, string>>(
+                _proposals.Values.Where(p => ids.Contains(p.Id)).ToDictionary(p => p.Id, p => p.State));
+    }
+
     public Task<ProposalListResult> ListAsync(ProposalListQuery query, CancellationToken cancellationToken = default)
     {
         lock (_gate)

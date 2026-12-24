@@ -162,7 +162,7 @@ public sealed class NPocoGenerationJobStore : IGenerationJobStore
         using IScope scope = _scopeProvider.CreateScope();
         // Read then conditional claim; contention is resolved by affected-row count, not locks.
         List<GenerationJobDto> candidates = scope.Database.Fetch<GenerationJobDto>(
-            $"SELECT * FROM {Jobs} WHERE state = @0 ORDER BY createdUtc ASC",
+            $"SELECT * FROM {Jobs} WHERE state = @0 ORDER BY priority DESC, createdUtc ASC",
             GenerationJobStates.Queued);
 
         foreach (GenerationJobDto candidate in candidates)

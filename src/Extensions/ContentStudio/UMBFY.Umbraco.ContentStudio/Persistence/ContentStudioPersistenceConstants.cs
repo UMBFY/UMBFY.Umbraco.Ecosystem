@@ -16,7 +16,7 @@ public static class ContentStudioPersistenceConstants
     /// <c>13</c> = apply operation leases and staged apply-item expected values (M3.9.4 apply lifecycle);
     /// <c>14</c> = generated pictures waiting for approval.
     /// </summary>
-    public const string SchemaVersion = "14";
+    public const string SchemaVersion = "15";
 
     public const string MappingTableName = "umbfyContentStudioSemanticMapping";
     public const string GuidanceTableName = "umbfyContentStudioSemanticGuidance";

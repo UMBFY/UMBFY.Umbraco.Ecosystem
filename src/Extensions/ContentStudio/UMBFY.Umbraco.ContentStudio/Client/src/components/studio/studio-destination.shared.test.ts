@@ -133,17 +133,17 @@ describe("resolveCultureSelectionState", () => {
 describe("document workspace hrefs", () => {
   it("builds invariant Health and AI Studio routes", () => {
     expect(documentHealthHref("doc-1", [], "en-US")).toBe(
-      "/umbraco/section/content/workspace/document/edit/doc-1/invariant/view/content-studio-health",
+      "/umbraco/section/content/workspace/document/edit/doc-1/invariant/view/content-studio#check",
     );
     expect(documentAiStudioHref("doc-1", [], undefined)).toBe(
-      "/umbraco/section/content/workspace/document/edit/doc-1/invariant/view/content-studio-ai-studio",
+      "/umbraco/section/content/workspace/document/edit/doc-1/invariant/view/content-studio#write",
     );
   });
 
   it("builds culture-specific routes for English and Arabic", () => {
-    expect(documentHealthHref("doc-1", ["en-US", "ar-SA"], "en-US")).toContain("/en-US/view/content-studio-health");
+    expect(documentHealthHref("doc-1", ["en-US", "ar-SA"], "en-US")).toContain("/en-US/view/content-studio#check");
     expect(documentAiStudioHref("doc-1", ["en-US", "ar-SA"], "ar-SA")).toContain(
-      "/ar-SA/view/content-studio-ai-studio",
+      "/ar-SA/view/content-studio#write",
     );
   });
 
@@ -155,8 +155,8 @@ describe("document workspace hrefs", () => {
 
   it("keeps trailing view aliases intact", () => {
     expect(
-      documentWorkspaceViewHref("doc-1", "content-studio-health", { kind: "culture", culture: "en-GB" }),
-    ).toBe("/umbraco/section/content/workspace/document/edit/doc-1/en-GB/view/content-studio-health");
+      documentWorkspaceViewHref("doc-1", "check", { kind: "culture", culture: "en-GB" }),
+    ).toBe("/umbraco/section/content/workspace/document/edit/doc-1/en-GB/view/content-studio#check");
   });
 });
 

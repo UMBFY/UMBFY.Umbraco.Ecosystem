@@ -29,6 +29,7 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
     public const string BusinessDiscoveryApplyStep = "content-studio-business-discovery-apply-v1";
     public const string BusinessDiscoveryApplyLifecycleStep = "content-studio-business-discovery-apply-lifecycle-v1";
     public const string GeneratedPicturesStep = "content-studio-generated-pictures-v1";
+    public const string JobPriorityStep = "content-studio-job-priority-v1";
 
     public ContentStudioPackageMigrationPlan()
         : base(ContentStudioConstants.PackageId, ContentStudioConstants.PackageTitle, "Content Studio Semantic Mapping")
@@ -51,7 +52,8 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
             .To<CreateContentStudioBusinessDiscoveryTables>(BusinessDiscoveryStep)
             .To<CreateContentStudioBusinessDiscoveryApplyTables>(BusinessDiscoveryApplyStep)
             .To<ApplyContentStudioBusinessDiscoveryApplyLifecycle>(BusinessDiscoveryApplyLifecycleStep)
-            .To<CreateContentStudioGeneratedPictureTable>(GeneratedPicturesStep);
+            .To<CreateContentStudioGeneratedPictureTable>(GeneratedPicturesStep)
+            .To<AddContentStudioJobPriority>(JobPriorityStep);
     }
 }
 
@@ -428,6 +430,23 @@ public sealed class CreateContentStudioGeneratedPictureTable : AsyncMigrationBas
     {
         if (!TableExists(ContentStudioPersistenceConstants.GeneratedPictureTableName))
             Create.Table<GeneratedPictureDto>().Do();
+
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class AddContentStudioJobPriority : AsyncMigrationBase
+{
+    public AddContentStudioJobPriority(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        string jobs = ContentStudioPersistenceConstants.JobTableName;
+        if (TableExists(jobs) && !ColumnExists(jobs, "priority"))
+            AddColumn<GenerationJobDto>(jobs, "priority");
 
         return Task.CompletedTask;
     }

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
+using UMBFY.Umbraco.ContentStudio.Proposals;
 using UMBFY.Umbraco.ContentStudio.Translation;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
@@ -75,6 +76,20 @@ public sealed class ContentStudioTranslationController : ManagementApiController
         [FromBody] TranslationApplyRequest request,
         CancellationToken cancellationToken = default) =>
         Execute(async user => Ok(await _translations.ApplyAsync(proposalId, request, user, cancellationToken).ConfigureAwait(false)));
+
+    [HttpPost("{proposalId:guid}/reject")]
+    [MapToApiVersion("1.0")]
+    [Authorize(Policy = ContentStudioAuthorizationPolicies.ReviewProposals)]
+    [ProducesResponseType(typeof(TranslationView), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public Task<IActionResult> Reject(
+        Guid proposalId,
+        [FromBody] ProposalDecisionRequest request,
+        CancellationToken cancellationToken = default) =>
+        Execute(async user =>
+            Ok(await _translations.RejectAsync(proposalId, request.ExpectedRevision, user, cancellationToken).ConfigureAwait(false)));
 
     private async Task<IActionResult> Execute(Func<IUser, Task<IActionResult>> action)
     {

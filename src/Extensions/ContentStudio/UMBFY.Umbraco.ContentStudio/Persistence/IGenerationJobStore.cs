@@ -31,7 +31,7 @@ public interface IGenerationJobStore
     Task<int> CountCreatedBySiteOnDayAsync(Guid siteRootKey, DateTime dayUtc, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Atomically claims the next eligible queued job: <c>UPDATE … WHERE state = Queued AND revision = @rev</c>.
+    /// Atomically claims the next eligible queued job, highest priority first and then oldest first: <c>UPDATE … WHERE state = Queued AND revision = @rev</c>.
     /// One affected row means this owner holds the lease.
     /// </summary>
     Task<GenerationJobDto?> TryClaimNextAsync(

@@ -144,7 +144,8 @@ internal sealed class InMemoryGenerationJobStore : IGenerationJobStore
         lock (_gate)
         {
             foreach (GenerationJobDto candidate in _jobs.Values.Where(j => j.State == GenerationJobStates.Queued)
-                         .OrderBy(j => j.CreatedUtc)
+                         .OrderByDescending(j => j.Priority)
+                         .ThenBy(j => j.CreatedUtc)
                          .Select(Clone)
                          .ToArray())
             {
@@ -458,6 +459,7 @@ internal sealed class InMemoryGenerationJobStore : IGenerationJobStore
     private static GenerationJobDto Clone(GenerationJobDto source) => new()
     {
         Id = source.Id,
+        Priority = source.Priority,
         State = source.State,
         Revision = source.Revision,
         SiteRootKey = source.SiteRootKey,

@@ -88,6 +88,8 @@ public sealed class ContentStudioHost : IAsyncLifetime
             ["UMBFY:ContentStudio:Ai:DurableKeyRingAttested"] = "true",
             ["UMBFY:ContentStudio:Ai:AllowedOutboundHosts:0"] = "api.provider.example",
             ["UMBFY:ContentStudio:Ai:Jobs:PollIntervalSeconds"] = "1",
+            // All tests share one user, and together they start more jobs than one person may in a day.
+            ["UMBFY:ContentStudio:Ai:Jobs:MaxJobsPerUserPerDay"] = "200",
         });
         builder.WebHost.UseTestServer();
         builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(2));

@@ -212,6 +212,7 @@ public sealed class GenerationJobService : IGenerationJobService
             CreatedUtc = now,
             UpdatedUtc = now,
             ExpiresUtc = now.AddDays(options.EffectiveRetentionDays),
+            Priority = request.Priority,
         };
 
         var audit = new GenerationJobAuditDto
@@ -549,10 +550,11 @@ public sealed class GenerationJobService : IGenerationJobService
         Guid principalKey,
         Guid siteRootKey,
         ContentStudioAiJobsOptions options,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int adding = 1)
     {
         int queued = await store.CountByStateAsync(GenerationJobStates.Queued, cancellationToken).ConfigureAwait(false);
-        if (queued >= options.MaxQueuedJobs)
+        if (queued + adding > options.MaxQueuedJobs)
             throw new GenerationJobCapException($"The maximum number of queued jobs ({options.MaxQueuedJobs}) has been reached.");
 
         int running = await store.CountByStateAsync(GenerationJobStates.Running, cancellationToken).ConfigureAwait(false);
@@ -561,11 +563,11 @@ public sealed class GenerationJobService : IGenerationJobService
 
         DateTime day = DateTime.UtcNow.Date;
         int userDay = await store.CountCreatedByPrincipalOnDayAsync(principalKey, day, cancellationToken).ConfigureAwait(false);
-        if (userDay >= options.MaxJobsPerUserPerDay)
+        if (userDay + adding > options.MaxJobsPerUserPerDay)
             throw new GenerationJobCapException($"Daily job cap for this user ({options.MaxJobsPerUserPerDay}) has been reached.");
 
         int siteDay = await store.CountCreatedBySiteOnDayAsync(siteRootKey, day, cancellationToken).ConfigureAwait(false);
-        if (siteDay >= options.MaxJobsPerSitePerDay)
+        if (siteDay + adding > options.MaxJobsPerSitePerDay)
             throw new GenerationJobCapException($"Daily job cap for this site ({options.MaxJobsPerSitePerDay}) has been reached.");
     }
 
@@ -612,6 +614,7 @@ public sealed class GenerationJobService : IGenerationJobService
             CreatedUtc = job.CreatedUtc,
             StartedUtc = job.StartedUtc,
             CompletedUtc = job.CompletedUtc,
+            Priority = job.Priority,
             ExpiresUtc = job.ExpiresUtc,
         };
 

@@ -13,7 +13,10 @@ import {
   CONTENT_STUDIO_AI_JOBS_PATH,
   CONTENT_STUDIO_AI_PROPOSALS_PATH,
   CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
-  CONTENT_STUDIO_AI_STUDIO_WORKSPACE_VIEW_ALIAS,
+  CONTENT_STUDIO_REQUEST_ENTITY_ACTION_ALIAS,
+  CONTENT_STUDIO_REQUEST_MODAL_ALIAS,
+  CONTENT_STUDIO_REQUESTS_HEADER_APP_ALIAS,
+  CONTENT_STUDIO_REQUESTS_MODAL_ALIAS,
   CONTENT_STUDIO_AI_WORKSPACE_PATH,
   CONTENT_STUDIO_APPLY_CONFIRM_MODAL_ALIAS,
   CONTENT_STUDIO_BUSINESS_INTELLIGENCE_DASHBOARD_ALIAS,
@@ -78,7 +81,10 @@ describe("Content Studio manifests", () => {
         CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
         CONTENT_STUDIO_BUSINESS_INTELLIGENCE_DASHBOARD_ALIAS,
         CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
-        CONTENT_STUDIO_AI_STUDIO_WORKSPACE_VIEW_ALIAS,
+        CONTENT_STUDIO_REQUEST_ENTITY_ACTION_ALIAS,
+        CONTENT_STUDIO_REQUESTS_HEADER_APP_ALIAS,
+        CONTENT_STUDIO_REQUEST_MODAL_ALIAS,
+        CONTENT_STUDIO_REQUESTS_MODAL_ALIAS,
         CONTENT_STUDIO_AI_CONNECTION_FORM_MODAL_ALIAS,
         CONTENT_STUDIO_AI_CONSENT_MODAL_ALIAS,
         CONTENT_STUDIO_AI_PREFLIGHT_MODAL_ALIAS,
@@ -123,16 +129,22 @@ describe("Content Studio manifests", () => {
     expect(source).toContain("cs-legacy-compat");
   });
 
-  it("binds the Health & SEO workspace view to the document workspace only", () => {
-    const view = bundleManifests.find((m) => m.alias === CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS);
-    expect(view?.type).toBe("workspaceView");
-    expect(view?.conditions).toEqual([{ alias: "Umb.Condition.WorkspaceAlias", match: "Umb.Workspace.Document" }]);
+  it("adds one Content Studio tab to the page editor, with writing, checking and requests inside", () => {
+    const views = bundleManifests.filter((m) => m.type === "workspaceView");
+    expect(views.map((v) => v.alias)).toEqual([CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS]);
+    expect(views[0].conditions).toEqual([{ alias: "Umb.Condition.WorkspaceAlias", match: "Umb.Workspace.Document" }]);
+    const source = readFileSync(join(root, "src/components/requests/content-studio-document.element.ts"), "utf8");
+    for (const element of ["ai-studio", "workspace", "request-list"])
+      expect(source).toContain(`<umbfy-content-studio-${element}`);
   });
 
-  it("binds the AI Studio workspace view to the document workspace only", () => {
-    const view = bundleManifests.find((m) => m.alias === CONTENT_STUDIO_AI_STUDIO_WORKSPACE_VIEW_ALIAS);
-    expect(view?.type).toBe("workspaceView");
-    expect(view?.conditions).toEqual([{ alias: "Umb.Condition.WorkspaceAlias", match: "Umb.Workspace.Document" }]);
+  it("offers the page action only to people who may change the page, and not in the bin", () => {
+    const action = bundleManifests.find((m) => m.alias === CONTENT_STUDIO_REQUEST_ENTITY_ACTION_ALIAS);
+    expect(action?.forEntityTypes).toEqual(["document"]);
+    expect(action?.conditions).toEqual([
+      { alias: "Umb.Condition.UserPermission.Document", allOf: ["Umb.Document.Update"] },
+      { alias: "Umb.Condition.EntityIsNotTrashed" },
+    ]);
   });
 
   it("section, overview, dashboard, workspace and BI elements declare default and element exports", () => {
@@ -146,6 +158,8 @@ describe("Content Studio manifests", () => {
       "src/components/content-studio-mappings-settings.element.ts",
       "src/components/content-studio-workspace.element.ts",
       "src/components/content-studio-ai-studio.element.ts",
+      "src/components/requests/content-studio-document.element.ts",
+      "src/components/requests/content-studio-requests-header-app.element.ts",
       "src/components/content-studio-business-intelligence.element.ts",
     ]) {
       const source = readFileSync(join(root, relative), "utf8");
