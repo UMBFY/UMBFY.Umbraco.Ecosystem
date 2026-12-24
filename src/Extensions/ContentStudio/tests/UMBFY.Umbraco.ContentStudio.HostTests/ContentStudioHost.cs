@@ -1,0 +1,274 @@
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.TestHost;
+using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
+using UMBFY.Umbraco.ContentStudio.Ai;
+using UMBFY.Umbraco.ContentStudio.Ai.Connections;
+using UMBFY.Umbraco.ContentStudio.Ai.Consent;
+using UMBFY.Umbraco.ContentStudio.Health.Models;
+using UMBFY.Umbraco.ContentStudio.Semantics;
+using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Models.Membership;
+using Umbraco.Cms.Core.PropertyEditors;
+using Umbraco.Cms.Core.Serialization;
+using Umbraco.Cms.Core.Services;
+using Umbraco.Cms.Core.Strings;
+using Xunit;
+
+namespace UMBFY.Umbraco.ContentStudio.HostTests;
+
+/// <summary>A running Umbraco site with its own small set of block types, created here and unknown to the package.</summary>
+public sealed class ContentStudioHost : IAsyncLifetime
+{
+    public const string English = "en-US";
+    public const string Danish = "da-DK";
+
+    private readonly string _root = Path.Combine(Path.GetTempPath(), $"umbfy-cs-host-{Guid.NewGuid():N}");
+    private WebApplication? _app;
+
+    public ScriptedAiProvider Ai { get; } = new();
+    public IServiceProvider Services => _app!.Services;
+    public IUser Admin { get; private set; } = null!;
+    public Guid ConnectionId { get; private set; }
+    public IContent Home { get; private set; } = null!;
+    public IContentType PageType { get; private set; } = null!;
+    public IContentType VariantPageType { get; private set; } = null!;
+    public IContentType Hero { get; private set; } = null!;
+    public IContentType Columns { get; private set; } = null!;
+    public IContentType Faq { get; private set; } = null!;
+    public IContentType Settings { get; private set; } = null!;
+    public Guid VariantTitleKey { get; private set; }
+    public Guid ConsentId { get; private set; }
+    public IDataType Grid { get; private set; } = null!;
+    public Guid AreaKey { get; } = Guid.NewGuid();
+
+    public T Get<T>() where T : notnull => Services.GetRequiredService<T>();
+
+    public async Task InitializeAsync()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "wwwroot"));
+        Directory.CreateDirectory(Path.Combine(_root, "Views"));
+        WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            ContentRootPath = _root,
+            EnvironmentName = "Development",
+            ApplicationName = typeof(ContentStudioHost).Assembly.GetName().Name,
+        });
+        builder.Configuration.Sources.Clear();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:umbracoDbDSN"] = $"Data Source={Path.Combine(_root, "test.sqlite.db")};Cache=Shared;Foreign Keys=True;Pooling=True",
+            ["ConnectionStrings:umbracoDbDSN_ProviderName"] = "Microsoft.Data.Sqlite",
+            ["Umbraco:CMS:Global:InstallMissingDatabase"] = "true",
+            ["Umbraco:CMS:Unattended:InstallUnattended"] = "true",
+            ["Umbraco:CMS:Unattended:UpgradeUnattended"] = "true",
+            ["Umbraco:CMS:Unattended:PackageMigrationsUnattended"] = "true",
+            ["Umbraco:CMS:Unattended:UnattendedUserName"] = "Test",
+            ["Umbraco:CMS:Unattended:UnattendedUserEmail"] = "test@example.invalid",
+            ["Umbraco:CMS:Unattended:UnattendedUserPassword"] = Guid.NewGuid().ToString("N") + "aA1!",
+            ["Umbraco:CMS:ModelsBuilder:ModelsMode"] = "Nothing",
+            ["Umbraco:CMS:Hosting:Debug"] = "false",
+            ["UMBFY:ContentStudio:Ai:DurableKeyRingAttested"] = "true",
+            ["UMBFY:ContentStudio:Ai:AllowedOutboundHosts:0"] = "api.provider.example",
+            ["UMBFY:ContentStudio:Ai:Jobs:PollIntervalSeconds"] = "1",
+        });
+        builder.WebHost.UseTestServer();
+        builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(2));
+        builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(_root, "keys")));
+        builder.Services.AddSingleton<IContentStudioAiProvider>(Ai);
+        builder.CreateUmbracoBuilder().AddBackOffice().AddWebsite().AddComposers().Build();
+
+        _app = builder.Build();
+        await _app.BootUmbracoAsync();
+        _app.UseUmbraco()
+            .WithMiddleware(u => { u.UseBackOffice(); u.UseWebsite(); })
+            .WithEndpoints(u => { u.UseBackOfficeEndpoints(); u.UseWebsiteEndpoints(); });
+        await _app.StartAsync();
+
+        // Umbraco 18 runs package migrations in the background, and reports Run before it has rebuilt its caches.
+        // Writing during that rebuild deadlocks SQLite, so wait for the service itself, not for the level.
+        Task? startup = Services.GetServices<IHostedService>().OfType<BackgroundService>()
+            .SingleOrDefault(s => s.GetType().Name == "UnattendedUpgradeBackgroundService")?.ExecuteTask;
+        if (startup is not null)
+            await startup.WaitAsync(TimeSpan.FromSeconds(60));
+
+        IRuntimeState runtime = Get<IRuntimeState>();
+        Assert.True(runtime.Level == RuntimeLevel.Run, $"{runtime.Level}: {runtime.BootFailedException}");
+
+        Admin = (await Get<IUserService>().GetAsync(Constants.Security.SuperUserKey))!;
+        await CreateSchemaAsync();
+        await CreateConnectionAsync();
+        await Get<ISemanticMappingService>().CreateAsync(
+            new SemanticMappingWriteRequest
+            {
+                SiteRootKey = Home.Key,
+                ScopeKind = "DocumentType",
+                ContentTypeKey = VariantPageType.Key,
+                ContentTypeAlias = VariantPageType.Alias,
+                Role = SemanticRole.PageHeading,
+                Disposition = "Property",
+                PropertyTypeKey = VariantTitleKey,
+                PropertyAlias = "title",
+            },
+            Admin.Key);
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (_app is not null)
+        {
+            await _app.StopAsync();
+            await _app.DisposeAsync();
+        }
+
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (IOException)
+        {
+            // A temporary folder that is still locked is harmless.
+        }
+    }
+
+    private async Task CreateSchemaAsync()
+    {
+        await Get<ILanguageService>().CreateAsync(new Language(Danish, "Danish"), Admin.Key);
+        IDataType text = await DataTypeAsync(Constants.DataTypes.Guids.TextstringGuid);
+        IDataType area = await DataTypeAsync(Constants.DataTypes.Guids.TextareaGuid);
+        IDataType rich = await DataTypeAsync(Constants.DataTypes.Guids.RichtextEditorGuid);
+        IDataType image = await DataTypeAsync(Constants.DataTypes.Guids.MediaPicker3SingleImageGuid);
+
+        Settings = await TypeAsync("blockLook", element: true, varies: false, ("cssClass", text, false));
+        Hero = await TypeAsync("promoBanner", element: true, varies: true,
+            ("headline", text, true), ("lead", area, false), ("body", rich, false), ("photo", image, true), ("linkUrl", text, false));
+        Columns = await TypeAsync("columnRow", element: true, varies: false);
+        IContentType question = await TypeAsync("questionItem", element: true, varies: false,
+            ("question", text, true), ("answer", rich, true));
+        IDataType questions = await CreateDataTypeAsync("Questions", Constants.PropertyEditors.Aliases.BlockList, "Umb.PropertyEditorUi.BlockList", new
+        {
+            blocks = new[] { new { contentElementTypeKey = question.Key } },
+            validationLimit = new { min = 1, max = 5 },
+        });
+        Faq = await TypeAsync("questionList", element: true, varies: false, ("title", text, false), ("entries", questions, true));
+        Grid = await CreateDataTypeAsync("Page grid", Constants.PropertyEditors.Aliases.BlockGrid, "Umb.PropertyEditorUi.BlockGrid", new
+        {
+            gridColumns = 12,
+            blocks = new object[]
+            {
+                new
+                {
+                    contentElementTypeKey = Hero.Key, settingsElementTypeKey = Settings.Key, allowAtRoot = true, allowInAreas = true,
+                    columnSpanOptions = new[] { new { columnSpan = 6 }, new { columnSpan = 12 } }, rowMinSpan = 1, rowMaxSpan = 1,
+                },
+                new
+                {
+                    contentElementTypeKey = Columns.Key, allowAtRoot = true, allowInAreas = false,
+                    columnSpanOptions = new[] { new { columnSpan = 12 } }, rowMinSpan = 1, rowMaxSpan = 1, areaGridColumns = 12,
+                    areas = new[] { new { key = AreaKey, alias = "main", columnSpan = 12, rowSpan = 1, minAllowed = 0, specifiedAllowance = Array.Empty<object>() } },
+                },
+                new
+                {
+                    contentElementTypeKey = Faq.Key, allowAtRoot = true, allowInAreas = true,
+                    columnSpanOptions = new[] { new { columnSpan = 12 } }, rowMinSpan = 1, rowMaxSpan = 1,
+                },
+            },
+        });
+
+        PageType = await TypeAsync("infoPage", element: false, varies: false, ("sections", Grid, false));
+        VariantPageType = await TypeAsync("infoPageMultilingual", element: false, varies: true, ("title", text, true), ("sections", Grid, false));
+        IPropertyType title = VariantPageType.PropertyTypes.Single(p => p.Alias == "title");
+        VariantTitleKey = title.Key;
+        IContentType home = await TypeAsync("siteHome", element: false, varies: false, []);
+        home.AllowedAsRoot = true;
+        home.AllowedContentTypes =
+        [
+            new ContentTypeSort(PageType.Key, 0, PageType.Alias), new ContentTypeSort(VariantPageType.Key, 1, VariantPageType.Alias),
+        ];
+        await Get<IContentTypeService>().UpdateAsync(home, Admin.Key);
+
+        IContentService content = Get<IContentService>();
+        Home = content.Create("Home", Constants.System.Root, home.Alias);
+        Assert.True(content.Save(Home).Success);
+        Assert.True(content.Publish(Home, ["*"]).Success);
+    }
+
+    private async Task CreateConnectionAsync()
+    {
+        AiConnectionView connection = await Get<IAiConnectionService>().CreateAsync(
+            new AiConnectionWriteRequest
+            {
+                ProviderId = ScriptedAiProvider.Id,
+                DisplayName = "Scripted",
+                EndpointBaseUrl = "https://api.provider.example/v1",
+                ModelId = "test-model",
+                AuthenticationMode = nameof(AiAuthenticationMode.ApiKeyHeader),
+                Secret = "not-a-real-credential-0123456789",
+            },
+            Admin.Key);
+        ConnectionId = connection.Id;
+        await GrantConsentAsync();
+    }
+
+    public async Task GrantConsentAsync()
+    {
+        AiConsentView consent = await Get<IAiTransmissionConsentService>().GrantAsync(
+            new AiConsentGrantRequest
+            {
+                ConnectionId = ConnectionId,
+                SiteRootKey = Home.Key,
+                DataCategories = [.. AiConsentDataCategory.All],
+                PolicyVersion = ContentStudioAiConstants.ConsentPolicyVersion,
+                Acknowledged = true,
+            },
+            Admin.Key);
+        ConsentId = consent.Id;
+    }
+
+    public async Task RevokeConsentAsync()
+    {
+        IAiTransmissionConsentService service = Get<IAiTransmissionConsentService>();
+        AiConsentView consent = (await service.GetAsync(ConsentId))!;
+        await service.RevokeAsync(consent.Id, consent.Revision, Admin.Key);
+    }
+
+    private async Task<IDataType> DataTypeAsync(Guid key) => (await Get<IDataTypeService>().GetAsync(key))!;
+
+    private async Task<IDataType> CreateDataTypeAsync(string name, string editorAlias, string ui, object configuration)
+    {
+        IDataEditor editor = Get<PropertyEditorCollection>()[editorAlias]!;
+        IConfigurationEditorJsonSerializer json = Get<IConfigurationEditorJsonSerializer>();
+        var type = new DataType(editor, json)
+        {
+            Name = name,
+            EditorUiAlias = ui,
+            ConfigurationData = json.Deserialize<Dictionary<string, object>>(System.Text.Json.JsonSerializer.Serialize(configuration))!,
+        };
+        var attempt = await Get<IDataTypeService>().CreateAsync(type, Admin.Key);
+        Assert.True(attempt.Success, attempt.Status.ToString());
+        return attempt.Result;
+    }
+
+    private async Task<IContentType> TypeAsync(
+        string alias, bool element, bool varies, params (string Alias, IDataType Type, bool Mandatory)[] properties)
+    {
+        IShortStringHelper strings = Get<IShortStringHelper>();
+        ContentVariation variation = varies ? ContentVariation.Culture : ContentVariation.Nothing;
+        var type = new ContentType(strings, Constants.System.Root)
+        {
+            Key = Guid.NewGuid(), Alias = alias, Name = alias, IsElement = element, Variations = variation,
+        };
+        type.AddPropertyGroup("content", "Content");
+        foreach ((string property, IDataType dataType, bool mandatory) in properties)
+        {
+            type.AddPropertyType(
+                new PropertyType(strings, dataType, property) { Name = property, Mandatory = mandatory, Variations = variation },
+                "content");
+        }
+
+        var attempt = await Get<IContentTypeService>().CreateAsync(type, Admin.Key);
+        Assert.True(attempt.Success, $"{alias}: {attempt.Result}");
+        return Get<IContentTypeService>().Get(type.Key)!;
+    }
+}

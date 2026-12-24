@@ -202,13 +202,18 @@ public sealed class NPocoProposalStore : IProposalStore
             scope.Database.Execute(
                 $"""
                  UPDATE {Items}
-                 SET itemState = @0, decision = @1, decidedBy = @2, decidedUtc = @3
-                 WHERE id = @4 AND proposalId = @5
+                 SET itemState = @0, decision = @1, decidedBy = @2, decidedUtc = @3,
+                     constraintsJson = @4, proposedValue = @5, rationale = @6
+                 WHERE id = @7 AND proposalId = @8
                  """,
                 item.ItemState,
                 item.Decision ?? string.Empty,
                 item.DecidedBy,
                 (object?)item.DecidedUtc ?? DBNull.Value,
+                // Page plans keep their document in constraintsJson, so an edit or approval must be stored with the decision.
+                item.ConstraintsJson ?? "{}",
+                (object?)item.ProposedValue ?? DBNull.Value,
+                item.Rationale ?? string.Empty,
                 item.Id,
                 proposalId);
         }

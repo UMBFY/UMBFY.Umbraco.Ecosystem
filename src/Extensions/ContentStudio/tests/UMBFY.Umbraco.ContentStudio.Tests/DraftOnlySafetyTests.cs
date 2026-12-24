@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
 using UMBFY.Umbraco.ContentStudio.Apply;
+using UMBFY.Umbraco.ContentStudio.PageContent;
 using Xunit;
 
 namespace UMBFY.Umbraco.ContentStudio.Tests;
@@ -29,6 +30,9 @@ public sealed class DraftOnlySafetyTests
             typeof(ProposalRevertService),
             typeof(UmbracoContentStudioDraftWriter),
             typeof(IContentStudioDraftWriter),
+            typeof(IContentStudioPageCreator),
+            typeof(UmbracoContentStudioPageCreator),
+            typeof(PageContentService),
         ];
 
         foreach (Type type in applyTypes)

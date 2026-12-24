@@ -66,6 +66,9 @@ public sealed class ContentStudioAccessService : IContentStudioAccessService
     public Task<bool> CanUpdateAsync(IUser user, Guid contentKey, CancellationToken cancellationToken = default) =>
         AuthorizeAsync(user, contentKey, ActionUpdate.ActionLetter, "update", cancellationToken);
 
+    public Task<bool> CanCreateAsync(IUser user, Guid parentKey, CancellationToken cancellationToken = default) =>
+        AuthorizeAsync(user, parentKey, ActionNew.ActionLetter, "create", cancellationToken);
+
     public async Task<bool> CanBrowseMediaAsync(IUser user, Guid mediaKey, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(user);

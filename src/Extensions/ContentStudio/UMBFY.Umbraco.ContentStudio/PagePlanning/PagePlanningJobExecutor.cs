@@ -844,7 +844,7 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
     /// Compares live schema + planning-catalogue fingerprints against the frozen job context.
     /// Always rebuilds the catalogue from the freshly loaded scoped catalogue.
     /// </summary>
-    private static string? CompareLiveFingerprints(
+    internal static string? CompareLiveFingerprints(
         PagePlanSubmitRequest request,
         GenerationJobDto job,
         PagePlanJobContext envelope,
@@ -875,7 +875,7 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
         return null;
     }
 
-    private static GenerationPlan BuildStubPlan(
+    internal static GenerationPlan BuildStubPlan(
         PagePlanSubmitRequest request,
         ScopedComponentIntelligenceCatalogue scoped,
         ContextIntelligenceJobContext business) =>

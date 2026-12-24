@@ -74,6 +74,13 @@ run cs-main-ch17 dotnet test src/Extensions/ContentStudio/tests/UMBFY.Umbraco.Co
   -c Release -p:SkipClientBuild=true -p:UmbracoChannel=17 \
   --logger "trx;LogFileName=cs-main-ch17.trx" --results-directory "$OUT/test-results" || true
 
+# Real Umbraco site on SQLite, without Starter Kit
+for channel in 18 17; do
+  run "host$channel" dotnet test src/Extensions/ContentStudio/tests/UMBFY.Umbraco.ContentStudio.HostTests \
+    -c Release -p:SkipClientBuild=true -p:UmbracoChannel=$channel \
+    --logger "trx;LogFileName=host$channel.trx" --results-directory "$OUT/test-results"
+done
+
 run openai dotnet test src/Extensions/ContentStudio/tests/UMBFY.Umbraco.ContentStudio.AI.OpenAI.Tests \
   -c Release -p:SkipClientBuild=true \
   --logger "trx;LogFileName=openai.trx" --results-directory "$OUT/test-results"

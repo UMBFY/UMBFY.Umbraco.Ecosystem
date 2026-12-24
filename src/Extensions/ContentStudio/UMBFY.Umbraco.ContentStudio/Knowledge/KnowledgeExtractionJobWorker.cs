@@ -4,6 +4,8 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
+using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Services;
 
 namespace UMBFY.Umbraco.ContentStudio.Knowledge;
 
@@ -39,7 +41,7 @@ public sealed class KnowledgeExtractionJobWorker : BackgroundService
             while (!stoppingToken.IsCancellationRequested)
             {
                 ContentStudioKnowledgeExtractionOptions options = _options.CurrentValue;
-                if (options.Enabled && options.WorkerEnabled)
+                if (options.Enabled && options.WorkerEnabled && IsSiteReady())
                 {
                     try
                     {
@@ -73,6 +75,13 @@ public sealed class KnowledgeExtractionJobWorker : BackgroundService
             await ReleaseInFlightOnShutdownAsync().ConfigureAwait(false);
             _logger.LogInformation("Content Studio knowledge extraction worker stopped ({Owner}).", _leaseOwner);
         }
+    }
+
+    /// <summary>Umbraco can create this package's tables in the background, after hosted services have started.</summary>
+    private bool IsSiteReady()
+    {
+        using IServiceScope scope = _scopeFactory.CreateScope();
+        return scope.ServiceProvider.GetService<IRuntimeState>() is not { Level: not RuntimeLevel.Run };
     }
 
     internal async Task TickAsync(ContentStudioKnowledgeExtractionOptions options, CancellationToken cancellationToken)

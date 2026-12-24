@@ -202,8 +202,8 @@ Everything is checked on the server, not only hidden in the UI:
 
 ## What this release does not do
 
-No publish/schedule/unpublish, Block Grid generation, image generation, campaign automation, social connectors or
-persistence of health results. Draft apply/revert is supported for accepted text/SEO proposal items only. Concrete AI
+No publish/schedule/unpublish, image generation, translation, changes to blocks on existing pages, campaign automation, social connectors or
+persistence of health results. Draft apply/revert is supported for accepted text/SEO proposal items only; Page Composer creates new draft pages. Concrete AI
 providers ship as separate NuGets. Health findings are advisory: nothing is fixed or published automatically. OD-11
 score deltas are not shown (rule-level notes only).
 

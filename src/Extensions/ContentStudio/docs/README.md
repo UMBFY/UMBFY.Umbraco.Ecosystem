@@ -45,6 +45,9 @@ npm test --workspace @umbfy/umbraco-content-studio
 dotnet test src/Extensions/ContentStudio/tests/UMBFY.Umbraco.ContentStudio.Tests
 dotnet test src/Extensions/ContentStudio/tests/UMBFY.Umbraco.ContentStudio.Tests -p:UmbracoChannel=17
 dotnet test src/Extensions/ContentStudio/tests/UMBFY.Umbraco.ContentStudio.Umbraco17.Tests -p:UmbracoChannel=17
+
+# Boots a real Umbraco site on SQLite, without Starter Kit (about 25 seconds)
+dotnet test src/Extensions/ContentStudio/tests/UMBFY.Umbraco.ContentStudio.HostTests
 ```
 
 ## Content health (M2)
