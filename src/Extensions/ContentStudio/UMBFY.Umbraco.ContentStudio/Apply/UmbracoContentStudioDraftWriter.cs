@@ -241,11 +241,8 @@ public sealed class UmbracoContentStudioDraftWriter : IContentStudioDraftWriter
             return [(null, documentName)];
         }
 
-        var list = new List<(string? Culture, string Name)>
-        {
-            (null, documentName),
-        };
-
+        // Umbraco rejects a variant without a culture on a document that varies by culture.
+        var list = new List<(string? Culture, string Name)>();
         foreach (string culture in content.AvailableCultures)
         {
             if (string.IsNullOrWhiteSpace(culture))
@@ -259,8 +256,8 @@ public sealed class UmbracoContentStudioDraftWriter : IContentStudioDraftWriter
 
     /// <summary>
     /// Umbraco 17.6+/18 ContentEditingService requires an explicit "invariant variant"
-    /// (<c>Culture=null</c>, <c>Segment=null</c>) for invariant documents (and matching culture
-    /// variants when culture-varying). Omitting <see cref="ContentEditingModelBase.Variants"/>
+    /// (<c>Culture=null</c>, <c>Segment=null</c>) for invariant documents, and only variants with a
+    /// culture for culture-varying ones. Omitting <see cref="ContentEditingModelBase.Variants"/>
     /// yields <c>ContentTypeCultureVarianceMismatch</c>. Property cultures that do not match the
     /// content type's variance (e.g. job culture <c>en-US</c> on an invariant Starter Kit page)
     /// are coerced before update.
@@ -361,14 +358,15 @@ public sealed class UmbracoContentStudioDraftWriter : IContentStudioDraftWriter
         if (updateModel.Variants is not null && updateModel.Variants.Any())
             return updateModel;
 
-        IReadOnlyList<string?> cultures = (updateModel.Properties ?? [])
-            .Select(p => string.IsNullOrWhiteSpace(p.Culture) ? null : p.Culture.Trim())
+        // Shared properties have no culture of their own and must not add a variant without one.
+        IReadOnlyList<string> cultures = (updateModel.Properties ?? [])
+            .Select(p => NullIfEmpty(p.Culture))
+            .OfType<string>()
             .Distinct(StringComparer.OrdinalIgnoreCase)
-            .DefaultIfEmpty(null)
             .ToArray();
 
         var variants = new List<VariantModel>(cultures.Count);
-        foreach (string? culture in cultures)
+        foreach (string culture in cultures)
         {
             string name = resolveVariantName(culture);
             if (string.IsNullOrWhiteSpace(name))

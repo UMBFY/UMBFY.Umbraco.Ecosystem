@@ -20,6 +20,9 @@
 - **Changed:** "AI Workspace" is now "Improve text". When no fields are linked for a page type it leads you to that
   screen, with the page type selected, instead of to a button that cannot be used.
 - **Changed:** Overview starts with what you can do. All dropdowns share one style, and headings have one size.
+- **Fixed:** accepted AI text could never be saved to a page that has languages (`ContentTypeCultureVarianceMismatch`).
+- **Fixed:** cancelling the connection wizard while the connection was being saved left that connection behind.
+- **Changed:** the text review shows what happened in plain words, and offers accept and reject only while they can be used.
 - **Fixed:** links between Content Studio screens used addresses without `/umbraco`, which failed after a reload.
 - **Fixed:** warnings in the connection wizard were hard to read, and a failed check showed only the words of the AI service.
 - **Fixed:** the chosen website was not always shown in the connection wizard, and an AI connection that was on was labelled

@@ -212,9 +212,12 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
     this.#baselineSettings = {};
   }
 
+  /** Kept after the first call: cleanup runs after the modal has left the page, where a context cannot be looked up. */
+  #auth?: typeof UMB_AUTH_CONTEXT.TYPE;
+
   async #authConfig(): Promise<ContentStudioAuthConfig> {
-    const auth = await this.getContext(UMB_AUTH_CONTEXT);
-    const openApi = auth?.getOpenApiConfiguration?.();
+    this.#auth ??= await this.getContext(UMB_AUTH_CONTEXT);
+    const openApi = this.#auth?.getOpenApiConfiguration?.();
     return {
       base: openApi?.base ?? "",
       token: openApi?.token ?? (async () => undefined),

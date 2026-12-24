@@ -941,7 +941,7 @@ test.describe("Content Studio M3.10.5 Unified AI Workspace", () => {
     await acceptVisibleProposalItems(page);
     await applyToDraft(page);
     await revertLastApply(page);
-    await expect(page.getByText(/reverted|successful/i).first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText(/^Undone/).first()).toBeVisible({ timeout: 60_000 });
     const afterRevert = await readDocumentPublishedState(page, contentKey);
     expect(afterRevert.published).toBe(beforeRevert.published);
 

@@ -330,15 +330,20 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
       test.skip(true, "Pilot Fake AI provider not registered");
     }
     await fillPilotCredentials(page, `M3104 delayed-create ${Date.now()}`);
+    const isConnectionCall = (url: string) => /\/umbfy\/content-studio\/ai\/connections(\/[0-9a-f-]+)?(\?|$)/i.test(url);
+    const createResponse = page.waitForResponse((r) => r.request().method() === "POST" && isConnectionCall(r.url()));
+    const deleteResponse = page.waitForResponse((r) => r.request().method() === "DELETE" && isConnectionCall(r.url()));
     const nextPromise = continueWizard(page);
     // Cancel while create is in-flight / completing — ownership cleanup must run.
     await page.waitForTimeout(400);
     await page.locator('[data-testid="cs-ai-wizard-cancel"]').click();
     await Promise.allSettled([nextPromise]);
     await expect(page.locator('[data-testid="cs-ai-connection-wizard"]')).toHaveCount(0, { timeout: 60_000 });
+    // The create finishes after cancel. The connection it made must then be deleted again.
+    await expect.poll(() => createCompleted, { timeout: 30_000 }).toBe(true);
+    expect((await createResponse).ok()).toBe(true);
+    expect((await deleteResponse).ok()).toBe(true);
     await page.unroute("**/umbfy/content-studio/ai/connections**");
-    // create may complete after cancel; cleanup must still leave no open wizard.
-    void createCompleted;
     await shot(page, "21-delayed-create-cancel");
   });
 

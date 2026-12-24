@@ -86,8 +86,9 @@ public sealed class UmbracoContentStudioDraftWriterTests
             documentName: "Fallback",
             resolveVariantName: culture => culture == "en-US" ? "US Name" : "Fallback");
 
-        Assert.Contains(prepared.Variants!, v => v.Culture == "en-US" && v.Name == "US Name");
-        Assert.Contains(prepared.Variants!, v => v.Culture is null && v.Name == "Fallback");
+        // Umbraco refuses a variant without a culture on such a document, also when it has shared properties.
+        VariantModel variant = Assert.Single(prepared.Variants!);
+        Assert.Equal(("en-US", "US Name"), (variant.Culture, variant.Name));
         Assert.Equal("en-US", prepared.Properties!.Single(p => p.Alias == "title").Culture);
         Assert.Null(prepared.Properties!.Single(p => p.Alias == "invariantNote").Culture);
     }
@@ -187,7 +188,7 @@ public sealed class UmbracoContentStudioDraftWriterTests
         ContentUpdateModel merged = UmbracoContentStudioDraftWriter.MergePatchWithExisting(
             patch,
             existing,
-            liveVariants: [(null, "Development"), ("en-US", "US"), ("en-GB", "GB")],
+            liveVariants: [("en-US", "US"), ("en-GB", "GB")],
             variesByCulture: true);
 
         Assert.Equal("Applied SEO title", merged.Properties!.Single(p => p.Alias == "metaTitle" && p.Culture is null).Value);
