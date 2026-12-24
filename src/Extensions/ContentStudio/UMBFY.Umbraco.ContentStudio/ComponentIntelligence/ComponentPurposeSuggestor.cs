@@ -125,6 +125,10 @@ public static partial class ComponentPurposeSuggestor
         return Suggest(synthetic, hasNestedBlockEditor: hasAreas);
     }
 
+    /// <summary>A purpose that somebody chose, instead of one read from names and fields.</summary>
+    internal static ComponentPurposeSuggestion Chosen(string purposeId, bool byAi) =>
+        Create(purposeId, 1, byAi ? "Chosen by AI from the names of the block and its fields." : "Chosen by a person.", PurposeMatchStrength.StrongMatch);
+
     private static ComponentPurposeSuggestion Create(
         string purposeId,
         double confidence,
@@ -143,7 +147,7 @@ public static partial class ComponentPurposeSuggestor
             Evidence = evidence ?? [],
         };
 
-    private static string DisplayName(string purposeId) =>
+    internal static string DisplayName(string purposeId) =>
         TokenCatalog.FirstOrDefault(t => t.PurposeId == purposeId).DisplayName
         ?? (purposeId == ComponentPurposeIds.Generic ? "Generic" : purposeId);
 

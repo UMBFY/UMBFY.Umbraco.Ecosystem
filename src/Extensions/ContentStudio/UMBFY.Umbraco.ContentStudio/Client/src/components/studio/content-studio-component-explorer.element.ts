@@ -2,6 +2,7 @@ import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { css, customElement, html, nothing, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
+import { UMB_CURRENT_USER_CONTEXT } from "@umbraco-cms/backoffice/current-user";
 import {
   acceptanceLabel,
   fetchComponentIntelligenceCatalogue,
@@ -23,6 +24,7 @@ import {
 import { DestinationRequestGate } from "./studio-destination.shared.js";
 import { contentStudioPageStyles, pageHeader } from "../../ui/page.js";
 import { contentStudioSelectStyles } from "../../ui/select.js";
+import "../content-studio-block-settings.element.js";
 
 const READINESS: Record<string, { term: string; color: "positive" | "warning" | "danger" | "default" }> = {
   ready: { term: "contentStudio_blocksReady", color: "positive" },
@@ -36,6 +38,7 @@ const FILLED_BY: Record<string, string> = {
   choice: "contentStudio_blocksFilledByChoice",
   default: "contentStudio_blocksFilledBySetting",
   you: "contentStudio_blocksFilledByYou",
+  never: "contentStudio_blockUseNever",
 };
 
 @customElement("umbfy-content-studio-component-explorer")
@@ -73,6 +76,10 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
   @state()
   private _mode: "scoped" | "schema" = "scoped";
 
+  /** Block settings count for every website, so they need access to Settings. */
+  @state()
+  private _maySet = false;
+
   #studio?: ContentStudioStudioContext;
   #gate = new DestinationRequestGate();
   #loadKey = "";
@@ -86,6 +93,9 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
 
   constructor() {
     super();
+    this.consumeContext(UMB_CURRENT_USER_CONTEXT, (user) => {
+      this.observe(user?.allowedSections, (sections) => (this._maySet = !!sections?.includes("Umb.Section.Settings")));
+    });
     this.consumeContext(CONTENT_STUDIO_STUDIO_CONTEXT, (ctx) => {
       if (!ctx) return;
       this.#studio = ctx;
@@ -259,6 +269,23 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
     return (doc?.properties ?? []).filter((p) => p.kind === "blockGrid" || p.kind === "blockList");
   }
 
+  /** Shows the saved block at once. Only the place it can take on this page stays as it was read for this page. */
+  #onSettingsChanged(saved: ComponentIntelligenceEntry) {
+    const update = (e: ComponentIntelligenceEntry): ComponentIntelligenceEntry =>
+      e.key === saved.key
+        ? {
+            ...e,
+            purpose: saved.purpose,
+            purposeSetBy: saved.purposeSetBy,
+            aiMayUse: saved.aiMayUse,
+            settingsRevision: saved.settingsRevision,
+            properties: saved.properties,
+          }
+        : e;
+    if (this._catalogue) this._catalogue = { ...this._catalogue, elementTypes: this._catalogue.elementTypes.map(update) };
+    if (this._scoped) this._scoped = { ...this._scoped, allowedComponents: this._scoped.allowedComponents.map(update) };
+  }
+
   #onDocumentTypeChange(e: Event) {
     this._documentTypeKey = (e.target as HTMLSelectElement).value;
     this._propertyTypeKey = "";
@@ -286,6 +313,12 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
     return html`<uui-tag look="secondary" color=${known?.color ?? "default"}
       >${this.localize.term(known?.term ?? "contentStudio_statusUnknown")}</uui-tag
     >`;
+  }
+
+  #state(entry: ComponentIntelligenceEntry) {
+    return entry.aiMayUse === false
+      ? html`<uui-tag look="secondary">${this.localize.term("contentStudio_blocksSwitchedOff")}</uui-tag>`
+      : this.#readiness(entry.generationReadiness);
   }
 
   override render() {
@@ -429,7 +462,7 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
                     data-alias=${entry.alias}
                   >
                     <strong>${entry.name}</strong>
-                    ${this.#readiness(entry.generationReadiness)}
+                    ${this.#state(entry)}
                   </button>
                 `,
               )}
@@ -442,6 +475,7 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
   }
 
   #renderDetail(entry: ComponentIntelligenceEntry) {
+    const settings = entry.isElement && this._maySet;
     const readiness = entry.readiness;
     const actions = readiness?.requiredEditorActions ?? [];
     const notes = readiness?.reasons ?? entry.readinessNotes;
@@ -457,9 +491,10 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
     return html`
       <div class="title">
         <h2>${entry.name}</h2>
-        ${this.#readiness(entry.generationReadiness)}
+        ${this.#state(entry)}
       </div>
-      <p>${this.localize.term("contentStudio_blocksGoodFor", entry.purpose.displayName)}</p>
+      ${entry.aiMayUse === false ? html`<p>${this.localize.term("contentStudio_blocksSwitchedOffHint")}</p>` : nothing}
+      ${settings ? nothing : html`<p>${this.localize.term("contentStudio_blocksGoodFor", entry.purpose.displayName)}</p>`}
       ${notes.length
         ? html`<ul>
             ${notes.map((note) => html`<li>${note}</li>`)}
@@ -472,12 +507,18 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
             </ul>`
         : nothing}
 
-      <h3>${this.localize.term("contentStudio_blocksFields")}</h3>
-      <div class="scroll" data-testid="cs-component-properties">
-        ${entry.properties.length
-          ? this.#renderFields(entry)
-          : html`<p class="muted">${this.localize.term("contentStudio_blocksNoFields")}</p>`}
-      </div>
+      ${settings
+        ? html`<umbfy-content-studio-block-settings
+            data-testid="cs-component-properties"
+            .typeKey=${entry.key}
+            @changed=${(e: CustomEvent<ComponentIntelligenceEntry>) => this.#onSettingsChanged(e.detail)}
+          ></umbfy-content-studio-block-settings>`
+        : html`<h3>${this.localize.term("contentStudio_blocksFields")}</h3>
+            <div class="scroll" data-testid="cs-component-properties">
+              ${entry.properties.length
+                ? this.#renderFields(entry)
+                : html`<p class="muted">${this.localize.term("contentStudio_blocksNoFields")}</p>`}
+            </div>`}
 
       <details class="more">
         <summary data-testid="cs-component-more">${this.localize.term("contentStudio_blocksTechnical")}</summary>

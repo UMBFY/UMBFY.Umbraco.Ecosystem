@@ -133,7 +133,17 @@ public sealed record ComponentIntelligenceEntry
 
     public IReadOnlyList<ComponentPropertyIntelligence> Properties { get; init; } = [];
 
+    /// <summary>What the block is good for: the choice of a person or of AI, or else what its fields and name suggest.</summary>
     public required ComponentPurposeSuggestion Purpose { get; init; }
+
+    /// <summary>A <see cref="BlockSettingSources"/> value.</summary>
+    public string PurposeSetBy { get; init; } = BlockSettingSources.Automatic;
+
+    /// <summary>False when a person decided that AI adds no more blocks of this type.</summary>
+    public bool AiMayUse { get; init; } = true;
+
+    /// <summary>For the next change of the block's settings. 0 when everything is automatic.</summary>
+    public int SettingsRevision { get; init; }
 
     /// <summary>Overall readiness shortcut; prefer <see cref="Readiness"/> for dimensions.</summary>
     public required string GenerationReadiness { get; init; }
@@ -186,6 +196,18 @@ public sealed record ComponentPropertyIntelligence
 
     /// <summary>For a field of a block: who fills it when AI writes the block. See <see cref="BlockFieldFiller"/>.</summary>
     public string? FilledBy { get; init; }
+
+    /// <summary>For a field of a block: what a person can choose, with the automatic behaviour first. Empty when there is no choice.</summary>
+    public IReadOnlyList<string> Uses { get; init; } = [];
+
+    /// <summary>What a person chose from <see cref="Uses"/>, or null for the automatic behaviour.</summary>
+    public string? Use { get; init; }
+
+    /// <summary>The field's help text in Umbraco.</summary>
+    public string? HelpText { get; init; }
+
+    /// <summary>What a person wants AI to know about this field, instead of the help text.</summary>
+    public string? Note { get; init; }
 
     /// <summary>True only when a concrete default value is discoverable from schema/config.</summary>
     public bool HasDefaultValueHint { get; init; }

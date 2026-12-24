@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using Examine;
+using UMBFY.Umbraco.ContentStudio.Ai.Consent;
 using UMBFY.Umbraco.ContentStudio.Inventory;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.PageContent;
@@ -149,6 +150,57 @@ public sealed class PageContentHostTests(ContentStudioHost host)
         Assert.Equal(icon.Key, entries[1].Content.Value<MediaWithCrops>("icon")!.Key);
         Assert.DoesNotContain(created.Sections.Single(s => s.SectionId == "s1").Gaps, g => g.Kind == PageContentGapKinds.Image);
         Assert.Contains(created.Sections.Single(s => s.SectionId == "s4").Gaps, g => g.PropertyAlias == "entries.icon");
+    }
+
+    [Fact]
+    public async Task BlockSettings_DecideWhatIsWritten_AndANoteReachesTheAi_OnlyWithConsent()
+    {
+        host.Ai.BreakSection = null;
+        PagePlanView plan = await ApprovedPlanAsync(host.PageType);
+        PageContentView before = await WriteAsync(plan);
+        int sent = host.Ai.Requests.Count;
+        await using (await host.ChangeBlockAsync(
+            host.PlainHero, ("lead", "you", null), ("photo", "never", null), ("linkUrl", "ai", null), ("headline", null, "At most four words")))
+        {
+            // The plan holds, because the settings of a field do not change which blocks fit the page.
+            PageContentView written = await WriteAsync(await ApprovedPlanAsync(host.PageType));
+            PageContentSection hero = written.Sections.Single(s => s.SectionId == "s1");
+            Assert.Equal(["headline", "body", "linkUrl"], hero.Values.Select(v => v.Key));
+            Assert.Empty(hero.PictureIdeas);
+            Assert.Contains(hero.Gaps, g => g is { PropertyAlias: "lead", Mandatory: false });
+            Assert.Contains(hero.Gaps, g => g is { PropertyAlias: "photo", Mandatory: true });
+            Assert.Contains(host.Ai.Requests.Skip(sent), r => r.UntrustedSegments.Any(s => s.Text.Contains("At most four words", StringComparison.Ordinal)));
+            Assert.DoesNotContain(host.Ai.Requests, r => r.Instructions.Contains("At most four words", StringComparison.Ordinal));
+
+            await host.RevokeConsentAsync();
+            await host.GrantConsentAsync(without: AiConsentDataCategory.SemanticGuidance);
+            try
+            {
+                sent = host.Ai.Requests.Count;
+                Assert.Equal(ProposalStates.ReadyForReview, (await WriteAsync(await ApprovedPlanAsync(host.PageType))).State);
+                Assert.True(host.Ai.Requests.Count > sent);
+                Assert.DoesNotContain(
+                    host.Ai.Requests.Skip(sent), r => r.UntrustedSegments.Any(s => s.Text.Contains("At most four words", StringComparison.Ordinal)));
+            }
+            finally
+            {
+                await host.RevokeConsentAsync();
+                await host.GrantConsentAsync();
+            }
+
+            // Text that was written before somebody took the field back is left out of the page.
+            Assert.Contains(before.Sections.Single(s => s.SectionId == "s1").Values, v => v.Key == "lead");
+            PageContentView created = await host.Get<IPageContentService>().CreateDraftAsync(
+                before.ProposalId,
+                new PageContentCreateDraftRequest
+                {
+                    ExpectedRevision = before.ProposalRevision, AcceptedSectionIds = [.. before.Sections.Select(s => s.SectionId)],
+                },
+                host.Admin);
+            IPublishedElement banner = Render(created.CreatedDocumentKey!.Value, null)[0].Content;
+            Assert.Equal("Text for headline", banner.Value<string>("headline"));
+            Assert.False(banner.HasValue("lead"));
+        }
     }
 
     [Fact]

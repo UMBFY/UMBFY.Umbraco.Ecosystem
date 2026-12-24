@@ -203,6 +203,24 @@ public sealed class TranslationMapTests
         Assert.Equal(texts.Select(t => t.Id), TranslationSource.ReadGroups(items).SelectMany(g => g.Texts).Select(t => t.Id));
     }
 
+    [Fact]
+    public void AFieldIsLeftAlone_AsThePersonDecided()
+    {
+        StoredProperty Of(string? use) => new(Title with { Use = use, HelpText = "At most six words" }, true, "Our services", null);
+        Assert.Equal("At most six words", Assert.Single(Map(Of(null)).Texts).Help);
+
+        // "You fill it": not improved, but part of a translation. "Never change it": copied as it is.
+        Assert.Single(Map(Of(BlockFieldFiller.You)).Texts);
+        Assert.Empty(Improve(Of(BlockFieldFiller.You)).Texts);
+        Assert.Empty(Improve(Of(BlockFieldFiller.Never)).Texts);
+        TranslationMap never = Map(Of(BlockFieldFiller.Never));
+        Assert.Empty(never.Texts);
+        Assert.Empty(never.Skipped);
+        ComponentPropertyIntelligence code = Property("cssClass", PropertyEditorKind.ShortText);
+        Assert.Empty(Map(new StoredProperty(code, true, "Our services", null)).Texts);
+        Assert.Single(Map(new StoredProperty(code with { Use = BlockFieldFiller.Ai }, true, "Our services", null)).Texts);
+    }
+
     private static TranslationMap Map(StoredProperty property, IReadOnlyDictionary<string, string>? accepted = null) =>
         TranslationMap.Create(Catalogue(), [property], English, Danish, replace: false, translations: accepted);
 

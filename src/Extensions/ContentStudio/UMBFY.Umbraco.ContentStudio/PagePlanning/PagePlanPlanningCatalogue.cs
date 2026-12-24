@@ -31,9 +31,8 @@ public static class PagePlanPlanningCatalogue
 
         PagePlanComponentSelection.Result selection = PagePlanComponentSelection.Select(scoped, request, MaxComponents);
         IReadOnlyList<ComponentIntelligenceEntry> components = selection.Selected;
-        HashSet<Guid> leftOut = selection.Omitted.Count == 0
-            ? []
-            : [.. scoped.AllowedComponents.Select(c => c.Key).Except(components.Select(c => c.Key))];
+        HashSet<Guid> leftOut =
+            [.. scoped.AllowedComponents.Select(c => c.Key).Except(components.Select(c => c.Key))];
 
         var payload = new
         {

@@ -14,6 +14,8 @@ using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Strings;
 using Xunit;
 
+using UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
+
 namespace UMBFY.Umbraco.ContentStudio.HostTests;
 
 /// <summary>Umbraco keeps static state, so all tests share one site and run one after another.</summary>
@@ -284,14 +286,14 @@ public sealed class ContentStudioHost : IAsyncLifetime
         await GrantConsentAsync();
     }
 
-    public async Task GrantConsentAsync()
+    public async Task GrantConsentAsync(string? without = null)
     {
         AiConsentView consent = await Get<IAiTransmissionConsentService>().GrantAsync(
             new AiConsentGrantRequest
             {
                 ConnectionId = ConnectionId,
                 SiteRootKey = Home.Key,
-                DataCategories = [.. AiConsentDataCategory.All],
+                DataCategories = [.. AiConsentDataCategory.All.Where(c => c != without)],
                 PolicyVersion = ContentStudioAiConstants.ConsentPolicyVersion,
                 Acknowledged = true,
             },
@@ -311,6 +313,31 @@ public sealed class ContentStudioHost : IAsyncLifetime
         var configuration = (IConfigurationRoot)Get<IConfiguration>();
         configuration[$"UMBFY:ContentStudio:Ai:Jobs:{name}"] = value;
         configuration.Reload();
+    }
+
+    /// <summary>Changes a block type, which the other tests use too. Dispose the result to make it automatic again.</summary>
+    public async Task<IAsyncDisposable> ChangeBlockAsync(IContentType block, params (string Alias, string? Use, string? Note)[] fields)
+    {
+        await SaveAsync(fields);
+        return new Undo(() => SaveAsync([]));
+
+        async Task<ComponentIntelligenceEntry> SaveAsync((string Alias, string? Use, string? Note)[] changes)
+        {
+            ComponentIntelligenceEntry entry = (await Get<IComponentIntelligenceService>().GetEntryAsync(block.Key))!;
+            return (await Get<IBlockSettingsService>().SaveAsync(
+                block.Key,
+                new BlockSettingsWriteRequest
+                {
+                    Fields = [.. changes.Select(c => new BlockFieldSetting(entry.Properties.Single(p => p.Alias == c.Alias).Key, c.Use, c.Note))],
+                    ExpectedRevision = entry.SettingsRevision,
+                },
+                Admin.Key))!;
+        }
+    }
+
+    private sealed class Undo(Func<Task> undo) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync() => await undo();
     }
 
     /// <summary>Stops the job worker for a test that needs the queue for itself.</summary>

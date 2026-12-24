@@ -1817,7 +1817,8 @@ public sealed class ComponentIntelligenceTests
             roots ?? CreateDefaultRoots(),
             contentScope ?? new FakeKnowledgeContentValidator(),
             content ?? Unused.Create<IContentService>(),
-            idKeys ?? Unused.Create<IIdKeyMap>());
+            idKeys ?? Unused.Create<IIdKeyMap>(),
+            new InMemoryBlockSettingsStore());
     }
 
     private static FakeWebsiteRootValidator CreateDefaultRoots()

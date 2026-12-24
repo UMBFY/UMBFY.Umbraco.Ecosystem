@@ -80,6 +80,30 @@ public sealed class PageContentFieldTests
     }
 
     [Fact]
+    public void Planner_FollowsWhatAPersonDecided()
+    {
+        ComponentIntelligenceEntry item = Element(Property("text", PropertyEditorKind.ShortText));
+        ComponentIntelligenceEntry off = Element(Property("text", PropertyEditorKind.ShortText), Property("body", PropertyEditorKind.RichText)) with { AiMayUse = false };
+        ComponentPropertyIntelligence list = Property("rows", PropertyEditorKind.BlockList);
+        ComponentPropertyIntelligence Text(string alias, string? use, bool mandatory = false) => Property(alias, PropertyEditorKind.ShortText, mandatory) with { Use = use };
+        PageContentFieldPlan plan = PageContentFieldPlanner.Plan(
+            Element(
+                Text("heading", null) with { Note = "Six words", HelpText = "Help" }, Text("lead", null) with { HelpText = new string('h', 400) },
+                Text("price", BlockFieldFiller.You), Text("legal", BlockFieldFiller.Never), Text("code", BlockFieldFiller.Never, mandatory: true),
+                Text("cssClass", BlockFieldFiller.Ai), Property("photo", PropertyEditorKind.MediaPicker) with { Use = BlockFieldFiller.Never }, list),
+            Catalogue([off, item], List(list, off, item)));
+
+        Assert.Equal(["heading", "lead", "cssClass", "rows"], plan.Fields.Select(f => f.Key));
+        Assert.Equal(["Six words", new string('h', 300)], plan.Fields.Take(2).Select(f => f.Help));
+        Assert.Equal(["price:value", "code:value"], plan.Gaps.Select(g => $"{g.PropertyAlias}:{g.Kind}"));
+        Assert.Empty(plan.Pictures);
+        Assert.Equal(item.Key, plan.Fields[3].ItemElementTypeKey);
+
+        Assert.Contains("'help'", PageContentPrompt.BuildInstructions(plan.Fields, "en-US", false, includeHelp: true), StringComparison.Ordinal);
+        Assert.DoesNotContain("'help'", PageContentPrompt.BuildInstructions(plan.Fields, "en-US", false), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Links_GetProposedWords_AndOnlyPickersForPagesCount()
     {
         ComponentPropertyIntelligence members = Property("members", PropertyEditorKind.ContentPicker) with { PropertyEditorAlias = "Umbraco.MultiNodeTreePicker", Constraints = new PropertyEditorConstraints { PicksPages = false } };
