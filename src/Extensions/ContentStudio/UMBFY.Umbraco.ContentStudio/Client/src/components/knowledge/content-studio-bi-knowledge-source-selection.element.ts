@@ -10,6 +10,7 @@ import {
 import { knowledgeStatusLabel, labelDocument, sourceDisplayLabel } from "./knowledge-display.helpers.js";
 import { knowledgeSharedStyles } from "./knowledge-shared.styles.js";
 import type { KnowledgeFormState } from "./knowledge-types.js";
+import { contentStudioSelectStyles } from "../../ui/select.js";
 
 @customElement("umbfy-content-studio-bi-knowledge-source-selection")
 export class ContentStudioBiKnowledgeSourceSelectionElement extends UmbLitElement {
@@ -201,16 +202,15 @@ export class ContentStudioBiKnowledgeSourceSelectionElement extends UmbLitElemen
           <uui-label slot="label">${this.localize.term("contentStudio_biLanguage")}</uui-label>
           ${this.languages.length
             ? html`<select
-                .value=${form.culture}
                 ?disabled=${ro}
                 @change=${(e: Event) =>
                   this.#fire("umbfy-bi-knowledge-form-change", {
                     patch: { culture: (e.target as HTMLSelectElement).value },
                   })}
               >
-                <option value=""></option>
+                <option value="" .selected=${form.culture === ""}></option>
                 ${this.languages.map(
-                  (lang) => html`<option value=${lang.isoCode} ?selected=${lang.isoCode === form.culture}>
+                  (lang) => html`<option value=${lang.isoCode} .selected=${lang.isoCode === form.culture}>
                     ${lang.name} (${lang.isoCode})
                   </option>`,
                 )}
@@ -289,7 +289,7 @@ export class ContentStudioBiKnowledgeSourceSelectionElement extends UmbLitElemen
     `;
   }
 
-  static override styles = [knowledgeSharedStyles];
+  static override styles = [contentStudioSelectStyles, knowledgeSharedStyles];
 }
 
 export default ContentStudioBiKnowledgeSourceSelectionElement;

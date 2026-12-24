@@ -31,6 +31,7 @@ import {
   type ContentStudioRequestErrorKind,
 } from "../api/content-studio-http.js";
 import { semanticRoleLabel } from "./studio/semantic-role-labels.js";
+import { contentStudioSelectStyles } from "../ui/select.js";
 
 const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
   unauthorized: "contentStudio_statusUnauthorized",
@@ -107,7 +108,9 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
 
     try {
       this._schema = await fetchContentStudioSchema(() => this.#authConfig(), abort.signal);
-      const first = this.#allTypes()[0];
+      // A link from another screen can name the type to work on.
+      const wanted = new URLSearchParams(globalThis.location?.search ?? "").get("type");
+      const first = this.#allTypes().find((type) => type.alias === wanted) ?? this.#allTypes()[0];
       if (first && !this._contentTypeKey) {
         this._contentTypeKey = first.key;
       }
@@ -420,21 +423,20 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
         <label>
           <span>${this.localize.term("contentStudio_mappingsContentType")}</span>
           <select
-            .value=${this._contentTypeKey}
             @change=${(e: Event) => {
               this._contentTypeKey = (e.target as HTMLSelectElement).value;
               void this.#reload();
             }}
           >
             ${types.map(
-              (t) => html`<option value=${t.key} ?selected=${t.key === this._contentTypeKey}>
+              (t) => html`<option value=${t.key} .selected=${t.key === this._contentTypeKey}>
                 ${t.name} (${t.alias})
               </option>`,
             )}
           </select>
         </label>
         <uui-button look="secondary" @click=${() => void this.#reload()}>
-          ${this.localize.term("contentStudio_statusRetry")}
+          ${this.localize.term("contentStudio_refresh")}
         </uui-button>
         <uui-button
           look="primary"
@@ -600,15 +602,14 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
       <td>
         <select
           ?disabled=${busy}
-          .value=${mapping.propertyAlias ?? ""}
           @change=${(e: Event) => {
             const alias = (e.target as HTMLSelectElement).value;
             if (alias) void this.#setProperty(mapping, alias);
           }}
         >
-          <option value="">${this.localize.term("contentStudio_mappingsChooseProperty")}</option>
+          <option value="" .selected=${(mapping.propertyAlias ?? "") === ""}>${this.localize.term("contentStudio_mappingsChooseProperty")}</option>
           ${properties.map(
-            (p) => html`<option value=${p.alias} ?selected=${p.alias === mapping.propertyAlias}>
+            (p) => html`<option value=${p.alias} .selected=${p.alias === mapping.propertyAlias}>
               ${p.alias} (${p.kind})
             </option>`,
           )}
@@ -639,6 +640,7 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
   }
 
   static override styles = [
+    contentStudioSelectStyles,
     css`
       :host {
         display: flex;

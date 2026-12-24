@@ -1,4 +1,4 @@
-import { css, customElement, html, nothing, state } from "@umbraco-cms/backoffice/external/lit";
+import { css, customElement, html, nothing, property, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { umbOpenModal, UMB_CONFIRM_MODAL } from "@umbraco-cms/backoffice/modal";
@@ -53,7 +53,13 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
   @state() private _connections: AiConnectionView[] = [];
   @state() private _consents: AiConsentView[] = [];
   @state() private _keyRing?: AiKeyRingHealth;
+  /** Leaves out the introduction where the surrounding screen already gives it. */
+  @property({ type: Boolean })
+  compact = false;
+
   @state() private _busyId?: string;
+  /** Connection whose less common actions are shown. */
+  @state() private _moreId?: string;
   @state() private _message?: string;
   @state() private _testResult?: AiConnectionTestResult;
   @state() private _models?: AiModelDiscoveryResult;
@@ -91,7 +97,6 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
   async #load() {
     this._loading = true;
     this._error = undefined;
-    this._message = undefined;
     try {
       const [providers, connections, keyRing, consents] = await Promise.all([
         fetchAiProviders(() => this.#authConfig()),
@@ -310,7 +315,9 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
     return html`
       <div class="page" data-testid="cs-ai-connections-dashboard">
         <uui-box headline=${this.localize.term("contentStudio_aiConnectionsDashboardTitle")}>
-          <p class="meta">${this.localize.term("contentStudio_aiConnectionsDashboardIntro")}</p>
+          ${this.compact
+            ? nothing
+            : html`<p class="meta">${this.localize.term("contentStudio_aiConnectionsDashboardIntro")}</p>`}
           ${this._loading
             ? html`<p role="status">${this.localize.term("contentStudio_statusLoading")}</p>`
             : nothing}
@@ -341,27 +348,10 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
           </div>`
         : html`
             <section>
-              <h3>${this.localize.term("contentStudio_aiProvidersInstalled")}</h3>
-              <ul class="list">
-                ${data.providers.map(
-                  (p) => html`<li data-testid="cs-ai-provider-row">
-                    <strong>${p.displayName}</strong>
-                    <span class="meta">${p.description}</span>
-                    ${(p.accountAuthorizationOptions ?? []).map(
-                      (opt) => html`<p class="meta">
-                        ${opt.displayName}: <em>${opt.statusLabel}</em> — ${opt.explanation}
-                      </p>`,
-                    )}
-                  </li>`,
-                )}
-              </ul>
-            </section>
-
-            <section>
               <div class="row">
-                <h3>${this.localize.term("contentStudio_aiConnectionsTitle")}</h3>
                 <uui-button
-                  look="primary"
+                  look=${this._connections.length ? "secondary" : "primary"}
+                  color=${this._connections.length ? "default" : "positive"}
                   data-testid="cs-ai-connection-add"
                   @click=${() => void this.#addConnection()}
                   >${this.localize.term("contentStudio_aiConnectionAdd")}</uui-button
@@ -406,17 +396,23 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
       <div class="connection-head">
         <div class="connection-title">
           <strong>${connection.displayName}</strong>
-          <span class="meta">${connection.providerDisplayName ?? connection.providerId}</span>
+          ${connection.providerDisplayName === connection.displayName
+            ? nothing
+            : html`<span class="meta">${connection.providerDisplayName ?? connection.providerId}</span>`}
         </div>
         <div class="chips" aria-label=${connection.displayName}>
           <span class="chip ${connection.enabled ? "chip-on" : "chip-off"}"
             >${connection.enabled
-              ? this.localize.term("contentStudio_aiConnectionEnable")
-              : this.localize.term("contentStudio_aiConnectionDisable")}</span
+              ? this.localize.term("contentStudio_aiConnectionStateOn")
+              : this.localize.term("contentStudio_aiConnectionStateOff")}</span
           >
-          <span class="chip">${connection.status}</span>
-          <span class="chip">${connection.credentialState}</span>
-          <span class="chip ${consent ? "chip-on" : ""}"
+          ${connection.enabled && connection.status !== "Available"
+            ? html`<span class="chip chip-warn">${this.localize.term("contentStudio_aiConnectionNeedsAttention")}</span>`
+            : nothing}
+          ${connection.credentialState !== "Configured" && connection.credentialState !== "NotRequired"
+            ? html`<span class="chip chip-warn">${this.localize.term("contentStudio_aiConnectionNoKey")}</span>`
+            : nothing}
+          <span class="chip ${consent ? "" : "chip-warn"}"
             >${consent
               ? this.localize.term("contentStudio_aiConsentActive")
               : this.localize.term("contentStudio_aiConsentMissing")}</span
@@ -457,14 +453,32 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
               >${this.localize.term("contentStudio_aiConnectionTest")}</uui-button
             >`
           : nothing}
+        <uui-button look="secondary" .disabled=${busy} @click=${() => void this.#manageConsent(connection)}
+          >${this.localize.term("contentStudio_aiConsentManage")}</uui-button
+        >
+        <uui-button
+          look="placeholder"
+          data-testid="cs-ai-connection-more"
+          aria-expanded=${this._moreId === connection.id ? "true" : "false"}
+          @click=${() => (this._moreId = this._moreId === connection.id ? undefined : connection.id)}
+          >${this.localize.term("contentStudio_aiConnectionMore")}</uui-button
+        >
+        ${this._moreId === connection.id ? this.#renderMoreActions(connection, provider, busy) : nothing}
+      </div>
+    </li>`;
+  }
+
+  #renderMoreActions(
+    connection: AiConnectionView,
+    provider: ContentStudioAiProvidersResponse["providers"][number] | undefined,
+    busy: boolean,
+  ) {
+    return html`
         ${provider?.capabilities.modelListing
           ? html`<uui-button look="secondary" .disabled=${busy} @click=${() => void this.#discover(connection)}
               >${this.localize.term("contentStudio_aiConnectionModels")}</uui-button
             >`
           : nothing}
-        <uui-button look="secondary" .disabled=${busy} @click=${() => void this.#manageConsent(connection)}
-          >${this.localize.term("contentStudio_aiConsentManage")}</uui-button
-        >
         ${connection.credentialState === "Configured"
           ? html`<uui-button look="secondary" color="warning" .disabled=${busy} @click=${() => void this.#deleteCredential(connection)}
               >${this.localize.term("contentStudio_aiCredentialDelete")}</uui-button
@@ -473,8 +487,7 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
         <uui-button look="secondary" color="danger" .disabled=${busy} @click=${() => void this.#deleteConnection(connection)}
           >${this.localize.term("contentStudio_aiConnectionDelete")}</uui-button
         >
-      </div>
-    </li>`;
+    `;
   }
 
   static override styles = css`
@@ -487,7 +500,7 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
     }
     .meta {
       color: var(--uui-color-text-alt);
-      font-size: var(--uui-type-small-size, var(--uui-font-size-small));
+      font-size: var(--uui-type-small-size);
       margin: 0;
     }
     .empty {
@@ -531,7 +544,7 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
       padding: 0 var(--uui-size-space-2);
       border: 1px solid var(--uui-color-border);
       border-radius: var(--uui-border-radius);
-      font-size: var(--uui-type-small-size, var(--uui-font-size-small));
+      font-size: var(--uui-type-small-size);
       color: var(--uui-color-text-alt);
       background: var(--uui-color-surface-alt, transparent);
       line-height: 1.6;
@@ -552,7 +565,8 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
     }
     .row {
       display: flex;
-      justify-content: space-between;
+      justify-content: flex-end;
+      margin-bottom: var(--uui-size-space-3);
       align-items: center;
       gap: var(--uui-size-space-3);
     }
@@ -575,7 +589,7 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
     }
     .status-warn {
       color: var(--uui-color-warning-standalone, var(--uui-color-warning));
-      font-size: var(--uui-type-small-size, var(--uui-font-size-small));
+      font-size: var(--uui-type-small-size);
     }
     .ok {
       color: var(--uui-color-positive);

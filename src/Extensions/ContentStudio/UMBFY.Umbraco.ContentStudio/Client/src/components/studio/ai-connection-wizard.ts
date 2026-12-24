@@ -9,22 +9,29 @@ export const PILOT_FAKE_PROVIDER_ID = "umbfy.contentstudio.ai.pilot-fake";
 export const PILOT_FAKE_ENDPOINT = "http://127.0.0.1:9";
 export const INSTALLATION_WIDE_SCOPE = "00000000-0000-0000-0000-000000000000";
 
-export type AiConnectionWizardStepId =
-  | "provider"
-  | "credentials"
-  | "verify"
-  | "scope"
-  | "consent"
-  | "review";
+export type AiConnectionWizardStepId = "connect" | "model" | "consent";
 
-export const AI_CONNECTION_WIZARD_STEPS: AiConnectionWizardStepId[] = [
-  "provider",
-  "credentials",
-  "verify",
-  "scope",
-  "consent",
-  "review",
-];
+export const AI_CONNECTION_WIZARD_STEPS: AiConnectionWizardStepId[] = ["connect", "model", "consent"];
+
+/** Fields most people need. Everything else has a working default and stays under "More settings". */
+export function isEverydayField(field: { fieldId: string; kind: string; required: boolean }): boolean {
+  return field.required || (field.kind === "Text" && /image/i.test(field.fieldId));
+}
+
+/**
+ * The exact setting that lets the website call a blocked provider address, or undefined when the
+ * message is about something else. Content Studio only shows it; an operator has to add it.
+ */
+export function outboundHostSettingFor(message: string | undefined, endpoint: string): string | undefined {
+  if (!/allowlist/i.test(message ?? "")) return undefined;
+  let host: string;
+  try {
+    host = new URL(endpoint.trim()).host;
+  } catch {
+    return undefined;
+  }
+  return JSON.stringify({ UMBFY: { ContentStudio: { Ai: { AllowedOutboundHosts: [host] } } } }, null, 2);
+}
 
 export type AiAuthStrategy = "api-key" | "oauth-account";
 
@@ -96,11 +103,6 @@ export function isOAuthAccountMode(mode: string | undefined): boolean {
 
 export function wizardStepIndex(step: AiConnectionWizardStepId): number {
   return AI_CONNECTION_WIZARD_STEPS.indexOf(step);
-}
-
-export function nextWizardStep(step: AiConnectionWizardStepId): AiConnectionWizardStepId | undefined {
-  const i = wizardStepIndex(step);
-  return i >= 0 ? AI_CONNECTION_WIZARD_STEPS[i + 1] : undefined;
 }
 
 export function previousWizardStep(step: AiConnectionWizardStepId): AiConnectionWizardStepId | undefined {

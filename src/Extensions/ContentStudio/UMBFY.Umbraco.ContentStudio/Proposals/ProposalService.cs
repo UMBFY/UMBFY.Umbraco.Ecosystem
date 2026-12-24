@@ -6,6 +6,7 @@ using UMBFY.Umbraco.ContentStudio.Discovery;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Health.Models;
 using UMBFY.Umbraco.ContentStudio.Jobs;
+using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 using UMBFY.Umbraco.ContentStudio.Semantics;
@@ -140,6 +141,7 @@ public sealed class ProposalService : IProposalService
                 Culture = proposal.Culture,
                 CreatedUtc = proposal.CreatedUtc,
                 ExpiresUtc = proposal.ExpiresUtc,
+                ReviewKind = PagePlanApplyIsolation.ReviewKind(proposal, job, items),
                 ItemCount = items.Count,
                 PendingCount = items.Count(i => i.ItemState == ProposalItemStates.Pending),
                 AcceptedCount = items.Count(i => i.ItemState == ProposalItemStates.Accepted),
@@ -387,6 +389,10 @@ public sealed class ProposalService : IProposalService
         if (biAuthFailure is not null)
             throw new ProposalReadForbiddenException(BusinessDiscoveryFailureCodes.UserMessage(biAuthFailure));
 
+        // Without this, a generic accept or reject would overwrite the state another review screen depends on.
+        if (PagePlanApplyIsolation.ReviewKind(proposal, job) is not null)
+            throw new ProposalValidationException(PagePlanApplyIsolation.ApplyBlockedMessage);
+
         proposal = await DetectAndMarkStaleIfNeededAsync(proposal, job, cancellationToken).ConfigureAwait(false)
             ?? proposal;
 
@@ -449,6 +455,11 @@ public sealed class ProposalService : IProposalService
         CancellationToken cancellationToken)
     {
         if (!ProposalStates.IsReviewable(proposal.State))
+            return proposal;
+
+        // Their fences cover other inputs than a text proposal's. Each review screen checks its own, so comparing them here
+        // would mark finished work stale just because somebody looked at it.
+        if (PagePlanApplyIsolation.ReviewKind(proposal, job) is not null)
             return proposal;
 
         string? reason = await EvaluateStaleReasonAsync(proposal, job, cancellationToken).ConfigureAwait(false);
@@ -618,7 +629,8 @@ public sealed class ProposalService : IProposalService
         GenerationJobDto? job,
         bool canDecide)
     {
-        bool reviewable = ProposalStates.IsReviewable(proposal.State);
+        string? reviewKind = PagePlanApplyIsolation.ReviewKind(proposal, job, items);
+        bool reviewable = reviewKind is null && ProposalStates.IsReviewable(proposal.State);
         return new ProposalView
         {
             Id = proposal.Id,
@@ -632,6 +644,7 @@ public sealed class ProposalService : IProposalService
             SchemaFingerprint = proposal.SchemaFingerprint,
             MappingRevision = proposal.MappingRevision,
             PromptTemplateVersion = proposal.PromptTemplateVersion,
+            ReviewKind = reviewKind,
             ProviderId = proposal.ProviderId,
             ModelId = proposal.ModelId,
             CorrelationId = proposal.CorrelationId,
@@ -639,7 +652,7 @@ public sealed class ProposalService : IProposalService
             ExpiresUtc = proposal.ExpiresUtc,
             RequestedByPrincipalKey = job?.RequestedByPrincipalKey ?? Guid.Empty,
             StaleReason = proposal.State == ProposalStates.Stale ? "inputs-changed" : null,
-            HealthImpactNotes = BuildHealthImpactNotes(items),
+            HealthImpactNotes = reviewKind is null ? BuildHealthImpactNotes(items) : [],
             Items = items.Select(i =>
             {
                 bool unsupported = i.ItemState == ProposalItemStates.Unsupported || !string.IsNullOrEmpty(i.UnsupportedReason);

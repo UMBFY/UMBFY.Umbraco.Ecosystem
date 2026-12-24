@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  jobTypeTerm,
   activityIsPartiallyAvailable,
   activitySectionFromError,
   activitySectionFromItems,
@@ -27,5 +28,13 @@ describe("activity section status helpers", () => {
     expect(
       activityIsPartiallyAvailable({ kind: "ready" }, { kind: "empty" }, { kind: "ready" }),
     ).toBe(false);
+  });
+});
+
+describe("jobTypeTerm", () => {
+  it("says what each job made", () => {
+    expect(jobTypeTerm("page-plan")).toBe("contentStudio_proposalKindPagePlan");
+    expect(jobTypeTerm("business-discovery")).toBe("contentStudio_proposalsKindDiscovery");
+    expect(jobTypeTerm("generate-fields")).toBe("contentStudio_proposalKindText");
   });
 });

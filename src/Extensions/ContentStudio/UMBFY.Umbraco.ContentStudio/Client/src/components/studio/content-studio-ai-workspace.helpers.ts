@@ -1,6 +1,5 @@
 import type { AiConnectionView } from "../../api/content-studio-ai-connections.api.js";
 import type { GenerationWorkspaceOperation } from "../../api/content-studio-workspace.api.js";
-import { CONTENT_STUDIO_NAV_ITEMS, CONTENT_STUDIO_SECTION_PATH } from "../../constants.js";
 
 export const EMPTY_GUID = "00000000-0000-0000-0000-000000000000";
 
@@ -25,24 +24,6 @@ export const OPERATION_OPTIONS: OperationOption[] = [
   { value: "social", term: "contentStudio_aiStudioOpSocial" },
   { value: "health-remediate", term: "contentStudio_aiStudioOpHealth" },
 ];
-
-export type RoadmapOperationOption = {
-  value: string;
-  term: string;
-};
-
-/** Roadmap-only operations — shown disabled; never submitted to APIs. */
-export const ROADMAP_OPERATION_OPTIONS: RoadmapOperationOption[] = [
-  { value: "block-grid", term: "contentStudio_aiWorkspaceOpBlockGrid" },
-  { value: "image-generation", term: "contentStudio_aiWorkspaceOpImage" },
-  { value: "translation", term: "contentStudio_aiWorkspaceOpTranslation" },
-];
-
-const ROADMAP_VALUES = new Set(ROADMAP_OPERATION_OPTIONS.map((o) => o.value));
-
-export function isRoadmapOperation(value: string): boolean {
-  return ROADMAP_VALUES.has(value);
-}
 
 export function filterConnectionsForSite(
   connections: readonly AiConnectionView[],
@@ -79,7 +60,6 @@ export function operationIsActionable(
   operation: string,
   supportedOperations: readonly string[] | undefined,
 ): boolean {
-  if (isRoadmapOperation(operation)) return false;
   if (!supportedOperations?.length) return true;
 
   const normalized = new Set(supportedOperations.map((s) => s.trim().toLowerCase()));
@@ -97,12 +77,6 @@ export function operationIsActionable(
     );
   }
   return OPERATION_OPTIONS.some((o) => o.value === op);
-}
-
-export function businessBrandStudioHref(): string {
-  const pathname =
-    CONTENT_STUDIO_NAV_ITEMS.find((n) => n.pathname === "business-brand")?.pathname ?? "business-brand";
-  return `${CONTENT_STUDIO_SECTION_PATH}/view/${pathname}`;
 }
 
 export function truncatePreview(value: string, max = 160): string {

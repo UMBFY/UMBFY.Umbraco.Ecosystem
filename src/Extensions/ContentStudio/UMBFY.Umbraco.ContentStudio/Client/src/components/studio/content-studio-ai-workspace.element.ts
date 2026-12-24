@@ -1,9 +1,9 @@
 import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
+import { CONTENT_STUDIO_SECTION_PATH } from "../../constants.js";
 import { css, customElement, html, nothing, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { UMB_MODAL_MANAGER_CONTEXT } from "@umbraco-cms/backoffice/modal";
-import "./content-studio-page-composer.element.js";
 import { fetchAiConnections, type AiConnectionView } from "../../api/content-studio-ai-connections.api.js";
 import {
   fetchContentStudioInventory,
@@ -49,15 +49,14 @@ import {
   BRIEF_MAX,
   EMPTY_GUID,
   OPERATION_OPTIONS,
-  ROADMAP_OPERATION_OPTIONS,
   type AiWorkspaceStep,
-  businessBrandStudioHref,
   filterConnectionsForSite,
   operationIsActionable,
   truncatePreview,
 } from "./content-studio-ai-workspace.helpers.js";
 import { semanticRoleLabel } from "./semantic-role-labels.js";
 import { DestinationRequestGate, STUDIO_PAGE_SIZE, studioScopeKey } from "./studio-destination.shared.js";
+import { contentStudioSelectStyles, selectOptions } from "../../ui/select.js";
 
 const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
   unauthorized: "contentStudio_statusUnauthorized",
@@ -769,7 +768,7 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
           const active = this._step === step;
           const done = STEPS.indexOf(this._step) > index;
           return html`<span class="step ${active ? "is-active" : ""} ${done ? "is-done" : ""}"
-            >${this.localize.term(STEP_TERMS[step])}</span
+            >${index + 1}. ${this.localize.term(STEP_TERMS[step])}</span
           >`;
         })}
       </nav>
@@ -808,10 +807,16 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
     const page = this._inventory;
     return html`
       <uui-box headline=${this.localize.term("contentStudio_aiWorkspaceSelectContent")}>
-        <p class="muted">${this.localize.term("contentStudio_aiWorkspaceSelectContentHint")}</p>
+        <p class="muted">
+          ${this.localize.term("contentStudio_aiWorkspaceSelectContentHint")}
+          <a class="discovery-link" href=${`${CONTENT_STUDIO_SECTION_PATH}/view/create-page`}
+            >${this.localize.term("contentStudio_aiWorkspaceCreatePageLink")}</a
+          >
+        </p>
         <div class="filters">
           <uui-input
             label=${this.localize.term("contentStudio_inventorySearch")}
+            placeholder=${this.localize.term("contentStudio_inventorySearch")}
             .value=${this._inventorySearch}
             @input=${(e: Event) => {
               this._inventorySearch = (e.target as HTMLInputElement).value;
@@ -821,7 +826,7 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
             }}
           ></uui-input>
           <uui-button look="secondary" @click=${() => this.#applyInventoryFilters()}
-            >${this.localize.term("contentStudio_inventorySearch")}</uui-button
+            >${this.localize.term("contentStudio_search")}</uui-button
           >
         </div>
         ${this._inventoryLoading
@@ -886,37 +891,14 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
           <uui-label slot="label" for="cs-aiw-operation"
             >${this.localize.term("contentStudio_aiStudioOperation")}</uui-label
           >
-          <uui-select
+          <select
             id="cs-aiw-operation"
             data-testid="cs-ai-operation"
-            label=${this.localize.term("contentStudio_aiStudioOperation")}
-            .options=${operationOptions}
+            aria-label=${this.localize.term("contentStudio_aiStudioOperation")}
             @change=${(e: Event) => void this.#onOperationChange(e)}
-          ></uui-select>
+          >${selectOptions(operationOptions)}</select>
         </uui-form-layout-item>
-        <div class="roadmap" role="group" aria-label=${this.localize.term("contentStudio_aiWorkspaceRoadmapHint")}>
-          <p class="muted">${this.localize.term("contentStudio_aiWorkspaceRoadmapHint")}</p>
-          ${ROADMAP_OPERATION_OPTIONS.map(
-            (op) => html`<div class="roadmap-item">
-              <uui-button look="secondary" disabled label=${this.localize.term(op.term)}
-                >${this.localize.term(op.term)}</uui-button
-              >
-              <uui-tag look="secondary" color="default"
-                >${this.localize.term("contentStudio_aiWorkspaceRoadmapUnavailable")}</uui-tag
-              >
-            </div>`,
-          )}
-        </div>
       </uui-box>
-
-      <uui-box headline=${this.localize.term("contentStudio_biSectionDiscovery")}>
-        <p class="muted">${this.localize.term("contentStudio_aiWorkspaceDiscoveryHint")}</p>
-        <a class="discovery-link" href=${businessBrandStudioHref()}
-          >${this.localize.term("contentStudio_aiWorkspaceDiscoveryLink")}</a
-        >
-      </uui-box>
-
-      <umbfy-content-studio-page-composer></umbfy-content-studio-page-composer>
 
       <div class="step-actions">
         <uui-button look="secondary" @click=${() => {
@@ -946,10 +928,10 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
               <div class="issue">
                 <span>${issue.message}</span>
                 ${issue.remedy === "settings-ai"
-                  ? html`<span class="remedy">${this.localize.term("contentStudio_aiStudioLinkSettingsAi")}</span>`
+                  ? html`<a class="remedy" href=${this.#settingsHref("ai")}>${this.localize.term("contentStudio_aiStudioLinkSettingsAi")}</a>`
                   : nothing}
                 ${issue.remedy === "settings-mappings"
-                  ? html`<span class="remedy">${this.localize.term("contentStudio_aiStudioLinkMappings")}</span>`
+                  ? html`<a class="remedy" href=${this.#settingsHref("mappings")}>${this.localize.term("contentStudio_aiStudioLinkMappings")}</a>`
                   : nothing}
               </div>
             </li>`,
@@ -959,7 +941,42 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
     `;
   }
 
+  /** AI can only change fields a person has linked, so without any the one useful step is to link them. */
+  #needsMappings(): boolean {
+    return !!this._readiness && !this._readiness.hasWriteEligibleMappings;
+  }
+
+  #settingsHref(tab: string): string {
+    const type = tab === "mappings" ? this._selected?.documentTypeAlias : undefined;
+    return `${CONTENT_STUDIO_SECTION_PATH}/view/settings?tab=${tab}${type ? `&type=${encodeURIComponent(type)}` : ""}`;
+  }
+
+  #renderNeedsMappings() {
+    return html`
+      <uui-box
+        headline=${this.localize.term("contentStudio_aiWorkspaceNeedsFieldsTitle")}
+        data-testid="cs-ai-needs-mappings"
+      >
+        <p>
+          ${this.localize.term(
+            "contentStudio_aiWorkspaceNeedsFieldsBody",
+            this._selected ? this.#typeLabel(this._selected) : "",
+          )}
+        </p>
+        <uui-button look="primary" color="positive" href=${this.#settingsHref("mappings")}
+          >${this.localize.term("contentStudio_aiWorkspaceNeedsFieldsAction")}</uui-button
+        >
+      </uui-box>
+      <div class="step-actions">
+        <uui-button look="secondary" @click=${() => (this._step = "operate")}
+          >${this.localize.term("contentStudio_aiWorkspaceBack")}</uui-button
+        >
+      </div>
+    `;
+  }
+
   #renderContextStep() {
+    if (!this._composerLoading && this.#needsMappings()) return this.#renderNeedsMappings();
     const selected = this._selected;
     const culture = selected?.culture ?? this._snapshot?.selectedCulture ?? "";
     const connection = this.#connection();
@@ -1065,16 +1082,15 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
           <uui-label slot="label" for="cs-aiw-connection"
             >${this.localize.term("contentStudio_aiStudioConnection")}</uui-label
           >
-          <uui-select
+          <select
             id="cs-aiw-connection"
-            label=${this.localize.term("contentStudio_aiStudioConnection")}
-            .options=${connectionOptions}
+            aria-label=${this.localize.term("contentStudio_aiStudioConnection")}
             @change=${(e: Event) => {
               this._connectionId = (e.target as HTMLSelectElement).value;
               this._modelId = this.#connection()?.modelId ?? "";
               void this.#refreshBusinessContextAvailability();
             }}
-          ></uui-select>
+          >${selectOptions(connectionOptions)}</select>
         </uui-form-layout-item>
         <uui-form-layout-item>
           <uui-label slot="label" for="cs-aiw-model"
@@ -1175,14 +1191,14 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
         })}
       </div>
       ${(this._plan?.unsupported ?? []).length
-        ? html`<div class="unsupported" role="status">
-            <strong>${this.localize.term("contentStudio_aiStudioUnsupported")}</strong>
+        ? html`<details class="unsupported">
+            <summary>${this.localize.term("contentStudio_aiWorkspaceOtherFields")} (${this._plan?.unsupported.length})</summary>
             <ul>
               ${(this._plan?.unsupported ?? []).map(
-                (u) => html`<li>${this.#roleLabel(u.role)}: ${u.reason}</li>`,
+                (u) => html`<li title=${u.reason}>${this.#roleLabel(u.role)}</li>`,
               )}
             </ul>
-          </div>`
+          </details>`
         : nothing}
     `;
   }
@@ -1338,6 +1354,7 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
   }
 
   static override styles = [
+    contentStudioSelectStyles,
     UmbTextStyles,
     css`
       :host {
@@ -1403,6 +1420,7 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
       }
 
       .inventory-row {
+        font: inherit;
         display: flex;
         flex-wrap: wrap;
         justify-content: space-between;
@@ -1434,20 +1452,6 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
         flex-wrap: wrap;
         gap: var(--uui-size-space-3);
         margin-top: var(--uui-size-space-4);
-      }
-
-      .roadmap {
-        margin-top: var(--uui-size-space-4);
-        display: flex;
-        flex-direction: column;
-        gap: var(--uui-size-space-2);
-      }
-
-      .roadmap-item {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--uui-size-space-2);
       }
 
       .discovery-link {

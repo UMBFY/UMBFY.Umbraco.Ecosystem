@@ -36,6 +36,7 @@ import {
   studioScopeKey,
 } from "./studio-destination.shared.js";
 import "./content-studio-translation.element.js";
+import { contentStudioSelectStyles } from "../../ui/select.js";
 
 @customElement("umbfy-content-studio-content-explorer")
 export class ContentStudioContentExplorerElement extends UmbLitElement {
@@ -213,7 +214,7 @@ export class ContentStudioContentExplorerElement extends UmbLitElement {
   }
 
   #pathLabel(item: ContentInventoryItem): string {
-    return item.path || item.publishedUrl || "—";
+    return item.publishedUrl || "—";
   }
 
   #healthUnavailableLabel(): string {
@@ -299,6 +300,7 @@ export class ContentStudioContentExplorerElement extends UmbLitElement {
         <div class="filters">
           <uui-input
             label=${this.localize.term("contentStudio_inventorySearch")}
+            placeholder=${this.localize.term("contentStudio_inventorySearch")}
             .value=${this._search}
             @input=${(e: Event) => {
               this._search = (e.target as HTMLInputElement).value;
@@ -310,31 +312,29 @@ export class ContentStudioContentExplorerElement extends UmbLitElement {
           <label>
             <span>${this.localize.term("contentStudio_inventoryFilterStatus")}</span>
             <select
-              .value=${this._publicationStatus}
               @change=${(e: Event) => {
                 this._publicationStatus = (e.target as HTMLSelectElement).value;
                 this.#applyFilters();
               }}
             >
-              <option value="">${this.localize.term("contentStudio_inventoryFilterAll")}</option>
-              <option value="published">${this.localize.term("contentStudio_inventoryFilterPublished")}</option>
-              <option value="draft">${this.localize.term("contentStudio_inventoryFilterDraft")}</option>
+              <option value="" .selected=${this._publicationStatus === ""}>${this.localize.term("contentStudio_inventoryFilterAll")}</option>
+              <option value="published" .selected=${this._publicationStatus === "published"}>${this.localize.term("contentStudio_inventoryFilterPublished")}</option>
+              <option value="draft" .selected=${this._publicationStatus === "draft"}>${this.localize.term("contentStudio_inventoryFilterDraft")}</option>
             </select>
           </label>
           <label>
             <span>${this.localize.term("contentStudio_inventoryFilterType")}</span>
             <select
-              .value=${this._documentTypeAlias}
               @change=${(e: Event) => {
                 this._documentTypeAlias = (e.target as HTMLSelectElement).value;
                 this.#applyFilters();
               }}
             >
-              <option value="">${this.localize.term("contentStudio_inventoryFilterAll")}</option>
+              <option value="" .selected=${this._documentTypeAlias === ""}>${this.localize.term("contentStudio_inventoryFilterAll")}</option>
               ${documentTypes.map(
                 (type) => html`<option
                   value=${type.alias}
-                  ?selected=${type.alias === this._documentTypeAlias}
+                  .selected=${type.alias === this._documentTypeAlias}
                   >${type.name} (${type.alias})</option
                 >`,
               )}
@@ -345,7 +345,7 @@ export class ContentStudioContentExplorerElement extends UmbLitElement {
             <strong>${culture || this.localize.term("contentStudio_studioCultureEmpty")}</strong>
           </div>
           <uui-button look="secondary" @click=${() => this.#applyFilters()}>
-            ${this.localize.term("contentStudio_statusRetry")}
+            ${this.localize.term("contentStudio_refresh")}
           </uui-button>
         </div>
 
@@ -473,6 +473,7 @@ export class ContentStudioContentExplorerElement extends UmbLitElement {
   }
 
   static override styles = [
+    contentStudioSelectStyles,
     UmbTextStyles,
     css`
       :host {
@@ -488,7 +489,7 @@ export class ContentStudioContentExplorerElement extends UmbLitElement {
 
       .header h1 {
         margin: 0;
-        font-size: var(--uui-font-size-7);
+        font-size: var(--uui-type-h3-size);
       }
 
       .header p {

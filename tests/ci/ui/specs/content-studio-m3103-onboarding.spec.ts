@@ -28,17 +28,14 @@ test.describe("Content Studio M3.10.3 guided onboarding", () => {
     await expectOverviewReady(page);
     await expectStudioNavVisible(page);
 
-    // Entry points (welcome may already be dismissed on reused hosts — Review/Resume still present).
+    // Entry points (Get started is shown only until AI is connected; the setup link always is).
     const getStarted = page.locator('[data-testid="cs-studio-get-started"]');
-    const resume = page.locator('[data-testid="cs-studio-resume-setup"]');
     const review = page.locator('[data-testid="cs-studio-review-setup"]');
     await expect(review.first()).toBeVisible({ timeout: 30_000 });
     await shot(page, "01-overview-entry");
 
     if (await getStarted.count()) {
       await getStarted.first().click();
-    } else if (await resume.count()) {
-      await resume.first().click();
     } else {
       await review.first().click();
     }
@@ -49,6 +46,7 @@ test.describe("Content Studio M3.10.3 guided onboarding", () => {
     await shot(page, "02-onboarding-website");
 
     // Website selection (authorized roots with human-readable names).
+    await page.locator('[data-testid="cs-onboarding-step-website-languages"]').click();
     const websiteSelect = page.locator('[data-testid="cs-onboarding-website"]');
     if (await websiteSelect.count()) {
       const options = websiteSelect.locator("option");
@@ -65,23 +63,25 @@ test.describe("Content Studio M3.10.3 guided onboarding", () => {
       if (value) await websiteSelect.selectOption(value);
     }
 
+    // Needed steps come first: website, then AI. Everything after that can be skipped.
+    await page.locator('[data-testid="cs-onboarding-step-website-languages"]').click();
+    await page.locator('[data-testid="cs-onboarding-next"]').click();
+    await expect(page.locator('[data-testid="cs-onboarding-panel-ai"]')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('[data-testid="cs-onboarding-skip"]')).toHaveCount(0);
+    await shot(page, "03-onboarding-ai");
+
     await page.locator('[data-testid="cs-onboarding-next"]').click();
     await expect(page.locator('[data-testid="cs-onboarding-panel-profile"]')).toBeVisible({ timeout: 30_000 });
-    await shot(page, "03-onboarding-profile");
-
-    // Optional skip brand later; advance through AI step.
-    await page.locator('[data-testid="cs-onboarding-next"]').click();
-    await expect(page.locator('[data-testid="cs-onboarding-panel-brand"]')).toBeVisible();
+    await shot(page, "04-onboarding-profile");
     await page.locator('[data-testid="cs-onboarding-skip"]').click();
-    await expect(page.locator('[data-testid="cs-onboarding-panel-ai"]')).toBeVisible({ timeout: 30_000 });
-    await shot(page, "04-onboarding-ai");
+    await expect(page.locator('[data-testid="cs-onboarding-panel-brand"]')).toBeVisible({ timeout: 30_000 });
 
     // Interrupted exit — configuration already saved should remain; resume from Overview.
     await page.locator('[data-testid="cs-onboarding-exit"]').click();
     await page.waitForURL(/\/section\/content-studio\/view\/overview/, { timeout: 30_000 });
     await expectOverviewReady(page);
 
-    await page.locator('[data-testid="cs-studio-resume-setup"], [data-testid="cs-studio-review-setup"]').first().click();
+    await page.locator('[data-testid="cs-studio-review-setup"]').first().click();
     await expect(page.locator('[data-testid="cs-onboarding"]')).toBeVisible({ timeout: 60_000 });
 
     // Jump to summary and verify destination links.
@@ -127,11 +127,13 @@ test.describe("Content Studio M3.10.3 guided onboarding", () => {
     await shot(page, "10-onboarding-permission-surface");
   });
 
-  test("genuinely unconfigured website selection stays incomplete (no fake 100%)", async ({ page }) => {
+  test("progress matches the needed steps and never claims more (no fake 100%)", async ({ page }) => {
     test.setTimeout(300_000);
     await openStudioSection(page, "onboarding");
     await expect(page.locator('[data-testid="cs-onboarding"]')).toBeVisible({ timeout: 60_000 });
 
+    // Setup opens at the first unfinished step, so go to the website step explicitly.
+    await page.locator('[data-testid="cs-onboarding-step-website-languages"]').click();
     const websiteSelect = page.locator('[data-testid="cs-onboarding-website"]');
     await expect(websiteSelect).toBeVisible({ timeout: 60_000 });
 
@@ -162,16 +164,23 @@ test.describe("Content Studio M3.10.3 guided onboarding", () => {
     }
 
     await expect(page.locator('[data-testid="cs-onboarding-progress"]')).toBeVisible({ timeout: 60_000 });
-    // Wait for readiness reload after site switch.
+    // "Ready to use" may appear only when both needed steps are ticked. Optional steps never count as done.
+    const doneSteps = page.locator(
+      '[data-testid="cs-onboarding-step-website-languages"].done, [data-testid="cs-onboarding-step-ai-connection"].done',
+    );
     await expect
-      .poll(async () => ((await page.locator('[data-testid="cs-onboarding-progress"]').textContent()) ?? "").trim(), {
-        timeout: 60_000,
-      })
-      .not.toMatch(/^8\s*\/\s*8$/);
+      .poll(
+        async () => {
+          const text = ((await page.locator('[data-testid="cs-onboarding-progress"]').textContent()) ?? "").trim();
+          const done = await doneSteps.count();
+          return done === 2 ? /ready to use/i.test(text) : text.includes(`${done} of 2`);
+        },
+        { timeout: 60_000 },
+      )
+      .toBe(true);
 
     const progressText = ((await page.locator('[data-testid="cs-onboarding-progress"]').textContent()) ?? "").trim();
     expect(progressText).not.toMatch(/100\s*%/);
-    expect(progressText).not.toMatch(/^8\s*\/\s*8$/);
 
     // Summary surfaces incomplete / optional / unavailable checks for the selected website.
     await page.locator('[data-testid="cs-onboarding-step-summary"]').click();

@@ -43,6 +43,7 @@ import {
   type StudioCultureFilter,
 } from "./studio-destination.shared.js";
 import {
+  jobTypeTerm,
   InventoryItemNameCache,
   activityIsPartiallyAvailable,
   activitySectionFromError,
@@ -52,6 +53,7 @@ import {
   type ActivitySectionStatus,
 } from "./content-studio-activity-workspace.helpers.js";
 import { resolveContentDisplayName } from "./content-studio-ai-workspace.helpers.js";
+import { contentStudioSelectStyles } from "../../ui/select.js";
 
 const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
   unauthorized: "contentStudio_statusUnauthorized",
@@ -423,19 +425,18 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
         <label>
           <span>${this.localize.term("contentStudio_aiStudioJobStatus")}</span>
           <select
-            .value=${this._jobState}
             @change=${(e: Event) => {
               this._jobState = (e.target as HTMLSelectElement).value;
               this._skip = 0;
               void this.#load();
             }}
           >
-            <option value="">${this.localize.term("contentStudio_inventoryFilterAll")}</option>
-            <option value="Queued">${this.localize.term("contentStudio_aiStudioJobQueued")}</option>
-            <option value="Running">${this.localize.term("contentStudio_aiStudioJobRunning")}</option>
-            <option value="Completed">${this.localize.term("contentStudio_aiStudioJobCompleted")}</option>
-            <option value="Failed">${this.localize.term("contentStudio_aiStudioJobFailed")}</option>
-            <option value="Cancelled">${this.localize.term("contentStudio_aiStudioJobCancelled")}</option>
+            <option value="" .selected=${this._jobState === ""}>${this.localize.term("contentStudio_inventoryFilterAll")}</option>
+            <option value="Queued" .selected=${this._jobState === "Queued"}>${this.localize.term("contentStudio_aiStudioJobQueued")}</option>
+            <option value="Running" .selected=${this._jobState === "Running"}>${this.localize.term("contentStudio_aiStudioJobRunning")}</option>
+            <option value="Completed" .selected=${this._jobState === "Completed"}>${this.localize.term("contentStudio_aiStudioJobCompleted")}</option>
+            <option value="Failed" .selected=${this._jobState === "Failed"}>${this.localize.term("contentStudio_aiStudioJobFailed")}</option>
+            <option value="Cancelled" .selected=${this._jobState === "Cancelled"}>${this.localize.term("contentStudio_aiStudioJobCancelled")}</option>
           </select>
         </label>
       </div>
@@ -501,7 +502,10 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
   #renderJobRow(job: GenerationJobView) {
     const cancellable = isCancellableJobState(job.state, job.cancelRequested);
     return html`<tr data-testid=${`cs-activity-job-${job.id}`}>
-      <td>${resolveContentDisplayName(job.contentKey, this._contentNames)}</td>
+      <td>
+        ${resolveContentDisplayName(job.contentKey, this._contentNames)}
+        <div class="meta">${this.localize.term(jobTypeTerm(job.jobType))}</div>
+      </td>
       <td>
         ${this.#jobStateLabel(job.state)}
         ${job.failureMessage ? html`<div class="failure">${job.failureMessage}</div>` : nothing}
@@ -510,8 +514,8 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
           : html`<div class="meta">${this.localize.term("contentStudio_knowledgeScopeWebsiteShared")}</div>`}
       </td>
       <td>
-        <div>${job.providerId || "—"}</div>
-        <div class="meta">${job.modelId || "—"}</div>
+        <div>${job.modelId || "—"}</div>
+        <div class="meta">${job.providerId || "—"}</div>
       </td>
       <td>${this.#usageLabel(job)}</td>
       <td class="actions">
@@ -533,6 +537,7 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
   }
 
   static override styles = [
+    contentStudioSelectStyles,
     UmbTextStyles,
     css`
       :host {
@@ -546,7 +551,7 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
       }
       .header h1 {
         margin: 0;
-        font-size: var(--uui-font-size-7);
+        font-size: var(--uui-type-h3-size);
       }
       .header p,
       .meta,

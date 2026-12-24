@@ -67,8 +67,9 @@ export class ContentStudioPageContentElement extends UmbLitElement {
   @property({ attribute: false })
   planRevision = 0;
 
+  /** Opens a page that is already written, without its plan. */
   @property({ attribute: false })
-  culture = "";
+  proposalId = "";
 
   @state()
   private _busy = false;
@@ -110,7 +111,7 @@ export class ContentStudioPageContentElement extends UmbLitElement {
   #gate = new DestinationRequestGate();
 
   protected override willUpdate(changed: PropertyValues<this>) {
-    if (changed.has("planProposalId") || changed.has("planRevision")) {
+    if (changed.has("planProposalId") || changed.has("planRevision") || changed.has("proposalId")) {
       this.#gate.abort();
       this._busy = false;
       this._estimate = undefined;
@@ -122,6 +123,7 @@ export class ContentStudioPageContentElement extends UmbLitElement {
       this._drawing = false;
       this._rewriting = undefined;
       this._message = undefined;
+      if (this.proposalId) void this.#open(this.proposalId);
     }
   }
 
@@ -220,6 +222,14 @@ export class ContentStudioPageContentElement extends UmbLitElement {
       if (isCurrent()) this._jobId = undefined;
     }
   }
+
+  #open = (proposalId: string) =>
+    this.#run(async (signal, isCurrent) => {
+      const view = await fetchPageContent(proposalId, this.#auth, signal);
+      if (!isCurrent()) return;
+      this._view = view;
+      if (!view.createdDocumentKey) await this.#loadPictures(proposalId, signal, isCurrent);
+    });
 
   /** Pictures are optional: without them the reviewer can still create the page. */
   async #loadPictures(proposalId: string, signal: AbortSignal, isCurrent: () => boolean) {
@@ -496,8 +506,10 @@ export class ContentStudioPageContentElement extends UmbLitElement {
     if (view?.createdDocumentKey) return this.#renderCreated(view, view.createdDocumentKey);
     return html`
       <uui-box headline=${this.localize.term("contentStudio_pageContentTitle")} data-testid="cs-page-content">
-        <p>${this.localize.term("contentStudio_pageContentIntro")}</p>
-        ${this._estimate
+        ${this.proposalId
+          ? html`<p>${view?.pageName ?? ""}</p>`
+          : html`<p>${this.localize.term("contentStudio_pageContentIntro")}</p>`}
+        ${this.proposalId ? nothing : this._estimate
           ? html`<p>${this.localize.term("contentStudio_pageContentEstimate")}: ${this._estimate.usage} tokens</p>
               <uui-button
                 look="primary"
@@ -552,6 +564,10 @@ export class ContentStudioPageContentElement extends UmbLitElement {
       }
       .findings .warning {
         color: var(--uui-color-warning-standalone, var(--uui-color-danger));
+      }
+      uui-box > uui-button:last-child,
+      .rewrite {
+        margin-top: var(--uui-size-space-4);
       }
       .rewrite {
         display: grid;

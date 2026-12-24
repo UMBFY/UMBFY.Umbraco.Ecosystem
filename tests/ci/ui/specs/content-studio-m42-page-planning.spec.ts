@@ -31,17 +31,7 @@ async function shot(page: Page, name: string): Promise<void> {
 }
 
 async function navigateToComposer(page: Page): Promise<void> {
-  await page.goto(`${STUDIO_SECTION_PATH}/view/ai-workspace`);
-  await expect(page.locator("umbfy-content-studio-ai-workspace").first()).toBeVisible({
-    timeout: 60_000,
-  });
-  const continueBtn = page.locator('[data-testid="cs-ai-continue-operation"]').first();
-  if (await continueBtn.isVisible().catch(() => false)) {
-    const pick = page.locator('[data-testid^="cs-ai-pick-"]').first();
-    await expect(pick).toBeVisible({ timeout: 60_000 });
-    await pick.click();
-    await continueBtn.click();
-  }
+  await page.goto(`${STUDIO_SECTION_PATH}/view/create-page`);
   await expect(page.locator('[data-testid="cs-page-composer"]').first()).toBeVisible({
     timeout: 60_000,
   });
@@ -176,23 +166,23 @@ test.describe("Content Studio M4.2 Page Planning", () => {
     await ensureTransmissionConsent(page, siteRootKey);
   });
 
-  test("AI Workspace mounts Page Composer with plan-only controls", async ({ page }) => {
+  test("Create page mounts Page Composer with plan-only controls", async ({ page }) => {
     await navigateToComposer(page);
 
     await expect(page.locator('[data-testid="cs-page-composer-generate"]').first()).toBeVisible();
     await expect(page.locator('[data-testid="cs-page-composer-brief"]').first()).toBeVisible();
-    await expect(page.locator('[data-testid="cs-page-composer-connection"]').first()).toBeVisible();
+    // The website itself is the parent until another page is chosen.
+    await expect(page.locator('[data-testid="cs-page-composer-document-key"]').first()).not.toHaveText(/^\s*—?\s*$/);
     await expect(page.locator('[data-testid="cs-page-composer-pick-document"]').first()).toBeVisible();
     await expect(page.locator('[data-testid="cs-page-composer-business-context"]').first()).toBeVisible();
-    await expect(page.locator('[data-testid="cs-page-composer-improve-deferred"]').first()).toBeVisible();
     await expect(page.locator('[data-testid="cs-page-composer-doctype"]').first()).toBeVisible();
 
     await expect(page.locator('[data-testid="cs-page-composer"]')).not.toContainText(/publish/i);
-    await expect(page.locator('[data-testid="cs-page-composer"]')).not.toContainText(/create page/i);
+    // Creating a page is offered only after a plan is approved and written.
+    await expect(page.locator('[data-testid="cs-page-content-create"]')).toHaveCount(0);
 
-    const improveRadio = page.locator('uui-radio[value="improve-existing"]').first();
-    await expect(improveRadio).toBeVisible();
-    await expect(improveRadio).toHaveAttribute("disabled", "");
+    // Only new pages can be planned, so no choice is shown.
+    await expect(page.locator('uui-radio[value="improve-existing"]')).toHaveCount(0);
 
     await shot(page, "m42-page-composer-mounted");
   });
@@ -272,7 +262,7 @@ test.describe("Content Studio M4.2 Page Planning", () => {
     await shot(page, "m42-plan-generated");
 
     const lifecycle = page.locator('[data-testid="cs-page-composer-plan"]').first();
-    await expect(lifecycle).toContainText(/ready-for-review|requires-input/i);
+    await expect(lifecycle).toContainText(/ready for your review/i);
     await expect(page.locator('[data-testid="cs-page-composer-no-write"]')).toBeVisible();
 
     // 7. Read the persisted plan, then verify an actual edit and revision increment.
@@ -322,8 +312,11 @@ test.describe("Content Studio M4.2 Page Planning", () => {
     await fillUuiField(page, "cs-page-composer-brief", "Short overview page without business context.");
 
     const biCheckbox = page.locator('[data-testid="cs-page-composer-business-context"]').first();
-    const checked = await biCheckbox.evaluate((el: HTMLInputElement) => el.checked);
-    if (checked) await biCheckbox.click({ force: true });
+    // The choice is offered only when the website has an active business profile.
+    if (await biCheckbox.count()) {
+      const checked = await biCheckbox.evaluate((el: HTMLInputElement) => el.checked);
+      if (checked) await biCheckbox.click({ force: true });
+    }
 
     await page.locator('[data-testid="cs-page-composer-generate"]').first().click({ force: true });
     await confirmEstimateIfRequired(page);
@@ -333,14 +326,6 @@ test.describe("Content Studio M4.2 Page Planning", () => {
     });
     await expect(page.locator('[data-testid="cs-page-composer-error"]')).toHaveCount(0);
     await shot(page, "m42-bi-disabled-generation");
-  });
-
-  test("Improve-existing intent is disabled with deferred message", async ({ page }) => {
-    await navigateToComposer(page);
-
-    await expect(page.locator('[data-testid="cs-page-composer-improve-deferred"]')).toBeVisible();
-    await expect(page.locator('[data-testid="cs-page-composer-improve-deferred"]')).toContainText(/deferred/i);
-    await shot(page, "m42-improve-deferred");
   });
 
   test("Website/culture change clears a previously generated plan", async ({ page }) => {

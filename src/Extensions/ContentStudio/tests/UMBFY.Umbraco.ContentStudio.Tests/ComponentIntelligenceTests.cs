@@ -1444,6 +1444,70 @@ public sealed class ComponentIntelligenceTests
         Assert.Equal(GenerationReadiness.NotReady, tileB.Readiness.Settings);
     }
 
+    [Theory]
+    [InlineData("Nothing", "Nothing", true)]
+    [InlineData("Nothing", "Culture", false)]
+    [InlineData("Nothing", "Segment", false)]
+    [InlineData("Culture", "CultureAndSegment", false)]
+    [InlineData("Culture", "Culture", true)]
+    [InlineData("Culture", "Nothing", true)]
+    public async Task GetScopedCatalogueAsync_RefusesABlockEditorUmbracoCannotEdit(string page, string block, bool allowed)
+    {
+        Guid root = Guid.NewGuid(), pageKey = Guid.NewGuid(), blockKey = Guid.NewGuid(), grid = Guid.NewGuid();
+        SchemaSnapshot snapshot = new()
+        {
+            Fingerprint = "fp-variation",
+            GeneratedUtc = DateTimeOffset.UtcNow,
+            Cultures = ["en"],
+            DocumentTypes =
+            [
+                new ContentTypeProfile
+                {
+                    Key = pageKey, Alias = "landing", Name = "Landing", IsElement = false, Variations = page,
+                    Properties =
+                    [
+                        new PropertyCapability
+                        {
+                            Key = Guid.NewGuid(), Alias = "mainGrid", Name = "Main", DataTypeKey = grid,
+                            PropertyEditorAlias = "Umbraco.BlockGrid", Kind = PropertyEditorKind.BlockGrid, Supported = true,
+                        },
+                    ],
+                },
+            ],
+            ElementTypes =
+            [
+                new ContentTypeProfile
+                {
+                    Key = blockKey, Alias = "tile", Name = "Promo tile", IsElement = true, Variations = block,
+                    Properties = [Prop("heading", PropertyEditorKind.ShortText, mandatory: true)],
+                },
+            ],
+            BlockEditors =
+            [
+                new BlockEditorProfile
+                {
+                    DataTypeKey = grid, DataTypeName = "Grid", PropertyEditorAlias = "Umbraco.BlockGrid",
+                    Kind = PropertyEditorKind.BlockGrid, ConfigurationFingerprint = "a",
+                    Blocks = [new BlockTypeCapability { ContentElementTypeKey = blockKey, ContentElementTypeAlias = "tile", AllowAtRoot = true, Areas = [] }],
+                },
+            ],
+            Coverage = new CapabilityCoverage { PropertyCount = 2, SupportedCount = 2, UnsupportedCount = 0, UnknownCount = 0 },
+        };
+        FakeWebsiteRootValidator roots = new();
+        roots.ValidRoots.Add(root);
+        ComponentIntelligenceService service = CreateScopedService(roots: roots, schema: new SnapshotSchemaDiscovery(snapshot));
+        var request = new ScopedComponentIntelligenceRequest { SiteRootKey = root, Culture = "en-US", TargetDocumentTypeKey = pageKey };
+
+        if (allowed)
+        {
+            Assert.Single((await service.GetScopedCatalogueAsync(FakeUser.Instance, request)).AllowedComponents);
+            return;
+        }
+
+        var refused = await Assert.ThrowsAsync<ComponentIntelligenceValidationException>(() => service.GetScopedCatalogueAsync(FakeUser.Instance, request));
+        Assert.Contains("Promo tile", refused.Message);
+    }
+
     [Fact]
     public async Task GetScopedCatalogueAsync_RejectsTargetDocumentTypeNotAllowedUnderParent()
     {

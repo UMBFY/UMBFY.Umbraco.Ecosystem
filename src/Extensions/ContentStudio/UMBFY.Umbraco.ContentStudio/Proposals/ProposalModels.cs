@@ -14,6 +14,8 @@ public sealed class ProposalView
     public required string SchemaFingerprint { get; init; }
     public required int MappingRevision { get; init; }
     public required string PromptTemplateVersion { get; init; }
+    /// <summary>Set when the proposal has its own review screen: page-plan, page-content, translation or picture.</summary>
+    public string? ReviewKind { get; init; }
     public required string ProviderId { get; init; }
     public required string ModelId { get; init; }
     public required Guid CorrelationId { get; init; }
@@ -70,6 +72,8 @@ public sealed class ProposalSummaryView
     public required string Culture { get; init; }
     public required DateTime CreatedUtc { get; init; }
     public required DateTime ExpiresUtc { get; init; }
+    /// <summary>Same as <see cref="ProposalView.ReviewKind"/>.</summary>
+    public string? ReviewKind { get; init; }
     public required int ItemCount { get; init; }
     public required int PendingCount { get; init; }
     public required int AcceptedCount { get; init; }

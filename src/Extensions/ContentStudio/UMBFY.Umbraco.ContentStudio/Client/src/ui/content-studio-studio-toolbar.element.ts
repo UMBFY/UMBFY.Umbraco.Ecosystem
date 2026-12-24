@@ -5,6 +5,7 @@ import {
   CONTENT_STUDIO_STUDIO_CONTEXT,
   type StudioSnapshot,
 } from "../context/content-studio-studio.context.js";
+import { contentStudioSelectStyles } from "./select.js";
 
 @customElement("umbfy-content-studio-studio-toolbar")
 export class ContentStudioStudioToolbarElement extends UmbLitElement {
@@ -38,20 +39,19 @@ export class ContentStudioStudioToolbarElement extends UmbLitElement {
         <label class="field">
           <span>${this.localize.term("contentStudio_studioWebsite")}</span>
           <select
-            .value=${snap.selectedSiteRootKey ?? ""}
             ?disabled=${snap.loading || snap.websites.length === 0}
             @change=${this.#onSiteChange}
             data-testid="cs-studio-website"
           >
             ${snap.websites.length === 0
-              ? html`<option value="">
+              ? html`<option value="" .selected=${(snap.selectedSiteRootKey ?? "") === ""}>
                   ${snap.websitesFailed
                     ? this.localize.term("contentStudio_studioWebsiteFailed")
                     : this.localize.term("contentStudio_studioWebsiteEmpty")}
                 </option>`
               : snap.websites.map(
                   (site) => html`
-                    <option value=${site.key} ?selected=${site.key === snap.selectedSiteRootKey}>
+                    <option value=${site.key} .selected=${site.key === snap.selectedSiteRootKey}>
                       ${this.#websiteLabel(site)}
                     </option>
                   `,
@@ -62,20 +62,19 @@ export class ContentStudioStudioToolbarElement extends UmbLitElement {
         <label class="field">
           <span>${this.localize.term("contentStudio_studioCulture")}</span>
           <select
-            .value=${snap.selectedCulture ?? ""}
             ?disabled=${snap.loading || snap.cultures.length === 0}
             @change=${this.#onCultureChange}
             data-testid="cs-studio-culture"
           >
             ${snap.cultures.length === 0
-              ? html`<option value="">
+              ? html`<option value="" .selected=${(snap.selectedCulture ?? "") === ""}>
                   ${snap.culturesFailed
                     ? this.localize.term("contentStudio_studioCultureFailed")
                     : this.localize.term("contentStudio_studioCultureEmpty")}
                 </option>`
               : snap.cultures.map(
                   (culture) => html`
-                    <option value=${culture.isoCode} ?selected=${culture.isoCode === snap.selectedCulture}>
+                    <option value=${culture.isoCode} .selected=${culture.isoCode === snap.selectedCulture}>
                       ${culture.name} (${culture.isoCode})
                     </option>
                   `,
@@ -114,6 +113,7 @@ export class ContentStudioStudioToolbarElement extends UmbLitElement {
   }
 
   static override styles = [
+    contentStudioSelectStyles,
     UmbTextStyles,
     css`
       :host {
@@ -138,18 +138,9 @@ export class ContentStudioStudioToolbarElement extends UmbLitElement {
       }
 
       .field span {
-        font-size: var(--uui-font-size-1);
+        font-size: var(--uui-type-small-size);
         color: var(--uui-color-text-alt);
         font-weight: 600;
-      }
-
-      select {
-        min-height: 36px;
-        padding: 0 var(--uui-size-space-3);
-        border: 1px solid var(--uui-color-border);
-        border-radius: var(--uui-border-radius);
-        background: var(--uui-color-surface);
-        color: var(--uui-color-text);
       }
 
       .status {
@@ -165,7 +156,7 @@ export class ContentStudioStudioToolbarElement extends UmbLitElement {
         align-items: center;
         padding: 2px 10px;
         border-radius: var(--uui-border-radius);
-        font-size: var(--uui-font-size-1);
+        font-size: var(--uui-type-small-size);
         border: 1px solid var(--uui-color-divider-standalone);
         background: var(--uui-color-surface-alt, var(--uui-color-surface));
       }

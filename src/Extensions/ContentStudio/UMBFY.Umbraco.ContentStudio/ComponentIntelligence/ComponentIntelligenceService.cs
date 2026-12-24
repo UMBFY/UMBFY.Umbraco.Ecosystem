@@ -267,6 +267,7 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
         var compositionProperties = new List<DocumentCompositionProperty>();
         var allowedComponentKeys = new HashSet<Guid>();
         var scopedEditors = new List<BlockEditorIntelligence>();
+        string? uneditable = null;
 
         foreach (ComponentPropertyIntelligence property in compositionSourceProperties)
         {
@@ -274,6 +275,13 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
                 .FirstOrDefault(e => e.DataTypeKey == property.DataTypeKey);
             if (editor is null)
                 continue;
+
+            if (VariantBlockOnInvariantPage(targetDoc!, editor, catalogue.ElementTypes) is { } block)
+            {
+                uneditable = $"Umbraco cannot edit \"{property.Name}\" on this page type: the page type has no language or segment "
+                    + $"variants, but its block \"{block}\" does. Choose another page type, or change one of the two in Settings.";
+                continue;
+            }
 
             // Never merge unrelated allowed-block configurations across Data Types.
             scopedEditors.Add(editor);
@@ -300,6 +308,10 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
                 AllowedBlockContentTypeKeys = allowedKeys,
             });
         }
+
+        // Say why before anything is planned: a page made this way could not be opened for editing.
+        if (compositionProperties.Count == 0 && uneditable is not null)
+            throw new ComponentIntelligenceValidationException(uneditable);
 
         IReadOnlyList<ComponentIntelligenceEntry> allowedComponents;
         if (targetDoc is null)
@@ -381,6 +393,21 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
                 NotReadyCount = notReady,
             },
         };
+    }
+
+    /// <summary>
+    /// The backoffice refuses a whole block editor when any of its block types varies and the page type does not,
+    /// even if that block is not used. Returns the name of the first such block.
+    /// </summary>
+    private static string? VariantBlockOnInvariantPage(
+        ComponentIntelligenceEntry page, BlockEditorIntelligence editor, IReadOnlyList<ComponentIntelligenceEntry> elements)
+    {
+        HashSet<Guid> keys = editor.Blocks.Select(b => b.ContentElementTypeKey).ToHashSet();
+        return elements.FirstOrDefault(e => keys.Contains(e.Key) && (OnlyBlockVaries(e, "Culture") || OnlyBlockVaries(e, "Segment")))?.Name;
+
+        bool OnlyBlockVaries(ComponentIntelligenceEntry block, string by) =>
+            block.Variations?.Contains(by, StringComparison.OrdinalIgnoreCase) == true
+            && page.Variations?.Contains(by, StringComparison.OrdinalIgnoreCase) != true;
     }
 
     private static ComponentIntelligenceEntry MapEntry(

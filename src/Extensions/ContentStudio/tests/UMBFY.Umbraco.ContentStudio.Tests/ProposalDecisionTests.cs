@@ -3,7 +3,9 @@ using UMBFY.Umbraco.ContentStudio.Discovery.Models;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Health.Models;
 using UMBFY.Umbraco.ContentStudio.Jobs;
+using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
+using UMBFY.Umbraco.ContentStudio.Pictures;
 using UMBFY.Umbraco.ContentStudio.Proposals;
 using UMBFY.Umbraco.ContentStudio.Semantics;
 using UMBFY.Umbraco.ContentStudio.Tests.Helpers;
@@ -54,6 +56,31 @@ public sealed class ProposalDecisionTests
                 harness.PendingItem.Id,
                 harness.Proposal.Revision,
                 harness.Reviewer));
+    }
+
+    [Theory]
+    [InlineData(PagePlanPromptTemplates.Version, PagePlanJobTypes.PagePlan)]
+    [InlineData(PagePlanPromptTemplates.PageContentVersion, PagePlanJobTypes.PageContent)]
+    [InlineData(PagePlanPromptTemplates.TranslationVersion, PagePlanJobTypes.Translation)]
+    [InlineData(PicturePrompt.Version, PagePlanJobTypes.Picture)]
+    public async Task WorkWithItsOwnReviewScreen_SurvivesBeingOpened_AndRefusesGenericDecisions(string version, string kind)
+    {
+        Harness harness = CreateHarness(contentVersionId: "changed-version");
+        harness.Proposal.PromptTemplateVersion = version;
+        harness.Proposals.Seed(harness.Proposal, [harness.PendingItem]);
+
+        ProposalView? view = await harness.Service.GetAuthorizedAsync(harness.Proposal.Id, harness.Reviewer);
+        await harness.Service.RefreshStaleStateAsync(harness.Proposal.Id, harness.Reviewer);
+        await Assert.ThrowsAsync<ProposalValidationException>(() =>
+            harness.Service.AcceptAllEligibleAsync(harness.Proposal.Id, harness.Proposal.Revision, harness.Reviewer));
+        await Assert.ThrowsAsync<ProposalValidationException>(() =>
+            harness.Service.RejectProposalAsync(harness.Proposal.Id, harness.Proposal.Revision, harness.Reviewer));
+
+        Assert.Equal(kind, view!.ReviewKind);
+        Assert.All(view.Items, i => Assert.False(i.CanAccept || i.CanReject || i.CanClear));
+        ProposalDto? stored = await harness.Proposals.GetAsync(harness.Proposal.Id);
+        Assert.Equal(ProposalStates.ReadyForReview, stored!.State);
+        Assert.Equal(harness.Proposal.Revision, stored.Revision);
     }
 
     [Fact]

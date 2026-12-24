@@ -136,9 +136,9 @@ export async function applyToDraft(page: Page): Promise<void> {
 
   // Do not match the static "Draft only" warning — wait for the post-apply success/status message.
   await expect(
-    modal.getByText(/Draft updated|bookkeeping incomplete|Apply failed|conflict/i).first(),
+    modal.getByText(/Draft updated|bookkeeping|could not be saved|another reviewer/i).first(),
   ).toBeVisible({ timeout: 90_000 });
-  await expect(modal.getByText(/Draft updated|bookkeeping incomplete/i).first()).toBeVisible({
+  await expect(modal.getByText(/Draft updated|bookkeeping/i).first()).toBeVisible({
     timeout: 10_000,
   });
 }
@@ -168,7 +168,7 @@ export async function nativeEditSummary(page: Page, documentKey: string, value: 
 export async function revertLastApply(page: Page): Promise<void> {
   const modal = page.locator("umbfy-content-studio-proposal-review-modal").first();
   await expect(modal).toBeVisible({ timeout: 60_000 });
-  const revert = modal.getByRole("button", { name: /revert/i }).first();
+  const revert = modal.getByRole("button", { name: /^undo$/i }).first();
   await expect
     .poll(
       async () => {
@@ -181,7 +181,7 @@ export async function revertLastApply(page: Page): Promise<void> {
     )
     .toBe(true);
   await revert.click();
-  await expect(modal.getByText(/reverted|partial|conflict|already/i).first()).toBeVisible({
+  await expect(modal.getByText(/^Undone|another reviewer/i).first()).toBeVisible({
     timeout: 60_000,
   });
 }

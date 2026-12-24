@@ -13,6 +13,7 @@ import { knowledgeStatusLabel, labelDocument } from "./knowledge-display.helpers
 import { knowledgeSharedStyles } from "./knowledge-shared.styles.js";
 import "./content-studio-bi-knowledge-discovery-preview.element.js";
 import "./content-studio-bi-knowledge-extraction-progress.element.js";
+import { contentStudioSelectStyles } from "../../ui/select.js";
 
 @customElement("umbfy-content-studio-bi-knowledge-extraction-panel")
 export class ContentStudioBiKnowledgeExtractionPanelElement extends UmbLitElement {
@@ -108,16 +109,15 @@ export class ContentStudioBiKnowledgeExtractionPanelElement extends UmbLitElemen
               : nothing}
             ${this.assignments.length
               ? html`<select
-                  .value=${this.extractSiteRootKey}
                   ?disabled=${disabled}
                   @change=${(e: Event) =>
                     this.#fire("umbfy-bi-knowledge-extract-site-change", {
                       siteRootKey: (e.target as HTMLSelectElement).value,
                     })}
                 >
-                  <option value=""></option>
+                  <option value="" .selected=${this.extractSiteRootKey === ""}></option>
                   ${this.assignments.map(
-                    (a) => html`<option value=${a.siteRootKey} ?selected=${a.siteRootKey === this.extractSiteRootKey}>
+                    (a) => html`<option value=${a.siteRootKey} .selected=${a.siteRootKey === this.extractSiteRootKey}>
                       ${this.#label(a.siteRootKey)}
                     </option>`,
                   )}
@@ -136,16 +136,15 @@ export class ContentStudioBiKnowledgeExtractionPanelElement extends UmbLitElemen
           <uui-label slot="label">${this.localize.term("contentStudio_biLanguage")}</uui-label>
           ${this.languages.length
             ? html`<select
-                .value=${this.extractCulture}
                 ?disabled=${disabled}
                 @change=${(e: Event) =>
                   this.#fire("umbfy-bi-knowledge-extract-culture-change", {
                     culture: (e.target as HTMLSelectElement).value,
                   })}
               >
-                <option value=""></option>
+                <option value="" .selected=${this.extractCulture === ""}></option>
                 ${this.languages.map(
-                  (lang) => html`<option value=${lang.isoCode} ?selected=${lang.isoCode === this.extractCulture}>
+                  (lang) => html`<option value=${lang.isoCode} .selected=${lang.isoCode === this.extractCulture}>
                     ${lang.name} (${lang.isoCode})
                   </option>`,
                 )}
@@ -219,7 +218,7 @@ export class ContentStudioBiKnowledgeExtractionPanelElement extends UmbLitElemen
     `;
   }
 
-  static override styles = [knowledgeSharedStyles];
+  static override styles = [contentStudioSelectStyles, knowledgeSharedStyles];
 }
 
 export default ContentStudioBiKnowledgeExtractionPanelElement;

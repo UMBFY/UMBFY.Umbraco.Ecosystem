@@ -8,11 +8,13 @@ import "./content-studio-health-workspace.element.js";
 import "./content-studio-knowledge-workspace.element.js";
 import "./content-studio-settings-workspace.element.js";
 import "./content-studio-ai-workspace.element.js";
+import "./content-studio-page-composer.element.js";
 import "./content-studio-activity-workspace.element.js";
 import "./content-studio-proposals-workspace.element.js";
 import "../content-studio-business-intelligence.element.js";
 
 type HostMode =
+  | "create-page"
   | "ai-workspace"
   | "content-explorer"
   | "component-explorer"
@@ -37,6 +39,8 @@ export class ContentStudioViewHostElement extends UmbLitElement {
   #resolvedMode(): HostMode {
     const pathname = this.manifest?.meta?.pathname;
     switch (pathname) {
+      case "create-page":
+        return "create-page";
       case "ai-workspace":
         return "ai-workspace";
       case "health":
@@ -99,6 +103,12 @@ export class ContentStudioViewHostElement extends UmbLitElement {
             <umbfy-content-studio-settings-workspace></umbfy-content-studio-settings-workspace>
           </div>
         `;
+      case "create-page":
+        return html`
+          <div class="host padded" data-testid="cs-view-create-page">
+            <umbfy-content-studio-page-composer></umbfy-content-studio-page-composer>
+          </div>
+        `;
       case "ai-workspace":
         return html`
           <div class="host" data-testid="cs-view-ai-workspace">
@@ -135,6 +145,12 @@ export class ContentStudioViewHostElement extends UmbLitElement {
 
       .host {
         min-height: 100%;
+      }
+
+      .padded {
+        box-sizing: border-box;
+        max-width: 64rem;
+        padding: var(--uui-size-space-6);
       }
     `,
   ];

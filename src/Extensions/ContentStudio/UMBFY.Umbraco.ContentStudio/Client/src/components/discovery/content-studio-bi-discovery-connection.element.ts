@@ -2,6 +2,7 @@ import { customElement, html, nothing, property } from "@umbraco-cms/backoffice/
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import type { AiConnectionView } from "../../api/content-studio-ai-connections.api.js";
 import { discoverySharedStyles } from "./discovery-shared.styles.js";
+import { contentStudioSelectStyles, selectOptions } from "../../ui/select.js";
 
 @customElement("umbfy-content-studio-bi-discovery-connection")
 export class ContentStudioBiDiscoveryConnectionElement extends UmbLitElement {
@@ -40,10 +41,9 @@ export class ContentStudioBiDiscoveryConnectionElement extends UmbLitElement {
         <p class="meta">${this.localize.term("contentStudio_biDiscoveryConnectionHint")}</p>
         <uui-form-layout-item>
           <uui-label slot="label">${this.localize.term("contentStudio_aiStudioConnection")}</uui-label>
-          <uui-select
-            label=${this.localize.term("contentStudio_aiStudioConnection")}
-            .options=${options}
-            .disabled=${this.disabled}
+          <select
+            aria-label=${this.localize.term("contentStudio_aiStudioConnection")}
+            ?disabled=${this.disabled}
             @change=${(e: Event) => {
               const value = (e.target as HTMLSelectElement).value;
               const conn = this.connections.find((c) => c.id === value);
@@ -52,7 +52,7 @@ export class ContentStudioBiDiscoveryConnectionElement extends UmbLitElement {
                 modelId: conn?.modelId ?? "",
               });
             }}
-          ></uui-select>
+          >${selectOptions(options)}</select>
         </uui-form-layout-item>
         ${connection
           ? html`<p class="meta">
@@ -75,7 +75,7 @@ export class ContentStudioBiDiscoveryConnectionElement extends UmbLitElement {
     `;
   }
 
-  static override styles = [discoverySharedStyles];
+  static override styles = [contentStudioSelectStyles, discoverySharedStyles];
 }
 
 declare global {

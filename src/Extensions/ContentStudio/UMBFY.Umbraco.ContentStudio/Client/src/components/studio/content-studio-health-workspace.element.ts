@@ -36,6 +36,7 @@ import {
   resolveDocumentWorkspaceVariant,
   studioScopeKey,
 } from "./studio-destination.shared.js";
+import { contentStudioSelectStyles } from "../../ui/select.js";
 
 @customElement("umbfy-content-studio-health-workspace")
 export class ContentStudioHealthWorkspaceElement extends UmbLitElement {
@@ -265,16 +266,15 @@ export class ContentStudioHealthWorkspaceElement extends UmbLitElement {
           <label>
             <span>${this.localize.term("contentStudio_healthScope")}</span>
             <select
-              .value=${this._assessmentScope}
               @change=${(e: Event) => {
                 this._assessmentScope = (e.target as HTMLSelectElement).value as ContentAssessmentScope;
                 this.#applyFilters();
               }}
             >
-              <option value="draft" ?selected=${this._assessmentScope === "draft"}>
+              <option value="draft" .selected=${this._assessmentScope === "draft"}>
                 ${this.localize.term("contentStudio_healthScopeDraft")}
               </option>
-              <option value="published" ?selected=${this._assessmentScope === "published"}>
+              <option value="published" .selected=${this._assessmentScope === "published"}>
                 ${this.localize.term("contentStudio_healthScopePublished")}
               </option>
             </select>
@@ -282,15 +282,14 @@ export class ContentStudioHealthWorkspaceElement extends UmbLitElement {
           <label>
             <span>${this.localize.term("contentStudio_healthFilterCategory")}</span>
             <select
-              .value=${this._category}
               @change=${(e: Event) => {
                 this._category = (e.target as HTMLSelectElement).value;
                 this.#applyFilters();
               }}
             >
-              <option value="">${this.localize.term("contentStudio_inventoryFilterAll")}</option>
+              <option value="" .selected=${this._category === ""}>${this.localize.term("contentStudio_inventoryFilterAll")}</option>
               ${CONTENT_HEALTH_CATEGORIES.map(
-                (id) => html`<option value=${id} ?selected=${id === this._category}>
+                (id) => html`<option value=${id} .selected=${id === this._category}>
                   ${this.localize.term(CATEGORY_TERMS[id])}
                 </option>`,
               )}
@@ -299,15 +298,14 @@ export class ContentStudioHealthWorkspaceElement extends UmbLitElement {
           <label>
             <span>${this.localize.term("contentStudio_healthFilterSeverity")}</span>
             <select
-              .value=${this._severity}
               @change=${(e: Event) => {
                 this._severity = (e.target as HTMLSelectElement).value;
                 this.#applyFilters();
               }}
             >
-              <option value="">${this.localize.term("contentStudio_inventoryFilterAll")}</option>
+              <option value="" .selected=${this._severity === ""}>${this.localize.term("contentStudio_inventoryFilterAll")}</option>
               ${CONTENT_HEALTH_SEVERITIES.map(
-                (id) => html`<option value=${id} ?selected=${id === this._severity}>
+                (id) => html`<option value=${id} .selected=${id === this._severity}>
                   ${this.localize.term(SEVERITY_TERMS[id])}
                 </option>`,
               )}
@@ -315,6 +313,7 @@ export class ContentStudioHealthWorkspaceElement extends UmbLitElement {
           </label>
           <uui-input
             label=${this.localize.term("contentStudio_inventorySearch")}
+            placeholder=${this.localize.term("contentStudio_inventorySearch")}
             .value=${this._search}
             @input=${(e: Event) => {
               this._search = (e.target as HTMLInputElement).value;
@@ -331,7 +330,7 @@ export class ContentStudioHealthWorkspaceElement extends UmbLitElement {
             >
           </div>
           <uui-button look="secondary" @click=${() => this.#applyFilters()}>
-            ${this.localize.term("contentStudio_statusRetry")}
+            ${this.localize.term("contentStudio_refresh")}
           </uui-button>
         </div>
 
@@ -560,6 +559,7 @@ export class ContentStudioHealthWorkspaceElement extends UmbLitElement {
   }
 
   static override styles = [
+    contentStudioSelectStyles,
     UmbTextStyles,
     css`
       :host {
@@ -575,7 +575,7 @@ export class ContentStudioHealthWorkspaceElement extends UmbLitElement {
 
       .header h1 {
         margin: 0;
-        font-size: var(--uui-font-size-7);
+        font-size: var(--uui-type-h3-size);
       }
 
       .header p {
@@ -623,19 +623,19 @@ export class ContentStudioHealthWorkspaceElement extends UmbLitElement {
       }
 
       .metric-label {
-        font-size: var(--uui-font-size-1);
+        font-size: var(--uui-type-small-size);
         color: var(--uui-color-text-alt);
         font-weight: 600;
       }
 
       .metric-value {
-        font-size: var(--uui-font-size-6);
+        font-size: var(--uui-type-h4-size);
         font-weight: 700;
         margin: var(--uui-size-space-1) 0;
       }
 
       .metric-hint {
-        font-size: var(--uui-font-size-1);
+        font-size: var(--uui-type-small-size);
         color: var(--uui-color-text-alt);
       }
 

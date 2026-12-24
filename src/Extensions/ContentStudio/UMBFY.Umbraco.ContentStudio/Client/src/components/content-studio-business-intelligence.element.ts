@@ -59,6 +59,7 @@ import {
   type BiDiscoveryNotifyDetail,
 } from "./discovery/content-studio-bi-discovery.element.js";
 import "./discovery/content-studio-bi-discovery.element.js";
+import { contentStudioSelectStyles, selectOptions } from "../ui/select.js";
 
 type TabId =
   | "overview"
@@ -1116,6 +1117,15 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
           : nothing}
       </header>
 
+      ${!this._profiles.length && !this._loading ? nothing : this.#renderProfileControls(studio)}
+
+      ${this.#renderStatusBanner()} ${this.#renderBody()}
+    `;
+  }
+
+  /** Without a profile there is nothing to pick or edit, so only the invitation to create one is shown. */
+  #renderProfileControls(studio: boolean) {
+    return html`
       ${this.#renderToolbar()}
 
       <uui-tab-group class="tabs" aria-label=${this.localize.term("contentStudio_biDashboardLabel")}>
@@ -1138,8 +1148,6 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
           ? this.#tabButton("discovery", "contentStudio_biSectionDiscovery")
           : nothing}
       </uui-tab-group>
-
-      ${this.#renderStatusBanner()} ${this.#renderBody()}
     `;
   }
 
@@ -1164,12 +1172,11 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
         <div class="row">
           <uui-form-layout-item class="grow">
             <uui-label slot="label" for="bi-profile">${this.localize.term("contentStudio_biSelectProfile")}</uui-label>
-            <uui-select
+            <select
               id="bi-profile"
-              label=${this.localize.term("contentStudio_biSelectProfile")}
-              .options=${options}
+              aria-label=${this.localize.term("contentStudio_biSelectProfile")}
               @change=${(e: Event) => void this.#onProfileSelect(e)}
-            ></uui-select>
+            >${selectOptions(options)}</select>
           </uui-form-layout-item>
           ${this._canManage
             ? html`<div class="actions">
@@ -1753,15 +1760,14 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
                 <uui-label slot="label">${this.localize.term("contentStudio_biLanguage")}</uui-label>
                 ${languageOptions.length
                   ? html`<select
-                      .value=${this._cultureCode}
                       @change=${(e: Event) => {
                         this._cultureCode = (e.target as HTMLSelectElement).value;
                         this._culturePreviewCode = this._cultureCode;
                       }}
                     >
-                      <option value="">${this.localize.term("contentStudio_biLanguage")}</option>
+                      <option value="" .selected=${this._cultureCode === ""}>${this.localize.term("contentStudio_biLanguage")}</option>
                       ${languageOptions.map(
-                        (lang) => html`<option value=${lang.isoCode} ?selected=${lang.isoCode === this._cultureCode}>
+                        (lang) => html`<option value=${lang.isoCode} .selected=${lang.isoCode === this._cultureCode}>
                           ${lang.name} (${lang.isoCode})
                         </option>`,
                       )}
@@ -1871,14 +1877,13 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
             <uui-label slot="label">${this.localize.term("contentStudio_biLanguage")}</uui-label>
             ${this._languages.length
               ? html`<select
-                  .value=${this._culturePreviewCode}
                   @change=${(e: Event) => {
                     this._culturePreviewCode = (e.target as HTMLSelectElement).value;
                   }}
                 >
-                  <option value="">${this.localize.term("contentStudio_biInherited")}</option>
+                  <option value="" .selected=${this._culturePreviewCode === ""}>${this.localize.term("contentStudio_biInherited")}</option>
                   ${this._languages.map(
-                    (lang) => html`<option value=${lang.isoCode} ?selected=${lang.isoCode === this._culturePreviewCode}>
+                    (lang) => html`<option value=${lang.isoCode} .selected=${lang.isoCode === this._culturePreviewCode}>
                       ${lang.name} (${lang.isoCode})
                     </option>`,
                   )}
@@ -2268,7 +2273,7 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
     `;
   }
 
-  static override styles = css`
+  static override styles = [contentStudioSelectStyles, css`
     :host {
       display: block;
       padding: var(--uui-size-layout-1);
@@ -2406,10 +2411,6 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
     .check {
       display: block;
     }
-    select {
-      width: 100%;
-      min-height: var(--uui-size-11);
-    }
     .preview-row {
       margin-top: var(--uui-size-space-3);
     }
@@ -2423,7 +2424,7 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
     h4 {
       margin: var(--uui-size-space-4) 0 var(--uui-size-space-2);
     }
-  `;
+  `];
 }
 
 export default ContentStudioBusinessIntelligenceElement;

@@ -19,7 +19,8 @@ export async function expectStudioNavVisible(page: Page): Promise<void> {
   await expect(nav.getByText(/Management/i).first()).toBeVisible({ timeout: 15_000 });
   await expect(nav.getByRole("link", { name: /Overview/i }).first()).toBeVisible();
   await expect(nav.getByRole("link", { name: /^Setup$/i }).first()).toBeVisible();
-  await expect(nav.getByRole("link", { name: /AI Workspace/i }).first()).toBeVisible();
+  await expect(nav.getByRole("link", { name: /Create page/i }).first()).toBeVisible();
+  await expect(nav.getByRole("link", { name: /Improve text/i }).first()).toBeVisible();
   await expect(nav.getByRole("link", { name: /Content Explorer/i }).first()).toBeVisible();
   await expect(nav.getByRole("link", { name: /Health/i }).first()).toBeVisible();
   await expect(nav.getByRole("link", { name: /Business/i }).first()).toBeVisible();

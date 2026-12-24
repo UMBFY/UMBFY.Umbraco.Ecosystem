@@ -60,6 +60,11 @@ export class ContentStudioDataProtectionReadinessElement extends UmbLitElement {
   @property({ attribute: false })
   health?: AiKeyRingHealth | null;
 
+  /** Shows the full guidance even when nothing is wrong. */
+  @property({ type: Boolean })
+  expanded = false;
+
+  @state() private _open = false;
   @state() private _copiedSnippet = false;
   @state() private _copiedPlatform?: PlatformId;
   @state() private _openPlatforms = new Set<PlatformId>();
@@ -195,6 +200,14 @@ builder.Services.AddDataProtection()
     const allowed = health?.credentialOperationsAllowed === true;
     const state = this.#normalizeState(health?.state);
     const stateOk = state === "Healthy" && allowed;
+    if (stateOk && !this.expanded && !this._open) {
+      return html`<p class="summary" data-testid="cs-dp-readiness">
+        <span class="ok" data-testid="cs-dp-readiness-state">✓ ${this.localize.term("contentStudio_dpReadinessSummaryOk")}</span>
+        <uui-button look="placeholder" compact @click=${() => (this._open = true)}
+          >${this.localize.term("contentStudio_dpReadinessDetails")}</uui-button
+        >
+      </p>`;
+    }
     return html`
       <uui-box
         headline=${this.localize.term("contentStudio_dpReadinessTitle")}
@@ -308,6 +321,12 @@ builder.Services.AddDataProtection()
     :host {
       display: block;
     }
+    .summary {
+      display: flex;
+      align-items: center;
+      gap: var(--uui-size-space-3);
+      margin: 0;
+    }
     .grid {
       display: grid;
       grid-template-columns: max-content 1fr;
@@ -318,14 +337,14 @@ builder.Services.AddDataProtection()
     }
     .meta {
       color: var(--uui-color-text-alt);
-      font-size: var(--uui-font-size-small);
+      font-size: var(--uui-type-small-size);
     }
     .snippet {
       padding: var(--uui-size-space-4);
       background: var(--uui-color-surface-alt);
       border-radius: var(--uui-border-radius);
       overflow: auto;
-      font-size: var(--uui-font-size-small);
+      font-size: var(--uui-type-small-size);
       white-space: pre-wrap;
     }
     .ok {

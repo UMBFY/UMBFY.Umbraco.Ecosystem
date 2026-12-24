@@ -237,7 +237,7 @@ async function advanceToContext(page: Page): Promise<void> {
   });
   await page.locator('[data-testid="cs-ai-continue-context"]').click();
   await expect(
-    page.getByText(/Semantic mappings|Transmission consent|Selected content|Not ready|Ready/i).first(),
+    page.getByText(/Fields linked|Link the fields first|Consent given|Consent needed/i).first(),
   ).toBeVisible({ timeout: 60_000 });
 }
 
@@ -724,14 +724,12 @@ test.describe("Content Studio M3.10.5 Unified AI Workspace", () => {
 
       await picks.first().click();
       await advanceToContext(page);
-      await expect(
-        page.getByText(/mapping|Semantic mappings|write-eligible|No write-eligible/i).first(),
-      ).toBeVisible({ timeout: 30_000 });
-      await page.locator('[data-testid="cs-ai-continue-generate"]').click();
-      await expect(page.locator('[data-testid="cs-ai-generate"]').first()).toBeVisible({
-        timeout: 60_000,
-      });
-      await expectGenerateDisabled(page);
+      // Without linked fields there is nothing AI may write, so the way to Generate is not offered.
+      const needsMappings = page.locator('[data-testid="cs-ai-needs-mappings"]');
+      await expect(needsMappings).toBeVisible({ timeout: 30_000 });
+      await expect(needsMappings.locator("uui-button")).toHaveAttribute("href", /tab=mappings&type=/);
+      await expect(page.locator('[data-testid="cs-ai-continue-generate"]')).toHaveCount(0);
+      await expect(page.locator('[data-testid="cs-ai-generate"]')).toHaveCount(0);
       await shot(page, "08-generate-blocked-mapping");
     } finally {
       // Restore write-eligible mappings so later positive generation tests keep a valid fixture.
@@ -943,7 +941,7 @@ test.describe("Content Studio M3.10.5 Unified AI Workspace", () => {
     await acceptVisibleProposalItems(page);
     await applyToDraft(page);
     await revertLastApply(page);
-    await expect(page.getByText(/reverted|successful/i).first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText(/^Undone/).first()).toBeVisible({ timeout: 60_000 });
     const afterRevert = await readDocumentPublishedState(page, contentKey);
     expect(afterRevert.published).toBe(beforeRevert.published);
 

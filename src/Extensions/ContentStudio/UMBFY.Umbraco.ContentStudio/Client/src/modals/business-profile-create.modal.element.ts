@@ -75,7 +75,7 @@ export class ContentStudioBusinessProfileCreateModalElement extends UmbModalBase
     }
     .meta {
       color: var(--uui-color-text-alt);
-      font-size: var(--uui-font-size-small);
+      font-size: var(--uui-type-small-size);
       margin: 0;
     }
     .error {

@@ -35,6 +35,7 @@ import { UMB_MODAL_MANAGER_CONTEXT } from "@umbraco-cms/backoffice/modal";
 import { CONTENT_STUDIO_PROPOSAL_REVIEW_MODAL } from "../modals/proposal-review.modal.token.js";
 import "./content-studio-health-detail.element.js";
 import { CATEGORY_TERMS, PRIORITY_TERMS, SEVERITY_TERMS, priorityColor } from "./health-terms.js";
+import { contentStudioSelectStyles, selectOptions } from "../ui/select.js";
 
 type TabId = "overview" | "inventory" | "health" | "schema" | "proposals" | "history";
 type MetricTone = "neutral" | "accent" | "positive" | "warning" | "danger";
@@ -386,10 +387,15 @@ export class ContentStudioDashboardElement extends UmbLitElement {
             <uui-label slot="label" for="cs-proposal-state"
               >${this.localize.term("contentStudio_proposalState")}</uui-label
             >
-            <uui-select
+            <select
               id="cs-proposal-state"
-              label=${this.localize.term("contentStudio_proposalState")}
-              .options=${[
+              aria-label=${this.localize.term("contentStudio_proposalState")}
+              @change=${(e: Event) => {
+                this._proposalState = (e.target as HTMLSelectElement).value;
+                this._proposalSkip = 0;
+                void this.#loadActiveTab();
+              }}
+            >${selectOptions([
                 {
                   name: this.localize.term("contentStudio_proposalStateReady"),
                   value: "ReadyForReview",
@@ -410,13 +416,7 @@ export class ContentStudioDashboardElement extends UmbLitElement {
                   value: "Stale",
                   selected: this._proposalState === "Stale",
                 },
-              ]}
-              @change=${(e: Event) => {
-                this._proposalState = (e.target as HTMLSelectElement).value;
-                this._proposalSkip = 0;
-                void this.#loadActiveTab();
-              }}
-            ></uui-select>
+              ])}</select>
           </uui-form-layout-item>
         </div>
         ${!page?.items.length
@@ -480,10 +480,15 @@ export class ContentStudioDashboardElement extends UmbLitElement {
             <uui-label slot="label" for="cs-job-state"
               >${this.localize.term("contentStudio_aiStudioJobStatus")}</uui-label
             >
-            <uui-select
+            <select
               id="cs-job-state"
-              label=${this.localize.term("contentStudio_aiStudioJobStatus")}
-              .options=${[
+              aria-label=${this.localize.term("contentStudio_aiStudioJobStatus")}
+              @change=${(e: Event) => {
+                this._jobState = (e.target as HTMLSelectElement).value;
+                this._jobSkip = 0;
+                void this.#loadActiveTab();
+              }}
+            >${selectOptions([
                 {
                   name: this.localize.term("contentStudio_inventoryFilterAll"),
                   value: "",
@@ -514,13 +519,7 @@ export class ContentStudioDashboardElement extends UmbLitElement {
                   value: "Cancelled",
                   selected: this._jobState === "Cancelled",
                 },
-              ]}
-              @change=${(e: Event) => {
-                this._jobState = (e.target as HTMLSelectElement).value;
-                this._jobSkip = 0;
-                void this.#loadActiveTab();
-              }}
-            ></uui-select>
+              ])}</select>
           </uui-form-layout-item>
         </div>
         ${!page?.items.length
@@ -669,16 +668,15 @@ export class ContentStudioDashboardElement extends UmbLitElement {
       <label>
         <span>${this.localize.term("contentStudio_healthScope")}</span>
         <select
-          .value=${this._healthScope}
           @change=${(e: Event) => {
             this._healthScope = (e.target as HTMLSelectElement).value as ContentAssessmentScope;
             this.#applyHealthFilters();
           }}
         >
-          <option value="draft" ?selected=${this._healthScope === "draft"}>
+          <option value="draft" .selected=${this._healthScope === "draft"}>
             ${this.localize.term("contentStudio_healthScopeDraft")}
           </option>
-          <option value="published" ?selected=${this._healthScope === "published"}>
+          <option value="published" .selected=${this._healthScope === "published"}>
             ${this.localize.term("contentStudio_healthScopePublished")}
           </option>
         </select>
@@ -841,29 +839,27 @@ export class ContentStudioDashboardElement extends UmbLitElement {
           <label>
             <span>${this.localize.term("contentStudio_inventoryFilterStatus")}</span>
             <select
-              .value=${this._publicationStatus}
               @change=${(e: Event) => {
                 this._publicationStatus = (e.target as HTMLSelectElement).value;
                 this.#applyInventoryFilters();
               }}
             >
-              <option value="">${this.localize.term("contentStudio_inventoryFilterAll")}</option>
-              <option value="published">${this.localize.term("contentStudio_inventoryFilterPublished")}</option>
-              <option value="draft">${this.localize.term("contentStudio_inventoryFilterDraft")}</option>
+              <option value="" .selected=${this._publicationStatus === ""}>${this.localize.term("contentStudio_inventoryFilterAll")}</option>
+              <option value="published" .selected=${this._publicationStatus === "published"}>${this.localize.term("contentStudio_inventoryFilterPublished")}</option>
+              <option value="draft" .selected=${this._publicationStatus === "draft"}>${this.localize.term("contentStudio_inventoryFilterDraft")}</option>
             </select>
           </label>
           <label>
             <span>${this.localize.term("contentStudio_inventoryFilterType")}</span>
             <select
-              .value=${this._documentTypeAlias}
               @change=${(e: Event) => {
                 this._documentTypeAlias = (e.target as HTMLSelectElement).value;
                 this.#applyInventoryFilters();
               }}
             >
-              <option value="">${this.localize.term("contentStudio_inventoryFilterAll")}</option>
+              <option value="" .selected=${this._documentTypeAlias === ""}>${this.localize.term("contentStudio_inventoryFilterAll")}</option>
               ${documentTypes.map(
-                (alias) => html`<option value=${alias} ?selected=${alias === this._documentTypeAlias}>${alias}</option>`,
+                (alias) => html`<option value=${alias} .selected=${alias === this._documentTypeAlias}>${alias}</option>`,
               )}
             </select>
           </label>
@@ -961,16 +957,15 @@ export class ContentStudioDashboardElement extends UmbLitElement {
           <label>
             <span>${this.localize.term("contentStudio_healthScope")}</span>
             <select
-              .value=${this._healthScope}
               @change=${(e: Event) => {
                 this._healthScope = (e.target as HTMLSelectElement).value as ContentAssessmentScope;
                 this.#applyHealthFilters();
               }}
             >
-              <option value="draft" ?selected=${this._healthScope === "draft"}>
+              <option value="draft" .selected=${this._healthScope === "draft"}>
                 ${this.localize.term("contentStudio_healthScopeDraft")}
               </option>
-              <option value="published" ?selected=${this._healthScope === "published"}>
+              <option value="published" .selected=${this._healthScope === "published"}>
                 ${this.localize.term("contentStudio_healthScopePublished")}
               </option>
             </select>
@@ -978,15 +973,14 @@ export class ContentStudioDashboardElement extends UmbLitElement {
           <label>
             <span>${this.localize.term("contentStudio_healthFilterCategory")}</span>
             <select
-              .value=${this._healthCategory}
               @change=${(e: Event) => {
                 this._healthCategory = (e.target as HTMLSelectElement).value;
                 this.#applyHealthFilters();
               }}
             >
-              <option value="">${this.localize.term("contentStudio_inventoryFilterAll")}</option>
+              <option value="" .selected=${this._healthCategory === ""}>${this.localize.term("contentStudio_inventoryFilterAll")}</option>
               ${CONTENT_HEALTH_CATEGORIES.map(
-                (id) => html`<option value=${id} ?selected=${id === this._healthCategory}>
+                (id) => html`<option value=${id} .selected=${id === this._healthCategory}>
                   ${this.localize.term(CATEGORY_TERMS[id])}
                 </option>`,
               )}
@@ -995,15 +989,14 @@ export class ContentStudioDashboardElement extends UmbLitElement {
           <label>
             <span>${this.localize.term("contentStudio_healthFilterSeverity")}</span>
             <select
-              .value=${this._healthSeverity}
               @change=${(e: Event) => {
                 this._healthSeverity = (e.target as HTMLSelectElement).value;
                 this.#applyHealthFilters();
               }}
             >
-              <option value="">${this.localize.term("contentStudio_inventoryFilterAll")}</option>
+              <option value="" .selected=${this._healthSeverity === ""}>${this.localize.term("contentStudio_inventoryFilterAll")}</option>
               ${CONTENT_HEALTH_SEVERITIES.map(
-                (id) => html`<option value=${id} ?selected=${id === this._healthSeverity}>
+                (id) => html`<option value=${id} .selected=${id === this._healthSeverity}>
                   ${this.localize.term(SEVERITY_TERMS[id])}
                 </option>`,
               )}
@@ -1220,6 +1213,7 @@ export class ContentStudioDashboardElement extends UmbLitElement {
   }
 
   static override styles = [
+    contentStudioSelectStyles,
     css`
       :host {
         display: flex;

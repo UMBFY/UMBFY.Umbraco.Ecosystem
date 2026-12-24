@@ -7,6 +7,7 @@ using UMBFY.Umbraco.ContentStudio.Translation;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Blocks;
+using Umbraco.Cms.Core.Models.ContentEditing;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PublishedCache;
@@ -75,6 +76,39 @@ public sealed class TranslationHostTests(ContentStudioHost host)
         IProperty property = saved.Properties["sections"]!;
         Assert.NotNull(host.Get<global::Umbraco.Cms.Core.PropertyEditors.PropertyEditorCollection>()[property.PropertyType.PropertyEditorAlias]!
             .GetValueEditor().ToEditor(property, shared ? null : ContentStudioHost.Danish));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AcceptedSuggestion_IsSavedOnAMultiLanguagePage_AndNothingElseChanges(bool shared)
+    {
+        IContent page = CreatePage(shared);
+        page.SetCultureName($"DK {_name}", ContentStudioHost.Danish);
+        page.SetValue("title", "Cykelreparation", ContentStudioHost.Danish);
+        Assert.True(host.Get<IContentService>().Save(page).Success);
+
+        ContentStudioDraftWriteResult result = await host.Get<IContentStudioDraftWriter>().UpdateDraftAsync(
+            page.Key,
+            new ContentUpdateModel
+            {
+                Properties = [new PropertyValueModel { Alias = "title", Value = "Better title", Culture = ContentStudioHost.English }],
+            },
+            host.Admin.Key);
+
+        Assert.True(result.Success, result.FailureMessage);
+        IContent saved = host.Get<IContentService>().GetById(page.Id)!;
+        Assert.False(saved.Published);
+        Assert.Equal("Better title", saved.GetValue<string>("title", ContentStudioHost.English));
+        Assert.Equal("Cykelreparation", saved.GetValue<string>("title", ContentStudioHost.Danish));
+        Assert.Equal(_name, saved.GetCultureName(ContentStudioHost.English));
+        Assert.Equal($"DK {_name}", saved.GetCultureName(ContentStudioHost.Danish));
+
+        BlockGridModel grid = Render(page.Key, ContentStudioHost.English);
+        Assert.Equal(2, grid.Count);
+        Assert.Equal("We fix bikes", grid[0].Content.Value<string>("headline", ContentStudioHost.English));
+        Assert.Equal("wide", grid[0].Settings!.Value<string>("cssClass"));
+        Assert.Equal("How long?", grid[1].Content.Value<BlockListModel>("entries")![0].Content.Value<string>("question"));
     }
 
     [Fact]

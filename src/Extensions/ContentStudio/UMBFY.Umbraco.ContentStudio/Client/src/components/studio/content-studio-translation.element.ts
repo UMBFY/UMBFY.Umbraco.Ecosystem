@@ -21,6 +21,7 @@ import { EMPTY_GUID, filterConnectionsForSite } from "./content-studio-ai-worksp
 import { PAGE_QUALITY_TERMS, plainText } from "./page-content.helpers.js";
 import { DestinationRequestGate, documentEditorHref } from "./studio-destination.shared.js";
 import { acceptedTextIds, canAccept, groupTexts, skippedByReason, TRANSLATION_SKIP_TERMS } from "./translation.helpers.js";
+import { contentStudioSelectStyles, selectOptions } from "../../ui/select.js";
 
 /** Longer than the default job time limit, so the translation appears by itself when it is ready. */
 const MAX_POLLS = 100;
@@ -39,6 +40,10 @@ export class ContentStudioTranslationElement extends UmbLitElement {
 
   @property({ attribute: false })
   sourceCulture = "";
+
+  /** Opens a finished translation for review, without the form to start a new one. */
+  @property({ attribute: false })
+  proposalId = "";
 
   @state()
   private _languages: ContentStudioLanguage[] = [];
@@ -79,10 +84,11 @@ export class ContentStudioTranslationElement extends UmbLitElement {
   #gate = new DestinationRequestGate();
 
   protected override willUpdate(changed: PropertyValues<this>) {
-    if (changed.has("contentKey") || changed.has("siteRootKey")) {
+    if (changed.has("contentKey") || changed.has("siteRootKey") || changed.has("proposalId")) {
       this.#reset();
       this._view = undefined;
-      if (this.contentKey) void this.#load();
+      if (this.proposalId) void this.#open(this.proposalId);
+      else if (this.contentKey) void this.#load();
     }
   }
 
@@ -144,6 +150,12 @@ export class ContentStudioTranslationElement extends UmbLitElement {
       this._source =
         this.sourceCulture || (languages.languages.find((l) => l.isDefault) ?? languages.languages[0])?.isoCode || "";
       this._target = languages.languages.find((l) => l.isoCode !== this._source)?.isoCode ?? "";
+    });
+
+  #open = (proposalId: string) =>
+    this.#run(async (signal, isCurrent) => {
+      const view = await fetchTranslation(proposalId, this.#auth, signal);
+      if (isCurrent()) this._view = view;
     });
 
   #check = () =>
@@ -231,28 +243,32 @@ export class ContentStudioTranslationElement extends UmbLitElement {
   #select(id: string, term: string, value: string, options: { name: string; value: string }[], pick: (value: string) => void) {
     return html`<div class="field">
       <uui-label for=${id}>${this.localize.term(term)}</uui-label>
-      <uui-select
+      <select
         id=${id}
-        label=${this.localize.term(term)}
+        aria-label=${this.localize.term(term)}
         ?disabled=${this._busy}
-        .options=${options.map((o) => ({ ...o, selected: o.value === value }))}
         @change=${(e: Event) => this.#choose(() => pick((e.target as HTMLSelectElement).value))}
-      ></uui-select>
+      >${selectOptions(options.map((o) => ({ ...o, selected: o.value === value })))}</select>
     </div>`;
   }
 
   #renderChoices() {
     const languages = this._languages.map((l) => ({ name: l.name, value: l.isoCode }));
     return html`<div class="choices">
-        ${this.#select("cs-tr-source", "contentStudio_translationFrom", this._source, languages, (v) => (this._source = v))}
-        ${this.#select("cs-tr-target", "contentStudio_translationTo", this._target, languages, (v) => (this._target = v))}
-        ${this.#select(
-          "cs-tr-connection",
-          "contentStudio_aiStudioConnection",
-          this._connectionId,
-          this._connections.map((c) => ({ name: c.displayName, value: c.id })),
-          (v) => (this._connectionId = v),
-        )}
+        ${this.#select("cs-tr-source", "contentStudio_translationFrom", this._source, languages, (v) => {
+          this._source = v;
+          if (this._target === v) this._target = this._languages.find((l) => l.isoCode !== v)?.isoCode ?? "";
+        })}
+        ${this.#select("cs-tr-target", "contentStudio_translationTo", this._target, languages.filter((l) => l.value !== this._source), (v) => (this._target = v))}
+        ${this._connections.length > 1
+          ? this.#select(
+              "cs-tr-connection",
+              "contentStudio_aiStudioConnection",
+              this._connectionId,
+              this._connections.map((c) => ({ name: c.displayName, value: c.id })),
+              (v) => (this._connectionId = v),
+            )
+          : nothing}
       </div>
       <uui-checkbox
         label=${this.localize.term("contentStudio_translationReplace")}
@@ -355,7 +371,13 @@ export class ContentStudioTranslationElement extends UmbLitElement {
       </div>`;
   }
 
+  #renderStatus() {
+    return html`${this._busy ? html`<uui-loader></uui-loader>` : nothing}
+      ${this._message ? html`<p role="alert" class="problem">${this._message}</p>` : nothing}`;
+  }
+
   override render() {
+    if (this.proposalId) return html`${this.#renderStatus()} ${this._view ? this.#renderReview(this._view) : nothing}`;
     const ready = this._source && this._target && this._source !== this._target && this._connectionId;
     return html`
       <uui-box
@@ -383,14 +405,14 @@ export class ContentStudioTranslationElement extends UmbLitElement {
                 @click=${() => void this.#cancel()}
               ></uui-button>`
           : nothing}
-        ${this._busy ? html`<uui-loader></uui-loader>` : nothing}
-        ${this._message ? html`<p role="alert" class="problem">${this._message}</p>` : nothing}
+        ${this.#renderStatus()}
       </uui-box>
       ${this._view ? this.#renderReview(this._view) : nothing}
     `;
   }
 
   static override styles = [
+    contentStudioSelectStyles,
     UmbTextStyles,
     css`
       :host {

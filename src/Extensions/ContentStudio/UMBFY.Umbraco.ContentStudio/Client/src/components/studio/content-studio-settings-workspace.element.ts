@@ -213,6 +213,7 @@ export class ContentStudioSettingsWorkspaceElement extends UmbLitElement {
     return html`
       <div class="security">
         <umbfy-content-studio-data-protection-readiness
+          expanded
           .health=${this._keyRing}></umbfy-content-studio-data-protection-readiness>
         <uui-box headline=${this.localize.term("contentStudio_settingsSecuritySection")}>
           <p>${this.localize.term("contentStudio_settingsSecurityHelp")}</p>
@@ -296,7 +297,7 @@ export class ContentStudioSettingsWorkspaceElement extends UmbLitElement {
 
       .header h1 {
         margin: 0;
-        font-size: var(--uui-font-size-7);
+        font-size: var(--uui-type-h3-size);
       }
 
       .tabs {
