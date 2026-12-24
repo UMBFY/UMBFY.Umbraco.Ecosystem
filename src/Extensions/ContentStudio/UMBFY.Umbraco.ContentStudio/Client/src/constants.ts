@@ -41,7 +41,7 @@ export const CONTENT_STUDIO_VIEW_PROPOSALS_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFI
 export const CONTENT_STUDIO_VIEW_ACTIVITY_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.Activity`;
 export const CONTENT_STUDIO_VIEW_SETTINGS_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.Settings`;
 
-export type ContentStudioNavGroup = "workspace" | "intelligence" | "management";
+export type ContentStudioNavGroup = "write" | "website" | "manage";
 
 export type ContentStudioNavItem = {
   alias: string;
@@ -58,91 +58,91 @@ export const CONTENT_STUDIO_NAV_ITEMS: readonly ContentStudioNavItem[] = [
     pathname: "overview",
     labelKey: "contentStudio_navOverview",
     icon: "icon-home",
-    group: "workspace",
+    group: "write",
   },
   {
     alias: CONTENT_STUDIO_VIEW_CREATE_PAGE_ALIAS,
     pathname: "create-page",
     labelKey: "contentStudio_navCreatePage",
     icon: "icon-add",
-    group: "workspace",
+    group: "write",
   },
   {
     alias: CONTENT_STUDIO_VIEW_AI_WORKSPACE_ALIAS,
     pathname: "ai-workspace",
     labelKey: "contentStudio_navAiWorkspace",
     icon: "icon-wand",
-    group: "workspace",
-  },
-  {
-    alias: CONTENT_STUDIO_VIEW_CONTENT_EXPLORER_ALIAS,
-    pathname: "content-explorer",
-    labelKey: "contentStudio_navContentExplorer",
-    icon: "icon-document",
-    group: "workspace",
-  },
-  {
-    alias: CONTENT_STUDIO_VIEW_HEALTH_ALIAS,
-    pathname: "health",
-    labelKey: "contentStudio_navHealth",
-    icon: "icon-checkbox",
-    group: "workspace",
-  },
-  {
-    alias: CONTENT_STUDIO_VIEW_BUSINESS_ALIAS,
-    pathname: "business-brand",
-    labelKey: "contentStudio_navBusinessBrand",
-    icon: "icon-company",
-    group: "intelligence",
-  },
-  {
-    alias: CONTENT_STUDIO_VIEW_COMPONENT_EXPLORER_ALIAS,
-    pathname: "component-explorer",
-    labelKey: "contentStudio_navComponentExplorer",
-    icon: "icon-science",
-    group: "intelligence",
-  },
-  {
-    alias: CONTENT_STUDIO_VIEW_KNOWLEDGE_ALIAS,
-    pathname: "knowledge",
-    labelKey: "contentStudio_navKnowledge",
-    icon: "icon-books",
-    group: "intelligence",
+    group: "write",
   },
   {
     alias: CONTENT_STUDIO_VIEW_PROPOSALS_ALIAS,
     pathname: "proposals",
     labelKey: "contentStudio_navProposals",
     icon: "icon-ordered-list",
-    group: "management",
+    group: "write",
   },
   {
-    alias: CONTENT_STUDIO_VIEW_ACTIVITY_ALIAS,
-    pathname: "activity",
-    labelKey: "contentStudio_navActivity",
-    icon: "icon-activity",
-    group: "management",
+    alias: CONTENT_STUDIO_VIEW_CONTENT_EXPLORER_ALIAS,
+    pathname: "content-explorer",
+    labelKey: "contentStudio_navContentExplorer",
+    icon: "icon-document",
+    group: "website",
+  },
+  {
+    alias: CONTENT_STUDIO_VIEW_HEALTH_ALIAS,
+    pathname: "health",
+    labelKey: "contentStudio_navHealth",
+    icon: "icon-checkbox",
+    group: "website",
+  },
+  {
+    alias: CONTENT_STUDIO_VIEW_COMPONENT_EXPLORER_ALIAS,
+    pathname: "component-explorer",
+    labelKey: "contentStudio_navComponentExplorer",
+    icon: "icon-science",
+    group: "website",
   },
   {
     alias: CONTENT_STUDIO_VIEW_ONBOARDING_ALIAS,
     pathname: "onboarding",
     labelKey: "contentStudio_navOnboarding",
     icon: "icon-list",
-    group: "management",
+    group: "manage",
+  },
+  {
+    alias: CONTENT_STUDIO_VIEW_BUSINESS_ALIAS,
+    pathname: "business-brand",
+    labelKey: "contentStudio_navBusinessBrand",
+    icon: "icon-company",
+    group: "manage",
+  },
+  {
+    alias: CONTENT_STUDIO_VIEW_KNOWLEDGE_ALIAS,
+    pathname: "knowledge",
+    labelKey: "contentStudio_navKnowledge",
+    icon: "icon-books",
+    group: "manage",
+  },
+  {
+    alias: CONTENT_STUDIO_VIEW_ACTIVITY_ALIAS,
+    pathname: "activity",
+    labelKey: "contentStudio_navActivity",
+    icon: "icon-activity",
+    group: "manage",
   },
   {
     alias: CONTENT_STUDIO_VIEW_SETTINGS_ALIAS,
     pathname: "settings",
     labelKey: "contentStudio_navSettings",
     icon: "icon-settings",
-    group: "management",
+    group: "manage",
   },
 ] as const;
 
 export const CONTENT_STUDIO_NAV_GROUP_LABELS: Record<ContentStudioNavGroup, string> = {
-  workspace: "contentStudio_navGroupWorkspace",
-  intelligence: "contentStudio_navGroupIntelligence",
-  management: "contentStudio_navGroupManagement",
+  write: "contentStudio_navGroupWrite",
+  website: "contentStudio_navGroupWebsite",
+  manage: "contentStudio_navGroupManage",
 };
 
 export const CONTENT_STUDIO_STORAGE_SITE_KEY = "umbfy.contentStudio.studio.siteRootKey";

@@ -83,6 +83,7 @@ import {
 } from "./studio-readiness.js";
 import "../content-studio-bi-knowledge.element.js";
 import "../content-studio-ai-providers.element.js";
+import { contentStudioPageStyles, pageHeader } from "../../ui/page.js";
 import { contentStudioSelectStyles } from "../../ui/select.js";
 
 const BRAND_MISSING_LABELS = new Set(["Brand name", "Logo", "Tone of voice"]);
@@ -710,18 +711,18 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
 
     return html`
       <div class="page" data-testid="cs-onboarding">
-        <header class="header">
-          <div>
-            <h1>${this.localize.term("contentStudio_onboardingTitle")}</h1>
-            <p>${this.localize.term("contentStudio_onboardingTagline")}</p>
-          </div>
-          <div class="progress" data-testid="cs-onboarding-progress">
-            <span>${done === needed.length
-              ? this.localize.term("contentStudio_onboardingReady")
-              : this.localize.term("contentStudio_onboardingProgress", String(done), String(needed.length))}</span>
+        ${pageHeader(
+          this.localize.term("contentStudio_onboardingTitle"),
+          this.localize.term("contentStudio_onboardingTagline"),
+          html`<div class="progress" data-testid="cs-onboarding-progress">
+            <uui-tag look="secondary" color=${done === needed.length ? "positive" : "warning"}
+              >${done === needed.length
+                ? this.localize.term("contentStudio_onboardingReady")
+                : this.localize.term("contentStudio_onboardingProgress", String(done), String(needed.length))}</uui-tag
+            >
             ${this._loadingExtras ? html`<uui-loader-circle></uui-loader-circle>` : nothing}
-          </div>
-        </header>
+          </div>`,
+        )}
 
         <nav class="steps" aria-label=${this.localize.term("contentStudio_onboardingStepsLabel")}>
           <div class="step-group">
@@ -1081,40 +1082,14 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
   }
 
   static override styles = [
-    contentStudioSelectStyles,
     UmbTextStyles,
+    contentStudioPageStyles,
+    contentStudioSelectStyles,
     css`
-      :host {
-        display: block;
-      }
-      .page {
-        padding: var(--uui-size-space-6);
-        display: flex;
-        flex-direction: column;
-        gap: var(--uui-size-space-5);
-      }
-      .header {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        gap: var(--uui-size-space-4);
-      }
-      .header h1 {
-        margin: 0;
-        font-size: var(--uui-type-h3-size);
-      }
-      .header p {
-        margin: var(--uui-size-space-2) 0 0;
-        color: var(--uui-color-text-alt);
-      }
       .progress {
         display: flex;
         align-items: center;
         gap: var(--uui-size-space-3);
-        padding: var(--uui-size-space-3) var(--uui-size-space-4);
-        border: 1px solid var(--uui-color-divider-standalone);
-        border-radius: var(--uui-border-radius);
-        background: var(--uui-color-surface);
       }
       .steps {
         display: flex;

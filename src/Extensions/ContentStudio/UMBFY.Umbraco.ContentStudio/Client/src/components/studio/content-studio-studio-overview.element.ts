@@ -2,8 +2,10 @@ import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { css, customElement, html, nothing, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
+import { UMB_MODAL_MANAGER_CONTEXT } from "@umbraco-cms/backoffice/modal";
 import {
   CONTENT_STUDIO_SECTION_PATH,
+  CONTENT_STUDIO_VIEW_ACTIVITY_ALIAS,
   CONTENT_STUDIO_VIEW_AI_WORKSPACE_ALIAS,
   CONTENT_STUDIO_VIEW_BUSINESS_ALIAS,
   CONTENT_STUDIO_VIEW_CONTENT_EXPLORER_ALIAS,
@@ -11,6 +13,7 @@ import {
   CONTENT_STUDIO_VIEW_HEALTH_ALIAS,
   CONTENT_STUDIO_VIEW_KNOWLEDGE_ALIAS,
   CONTENT_STUDIO_VIEW_ONBOARDING_ALIAS,
+  CONTENT_STUDIO_VIEW_PROPOSALS_ALIAS,
   CONTENT_STUDIO_VIEW_SETTINGS_ALIAS,
   CONTENT_STUDIO_NAV_ITEMS,
 } from "../../constants.js";
@@ -20,21 +23,34 @@ import {
   type StudioSnapshot,
 } from "../../context/content-studio-studio.context.js";
 import {
+  fetchContentStudioInventoryItem,
   fetchContentStudioOverview,
   type ContentStudioOverview,
 } from "../../api/content-studio-intelligence.api.js";
 import { fetchContentHealthSummary, formatScore } from "../../api/content-studio-health.api.js";
+import { fetchGenerationJobs } from "../../api/content-studio-jobs.api.js";
+import { fetchProposals, type ProposalListView } from "../../api/content-studio-proposals.api.js";
 import { fetchKnowledgeSources } from "../../api/content-studio-business-profiles.api.js";
 import {
   requestErrorKind,
   type ContentStudioAuthConfig,
   type ContentStudioRequestErrorKind,
 } from "../../api/content-studio-http.js";
+import { CONTENT_STUDIO_PROPOSAL_REVIEW_MODAL } from "../../modals/proposal-review.modal.token.js";
+import { contentStudioPageStyles, pageHeader } from "../../ui/page.js";
+import { announceRequestChange, onRequestChange } from "../requests/content-requests.shared.js";
+import {
+  proposalContentDisplayName,
+  resolveProposalContentNames,
+  reviewKindTerm,
+} from "./content-studio-proposals-workspace.helpers.js";
 import { buildStudioSetupActions } from "./studio-setup-actions.js";
 import {
+  DestinationRequestGate,
   filterKnowledgeSourcesForStudioScope,
   resolveCultureSelectionState,
   studioCultureFilterFromSelection,
+  studioCultureListQuery,
 } from "./studio-destination.shared.js";
 
 /** What people come here to do, in the order they usually do it. */
@@ -65,6 +81,17 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
   @state()
   private _error?: ContentStudioRequestErrorKind;
 
+  @state()
+  private _waiting?: ProposalListView;
+
+  @state()
+  private _waitingNames = new Map<string, string>();
+
+  @state()
+  private _running = 0;
+
+  #workGate = new DestinationRequestGate();
+  #stopListening?: () => void;
   #loadKey = "";
   #studio?: ContentStudioStudioContext;
   #generation = -1;
@@ -83,8 +110,20 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
         this.#loadKey = key;
         this.#generation = snapshot.generation;
         void this.#load();
+        void this.#loadWork();
       });
     });
+  }
+
+  override connectedCallback() {
+    super.connectedCallback();
+    this.#stopListening = onRequestChange(() => void this.#loadWork());
+  }
+
+  override disconnectedCallback() {
+    this.#stopListening?.();
+    this.#workGate.abort();
+    super.disconnectedCallback();
   }
 
   async #authConfig(): Promise<ContentStudioAuthConfig> {
@@ -120,23 +159,18 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
       if (signal?.aborted || studio?.getGeneration() !== generation) return;
       this._overview = overview;
 
-      // Prefer overview.health when present; otherwise attempt summary (may be unavailable).
-      if (!overview.health) {
-        try {
-          const health = await fetchContentHealthSummary(
-            getConfig,
-            {
-              siteRootKey: snap?.selectedSiteRootKey,
-              culture: snap?.selectedCulture,
-            },
-            signal,
-          );
-          if (!signal?.aborted && studio?.getGeneration() === generation) {
-            this._overview = { ...overview, health };
-          }
-        } catch {
-          // Honest unavailable — leave health undefined.
+      // The overview counts every language. The same numbers as on Health & SEO need the chosen language.
+      try {
+        const health = await fetchContentHealthSummary(
+          getConfig,
+          { siteRootKey: snap?.selectedSiteRootKey, culture: snap?.selectedCulture },
+          signal,
+        );
+        if (!signal?.aborted && studio?.getGeneration() === generation) {
+          this._overview = { ...overview, health };
         }
+      } catch {
+        // Extra on this screen: the numbers of the overview stay, or none are shown.
       }
 
       const cultureFilter = studioCultureFilterFromSelection(
@@ -242,10 +276,10 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
 
     return html`
       <div class="page" data-testid="cs-studio-overview">
-        <header class="header">
-          <h1>${this.localize.term("contentStudio_studioOverviewTitle")}</h1>
-          <p>${this.localize.term("contentStudio_studioOverviewTagline")}</p>
-        </header>
+        ${pageHeader(
+          this.localize.term("contentStudio_studioOverviewTitle"),
+          this.localize.term("contentStudio_studioOverviewIntro"),
+        )}
 
         ${needsAi
           ? html`
@@ -275,6 +309,9 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
             `
           : nothing}
 
+        ${this.#renderWork()}
+
+        <h2>${this.localize.term("contentStudio_studioOverviewTagline")}</h2>
         <nav class="tasks" aria-label=${this.localize.term("contentStudio_studioOverviewTagline")}>
           ${TASKS.map(
             (task) => html`<a class="task" data-testid=${`cs-studio-task-${task.id}`} href=${this.#hrefForAlias(task.alias)}>
@@ -288,33 +325,35 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
           )}
         </nav>
 
-        <section class="metrics" aria-label=${this.localize.term("contentStudio_studioReadinessTitle")}>
-          ${this.#metric(
-            this.localize.term("contentStudio_overviewInventory"),
-            overview ? String(overview.inventoryTotal) : "—",
-            overview?.inventoryTruncated
-              ? this.localize.term("contentStudio_overviewTruncated")
-              : this.localize.term("contentStudio_overviewInventoryHint"),
-          )}
-          ${this.#metric(
-            this.localize.term("contentStudio_healthWebsiteScore"),
-            health
-              ? health.insufficientEvidence || health.averageOverallScore == null
-                ? "—"
-                : (formatScore(health.averageOverallScore) ?? "—")
-              : "—",
-            !health
-              ? this.localize.term("contentStudio_studioHealthUnavailable")
-              : health.insufficientEvidence || health.averageOverallScore == null
-                ? this.localize.term("contentStudio_studioHealthNotEnough")
-                : this.localize.term("contentStudio_healthWebsiteScoreHint"),
-          )}
+        <h2>${this.localize.term("contentStudio_studioReadinessTitle")}</h2>
+        <section class="facts" aria-label=${this.localize.term("contentStudio_studioReadinessTitle")}>
+          ${overview
+            ? this.#fact(
+                this.localize.number(overview.inventoryTotal) + (overview.inventoryTruncated ? "+" : ""),
+                this.localize.term("contentStudio_overviewInventory"),
+                CONTENT_STUDIO_VIEW_CONTENT_EXPLORER_ALIAS,
+              )
+            : nothing}
+          ${health
+            ? this.#fact(
+                String(health.pagesNeedingImprovement),
+                this.localize.term("contentStudio_healthNeedsImprovement"),
+                CONTENT_STUDIO_VIEW_HEALTH_ALIAS,
+              )
+            : nothing}
+          ${health && !health.insufficientEvidence && health.averageOverallScore != null
+            ? this.#fact(
+                formatScore(health.averageOverallScore) ?? "—",
+                this.localize.term("contentStudio_healthWebsiteScore"),
+                CONTENT_STUDIO_VIEW_HEALTH_ALIAS,
+              )
+            : nothing}
           ${this._knowledgeCount === undefined
             ? nothing
-            : this.#metric(
-                this.localize.term("contentStudio_studioKnowledgeReady"),
+            : this.#fact(
                 String(this._knowledgeCount),
-                this.localize.term("contentStudio_studioKnowledgeReadyHint"),
+                this.localize.term("contentStudio_studioKnowledgeReady"),
+                CONTENT_STUDIO_VIEW_KNOWLEDGE_ALIAS,
               )}
         </section>
 
@@ -343,68 +382,136 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
     `;
   }
 
-  #metric(label: string, value: string, hint: string) {
-    return html`
-      <div class="metric">
-        <div class="metric-label">${label}</div>
-        <div class="metric-value">${value}</div>
-        <div class="metric-hint">${hint}</div>
-      </div>
-    `;
+  #fact(value: string, label: string, alias: string) {
+    return html`<a class="fact" href=${this.#hrefForAlias(alias)}><strong>${value}</strong><span>${label}</span></a>`;
+  }
+
+  /** What waits for this person, and what is still being made. */
+  #renderWork() {
+    const waiting = this._waiting;
+    if (!waiting?.items.length && !this._running) return nothing;
+    return html`<uui-box data-testid="cs-studio-work" headline=${this.localize.term("contentStudio_studioWorkTitle")}>
+      ${this._running
+        ? html`<a class="running" href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_ACTIVITY_ALIAS)}
+            >${this.localize.term("contentStudio_studioWorkRunning", String(this._running))}</a
+          >`
+        : nothing}
+      ${waiting?.items.length
+        ? html`<ul class="waiting">
+              ${waiting.items.map((item) => {
+                const name = proposalContentDisplayName(item.contentKey, this._waitingNames);
+                return html`<li>
+                  <div>
+                    <strong>${name}</strong>
+                    <span class="sub-line"
+                      >${this.localize.term(reviewKindTerm(item.reviewKind))} ·
+                      ${this.localize.date(item.createdUtc, { dateStyle: "medium", timeStyle: "short" })}</span
+                    >
+                  </div>
+                  <uui-button
+                    look="primary"
+                    compact
+                    label=${`${this.localize.term("contentStudio_requestReview")}: ${name}`}
+                    @click=${() => void this.#review(item.id)}
+                    >${this.localize.term("contentStudio_requestReview")}</uui-button
+                  >
+                </li>`;
+              })}
+            </ul>
+            ${waiting.total > waiting.items.length
+              ? html`<a href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_PROPOSALS_ALIAS)}
+                  >${this.localize.term("contentStudio_studioWorkAll", String(waiting.total))}</a
+                >`
+              : nothing}`
+        : nothing}
+    </uui-box>`;
+  }
+
+  async #review(proposalId: string) {
+    const modals = await this.getContext(UMB_MODAL_MANAGER_CONTEXT);
+    await modals
+      ?.open(this, CONTENT_STUDIO_PROPOSAL_REVIEW_MODAL, { data: { proposalId } })
+      .onSubmit()
+      .catch(() => undefined);
+    announceRequestChange();
+  }
+
+  /** Work is extra on this screen: when it cannot be read, the rest still shows. */
+  async #loadWork(): Promise<void> {
+    const snap = this._snapshot;
+    const filter = studioCultureFilterFromSelection(
+      resolveCultureSelectionState(snap ?? { culturesFailed: true, cultures: [] }),
+      snap?.selectedCulture,
+    );
+    if (!snap?.selectedSiteRootKey || filter.kind === "unresolved") {
+      this._waiting = undefined;
+      this._running = 0;
+      return;
+    }
+    const request = this.#workGate.begin(this.#studio?.createScopeSignal());
+    const getConfig = () => this.#authConfig();
+    const scope = { siteRootKey: snap.selectedSiteRootKey, ...studioCultureListQuery(filter) };
+    const [waiting, queued, running] = await Promise.all([
+      fetchProposals(getConfig, { ...scope, state: "ReadyForReview", take: 5 }, request.signal).catch(() => undefined),
+      fetchGenerationJobs(getConfig, { ...scope, state: "Queued", take: 1 }, request.signal).catch(() => undefined),
+      fetchGenerationJobs(getConfig, { ...scope, state: "Running", take: 1 }, request.signal).catch(() => undefined),
+    ]);
+    if (!request.isCurrent()) return;
+    const names = await resolveProposalContentNames(
+      (waiting?.items ?? []).map((item) => item.contentKey),
+      async (key) =>
+        (await fetchContentStudioInventoryItem(getConfig, key, snap.selectedCulture, request.signal)).name,
+    );
+    if (!request.isCurrent()) return;
+    this._waitingNames = names;
+    this._waiting = waiting;
+    this._running = (queued?.total ?? 0) + (running?.total ?? 0);
   }
 
   static override styles = [
     UmbTextStyles,
+    contentStudioPageStyles,
     css`
-      :host {
-        display: block;
+      h2 {
+        margin: var(--uui-size-space-3) 0 0;
+        font-size: var(--uui-type-h5-size);
       }
 
-      .page {
-        padding: var(--uui-size-space-6);
-        display: flex;
-        flex-direction: column;
-        gap: var(--uui-size-space-5);
+      .fact {
+        color: var(--uui-color-text);
+        text-decoration: none;
       }
 
-      .header h1 {
+      .fact:hover,
+      .fact:focus-visible {
+        border-color: var(--uui-color-interactive);
+      }
+
+      .waiting {
         margin: 0;
-        font-size: var(--uui-type-h3-size);
+        padding: 0;
+        list-style: none;
       }
 
-      .header p {
-        margin: var(--uui-size-space-2) 0 0;
-        color: var(--uui-color-text-alt);
-      }
-
-      .metrics {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      .waiting li {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
         gap: var(--uui-size-space-4);
+        padding: var(--uui-size-space-3) 0;
       }
 
-      .metric {
-        padding: var(--uui-size-space-4);
-        border: 1px solid var(--uui-color-divider-standalone);
-        border-radius: var(--uui-border-radius);
-        background: var(--uui-color-surface);
+      .waiting li + li {
+        border-top: 1px solid var(--uui-color-divider-standalone);
       }
 
-      .metric-label {
-        font-size: var(--uui-type-small-size);
-        color: var(--uui-color-text-alt);
-        font-weight: 600;
+      .running {
+        display: inline-block;
+        margin-bottom: var(--uui-size-space-3);
       }
 
-      .metric-value {
-        font-size: var(--uui-type-h4-size);
-        font-weight: 700;
-        margin: var(--uui-size-space-1) 0;
-      }
-
-      .metric-hint {
-        font-size: var(--uui-type-small-size);
-        color: var(--uui-color-text-alt);
+      uui-box a {
+        color: var(--uui-color-interactive);
       }
 
       .start {
@@ -506,10 +613,6 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
         display: inline-block;
         margin-top: var(--uui-size-space-4);
         color: var(--uui-color-interactive);
-      }
-
-      .muted {
-        color: var(--uui-color-text-alt);
       }
     `,
   ];

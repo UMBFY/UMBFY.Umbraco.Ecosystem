@@ -6,8 +6,6 @@ import {
   acceptanceLabel,
   fetchComponentIntelligenceCatalogue,
   fetchScopedComponentIntelligence,
-  purposeMatchLabel,
-  readinessLabel,
   type ComponentIntelligenceCatalogue,
   type ComponentIntelligenceEntry,
   type ScopedComponentIntelligenceCatalogue,
@@ -23,7 +21,23 @@ import {
   type StudioSnapshot,
 } from "../../context/content-studio-studio.context.js";
 import { DestinationRequestGate } from "./studio-destination.shared.js";
+import { contentStudioPageStyles, pageHeader } from "../../ui/page.js";
 import { contentStudioSelectStyles } from "../../ui/select.js";
+
+const READINESS: Record<string, { term: string; color: "positive" | "warning" | "danger" | "default" }> = {
+  ready: { term: "contentStudio_blocksReady", color: "positive" },
+  partial: { term: "contentStudio_blocksPartial", color: "warning" },
+  "not-ready": { term: "contentStudio_blocksNotReady", color: "danger" },
+  "not-applicable": { term: "contentStudio_blocksNotApplicable", color: "default" },
+};
+
+const FILLED_BY: Record<string, string> = {
+  "ai-generatable": "contentStudio_blocksFilledByAi",
+  "deterministically-configurable": "contentStudio_blocksFilledBySetting",
+  "reference-selection-required": "contentStudio_blocksFilledByChoice",
+  "human-input-required": "contentStudio_blocksFilledByYou",
+  unsupported: "contentStudio_blocksFilledByYou",
+};
 
 @customElement("umbfy-content-studio-component-explorer")
 export class ContentStudioComponentExplorerElement extends UmbLitElement {
@@ -268,457 +282,383 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
     void this.#load();
   }
 
+  #readiness(status: string | undefined) {
+    const known = READINESS[status ?? ""];
+    return html`<uui-tag look="secondary" color=${known?.color ?? "default"}
+      >${this.localize.term(known?.term ?? "contentStudio_statusUnknown")}</uui-tag
+    >`;
+  }
+
   override render() {
+    const header = pageHeader(
+      this.localize.term("contentStudio_blocksTitle"),
+      this.localize.term("contentStudio_blocksIntro"),
+    );
     if (this._loading) {
-      return html`<div class="wrap" data-testid="cs-component-explorer-loading" aria-busy="true" aria-live="polite">
-        <uui-loader></uui-loader>
-        <p class="muted">Loading Component Intelligence…</p>
+      return html`<div class="page" data-testid="cs-component-explorer-loading" aria-busy="true" aria-live="polite">
+        ${header}<uui-loader></uui-loader>
       </div>`;
     }
     if (this._error) {
-      const label =
+      const term =
         this._error === "forbidden"
-          ? "Forbidden — you need Browse permission on the selected website and access to the current language."
+          ? "contentStudio_blocksForbidden"
           : this._error === "unauthorized"
-            ? "Unauthorized — sign in again to continue."
-            : `Could not load Component Intelligence (${this._error}).`;
+            ? "contentStudio_statusUnauthorized"
+            : "contentStudio_statusFailed";
       return html`
-        <div class="wrap" data-testid="cs-component-explorer-error" role="alert">
-          <p>${label}</p>
-          <uui-button look="secondary" @click=${() => void this.#load()}>Retry</uui-button>
+        <div class="page" data-testid="cs-component-explorer-error" role="alert">
+          ${header}
+          <uui-box>
+            <p>${this.localize.term(term)}</p>
+            <uui-button look="secondary" @click=${() => void this.#load()}>${this.localize.term("contentStudio_statusRetry")}</uui-button>
+          </uui-box>
         </div>
       `;
     }
 
-    const snap = this._snapshot;
-    const entries = this.#entries();
-    const selected = this.#selected();
-    const fingerprint =
-      this._mode === "scoped" ? this._scoped?.schemaFingerprint : this._catalogue?.schemaFingerprint;
-    const coverage = this._mode === "scoped" ? this._scoped?.coverage : this._catalogue?.coverage;
-    const compositionProperties = this.#compositionProperties();
-
+    const scoped = this._mode === "scoped";
     return html`
-      <div class="wrap" data-testid="cs-component-explorer">
-        <header class="header">
-          <div>
-            <h2>Component Explorer</h2>
-            <p class="tagline">
-              Read-only catalogue of document and element types, purposes, fields and generation readiness.
-            </p>
-          </div>
-          <div class="meta" data-testid="cs-component-explorer-fingerprint">
-            <span>Fingerprint ${(fingerprint ?? "").slice(0, 12)}…</span>
-            <span>${coverage?.documentTypeCount ?? 0} documents</span>
-            <span>${coverage?.elementTypeCount ?? 0} elements</span>
-            <span>${coverage?.readyCount ?? 0} ready</span>
-          </div>
-        </header>
+      <div class="page" data-testid="cs-component-explorer">
+        ${header}
 
-        <div class="toolbar" data-testid="cs-component-explorer-scope">
-          <uui-button-group role="group" aria-label="Catalogue scope">
-            <uui-button
-              look=${this._mode === "scoped" ? "primary" : "secondary"}
-              aria-pressed=${this._mode === "scoped" ? "true" : "false"}
-              @click=${() => this.#onModeChange("scoped")}
-              data-testid="cs-component-explorer-mode-scoped"
-              >Scoped composition</uui-button
-            >
-            <uui-button
-              look=${this._mode === "schema" ? "primary" : "secondary"}
-              aria-pressed=${this._mode === "schema" ? "true" : "false"}
-              @click=${() => this.#onModeChange("schema")}
-              data-testid="cs-component-explorer-mode-schema"
-              >Installation schema</uui-button
-            >
-          </uui-button-group>
+        <uui-button-group
+          role="group"
+          aria-label=${this.localize.term("contentStudio_blocksShow")}
+          data-testid="cs-component-explorer-scope"
+        >
+          <uui-button
+            look=${scoped ? "primary" : "secondary"}
+            aria-pressed=${scoped ? "true" : "false"}
+            @click=${() => this.#onModeChange("scoped")}
+            data-testid="cs-component-explorer-mode-scoped"
+            >${this.localize.term("contentStudio_blocksForPageType")}</uui-button
+          >
+          <uui-button
+            look=${scoped ? "secondary" : "primary"}
+            aria-pressed=${scoped ? "false" : "true"}
+            @click=${() => this.#onModeChange("schema")}
+            data-testid="cs-component-explorer-mode-schema"
+            >${this.localize.term("contentStudio_blocksEverything")}</uui-button
+          >
+        </uui-button-group>
 
-          ${this._mode === "scoped"
-            ? html`
-                <span class="muted" data-testid="cs-component-explorer-site">
-                  Website ${snap?.selectedSiteRootKey ? snap.selectedSiteRootKey.slice(0, 8) + "…" : "(select in Studio toolbar)"}
-                  · Culture ${snap?.selectedCulture || "(all / invariant)"}
-                </span>
-                <label class="field">
-                  <span>Document type</span>
-                  <select
-                    data-testid="cs-component-explorer-doctype"
-                    @change=${this.#onDocumentTypeChange}
-                  >
-                    <option value="" .selected=${!this._documentTypeKey}>Select document type</option>
-                    ${(this._catalogue?.documentTypes ?? []).map(
-                      (d) => html`<option
-                        value=${d.key}
-                        .selected=${d.key === this._documentTypeKey}
-                      >${d.name} (${d.alias})</option>`,
-                    )}
-                  </select>
-                </label>
-                <label class="field">
-                  <span>Block Grid / List property</span>
-                  <select
-                    data-testid="cs-component-explorer-property"
-                    @change=${this.#onPropertyChange}
-                    ?disabled=${compositionProperties.length === 0}
-                  >
-                    <option value="" .selected=${!this._propertyTypeKey}>All composition properties</option>
-                    ${compositionProperties.map(
-                      (p) => html`<option
-                        value=${p.key}
-                        .selected=${p.key === this._propertyTypeKey}
-                      >${p.name} (${p.alias})</option>`,
-                    )}
-                  </select>
-                </label>
-              `
-            : html`<span class="muted">Installation-wide schema catalogue (not permission-scoped).</span>`}
-        </div>
-
-        <div class="toolbar">
+        <div class="filters">${scoped ? this.#renderPageTypePicker() : this.#renderKindPicker()}
           <uui-input
-            label="Filter components"
+            label=${this.localize.term("contentStudio_blocksSearch")}
             .value=${this._filter}
-            placeholder="Filter by name, alias or purpose"
+            placeholder=${this.localize.term("contentStudio_blocksSearch")}
             @input=${(e: Event) => {
               this._filter = (e.target as HTMLInputElement).value;
             }}
             data-testid="cs-component-explorer-filter"
           ></uui-input>
-          ${this._mode === "schema"
-            ? html`
-                <uui-button-group role="group" aria-label="Component kind filter">
-                  <uui-button
-                    look=${this._kind === "all" ? "primary" : "secondary"}
-                    aria-pressed=${this._kind === "all" ? "true" : "false"}
-                    @click=${() => (this._kind = "all")}
-                    >All</uui-button
-                  >
-                  <uui-button
-                    look=${this._kind === "documents" ? "primary" : "secondary"}
-                    aria-pressed=${this._kind === "documents" ? "true" : "false"}
-                    @click=${() => (this._kind = "documents")}
-                    >Documents</uui-button
-                  >
-                  <uui-button
-                    look=${this._kind === "elements" ? "primary" : "secondary"}
-                    aria-pressed=${this._kind === "elements" ? "true" : "false"}
-                    @click=${() => (this._kind = "elements")}
-                    >Elements</uui-button
-                  >
-                </uui-button-group>
-              `
-            : nothing}
         </div>
 
-        ${this._mode === "scoped" && !snap?.selectedSiteRootKey
-          ? html`<p class="empty" data-testid="cs-component-explorer-empty-site" role="status">
-              Select a website in the Studio toolbar to load scoped composition capabilities.
-            </p>`
-          : this._mode === "scoped" && !this._documentTypeKey
+        ${scoped && !this._snapshot?.selectedSiteRootKey
+          ? html`<p class="empty" data-testid="cs-component-explorer-empty-site" role="status">${this.localize.term("contentStudio_blocksNeedsWebsite")}</p>`
+          : scoped && !this._documentTypeKey
             ? html`<p class="empty" data-testid="cs-component-explorer-empty-doctype" role="status">
-                Choose a document type to see property-specific allowed components.
+                ${this.localize.term("contentStudio_blocksNeedsPageType")}
               </p>`
-            : html`
-                <div class="layout">
-                  <aside class="list" data-testid="cs-component-explorer-list">
-                    ${entries.length === 0
-                      ? html`<p class="empty" data-testid="cs-component-explorer-empty">No components match this scope.</p>`
-                      : entries.map(
-                          (entry) => html`
-                            <button
-                              type="button"
-                              class="row ${selected?.key === entry.key ? "active" : ""}"
-                              @click=${() => (this._selectedKey = entry.key)}
-                              data-testid="cs-component-row"
-                              data-alias=${entry.alias}
-                            >
-                              <strong>${entry.name}</strong>
-                              <span class="muted">${entry.alias}</span>
-                              <span class="pill">${entry.purpose.displayName}</span>
-                              <span class="pill">${purposeMatchLabel(entry.purpose.matchStrength)}</span>
-                              <span class="pill readiness-${entry.generationReadiness}"
-                                >${readinessLabel(entry.generationReadiness)}</span
-                              >
-                            </button>
-                          `,
-                        )}
-                  </aside>
+            : this.#renderEntries()}
+      </div>
+    `;
+  }
 
-                  <section class="detail" data-testid="cs-component-explorer-detail">
-                    ${selected
-                      ? this.#renderDetail(selected)
-                      : html`<p class="empty">Select a component.</p>`}
-                  </section>
-                </div>
-              `}
+  #renderPageTypePicker() {
+    const properties = this.#compositionProperties();
+    return html`
+      <label>
+        <span>${this.localize.term("contentStudio_pageComposerDocumentType")}</span>
+        <select data-testid="cs-component-explorer-doctype" @change=${this.#onDocumentTypeChange}>
+          <option value="" .selected=${!this._documentTypeKey}>${this.localize.term("contentStudio_blocksChoosePageType")}</option>
+          ${(this._catalogue?.documentTypes ?? []).map(
+            (d) => html`<option value=${d.key} .selected=${d.key === this._documentTypeKey}>${d.name}</option>`,
+          )}
+        </select>
+      </label>
+      ${properties.length
+        ? html`<label>
+            <span>${this.localize.term("contentStudio_pageComposerProperty")}</span>
+            <select data-testid="cs-component-explorer-property" @change=${this.#onPropertyChange}>
+              <option value="" .selected=${!this._propertyTypeKey}>${this.localize.term("contentStudio_inventoryFilterAll")}</option>
+              ${properties.map(
+                (p) => html`<option value=${p.key} .selected=${p.key === this._propertyTypeKey}>${p.name}</option>`,
+              )}
+            </select>
+          </label>`
+        : nothing}
+    `;
+  }
+
+  #renderKindPicker() {
+    return html`<label>
+      <span>${this.localize.term("contentStudio_blocksShow")}</span>
+      <select
+        @change=${(e: Event) => {
+          this._kind = (e.target as HTMLSelectElement).value as typeof this._kind;
+        }}
+      >
+        <option value="all" .selected=${this._kind === "all"}>${this.localize.term("contentStudio_inventoryFilterAll")}</option>
+        <option value="elements" .selected=${this._kind === "elements"}>${this.localize.term("contentStudio_blocksKindBlocks")}</option>
+        <option value="documents" .selected=${this._kind === "documents"}>${this.localize.term("contentStudio_blocksKindPages")}</option>
+      </select>
+    </label>`;
+  }
+
+  #renderEntries() {
+    const entries = this.#entries();
+    const selected = this.#selected();
+    const count = (readiness: string) => String(entries.filter((e) => e.generationReadiness === readiness).length);
+    return html`
+      <p class="muted" role="status">
+        ${this.localize.term("contentStudio_blocksSummary", String(entries.length), count("ready"), count("partial"))}
+      </p>
+      <div class="layout">
+        <div class="list" data-testid="cs-component-explorer-list">
+          ${entries.length === 0
+            ? html`<p class="empty" data-testid="cs-component-explorer-empty">${this.localize.term("contentStudio_blocksEmpty")}</p>`
+            : entries.map(
+                (entry) => html`
+                  <button
+                    type="button"
+                    class="row ${selected?.key === entry.key ? "active" : ""}"
+                    aria-pressed=${selected?.key === entry.key ? "true" : "false"}
+                    @click=${() => (this._selectedKey = entry.key)}
+                    data-testid="cs-component-row"
+                    data-alias=${entry.alias}
+                  >
+                    <strong>${entry.name}</strong>
+                    ${this.#readiness(entry.generationReadiness)}
+                  </button>
+                `,
+              )}
+        </div>
+        <uui-box data-testid="cs-component-explorer-detail">
+          ${selected ? this.#renderDetail(selected) : html`<p class="empty">${this.localize.term("contentStudio_blocksChoose")}</p>`}
+        </uui-box>
       </div>
     `;
   }
 
   #renderDetail(entry: ComponentIntelligenceEntry) {
     const readiness = entry.readiness;
+    const actions = readiness?.requiredEditorActions ?? [];
+    const notes = readiness?.reasons ?? entry.readinessNotes;
+    const checks: Array<[string, string | undefined]> = [
+      ["contentStudio_blocksCheckText", readiness?.textGeneration],
+      ["contentStudio_blocksCheckRequired", readiness?.mandatoryProperties],
+      ["contentStudio_blocksCheckSettings", readiness?.settings],
+      ["contentStudio_blocksCheckLinks", readiness?.references],
+      ["contentStudio_blocksCheckNested", readiness?.nestedComposition],
+      ["contentStudio_blocksCheckRules", readiness?.validationConstraints],
+      ["contentStudio_blocksCheckPlacement", readiness?.placementCompatibility],
+    ];
     return html`
-      <h3>${entry.name}</h3>
-      <p class="muted">${entry.alias} · ${entry.isElement ? "Element type" : "Document type"}</p>
-      <div class="cards">
-        <article>
-          <h4>Purpose</h4>
-          <p>
-            <strong>${entry.purpose.displayName}</strong>
-            <span class="pill">${purposeMatchLabel(entry.purpose.matchStrength)}</span>
+      <div class="title">
+        <h2>${entry.name}</h2>
+        ${this.#readiness(entry.generationReadiness)}
+      </div>
+      <p>${this.localize.term("contentStudio_blocksGoodFor", entry.purpose.displayName)}</p>
+      ${notes.length
+        ? html`<ul>
+            ${notes.map((note) => html`<li>${note}</li>`)}
+          </ul>`
+        : nothing}
+      ${actions.length
+        ? html`<h3>${this.localize.term("contentStudio_blocksToDo")}</h3>
+            <ul data-testid="cs-component-editor-actions">
+              ${actions.map((action) => html`<li>${action}</li>`)}
+            </ul>`
+        : nothing}
+
+      <h3>${this.localize.term("contentStudio_blocksFields")}</h3>
+      <div class="scroll" data-testid="cs-component-properties">
+        ${entry.properties.length
+          ? this.#renderFields(entry)
+          : html`<p class="muted">${this.localize.term("contentStudio_blocksNoFields")}</p>`}
+      </div>
+
+      <details class="more">
+        <summary data-testid="cs-component-more">${this.localize.term("contentStudio_blocksTechnical")}</summary>
+        <div class="technical">
+          <p class="muted">
+            ${this.localize.term("contentStudio_blocksAlias", entry.alias)}
           </p>
+          <ul data-testid="cs-component-readiness-dimensions">
+            ${checks.map(
+              ([term, status]) => html`<li>
+                ${this.localize.term(term)}:
+                ${status === "ready"
+                  ? this.localize.term("contentStudio_blocksCheckReady")
+                  : this.#readiness(status)}
+              </li>`,
+            )}
+          </ul>
+          <h4>${this.localize.term("contentStudio_blocksWhyPurpose")}</h4>
           <p>${entry.purpose.explanation}</p>
-          ${entry.purpose.alternatePurposeIds?.length
-            ? html`<p class="muted">Alternatives: ${entry.purpose.alternatePurposeIds.join(", ")}</p>`
-            : nothing}
           ${entry.purpose.evidence?.length
             ? html`<ul>
                 ${entry.purpose.evidence.map((e) => html`<li>${e}</li>`)}
               </ul>`
             : nothing}
-        </article>
-        <article>
-          <h4>Generation readiness</h4>
-          <p class="pill readiness-${entry.generationReadiness}">${readinessLabel(entry.generationReadiness)}</p>
-          <ul data-testid="cs-component-readiness-dimensions">
-            <li>Text: ${readinessLabel(readiness?.textGeneration)}</li>
-            <li>Mandatory: ${readinessLabel(readiness?.mandatoryProperties)}</li>
-            <li>Settings: ${readinessLabel(readiness?.settings)}</li>
-            <li>References: ${readinessLabel(readiness?.references)}</li>
-            <li>Nested: ${readinessLabel(readiness?.nestedComposition)}</li>
-            <li>Validation: ${readinessLabel(readiness?.validationConstraints)}</li>
-            <li>Placement: ${readinessLabel(readiness?.placementCompatibility)}</li>
-          </ul>
+          <h4>${this.localize.term("contentStudio_blocksFields")}</h4>
           <ul>
-            ${(readiness?.reasons ?? entry.readinessNotes).map((n) => html`<li>${n}</li>`)}
+            ${entry.properties.map((p) => html`<li>${p.name}: ${p.alias} · ${p.propertyEditorAlias}</li>`)}
           </ul>
-          ${readiness?.requiredEditorActions?.length
-            ? html`
-                <h5>Required editor actions</h5>
-                <ul data-testid="cs-component-editor-actions">
-                  ${readiness.requiredEditorActions.map((a) => html`<li>${a}</li>`)}
-                </ul>
-              `
-            : nothing}
-        </article>
-      </div>
+          ${this.#renderPlacement(entry)} ${this.#renderDependencies(entry)}
+        </div>
+      </details>
+    `;
+  }
 
-      <h4>Properties</h4>
-      <table data-testid="cs-component-properties">
+  #renderFields(entry: ComponentIntelligenceEntry) {
+    return html`
+      <table class="table">
         <thead>
           <tr>
-            <th>Name</th>
-            <th>Editor / Data Type</th>
-            <th>Class</th>
-            <th>Mandatory</th>
-            <th>Variations</th>
+            <th scope="col">${this.localize.term("contentStudio_blocksField")}</th>
+            <th scope="col">${this.localize.term("contentStudio_blocksFilledBy")}</th>
+            <th scope="col">${this.localize.term("contentStudio_blocksRequired")}</th>
           </tr>
         </thead>
         <tbody>
           ${entry.properties.map(
-            (p) => html`
-              <tr>
-                <td>${p.name}<div class="muted">${p.alias}</div></td>
-                <td>
-                  ${p.propertyEditorAlias}
-                  <div class="muted">${p.kind}</div>
-                  <div class="muted">DataType ${p.dataTypeKey?.slice(0, 8)}…</div>
-                </td>
-                <td>${p.generationClass}</td>
-                <td>${p.mandatory ? "Yes" : "No"}</td>
-                <td>${p.variations || "—"}</td>
-              </tr>
-            `,
+            (p) => html`<tr>
+              <td class="name"><strong>${p.name}</strong></td>
+              <td>
+                ${this.localize.term(FILLED_BY[p.generationClass] ?? "contentStudio_blocksFilledByYou")}
+              </td>
+              <td>${p.mandatory ? this.localize.term("contentStudio_blocksRequired") : "—"}</td>
+            </tr>`,
           )}
         </tbody>
       </table>
+    `;
+  }
 
-      ${entry.placement.length
-        ? html`
-            <h4>Placement restrictions</h4>
-            <ul data-testid="cs-component-placement">
-              ${entry.placement.map(
-                (p) => html`
-                  <li data-testid="cs-component-placement-registration">
-                    ${p.dataTypeName} (${p.editorKind})
-                    ${p.readiness
-                      ? html`<span class="pill readiness-${p.readiness.overall}"
-                          >${readinessLabel(p.readiness.overall)}</span
-                        >`
-                      : nothing}
-                    ${p.gridColumns != null ? html`· ${p.gridColumns} columns` : nothing}
-                    ${p.allowAtRoot === true ? html`· root` : nothing}
-                    ${p.allowInAreas === true ? html`· may nest in areas` : nothing}
-                    ${p.acceptedAreas?.length
-                      ? html`
-                          <ul>
-                            ${p.acceptedAreas.map(
-                              (a) => html`
-                                <li>
-                                  Area ${a.areaAlias || a.areaKey.slice(0, 8)}
-                                  (${acceptanceLabel(a.acceptance)})
-                                  · parent ${a.parentBlockContentTypeAlias || a.parentBlockContentTypeKey.slice(0, 8)}
-                                </li>
-                              `,
-                            )}
-                          </ul>
-                        `
-                      : nothing}
-                  </li>
-                `,
-              )}
-            </ul>
-          `
-        : nothing}
+  #renderPlacement(entry: ComponentIntelligenceEntry) {
+    if (!entry.placement.length) return nothing;
+    return html`
+      <h4>${this.localize.term("contentStudio_blocksPlacement")}</h4>
+      <ul data-testid="cs-component-placement">
+        ${entry.placement.map(
+          (p) => html`
+            <li data-testid="cs-component-placement-registration">
+              ${p.dataTypeName}
+              ${p.readiness ? this.#readiness(p.readiness.overall) : nothing}
+              ${p.allowAtRoot === true ? html`· ${this.localize.term("contentStudio_blocksAtRoot")}` : nothing}
+              ${p.allowInAreas === true ? html`· ${this.localize.term("contentStudio_blocksInAreas")}` : nothing}
+              ${p.acceptedAreas?.length
+                ? html`<ul>
+                    ${p.acceptedAreas.map(
+                      (a) => html`<li>
+                        ${a.parentBlockContentTypeAlias || a.parentBlockContentTypeKey.slice(0, 8)} ·
+                        ${a.areaAlias || a.areaKey.slice(0, 8)}: ${acceptanceLabel(a.acceptance)}
+                      </li>`,
+                    )}
+                  </ul>`
+                : nothing}
+            </li>
+          `,
+        )}
+      </ul>
+    `;
+  }
 
-      ${entry.dependencies?.length
-        ? html`
-            <h4>Nested dependencies</h4>
-            <ul data-testid="cs-component-dependencies">
-              ${entry.dependencies.map(
-                (d) => html`
-                  <li>
-                    ${d.name} (${d.alias}) · ${d.relationKind} · depth ${d.depth}
-                    ${d.cycleDetected ? html`· cycle` : nothing}
-                    ${d.truncated ? html`· truncated` : nothing}
-                  </li>
-                `,
-              )}
-            </ul>
-          `
-        : nothing}
+  #renderDependencies(entry: ComponentIntelligenceEntry) {
+    if (!entry.dependencies?.length) return nothing;
+    return html`
+      <h4>${this.localize.term("contentStudio_blocksInside")}</h4>
+      <ul data-testid="cs-component-dependencies">
+        ${entry.dependencies.map((d) => html`<li>${d.name} (${d.alias})</li>`)}
+      </ul>
     `;
   }
 
   static override styles = [
-    contentStudioSelectStyles,
     UmbTextStyles,
+    contentStudioPageStyles,
+    contentStudioSelectStyles,
     css`
-      :host {
-        display: block;
+      uui-button-group {
+        align-self: start;
       }
-      .wrap {
-        display: flex;
-        flex-direction: column;
-        gap: 1rem;
-        padding: 1rem 1.25rem 2rem;
-      }
-      .header {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        gap: 1rem;
-      }
-      h2,
-      h3,
-      h4,
-      h5 {
-        margin: 0 0 0.35rem;
-      }
-      .tagline,
-      .muted {
-        color: var(--uui-color-text-alt);
-        margin: 0;
-      }
-      .meta,
-      .toolbar {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
-        align-items: center;
-      }
-      .field {
-        display: flex;
-        flex-direction: column;
-        gap: 0.2rem;
-        font-size: 0.85em;
-      }
-      .field select {
-        min-width: 14rem;
-      }
+
       .layout {
         display: grid;
-        grid-template-columns: minmax(16rem, 22rem) 1fr;
-        gap: 1rem;
+        grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
         align-items: start;
+        gap: var(--uui-size-space-5);
       }
-      @media (max-width: 900px) {
+
+      @media (max-width: 1100px) {
         .layout {
-          grid-template-columns: 1fr;
+          grid-template-columns: minmax(0, 1fr);
         }
       }
+
       .list {
-        display: flex;
-        flex-direction: column;
-        gap: 0.35rem;
+        display: grid;
+        gap: var(--uui-size-space-2);
         max-height: 70vh;
         overflow: auto;
       }
+
       .row {
-        display: grid;
-        grid-template-columns: 1fr auto;
-        gap: 0.15rem 0.5rem;
-        text-align: left;
-        border: 1px solid var(--uui-color-border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--uui-size-space-3);
+        padding: var(--uui-size-space-3) var(--uui-size-space-4);
+        border: 1px solid var(--uui-color-divider-standalone);
+        border-radius: var(--uui-border-radius);
         background: var(--uui-color-surface);
-        border-radius: 6px;
-        padding: 0.65rem 0.75rem;
+        color: var(--uui-color-text);
+        font: inherit;
+        text-align: left;
         cursor: pointer;
       }
+
       .row.active {
-        border-color: var(--uui-color-focus);
-        box-shadow: inset 0 0 0 1px var(--uui-color-focus);
+        border-color: var(--uui-color-interactive);
+        box-shadow: inset 0 0 0 1px var(--uui-color-interactive);
       }
-      .row .muted {
-        grid-column: 1 / -1;
-        font-size: 0.85em;
+
+      .row:focus-visible {
+        outline: 2px solid var(--uui-color-focus);
       }
-      .pill {
-        display: inline-block;
-        padding: 0.1rem 0.45rem;
-        border-radius: 999px;
-        background: var(--uui-color-surface-alt);
-        font-size: 0.8em;
+
+      .title {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--uui-size-space-3);
       }
-      .readiness-ready {
-        background: color-mix(in srgb, var(--uui-color-positive) 20%, transparent);
+
+      h2,
+      h3,
+      h4 {
+        margin: var(--uui-size-space-5) 0 var(--uui-size-space-2);
       }
-      .readiness-partial {
-        background: color-mix(in srgb, var(--uui-color-warning) 25%, transparent);
+
+      h2 {
+        margin: 0;
+        font-size: var(--uui-type-h4-size);
       }
-      .readiness-not-ready {
-        background: color-mix(in srgb, var(--uui-color-danger) 18%, transparent);
+
+      h3,
+      h4 {
+        font-size: var(--uui-type-default-size);
       }
-      .detail {
-        border: 1px solid var(--uui-color-border);
-        border-radius: 8px;
-        padding: 1rem;
-        background: var(--uui-color-surface);
+
+      details.more {
+        margin-top: var(--uui-size-space-5);
       }
-      .cards {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-        gap: 0.75rem;
-        margin: 0.75rem 0 1rem;
-      }
-      .cards article {
-        border: 1px solid var(--uui-color-border);
-        border-radius: 6px;
-        padding: 0.75rem;
-      }
-      table {
-        width: 100%;
-        border-collapse: collapse;
-      }
-      th,
-      td {
-        border-bottom: 1px solid var(--uui-color-border);
-        padding: 0.45rem 0.35rem;
-        text-align: left;
-        vertical-align: top;
-      }
-      .empty {
-        color: var(--uui-color-text-alt);
+
+      .technical li {
+        margin-top: var(--uui-size-space-1);
       }
     `,
   ];

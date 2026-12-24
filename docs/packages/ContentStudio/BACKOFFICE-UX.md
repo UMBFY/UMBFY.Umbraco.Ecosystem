@@ -20,14 +20,21 @@ These rules win where an older section below differs.
    the reason. An address that is not allowed shows the exact setting to add.
 6. **Plain words.** Name what a person does or sees, not how it works inside.
 7. **One dropdown.** Use `ui/select.ts` for every dropdown: a native `select` with shared styles.
+8. **One layout.** Every screen uses `ui/page.ts`: a title, one line on what the screen is for, then the content. What
+   needs attention comes first. Technical details are folded away under "Technical details" or "How the score works".
+9. **One row, one line.** In a list the page name opens the page, and the actions stand side by side at the end. Use
+   `ui/content-studio-pager.element.ts` below a list; it hides when everything fits.
 
 Consent, key storage checks, review before saving and "never publish" are not shortened by these rules.
 
 | Menu | Screens |
 | --- | --- |
-| Workspace | Overview, Create page, Improve text, Content Explorer, Health & SEO |
-| Intelligence | Business & Brand, Component Explorer, Knowledge |
-| Management | Proposals, Activity & Usage, Setup, Settings |
+| Write | Overview, Create page, Improve text, Review |
+| Your website | Pages, Health & SEO, Blocks |
+| Manage | Setup guide, Business & Brand, Knowledge, Activity, Settings |
+
+Older documents call Pages "Content Explorer", Blocks "Component Explorer" and Review "Proposals". The addresses and
+aliases did not change.
 
 In the page editor there is one Content Studio tab: Requests, Write now, Check this page. See
 [CONTENT-REQUESTS.md](CONTENT-REQUESTS.md).

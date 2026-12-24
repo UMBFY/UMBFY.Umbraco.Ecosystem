@@ -19,6 +19,13 @@
   required picture. They were marked as not ready, which kept the AI from choosing them. Template version `page-plan-v4`.
 - **Added:** page writing fills a Block Grid inside a block, and a list that allows several kinds of item (with the kind that
   holds the most text). Both were left to the editor.
+- **Changed:** all screens share one layout and use plain words. The menu has three groups: Write, Your website and Manage.
+  "Content Explorer" is now "Pages", "Component Explorer" is "Blocks" and "Proposals" is "Review". Addresses are the same.
+- **Added:** Overview shows what waits for your review and how much work is in progress.
+- **Changed:** Health & SEO starts with the numbers and what to fix first. Blocks says which blocks AI can fill and who fills
+  each field. Technical details are folded away on both.
+- **Fixed:** Activity showed the first 25 jobs only. Older ones can now be opened too.
+- **Fixed:** the number of pages to improve on Overview counted every language, so it differed from Health & SEO.
 - **Fixed:** AI jobs running longer than one lease heartbeat (about 40 seconds by default) lost their finished result.
 - **Fixed:** a node shutting down re-queued or failed running jobs that belonged to other nodes.
 - **Fixed:** opening a page plan, written page, translation or picture from Proposals or Activity marked it out of date, and

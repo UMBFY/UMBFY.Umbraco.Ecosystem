@@ -569,6 +569,10 @@ export class ContentStudioPageContentElement extends UmbLitElement {
       .rewrite {
         margin-top: var(--uui-size-space-4);
       }
+      uui-checkbox {
+        display: flex;
+        margin-top: var(--uui-size-space-3);
+      }
       .rewrite {
         display: grid;
         gap: var(--uui-size-space-3);

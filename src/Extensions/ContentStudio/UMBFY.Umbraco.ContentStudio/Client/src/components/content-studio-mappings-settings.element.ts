@@ -386,7 +386,7 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
   override render() {
     return html`
       <header class="header">
-        <h1>${this.localize.term("contentStudio_mappingsTitle")}</h1>
+        <h2>${this.localize.term("contentStudio_mappingsTitle")}</h2>
         <p class="tagline">${this.localize.term("contentStudio_mappingsTagline")}</p>
       </header>
 
@@ -430,7 +430,7 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
           >
             ${types.map(
               (t) => html`<option value=${t.key} .selected=${t.key === this._contentTypeKey}>
-                ${t.name} (${t.alias})
+                ${t.name}
               </option>`,
             )}
           </select>
@@ -646,13 +646,11 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
         display: flex;
         flex-direction: column;
         gap: var(--uui-size-layout-1);
-        padding: var(--uui-size-layout-1);
-        max-width: 1200px;
       }
 
-      .header h1 {
+      .header h2 {
         margin: 0;
-        font-size: var(--uui-type-h3-size);
+        font-size: var(--uui-type-h4-size);
       }
 
       .tagline,

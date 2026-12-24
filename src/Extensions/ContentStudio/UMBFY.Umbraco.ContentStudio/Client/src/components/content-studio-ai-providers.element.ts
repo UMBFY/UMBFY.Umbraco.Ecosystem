@@ -526,12 +526,16 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
       background: var(--uui-color-surface);
     }
     .connection-head {
-      display: grid;
-      gap: var(--uui-size-space-2);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--uui-size-space-2) var(--uui-size-space-4);
     }
     .connection-title {
-      display: grid;
-      gap: var(--uui-size-space-1);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--uui-size-space-2);
     }
     .chips {
       display: flex;

@@ -35,7 +35,7 @@ type StudioSectionViewManifest = ManifestSectionView & {
   };
 };
 
-const GROUP_ORDER: ContentStudioNavGroup[] = ["workspace", "intelligence", "management"];
+const GROUP_ORDER: ContentStudioNavGroup[] = ["write", "website", "manage"];
 
 /**
  * Studio shell main views: grouped sidebar navigation + deep-linkable sectionViews.
@@ -248,8 +248,6 @@ export class UmbfyContentStudioSectionMainViewsElement extends UmbLitElement {
       .nav-group-label {
         font-size: var(--uui-type-small-size);
         font-weight: 700;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
         color: var(--uui-color-text-alt);
         padding: var(--uui-size-space-2);
       }

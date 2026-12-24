@@ -77,7 +77,7 @@ export function summarize(items: readonly ContentRequestItem[], language: (cultu
 /** "Danish (Denmark)" for "da-DK", in the language of the person who reads it. */
 export function languageName(culture: string, readerLanguage: string): string {
   try {
-    return culture ? (new Intl.DisplayNames([readerLanguage], { type: "language" }).of(culture) ?? culture) : "";
+    return culture ? (new Intl.DisplayNames([readerLanguage], { type: "language", languageDisplay: "standard" }).of(culture) ?? culture) : "";
   } catch {
     return culture;
   }

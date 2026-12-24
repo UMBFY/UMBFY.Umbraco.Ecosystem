@@ -14,18 +14,18 @@ export async function openStudioSection(page: Page, view = "overview"): Promise<
 
 export async function expectStudioNavVisible(page: Page): Promise<void> {
   const nav = page.locator("umbfy-content-studio-section-main-views");
-  await expect(nav.getByText(/Workspace/i).first()).toBeVisible({ timeout: 30_000 });
-  await expect(nav.getByText(/Intelligence/i).first()).toBeVisible({ timeout: 15_000 });
-  await expect(nav.getByText(/Management/i).first()).toBeVisible({ timeout: 15_000 });
+  await expect(nav.getByText(/^Write$/).first()).toBeVisible({ timeout: 30_000 });
+  await expect(nav.getByText(/^Your website$/).first()).toBeVisible({ timeout: 15_000 });
+  await expect(nav.getByText(/^Manage$/).first()).toBeVisible({ timeout: 15_000 });
   await expect(nav.getByRole("link", { name: /Overview/i }).first()).toBeVisible();
-  await expect(nav.getByRole("link", { name: /^Setup$/i }).first()).toBeVisible();
+  await expect(nav.getByRole("link", { name: /^Setup guide$/i }).first()).toBeVisible();
   await expect(nav.getByRole("link", { name: /Create page/i }).first()).toBeVisible();
   await expect(nav.getByRole("link", { name: /Improve text/i }).first()).toBeVisible();
-  await expect(nav.getByRole("link", { name: /Content Explorer/i }).first()).toBeVisible();
+  await expect(nav.getByRole("link", { name: /^Pages$/i }).first()).toBeVisible();
   await expect(nav.getByRole("link", { name: /Health/i }).first()).toBeVisible();
   await expect(nav.getByRole("link", { name: /Business/i }).first()).toBeVisible();
   await expect(nav.getByRole("link", { name: /Knowledge/i }).first()).toBeVisible();
-  await expect(nav.getByRole("link", { name: /Proposals/i }).first()).toBeVisible();
+  await expect(nav.getByRole("link", { name: /^Review$/i }).first()).toBeVisible();
   await expect(nav.getByRole("link", { name: /Activity/i }).first()).toBeVisible();
   await expect(nav.getByRole("link", { name: /Settings/i }).first()).toBeVisible();
 }

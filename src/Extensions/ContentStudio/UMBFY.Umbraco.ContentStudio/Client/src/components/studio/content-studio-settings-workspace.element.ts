@@ -1,6 +1,7 @@
 import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { css, customElement, html, nothing, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
+import { contentStudioPageStyles, pageHeader } from "../../ui/page.js";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import {
   CONTENT_STUDIO_STUDIO_CONTEXT,
@@ -175,9 +176,10 @@ export class ContentStudioSettingsWorkspaceElement extends UmbLitElement {
   override render() {
     return html`
       <div class="page" data-testid="cs-settings-workspace">
-        <header class="header">
-          <h1>${this.localize.term("contentStudio_settingsWorkspaceTitle")}</h1>
-        </header>
+        ${pageHeader(
+          this.localize.term("contentStudio_settingsWorkspaceTitle"),
+          this.localize.term("contentStudio_settingsWorkspaceTagline"),
+        )}
 
         <uui-tab-group class="tabs" aria-label=${this.localize.term("contentStudio_settingsWorkspaceTitle")}>
           ${this.#tabButton("ai", "contentStudio_settingsAiSection")}
@@ -283,23 +285,8 @@ export class ContentStudioSettingsWorkspaceElement extends UmbLitElement {
 
   static override styles = [
     UmbTextStyles,
+    contentStudioPageStyles,
     css`
-      :host {
-        display: block;
-      }
-
-      .page {
-        padding: var(--uui-size-space-6);
-        display: flex;
-        flex-direction: column;
-        gap: var(--uui-size-space-5);
-      }
-
-      .header h1 {
-        margin: 0;
-        font-size: var(--uui-type-h3-size);
-      }
-
       .tabs {
         margin-bottom: var(--uui-size-space-2);
       }
@@ -335,10 +322,6 @@ export class ContentStudioSettingsWorkspaceElement extends UmbLitElement {
       .mono {
         font-family: var(--uui-font-family-monospace, monospace);
         word-break: break-all;
-      }
-
-      .muted {
-        color: var(--uui-color-text-alt);
       }
     `,
   ];
