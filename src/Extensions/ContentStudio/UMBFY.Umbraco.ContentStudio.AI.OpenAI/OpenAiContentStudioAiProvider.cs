@@ -48,7 +48,7 @@ public sealed class OpenAiContentStudioAiProvider :
         new(
             OpenAiProviderConstants.ProviderId,
             OpenAiProviderConstants.DisplayName,
-            "Official OpenAI API (Responses + Models). Uses customer-owned API keys via Content Studio connections.",
+            "The models of OpenAI, with your own OpenAI key.",
             ContractVersion,
             // API key is operational today. OAuthAuthorizationCodePkce is declared for dual-auth discovery but
             // Settings never makes Sign in with ChatGPT operational from foundation/advertise flags alone.
@@ -99,7 +99,10 @@ public sealed class OpenAiContentStudioAiProvider :
                     Required: false,
                     HelpText: "Model id for making pictures. Leave empty to turn picture generation off.",
                     Placeholder: null),
-            ]);
+            ])
+        {
+            FixedEndpoint = OpenAiProviderConstants.OfficialBaseUrl,
+        };
 
     public async Task<AiProviderHealthResult> TestConnectionAsync(
         AiResolvedConnection connection,
@@ -173,7 +176,8 @@ public sealed class OpenAiContentStudioAiProvider :
                 string? id = item.TryGetProperty("id", out JsonElement idEl) ? idEl.GetString() : null;
                 if (string.IsNullOrWhiteSpace(id))
                     continue;
-                models.Add(new AiModelDescriptor(id, id, InferCapabilityTags(id)));
+                // Every model of this service is charged by use. The list has no prices, so none is shown.
+                models.Add(new AiModelDescriptor(id, id, InferCapabilityTags(id)) { Billing = AiModelBilling.Paid });
             }
 
             return models;
@@ -566,8 +570,17 @@ public sealed class OpenAiContentStudioAiProvider :
         string.Equals(status, "incomplete", StringComparison.OrdinalIgnoreCase)
         || string.Equals(status, "in_progress", StringComparison.OrdinalIgnoreCase);
 
+    private static readonly string[] OtherPurposeMarkers =
+        ["audio", "realtime", "live", "transcribe", "tts", "whisper", "embedding", "moderation", "sora", "search"];
+
     private static IReadOnlyList<string> InferCapabilityTags(string modelId)
     {
+        string[] parts = modelId.ToLowerInvariant().Split('-', ':', '.');
+        if (parts.Any(OtherPurposeMarkers.Contains))
+            return ["other"];
+        if (parts.Contains("image") || modelId.StartsWith("dall-e", StringComparison.OrdinalIgnoreCase))
+            return ["image"];
+
         // Conservative tags only — unknown capabilities stay empty rather than fabricated.
         if (modelId.Contains("gpt-4o", StringComparison.OrdinalIgnoreCase)
             || modelId.Contains("gpt-4.1", StringComparison.OrdinalIgnoreCase)

@@ -77,9 +77,18 @@ export interface AiConnectionTestResult {
   testedUtc: string;
 }
 
+export interface AiModelOption {
+  modelId: string;
+  displayName: string;
+  capabilityTags: string[];
+  billing: "Unknown" | "Free" | "Paid" | "OwnServer";
+  /** For one million tokens, as reported by the service. */
+  price?: { inputPerMillion: number; outputPerMillion: number; currency: string } | null;
+}
+
 export interface AiModelDiscoveryResult {
   connectionId: string;
-  models: Array<{ modelId: string; displayName: string; capabilityTags: string[] }>;
+  models: AiModelOption[];
   message?: string | null;
   errorKind?: string | null;
 }

@@ -89,6 +89,10 @@ async function expectCheckedConnection(page: Page): Promise<void> {
 
 async function completeFromModelStep(page: Page): Promise<void> {
   await expectCheckedConnection(page);
+  // A model is only chosen for you when there is a single suitable one.
+  const picker = page.locator('[data-testid="cs-ai-wizard-model"]');
+  if ((await picker.locator('input[type="radio"]:checked').count()) === 0)
+    await picker.locator('input[type="radio"]').first().check();
   const scope = page.locator('[data-testid="cs-ai-wizard-scope-select"]');
   // Prefer an authorised website when available (skip installation-wide index 0).
   if ((await scope.locator("option").count()) > 1) await scope.selectOption({ index: 1 });
@@ -215,7 +219,7 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
     });
     await expect(page.locator('[data-testid="cs-ai-wizard-credentials"]')).toBeVisible();
     await expect(page.locator('[data-testid="cs-ai-wizard-verify"]')).toHaveCount(0);
-    await expect(page.locator('[data-testid="cs-ai-wizard-model-manual"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="cs-ai-wizard-model"]')).toHaveCount(0);
     await shot(page, "12-failed-verify-no-manual-model");
 
     // Continue checks again and must stay on Connect while the check fails.

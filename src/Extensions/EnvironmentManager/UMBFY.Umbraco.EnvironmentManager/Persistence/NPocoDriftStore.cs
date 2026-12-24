@@ -40,7 +40,7 @@ public sealed class NPocoDriftStore : IDriftStore
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         BaselineDto? existing = scope.Database.SingleOrDefault<BaselineDto>(
             $"SELECT * FROM {EnvironmentManagerConstants.BaselinesTableName} WHERE environmentId = @0",
             baseline.EnvironmentId);
@@ -102,7 +102,7 @@ public sealed class NPocoDriftStore : IDriftStore
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         scope.Database.Insert(ToCheckDto(check));
         foreach (DriftFinding finding in upsertFindings)
         {
@@ -285,7 +285,7 @@ public sealed class NPocoDriftStore : IDriftStore
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         scope.Database.Update(ToFindingDto(finding));
         scope.Database.Insert(ToEventDto(acknowledgeEvent));
         scope.Complete();
@@ -322,7 +322,7 @@ public sealed class NPocoDriftStore : IDriftStore
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         foreach (DriftFinding finding in findings)
         {
             scope.Database.Update(ToFindingDto(finding));

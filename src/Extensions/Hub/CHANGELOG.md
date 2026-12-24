@@ -19,6 +19,11 @@
   `UMBFY:Hub:UsageStatistics:Allowed = false` removes the option. New endpoint
   `GET/PUT /umbraco/management/api/v1/umbfy/hub/usage-statistics` (Settings access to read, admin to change).
 
+### Fixed
+
+- **Adding the UMBFY section at the first start no longer waits for minutes on SQLite** when Umbraco writes at the same
+  moment.
+
 ## 1.0.0
 
 Every UMBFY package (Collaboration, Content Guard, Environment Manager, Media Order, Starter Kit) now depends on Hub,

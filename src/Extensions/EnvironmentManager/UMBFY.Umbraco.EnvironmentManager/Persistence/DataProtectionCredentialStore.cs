@@ -34,7 +34,7 @@ public sealed class DataProtectionCredentialStore : IEnvironmentCredentialStore
         string reference = EnvironmentManagerConstants.CredentialReferencePrefix + environmentId.ToString("N");
         string protectedSecret = _protector.Protect(apiKey);
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         CredentialDto? existing = scope.Database.SingleOrDefault<CredentialDto>(
             $"SELECT * FROM {EnvironmentManagerConstants.CredentialsTableName} WHERE environmentId = @0",
             environmentId);
@@ -96,7 +96,7 @@ public sealed class DataProtectionCredentialStore : IEnvironmentCredentialStore
     public Task DeleteAsync(Guid environmentId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         scope.Database.Execute(
             $"DELETE FROM {EnvironmentManagerConstants.CredentialsTableName} WHERE environmentId = @0",
             environmentId);

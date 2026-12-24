@@ -81,7 +81,8 @@ public sealed record ContentStudioAiProviderDto(
     IReadOnlyList<string> AuthenticationModes,
     ContentStudioAiCapabilitiesDto Capabilities,
     IReadOnlyList<ContentStudioAiConfigurationFieldDto> ConfigurationFields,
-    IReadOnlyList<ContentStudioAiAccountAuthorizationOptionDto> AccountAuthorizationOptions)
+    IReadOnlyList<ContentStudioAiAccountAuthorizationOptionDto> AccountAuthorizationOptions,
+    string? FixedEndpoint)
 {
     public static ContentStudioAiProviderDto From(AiProviderDescriptor d) =>
         From(d, new ContentStudioAiOptions());
@@ -135,7 +136,8 @@ public sealed record ContentStudioAiProviderDto(
                 f.Placeholder,
                 f.Options?.Select(o => new ContentStudioAiConfigurationOptionDto(o.Value, o.Label)).ToArray()
                     ?? Array.Empty<ContentStudioAiConfigurationOptionDto>())).ToArray(),
-            accountOptions);
+            accountOptions,
+            d.FixedEndpoint);
     }
 }
 

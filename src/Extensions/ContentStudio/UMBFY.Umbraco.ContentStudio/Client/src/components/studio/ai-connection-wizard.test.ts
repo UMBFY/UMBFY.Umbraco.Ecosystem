@@ -7,14 +7,12 @@ import {
   consentCategoriesChanged,
   defaultAuthenticationMode,
   defaultEndpointForProvider,
+  freeConnectionName,
   evaluateConnectionReadiness,
   finishIntentShouldEnable,
   isMetadataOnlyConnectionChange,
   isSecuritySensitiveConnectionChange,
   isStudioSelectionCurrent,
-  modelLooksStructuredCapable,
-  OPENAI_OFFICIAL_BASE_URL,
-  OPENAI_PROVIDER_ID,
   isEverydayField,
   outboundHostSettingFor,
   previousWizardStep,
@@ -39,10 +37,19 @@ import {
 } from "./ai-connection-wizard.js";
 
 describe("ai-connection-wizard helpers", () => {
-  it("defaults OpenAI to the official endpoint and API key mode", () => {
-    expect(usesSimplifiedCredentialForm(OPENAI_PROVIDER_ID)).toBe(true);
-    expect(defaultEndpointForProvider(OPENAI_PROVIDER_ID)).toBe(OPENAI_OFFICIAL_BASE_URL);
-    expect(defaultAuthenticationMode(OPENAI_PROVIDER_ID, ["BearerToken", "ApiKeyHeader"])).toBe("ApiKeyHeader");
+  it("suggests a connection name that is still free", () => {
+    expect(freeConnectionName("OpenRouter", [])).toBe("OpenRouter");
+    expect(freeConnectionName("OpenRouter", ["openrouter ", "OpenRouter 2"])).toBe("OpenRouter 3");
+  });
+
+  it("asks for a key only when the service has one address", () => {
+    const fixed = { providerId: "a", fixedEndpoint: "https://ai.example.com/v1" };
+    expect(usesSimplifiedCredentialForm(fixed)).toBe(true);
+    expect(defaultEndpointForProvider(fixed)).toBe("https://ai.example.com/v1");
+    expect(defaultAuthenticationMode(fixed, ["BearerToken", "ApiKeyHeader"])).toBe("ApiKeyHeader");
+    expect(usesSimplifiedCredentialForm({ providerId: "b", fixedEndpoint: null })).toBe(false);
+    expect(defaultEndpointForProvider({ providerId: "b" })).toBe("");
+    expect(defaultAuthenticationMode({ providerId: "b" }, ["BearerToken", "ApiKeyHeader"])).toBe("BearerToken");
   });
 
   it("asks for the connection, then the model, then consent", () => {
@@ -163,11 +170,6 @@ describe("ai-connection-wizard helpers", () => {
   it("redacts secrets from provider messages", () => {
     expect(sanitizeProviderMessage("invalid sk-abc1234567890xyz")).toContain("sk-***");
     expect(sanitizeProviderMessage("Bearer abc.def.ghi")).toContain("Bearer ***");
-  });
-
-  it("detects structured-output capability tags", () => {
-    expect(modelLooksStructuredCapable(["text", "json_schema"])).toBe(true);
-    expect(modelLooksStructuredCapable(["embedding"])).toBe(false);
   });
 
   it("keeps ChatGPT account authorization informational when not operational", () => {

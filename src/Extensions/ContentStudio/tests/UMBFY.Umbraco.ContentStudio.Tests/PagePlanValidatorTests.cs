@@ -308,6 +308,25 @@ public sealed class PagePlanValidatorTests
         Assert.Contains("\"optionalContent\":", json, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(BlockFieldFiller.Ai, PropertyGenerationClass.AiGeneratable)]
+    [InlineData(BlockFieldFiller.You, PropertyGenerationClass.HumanInputRequired)]
+    public void PlanningCatalogue_AsksAnEditorOnlyForWhatAiDoesNotWrite(string filledBy, string expected)
+    {
+        ScopedComponentIntelligenceCatalogue one = Catalogue(ready: true);
+        ComponentIntelligenceEntry hero = one.AllowedComponents[0];
+        ComponentPropertyIntelligence list = new()
+        {
+            Key = Guid.NewGuid(), Alias = "entries", Name = "Entries", DataTypeKey = Guid.NewGuid(), Mandatory = true, Supported = true,
+            PropertyEditorAlias = "Umbraco.BlockList", Kind = PropertyEditorKind.BlockList,
+            GenerationClass = PropertyGenerationClass.HumanInputRequired, FilledBy = filledBy,
+        };
+
+        string json = PagePlanPlanningCatalogue.Build(one with { AllowedComponents = [hero with { Properties = [list] }] }, Request()).Json;
+
+        Assert.Contains($"\"generationClass\":\"{expected}\"", json, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void PlanningCatalogue_OffersTheBlocksThatSuitTheRequest_AndSaysWhichWereLeftOut()
     {

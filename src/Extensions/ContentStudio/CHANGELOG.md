@@ -3,6 +3,23 @@
 ## Unreleased
 
 ### Next
+- **Fixed:** adding the Content Studio section at the first start no longer waits for minutes on SQLite when Umbraco writes at
+  the same moment.
+- **Added:** the package `UMBFY.Umbraco.ContentStudio.AI.OpenRouter`: one key for the models of many makers, free and paid. You
+  only enter the key, and choose whether services that may keep content or train on it are allowed.
+- **Changed:** `MaxResponseBytes` is now 4,000,000 by default, because the model list of a large gateway came close to the limit.
+- **Added:** "Change models" on an AI connection lists the models of the service, with search and a filter for free and paid. A
+  model is labelled free, paid, or running on your own server, with its price when the service reports one. The text model and
+  the picture model are changed in one place, without a new key or consent. The setup of a connection uses the same list.
+- **Changed:** the setup no longer picks the first listed model for you, because that could be one for speech or search. It
+  chooses only when there is a single suitable model. Models for other work are hidden until you ask for them.
+- **Fixed:** a list, such as questions and answers, could get one entry where your text gave several. Template version
+  `page-content-v4`.
+- **Fixed:** a page plan asked an editor to fill in a list that AI writes.
+- **Changed:** an installed AI package may call the fixed address of its own service. With the OpenAI package you no longer have
+  to add `api.openai.com` to `AllowedOutboundHosts`. Any other address still needs an entry. Set
+  `UMBFY:ContentStudio:Ai:AllowProviderPackageHosts` to `false` to go back to the list only.
+- **Fixed:** an AI account without credit is no longer asked three times, and a rejected key is named when models are listed.
 - **Added:** every block can be adjusted, on the "Content Studio" tab of the block type and under Blocks. You can say what the
   block is good for, keep AI from adding it to pages, and choose for each field: AI writes it, you fill it, or never change it.
   Everything works without this. It is set once for a block type and counts for new pages, better text and translation.

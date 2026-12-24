@@ -31,6 +31,7 @@
     <ProjectReference Include="..\..\src\Extensions\ContentStudio\UMBFY.Umbraco.ContentStudio.AI.Abstractions\UMBFY.Umbraco.ContentStudio.AI.Abstractions.csproj" />
     <ProjectReference Include="..\..\src\Extensions\ContentStudio\UMBFY.Umbraco.ContentStudio.AI.OpenAI\UMBFY.Umbraco.ContentStudio.AI.OpenAI.csproj" />
     <ProjectReference Include="..\..\src\Extensions\ContentStudio\UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible\UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible.csproj" />
+    <ProjectReference Include="..\..\src\Extensions\ContentStudio\UMBFY.Umbraco.ContentStudio.AI.OpenRouter\UMBFY.Umbraco.ContentStudio.AI.OpenRouter.csproj" />
     <ProjectReference Include="..\..\src\Extensions\PropertyRules\UMBFY.Umbraco.PropertyRules\UMBFY.Umbraco.PropertyRules.csproj" />
     <ProjectReference Include="..\..\src\Ecosystem\UMBFY.Ecosystem.Domain\UMBFY.Ecosystem.Domain.csproj" />
     <ProjectReference Include="..\..\src\Ecosystem\UMBFY.Ecosystem.Api\UMBFY.Ecosystem.Api.csproj" />

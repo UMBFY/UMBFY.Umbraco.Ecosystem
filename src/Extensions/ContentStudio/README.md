@@ -99,9 +99,10 @@ Configuration (`appsettings.json`):
       "Ai": {
         "DurableKeyRingAttested": false,
         "AllowedOutboundHosts": [ "api.provider.example" ],
+        "AllowProviderPackageHosts": true,
         "AllowPrivateNetworkEndpoints": false,
         "AllowLocalOllamaEndpoints": false,
-        "MaxResponseBytes": 2000000,
+        "MaxResponseBytes": 4000000,
         "RequestTimeoutSeconds": 120,
         "ConnectionAuditRetentionDays": 365,
         "Jobs": {

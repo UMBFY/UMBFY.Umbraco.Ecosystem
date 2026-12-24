@@ -33,6 +33,8 @@
 >   beyond OD-05, operational ChatGPT login, vector/crawler infrastructure, or Shared promotion of the profile contract.
 >   See [M3.9-BUSINESS-INTELLIGENCE.md](M3.9-BUSINESS-INTELLIGENCE.md) and
 >   [ADR-0029](../../architecture/adr/0029-content-studio-business-brand-intelligence.md).
+> - **2026-12-24, owner request:** build an **`AI.OpenRouter`** package now, next to `AI.OpenAI` (amends the order in OD-03).
+>   Other reserved providers stay deferred.
 
 How to use: record outcomes on the [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md) checklist, then change a
 decision's **Status** here (`Proposed` → `Accepted` / `Rejected` / `Deferred`), adding the date. Where the decision

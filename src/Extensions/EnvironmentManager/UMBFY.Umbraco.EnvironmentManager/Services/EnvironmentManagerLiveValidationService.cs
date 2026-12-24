@@ -31,6 +31,8 @@ using Umbraco.Cms.Core.Serialization;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.OperationStatus;
 using Umbraco.Cms.Core.Strings;
+using Umbraco.Cms.Infrastructure.Scoping;
+using UMBFY.Umbraco.EnvironmentManager.Persistence;
 
 namespace UMBFY.Umbraco.EnvironmentManager.Services;
 
@@ -112,6 +114,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
     private readonly IEnvironmentManagerLicenseService? _licenses;
     private readonly IUmbfyEntitlementService? _entitlements;
     private readonly ISignedLicenseValidator? _licenseValidator;
+    private readonly IScopeProvider _scopes;
     private readonly ILogger<EnvironmentManagerLiveValidationService> _logger;
 
     private static readonly Guid PlanningSourceEnvironmentId = Guid.Parse("77777777-7777-4777-8777-777777777707");
@@ -165,6 +168,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         IPromotionRouteService routes,
         ICredentialAdministrationService credentialAdmin,
         IEnvironmentBootstrapService bootstrap,
+        IScopeProvider scopes,
         ILogger<EnvironmentManagerLiveValidationService> logger,
         IClusterNodeStore? clusterNodes = null,
         IEnvironmentClusterProvider? cluster = null,
@@ -213,6 +217,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         _routes = Ensure.NotNull(routes, nameof(routes));
         _credentialAdmin = Ensure.NotNull(credentialAdmin, nameof(credentialAdmin));
         _bootstrap = Ensure.NotNull(bootstrap, nameof(bootstrap));
+        _scopes = Ensure.NotNull(scopes, nameof(scopes));
         _logger = Ensure.NotNull(logger, nameof(logger));
         _clusterNodes = clusterNodes;
         _cluster = cluster;
@@ -316,7 +321,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
 
         title.Mandatory = true;
         Attempt<ContentTypeOperationStatus> update =
-            await _contentTypes.UpdateAsync(documentType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await _scopes.WriteAsync(() => _contentTypes.UpdateAsync(documentType, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!update.Success)
         {
             return new LiveValidationMutationResult(
@@ -771,7 +776,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         if (legacy is not null)
         {
             ContentTypeOperationStatus deleted =
-                await _contentTypes.DeleteAsync(legacy.Key, Constants.Security.SuperUserKey).ConfigureAwait(false);
+                await _scopes.WriteAsync(() => _contentTypes.DeleteAsync(legacy.Key, Constants.Security.SuperUserKey)).ConfigureAwait(false);
             DriftCheck removedCheck = await _drift
                 .CheckDriftAsync(environmentId, captureFreshSnapshot: true, actor: "env-04-proof", cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
@@ -2005,8 +2010,8 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         // --- Delete disposable template ---
         Guid legacyTemplateKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0914");
         const string legacyAlias = "env09LegacyTemplate";
-        Attempt<ITemplate, TemplateOperationStatus> legacyCreate = await _templates
-            .CreateAsync("ENV09 Legacy Template", legacyAlias, "@{}", Constants.Security.SuperUserKey, legacyTemplateKey)
+        Attempt<ITemplate, TemplateOperationStatus> legacyCreate = await _scopes
+            .WriteAsync(() => _templates.CreateAsync("ENV09 Legacy Template", legacyAlias, "@{}", Constants.Security.SuperUserKey, legacyTemplateKey))
             .ConfigureAwait(false);
         if (!legacyCreate.Success)
         {
@@ -2735,8 +2740,8 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         // --- F. Delete verification ---
         Guid legacyTemplateKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0a14");
         const string legacyAlias = "env10LegacyTemplate";
-        Attempt<ITemplate, TemplateOperationStatus> legacyCreate = await _templates
-            .CreateAsync("ENV10 Legacy Template", legacyAlias, "@{}", Constants.Security.SuperUserKey, legacyTemplateKey)
+        Attempt<ITemplate, TemplateOperationStatus> legacyCreate = await _scopes
+            .WriteAsync(() => _templates.CreateAsync("ENV10 Legacy Template", legacyAlias, "@{}", Constants.Security.SuperUserKey, legacyTemplateKey))
             .ConfigureAwait(false);
         if (!legacyCreate.Success)
         {
@@ -3438,8 +3443,8 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         // --- C. Deleted item restoration ---
         Guid legacyTemplateKey = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0b14");
         const string legacyAlias = "env11LegacyTemplate";
-        Attempt<ITemplate, TemplateOperationStatus> legacyCreate = await _templates
-            .CreateAsync("ENV11 Legacy Template", legacyAlias, "@{}", Constants.Security.SuperUserKey, legacyTemplateKey)
+        Attempt<ITemplate, TemplateOperationStatus> legacyCreate = await _scopes
+            .WriteAsync(() => _templates.CreateAsync("ENV11 Legacy Template", legacyAlias, "@{}", Constants.Security.SuperUserKey, legacyTemplateKey))
             .ConfigureAwait(false);
         if (!legacyCreate.Success)
         {
@@ -3577,7 +3582,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
             string originalName = articleConflict.Name ?? "Article";
             articleConflict.Name = originalName + " ENV11Conflict";
             Attempt<ContentTypeOperationStatus> rename =
-                await _contentTypes.UpdateAsync(articleConflict, Constants.Security.SuperUserKey).ConfigureAwait(false);
+                await _scopes.WriteAsync(() => _contentTypes.UpdateAsync(articleConflict, Constants.Security.SuperUserKey)).ConfigureAwait(false);
             if (!rename.Success)
             {
                 return FailedRecovery($"E: conflict rename failed: {rename.Result}");
@@ -3616,7 +3621,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
             if (articleRestoreName is not null)
             {
                 articleRestoreName.Name = originalName;
-                await _contentTypes.UpdateAsync(articleRestoreName, Constants.Security.SuperUserKey).ConfigureAwait(false);
+                await _scopes.WriteAsync(() => _contentTypes.UpdateAsync(articleRestoreName, Constants.Security.SuperUserKey)).ConfigureAwait(false);
             }
 
             await EnsureArticleMandatoryAsync(false, cancellationToken).ConfigureAwait(false);
@@ -3828,8 +3833,8 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         Guid partialFailDt = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0b51");
         Guid partialFailTpl = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0b52");
         const string partialFailTplAlias = "env11PartialFailTpl";
-        Attempt<ITemplate, TemplateOperationStatus> pfTpl = await _templates
-            .CreateAsync("ENV11 Partial Fail Template", partialFailTplAlias, "@{}", Constants.Security.SuperUserKey, partialFailTpl)
+        Attempt<ITemplate, TemplateOperationStatus> pfTpl = await _scopes
+            .WriteAsync(() => _templates.CreateAsync("ENV11 Partial Fail Template", partialFailTplAlias, "@{}", Constants.Security.SuperUserKey, partialFailTpl))
             .ConfigureAwait(false);
         if (!pfTpl.Success)
         {
@@ -4262,7 +4267,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
 
         title.Mandatory = mandatory;
         Attempt<ContentTypeOperationStatus> update =
-            await _contentTypes.UpdateAsync(documentType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await _scopes.WriteAsync(() => _contentTypes.UpdateAsync(documentType, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!update.Success)
         {
             throw new InvalidOperationException($"Failed to set {live.MutatedPropertyAlias}.mandatory={mandatory}: {update.Result}");
@@ -4510,7 +4515,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         documentType.AddPropertyType(property, "content", "Content");
 
         Attempt<ContentTypeOperationStatus> created =
-            await _contentTypes.CreateAsync(documentType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await _scopes.WriteAsync(() => _contentTypes.CreateAsync(documentType, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!created.Success)
         {
             throw new InvalidOperationException($"Document type '{alias}' create failed: {created.Result}");
@@ -4543,7 +4548,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         };
 
         Attempt<IDataType, DataTypeOperationStatus> created =
-            await _dataTypes.CreateAsync(dataType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await _scopes.WriteAsync(() => _dataTypes.CreateAsync(dataType, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!created.Success || created.Result is null)
         {
             throw new InvalidOperationException($"DataType create failed: {created.Status}");
@@ -4562,12 +4567,12 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         }
 
         Attempt<ITemplate, TemplateOperationStatus> created =
-            await _templates.CreateAsync(
+            await _scopes.WriteAsync(() => _templates.CreateAsync(
                     "ENV02 Article Template",
                     TemplateAlias,
                     "@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage\n@{ Layout = null; }\n<p>ENV-02.1</p>\n",
                     Constants.Security.SuperUserKey,
-                    TemplateKey)
+                    TemplateKey))
                 .ConfigureAwait(false);
         if (!created.Success || created.Result is null)
         {
@@ -4593,7 +4598,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         };
 
         Attempt<ILanguage, LanguageOperationStatus> created =
-            await _languages.CreateAsync(language, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await _scopes.WriteAsync(() => _languages.CreateAsync(language, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!created.Success)
         {
             throw new InvalidOperationException($"Language create failed: {created.Status}");
@@ -4614,7 +4619,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         };
 
         Attempt<IDictionaryItem, DictionaryItemOperationStatus> created =
-            await _dictionary.CreateAsync(item, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await _scopes.WriteAsync(() => _dictionary.CreateAsync(item, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!created.Success)
         {
             throw new InvalidOperationException($"Dictionary create failed: {created.Status}");
@@ -4651,7 +4656,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         composition.AddPropertyType(property, "seo", "SEO");
 
         Attempt<ContentTypeOperationStatus> created =
-            await _contentTypes.CreateAsync(composition, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await _scopes.WriteAsync(() => _contentTypes.CreateAsync(composition, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!created.Success)
         {
             throw new InvalidOperationException($"Composition create failed: {created.Result}");
@@ -4690,7 +4695,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         element.AddPropertyType(property, "content", "Content");
 
         Attempt<ContentTypeOperationStatus> created =
-            await _contentTypes.CreateAsync(element, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await _scopes.WriteAsync(() => _contentTypes.CreateAsync(element, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!created.Success)
         {
             throw new InvalidOperationException($"Element type create failed: {created.Result}");
@@ -4734,7 +4739,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         documentType.SetDefaultTemplate(template);
 
         Attempt<ContentTypeOperationStatus> created =
-            await _contentTypes.CreateAsync(documentType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await _scopes.WriteAsync(() => _contentTypes.CreateAsync(documentType, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!created.Success)
         {
             throw new InvalidOperationException($"Document type create failed: {created.Result}");
@@ -4771,7 +4776,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         };
 
         Attempt<DomainUpdateResult, DomainOperationStatus> result =
-            await _domains.UpdateDomainsAsync(root.Key, update).ConfigureAwait(false);
+            await _scopes.WriteAsync(() => _domains.UpdateDomainsAsync(root.Key, update)).ConfigureAwait(false);
         if (!result.Success)
         {
             throw new InvalidOperationException($"Domain update failed: {result.Status}");

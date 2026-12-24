@@ -39,7 +39,7 @@ public sealed class NPocoRecoveryExecutionStore : IRecoveryExecutionStore
         cancellationToken.ThrowIfCancellationRequested();
         Ensure.NotNull(execution, nameof(execution));
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         RecoveryExecutionDto? existing = scope.Database.SingleOrDefault<RecoveryExecutionDto>(
             $"SELECT * FROM {EnvironmentManagerConstants.RecoveryExecutionsTableName} WHERE id = @0",
             execution.Id);
@@ -71,7 +71,7 @@ public sealed class NPocoRecoveryExecutionStore : IRecoveryExecutionStore
         cancellationToken.ThrowIfCancellationRequested();
         Ensure.NotNull(execution, nameof(execution));
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         RecoveryExecutionDto? existing = scope.Database.SingleOrDefault<RecoveryExecutionDto>(
             $"SELECT * FROM {EnvironmentManagerConstants.RecoveryExecutionsTableName} WHERE id = @0",
             execution.Id);

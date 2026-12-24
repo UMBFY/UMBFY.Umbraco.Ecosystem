@@ -39,6 +39,7 @@ src/Extensions/ContentStudio/
 | `UMBFY.Umbraco.ContentStudio.AI.Gemini` | Separate | First-wave target |
 | `UMBFY.Umbraco.ContentStudio.AI.Ollama` | Separate | First-wave / self-hosted target |
 | `UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible` | Separate | Any Chat Completions compatible or self-hosted service (ADR-0025) |
+| `UMBFY.Umbraco.ContentStudio.AI.OpenRouter` | Separate | One key for the models of many makers, free and paid. Shares the internal Chat Completions source with the package above |
 | `…AI.Anthropic`, `…AI.AzureOpenAI`, `…AI.DeepSeek` | Separate later | Names reserved; empty projects forbidden until backlog Accepted |
 
 ## 3. Dependency diagram

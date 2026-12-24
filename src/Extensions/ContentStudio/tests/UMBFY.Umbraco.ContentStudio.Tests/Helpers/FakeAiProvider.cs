@@ -80,7 +80,7 @@ internal sealed class FakeAiProvider : IContentStudioAiProvider, IAiConnectionTe
         Calls++;
         return Task.FromResult<IReadOnlyList<AiModelDescriptor>>(
         [
-            new AiModelDescriptor("model-a", "Model A", ["text"]),
+            new AiModelDescriptor("model-a", "Model A", ["text"]) { Billing = AiModelBilling.Paid, Price = new AiModelPrice(0.5m, 2m, "USD") },
             new AiModelDescriptor("model-b", "Model B", []),
         ]);
     }

@@ -11,5 +11,6 @@ public sealed class OpenAiComposer : IComposer
     {
         ArgumentNullException.ThrowIfNull(builder);
         builder.Services.AddContentStudioAiProvider<OpenAiContentStudioAiProvider>();
+        builder.Services.AddContentStudioAiProviderHost(OpenAiProviderConstants.OfficialHost);
     }
 }

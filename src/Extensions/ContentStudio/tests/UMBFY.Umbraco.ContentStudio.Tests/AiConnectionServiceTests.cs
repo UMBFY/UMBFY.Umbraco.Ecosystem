@@ -313,7 +313,8 @@ public sealed class AiConnectionServiceTests
         Assert.True(test.Healthy);
 
         AiModelDiscoveryResult models = await context.Connections.DiscoverModelsAsync(view.Id, AiTestContext.Actor);
-        Assert.NotEmpty(models.Models);
+        Assert.Equal(["Paid", "Unknown"], models.Models.Select(m => m.Billing.ToString()));
+        Assert.Equal(new AiModelPrice(0.5m, 2m, "USD"), models.Models[0].Price);
     }
 
     [Fact]

@@ -27,7 +27,7 @@ public sealed class NPocoRecoveryApprovalStore : IRecoveryApprovalStore
         cancellationToken.ThrowIfCancellationRequested();
         Ensure.NotNull(approval, nameof(approval));
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         RecoveryApprovalDto? existing = scope.Database.SingleOrDefault<RecoveryApprovalDto>(
             $"SELECT * FROM {EnvironmentManagerConstants.RecoveryApprovalsTableName} WHERE id = @0",
             approval.Id);

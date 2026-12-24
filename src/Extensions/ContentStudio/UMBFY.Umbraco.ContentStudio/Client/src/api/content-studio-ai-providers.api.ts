@@ -23,6 +23,8 @@ export interface ContentStudioAiProviderDto {
   displayName: string;
   description: string;
   contractVersion: string;
+  /** Set when the service has one address, so the setup only asks for a key. */
+  fixedEndpoint?: string | null;
   /** Operational connection modes only (API key / bearer / trusted local). */
   authenticationModes: string[];
   capabilities: {

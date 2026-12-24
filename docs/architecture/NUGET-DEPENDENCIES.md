@@ -37,8 +37,8 @@ Installing any UMBFY package installs the **UMBFY Hub**: the UMBFY backoffice se
 1. `Shared/v1.1.0`
 2. `Hub/v1.0.0`
 3. Extensions (`Collaboration/v1.1.0`, `ContentGuard/v1.1.0`, `MediaOrder/v0.2.0`, `EnvironmentManager/…`, `StarterKit/…`)
-4. Content Studio: `ContentStudio.AI.Abstractions/v0.3.1`, then `ContentStudio/…`, `ContentStudio.AI.OpenAI/…` and
-   `ContentStudio.AI.OpenAICompatible/…`
+4. Content Studio: `ContentStudio.AI.Abstractions/v0.3.1`, then `ContentStudio/…`, `ContentStudio.AI.OpenAI/…`,
+   `ContentStudio.AI.OpenAICompatible/…` and `ContentStudio.AI.OpenRouter/…`
 
 `scripts/Validate-ReleaseDependencies.ps1` refuses a release unless the UMBFY packages it needs are declared with the
 right versions and are already on nuget.org. `scripts/Validate-Package.ps1` checks the same versions in the nuspec.
@@ -65,6 +65,10 @@ UMBFY.Umbraco.ContentStudio (0.4.1)
   └─ Umbraco.Cms.* [17.0.0,19.0.0)
 
 UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible (0.1.0)
+  ├─ UMBFY.Umbraco.ContentStudio.AI.Abstractions 0.3.1
+  └─ Umbraco.Cms.Core [17.0.0,19.0.0)
+
+UMBFY.Umbraco.ContentStudio.AI.OpenRouter (0.1.0)
   ├─ UMBFY.Umbraco.ContentStudio.AI.Abstractions 0.3.1
   └─ Umbraco.Cms.Core [17.0.0,19.0.0)
 

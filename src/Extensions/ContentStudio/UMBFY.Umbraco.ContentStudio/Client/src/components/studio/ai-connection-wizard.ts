@@ -3,8 +3,6 @@
  * Secrets must never be logged, stringified into URLs, or persisted in presentation state.
  */
 
-export const OPENAI_PROVIDER_ID = "umbfy.contentstudio.ai.openai";
-export const OPENAI_OFFICIAL_BASE_URL = "https://api.openai.com/";
 export const PILOT_FAKE_PROVIDER_ID = "umbfy.contentstudio.ai.pilot-fake";
 export const PILOT_FAKE_ENDPOINT = "http://127.0.0.1:9";
 export const INSTALLATION_WIDE_SCOPE = "00000000-0000-0000-0000-000000000000";
@@ -72,23 +70,31 @@ export type AiConnectionWizardScope = {
   generation: number;
 };
 
-/** OpenAI (and similar official adapters) hide technical endpoint/auth header fields. */
-export function usesSimplifiedCredentialForm(providerId: string): boolean {
-  return (providerId ?? "").trim().toLowerCase() === OPENAI_PROVIDER_ID;
+/** The name of the service, with a number when a connection already has that name. */
+export function freeConnectionName(name: string, taken: readonly string[]): string {
+  const used = new Set(taken.map((t) => t.trim().toLowerCase()));
+  let free = name;
+  for (let i = 2; used.has(free.toLowerCase()); i++) free = `${name} ${i}`;
+  return free;
 }
 
-export function defaultEndpointForProvider(providerId: string, fallback = ""): string {
-  const id = (providerId ?? "").trim().toLowerCase();
-  if (id === OPENAI_PROVIDER_ID) return OPENAI_OFFICIAL_BASE_URL;
-  if (id === PILOT_FAKE_PROVIDER_ID) return PILOT_FAKE_ENDPOINT;
-  return fallback;
+type ProviderAddress = { providerId: string; fixedEndpoint?: string | null };
+
+/** A service with one address hides the technical address and key header fields. */
+export function usesSimplifiedCredentialForm(provider: ProviderAddress | undefined): boolean {
+  return !!provider?.fixedEndpoint;
+}
+
+export function defaultEndpointForProvider(provider: ProviderAddress | undefined, fallback = ""): string {
+  if (provider?.fixedEndpoint) return provider.fixedEndpoint;
+  return provider?.providerId.trim().toLowerCase() === PILOT_FAKE_PROVIDER_ID ? PILOT_FAKE_ENDPOINT : fallback;
 }
 
 export function defaultAuthenticationMode(
-  providerId: string,
+  provider: ProviderAddress | undefined,
   modes: string[] | undefined,
 ): string {
-  if (usesSimplifiedCredentialForm(providerId)) return "ApiKeyHeader";
+  if (usesSimplifiedCredentialForm(provider)) return "ApiKeyHeader";
   const usable = (modes ?? []).filter((m) => m && m !== "None");
   return usable[0] ?? "ApiKeyHeader";
 }
@@ -225,16 +231,6 @@ export function sanitizeProviderMessage(message: string | null | undefined): str
     .replace(/sk-[a-zA-Z0-9_-]{8,}/g, "sk-***")
     .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, "Bearer ***")
     .replace(/api[_-]?key["']?\s*[:=]\s*["']?[^"'&\s]+/gi, "api_key=***");
-}
-
-export function modelLooksStructuredCapable(tags: string[] | undefined): boolean {
-  const normalized = (tags ?? []).map((t) => t.toLowerCase());
-  return (
-    normalized.includes("structured") ||
-    normalized.includes("json") ||
-    normalized.includes("json_schema") ||
-    normalized.includes("structured_output")
-  );
 }
 
 /** Build the disabled ChatGPT account option when product policy has not authorised it. */

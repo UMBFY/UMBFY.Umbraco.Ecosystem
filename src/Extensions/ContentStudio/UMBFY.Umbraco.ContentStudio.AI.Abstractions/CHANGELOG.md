@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add the optional `AiProviderDescriptor.FixedEndpoint`: the setup then asks for a key and no address.
+- Add `AiModelDescriptor.Billing` (`AiModelBilling`) and `AiModelDescriptor.Price` (`AiModelPrice`), both optional. Set them
+  only from what the service reports, or from a fact about the whole service. The tags `image` and `other` are now known.
+- Add `AddContentStudioAiProviderHost` and `AiProviderHost`: a provider package declares the fixed public host of its service.
+- Add `AiProviderQuota.IsExhausted`, which tells "no credit left" from "too busy" in an HTTP 429 answer.
 - Add the optional `IAiImageGenerator` capability with `AiImageGenerationRequest`, `AiImageGenerationResult` and
   `AiImageShape`. A provider marks an image call with `AiImageResponse.IsImageCall`, so that core allows a larger answer.
 - Provider contract version **1.3** (additive; providers built for 1.x keep working).

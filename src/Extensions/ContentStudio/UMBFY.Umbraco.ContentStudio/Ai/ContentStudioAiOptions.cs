@@ -22,9 +22,15 @@ public sealed class ContentStudioAiOptions
 
     /// <summary>
     /// Permitted outbound provider hosts (<c>api.example.com</c>, <c>*.example.com</c> or <c>host:port</c>).
-    /// Empty = no outbound provider calls at all.
+    /// The fixed host of an installed provider package needs no entry, see <see cref="AllowProviderPackageHosts"/>.
     /// </summary>
     public string[] AllowedOutboundHosts { get; set; } = [];
+
+    /// <summary>
+    /// Let an installed provider package call the fixed public host of its own service (HTTPS, port 443). When this is
+    /// off, only <see cref="AllowedOutboundHosts"/> counts.
+    /// </summary>
+    public bool AllowProviderPackageHosts { get; set; } = true;
 
     /// <summary>Permit endpoints resolving to RFC 1918 / unique-local addresses (still subject to the allowlist).</summary>
     public bool AllowPrivateNetworkEndpoints { get; set; }
@@ -35,7 +41,7 @@ public sealed class ContentStudioAiOptions
     /// </summary>
     public bool AllowLocalOllamaEndpoints { get; set; }
 
-    public int MaxResponseBytes { get; set; } = 2_000_000;
+    public int MaxResponseBytes { get; set; } = 4_000_000;
 
     /// <summary>
     /// HTTP timeout for one outbound AI call. Keep it at or above the jobs section's <c>RequestTimeoutSeconds</c>,

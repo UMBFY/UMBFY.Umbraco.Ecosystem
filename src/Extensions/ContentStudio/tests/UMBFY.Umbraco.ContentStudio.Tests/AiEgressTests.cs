@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using UMBFY.Umbraco.ContentStudio.Ai;
 using UMBFY.Umbraco.ContentStudio.Ai.Egress;
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
+using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Registration;
 using UMBFY.Umbraco.ContentStudio.Tests.Helpers;
 using Xunit;
 
@@ -55,6 +56,37 @@ public sealed class AiOutboundEndpointValidatorTests
     {
         Assert.False(Validator(o => o.AllowedOutboundHosts = []).ValidateEndpoint("https://api.provider.example/v1").IsValid);
     }
+
+    [Theory]
+    [InlineData("https://api.package.example/v1", true)]
+    [InlineData("https://API.package.example/", true)]
+    [InlineData("https://api.package.example:8443/v1", false)]
+    [InlineData("http://api.package.example/v1", false)]
+    [InlineData("https://eu.api.package.example/v1", false)]
+    [InlineData("https://api.package.example.evil.example/v1", false)]
+    [InlineData("https://other.example/v1", false)]
+    public void TheHostOfAnInstalledProviderPackage_IsAllowed_ExactlyAndOnlyOverHttps(string endpoint, bool allowed)
+    {
+        var options = new ContentStudioAiOptions();
+        var validator = new AiOutboundEndpointValidator(
+            new StaticOptionsMonitor<ContentStudioAiOptions>(options), [new AiProviderHost("api.package.example")]);
+
+        Assert.Equal(allowed, validator.ValidateEndpoint(endpoint).IsValid);
+        Assert.False(validator.ValidateResolvedAddress(IPAddress.Parse("10.0.0.5"), "api.package.example").IsValid);
+
+        options.AllowProviderPackageHosts = false;
+        Assert.False(validator.ValidateEndpoint(endpoint).IsValid);
+    }
+
+    [Theory]
+    [InlineData("*.example.com")]
+    [InlineData("localhost")]
+    [InlineData("10.0.0.5")]
+    [InlineData("https://api.example.com")]
+    [InlineData("api.example.com:8443")]
+    [InlineData("")]
+    public void AProviderPackage_CanOnlyDeclareOneFullHostName(string host) =>
+        Assert.ThrowsAny<ArgumentException>(() => new AiProviderHost(host));
 
     [Theory]
     [InlineData("https://169.254.169.254/latest/meta-data")]

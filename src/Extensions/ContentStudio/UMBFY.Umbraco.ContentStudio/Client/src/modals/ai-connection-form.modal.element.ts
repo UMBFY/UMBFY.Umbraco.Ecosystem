@@ -19,6 +19,8 @@ import {
   type AiConsentView,
   type AiModelDiscoveryResult,
 } from "../api/content-studio-ai-connections.api.js";
+import { IMAGE_MODEL_FIELD, onlySuitableModel } from "../components/studio/model-picker.helpers.js";
+import "../components/studio/content-studio-model-picker.element.js";
 import type { ContentStudioAiProviderDto } from "../api/content-studio-ai-providers.api.js";
 import {
   ContentStudioRequestError,
@@ -33,6 +35,7 @@ import {
   consentCategoriesChanged,
   defaultAuthenticationMode,
   defaultEndpointForProvider,
+  freeConnectionName,
   evaluateConnectionReadiness,
   finishIntentShouldEnable,
   INSTALLATION_WIDE_SCOPE,
@@ -41,7 +44,6 @@ import {
   isSecuritySensitiveConnectionChange,
   isStudioSelectionCurrent,
   matchingActiveConsent,
-  modelLooksStructuredCapable,
   outboundHostSettingFor,
   previousWizardStep,
   resolveConsentGrantConflict,
@@ -193,12 +195,13 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
   #applyProviderDefaults(provider: ContentStudioAiProviderDto): void {
     this.#clearSensitiveFrontendState();
     this.#invalidateVerificationAndConsent();
+    const suggested = freeConnectionName(provider.displayName, this.data?.connectionNames ?? []);
     if (!this._displayName.trim() || this._displayName === this.#suggestedName) {
-      this._displayName = provider.displayName;
+      this._displayName = suggested;
     }
-    this.#suggestedName = provider.displayName;
-    this._authenticationMode = defaultAuthenticationMode(provider.providerId, provider.authenticationModes);
-    this._endpointBaseUrl = defaultEndpointForProvider(provider.providerId, "");
+    this.#suggestedName = suggested;
+    this._authenticationMode = defaultAuthenticationMode(provider, provider.authenticationModes);
+    this._endpointBaseUrl = defaultEndpointForProvider(provider);
     const fields: Record<string, string> = {};
     for (const field of provider.configurationFields) {
       if (field.kind === "Password") continue; // secrets only via write-only _secret
@@ -231,7 +234,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
   }
 
   #simplified(): boolean {
-    return usesSimplifiedCredentialForm(this._providerId);
+    return usesSimplifiedCredentialForm(this.#provider());
   }
 
   #accountOptions() {
@@ -488,7 +491,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
         const body: AiConnectionWriteRequest = {
           providerId: this._providerId,
           displayName: this._displayName.trim(),
-          endpointBaseUrl: (this._endpointBaseUrl || defaultEndpointForProvider(this._providerId)).trim(),
+          endpointBaseUrl: (this._endpointBaseUrl || defaultEndpointForProvider(this.#provider())).trim(),
           modelId: this._modelId.trim(),
           authenticationMode: this._authenticationMode,
           settings,
@@ -634,9 +637,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
           this._error = this.localize.term("contentStudio_aiWizardScopeStale");
           return;
         }
-        if (!this._modelId && this._models.models[0]) {
-          this._modelId = this._models.models[0].modelId;
-        }
+        if (!this._modelId) this._modelId = onlySuitableModel(this._models.models);
       }
     } catch (error) {
       if (signal.aborted) return;
@@ -658,16 +659,21 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
     }
     this._busy = true;
     try {
+      const settings = { ...this._connection.settings };
+      const imageModel = (this._fieldValues[IMAGE_MODEL_FIELD] ?? "").trim();
+      if (imageModel) settings[IMAGE_MODEL_FIELD] = imageModel;
+      else delete settings[IMAGE_MODEL_FIELD];
       this._connection = await updateAiConnection(() => this.#authConfig(), this._connection.id, {
         displayName: this._displayName.trim(),
         endpointBaseUrl: this._connection.endpointBaseUrl,
         modelId: this._modelId.trim(),
         authenticationMode: this._connection.authenticationMode,
-        settings: this._connection.settings,
+        settings,
         siteScopeKey: this._connection.siteScopeKey,
         enabled: this._connection.enabled,
         expectedRevision: this._connection.revision,
       });
+      this.#baselineSettings = { ...this._connection.settings };
       if (!this.#parentStudioStillCurrent()) {
         this._error = this.localize.term("contentStudio_aiWizardScopeStale");
         return false;
@@ -1204,7 +1210,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
   #renderCredentials() {
     const provider = this.#provider();
     const simplified = this.#simplified();
-    const fields = (provider?.configurationFields ?? []).filter((f) => f.kind !== "Password");
+    const fields = (provider?.configurationFields ?? []).filter((f) => f.kind !== "Password" && f.fieldId !== IMAGE_MODEL_FIELD);
     const advancedFields = fields.filter((field) => !isEverydayField(field));
     const isTrustedLocal = this._authenticationMode === "TrustedLocalEndpoint";
     const showAuthMode = !simplified && (provider?.authenticationModes.length ?? 0) > 1;
@@ -1247,7 +1253,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
                 ? html`<p class="meta">${this.localize.term("contentStudio_aiWizardTrustedLocalHelp")}</p>`
                 : nothing}
             `
-          : html`<p class="meta">${this.localize.term("contentStudio_aiWizardOpenAiEndpointFixed")}</p>`}
+          : html`<p class="meta">${this.localize.term("contentStudio_aiWizardEndpointFixed")}</p>`}
 
         ${this.data?.mode === "edit" && this.#needsSecret()
           ? html`<label class="check">
@@ -1361,7 +1367,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       </p>`;
     }
     return html`<div class="banner danger" role="alert" data-testid="cs-ai-wizard-verify-result">
-      <strong>${this.localize.term("contentStudio_aiWizardCheckFailed")}</strong>
+      <strong>${this.localize.term(this.#simplified() ? "contentStudio_aiWizardCheckFailedKey" : "contentStudio_aiWizardCheckFailed")}</strong>
       ${message ? html`<div>${this.localize.term("contentStudio_aiWizardCheckFailedAnswer")} ${message}</div>` : nothing}
     </div>`;
   }
@@ -1372,33 +1378,32 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       <section data-testid="cs-ai-wizard-verify">
         <h3>${this.localize.term("contentStudio_aiWizardStepModel")}</h3>
         ${this._testResult ? this.#renderTestResult() : nothing}
-        ${models.length
-          ? html`
-              <label>
-                <span>${this.localize.term("contentStudio_aiConnectionModel")}</span>
-                <select
-                  data-testid="cs-ai-wizard-model"
-                  @change=${(e: Event) => (this._modelId = (e.target as HTMLSelectElement).value)}>
-                  ${models.map(
-                    (m) => html`<option value=${m.modelId} .selected=${m.modelId === this._modelId}>
-                      ${m.displayName}${!m.capabilityTags?.length || modelLooksStructuredCapable(m.capabilityTags)
-                        ? ""
-                        : ` (${this.localize.term("contentStudio_aiWizardModelLimited")})`}
-                    </option>`,
-                  )}
-                </select>
-              </label>
-            `
-          : html`<label>
-                <span>${this.localize.term("contentStudio_aiConnectionModel")}</span>
-                <uui-input
-                  data-testid="cs-ai-wizard-model-manual"
-                  .value=${this._modelId}
-                  @input=${(e: Event) => (this._modelId = (e.target as HTMLInputElement).value)}></uui-input>
-                <span class="meta">${this.localize.term("contentStudio_aiWizardManualModelHelp")}</span>
-              </label>`}
+        <umbfy-content-studio-model-picker
+          data-testid="cs-ai-wizard-model"
+          .label=${this.localize.term("contentStudio_modelForText")}
+          .models=${models}
+          .value=${this._modelId}
+          @umbfy-model-change=${(e: CustomEvent<string>) => (this._modelId = e.detail)}></umbfy-content-studio-model-picker>
+        ${this.#picksImageModel()
+          ? html`<umbfy-content-studio-model-picker
+              purpose="image"
+              data-testid="cs-ai-wizard-image-model"
+              .label=${this.localize.term("contentStudio_modelForPictures")}
+              .models=${models}
+              .value=${this._fieldValues[IMAGE_MODEL_FIELD] ?? ""}
+              @umbfy-model-change=${(e: CustomEvent<string>) =>
+                (this._fieldValues = {
+                  ...this._fieldValues,
+                  [IMAGE_MODEL_FIELD]: e.detail,
+                })}></umbfy-content-studio-model-picker>`
+          : nothing}
       </section>
     `;
+  }
+
+  /** The picture model is chosen next to the text model, once the service has answered. */
+  #picksImageModel(): boolean {
+    return this.#provider()?.configurationFields.some((f) => f.fieldId === IMAGE_MODEL_FIELD) === true;
   }
 
   #renderScope() {

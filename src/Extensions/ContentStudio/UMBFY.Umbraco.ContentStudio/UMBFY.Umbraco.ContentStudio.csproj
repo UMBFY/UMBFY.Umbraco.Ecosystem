@@ -45,6 +45,7 @@
     <ProjectReference Include="..\..\Hub\UMBFY.Umbraco.Hub\UMBFY.Umbraco.Hub.csproj" />
     <ProjectReference Include="..\UMBFY.Umbraco.ContentStudio.AI.Abstractions\UMBFY.Umbraco.ContentStudio.AI.Abstractions.csproj" />
     <InternalsVisibleTo Include="UMBFY.Umbraco.ContentStudio.Tests" />
+    <InternalsVisibleTo Include="UMBFY.Umbraco.ContentStudio.HostTests" />
     <InternalsVisibleTo Include="UMBFY.Umbraco.ContentStudio.AI.OpenAI.Tests" />
   </ItemGroup>
 
