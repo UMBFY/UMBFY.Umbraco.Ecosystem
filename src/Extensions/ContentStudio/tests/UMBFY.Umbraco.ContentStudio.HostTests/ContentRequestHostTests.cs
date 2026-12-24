@@ -172,6 +172,32 @@ public sealed class ContentRequestHostTests(ContentStudioHost host)
     }
 
     [Fact]
+    public async Task DailyLimit_RefusesTheWholeRequest_BeforeAnyJobStarts()
+    {
+        IContent page = CreatePage("Limit");
+        ContentRequestSubmit request = Translate(page, ContentStudioHost.Danish, ContentStudioHost.German);
+        await ConfirmAsync(request);
+        int today = await host.Get<IGenerationJobStore>()
+            .CountCreatedByPrincipalOnDayAsync(host.Admin.Key, DateTime.UtcNow.Date);
+
+        // One more job is allowed, and the request needs two.
+        SetJobOption("MaxJobsPerUserPerDay", (today + 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        try
+        {
+            var refused = await Assert.ThrowsAsync<PagePlanningValidationException>(() => Service.StartAsync(request, host.Admin));
+            Assert.Contains("Daily job cap for this user", refused.Message, StringComparison.Ordinal);
+            Assert.Empty(await Service.ListAsync(page.Key, host.Admin));
+        }
+        finally
+        {
+            SetJobOption("MaxJobsPerUserPerDay", "200");
+        }
+
+        Assert.Equal(2, (await Service.StartAsync(request, host.Admin)).Started);
+        Assert.Equal(2, (await EndedAsync(page)).Length);
+    }
+
+    [Fact]
     public async Task TooManyPages_AreRefused_AndPagesInTheBinAreLeftOut()
     {
         IContent parent = CreatePage("Many");
@@ -190,11 +216,16 @@ public sealed class ContentRequestHostTests(ContentStudioHost host)
     private IUser CreateStranger() =>
         host.Get<IUserService>().CreateUserWithIdentity($"stranger {Guid.NewGuid():N}", $"{Guid.NewGuid():N}@example.invalid");
 
-    private void PauseWorker(bool pause)
+    private void SetJobOption(string name, string value)
     {
         var configuration = (IConfigurationRoot)host.Get<IConfiguration>();
-        configuration["UMBFY:ContentStudio:Ai:Jobs:WorkerEnabled"] = pause ? "false" : "true";
+        configuration[$"UMBFY:ContentStudio:Ai:Jobs:{name}"] = value;
         configuration.Reload();
+    }
+
+    private void PauseWorker(bool pause)
+    {
+        SetJobOption("WorkerEnabled", pause ? "false" : "true");
         // Let a round that already started finish.
         Thread.Sleep(1500);
     }
