@@ -102,7 +102,8 @@ promise a ranking or a citation.
 | 3. Alt text | Entered by the editor when choosing the picture; the media item's own text is offered first. The AI does not write it, because it has not seen the picture. Not built: vision, which would send pictures to the provider and so needs its own consent category |
 | 4. Generate | Optional `IAiImageGenerator` capability, off until the connection has an image model. Sends only the reviewer's description and fixed rules (`brief-text` consent). Results stay in a database table for up to 7 days and enter the media library only after approval, named as AI-generated |
 
-Generation never depicts a real, named person, and never stands in for customer work, staff or products.
+Pictures must not depict a real, named person or stand in for customer work, staff or products. The prompt says so, but a
+model can ignore it, so the person who approves the picture checks it.
 
 ## Delivery plan
 
