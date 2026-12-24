@@ -105,7 +105,7 @@ export class ContentStudioViewHostElement extends UmbLitElement {
         `;
       case "create-page":
         return html`
-          <div class="host padded" data-testid="cs-view-create-page">
+          <div class="host" data-testid="cs-view-create-page">
             <umbfy-content-studio-page-composer></umbfy-content-studio-page-composer>
           </div>
         `;
@@ -145,12 +145,6 @@ export class ContentStudioViewHostElement extends UmbLitElement {
 
       .host {
         min-height: 100%;
-      }
-
-      .padded {
-        box-sizing: border-box;
-        max-width: 64rem;
-        padding: var(--uui-size-space-6);
       }
     `,
   ];

@@ -1196,7 +1196,7 @@ test.describe("Content Studio M3.10.5 Unified AI Workspace", () => {
 
     const row = page.locator(`[data-testid="cs-activity-job-${body.items[0].id}"]`).first();
     await expect(row).toBeVisible({ timeout: 30_000 });
-    await expect(row.getByText(/Recorded usage|Estimated usage|Usage not recorded/i).first()).toBeVisible();
+    await expect(row.locator('[data-testid="cs-activity-usage"]').getByText(/\d|Not recorded/i).first()).toBeVisible();
 
     const cancellable = body.items.find(
       (j) => (j.state === "Queued" || j.state === "Running") && !j.cancelRequested,

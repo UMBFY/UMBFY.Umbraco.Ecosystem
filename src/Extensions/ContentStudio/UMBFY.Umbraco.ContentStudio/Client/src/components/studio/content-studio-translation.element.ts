@@ -507,6 +507,10 @@ export class ContentStudioTranslationElement extends UmbLitElement {
         white-space: pre-line;
         overflow-wrap: anywhere;
       }
+      .text > uui-checkbox {
+        display: flex;
+        margin-top: var(--uui-size-space-3);
+      }
       .findings {
         color: var(--uui-color-warning-standalone, var(--uui-color-danger));
         padding-left: 1.2rem;

@@ -177,6 +177,7 @@ test.describe("Content Studio M4.1 Component Intelligence", () => {
     await expect(page.locator('[data-testid="cs-component-explorer-detail"]').first()).toBeVisible();
     await expect(page.locator('[data-testid="cs-component-properties"]').first()).toBeVisible();
     await expect(page.locator('[data-testid="cs-component-explorer-detail"]')).not.toContainText(/%\)/);
+    await page.locator('[data-testid="cs-component-more"]').first().click();
     await expect(page.locator('[data-testid="cs-component-readiness-dimensions"]').first()).toBeVisible();
     await shot(page, "m41-explorer-schema-detail");
   });

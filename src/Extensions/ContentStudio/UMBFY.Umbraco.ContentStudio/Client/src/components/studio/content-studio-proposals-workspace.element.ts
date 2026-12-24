@@ -60,7 +60,10 @@ import {
   studioCultureListQuery,
   studioScopeKey,
 } from "./studio-destination.shared.js";
+import { contentStudioPageStyles, pageHeader } from "../../ui/page.js";
 import { contentStudioSelectStyles } from "../../ui/select.js";
+import "../../ui/content-studio-pager.element.js";
+import { languageName } from "../requests/content-requests.shared.js";
 
 type ProposalKind = "content" | "discovery";
 
@@ -91,6 +94,12 @@ const DISCOVERY_STATES = [
   "Stale",
   "Applied",
 ] as const;
+
+const STATE_COLORS: Record<string, "positive" | "warning"> = {
+  ReadyForReview: "warning",
+  PartiallyAccepted: "warning",
+  Applied: "positive",
+};
 
 @customElement("umbfy-content-studio-proposals-workspace")
 export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
@@ -683,16 +692,10 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
     const cultureState = resolveCultureSelectionState(
       this._snapshot ?? { culturesFailed: true, cultures: [] },
     );
-    const label =
-      cultureState === "invariant"
-        ? this.localize.term("contentStudio_studioCultureEmpty")
-        : this._snapshot?.selectedCulture || this.localize.term("contentStudio_studioCultureEmpty");
-    return html`
-      <div class="culture-label" aria-live="polite">
-        <span>${this.localize.term("contentStudio_inventoryFilterCulture")}</span>
-        <strong>${label}</strong>
-      </div>
-    `;
+    const language = languageName(this._snapshot?.selectedCulture ?? "", this.localize.lang());
+    return cultureState === "invariant" || !language
+      ? nothing
+      : html`<p class="muted" aria-live="polite">${this.localize.term("contentStudio_proposalsOneLanguage", language)}</p>`;
   }
 
   #renderKindSwitcher() {
@@ -774,12 +777,12 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
 
     return html`
       <div class="page" data-testid="cs-proposals-workspace">
-        <header class="header">
-          <h1>${this.localize.term("contentStudio_proposalsWorkspaceTitle")}</h1>
-          <p>${this.localize.term("contentStudio_proposalsWorkspaceTagline")}</p>
-        </header>
+        ${pageHeader(
+          this.localize.term("contentStudio_proposalsWorkspaceTitle"),
+          this.localize.term("contentStudio_proposalsWorkspaceTagline"),
+        )}
 
-        ${this.#renderKindSwitcher()}
+        ${this.#renderKindSwitcher()} ${this.#renderCultureLabel()}
 
         ${this._kind === "content" ? this.#renderContentKind() : this.#renderDiscoveryKind()}
       </div>
@@ -815,7 +818,6 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
             this._contentSearch = (e.target as HTMLInputElement).value;
           }}
         ></uui-input>
-        ${this.#renderCultureLabel()}
         <uui-button look="secondary" @click=${() => void this.#loadContent()}
           >${this.localize.term("contentStudio_refresh")}</uui-button
         >
@@ -827,37 +829,58 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
         ${!page || rows.length === 0
           ? html`<p class="empty">${this.localize.term("contentStudio_proposalsEmpty")}</p>`
           : html`
-              <table class="table">
+              <div class="scroll"><table class="table">
                 <thead>
                   <tr>
-                    <th scope="col">${this.localize.term("contentStudio_proposalsTypeFilter")}</th>
-                    <th scope="col">${this.localize.term("contentStudio_proposalState")}</th>
-                    <th scope="col">${this.localize.term("contentStudio_aiPreflightCulture")}</th>
                     <th scope="col">${this.localize.term("contentStudio_proposalsContentName")}</th>
+                    <th scope="col">${this.localize.term("contentStudio_proposalState")}</th>
                     <th scope="col">${this.localize.term("contentStudio_proposalItems")}</th>
-                    <th scope="col">${this.localize.term("contentStudio_inventoryUpdated")}</th>
+                    <th scope="col">${this.localize.term("contentStudio_proposalsCreated")}</th>
                     <th scope="col"><span class="sr-only">${this.localize.term("contentStudio_inventoryDetails")}</span></th>
                   </tr>
                 </thead>
                 <tbody>
                   ${rows.map(
                     (item) => html`<tr>
-                      <td>${this.localize.term(reviewKindTerm(item.reviewKind))}</td>
-                      <td>${this.#stateLabel(item.state)}</td>
-                      <td>${item.culture || "—"}</td>
-                      <td>${proposalContentDisplayName(item.contentKey, this._contentNames)}</td>
-                      <td>${item.pendingCount}/${item.itemCount}</td>
-                      <td>${new Date(item.createdUtc).toLocaleString()}</td>
+                      <td class="name">
+                        <strong>${proposalContentDisplayName(item.contentKey, this._contentNames)}</strong>
+                        <span class="sub-line">${this.localize.term(reviewKindTerm(item.reviewKind))}</span>
+                      </td>
                       <td>
-                        <uui-button look="secondary" compact @click=${() => void this.#openContentProposal(item.id)}
+                        <uui-tag look="secondary" color=${STATE_COLORS[item.state] ?? "default"}
+                          >${this.#stateLabel(item.state)}</uui-tag
+                        >
+                      </td>
+                      <td>
+                        ${item.pendingCount
+                          ? this.localize.term(
+                              "contentStudio_proposalsToDecide",
+                              String(item.pendingCount),
+                              String(item.itemCount),
+                            )
+                          : this.localize.term("contentStudio_proposalsAllDecided")}
+                      </td>
+                      <td>${this.localize.date(item.createdUtc, { dateStyle: "medium", timeStyle: "short" })}</td>
+                      <td class="actions">
+                        <uui-button
+                          look=${item.state === "ReadyForReview" ? "primary" : "secondary"}
+                          compact
+                          label=${`${this.localize.term("contentStudio_aiStudioOpenProposal")}: ${proposalContentDisplayName(item.contentKey, this._contentNames)}`}
+                          @click=${() => void this.#openContentProposal(item.id)}
                           >${this.localize.term("contentStudio_aiStudioOpenProposal")}</uui-button
                         >
                       </td>
                     </tr>`,
                   )}
                 </tbody>
-              </table>
-              ${page ? this.#renderPager(page, "content") : nothing}
+              </table></div>
+              <umbfy-content-studio-pager
+                .list=${page}
+                @skip=${(e: CustomEvent<number>) => {
+                  this._contentSkip = e.detail;
+                  void this.#loadContent();
+                }}
+              ></umbfy-content-studio-pager>
             `}
       </uui-box>
     `;
@@ -905,7 +928,6 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
               )}
             </select>
           </label>
-          ${this.#renderCultureLabel()}
           <uui-button look="secondary" @click=${() => void this.#loadDiscovery()}
             >${this.localize.term("contentStudio_refresh")}</uui-button
           >
@@ -935,7 +957,7 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
                         <td>${discoveryProposalStateLabel((t) => this.localize.term(t), item.state)}</td>
                         <td>${item.culture || this.localize.term("contentStudio_biInherited")}</td>
                         <td>${item.itemCount}</td>
-                        <td>${new Date(item.createdUtc).toLocaleString()}</td>
+                        <td>${this.localize.date(item.createdUtc, { dateStyle: "medium", timeStyle: "short" })}</td>
                         <td>
                           <uui-button look="secondary" compact @click=${() => void this.#openDiscoveryProposal(item.id)}
                             >${this.localize.term("contentStudio_biDiscoveryOpenProposal")}</uui-button
@@ -945,7 +967,13 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
                     )}
                   </tbody>
                 </table>
-                ${this.#renderPager(page, "discovery")}
+                <umbfy-content-studio-pager
+                  .list=${page}
+                  @skip=${(e: CustomEvent<number>) => {
+                    this._discoverySkip = e.detail;
+                    void this.#loadDiscovery();
+                  }}
+                ></umbfy-content-studio-pager>
               `}
         </uui-box>
 
@@ -969,135 +997,15 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
     `;
   }
 
-  #renderPager(
-    page: { skip: number; take: number; total: number },
-    kind: ProposalKind,
-  ) {
-    const pageNumber = Math.floor(page.skip / page.take) + 1;
-    const pageCount = Math.max(1, Math.ceil(page.total / page.take));
-    return html`<nav
-      class="pager"
-      aria-label=${this.localize.term("contentStudio_inventoryPage", String(pageNumber), String(pageCount))}
-    >
-      <uui-button
-        look="secondary"
-        ?disabled=${page.skip <= 0}
-        @click=${() => {
-          if (kind === "content") {
-            this._contentSkip = Math.max(0, page.skip - page.take);
-            void this.#loadContent();
-          } else {
-            this._discoverySkip = Math.max(0, page.skip - page.take);
-            void this.#loadDiscovery();
-          }
-        }}
-        >${this.localize.term("contentStudio_inventoryPrev")}</uui-button
-      >
-      <span>${this.localize.term("contentStudio_inventoryPage", String(pageNumber), String(pageCount))}</span>
-      <uui-button
-        look="secondary"
-        ?disabled=${page.skip + page.take >= page.total}
-        @click=${() => {
-          if (kind === "content") {
-            this._contentSkip = page.skip + page.take;
-            void this.#loadContent();
-          } else {
-            this._discoverySkip = page.skip + page.take;
-            void this.#loadDiscovery();
-          }
-        }}
-        >${this.localize.term("contentStudio_inventoryNext")}</uui-button
-      >
-    </nav>`;
-  }
-
   static override styles = [
-    contentStudioSelectStyles,
     UmbTextStyles,
+    contentStudioPageStyles,
+    contentStudioSelectStyles,
     css`
-      :host {
-        display: block;
-      }
-
-      .page {
-        padding: var(--uui-size-space-6);
-        display: flex;
-        flex-direction: column;
-        gap: var(--uui-size-space-5);
-      }
-
-      .header h1 {
-        margin: 0;
-        font-size: var(--uui-type-h3-size);
-      }
-
-      .header p {
-        margin: var(--uui-size-space-2) 0 0;
-        color: var(--uui-color-text-alt);
-      }
-
       .kind-switch {
         display: flex;
         flex-wrap: wrap;
         gap: var(--uui-size-space-2);
-      }
-
-      .filters {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--uui-size-space-3);
-        align-items: end;
-      }
-
-      .filters label,
-      .culture-label {
-        display: flex;
-        flex-direction: column;
-        gap: var(--uui-size-space-1);
-        font-size: var(--uui-type-small-size);
-      }
-
-      .filters select,
-      .filters uui-input {
-        min-width: 12rem;
-      }
-
-      .culture-label strong {
-        font-size: var(--uui-type-default-size);
-        font-weight: 600;
-        padding: var(--uui-size-space-2) 0;
-      }
-
-      .table {
-        width: 100%;
-        border-collapse: collapse;
-      }
-
-      .table th,
-      .table td {
-        text-align: left;
-        padding: var(--uui-size-space-2) var(--uui-size-space-3);
-        border-bottom: 1px solid var(--uui-color-border);
-        vertical-align: top;
-      }
-
-      .pager {
-        display: flex;
-        align-items: center;
-        gap: var(--uui-size-space-3);
-        margin-top: var(--uui-size-space-4);
-      }
-
-      .empty {
-        color: var(--uui-color-text-alt);
-      }
-
-      .sr-only {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip: rect(0 0 0 0);
       }
     `,
   ];

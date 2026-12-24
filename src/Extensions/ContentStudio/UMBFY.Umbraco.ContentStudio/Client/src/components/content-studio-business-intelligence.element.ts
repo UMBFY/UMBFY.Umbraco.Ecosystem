@@ -1100,21 +1100,10 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
     const studio = this.#isStudioBusiness();
     return html`
       <header class="header" data-testid=${studio ? "cs-business-brand" : "cs-bi-legacy"}>
-        <h1>
-          ${this.localize.term(studio ? "contentStudio_navBusinessBrand" : "contentStudio_biTitle")}
-        </h1>
+        <h1>${this.localize.term(studio ? "contentStudio_navBusinessBrand" : "contentStudio_biTitle")}</h1>
         <p class="tagline">
           ${this.localize.term(studio ? "contentStudio_businessBrandTagline" : "contentStudio_biTagline")}
         </p>
-        ${studio && this._studioSnapshot?.selectedWebsite
-          ? html`<p class="meta">
-              ${this.localize.term("contentStudio_studioWebsite")}:
-              <strong>${this._studioSnapshot.selectedWebsite.name}</strong>
-              ${this._studioSnapshot.selectedCulture
-                ? html` · ${this._studioSnapshot.selectedCulture}`
-                : nothing}
-            </p>`
-          : nothing}
       </header>
 
       ${!this._profiles.length && !this._loading ? nothing : this.#renderProfileControls(studio)}
@@ -2276,14 +2265,19 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
   static override styles = [contentStudioSelectStyles, css`
     :host {
       display: block;
-      padding: var(--uui-size-layout-1);
+      box-sizing: border-box;
+      max-width: 80rem;
+      padding: var(--uui-size-space-6);
     }
     .header h1 {
       margin: 0;
+      font-size: var(--uui-type-h3-size);
+      line-height: 1.3;
     }
     .tagline {
       color: var(--uui-color-text-alt);
-      margin: var(--uui-size-space-2) 0 var(--uui-size-space-4);
+      margin: var(--uui-size-space-1) 0 var(--uui-size-space-5);
+      max-width: 48rem;
     }
     .tabs {
       margin-bottom: var(--uui-size-space-4);

@@ -56,7 +56,9 @@ import {
 } from "./content-studio-ai-workspace.helpers.js";
 import { semanticRoleLabel } from "./semantic-role-labels.js";
 import { DestinationRequestGate, STUDIO_PAGE_SIZE, studioScopeKey } from "./studio-destination.shared.js";
+import { contentStudioPageStyles, pageHeader } from "../../ui/page.js";
 import { contentStudioSelectStyles, selectOptions } from "../../ui/select.js";
+import "../../ui/content-studio-pager.element.js";
 
 const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
   unauthorized: "contentStudio_statusUnauthorized",
@@ -763,44 +765,20 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
 
   #renderStepNav() {
     return html`
-      <nav class="steps" aria-label=${this.localize.term("contentStudio_aiWorkspaceTitle")}>
+      <ol class="steps" aria-label=${this.localize.term("contentStudio_aiWorkspaceTitle")}>
         ${STEPS.map((step, index) => {
           const active = this._step === step;
           const done = STEPS.indexOf(this._step) > index;
-          return html`<span class="step ${active ? "is-active" : ""} ${done ? "is-done" : ""}"
-            >${index + 1}. ${this.localize.term(STEP_TERMS[step])}</span
-          >`;
+          return html`<li
+            class="step ${active ? "is-active" : ""} ${done ? "is-done" : ""}"
+            aria-current=${active ? "step" : nothing}
+          >
+            <span class="step-mark" aria-hidden="true">${done ? "✓" : index + 1}</span>
+            ${this.localize.term(STEP_TERMS[step])}
+          </li>`;
         })}
-      </nav>
+      </ol>
     `;
-  }
-
-  #renderInventoryPager(page: ContentStudioInventoryPage) {
-    const pageNumber = Math.floor(page.skip / page.take) + 1;
-    const pageCount = Math.max(1, Math.ceil(page.total / page.take));
-    return html`<nav class="pager" aria-label=${this.localize.term("contentStudio_inventoryPage", String(pageNumber), String(pageCount))}>
-      <uui-button
-        look="secondary"
-        ?disabled=${page.skip <= 0}
-        @click=${() => {
-          this._inventorySkip = Math.max(0, page.skip - page.take);
-          void this.#loadInventory();
-        }}
-        >${this.localize.term("contentStudio_inventoryPrev")}</uui-button
-      >
-      <span class="muted"
-        >${this.localize.term("contentStudio_inventoryPage", String(pageNumber), String(pageCount))}</span
-      >
-      <uui-button
-        look="secondary"
-        ?disabled=${page.skip + page.take >= page.total}
-        @click=${() => {
-          this._inventorySkip = page.skip + page.take;
-          void this.#loadInventory();
-        }}
-        >${this.localize.term("contentStudio_inventoryNext")}</uui-button
-      >
-    </nav>`;
   }
 
   #renderSelectStep() {
@@ -808,7 +786,6 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
     return html`
       <uui-box headline=${this.localize.term("contentStudio_aiWorkspaceSelectContent")}>
         <p class="muted">
-          ${this.localize.term("contentStudio_aiWorkspaceSelectContentHint")}
           <a class="discovery-link" href=${`${CONTENT_STUDIO_SECTION_PATH}/view/create-page`}
             >${this.localize.term("contentStudio_aiWorkspaceCreatePageLink")}</a
           >
@@ -851,15 +828,20 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
                     </li>`,
                   )}
                 </ul>
-                ${this.#renderInventoryPager(page)}
+                <umbfy-content-studio-pager
+                  .list=${page}
+                  @skip=${(e: CustomEvent<number>) => {
+                    this._inventorySkip = e.detail;
+                    void this.#loadInventory();
+                  }}
+                ></umbfy-content-studio-pager>
               `}
-        ${this._selected
-          ? html`<p class="selected-summary" role="status">
-              <strong>${this.localize.term("contentStudio_aiWorkspaceSelectedContent")}:</strong>
-              ${this._selected.name} — ${this.#typeLabel(this._selected)}
-            </p>`
-          : nothing}
-        <div class="step-actions">
+        <div class="step-actions chosen">
+          ${this._selected
+            ? html`<p class="selected-summary" role="status">
+                ${this.localize.term("contentStudio_aiWorkspaceSelectedContent")}: <strong>${this._selected.name}</strong>
+              </p>`
+            : html`<p class="muted">${this.localize.term("contentStudio_aiWorkspaceSelectContentHint")}</p>`}
           <uui-button
             look="primary"
             color="positive"
@@ -886,7 +868,7 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
     });
 
     return html`
-      <uui-box headline=${this.localize.term("contentStudio_aiStudioOperation")}>
+      <uui-box headline=${this.localize.term("contentStudio_aiTaskTitle")}>
         <uui-form-layout-item>
           <uui-label slot="label" for="cs-aiw-operation"
             >${this.localize.term("contentStudio_aiStudioOperation")}</uui-label
@@ -1330,10 +1312,10 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
 
     return html`
       <div class="page" data-testid="cs-ai-workspace">
-        <header class="header">
-          <h1>${this.localize.term("contentStudio_aiWorkspaceTitle")}</h1>
-          <p>${this.localize.term("contentStudio_aiWorkspaceTagline")}</p>
-        </header>
+        ${pageHeader(
+          this.localize.term("contentStudio_aiWorkspaceTitle"),
+          this.localize.term("contentStudio_aiWorkspaceTagline"),
+        )}
         ${this.#renderStepNav()}
         ${this._error && this._selected
           ? html`<uui-box>
@@ -1354,60 +1336,73 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
   }
 
   static override styles = [
-    contentStudioSelectStyles,
     UmbTextStyles,
+    contentStudioPageStyles,
+    contentStudioSelectStyles,
     css`
-      :host {
-        display: block;
-      }
-
-      .page {
-        display: flex;
-        flex-direction: column;
-        gap: var(--uui-size-space-4);
-        padding: var(--uui-size-layout-1);
-      }
-
-      .header h1 {
-        margin: 0;
-        font-size: var(--uui-type-h3-size);
-      }
-
-      .header p {
-        margin: var(--uui-size-space-2) 0 0;
-        color: var(--uui-color-text-alt);
-        max-width: 48rem;
-      }
-
       .steps {
         display: flex;
         flex-wrap: wrap;
-        gap: var(--uui-size-space-2);
+        gap: var(--uui-size-space-3) var(--uui-size-space-6);
+        margin: 0;
+        padding: 0;
+        list-style: none;
       }
 
       .step {
-        padding: var(--uui-size-space-2) var(--uui-size-space-3);
-        border-radius: var(--uui-border-radius);
-        border: 1px solid var(--uui-color-border);
+        display: flex;
+        align-items: center;
+        gap: var(--uui-size-space-2);
         color: var(--uui-color-text-alt);
+      }
+
+      .step-mark {
+        display: grid;
+        place-items: center;
+        width: 1.75rem;
+        height: 1.75rem;
+        border: 1px solid var(--uui-color-border);
+        border-radius: 50%;
         font-size: var(--uui-type-small-size);
+        font-weight: 700;
       }
 
       .step.is-active {
-        border-color: var(--uui-color-interactive);
-        color: var(--uui-color-interactive);
-        font-weight: 600;
+        color: var(--uui-color-text);
+        font-weight: 700;
       }
 
-      .step.is-done {
+      .step.is-active .step-mark {
+        border-color: var(--uui-color-interactive);
+        background: var(--uui-color-interactive);
+        color: var(--uui-color-surface);
+      }
+
+      .step.is-done .step-mark {
+        border-color: var(--uui-color-positive-standalone);
         color: var(--uui-color-positive-standalone);
       }
 
-      .filters {
+      .chosen {
+        position: sticky;
+        bottom: 0;
         display: flex;
         flex-wrap: wrap;
-        gap: var(--uui-size-space-3);
-        margin-bottom: var(--uui-size-space-4);
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--uui-size-space-4);
+        margin: var(--uui-size-space-4) 0 0;
+        padding: var(--uui-size-space-4) 0 0;
+        border-top: 1px solid var(--uui-color-divider-standalone);
+        background: var(--uui-color-surface);
+      }
+
+      .chosen p {
+        margin: 0;
+      }
+
+      .filters {
+        margin-block: var(--uui-size-space-4);
       }
 
       .inventory {

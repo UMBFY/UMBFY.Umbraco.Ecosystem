@@ -53,7 +53,12 @@ import {
   type ActivitySectionStatus,
 } from "./content-studio-activity-workspace.helpers.js";
 import { resolveContentDisplayName } from "./content-studio-ai-workspace.helpers.js";
+import { discoveryProposalStateLabel } from "../discovery/discovery-display.helpers.js";
+import { knowledgeStatusLabel } from "../knowledge/knowledge-display.helpers.js";
+import { contentStudioPageStyles, pageHeader } from "../../ui/page.js";
 import { contentStudioSelectStyles } from "../../ui/select.js";
+import "../../ui/content-studio-pager.element.js";
+import { languageName } from "../requests/content-requests.shared.js";
 
 const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
   unauthorized: "contentStudio_statusUnauthorized",
@@ -77,6 +82,12 @@ const JOB_STATE_TERMS: Record<string, string> = {
   Completed: "contentStudio_aiStudioJobCompleted",
   Failed: "contentStudio_aiStudioJobFailed",
   Cancelled: "contentStudio_aiStudioJobCancelled",
+};
+
+const JOB_STATE_COLORS: Record<string, "positive" | "warning" | "danger"> = {
+  Running: "warning",
+  Completed: "positive",
+  Failed: "danger",
 };
 
 @customElement("umbfy-content-studio-activity-workspace")
@@ -326,10 +337,10 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
       usageEstimated: job.usageEstimated,
     });
     if (usage.kind === "recorded") {
-      return `${this.localize.term("contentStudio_activityUsageRecorded")}: ${usage.value}`;
+      return this.localize.number(usage.value);
     }
     if (usage.kind === "estimated") {
-      return `${this.localize.term("contentStudio_activityUsageEstimated")}: ${usage.value}`;
+      return this.localize.term("contentStudio_activityUsageEstimated", this.localize.number(usage.value));
     }
     return this.localize.term("contentStudio_activityUsageUnavailable");
   }
@@ -379,10 +390,10 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
   override render() {
     return html`
       <div class="page" data-testid="cs-activity-workspace">
-        <header class="header">
-          <h1>${this.localize.term("contentStudio_activityWorkspaceTitle")}</h1>
-          <p>${this.localize.term("contentStudio_activityWorkspaceTagline")}</p>
-        </header>
+        ${pageHeader(
+          this.localize.term("contentStudio_activityWorkspaceTitle"),
+          this.localize.term("contentStudio_activityWorkspaceTagline"),
+        )}
         ${this.#renderBody()}
       </div>
     `;
@@ -444,20 +455,31 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
       <uui-box headline=${this.localize.term("contentStudio_activityGenerationJobs")}>
         ${this._jobsStatus.kind === "ready" && this._jobs
           ? html`
-              <table class="table" data-testid="cs-activity-jobs-table">
-                <thead>
-                  <tr>
-                    <th scope="col">${this.localize.term("contentStudio_proposalsContentName")}</th>
-                    <th scope="col">${this.localize.term("contentStudio_aiStudioJobStatus")}</th>
-                    <th scope="col">${this.localize.term("contentStudio_aiStudioConnection")}</th>
-                    <th scope="col">${this.localize.term("contentStudio_activityUsageRecorded")}</th>
-                    <th scope="col"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${this._jobs.items.map((job) => this.#renderJobRow(job))}
-                </tbody>
-              </table>
+              <div class="scroll">
+                <table class="table" data-testid="cs-activity-jobs-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">${this.localize.term("contentStudio_activityColWork")}</th>
+                      <th scope="col">${this.localize.term("contentStudio_aiStudioJobStatus")}</th>
+                      <th scope="col">${this.localize.term("contentStudio_activityColStarted")}</th>
+                      <th scope="col">${this.localize.term("contentStudio_activityColUsage")}</th>
+                      <th scope="col">
+                        <span class="sr-only">${this.localize.term("contentStudio_inventoryDetails")}</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${this._jobs.items.map((job) => this.#renderJobRow(job))}
+                  </tbody>
+                </table>
+              </div>
+              <umbfy-content-studio-pager
+                .list=${this._jobs}
+                @skip=${(e: CustomEvent<number>) => {
+                  this._skip = e.detail;
+                  void this.#load();
+                }}
+              ></umbfy-content-studio-pager>
             `
           : this.#renderSectionStatus(this._jobsStatus, "contentStudio_activityNoJobs")}
       </uui-box>
@@ -473,7 +495,9 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
                         >${this.#sourceScopeHint(s)}</span
                       >`
                     : nothing}
-                  <span class="meta">${s.status}${s.extractedUtc ? ` · ${s.extractedUtc}` : ""}</span>
+                  <span class="meta">${knowledgeStatusLabel((key) => this.localize.term(key), s.status)}${s.extractedUtc
+                      ? ` · ${this.localize.date(s.extractedUtc, { dateStyle: "medium", timeStyle: "short" })}`
+                      : ""}</span>
                   ${s.lastError ? html`<span class="failure">${s.lastError}</span>` : nothing}
                 </li>`,
               )}
@@ -486,10 +510,14 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
           ? html`<ul class="list" data-testid="cs-activity-discovery-list">
               ${this._discovery.map(
                 (p) => html`<li data-testid=${`cs-activity-discovery-${p.id}`}>
-                  <strong>${p.state}</strong>
+                  <strong>${discoveryProposalStateLabel((key) => this.localize.term(key), p.state)}</strong>
                   <span class="meta"
-                    >${p.culture || this.localize.term("contentStudio_knowledgeScopeWebsiteShared")} ·
-                    ${p.itemCount} · ${p.createdUtc}</span
+                    >${[
+                      languageName(p.culture, this.localize.lang()) ||
+                        this.localize.term("contentStudio_knowledgeScopeWebsiteShared"),
+                      this.localize.term("contentStudio_activityDiscoveryItems", String(p.itemCount)),
+                      this.localize.date(p.createdUtc, { dateStyle: "medium", timeStyle: "short" }),
+                    ].join(" · ")}</span
                   >
                 </li>`,
               )}
@@ -501,34 +529,43 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
 
   #renderJobRow(job: GenerationJobView) {
     const cancellable = isCancellableJobState(job.state, job.cancelRequested);
+    const page = resolveContentDisplayName(job.contentKey, this._contentNames);
     return html`<tr data-testid=${`cs-activity-job-${job.id}`}>
-      <td>
-        ${resolveContentDisplayName(job.contentKey, this._contentNames)}
-        <div class="meta">${this.localize.term(jobTypeTerm(job.jobType))}</div>
+      <td class="name">
+        <strong>${page}</strong>
+        <span class="sub-line"
+          >${[this.localize.term(jobTypeTerm(job.jobType)), languageName(job.culture, this.localize.lang())]
+            .filter(Boolean)
+            .join(" · ")}</span
+        >
+        ${job.failureMessage && job.state !== "Cancelled" ? html`<span class="failure">${job.failureMessage}</span>` : nothing}
       </td>
       <td>
-        ${this.#jobStateLabel(job.state)}
-        ${job.failureMessage ? html`<div class="failure">${job.failureMessage}</div>` : nothing}
-        ${job.culture
-          ? html`<div class="meta">${job.culture}</div>`
-          : html`<div class="meta">${this.localize.term("contentStudio_knowledgeScopeWebsiteShared")}</div>`}
+        <uui-tag look="secondary" color=${JOB_STATE_COLORS[job.state] ?? "default"}
+          >${this.#jobStateLabel(job.state)}</uui-tag
+        >
       </td>
-      <td>
-        <div>${job.modelId || "—"}</div>
-        <div class="meta">${job.providerId || "—"}</div>
+      <td>${this.localize.date(job.createdUtc, { dateStyle: "medium", timeStyle: "short" })}</td>
+      <td data-testid="cs-activity-usage">
+        ${this.#usageLabel(job)}
+        <span class="sub-line">${job.modelId}</span>
       </td>
-      <td>${this.#usageLabel(job)}</td>
       <td class="actions">
         ${cancellable
           ? html`<uui-button
               look="secondary"
+              compact
               .disabled=${this._busyId === job.id}
               @click=${() => void this.#cancel(job)}
               >${this.localize.term("contentStudio_activityCancelJob")}</uui-button
             >`
           : nothing}
         ${job.state === "Completed" && isValidProposalId(job.proposalId)
-          ? html`<uui-button look="secondary" @click=${() => void this.#openProposal(job.proposalId)}
+          ? html`<uui-button
+              look="secondary"
+              compact
+              label=${`${this.localize.term("contentStudio_activityOpenProposal")}: ${page}`}
+              @click=${() => void this.#openProposal(job.proposalId)}
               >${this.localize.term("contentStudio_activityOpenProposal")}</uui-button
             >`
           : nothing}
@@ -537,68 +574,50 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
   }
 
   static override styles = [
-    contentStudioSelectStyles,
     UmbTextStyles,
+    contentStudioPageStyles,
+    contentStudioSelectStyles,
     css`
-      :host {
-        display: block;
-      }
-      .page {
-        display: flex;
-        flex-direction: column;
-        gap: var(--uui-size-space-4);
-        padding: var(--uui-size-space-6);
-      }
-      .header h1 {
-        margin: 0;
-        font-size: var(--uui-type-h3-size);
-      }
-      .header p,
-      .meta,
-      .empty,
-      .scope {
-        color: var(--uui-color-text-alt);
-      }
       .banner {
         padding: var(--uui-size-space-3) var(--uui-size-space-4);
         border: 1px solid var(--uui-color-border);
         border-radius: var(--uui-border-radius);
         background: var(--uui-color-surface-alt);
       }
-      .filters,
-      .status,
-      .actions {
+
+      .status {
         display: flex;
         flex-wrap: wrap;
-        gap: var(--uui-size-space-3);
         align-items: center;
+        gap: var(--uui-size-space-3);
       }
-      .table {
-        width: 100%;
-        border-collapse: collapse;
-      }
-      .table th,
-      .table td {
-        text-align: left;
-        padding: var(--uui-size-space-2);
-        border-bottom: 1px solid var(--uui-color-border);
-        vertical-align: top;
-      }
+
       .list {
         list-style: none;
         margin: 0;
         padding: 0;
-        display: flex;
-        flex-direction: column;
-        gap: var(--uui-size-space-3);
       }
+
       .list li {
-        display: flex;
-        flex-direction: column;
+        display: grid;
         gap: var(--uui-size-space-1);
+        padding: var(--uui-size-space-3) 0;
       }
+
+      .list li + li {
+        border-top: 1px solid var(--uui-color-divider-standalone);
+      }
+
+      .meta,
+      .scope {
+        color: var(--uui-color-text-alt);
+        font-size: var(--uui-type-small-size);
+      }
+
       .failure {
+        display: block;
         color: var(--uui-color-danger-standalone);
+        font-size: var(--uui-type-small-size);
       }
     `,
   ];

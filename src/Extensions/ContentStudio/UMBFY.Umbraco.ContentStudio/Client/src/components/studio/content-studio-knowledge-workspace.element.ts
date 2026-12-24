@@ -11,6 +11,8 @@ import {
   resolveCultureSelectionState,
   studioCultureFilterFromSelection,
 } from "./studio-destination.shared.js";
+import { contentStudioPageStyles, pageHeader } from "../../ui/page.js";
+import { languageName } from "../requests/content-requests.shared.js";
 import "../content-studio-bi-knowledge.element.js";
 
 /**
@@ -75,10 +77,10 @@ export class ContentStudioKnowledgeWorkspaceElement extends UmbLitElement {
     const snap = this._snapshot;
     return html`
       <div class="page" data-testid="cs-knowledge-workspace">
-        <header class="header">
-          <h1>${this.localize.term("contentStudio_knowledgeWorkspaceTitle")}</h1>
-          <p>${this.localize.term("contentStudio_knowledgeWorkspaceTagline")}</p>
-        </header>
+        ${pageHeader(
+          this.localize.term("contentStudio_knowledgeWorkspaceTitle"),
+          this.localize.term("contentStudio_knowledgeWorkspaceTagline"),
+        )}
 
         ${!snap || snap.loading
           ? html`<uui-loader></uui-loader>`
@@ -146,7 +148,7 @@ export class ContentStudioKnowledgeWorkspaceElement extends UmbLitElement {
     const cultureLabel =
       cultureState === "invariant"
         ? this.localize.term("contentStudio_studioCultureEmpty")
-        : snap.selectedCulture || this.localize.term("contentStudio_studioCultureEmpty");
+        : languageName(snap.selectedCulture ?? "", this.localize.lang()) || this.localize.term("contentStudio_studioCultureEmpty");
     return html`
       <section class="profile-meta" aria-label=${this.localize.term("contentStudio_studioBusinessProfile")}>
         <strong>${profile.displayName}</strong>
@@ -176,28 +178,8 @@ export class ContentStudioKnowledgeWorkspaceElement extends UmbLitElement {
 
   static override styles = [
     UmbTextStyles,
+    contentStudioPageStyles,
     css`
-      :host {
-        display: block;
-      }
-
-      .page {
-        padding: var(--uui-size-space-6);
-        display: flex;
-        flex-direction: column;
-        gap: var(--uui-size-space-5);
-      }
-
-      .header h1 {
-        margin: 0;
-        font-size: var(--uui-type-h3-size);
-      }
-
-      .header p {
-        margin: var(--uui-size-space-2) 0 0;
-        color: var(--uui-color-text-alt);
-      }
-
       .profile-meta {
         display: flex;
         flex-wrap: wrap;

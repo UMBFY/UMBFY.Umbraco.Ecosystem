@@ -41,6 +41,7 @@ import { EMPTY_GUID, filterConnectionsForSite } from "./content-studio-ai-worksp
 import { normalizeBusinessProfileStatus } from "./studio-ai-eligibility.js";
 import { DestinationRequestGate, studioScopeKey } from "./studio-destination.shared.js";
 import "./content-studio-page-content.element.js";
+import { contentStudioPageStyles, pageHeader } from "../../ui/page.js";
 import { contentStudioSelectStyles, selectOptions } from "../../ui/select.js";
 
 const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
@@ -670,7 +671,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
   }
 
   override render() {
-    if (this.proposalId) return html`<div class="wrap" data-testid="cs-page-composer">${this.#renderResult()}</div>`;
+    if (this.proposalId) return html`<div class="page" data-testid="cs-page-composer">${this.#renderResult()}</div>`;
     const snap = this._snapshot;
     if (!snap?.selectedSiteRootKey) {
       return html`<uui-box data-testid="cs-page-composer">
@@ -694,13 +695,13 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
       selected: c.id === this._connectionId,
     }));
 
-    const header = html`<header>
-      <h1>${this.localize.term("contentStudio_pageComposerTitle")}</h1>
-      <p>${this.localize.term("contentStudio_pageComposerTagline")}</p>
-    </header>`;
+    const header = pageHeader(
+      this.localize.term("contentStudio_pageComposerTitle"),
+      this.localize.term("contentStudio_pageComposerTagline"),
+    );
     if (this._capabilities && !this._connections.length) {
       return html`
-        <div class="wrap" data-testid="cs-page-composer">
+        <div class="page" data-testid="cs-page-composer">
           ${header}
           <uui-box data-testid="cs-page-composer-needs-ai">
             <p>${this.localize.term("contentStudio_pageComposerNeedsAi")}</p>
@@ -713,7 +714,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
     }
 
     return html`
-      <div class="wrap" data-testid="cs-page-composer">
+      <div class="page" data-testid="cs-page-composer">
         ${header}
 
         <uui-box headline=${this.localize.term("contentStudio_pageComposerBrief")}>
@@ -778,16 +779,17 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
         <uui-box headline=${this.localize.term("contentStudio_pageComposerPlace")}>
           <uui-form-layout-item>
             <uui-label slot="label">${this.localize.term("contentStudio_pageComposerParent")}</uui-label>
-            <div class="actions">
+            <div class="place">
+              <strong data-testid="cs-page-composer-document-key"
+                >${this._parentOrDocumentName || this._parentOrDocumentKey || "—"}</strong
+              >
               <uui-button
                 look="secondary"
+                compact
                 data-testid="cs-page-composer-pick-document"
                 ?disabled=${this._busy}
                 @click=${() => void this.#pickParentOrDocument()}
                 >${this.localize.term("contentStudio_pageComposerPickDocument")}</uui-button
-              >
-              <span class="muted" data-testid="cs-page-composer-document-key"
-                >${this._parentOrDocumentName || this._parentOrDocumentKey || "—"}</span
               >
             </div>
           </uui-form-layout-item>
@@ -916,28 +918,22 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
   }
 
   static override styles = [
-    contentStudioSelectStyles,
     UmbTextStyles,
+    contentStudioPageStyles,
+    contentStudioSelectStyles,
     css`
-      :host {
-        display: block;
+      .page {
+        max-width: 60rem;
       }
-      .wrap {
+      .place {
         display: flex;
-        flex-direction: column;
+        flex-wrap: wrap;
+        align-items: center;
         gap: var(--uui-size-space-4);
-      }
-      header h1 {
-        margin: 0;
-        font-size: var(--uui-type-h3-size);
       }
       uui-input,
       uui-textarea {
         width: 100%;
-      }
-      header p,
-      .muted {
-        color: var(--uui-color-text-alt);
       }
       .actions,
       .section-actions {

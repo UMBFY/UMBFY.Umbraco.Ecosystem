@@ -75,7 +75,7 @@ export class ContentStudioStudioToolbarElement extends UmbLitElement {
               : snap.cultures.map(
                   (culture) => html`
                     <option value=${culture.isoCode} .selected=${culture.isoCode === snap.selectedCulture}>
-                      ${culture.name} (${culture.isoCode})
+                      ${culture.name}
                     </option>
                   `,
                 )}
@@ -145,6 +145,7 @@ export class ContentStudioStudioToolbarElement extends UmbLitElement {
 
       .status {
         display: flex;
+        align-self: center;
         flex-wrap: wrap;
         gap: var(--uui-size-space-2);
         align-items: center;
