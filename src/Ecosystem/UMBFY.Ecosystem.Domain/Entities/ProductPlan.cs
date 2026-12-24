@@ -34,6 +34,12 @@ public sealed class ProductPlan
     /// </summary>
     public string? CapabilitiesJson { get; set; }
 
+    /// <summary>
+    /// JSON object of allowance key to total number (<c>{"content-studio.pages":5}</c>). An allowance is a lifetime
+    /// total for a website, not a monthly one. A key that is missing is not limited on this plan.
+    /// </summary>
+    public string? AllowancesJson { get; set; }
+
     /// <summary>When true, customer portal shows contact-sales instead of checkout.</summary>
     public bool RequiresManualProvisioning { get; set; }
 

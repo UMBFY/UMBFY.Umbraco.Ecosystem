@@ -265,4 +265,10 @@ public sealed class InstallationLicenseDto
 
     /// <summary>Feature keys the plan includes; null when the plan does not restrict features.</summary>
     public IReadOnlyList<string>? Capabilities { get; init; }
+
+    /// <summary>How many sites the licence covers; null for any number.</summary>
+    public int? SiteAllowance { get; init; }
+
+    /// <summary>The plan's lifetime totals per website; a key that is not listed is not limited.</summary>
+    public IReadOnlyDictionary<string, int> Limits { get; init; } = new Dictionary<string, int>();
 }

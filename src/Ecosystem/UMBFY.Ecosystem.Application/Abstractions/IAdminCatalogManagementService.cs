@@ -73,6 +73,14 @@ public interface IAdminCatalogManagementService
         UpdateAdminPlanCapabilitiesRequest request,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Sets the lifetime totals a website gets on this plan.</summary>
+    Task<AdminPlanDetailDto> UpdatePlanAllowancesAsync(
+        Guid operatorId,
+        string operatorEmail,
+        Guid planId,
+        UpdateAdminPlanAllowancesRequest request,
+        CancellationToken cancellationToken = default);
+
     Task ActivatePlanAsync(
         Guid operatorId,
         string operatorEmail,

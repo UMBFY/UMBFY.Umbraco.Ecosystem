@@ -70,6 +70,7 @@ public sealed class PlanBundleService : IPlanBundleService
                               ProductName = product.Name,
                               PlanName = plan.Name,
                               product.PackageId,
+                              plan.BillingType,
                               PlanStatus = plan.Status,
                               ProductStatus = product.Status,
                           })
@@ -88,7 +89,9 @@ public sealed class PlanBundleService : IPlanBundleService
                     ? "The plan is not active."
                     : row.ProductStatus != ProductCatalogStatus.Active
                         ? "The product is not active."
-                        : null,
+                        : row.BillingType == BillingType.Free
+                            ? "Free plans cannot be part of a bundle."
+                            : null,
         }).ToList();
     }
 
@@ -117,6 +120,11 @@ public sealed class PlanBundleService : IPlanBundleService
         if (included.Status != ProductPlanStatus.Active)
         {
             throw new InvalidOperationException("Only an active plan can be included in a bundle.");
+        }
+
+        if (included.BillingType == BillingType.Free || bundle.BillingType == BillingType.Free)
+        {
+            throw new InvalidOperationException("Free plans cannot be part of a bundle.");
         }
 
         bool includedProductActive = await _db.Products

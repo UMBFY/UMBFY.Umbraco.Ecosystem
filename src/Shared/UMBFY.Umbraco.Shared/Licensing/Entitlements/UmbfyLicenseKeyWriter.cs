@@ -47,7 +47,14 @@ public sealed record UmbfyLicenseKeyRequest(
     DateTimeOffset ExpiresUtc,
     string? CustomerName = null,
     IReadOnlyList<string>? Domains = null,
-    IReadOnlyList<string>? NonProductionHosts = null);
+    IReadOnlyList<string>? NonProductionHosts = null)
+{
+    /// <summary>How many sites the plan covers; null when the licence does not say.</summary>
+    public int? SiteAllowance { get; init; }
+
+    /// <summary>The plan's lifetime totals per website, for example 5 created pages.</summary>
+    public IReadOnlyDictionary<string, int>? Limits { get; init; }
+}
 
 /// <summary>
 /// Writes UMBFY licence keys: the signed envelope (<see cref="SignedLicenseEnvelope"/>, validated by
@@ -131,6 +138,16 @@ public static class UmbfyLicenseKeyWriter
         if (request.NonProductionHosts is not null)
         {
             payload["nonProductionHosts"] = new JsonArray(request.NonProductionHosts.Select(h => (JsonNode)h).ToArray());
+        }
+
+        if (request.SiteAllowance is { } sites)
+        {
+            payload["licensedSiteAllowance"] = sites;
+        }
+
+        if (request.Limits is { Count: > 0 } limits)
+        {
+            payload["limits"] = new JsonObject(limits.Select(l => KeyValuePair.Create(l.Key, (JsonNode?)l.Value)));
         }
 
         return Encoding.UTF8.GetBytes(payload.ToJsonString());

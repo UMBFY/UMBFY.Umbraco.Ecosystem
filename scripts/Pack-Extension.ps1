@@ -98,7 +98,7 @@ if (-not $isShared -and -not (Test-IsStandalonePackage $Name)) {
     Invoke-Native -FilePath $python.File -ArgumentList ($python.Prefix + @(
         (Join-Path $repo 'scripts/rewrite-nupkg-shared-range.py'),
         '--dep', "UMBFY.Umbraco.Hub=$UmbfyHubDependencyRange",
-        $UmbfySharedDependencyRange,
+        (Get-UmbfySharedDependencyRange $Name),
         $nupkg.FullName
     )) -WorkingDirectory $repo
 }

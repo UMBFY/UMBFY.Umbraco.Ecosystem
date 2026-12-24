@@ -663,7 +663,7 @@
           "Microsoft.AspNetCore.Authentication.JwtBearer": "[10.0.8, )",
           "UMBFY.Ecosystem.Application": "[1.0.0, )",
           "UMBFY.Ecosystem.Infrastructure": "[1.0.0, )",
-          "UMBFY.Umbraco.Shared": "[1.1.0, )"
+          "UMBFY.Umbraco.Shared": "[1.2.0, )"
         }
       },
       "umbfy.ecosystem.application": {
@@ -671,7 +671,7 @@
         "dependencies": {
           "NuGet.Versioning": "[6.14.0, )",
           "UMBFY.Ecosystem.Domain": "[1.0.0, )",
-          "UMBFY.Umbraco.Shared": "[1.1.0, )"
+          "UMBFY.Umbraco.Shared": "[1.2.0, )"
         }
       },
       "umbfy.ecosystem.domain": {

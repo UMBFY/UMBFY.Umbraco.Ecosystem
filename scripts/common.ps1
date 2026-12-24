@@ -14,6 +14,17 @@ function Test-IsSharedPackage {
 $UmbfySharedDependencyRange = '[1.1.0,2.0.0)'
 $UmbfyHubDependencyRange = '[1.0.0,2.0.0)'
 
+# Packages that use contracts newer than the common floor. Only they wait for the newer Shared to be published.
+$UmbfySharedDependencyRangeByPackage = @{
+    'Hub' = '[1.2.0,2.0.0)' # IUmbfyAllowanceClient
+}
+
+function Get-UmbfySharedDependencyRange {
+    param([Parameter(Mandatory)][string]$Name)
+    if ($UmbfySharedDependencyRangeByPackage.ContainsKey($Name)) { return $UmbfySharedDependencyRangeByPackage[$Name] }
+    return $UmbfySharedDependencyRange
+}
+
 function Test-IsHubPackage {
     param([Parameter(Mandatory)][string]$Name)
     return $Name -eq 'Hub'

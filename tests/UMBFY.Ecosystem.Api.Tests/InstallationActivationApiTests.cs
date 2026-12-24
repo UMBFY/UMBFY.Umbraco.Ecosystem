@@ -94,6 +94,117 @@ public sealed class InstallationActivationApiTests
     }
 
     [Fact]
+    public async Task Linking_A_Website_Gives_It_The_Free_Plan_And_Its_Pages_Are_Counted()
+    {
+        string packageId = await SeedFreePlanAsync(limit: 2);
+        string allowances = $"packages/{packageId}/allowances";
+        HttpClient client = _factory.CreateClient();
+        AuthDto auth = await RegisterVerifyLoginAsync(
+            client,
+            $"free-{Guid.NewGuid():N}@example.com",
+            "Free User",
+            "Free Org",
+            "Password12345!");
+        InstallDto installation = await RegisterInstallationAsync(client);
+        InstallDto stranger = await RegisterInstallationAsync(client);
+        using HttpClient hub = InstallationClient(installation);
+        string root = $"/api/v1/installations/{installation.InstallationId:D}/";
+        var heartbeat = new { hubVersion = "1.1.0", packages = new[] { new { packageId, version = "1.0.0" } } };
+
+        // Not linked: the heartbeat gives nothing, and nothing may be created.
+        (await hub.PostAsJsonAsync(root + "heartbeat", heartbeat)).EnsureSuccessStatusCode();
+        await DrainOutboxAsync();
+        Assert.Equal("not-licensed", (await ReserveAsync("a")).GetProperty("reason").GetString());
+
+        using HttpResponseMessage start = await hub.PostAsJsonAsync(
+            "/api/v1/installations/activation/start",
+            new { displayName = "Free site", domain = "free.example.com" });
+        using JsonDocument startDoc = JsonDocument.Parse(await start.Content.ReadAsStringAsync());
+        string code = startDoc.RootElement.GetProperty("activationUrl").GetString()!.Split("/activation/")[^1];
+        using HttpClient portal = Authed(auth.AccessToken);
+        (await portal.PostAsJsonAsync(
+            $"/api/portal/v1/activation/{Uri.EscapeDataString(code)}/confirm",
+            new { organizationId = auth.DefaultOrganizationId })).EnsureSuccessStatusCode();
+        await DrainOutboxAsync();
+
+        string licences = await hub.GetStringAsync(root + "licenses");
+        Assert.Contains(packageId, licences, StringComparison.Ordinal);
+        JsonElement two = await ReserveAsync("a", "b");
+        Assert.True(two.GetProperty("allowed").GetBoolean());
+        Assert.Equal(0, two.GetProperty("remaining").GetInt32());
+        Assert.Equal("limit-reached", (await ReserveAsync("c")).GetProperty("reason").GetString());
+
+        Assert.Equal(HttpStatusCode.NoContent, await PostAsync(hub, "confirm", "a"));
+        Assert.Equal(HttpStatusCode.NoContent, await PostAsync(hub, "release", "b"));
+        using JsonDocument left = JsonDocument.Parse(await hub.GetStringAsync(root + allowances));
+        Assert.Equal(1, left.RootElement.GetProperty("allowances")[0].GetProperty("remaining").GetInt32());
+
+        // Bad input, no credentials, and another website's credentials.
+        Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(hub, "reserve"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await PostAsync(client, "reserve", "x"));
+        using HttpClient other = InstallationClient(stranger);
+        Assert.Equal(HttpStatusCode.Forbidden, await PostAsync(other, "reserve", "x"));
+        Assert.Equal(HttpStatusCode.Forbidden, await PostAsync(other, "release", "a"));
+        Assert.Equal(HttpStatusCode.Forbidden, (await other.GetAsync(root + allowances)).StatusCode);
+
+        async Task<JsonElement> ReserveAsync(params string[] references)
+        {
+            using HttpResponseMessage response = await hub.PostAsJsonAsync($"{root}{allowances}/test.pages/reserve", new { references });
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using JsonDocument doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            return doc.RootElement.Clone();
+        }
+
+        async Task<HttpStatusCode> PostAsync(HttpClient http, string action, params string[] references)
+        {
+            using HttpResponseMessage response = await http.PostAsJsonAsync($"{root}{allowances}/test.pages/{action}", new { references });
+            return response.StatusCode;
+        }
+    }
+
+    private async Task DrainOutboxAsync()
+    {
+        using IServiceScope scope = _factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<ICommercialOutboxProcessor>().ProcessPendingAsync();
+    }
+
+    private async Task<string> SeedFreePlanAsync(int limit)
+    {
+        using IServiceScope scope = _factory.Services.CreateScope();
+        EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+        string suffix = Guid.NewGuid().ToString("N")[..10];
+        Product product = new()
+        {
+            Id = Guid.NewGuid(),
+            Code = $"free-{suffix}",
+            Sku = $"FREE-{suffix}",
+            // Other tests in this collection take the first active product by name.
+            Name = $"zz Free Product {suffix}",
+            PackageId = $"UMBFY.Umbraco.Free{suffix}",
+            Status = ProductCatalogStatus.Active,
+            CreatedUtc = DateTimeOffset.UtcNow,
+            UpdatedUtc = DateTimeOffset.UtcNow,
+        };
+        db.Products.Add(product);
+        db.ProductPlans.Add(new ProductPlan
+        {
+            Id = Guid.NewGuid(),
+            ProductId = product.Id,
+            Code = "free",
+            Name = "Free",
+            EntitlementType = "free",
+            BillingType = BillingType.Free,
+            InstallationLimit = 1,
+            Status = ProductPlanStatus.Active,
+            AllowancesJson = $$"""{"test.pages":{{limit}}}""",
+            CreatedUtc = DateTimeOffset.UtcNow,
+            UpdatedUtc = DateTimeOffset.UtcNow,
+        });
+        await db.SaveChangesAsync();
+        return product.PackageId!;
+    }
+
+    [Fact]
     public async Task Activation_Replay_And_CrossTenant_Rejected()
     {
         HttpClient client = _factory.CreateClient();

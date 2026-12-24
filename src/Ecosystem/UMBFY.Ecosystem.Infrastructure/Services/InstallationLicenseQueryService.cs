@@ -1,6 +1,6 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using UMBFY.Ecosystem.Application.Contracts;
+using UMBFY.Ecosystem.Application.Services;
 using UMBFY.Ecosystem.Infrastructure.Options;
 using UMBFY.Ecosystem.Infrastructure.Persistence;
 
@@ -35,37 +35,34 @@ public sealed class InstallationLicenseQueryService : IInstallationLicenseQueryS
             ? string.Empty
             : _commerceOptions.PublicPortalBaseUrl.TrimEnd('/');
 
-        var rows = await (
-            from license in _db.Licenses.AsNoTracking()
-            join product in _db.Products.AsNoTracking() on license.ProductId equals product.Id
-            join plan in _db.ProductPlans.AsNoTracking() on license.PlanId equals plan.Id into planJoin
-            from plan in planJoin.DefaultIfEmpty()
-            where license.InstallationId == installationId
-            select new { license, product, plan })
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
+        // A website on a bought plan also keeps its free licence; only the one that counts is sent, because the Hub
+        // holds one licence per package.
+        IReadOnlyList<InstallationLicenseRow> rows = InstallationPlanResolver.Effective(
+            await InstallationPlanResolver.LoadAsync(_db, installationId, cancellationToken).ConfigureAwait(false),
+            now);
 
         return rows
             .Select(x =>
             {
-                string packageId = x.license.PackageId ?? x.product.PackageId ?? x.product.Sku;
                 return new InstallationLicenseDto
                 {
-                    LicenseId = x.license.Id,
-                    PackageId = packageId,
-                    ProductName = x.product.Name,
-                    PlanName = x.plan?.Name,
-                    Status = x.license.Status.ToString(),
+                    LicenseId = x.License.Id,
+                    PackageId = x.PackageId,
+                    ProductName = x.Product.Name,
+                    PlanName = x.Plan?.Name,
+                    Status = x.License.Status.ToString(),
                     HumanStatus = PortalLicenseHumanStatus.FromLicense(
-                        x.license.Status,
-                        x.license.ValidToUtc,
+                        x.License.Status,
+                        x.License.ValidToUtc,
                         now),
-                    ValidFromUtc = x.license.ValidFromUtc,
-                    ValidToUtc = x.license.ValidToUtc,
+                    ValidFromUtc = x.License.ValidFromUtc,
+                    ValidToUtc = x.License.ValidToUtc,
                     ManageSubscriptionUrl = string.IsNullOrEmpty(portalBase)
                         ? "/subscriptions"
                         : $"{portalBase}/subscriptions",
-                    Capabilities = AdminCatalogManagementService.DeserializeCapabilities(x.plan?.CapabilitiesJson),
+                    Capabilities = AdminCatalogManagementService.DeserializeCapabilities(x.Plan?.CapabilitiesJson),
+                    SiteAllowance = x.SiteAllowance,
+                    Limits = AllowanceRules.Parse(x.Plan?.AllowancesJson),
                 };
             })
             .ToList();

@@ -101,8 +101,8 @@ try {
                 if (-not $sharedDependency) {
                     $failures.Add('UMBFY.Umbraco.Shared dependency missing from nuspec')
                 }
-                elseif ($sharedDependency.version -ne $UmbfySharedDependencyRange) {
-                    $failures.Add("UMBFY.Umbraco.Shared version is '$($sharedDependency.version)', expected $UmbfySharedDependencyRange")
+                elseif ($sharedDependency.version -ne (Get-UmbfySharedDependencyRange $Name)) {
+                    $failures.Add("UMBFY.Umbraco.Shared version is '$($sharedDependency.version)', expected $(Get-UmbfySharedDependencyRange $Name)")
                 }
             }
         }

@@ -24,6 +24,11 @@ public interface IUmbfyEcosystemClient
         UmbfyPackageRating rating,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The licences of this installation; empty when it has none. Throws <see cref="HttpRequestException"/> when the
+    /// portal gave no answer, so that an outage is not mistaken for "no licence". Packages use
+    /// <see cref="Licensing.IUmbfyLicenseContext"/>, which handles that.
+    /// </summary>
     Task<IReadOnlyList<UmbfyInstallationLicenseDto>> GetInstallationLicensesAsync(
         CancellationToken cancellationToken = default);
 
@@ -128,6 +133,15 @@ public sealed class UmbfyInstallationLicenseDto
     /// restrict features, so the whole package is licensed.
     /// </summary>
     public IReadOnlyList<string>? Capabilities { get; init; }
+
+    /// <summary>How many sites the licence covers. Null: any number, or a portal that does not say.</summary>
+    public int? SiteAllowance { get; init; }
+
+    /// <summary>
+    /// The plan's lifetime totals per website, by allowance key; a key that is not listed is not limited. Null when the
+    /// portal does not say. What is left is counted by the portal: see <see cref="IUmbfyAllowanceClient"/>.
+    /// </summary>
+    public IReadOnlyDictionary<string, int>? Limits { get; init; }
 }
 
 public sealed class UmbfyInstallationRegistrationRequest
