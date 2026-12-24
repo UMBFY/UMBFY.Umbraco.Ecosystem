@@ -89,7 +89,7 @@ promise a ranking or a citation.
 - The proposal stores each original text. When that text changes later, its translation is **outdated** and only that text
   is translated again. Texts changed during review cannot be saved.
 - Needs permission for both languages. Block editors that do not vary by culture are reported before the job starts.
-- Needs consent for the category `page-text`, which policy v2 adds (OD-20, **waiting for the owner**).
+- Needs consent for the category `page-text`, which the policy has since v2 (OD-20).
 - Block grids may belong to one language or be shared by all, with languages inside the blocks. Both work.
 - Not translated: `alt` and `title` attributes inside rich text, and text in custom editors.
 
@@ -113,7 +113,7 @@ model can ignore it, so the person who approves the picture checks it.
 | 2 | Real-model check | Three models each write 10 pages; results scored with the pilot rubric. **Decides whether 3 goes ahead as designed** |
 | 3 | Section writing and block compiler (**plain Umbraco done; Starter Kit custom editors need adapters**) | A landing page on a plain Umbraco site and on Starter Kit is saved as a draft and renders |
 | 4 | Quality checks and section regeneration (**done**) | Every check has a test page that fails it and one that passes |
-| 5 | Translation (**done; consent policy v2 needs the owner**) | A Block Grid page goes from English to two languages with structure unchanged |
+| 5 | Translation (**done; needs consent policy v3**) | A Block Grid page goes from English to two languages with structure unchanged |
 | 6 | Image suggestions and alt text — **done; alt text is confirmed by the editor, vision is not built** | No suggestion points to media the user cannot open |
 | 7 | Image generation — **done; one picture per request, for picture places in the written page** | Unapproved images are unreachable from the public site |
 | 8 | Marketplace hardening | Umbraco 17 and 18, SQL Server, two nodes, accessibility pass |

@@ -1,8 +1,7 @@
-# Content Studio transmission consent policy — v2 (proposed)
+# Content Studio transmission consent policy — v2 (superseded)
 
 - **Policy version:** `content-studio-transmission-consent-v2`
-- **Status:** **Proposed, not approved.** Needs the owner's approval (OD-20) before it is merged or released. The approved
-  text is still [v1](CONSENT-POLICY-v1.md).
+- **Status:** **Superseded by [v3](CONSENT-POLICY-v3.md), never released.** Kept as a record.
 - **Change from v1:** one more data category, `page-text`. All other wording is unchanged.
 - **Effect:** consents recorded under v1 stop applying. An administrator must consent again for each connection.
 - **Shown by:** `GET /umbraco/management/api/v1/umbfy/content-studio/ai/consent/policy`

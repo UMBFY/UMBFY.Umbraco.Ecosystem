@@ -12,7 +12,7 @@ public sealed class AiTransmissionConsentService : IAiTransmissionConsentService
     [
         new(AiConsentDataCategory.MappedTextFields, "Text from mapped fields of the selected document"),
         new(AiConsentDataCategory.BriefText, "Briefs and instructions entered by editors"),
-        new(AiConsentDataCategory.SemanticGuidance, "Content Studio semantic guidance text"),
+        new(AiConsentDataCategory.SemanticGuidance, "Help texts, notes and other guidance about your fields and blocks"),
         new(AiConsentDataCategory.MediaAltTextAndFileNames, "Existing media alternative text and file names"),
         new(AiConsentDataCategory.BusinessKnowledgeText, "Business profile knowledge and website-extracted text"),
         new(AiConsentDataCategory.PageText, "All text of a page that an editor chooses to translate"),
@@ -35,6 +35,8 @@ public sealed class AiTransmissionConsentService : IAiTransmissionConsentService
                 "When you use AI features with this connection, Content Studio sends the content categories selected below "
                 + "directly from this Umbraco installation to the provider endpoint shown. The request uses the credential "
                 + "your organisation configured for this connection.",
+                "The names of your page types, blocks and fields go with every request that needs them, because the AI must know "
+                + "what belongs where.",
                 "Content Studio is designed so that UMBFY does not operate an inference service that receives this content. "
                 + "The provider processes it under your organisation's own agreement with that provider.",
                 "How the provider stores, retains or uses the content, and how your organisation and the provider are "

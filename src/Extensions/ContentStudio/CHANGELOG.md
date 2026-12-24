@@ -127,8 +127,8 @@
   connection. Only your description is sent. The picture stays private until you approve it; then it is added to the media
   library, named as AI-generated. Unapproved pictures are deleted after 7 days.
 - **Added:** `page-content/{id}/generated-pictures` endpoints. Schema version 14 adds one table for unapproved pictures.
-- **Changed (needs owner approval, OD-20):** consent policy v2 adds the category `page-text`, which translation needs.
-  Administrators must consent again for every AI connection.
+- **Changed:** consent policy v3 (OD-20, OD-22). It adds the category `page-text`, which translation needs, and says in plain
+  words what guidance is and that names of blocks and fields are sent. Administrators must consent again for every AI connection.
 - **Added:** `translations` API (`preview`, start, read, `apply`).
 - **Added:** `page-content` API (`estimate`, start, read, `create-draft`). Creating the page needs Umbraco's own Create
   permission on the parent page.

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using UMBFY.Umbraco.ContentStudio.Ai;
 using UMBFY.Umbraco.ContentStudio.Ai.Connections;
 using UMBFY.Umbraco.ContentStudio.Ai.Consent;
 using UMBFY.Umbraco.ContentStudio.Authorization;
@@ -57,7 +58,7 @@ internal static class BusinessDiscoveryGuardFactory
                 ConnectionId = connectionId,
                 SiteRootKey = siteRootKey,
                 ActiveSlot = ContentStudioPersistenceConstants.ActiveConsentSlot,
-                PolicyVersion = "content-studio-transmission-consent-v2",
+                PolicyVersion = ContentStudioAiConstants.ConsentPolicyVersion,
                 ProviderDestinationHost = "api.provider.example",
                 DataCategoriesJson =
                     $"[\"{AiConsentDataCategory.MappedTextFields}\",\"{AiConsentDataCategory.BriefText}\",\"{AiConsentDataCategory.BusinessKnowledgeText}\"]",
