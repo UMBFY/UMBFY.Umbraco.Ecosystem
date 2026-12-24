@@ -16,7 +16,28 @@ This repository holds the initial automation because no separate approved organi
 | Rollout | [SELF_HOSTED_ROLLOUT.md](SELF_HOSTED_ROLLOUT.md) |
 | Validation results | [VALIDATION.md](VALIDATION.md) |
 
-## Runner routing (MADNATX)
+## Runner routing (since 24 December 2026)
+
+The repository is public, so GitHub's standard hosted runners carry no minutes bill. Every CI, QA, packaging and
+validation job now runs on `windows-latest` (the CI scripts call `npm.cmd` / `npx.cmd` and require Windows x64) or,
+for Docker services such as Redis and SQL Server, on `ubuntu-latest`. Hosted runners are a fresh image per job,
+so a fork's pull request runs too, with a read-only token and no secrets; the `head.repo` gate below no longer
+applies to those jobs.
+
+Three workflows stay on the self-hosted machine, all started by hand:
+
+| Workflow | Why it stays |
+| --- | --- |
+| `deploy-ecosystem.yml` | Deploys the platform with that machine's Web Deploy (`msdeploy.exe`) and the `ECO_Test` environment's credentials. An owner action. |
+| `self-hosted-runner-health.yml` (`reusable-self-hosted-health.yml`) | Diagnoses the self-hosted runner itself. |
+| `self-hosted-windows-foundation.yml` | Same, for the runner's first set-up. |
+
+`Test-RunnerPrerequisites.ps1` keeps its 20 GiB free-space floor on the self-hosted machine and only warns on a
+hosted runner (`RUNNER_ENVIRONMENT=github-hosted`), which starts empty for every job.
+
+The rest of this page describes the self-hosted runner, which still serves those three workflows.
+
+## Self-hosted runner routing (MADNATX)
 
 Organisation customer self-hosted runner labels:
 

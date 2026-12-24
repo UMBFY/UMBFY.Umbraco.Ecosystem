@@ -1,4 +1,4 @@
-name: Self-hosted build and backend
+name: Windows build and backend
 
 on:
   workflow_dispatch:

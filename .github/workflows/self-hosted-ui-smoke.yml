@@ -1,4 +1,4 @@
-name: Self-hosted UI smoke
+name: Windows UI smoke
 
 on:
   workflow_dispatch:

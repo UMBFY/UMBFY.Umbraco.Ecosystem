@@ -1,4 +1,4 @@
-name: Reusable self-hosted Starter Kit QA
+name: Reusable Windows Starter Kit QA
 
 on:
   workflow_call:
@@ -19,12 +19,9 @@ permissions:
 
 jobs:
   starter-kit-qa:
-    # A fork's pull request never runs on a persistent runner: its branch could change what the runner executes.
-    if: >
-      github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem' &&
-      (github.event_name != 'pull_request' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, Windows, umbfy-ci]
+    # GitHub-hosted and ephemeral: fork pull requests run too, with a read-only token and no secrets.
+    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
+    runs-on: windows-latest
     timeout-minutes: 150
     defaults:
       run:
