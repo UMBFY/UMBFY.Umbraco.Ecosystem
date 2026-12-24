@@ -16,7 +16,8 @@ public sealed class OpenAiContentStudioAiProvider :
     IAiConnectionTester,
     IAiModelCatalog,
     IAiTextGenerator,
-    IAiStructuredGenerator
+    IAiStructuredGenerator,
+    IAiImageGenerator
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -64,7 +65,7 @@ public sealed class OpenAiContentStudioAiProvider :
                 ConnectionTesting: true,
                 UsageReporting: true,
                 CostEstimation: false,
-                ImageGeneration: false,
+                ImageGeneration: true,
                 VisionAnalysis: false,
                 Cancellation: true,
                 OAuthAuthorizationCodePkce: true,
@@ -91,6 +92,13 @@ public sealed class OpenAiContentStudioAiProvider :
                     Required: false,
                     HelpText: "Optional OpenAI-Project header.",
                     Placeholder: "proj_…"),
+                new AiConfigurationFieldDescriptor(
+                    OpenAiProviderConstants.ImageModelFieldId,
+                    "Image model",
+                    AiConfigurationFieldKind.Text,
+                    Required: false,
+                    HelpText: "Model id for making pictures. Leave empty to turn picture generation off.",
+                    Placeholder: null),
             ]);
 
     public async Task<AiProviderHealthResult> TestConnectionAsync(
@@ -236,6 +244,65 @@ public sealed class OpenAiContentStudioAiProvider :
         }
 
         return ParseStructuredResponse(result.Body, model, stopwatch.Elapsed, ExtractSecret(connection));
+    }
+
+    public bool CanGenerateImages(IReadOnlyDictionary<string, string> settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return settings.TryGetValue(OpenAiProviderConstants.ImageModelFieldId, out string? model) && !string.IsNullOrWhiteSpace(model);
+    }
+
+    public async Task<AiImageGenerationResult> GenerateImageAsync(
+        AiResolvedConnection connection,
+        AiImageGenerationRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(request);
+        if (!CanGenerateImages(connection.Settings))
+            throw new OpenAiProviderException(new AiProviderError(AiProviderErrorKind.Configuration, "Enter an image model on this connection.", false));
+
+        string model = connection.Settings[OpenAiProviderConstants.ImageModelFieldId].Trim();
+        var payload = new JsonObject
+        {
+            ["model"] = model,
+            ["prompt"] = request.Prompt,
+            ["n"] = 1,
+            ["size"] = request.Shape switch
+            {
+                AiImageShape.Landscape => "1536x1024",
+                AiImageShape.Portrait => "1024x1536",
+                _ => "1024x1024",
+            },
+        };
+        var stopwatch = Stopwatch.StartNew();
+        OpenAiHttpResult result = await _transport
+            .SendAsync(
+                connection, HttpMethod.Post, OpenAiEndpointGuard.BuildApiUri(connection, "images/generations"),
+                payload.ToJsonString(JsonOptions), cancellationToken, image: true)
+            .ConfigureAwait(false);
+        string? secret = ExtractSecret(connection);
+        if (result.StatusCode != HttpStatusCode.OK)
+            throw new OpenAiProviderException(OpenAiErrorMapper.FromHttp(result.StatusCode, result.Body, secret, result.RetryAfter));
+
+        using JsonDocument document = ParseDocument(result.Body, secret);
+        JsonElement root = document.RootElement;
+
+        // A link in the answer is never followed.
+        if (root.ValueKind != JsonValueKind.Object
+            || !root.TryGetProperty("data", out JsonElement data)
+            || data.ValueKind != JsonValueKind.Array
+            || data.GetArrayLength() == 0
+            || data[0].ValueKind != JsonValueKind.Object
+            || !data[0].TryGetProperty("b64_json", out JsonElement encoded)
+            || encoded.ValueKind != JsonValueKind.String
+            || !encoded.TryGetBytesFromBase64(out byte[]? content))
+        {
+            throw new OpenAiProviderException(new AiProviderError(
+                AiProviderErrorKind.Protocol, "OpenAI did not return image data. Choose an image model that does.", false));
+        }
+
+        return new AiImageGenerationResult(content, model, null, MapUsage(root), stopwatch.Elapsed);
     }
 
     private static string? ExtractSecret(AiResolvedConnection connection) =>

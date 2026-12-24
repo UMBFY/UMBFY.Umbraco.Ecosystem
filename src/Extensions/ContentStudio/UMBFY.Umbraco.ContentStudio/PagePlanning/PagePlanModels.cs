@@ -9,6 +9,9 @@ public static class PagePlanJobTypes
 
     /// <summary>Translates the texts of one page into another language.</summary>
     public const string Translation = "translation";
+
+    /// <summary>Makes one picture for a written page.</summary>
+    public const string Picture = "picture";
 }
 
 /// <summary>Lifecycle of a page plan proposal (M4.2). Approval does not write content.</summary>

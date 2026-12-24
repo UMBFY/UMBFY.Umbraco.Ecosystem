@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions;
@@ -73,6 +74,32 @@ public sealed class OpenAiProviderTests
         Assert.Equal("Bearer", handler.LastAuthScheme);
         Assert.Equal(FakeKey, handler.LastAuthParameter);
         Assert.DoesNotContain("generate", handler.LastUri.AbsolutePath, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Image_UsesTheImageModel_AndNeverFollowsALink()
+    {
+        string? sent = null;
+        string answer = "{\"data\":[{\"b64_json\":\"AQID\"}],\"usage\":{\"input_tokens\":7,\"output_tokens\":90}}";
+        OpenAiContentStudioAiProvider provider = OpenAiContentStudioAiProvider.CreateForTests(new CaptureBodyHandler(body =>
+        {
+            sent = body;
+            return Json(HttpStatusCode.OK, answer);
+        }));
+        var request = new AiImageGenerationRequest("c", "A bicycle", AiImageShape.Portrait, TimeSpan.FromSeconds(5));
+        await Assert.ThrowsAsync<OpenAiProviderException>(() => provider.GenerateImageAsync(Connection(), request));
+        Assert.Null(sent);
+
+        AiResolvedConnection connection = Connection() with { Settings = new Dictionary<string, string> { ["imageModel"] = "picture-model" } };
+        AiImageGenerationResult result = await provider.GenerateImageAsync(connection, request);
+        Assert.Equal([1, 2, 3], result.Content);
+        Assert.Equal(90, result.Usage.OutputTokens);
+        using JsonDocument payload = JsonDocument.Parse(sent!);
+        Assert.Equal("picture-model", payload.RootElement.GetProperty("model").GetString());
+        Assert.Equal("1024x1536", payload.RootElement.GetProperty("size").GetString());
+
+        answer = "{\"data\":[{\"url\":\"https://elsewhere.example/p.png\"}]}";
+        await Assert.ThrowsAsync<OpenAiProviderException>(() => provider.GenerateImageAsync(connection, request));
     }
 
     [Fact]

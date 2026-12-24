@@ -15,12 +15,16 @@ internal sealed class AiJobUsage
     public bool Estimated { get; private set; }
     public string? ModelUsed { get; private set; }
 
-    public void Add(AiStructuredGenerationResult answer)
+    public void Add(AiStructuredGenerationResult answer) => Add(answer.Usage, answer.ModelUsed);
+
+    public void Add(AiImageGenerationResult answer) => Add(answer.Usage, answer.ModelUsed);
+
+    private void Add(AiUsageReport used, string? model)
     {
-        Input += answer.Usage.InputTokens ?? 0;
-        Output += answer.Usage.OutputTokens ?? 0;
-        Estimated |= answer.Usage.Estimated;
-        ModelUsed = answer.ModelUsed;
+        Input += used.InputTokens ?? 0;
+        Output += used.OutputTokens ?? 0;
+        Estimated |= used.Estimated;
+        ModelUsed = model;
         Calls++;
     }
 

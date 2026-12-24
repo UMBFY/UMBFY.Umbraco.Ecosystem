@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Add the optional `IAiImageGenerator` capability with `AiImageGenerationRequest`, `AiImageGenerationResult` and
+  `AiImageShape`. A provider marks an image call with `AiImageResponse.IsImageCall`, so that core allows a larger answer.
+- Provider contract version **1.3** (additive; providers built for 1.x keep working).
+
 ## 0.3.1
 
 - Add `AiProviderException` carrying a closed `AiProviderError` so core executors can treat

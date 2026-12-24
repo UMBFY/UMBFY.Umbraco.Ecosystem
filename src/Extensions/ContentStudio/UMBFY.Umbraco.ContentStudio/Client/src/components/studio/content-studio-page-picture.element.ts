@@ -1,9 +1,10 @@
 import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
-import { css, customElement, html, nothing, property } from "@umbraco-cms/backoffice/external/lit";
+import { css, customElement, html, nothing, property, state, type PropertyValues } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import "@umbraco-cms/backoffice/imaging";
 import "@umbraco-cms/backoffice/media";
-import type { PagePictureSlot, PagePictureSuggestion } from "../../api/content-studio-page-content.api.js";
+import type { GeneratedPicture, PagePictureSlot, PagePictureSuggestion } from "../../api/content-studio-page-content.api.js";
+import "./content-studio-generated-picture.element.js";
 import type { PictureChoice } from "./page-content.helpers.js";
 
 /** Lets the reviewer fill one picture place: from matching pictures, or with Umbraco's own media picker. */
@@ -17,6 +18,26 @@ export class ContentStudioPagePictureElement extends UmbLitElement {
 
   @property({ type: Boolean })
   disabled = false;
+
+  /** False when the page's AI connection cannot make pictures. */
+  @property({ type: Boolean })
+  canGenerate = false;
+
+  /** Pictures made for this place that nobody has approved yet. */
+  @property({ attribute: false })
+  generated: GeneratedPicture[] = [];
+
+  @property({ attribute: false })
+  loadGenerated?: (id: string, signal: AbortSignal) => Promise<Blob>;
+
+  @state()
+  private _description = "";
+
+  protected override willUpdate(changed: PropertyValues<this>) {
+    // A reloaded list of places must not undo what the reviewer typed.
+    const before = changed.get("slotInfo");
+    if (changed.has("slotInfo") && this.slotInfo && before?.idea !== this.slotInfo.idea) this._description = this.slotInfo.idea;
+  }
 
   #change(choice?: PictureChoice) {
     this.dispatchEvent(new CustomEvent<PictureChoice | undefined>("umbfy-picture-change", { detail: choice }));
@@ -62,6 +83,45 @@ export class ContentStudioPagePictureElement extends UmbLitElement {
     </label>`;
   }
 
+  #renderGenerate() {
+    if (!this.canGenerate && !this.generated.length) return nothing;
+    const label = this.localize.term("contentStudio_generatedPictureDescription");
+    return html`${this.generated.length
+        ? html`<p>${this.localize.term("contentStudio_generatedPictureApproveHint")}</p>
+            ${this.generated.map(
+              (g) => html`<umbfy-content-studio-generated-picture
+                .picture=${g}
+                .load=${this.loadGenerated}
+                ?disabled=${this.disabled}
+                @umbfy-picture-approve=${() =>
+                  this.dispatchEvent(new CustomEvent<GeneratedPicture>("umbfy-picture-approve", { detail: g }))}
+              ></umbfy-content-studio-generated-picture>`,
+            )}`
+        : nothing}
+      ${this.canGenerate
+        ? html`<label>
+              ${label}
+              <uui-textarea
+                label=${label}
+                maxlength="1000"
+                ?disabled=${this.disabled}
+                .value=${this._description}
+                @input=${(e: Event) => (this._description = String((e.target as HTMLInputElement).value))}
+              ></uui-textarea>
+              <small class="muted">${this.localize.term("contentStudio_generatedPictureHint")}</small>
+            </label>
+            <uui-button
+              look="secondary"
+              ?disabled=${this.disabled || this._description.trim().length < 10}
+              label=${this.localize.term(
+                this.generated.length ? "contentStudio_generatedPictureAgain" : "contentStudio_generatedPictureStart",
+              )}
+              @click=${() =>
+                this.dispatchEvent(new CustomEvent<string>("umbfy-picture-generate", { detail: this._description.trim() }))}
+            ></uui-button>`
+        : nothing}`;
+  }
+
   override render() {
     const slot = this.slotInfo;
     if (!slot) return nothing;
@@ -89,7 +149,7 @@ export class ContentStudioPagePictureElement extends UmbLitElement {
         .value=${choice?.mediaKey ?? ""}
         @change=${(e: Event) => this.#pick(e)}
       ></umb-input-media>
-      ${choice ? this.#renderAltText(slot, choice) : nothing}
+      ${choice ? this.#renderAltText(slot, choice) : this.#renderGenerate()}
     </fieldset>`;
   }
 

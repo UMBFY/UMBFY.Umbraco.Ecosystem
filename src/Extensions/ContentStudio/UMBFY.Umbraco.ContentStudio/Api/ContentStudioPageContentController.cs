@@ -6,6 +6,7 @@ using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.PageContent;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
+using UMBFY.Umbraco.ContentStudio.Pictures;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
 using Umbraco.Cms.Core.Models.Membership;
@@ -25,11 +26,16 @@ namespace UMBFY.Umbraco.ContentStudio.Api;
 public sealed class ContentStudioPageContentController : ManagementApiControllerBase
 {
     private readonly IPageContentService _content;
+    private readonly IGeneratedPictureService _generated;
     private readonly IBackOfficeSecurityAccessor _security;
 
-    public ContentStudioPageContentController(IPageContentService content, IBackOfficeSecurityAccessor security)
+    public ContentStudioPageContentController(
+        IPageContentService content,
+        IGeneratedPictureService generated,
+        IBackOfficeSecurityAccessor security)
     {
         _content = content ?? throw new ArgumentNullException(nameof(content));
+        _generated = generated ?? throw new ArgumentNullException(nameof(generated));
         _security = security ?? throw new ArgumentNullException(nameof(security));
     }
 
@@ -70,6 +76,56 @@ public sealed class ContentStudioPageContentController : ManagementApiController
     public Task<IActionResult> Pictures(Guid proposalId, CancellationToken cancellationToken = default) =>
         Execute(async user =>
             await _content.GetPicturesAsync(proposalId, user, cancellationToken).ConfigureAwait(false) is { } slots ? Ok(slots) : NotFound());
+
+    [HttpGet("{proposalId:guid}/generated-pictures")]
+    [MapToApiVersion("1.0")]
+    [Authorize(Policy = ContentStudioAuthorizationPolicies.ViewProposals)]
+    [ProducesResponseType(typeof(GeneratedPicturesView), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public Task<IActionResult> GeneratedPictures(Guid proposalId, CancellationToken cancellationToken = default) =>
+        Execute(async user =>
+            await _generated.GetAsync(proposalId, user, cancellationToken).ConfigureAwait(false) is { } view ? Ok(view) : NotFound());
+
+    [HttpPost("{proposalId:guid}/generated-pictures")]
+    [MapToApiVersion("1.0")]
+    [Authorize(Policy = ContentStudioAuthorizationPolicies.CreateGenerationJobs)]
+    [ProducesResponseType(typeof(GenerationJobView), StatusCodes.Status202Accepted)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public Task<IActionResult> GeneratePicture(
+        Guid proposalId,
+        [FromBody] GeneratePictureRequest request,
+        CancellationToken cancellationToken = default) =>
+        Execute(async user => Accepted(await _generated.StartAsync(proposalId, request, user, cancellationToken).ConfigureAwait(false)));
+
+    /// <summary>An unapproved picture, for the signed-in reviewer only.</summary>
+    [HttpGet("{proposalId:guid}/generated-pictures/{pictureId:guid}")]
+    [MapToApiVersion("1.0")]
+    [Authorize(Policy = ContentStudioAuthorizationPolicies.ViewProposals)]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public Task<IActionResult> GeneratedPicture(Guid proposalId, Guid pictureId, CancellationToken cancellationToken = default) =>
+        Execute(async user =>
+        {
+            if (await _generated.GetFileAsync(proposalId, pictureId, user, cancellationToken).ConfigureAwait(false) is not { } file)
+                return NotFound();
+            Response.Headers.CacheControl = "no-store";
+            Response.Headers.XContentTypeOptions = "nosniff";
+            return File(file.Content, file.MediaType);
+        });
+
+    /// <summary>Adds the picture to the media library, where it is public like any other media item.</summary>
+    [HttpPost("{proposalId:guid}/generated-pictures/{pictureId:guid}/approve")]
+    [MapToApiVersion("1.0")]
+    [Authorize(Policy = ContentStudioAuthorizationPolicies.ApplyProposals)]
+    [ProducesResponseType(typeof(ApprovedPictureView), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public Task<IActionResult> ApprovePicture(Guid proposalId, Guid pictureId, CancellationToken cancellationToken = default) =>
+        Execute(async user => Ok(await _generated.ApproveAsync(proposalId, pictureId, user, cancellationToken).ConfigureAwait(false)));
 
     [HttpPost("{proposalId:guid}/sections/{sectionId}/rewrite")]
     [MapToApiVersion("1.0")]

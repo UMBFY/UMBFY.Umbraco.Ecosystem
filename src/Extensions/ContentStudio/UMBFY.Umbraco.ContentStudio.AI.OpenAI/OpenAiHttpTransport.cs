@@ -28,7 +28,8 @@ internal sealed class OpenAiHttpTransport
         HttpMethod method,
         Uri requestUri,
         string? jsonBody,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool image = false)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(requestUri);
@@ -39,6 +40,9 @@ internal sealed class OpenAiHttpTransport
         ApplyOptionalHeaders(message, connection);
         if (jsonBody is not null)
             message.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
+        int maxBytes = image ? AiImageResponse.MaxResponseBytes : OpenAiProviderConstants.MaxResponseBytes;
+        if (image)
+            message.Options.Set(AiImageResponse.IsImageCall, true);
 
         using HttpClient client = CreateClient();
         using HttpResponseMessage response = await client
@@ -46,7 +50,7 @@ internal sealed class OpenAiHttpTransport
             .ConfigureAwait(false);
 
         long? contentLength = response.Content.Headers.ContentLength;
-        if (contentLength is > OpenAiProviderConstants.MaxResponseBytes)
+        if (contentLength > maxBytes)
         {
             throw new OpenAiProviderException(new AiProviderError(
                 AiProviderErrorKind.Protocol,
@@ -54,14 +58,14 @@ internal sealed class OpenAiHttpTransport
                 false));
         }
 
-        string body = await ReadBodyBoundedAsync(response, cancellationToken).ConfigureAwait(false);
+        string body = await ReadBodyBoundedAsync(response, maxBytes, cancellationToken).ConfigureAwait(false);
         return new OpenAiHttpResult(response.StatusCode, body, response.Headers.RetryAfter?.Delta);
     }
 
-    private static async Task<string> ReadBodyBoundedAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    private static async Task<string> ReadBodyBoundedAsync(HttpResponseMessage response, int maxBytes, CancellationToken cancellationToken)
     {
         await using Stream stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        using var limited = new MemoryStream(capacity: Math.Min(OpenAiProviderConstants.MaxResponseBytes, 64 * 1024));
+        using var limited = new MemoryStream(capacity: 64 * 1024);
         var buffer = new byte[16 * 1024];
         int total = 0;
         while (true)
@@ -70,7 +74,7 @@ internal sealed class OpenAiHttpTransport
             if (read == 0)
                 break;
             total += read;
-            if (total > OpenAiProviderConstants.MaxResponseBytes)
+            if (total > maxBytes)
             {
                 throw new OpenAiProviderException(new AiProviderError(
                     AiProviderErrorKind.Protocol,

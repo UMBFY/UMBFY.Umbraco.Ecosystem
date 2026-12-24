@@ -33,6 +33,7 @@ public sealed class ContentStudioMigrationPlanTests
                 ContentStudioPackageMigrationPlan.BusinessDiscoveryStep,
                 ContentStudioPackageMigrationPlan.BusinessDiscoveryApplyStep,
                 ContentStudioPackageMigrationPlan.BusinessDiscoveryApplyLifecycleStep,
+                ContentStudioPackageMigrationPlan.GeneratedPicturesStep,
             ],
             states);
         Assert.Equal("content-studio-semantic-mapping-v1", ContentStudioPackageMigrationPlan.SemanticMappingStep);
@@ -42,8 +43,8 @@ public sealed class ContentStudioMigrationPlanTests
         Assert.Equal("content-studio-apply-revert-v1", ContentStudioPackageMigrationPlan.ApplyRevertStep);
         Assert.Equal("content-studio-business-intelligence-v1", ContentStudioPackageMigrationPlan.BusinessIntelligenceStep);
         Assert.Equal("content-studio-knowledge-extraction-v1", ContentStudioPackageMigrationPlan.KnowledgeExtractionStep);
-        Assert.Equal(ContentStudioPackageMigrationPlan.BusinessDiscoveryApplyLifecycleStep, plan.FinalState);
-        Assert.Equal("13", ContentStudioPersistenceConstants.SchemaVersion);
+        Assert.Equal(ContentStudioPackageMigrationPlan.GeneratedPicturesStep, plan.FinalState);
+        Assert.Equal("14", ContentStudioPersistenceConstants.SchemaVersion);
     }
 
     [Theory]
@@ -58,6 +59,7 @@ public sealed class ContentStudioMigrationPlanTests
     [InlineData(typeof(BusinessDiscoveryItemDto), ContentStudioPersistenceConstants.BizDiscoveryItemTableName)]
     [InlineData(typeof(BusinessDiscoveryApplyDto), ContentStudioPersistenceConstants.BizDiscoveryApplyTableName)]
     [InlineData(typeof(BusinessDiscoveryApplyItemDto), ContentStudioPersistenceConstants.BizDiscoveryApplyItemTableName)]
+    [InlineData(typeof(GeneratedPictureDto), ContentStudioPersistenceConstants.GeneratedPictureTableName)]
     public void BusinessIntelligenceDtos_MapToPackageOwnedTables(Type dto, string table)
     {
         Assert.Equal(table, dto.GetCustomAttribute<TableNameAttribute>()!.Value);

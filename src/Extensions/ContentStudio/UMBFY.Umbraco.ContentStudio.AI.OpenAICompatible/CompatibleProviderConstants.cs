@@ -18,6 +18,15 @@ public static class CompatibleProviderConstants
 
     public const string KeyHeaderFieldId = "apiKeyHeader";
 
+    /// <summary>Empty = this connection does not make pictures.</summary>
+    public const string ImageModelFieldId = "imageModel";
+
+    public const string ImageFormatFieldId = "imageFormat";
+
+    public const string ImageFormatAsk = "b64_json";
+
+    public const string ImageFormatDefault = "service-default";
+
     /// <summary>Server-enforced JSON schema. The most reliable mode when the service supports it.</summary>
     public const string StructuredModeSchema = "json_schema";
 

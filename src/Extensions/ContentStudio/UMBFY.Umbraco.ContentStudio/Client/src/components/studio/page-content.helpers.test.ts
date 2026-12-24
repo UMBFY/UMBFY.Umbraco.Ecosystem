@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PageContentSection, PagePictureSlot, PageQualityFinding } from "../../api/content-studio-page-content.api.js";
-import { chosenPictures, findingsFor, gapsWithoutPictures, includedSections, pictureId, plainText } from "./page-content.helpers.js";
+import { chosenPictures, findingsFor, gapsWithoutPictures, generatedFor, includedSections, pictureId, plainText } from "./page-content.helpers.js";
 
 const section = (sectionId: string, extra: Partial<PageContentSection> = {}): PageContentSection => ({
   sectionId,
@@ -54,6 +54,13 @@ describe("page content review", () => {
     const gaps = [gap("photo"), gap("cards.icon"), gap("legacy"), gap("photo", "link")];
     expect(gapsWithoutPictures(section("a", { gaps }), slots)).toEqual([gaps[2], gaps[3]]);
     expect(gapsWithoutPictures(section("b", { gaps }), slots)).toEqual(gaps);
+  });
+
+  it("shows a generated picture only at its own place", () => {
+    const picture = { id: "p", sectionId: "a", slot: "cards[1].icon", description: "", canApprove: true };
+    expect(generatedFor({ sectionId: "a", slot: "cards[1].icon" }, [picture])).toEqual([picture]);
+    expect(generatedFor({ sectionId: "a", slot: "cards[0].icon" }, [picture])).toEqual([]);
+    expect(generatedFor({ sectionId: "b", slot: "cards[1].icon" }, [picture])).toEqual([]);
   });
 
   it("shows rich text as readable plain text", () => {

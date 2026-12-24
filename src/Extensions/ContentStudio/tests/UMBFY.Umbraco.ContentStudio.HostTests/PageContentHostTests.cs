@@ -1,10 +1,15 @@
+using System.Net;
+using System.Text;
 using System.Text.Json;
 using Examine;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.PageContent;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
+using UMBFY.Umbraco.ContentStudio.Persistence;
+using UMBFY.Umbraco.ContentStudio.Pictures;
 using UMBFY.Umbraco.ContentStudio.Proposals;
 using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.IO;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Blocks;
 using Umbraco.Cms.Core.Models.Membership;
@@ -188,6 +193,150 @@ public sealed class PageContentHostTests(ContentStudioHost host)
         IMedia media = service.CreateMedia(name, parent, type);
         Assert.True(service.Save(media).Success);
         return media;
+    }
+
+    [Fact]
+    public async Task GeneratedPicture_StaysPrivateUntilApproved_ThenBecomesAMediaItemThatThePageCanUse()
+    {
+        host.Ai.BreakSection = null;
+        host.Ai.Picture = Png;
+        IPageContentService pages = host.Get<IPageContentService>();
+        IGeneratedPictureService service = host.Get<IGeneratedPictureService>();
+        PageContentView written = await WriteAsync(await ApprovedPlanAsync(host.PageType));
+        var request = new GeneratePictureRequest { SectionId = "s1", Slot = "photo", Description = " A bicycle on a stand in a bright workshop " };
+        int items = MediaCount();
+        GenerationJobView job = await FinishedAsync(await service.StartAsync(written.ProposalId, request, host.Admin));
+
+        // Only the description and the fixed rules are sent, not the brief or the page.
+        string prompt = host.Ai.PictureRequests.Last().Prompt;
+        Assert.Contains("A bicycle on a stand in a bright workshop", prompt, StringComparison.Ordinal);
+        Assert.DoesNotContain("We repair bicycles", prompt, StringComparison.Ordinal);
+
+        // Waiting for approval: no media item, no file, and nothing without signing in.
+        GeneratedPicturesView waiting = (await service.GetAsync(written.ProposalId, host.Admin))!;
+        Assert.True(waiting.Available);
+        GeneratedPictureView picture = Assert.Single(waiting.Pictures);
+        Assert.Equal((job.Id, "s1", "photo", true), (picture.Id, picture.SectionId, picture.Slot, picture.CanApprove));
+        Assert.Equal(Png, (await service.GetFileAsync(written.ProposalId, picture.Id, host.Admin))!.Content);
+        Assert.Equal(items, MediaCount());
+        Assert.DoesNotContain(MediaFiles(), f => f.Contains($"{picture.Id:N}", StringComparison.Ordinal));
+        using (HttpClient visitor = host.CreateClient())
+        {
+            using HttpResponseMessage response = await visitor.GetAsync(
+                $"/umbraco/management/api/v1/umbfy/content-studio/page-content/{written.ProposalId}/generated-pictures/{picture.Id}");
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        }
+
+        IUser stranger = host.Get<IUserService>().CreateUserWithIdentity($"stranger {Guid.NewGuid():N}", $"{Guid.NewGuid():N}@example.invalid");
+        Assert.Null(await service.GetAsync(written.ProposalId, stranger));
+        Assert.Null(await service.GetFileAsync(written.ProposalId, picture.Id, stranger));
+        await Assert.ThrowsAsync<PagePlanningNotFoundException>(() => service.StartAsync(written.ProposalId, request, stranger));
+        await Assert.ThrowsAsync<PagePlanningNotFoundException>(() => service.ApproveAsync(written.ProposalId, picture.Id, stranger));
+
+        // A picture belongs to one page: another page the user may open does not lead to it.
+        PageContentView other = await WriteAsync(await ApprovedPlanAsync(host.PageType));
+        Assert.Null(await service.GetFileAsync(other.ProposalId, picture.Id, host.Admin));
+        await Assert.ThrowsAsync<PagePlanningNotFoundException>(() => service.ApproveAsync(other.ProposalId, picture.Id, host.Admin));
+
+        ApprovedPictureView approved = await service.ApproveAsync(written.ProposalId, picture.Id, host.Admin);
+        Assert.Equal(approved, await service.ApproveAsync(written.ProposalId, picture.Id, host.Admin));
+        Assert.Equal(items + 1, MediaCount());
+        IMedia media = host.Get<IMediaService>().GetRootMedia().Single(m => m.Key == approved.MediaKey);
+        Assert.Equal("A bicycle on a stand in a bright workshop (AI-generated)", media.Name);
+        Assert.Equal(3, media.GetValue<int>("umbracoWidth"));
+        Assert.Single(MediaFiles(), f => f.Contains($"{picture.Id:N}", StringComparison.Ordinal));
+        Assert.Empty((await service.GetAsync(written.ProposalId, host.Admin))!.Pictures);
+        Assert.Null(await service.GetFileAsync(written.ProposalId, picture.Id, host.Admin));
+
+        PageContentView created = await pages.CreateDraftAsync(
+            written.ProposalId,
+            new PageContentCreateDraftRequest
+            {
+                ExpectedRevision = written.ProposalRevision,
+                AcceptedSectionIds = ["s1"],
+                Pictures = [new() { SectionId = "s1", Slot = "photo", MediaKey = approved.MediaKey, AltText = "A bicycle on a stand" }],
+            },
+            host.Admin);
+        using UmbracoContextReference context = host.Get<IUmbracoContextFactory>().EnsureUmbracoContext();
+        Assert.Equal(approved.MediaKey, Render(created.CreatedDocumentKey!.Value, null)[0].Content.Value<MediaWithCrops>("photo")!.Key);
+        await Assert.ThrowsAsync<PagePlanningValidationException>(() => service.StartAsync(written.ProposalId, request, host.Admin));
+    }
+
+    [Fact]
+    public async Task PictureGeneration_RefusesWhatIsNotAllowed_AndForgetsOldPictures()
+    {
+        host.Ai.BreakSection = null;
+        IGeneratedPictureService service = host.Get<IGeneratedPictureService>();
+        PageContentView written = await WriteAsync(await ApprovedPlanAsync(host.PageType));
+        GeneratePictureRequest Request(string slot = "photo", string description = "A bicycle on a stand") =>
+            new() { SectionId = "s1", Slot = slot, Description = description };
+        int sent = host.Ai.PictureRequests.Count;
+
+        host.Ai.Picture = null;
+        Assert.False((await service.GetAsync(written.ProposalId, host.Admin))!.Available);
+        await Assert.ThrowsAsync<PagePlanningValidationException>(() => service.StartAsync(written.ProposalId, Request(), host.Admin));
+        host.Ai.Picture = Png;
+        await Assert.ThrowsAsync<PagePlanningValidationException>(() => service.StartAsync(written.ProposalId, Request("headline"), host.Admin));
+        await Assert.ThrowsAsync<PagePlanningValidationException>(() => service.StartAsync(written.ProposalId, Request(description: "Bike"), host.Admin));
+
+        await host.RevokeConsentAsync();
+        try
+        {
+            GenerationJobView refused = await EndedAsync(await service.StartAsync(written.ProposalId, Request(), host.Admin));
+            Assert.Equal(GenerationJobFailureKinds.BlockedByPolicy, refused.FailureKind);
+        }
+        finally
+        {
+            await host.GrantConsentAsync();
+        }
+
+        Assert.Equal(sent, host.Ai.PictureRequests.Count);
+
+        // A service that answers with something else than a picture.
+        host.Ai.Picture = Encoding.UTF8.GetBytes("<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>");
+        GenerationJobView unusable = await EndedAsync(await service.StartAsync(written.ProposalId, Request(), host.Admin));
+        Assert.Equal(GenerationJobFailureKinds.ValidationFailed, unusable.FailureKind);
+        Assert.Empty((await service.GetAsync(written.ProposalId, host.Admin))!.Pictures);
+
+        host.Ai.Picture = Png;
+        GenerationJobView job = await FinishedAsync(await service.StartAsync(written.ProposalId, Request(), host.Admin));
+        Assert.Single((await service.GetAsync(written.ProposalId, host.Admin))!.Pictures);
+        Assert.True(await host.Get<IGeneratedPictureStore>().DeleteExpiredAsync(DateTime.UtcNow.AddDays(GeneratedPictureService.RetentionDays + 1)) >= 1);
+        Assert.Null(await service.GetFileAsync(written.ProposalId, job.Id, host.Admin));
+    }
+
+    [Fact]
+    public async Task GeneratedPictures_GoOnlyWhereTheUserMayAddMedia()
+    {
+        IMedia folder = Media("Own folder", Constants.Conventions.MediaTypes.Folder);
+        IPictureLibrary library = host.Get<IPictureLibrary>();
+        Guid picker = Constants.DataTypes.Guids.MediaPicker3SingleImageGuid;
+        IUserService users = host.Get<IUserService>();
+        IUser editor = users.CreateUserWithIdentity($"editor {Guid.NewGuid():N}", $"{Guid.NewGuid():N}@example.invalid");
+        Assert.False(await library.CanAddAsync(editor, picker));
+
+        IUserGroup group = (await host.Get<IUserGroupService>().GetAsync(Constants.Security.EditorGroupKey))!;
+        editor.AddGroup(group.ToReadOnlyGroup());
+        editor.StartMediaIds = [folder.Id];
+        users.Save(editor);
+        editor = users.GetUserById(editor.Id)!;
+        Guid key = Guid.NewGuid();
+        Assert.True(await library.AddAsync(editor, picker, key, "Own picture", Png, "image/png"));
+        Assert.True(await library.AddAsync(editor, picker, key, "Own picture", Png, "image/png"));
+        IMedia added = Assert.Single(host.Get<IMediaService>().GetPagedChildren(folder.Id, 0, 10, out _));
+        Assert.Equal(key, added.Key);
+        Assert.False(await library.CanAddAsync(editor, Guid.NewGuid()));
+    }
+
+    private static readonly byte[] Png = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAEElEQVR4nGNQSFgAQQxwFgBAlAbBmOaO3wAAAABJRU5ErkJggg==");
+
+    private int MediaCount() => host.Get<IMediaService>().Count();
+
+    private IEnumerable<string> MediaFiles()
+    {
+        IFileSystem files = host.Get<MediaFileManager>().FileSystem;
+        return files.GetDirectories(string.Empty).SelectMany(files.GetFiles);
     }
 
     [Fact]

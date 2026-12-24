@@ -119,6 +119,56 @@ public sealed class CompatibleProviderTests
         Assert.Equal("https://ai.example.com/v1/models", handler.Uri!.ToString());
     }
 
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("service-default", false)]
+    public async Task Image_IsAskedForAsData_AndReturned(string? format, bool asks)
+    {
+        var handler = new Handler("{\"data\":[{\"b64_json\":\"AQID\"}],\"usage\":{\"input_tokens\":7,\"output_tokens\":90}}");
+        var settings = new Dictionary<string, string> { ["imageModel"] = " picture-model " };
+        if (format is not null)
+            settings["imageFormat"] = format;
+        AiImageGenerationResult result = await GenerateImage(handler, settings);
+
+        Assert.Equal([1, 2, 3], result.Content);
+        Assert.Equal((7, 90), (result.Usage.InputTokens, result.Usage.OutputTokens));
+        Assert.Equal("https://ai.example.com/v1/images/generations", handler.Uri!.ToString());
+        Assert.True(handler.ImageCall);
+        using JsonDocument body = JsonDocument.Parse(handler.Body!);
+        Assert.Equal("picture-model", body.RootElement.GetProperty("model").GetString());
+        Assert.Equal("A bicycle", body.RootElement.GetProperty("prompt").GetString());
+        Assert.Equal(asks, body.RootElement.TryGetProperty("response_format", out _));
+    }
+
+    [Theory]
+    [InlineData("{\"data\":[{\"url\":\"https://elsewhere.example/p.png\"}]}")]
+    [InlineData("{\"data\":[{\"b64_json\":\"not base64!\"}]}")]
+    [InlineData("{\"data\":[]}")]
+    [InlineData("[]")]
+    public async Task Image_WithoutUsableData_Fails_AndNoLinkIsFollowed(string answer)
+    {
+        var handler = new Handler(answer);
+        AiProviderException ex = await Assert.ThrowsAsync<AiProviderException>(() => GenerateImage(handler, new() { ["imageModel"] = "m" }));
+        Assert.False(ex.Error.Retryable);
+        Assert.Equal("ai.example.com", handler.Uri!.Host);
+    }
+
+    [Fact]
+    public async Task WithoutAnImageModel_NothingIsSent()
+    {
+        var handler = new Handler("{}");
+        var provider = new CompatibleContentStudioAiProvider(new CompatibleHttpTransport(handler));
+        Assert.False(provider.CanGenerateImages(new Dictionary<string, string>()));
+        Assert.True(provider.CanGenerateImages(new Dictionary<string, string> { ["imageModel"] = "m" }));
+        await Assert.ThrowsAsync<AiProviderException>(() => GenerateImage(handler, []));
+        Assert.Null(handler.Uri);
+    }
+
+    private static Task<AiImageGenerationResult> GenerateImage(Handler handler, Dictionary<string, string> settings) =>
+        new CompatibleContentStudioAiProvider(new CompatibleHttpTransport(handler)).GenerateImageAsync(
+            Connection("https://ai.example.com/v1", settings),
+            new AiImageGenerationRequest("c", "A bicycle", AiImageShape.Landscape, TimeSpan.FromSeconds(5)));
+
     private static Task<AiStructuredGenerationResult> Generate(
         Handler handler,
         string endpoint = "https://ai.example.com/v1",
@@ -147,10 +197,12 @@ public sealed class CompatibleProviderTests
         public string? Body { get; private set; }
         public string? Authorization { get; private set; }
         public string? ApiKey { get; private set; }
+        public bool ImageCall { get; private set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Uri = request.RequestUri;
+            ImageCall = request.Options.TryGetValue(AiImageResponse.IsImageCall, out bool image) && image;
             Authorization = request.Headers.Authorization?.ToString();
             ApiKey = request.Headers.TryGetValues("api-key", out IEnumerable<string>? values) ? values.Single() : null;
             Body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);

@@ -28,7 +28,8 @@ internal sealed class CompatibleHttpTransport
         HttpMethod method,
         string relativePath,
         string? jsonBody,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool image = false)
     {
         ArgumentNullException.ThrowIfNull(connection);
         string? secret = Secret(connection);
@@ -36,6 +37,8 @@ internal sealed class CompatibleHttpTransport
         ApplyCredential(message, connection, secret);
         if (jsonBody is not null)
             message.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
+        if (image)
+            message.Options.Set(AiImageResponse.IsImageCall, true);
 
         using HttpClient client = CreateClient();
         try
@@ -43,7 +46,8 @@ internal sealed class CompatibleHttpTransport
             using HttpResponseMessage response = await client
                 .SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
                 .ConfigureAwait(false);
-            string body = await ReadBoundedAsync(response.Content, cancellationToken).ConfigureAwait(false);
+            int maxBytes = image ? AiImageResponse.MaxResponseBytes : CompatibleProviderConstants.MaxResponseBytes;
+            string body = await ReadBoundedAsync(response.Content, maxBytes, cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
                 throw new AiProviderException(MapError(response, body, secret));
 
@@ -158,7 +162,7 @@ internal sealed class CompatibleHttpTransport
         }
     }
 
-    private static async Task<string> ReadBoundedAsync(HttpContent content, CancellationToken cancellationToken)
+    private static async Task<string> ReadBoundedAsync(HttpContent content, int maxBytes, CancellationToken cancellationToken)
     {
         await using Stream stream = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         using var buffer = new MemoryStream();
@@ -166,7 +170,7 @@ internal sealed class CompatibleHttpTransport
         int read;
         while ((read = await stream.ReadAsync(chunk, cancellationToken).ConfigureAwait(false)) > 0)
         {
-            if (buffer.Length + read > CompatibleProviderConstants.MaxResponseBytes)
+            if (buffer.Length + read > maxBytes)
                 throw Error(AiProviderErrorKind.Protocol, "The AI service response exceeded the maximum allowed size.");
             buffer.Write(chunk, 0, read);
         }

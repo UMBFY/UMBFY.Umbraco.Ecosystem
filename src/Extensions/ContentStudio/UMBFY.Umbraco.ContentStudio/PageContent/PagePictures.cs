@@ -30,6 +30,7 @@ public sealed record PagePictureSlot
     public required string Slot { get; init; }
     public required string Name { get; init; }
     public required bool Mandatory { get; init; }
+    public required Guid PickerDataTypeKey { get; init; }
 
     /// <summary>What the picture could show, for choosing, commissioning or buying one.</summary>
     public required string Idea { get; init; }

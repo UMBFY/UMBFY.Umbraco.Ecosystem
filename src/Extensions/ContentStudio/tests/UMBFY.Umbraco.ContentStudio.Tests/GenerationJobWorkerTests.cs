@@ -27,6 +27,7 @@ public sealed class GenerationJobWorkerTests
         services.AddSingleton<IGenerationJobStore>(store);
         services.AddSingleton<IGenerationJobExecutor>(executor);
         services.AddSingleton<IBusinessDiscoveryApplyService>(new NoApplies());
+        services.AddSingleton<IGeneratedPictureStore>(new NoPictures());
         await using ServiceProvider provider = services.BuildServiceProvider();
         using var worker = new GenerationJobWorker(
             provider.GetRequiredService<IServiceScopeFactory>(),
@@ -70,6 +71,20 @@ public sealed class GenerationJobWorkerTests
             await Task.Delay(Timeout.Infinite, cancellationToken);
             throw new InvalidOperationException();
         }
+    }
+
+    private sealed class NoPictures : IGeneratedPictureStore
+    {
+        public Task SaveAsync(GeneratedPictureDto picture, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<GeneratedPictureDto?> GetAsync(Guid jobId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<GeneratedPictureDto>> ListWaitingAsync(Guid planProposalId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task MarkApprovedAsync(Guid jobId, Guid mediaKey, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<int> DeleteExpiredAsync(DateTime nowUtc, CancellationToken cancellationToken = default) => Task.FromResult(0);
     }
 
     private sealed class NoApplies : IBusinessDiscoveryApplyService

@@ -13,9 +13,10 @@ public static class ContentStudioPersistenceConstants
     /// <c>10</c> = knowledge items, knowledge extraction jobs, and knowledge-source extraction columns (M3.9.3);
     /// <c>11</c> = business discovery proposals/items and generation job context column (M3.9.4);
     /// <c>12</c> = durable business discovery apply operations and items (M3.9.4 apply consistency);
-    /// <c>13</c> = apply operation leases and staged apply-item expected values (M3.9.4 apply lifecycle).
+    /// <c>13</c> = apply operation leases and staged apply-item expected values (M3.9.4 apply lifecycle);
+    /// <c>14</c> = generated pictures waiting for approval.
     /// </summary>
-    public const string SchemaVersion = "13";
+    public const string SchemaVersion = "14";
 
     public const string MappingTableName = "umbfyContentStudioSemanticMapping";
     public const string GuidanceTableName = "umbfyContentStudioSemanticGuidance";
@@ -49,6 +50,7 @@ public static class ContentStudioPersistenceConstants
     public const string BizDiscoveryItemTableName = "umbfyContentStudioBizDiscoveryItem";
     public const string BizDiscoveryApplyTableName = "umbfyContentStudioBizDiscoveryApply";
     public const string BizDiscoveryApplyItemTableName = "umbfyContentStudioBizDiscoveryApplyItem";
+    public const string GeneratedPictureTableName = "umbfyContentStudioGeneratedPicture";
 
     /// <summary>Maximum discovery suggestion rows per proposal.</summary>
     public const int MaxBusinessDiscoveryItems = 64;

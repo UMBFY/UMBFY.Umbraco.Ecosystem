@@ -1,5 +1,6 @@
 using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
+using UMBFY.Umbraco.ContentStudio.Pictures;
 
 namespace UMBFY.Umbraco.ContentStudio.PagePlanning;
 
@@ -10,7 +11,7 @@ namespace UMBFY.Umbraco.ContentStudio.PagePlanning;
 public static class PagePlanApplyIsolation
 {
     public const string ApplyBlockedMessage =
-        "Page plans, written pages and translations cannot enter generic text-proposal apply/revert paths. Use their own review screen.";
+        "Page plans, written pages, translations and generated pictures cannot enter generic text-proposal apply/revert paths. Use their own review screen.";
 
     public static bool IsPagePlanProposal(
         ProposalDto proposal,
@@ -24,6 +25,10 @@ public static class PagePlanApplyIsolation
 
         // Translations have their own apply, which checks both languages.
         if (job?.JobType == PagePlanJobTypes.Translation || proposal.PromptTemplateVersion == PagePlanPromptTemplates.TranslationVersion)
+            return true;
+
+        // A generated picture becomes a media item through its own approval.
+        if (job?.JobType == PagePlanJobTypes.Picture || proposal.PromptTemplateVersion == PicturePrompt.Version)
             return true;
 
         if (PagePlanPromptTemplates.IsPagePlanVersion(proposal.PromptTemplateVersion))

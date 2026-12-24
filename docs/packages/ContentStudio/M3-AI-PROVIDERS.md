@@ -78,7 +78,8 @@ Capability-specific interfaces (names placeholders; not implemented):
 | `IAiModelCatalog` | Optional model listing; manual model id always allowed |
 | `IAiTextGenerator` | Free-text generation |
 | `IAiStructuredGenerator` | Structured output (schema constrained; package validation authoritative) |
-| `IAiImageGenerator` / `IAiVisionAnalyzer` | Optional; absent ⇒ routing refuses those tasks |
+| `IAiImageGenerator` | Optional; absent, or no image model on the connection ⇒ pictures are not offered |
+| `IAiVisionAnalyzer` | Not built |
 | Usage / cost helpers | Token usage reporting; optional customer price table for **estimates** |
 
 Configuration uses **declarative descriptors** (field id, type, required, validation regex, help text key) — never

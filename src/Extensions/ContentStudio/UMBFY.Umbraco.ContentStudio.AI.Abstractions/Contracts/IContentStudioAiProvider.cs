@@ -39,3 +39,16 @@ public interface IAiStructuredGenerator
         AiStructuredGenerationRequest request,
         CancellationToken cancellationToken = default);
 }
+
+/// <summary>Optional (contract 1.3). Makes one picture from a description.</summary>
+public interface IAiImageGenerator
+{
+    /// <summary>Whether a connection with these settings can make pictures, for example because an image model is chosen.</summary>
+    bool CanGenerateImages(IReadOnlyDictionary<string, string> settings);
+
+    /// <summary>Returns the picture itself. A provider never follows a link in the answer to fetch it.</summary>
+    Task<AiImageGenerationResult> GenerateImageAsync(
+        AiResolvedConnection connection,
+        AiImageGenerationRequest request,
+        CancellationToken cancellationToken = default);
+}
