@@ -62,6 +62,15 @@ public sealed class ContentStudioPageContentController : ManagementApiController
         Execute(async user =>
             await _content.GetAsync(proposalId, user, cancellationToken).ConfigureAwait(false) is { } view ? Ok(view) : NotFound());
 
+    [HttpGet("{proposalId:guid}/pictures")]
+    [MapToApiVersion("1.0")]
+    [Authorize(Policy = ContentStudioAuthorizationPolicies.ViewProposals)]
+    [ProducesResponseType(typeof(IReadOnlyList<PagePictureSlot>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public Task<IActionResult> Pictures(Guid proposalId, CancellationToken cancellationToken = default) =>
+        Execute(async user =>
+            await _content.GetPicturesAsync(proposalId, user, cancellationToken).ConfigureAwait(false) is { } slots ? Ok(slots) : NotFound());
+
     [HttpPost("{proposalId:guid}/sections/{sectionId}/rewrite")]
     [MapToApiVersion("1.0")]
     [Authorize(Policy = ContentStudioAuthorizationPolicies.CreateGenerationJobs)]

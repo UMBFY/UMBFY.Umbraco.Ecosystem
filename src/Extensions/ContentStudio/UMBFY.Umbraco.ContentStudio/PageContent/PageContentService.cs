@@ -7,6 +7,7 @@ using UMBFY.Umbraco.ContentStudio.Ai.Credentials;
 using UMBFY.Umbraco.ContentStudio.Apply;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
+using UMBFY.Umbraco.ContentStudio.Discovery.Models;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using UMBFY.Umbraco.ContentStudio.Persistence;
@@ -29,6 +30,7 @@ public sealed class PageContentService : IPageContentService
     private readonly IComponentIntelligenceService _components;
     private readonly ISemanticMappingService _mappings;
     private readonly IContentStudioPageCreator _creator;
+    private readonly IPictureLibrary _pictures;
     private readonly IOptionsMonitor<ContentStudioAiJobsOptions> _options;
     private readonly IAiKeyRingHealthService _keyRing;
     private readonly IDataProtector _protector;
@@ -43,6 +45,7 @@ public sealed class PageContentService : IPageContentService
         IComponentIntelligenceService components,
         ISemanticMappingService mappings,
         IContentStudioPageCreator creator,
+        IPictureLibrary pictures,
         IOptionsMonitor<ContentStudioAiJobsOptions> options,
         IAiKeyRingHealthService keyRing,
         IDataProtectionProvider dataProtection,
@@ -56,6 +59,7 @@ public sealed class PageContentService : IPageContentService
         _components = components ?? throw new ArgumentNullException(nameof(components));
         _mappings = mappings ?? throw new ArgumentNullException(nameof(mappings));
         _creator = creator ?? throw new ArgumentNullException(nameof(creator));
+        _pictures = pictures ?? throw new ArgumentNullException(nameof(pictures));
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _keyRing = keyRing ?? throw new ArgumentNullException(nameof(keyRing));
         ArgumentNullException.ThrowIfNull(dataProtection);
@@ -240,6 +244,43 @@ public sealed class PageContentService : IPageContentService
         return loaded is null ? null : View(loaded, loaded.Proposal.Revision, loaded.Proposal.State, []);
     }
 
+    public async Task<IReadOnlyList<PagePictureSlot>?> GetPicturesAsync(
+        Guid proposalId,
+        IUser user,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        Loaded? loaded = await LoadAsync(proposalId, user, cancellationToken).ConfigureAwait(false);
+        if (loaded is null)
+            return null;
+
+        ComponentIntelligenceCatalogue catalogue = await _components.GetCatalogueAsync(cancellationToken).ConfigureAwait(false);
+        var slots = new List<PagePictureSlot>();
+        foreach (PageContentSection section in loaded.Sections)
+        {
+            foreach ((string slot, PageContentPicture picture, IReadOnlyList<PageContentValue> text) in Slots(loaded.Plan, section, catalogue))
+            {
+                string idea = section.PictureIdeas.GetValueOrDefault(slot, string.Empty);
+                IReadOnlyList<string> words = PictureMatch.Words(
+                    [idea, .. text.Where(v => v.Kind is PropertyEditorKind.ShortText).Select(v => v.Text), section.Purpose]);
+                slots.Add(new PagePictureSlot
+                {
+                    SectionId = section.SectionId,
+                    Slot = slot,
+                    Name = picture.Name,
+                    Mandatory = picture.Mandatory,
+                    Idea = idea.Length > 0 ? idea : section.Purpose,
+                    Size = await _pictures.GetSizeAsync(picture.DataTypeKey).ConfigureAwait(false),
+                    TakesAltText = picture.AltText is not null,
+                    MaxAltTextLength = MaxAltText(picture),
+                    Suggestions = await _pictures.SuggestAsync(user, picture.DataTypeKey, words, cancellationToken).ConfigureAwait(false),
+                });
+            }
+        }
+
+        return slots;
+    }
+
     public async Task<PageContentView> CreateDraftAsync(
         Guid proposalId,
         PageContentCreateDraftRequest request,
@@ -280,9 +321,12 @@ public sealed class PageContentService : IPageContentService
         IReadOnlyDictionary<string, PageContentSection> accepted = Accept(plan, loaded.Sections, request.AcceptedSectionIds);
         ComponentIntelligenceCatalogue catalogue = await _components.GetCatalogueAsync(cancellationToken).ConfigureAwait(false);
 
+        IReadOnlyDictionary<(string SectionId, string Slot), PagePictureValue> pictures =
+            await CheckPicturesAsync(plan, accepted, request.Pictures, catalogue, user, cancellationToken).ConfigureAwait(false);
+
         // Build and check the complete page before anything is recorded or written.
         IReadOnlyList<ContentStudioPropertyValue> values =
-            await CompileAsync(plan, accepted, scoped, catalogue, cancellationToken).ConfigureAwait(false);
+            await CompileAsync(plan, accepted, pictures, scoped, catalogue, cancellationToken).ConfigureAwait(false);
 
         foreach (ProposalItemDto item in loaded.Items)
         {
@@ -332,7 +376,82 @@ public sealed class PageContentService : IPageContentService
         if (!recorded)
             _logger.LogWarning("Draft page {DocumentKey} was created but its proposal could not be marked applied.", proposal.Id);
 
+        loaded = loaded with { Sections = [.. loaded.Sections.Select(s => WithoutFilledGaps(plan, s, pictures, catalogue))] };
         return View(loaded, proposal.Revision + (recorded ? 2 : 1), ProposalStates.Applied, created.IncompleteFields);
+    }
+
+    /// <summary>
+    /// Checks the reviewer's pictures against the live schema, the media library and the user's own permissions. Choices
+    /// for sections that are not on the page are ignored.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<(string SectionId, string Slot), PagePictureValue>> CheckPicturesAsync(
+        PagePlanDocument plan,
+        IReadOnlyDictionary<string, PageContentSection> accepted,
+        IReadOnlyList<PageContentPictureChoice> choices,
+        ComponentIntelligenceCatalogue catalogue,
+        IUser user,
+        CancellationToken cancellationToken)
+    {
+        var pictures = new Dictionary<(string SectionId, string Slot), PagePictureValue>();
+        foreach (IGrouping<string, PageContentPictureChoice> group in choices.GroupBy(c => c.SectionId))
+        {
+            if (!accepted.TryGetValue(group.Key, out PageContentSection? section))
+                continue;
+            Dictionary<string, PageContentPicture> slots =
+                Slots(plan, section, catalogue).ToDictionary(s => s.Slot, s => s.Picture, StringComparer.Ordinal);
+            foreach (PageContentPictureChoice choice in group)
+            {
+                if (!slots.TryGetValue(choice.Slot, out PageContentPicture? picture))
+                    throw new PagePlanningValidationException($"'{section.Name}' has no place for a picture named '{choice.Slot}'.");
+                string alt = choice.AltText?.Trim().ReplaceLineEndings(" ") ?? string.Empty;
+                if (picture.AltText is not null && alt.Length > MaxAltText(picture))
+                {
+                    throw new PagePlanningValidationException(
+                        $"Use at most {MaxAltText(picture)} characters for the alternative text of '{picture.Name}'.");
+                }
+
+                string type = await _pictures.ResolveTypeAsync(user, picture.DataTypeKey, choice.MediaKey, cancellationToken).ConfigureAwait(false)
+                    ?? throw new PagePlanningValidationException($"The picture chosen for '{picture.Name}' in '{section.Name}' cannot be used there.");
+                if (!pictures.TryAdd((section.SectionId, choice.Slot), new PagePictureValue(choice.MediaKey, type, alt)))
+                    throw new PagePlanningValidationException($"Choose one picture for '{picture.Name}' in '{section.Name}'.");
+            }
+        }
+
+        return pictures;
+    }
+
+    private static int MaxAltText(PageContentPicture picture) =>
+        Math.Min(picture.AltText?.MaxChars ?? 0, PageContentPictureChoice.MaxAltTextLength);
+
+    private static IEnumerable<(string Slot, PageContentPicture Picture, IReadOnlyList<PageContentValue> Text)> Slots(
+        PagePlanDocument plan,
+        PageContentSection section,
+        ComponentIntelligenceCatalogue catalogue)
+    {
+        Guid? type = plan.Sections.FirstOrDefault(s => s.ClientTempId == section.SectionId)?.ContentElementTypeKey;
+        return section.State != PageSectionStates.Failed && catalogue.ElementTypes.FirstOrDefault(e => e.Key == type) is { } element
+            ? PagePictures.Slots(PageContentFieldPlanner.Plan(element, catalogue), section.Values)
+            : [];
+    }
+
+    /// <summary>A list's gap is one line for all its items, so it goes only when every item has its picture.</summary>
+    private static PageContentSection WithoutFilledGaps(
+        PagePlanDocument plan,
+        PageContentSection section,
+        IReadOnlyDictionary<(string SectionId, string Slot), PagePictureValue> pictures,
+        ComponentIntelligenceCatalogue catalogue)
+    {
+        HashSet<string> filled =
+        [
+            .. Slots(plan, section, catalogue)
+                .GroupBy(s => PagePictures.GapAlias(s.Slot))
+                .Where(g => g.All(s => pictures.ContainsKey((section.SectionId, s.Slot))))
+                .Select(g => g.Key),
+        ];
+        return section with
+        {
+            Gaps = [.. section.Gaps.Where(g => g.Kind != PageContentGapKinds.Image || !filled.Contains(g.PropertyAlias))],
+        };
     }
 
     /// <summary>Accepted, successfully written sections whose parents are accepted too.</summary>
@@ -356,13 +475,15 @@ public sealed class PageContentService : IPageContentService
     private async Task<IReadOnlyList<ContentStudioPropertyValue>> CompileAsync(
         PagePlanDocument plan,
         IReadOnlyDictionary<string, PageContentSection> accepted,
+        IReadOnlyDictionary<(string SectionId, string Slot), PagePictureValue> pictures,
         ScopedComponentIntelligenceCatalogue scoped,
         ComponentIntelligenceCatalogue catalogue,
         CancellationToken cancellationToken)
     {
         var compiler = new BlockValueCompiler(
             catalogue,
-            _creator.VariesByCulture(plan.TargetDocumentTypeKey) ? plan.Culture : null);
+            _creator.VariesByCulture(plan.TargetDocumentTypeKey) ? plan.Culture : null,
+            pictures: pictures);
         var values = new List<ContentStudioPropertyValue>();
 
         if (accepted.TryGetValue(PageContentSection.PageFieldsId, out PageContentSection? page))

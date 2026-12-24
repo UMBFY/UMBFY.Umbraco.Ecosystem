@@ -44,9 +44,13 @@ public sealed record PageContentField
     public int MinItems { get; init; }
     public int MaxItems { get; init; }
     public IReadOnlyList<PageContentField> ItemFields { get; init; } = [];
+    public IReadOnlyList<PageContentPicture> ItemPictures { get; init; } = [];
 }
 
-public sealed record PageContentFieldPlan(IReadOnlyList<PageContentField> Fields, IReadOnlyList<PageContentGap> Gaps);
+public sealed record PageContentFieldPlan(
+    IReadOnlyList<PageContentField> Fields,
+    IReadOnlyList<PageContentGap> Gaps,
+    IReadOnlyList<PageContentPicture> Pictures);
 
 /// <summary>A validated value. Exactly one of <see cref="Text"/> and <see cref="Items"/> is used.</summary>
 public sealed record PageContentValue
@@ -73,6 +77,9 @@ public sealed record PageContentSection
     public string? FailureMessage { get; init; }
     public IReadOnlyList<PageContentValue> Values { get; init; } = [];
     public IReadOnlyList<PageContentGap> Gaps { get; init; } = [];
+
+    /// <summary>What each picture could show, by slot (see <see cref="PagePictures"/>). Advice for a person; never stored on the page.</summary>
+    public IReadOnlyDictionary<string, string> PictureIdeas { get; init; } = new Dictionary<string, string>();
 
     /// <summary>Numbers and links that were not in the supplied information. Found while writing, when the sources are known.</summary>
     public IReadOnlyList<string> UnverifiedFacts { get; init; } = [];
@@ -108,6 +115,9 @@ public sealed class PageContentCreateDraftRequest
 
     /// <summary>The sections the reviewer accepted. A section whose parent is left out is left out too.</summary>
     public IReadOnlyList<string> AcceptedSectionIds { get; set; } = [];
+
+    /// <summary>The pictures the reviewer chose. A picture field that is not listed stays empty.</summary>
+    public IReadOnlyList<PageContentPictureChoice> Pictures { get; set; } = [];
 }
 
 public sealed class PageContentView

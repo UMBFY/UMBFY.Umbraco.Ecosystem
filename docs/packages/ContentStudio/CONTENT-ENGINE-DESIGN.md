@@ -99,7 +99,7 @@ promise a ranking or a citation.
 | --- | --- |
 | 1. Suggest | Find matching items in the media the user may see, using name, tags and alt text |
 | 2. Describe | No good match: give a description, format and focal point for a photographer, stock search or generator |
-| 3. Alt text | Written for the page's context. Uses vision when the model has it, otherwise the editor confirms |
+| 3. Alt text | Entered by the editor when choosing the picture; the media item's own text is offered first. The AI does not write it, because it has not seen the picture. Not built: vision, which would send pictures to the provider and so needs its own consent category |
 | 4. Generate | Optional `IAiImageGenerator` capability. Results stay in private storage and enter the media library only after approval, labelled as AI-generated |
 
 Generation never depicts a real, named person, and never stands in for customer work, staff or products.
@@ -113,7 +113,7 @@ Generation never depicts a real, named person, and never stands in for customer 
 | 3 | Section writing and block compiler (**plain Umbraco done; Starter Kit custom editors need adapters**) | A landing page on a plain Umbraco site and on Starter Kit is saved as a draft and renders |
 | 4 | Quality checks and section regeneration (**done**) | Every check has a test page that fails it and one that passes |
 | 5 | Translation (**done; consent policy v2 needs the owner**) | A Block Grid page goes from English to two languages with structure unchanged |
-| 6 | Image suggestions and alt text | No suggestion points to media the user cannot open |
+| 6 | Image suggestions and alt text — **done; alt text is confirmed by the editor, vision is not built** | No suggestion points to media the user cannot open |
 | 7 | Image generation | Unapproved images are unreachable from the public site |
 | 8 | Marketplace hardening | Umbraco 17 and 18, SQL Server, two nodes, accessibility pass |
 

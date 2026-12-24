@@ -14,11 +14,13 @@ import {
   createPageDraft,
   estimatePageContent,
   fetchPageContent,
+  fetchPagePictures,
   rewritePageSection,
   startPageContent,
   type PageContentSection,
   type PageContentValue,
   type PageContentView,
+  type PagePictureSlot,
   type PageQualityFinding,
 } from "../../api/content-studio-page-content.api.js";
 import {
@@ -31,12 +33,17 @@ import { pollGenerationJobUntilTerminal } from "../../api/job-polling.js";
 import { formatContentStudioValidationError, type ContentStudioAuthConfig } from "../../api/content-studio-http.js";
 import { EMPTY_GUID } from "./content-studio-ai-workspace.helpers.js";
 import { DestinationRequestGate, documentEditorHref } from "./studio-destination.shared.js";
+import "./content-studio-page-picture.element.js";
 import {
+  chosenPictures,
   findingsFor,
+  gapsWithoutPictures,
   includedSections,
   PAGE_CONTENT_GAP_TERMS,
   PAGE_QUALITY_TERMS,
+  pictureId,
   plainText,
+  type PictureChoice,
 } from "./page-content.helpers.js";
 
 /** Longer than the default job time limit, so the page appears by itself when it is ready. */
@@ -69,6 +76,12 @@ export class ContentStudioPageContentElement extends UmbLitElement {
   @state()
   private _excluded: ReadonlySet<string> = new Set();
 
+  @state()
+  private _pictures: PagePictureSlot[] = [];
+
+  @state()
+  private _choices: ReadonlyMap<string, PictureChoice> = new Map();
+
   /** The section whose rewrite form is open. */
   @state()
   private _rewriting?: string;
@@ -87,6 +100,8 @@ export class ContentStudioPageContentElement extends UmbLitElement {
       this._estimate = undefined;
       this._jobId = undefined;
       this._view = undefined;
+      this._pictures = [];
+      this._choices = new Map();
       this._rewriting = undefined;
       this._message = undefined;
     }
@@ -141,6 +156,8 @@ export class ContentStudioPageContentElement extends UmbLitElement {
       if (!isCurrent()) return;
       this._view = undefined;
       this._excluded = new Set();
+      this._pictures = [];
+      this._choices = new Map();
       await this.#follow(job, signal, isCurrent);
     });
 
@@ -172,7 +189,9 @@ export class ContentStudioPageContentElement extends UmbLitElement {
       if (!isCurrent()) return;
       if (finished.proposalId && finished.proposalId !== EMPTY_GUID) {
         const view = await fetchPageContent(finished.proposalId, this.#auth, signal);
-        if (isCurrent()) this._view = view;
+        if (!isCurrent()) return;
+        this._view = view;
+        await this.#loadPictures(view.proposalId, signal, isCurrent);
       } else {
         this._message = isTerminalJobState(finished.state)
           ? finished.failureMessage || this.localize.term("contentStudio_statusFailed")
@@ -181,6 +200,25 @@ export class ContentStudioPageContentElement extends UmbLitElement {
     } finally {
       if (isCurrent()) this._jobId = undefined;
     }
+  }
+
+  /** Pictures are optional: without them the reviewer can still create the page. */
+  async #loadPictures(proposalId: string, signal: AbortSignal, isCurrent: () => boolean) {
+    try {
+      const pictures = await fetchPagePictures(proposalId, this.#auth, signal);
+      if (isCurrent()) this._pictures = pictures;
+    } catch {
+      if (!isCurrent()) return;
+      this._pictures = [];
+      this._message = this.localize.term("contentStudio_pagePictureLoadFailed");
+    }
+  }
+
+  #choose(slot: PagePictureSlot, choice?: PictureChoice) {
+    const next = new Map(this._choices);
+    if (choice) next.set(pictureId(slot), choice);
+    else next.delete(pictureId(slot));
+    this._choices = next;
   }
 
   async #cancel() {
@@ -205,6 +243,7 @@ export class ContentStudioPageContentElement extends UmbLitElement {
           {
             expectedRevision: view.proposalRevision,
             acceptedSectionIds: includedSections(view.sections, this._excluded).map((s) => s.sectionId),
+            pictures: chosenPictures(this._pictures, this._choices),
           },
           this.#auth,
           signal,
@@ -237,7 +276,8 @@ export class ContentStudioPageContentElement extends UmbLitElement {
   }
 
   #renderGaps(sections: PageContentSection[], mandatoryOnly = false) {
-    const gaps = sections.flatMap((s) => s.gaps.filter((g) => g.mandatory || !mandatoryOnly).map((g) => ({ s, g })));
+    const gaps = sections.flatMap((s) =>
+      (mandatoryOnly ? s.gaps : gapsWithoutPictures(s, this._pictures)).filter((g) => g.mandatory || !mandatoryOnly).map((g) => ({ s, g })));
     if (!gaps.length) return nothing;
     return html`<ul class="gaps">
       ${gaps.map(
@@ -296,6 +336,19 @@ export class ContentStudioPageContentElement extends UmbLitElement {
     </div>`;
   }
 
+  #renderPictures(sectionId: string) {
+    return this._pictures
+      .filter((p) => p.sectionId === sectionId)
+      .map(
+        (p) => html`<umbfy-content-studio-page-picture
+          .slotInfo=${p}
+          .choice=${this._choices.get(pictureId(p))}
+          ?disabled=${this._busy}
+          @umbfy-picture-change=${(e: CustomEvent<PictureChoice | undefined>) => this.#choose(p, e.detail)}
+        ></umbfy-content-studio-page-picture>`,
+      );
+  }
+
   #renderSection(section: PageContentSection, included: boolean, findings: PageQualityFinding[]) {
     const name =
       section.sectionId === "$page" ? this.localize.term("contentStudio_pageContentPageFields") : section.name;
@@ -319,6 +372,7 @@ export class ContentStudioPageContentElement extends UmbLitElement {
         ? html`<p class="muted">${this.localize.term("contentStudio_pageContentNoText")}</p>`
         : nothing}
       ${section.values.length ? html`<dl>${section.values.map((v) => this.#renderValue(v))}</dl>` : nothing}
+      ${included ? this.#renderPictures(section.sectionId) : nothing}
       ${this.#renderFindings(findingsFor(findings, section.sectionId))} ${this.#renderGaps([section])}
       ${this.#renderRewrite(section)}
     </uui-box>`;

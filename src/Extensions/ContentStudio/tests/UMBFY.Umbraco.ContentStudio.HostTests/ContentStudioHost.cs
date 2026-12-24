@@ -154,10 +154,11 @@ public sealed class ContentStudioHost : IAsyncLifetime
 
         Settings = await TypeAsync("blockLook", element: true, varies: false, ("cssClass", text, false));
         Hero = await TypeAsync("promoBanner", element: true, varies: true,
-            ("headline", text, true), ("lead", area, false), ("body", rich, false), ("photo", image, true), ("linkUrl", text, false));
+            ("headline", text, true), ("lead", area, false), ("body", rich, false), ("photo", image, true),
+            ("photoAlt", text, false), ("linkUrl", text, false));
         Columns = await TypeAsync("columnRow", element: true, varies: false);
         IContentType question = await TypeAsync("questionItem", element: true, varies: false,
-            ("question", text, true), ("answer", rich, true));
+            ("question", text, true), ("answer", rich, true), ("icon", image, false));
         IDataType questions = await CreateDataTypeAsync("Questions", Constants.PropertyEditors.Aliases.BlockList, "Umb.PropertyEditorUi.BlockList", new
         {
             blocks = new[] { new { contentElementTypeKey = question.Key } },

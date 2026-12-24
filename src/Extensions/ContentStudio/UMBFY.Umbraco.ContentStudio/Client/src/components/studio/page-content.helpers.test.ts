@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { PageContentSection, PageQualityFinding } from "../../api/content-studio-page-content.api.js";
-import { findingsFor, includedSections, plainText } from "./page-content.helpers.js";
+import type { PageContentSection, PagePictureSlot, PageQualityFinding } from "../../api/content-studio-page-content.api.js";
+import { chosenPictures, findingsFor, gapsWithoutPictures, includedSections, pictureId, plainText } from "./page-content.helpers.js";
 
 const section = (sectionId: string, extra: Partial<PageContentSection> = {}): PageContentSection => ({
   sectionId,
@@ -24,6 +24,36 @@ describe("page content review", () => {
     ];
     expect(includedSections(sections, new Set()).map((s) => s.sectionId)).toEqual(["a", "row", "child", "grandchild"]);
     expect(includedSections(sections, new Set(["row"])).map((s) => s.sectionId)).toEqual(["a"]);
+  });
+
+  it("sends only choices for places that still exist, and lists the other gaps", () => {
+    const slot = (sectionId: string, name: string): PagePictureSlot => ({
+      sectionId,
+      slot: name,
+      name,
+      mandatory: false,
+      idea: "",
+      takesAltText: true,
+      maxAltTextLength: 255,
+      suggestions: [],
+    });
+    const slots = [slot("a", "photo"), slot("a", "cards[0].icon")];
+    const choice = { mediaKey: "media", altText: "Alt" };
+    const choices = new Map([
+      [pictureId(slots[1]), choice],
+      [pictureId({ sectionId: "a", slot: "cards[1].icon" }), choice],
+    ]);
+    expect(chosenPictures(slots, choices)).toEqual([{ sectionId: "a", slot: "cards[0].icon", ...choice }]);
+
+    const gap = (propertyAlias: string, kind: "image" | "link" = "image") => ({
+      kind,
+      propertyAlias,
+      propertyName: propertyAlias,
+      mandatory: false,
+    });
+    const gaps = [gap("photo"), gap("cards.icon"), gap("legacy"), gap("photo", "link")];
+    expect(gapsWithoutPictures(section("a", { gaps }), slots)).toEqual([gaps[2], gaps[3]]);
+    expect(gapsWithoutPictures(section("b", { gaps }), slots)).toEqual(gaps);
   });
 
   it("shows rich text as readable plain text", () => {

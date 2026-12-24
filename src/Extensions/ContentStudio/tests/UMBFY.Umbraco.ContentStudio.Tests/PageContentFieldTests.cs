@@ -34,6 +34,58 @@ public sealed class PageContentFieldTests
             plan.Gaps.Select(g => $"{g.PropertyAlias}:{g.Kind}"));
     }
 
+    [Fact]
+    public void Planner_PairsAltTextWithItsPicture_AndNeverAsksTheAiForIt()
+    {
+        PageContentFieldPlan two = PageContentFieldPlanner.Plan(
+            Element(
+                Property("text", PropertyEditorKind.ShortText),
+                Property("logo", PropertyEditorKind.MediaPicker), Property("photo", PropertyEditorKind.MediaPicker),
+                Property("photoAltText", PropertyEditorKind.ShortText), Property("salt", PropertyEditorKind.ShortText)),
+            Catalogue());
+        PageContentFieldPlan none = PageContentFieldPlanner.Plan(Element(Property("alt", PropertyEditorKind.ShortText, mandatory: true)), Catalogue());
+
+        Assert.Equal(["text", "salt"], two.Fields.Select(f => f.Key));
+        Assert.Equal(["logo:", "photo:photoAltText"], two.Pictures.Select(p => $"{p.Alias}:{p.AltText?.Alias}"));
+        Assert.Equal("alt:value", $"{Assert.Single(none.Gaps).PropertyAlias}:{none.Gaps[0].Kind}");
+        Assert.Empty(none.Fields);
+    }
+
+    [Fact]
+    public void PictureIdeas_AreOptional_AndAreKeptApartFromTheText()
+    {
+        ComponentIntelligenceEntry item = Element(Property("text", PropertyEditorKind.ShortText), Property("icon", PropertyEditorKind.MediaPicker));
+        ComponentPropertyIntelligence list = Property("rows", PropertyEditorKind.BlockList);
+        PageContentFieldPlan plan = PageContentFieldPlanner.Plan(
+            Element(Property("heading", PropertyEditorKind.ShortText), Property("photo", PropertyEditorKind.MediaPicker), list),
+            Catalogue([item], List(list, item)));
+
+        PageContentOutputResult answer = PageContentOutputContract.Validate(
+            PagePictures.WithIdeas(plan),
+            """
+            {"heading":"H","pictureIdea_photo":"A workshop",
+             "rows":[{"text":"","pictureIdea_icon":"Dropped"},{"text":"One","pictureIdea_icon":"A wrench"},{"text":"Two","pictureIdea_icon":""}]}
+            """);
+        (IReadOnlyList<PageContentValue> values, IReadOnlyDictionary<string, string> ideas) = PagePictures.Split(answer.Values!);
+
+        Assert.Equal(["heading", "rows"], values.Select(v => v.Key));
+        Assert.Equal(["text", "text"], values[1].Items.SelectMany(i => i.Values).Select(v => v.Key));
+        Assert.Equal(["photo=A workshop", "rows[0].icon=A wrench"], ideas.Select(i => $"{i.Key}={i.Value}").Order());
+        Assert.Equal(["photo", "rows[0].icon", "rows[1].icon"], PagePictures.Slots(plan, values).Select(s => s.Slot));
+        Assert.Equal("rows.icon", PagePictures.GapAlias("rows[1].icon"));
+        Assert.Empty(PagePictures.WithIdeas(new PageContentFieldPlan([], [], plan.Pictures)));
+        Assert.Contains("picture idea", PageContentPrompt.BuildInstructions(PagePictures.WithIdeas(plan), "en-US", false), StringComparison.Ordinal);
+        Assert.DoesNotContain("picture idea", PageContentPrompt.BuildInstructions(plan.Fields, "en-US", false), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("A mechanic repairs bicycles", "Bicycle-repair_2024.jpg", 2)]
+    [InlineData("Et værksted", "VærkstedFoto.jpg", 1)]
+    [InlineData("A photo of the harbour", "photo of image.jpg", 0)]
+    [InlineData("A cart", "cartoon.png", 0)]
+    public void PictureMatch_CountsTellingWords(string idea, string name, int expected) =>
+        Assert.Equal(expected, PictureMatch.Score(PictureMatch.Words(idea), PictureMatch.Words(name)));
+
     [Theory]
     [InlineData("ctaUrl", true)]
     [InlineData("cssClass", true)]
@@ -162,7 +214,7 @@ public sealed class PageContentFieldTests
             Alias = alias,
             Name = alias,
             DataTypeKey = Guid.NewGuid(),
-            PropertyEditorAlias = kind,
+            PropertyEditorAlias = kind == PropertyEditorKind.MediaPicker ? "Umbraco.MediaPicker3" : kind,
             Kind = kind,
             Supported = supported,
             Mandatory = mandatory,
