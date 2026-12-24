@@ -100,7 +100,8 @@ schema JSON, build-generated views or model ids. Reviews apply [REVIEW.md](REVIE
 - ContentStudio (proposed independent package): [architecture and delivery plan](docs/packages/ContentStudio/README.md); no runtime package scaffold yet; ADR-0018 is still Proposed.\n\n## Current state (verify before relying on it; update when it changes)
 
 - Starter Kit is at `0.105.0` (script loader, Rich Text toolbar, footer credit, SaaS search, Umbraco 17 browser QA; 0.104 moved Instagram state into the site database), not yet published to nuget.org; integration branch `feature/starter-kit`. V1 checklist: `docs/packages/StarterKit/README.md#v1-release-checklist`.
-- Hub `1.0.0` is a dependency of every package; Shared `[1.1.0,2.0.0)`.
+- Hub `1.0.0` is a dependency of every package; Shared `[1.1.0,2.0.0)`. Both are on nuget.org as of 2026-12-24
+  (Shared 1.1.0 and Hub 1.0.0, published by `release-package.yml` with Trusted Publishing; the repository is public).
 - **Actions runs that end in the same second with no job created are a workflow parse error, not a
   billing block.** `runner.*` is not available in job-level `env:` — GitHub rejects the whole file with
   "Unrecognized named-value: 'runner'". Put `DOTNET_INSTALL_DIR` on the `setup-dotnet` step instead.
