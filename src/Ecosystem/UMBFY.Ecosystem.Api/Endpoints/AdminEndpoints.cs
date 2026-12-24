@@ -24,6 +24,7 @@ public static class AdminEndpoints
         read.MapGet("/installations", ListInstallationsAsync);
         read.MapGet("/installations/{id:guid}", GetInstallationAsync);
         read.MapGet("/usage", GetUsageAsync);
+        read.MapGet("/usage/connected", GetConnectedUsageAsync);
         read.MapGet("/subscriptions", ListSubscriptionsAsync);
         read.MapGet("/subscriptions/{id:guid}", GetSubscriptionAsync);
         read.MapGet("/licenses", ListLicensesAsync);
@@ -67,6 +68,7 @@ public static class AdminEndpoints
         finance.MapPost("/products/{id:guid}/plans", CreatePlanAsync);
         finance.MapPut("/plans/{id:guid}", UpdatePlanAsync);
         finance.MapPut("/plans/{id:guid}/capabilities", UpdatePlanCapabilitiesAsync);
+        finance.MapPut("/plans/{id:guid}/allowances", UpdatePlanAllowancesAsync);
         finance.MapPost("/plans/{id:guid}/bundle/items", AddBundleItemAsync);
         finance.MapDelete("/plans/{id:guid}/bundle/items/{includedPlanId:guid}", RemoveBundleItemAsync);
         finance.MapPost("/plans/{id:guid}/activate", ActivatePlanAsync);
@@ -255,6 +257,12 @@ public static class AdminEndpoints
             .ConfigureAwait(false);
         return Results.Ok(page);
     }
+
+    private static async Task<IResult> GetConnectedUsageAsync(
+        int? days,
+        IAllowanceService allowances,
+        CancellationToken cancellationToken) =>
+        Results.Ok(await allowances.SummarizeAsync(days ?? 30, cancellationToken).ConfigureAwait(false));
 
     private static async Task<IResult> GetUsageAsync(
         int? days,
@@ -1050,6 +1058,35 @@ public static class AdminEndpoints
         {
             AdminPlanDetailDto plan = await catalog
                 .UpdatePlanCapabilitiesAsync(operatorId, email, id, body, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(plan);
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> UpdatePlanAllowancesAsync(
+        Guid id,
+        HttpContext httpContext,
+        UpdateAdminPlanAllowancesRequest body,
+        IAdminCatalogManagementService catalog,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            AdminPlanDetailDto plan = await catalog
+                .UpdatePlanAllowancesAsync(operatorId, email, id, body, cancellationToken)
                 .ConfigureAwait(false);
             return Results.Ok(plan);
         }

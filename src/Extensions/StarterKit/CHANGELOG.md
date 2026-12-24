@@ -4,8 +4,14 @@
 
 ### Fixed
 
-- **The first start no longer hangs now and then on SQLite.** The kit creates its data types while Umbraco is still
-  writing in the background. If the two met, the site could answer 503 for minutes. The kit now takes the lock first.
+- **Creating a website could hang for minutes on SQLite (RELEASE-GATES §26).**
+  - Cause: the starter site import and the Component Showcase saved everything in one transaction. After it commits, Umbraco updates the relations of every saved item in a second transaction that reads first and writes later, without a lock. For a whole site that took seconds. On SQLite (WAL), any other commit landing in that time makes the write fail with `SQLITE_BUSY_SNAPSHOT` on every retry, and Umbraco retries it for minutes. Umbraco's own server heartbeat or a package's background job was enough.
+  - Fix: each save and publish now commits on its own, so each relations update covers one item and takes milliseconds.
+  - Import: a failed import deletes the home page, Website Settings and media folder it created, where the outer transaction used to roll back. If that clean-up fails, the error names what to delete.
+  - Showcase: the ownership record is written as each item lands, so installing again finishes an interrupted install instead of duplicating it.
+  - Showcase removal commits each delete on its own for the same reason. It hung the same way in CI. A removal that stops part-way is finished by removing again.
+  - Schema: the Starter Kit's data type saves take Umbraco's content-type write lock before they read. Umbraco's data type save takes no lock, and it hung the same way when the schema was installed during website creation.
+  - Verified on a Production-mode SQLite host (Umbraco 18): 6 of 6 website creations succeeded in 40–45 s. Before the fix, about 5 of 6 hung.
 
 ## 0.106.0
 

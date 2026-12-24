@@ -30,14 +30,35 @@ function Get-UmbfyRequiredDependency {
     param([Parameter(Mandatory)][string]$Name)
     $required = [ordered]@{}
     if (-not (Test-IsSharedPackage $Name) -and -not (Test-IsStandalonePackage $Name) -and -not (Test-IsLibraryPackage $Name)) {
-        $required['UMBFY.Umbraco.Shared'] = $UmbfySharedDependencyRange
-        if (-not (Test-IsHubPackage $Name)) { $required['UMBFY.Umbraco.Hub'] = $UmbfyHubDependencyRange }
+        $required['UMBFY.Umbraco.Shared'] = Get-UmbfySharedDependencyRange $Name
+        if (-not (Test-IsHubPackage $Name)) { $required['UMBFY.Umbraco.Hub'] = Get-UmbfyHubDependencyRange $Name }
     }
     $usesAbstractions = $Name -eq 'ContentStudio' -or (Test-IsLibraryPackage $Name)
     if ($usesAbstractions -and "UMBFY.Umbraco.$Name" -ne $UmbfyContentStudioAiAbstractionsPackageId) {
         $required[$UmbfyContentStudioAiAbstractionsPackageId] = $UmbfyContentStudioAiAbstractionsDependencyVersion
     }
     return $required
+}
+
+# Packages that use contracts newer than the common floor. Only they wait for the newer Shared to be published.
+$UmbfySharedDependencyRangeByPackage = @{
+    'Hub' = '[1.2.0,2.0.0)' # IUmbfyAllowanceClient
+    'ContentStudio' = '[1.2.0,2.0.0)'
+}
+$UmbfyHubDependencyRangeByPackage = @{
+    'ContentStudio' = '[1.1.0,2.0.0)' # counts created pages
+}
+
+function Get-UmbfySharedDependencyRange {
+    param([Parameter(Mandatory)][string]$Name)
+    if ($UmbfySharedDependencyRangeByPackage.ContainsKey($Name)) { return $UmbfySharedDependencyRangeByPackage[$Name] }
+    return $UmbfySharedDependencyRange
+}
+
+function Get-UmbfyHubDependencyRange {
+    param([Parameter(Mandatory)][string]$Name)
+    if ($UmbfyHubDependencyRangeByPackage.ContainsKey($Name)) { return $UmbfyHubDependencyRangeByPackage[$Name] }
+    return $UmbfyHubDependencyRange
 }
 
 function Test-IsHubPackage {

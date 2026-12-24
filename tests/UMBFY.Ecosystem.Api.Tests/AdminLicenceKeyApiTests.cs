@@ -110,6 +110,8 @@ public sealed class AdminLicenceKeyApiTests : IClassFixture<LicenceSigningApiFac
             DateTimeOffset.UtcNow);
         Assert.True(result.IsValid, result.Error);
         Assert.Contains("umbfy.component.team", result.Payload!.Capabilities);
+        Assert.Equal(("Business", 2), (result.Payload.Edition, result.Payload.LicensedSiteAllowance));
+        Assert.Equal(20, result.Payload.Limits?["test.pages"]);
 
         string payload = Encoding.UTF8.GetString(UmbfyLicenseKeyWriter.Base64UrlDecode(
             JsonDocument.Parse(UmbfyLicenseKeyWriter.ToEnvelopeJson(key)).RootElement.GetProperty("payload").GetString()!));
@@ -137,6 +139,15 @@ public sealed class AdminLicenceKeyApiTests : IClassFixture<LicenceSigningApiFac
             expiresUtc = DateTimeOffset.UtcNow.AddYears(1),
         });
         Assert.Equal(HttpStatusCode.BadRequest, localhost.StatusCode);
+
+        using HttpResponseMessage tooMany = await admin.PostAsJsonAsync("/api/admin/v1/licence-keys", new
+        {
+            planId,
+            domains = new[] { "a.com", "b.com", "c.com" },
+            expiresUtc = DateTimeOffset.UtcNow.AddYears(1),
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, tooMany.StatusCode);
+        Assert.Contains("covers 2 domains", await tooMany.Content.ReadAsStringAsync(), StringComparison.Ordinal);
 
         using HttpResponseMessage noCatalog = await admin.PostAsJsonAsync("/api/admin/v1/licence-keys", new
         {
@@ -180,6 +191,8 @@ public sealed class AdminLicenceKeyApiTests : IClassFixture<LicenceSigningApiFac
             Code = "business",
             Name = "Business",
             EntitlementType = "Subscription",
+            InstallationLimit = 2,
+            AllowancesJson = """{"test.pages":20}""",
             Status = ProductPlanStatus.Active,
             IsActive = true,
             CreatedUtc = now,

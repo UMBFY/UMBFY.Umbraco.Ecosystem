@@ -112,6 +112,9 @@ try {
         }
 
         $expected = $expectedRanges[$required]
+        if ($required -eq 'UMBFY.Umbraco.Shared' -and $packageId.StartsWith('UMBFY.Umbraco.', [System.StringComparison]::Ordinal)) {
+            $expected = Get-UmbfySharedDependencyRange $packageId.Substring('UMBFY.Umbraco.'.Length)
+        }
         if ($expected -and $hit.version -ne $expected) {
             $failures.Add("$required version is '$($hit.version)', expected $expected")
         }

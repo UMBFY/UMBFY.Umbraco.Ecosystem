@@ -5,6 +5,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Contracts;
+using UMBFY.Ecosystem.Application.Services;
 using UMBFY.Ecosystem.Domain.Commerce;
 using UMBFY.Ecosystem.Domain.Entities;
 using UMBFY.Ecosystem.Domain.Enums;
@@ -539,11 +540,17 @@ public sealed class AdminCatalogManagementService : IAdminCatalogManagementServi
         plan.Name = RequireName(request.Name);
         plan.Description = TrimOrNull(request.Description);
         plan.TrialDays = request.TrialDays;
+        bool moreSites = request.InstallationLimit > plan.InstallationLimit;
         plan.InstallationLimit = request.InstallationLimit;
         plan.EntitlementType = RequireName(request.EntitlementType);
         plan.FeaturesJson = SerializeFeatures(request.Features);
         plan.RequiresManualProvisioning = request.RequiresManualProvisioning;
         plan.UpdatedUtc = DateTimeOffset.UtcNow;
+        if (moreSites && plan.BillingType != BillingType.Free)
+        {
+            await RaiseSiteLimitsAsync(plan, cancellationToken).ConfigureAwait(false);
+        }
+
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await AuditAsync(
                 operatorId,
@@ -556,6 +563,30 @@ public sealed class AdminCatalogManagementService : IAdminCatalogManagementServi
             .ConfigureAwait(false);
 
         return (await GetPlanAsync(plan.Id, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Gives customers who already have the plan the extra sites too. Only ever up: a lower number is for new
+    /// customers and renewals, never taken from someone in the middle of what they paid for.
+    /// </summary>
+    private async Task RaiseSiteLimitsAsync(ProductPlan plan, CancellationToken cancellationToken)
+    {
+        // Parts of a bundle follow the bundle's number, not the one of their own plan.
+        List<Entitlement> held = await _db.Entitlements
+            .Where(x => x.InstallationLimit < plan.InstallationLimit
+                && (x.Status == EntitlementStatus.Active || x.Status == EntitlementStatus.Grace)
+                && ((x.PlanId == plan.Id && x.ParentEntitlementId == null)
+                    || _db.Entitlements.Any(parent => parent.Id == x.ParentEntitlementId && parent.PlanId == plan.Id)))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        foreach (Entitlement entitlement in held)
+        {
+            entitlement.InstallationLimit = plan.InstallationLimit;
+            entitlement.UpdatedUtc = now;
+            // Sites that were waiting for a place get one the ordinary way.
+            CommercialOutboxHelper.EnqueueEntitlementActivated(_db, entitlement.Id, now);
+        }
     }
 
     public async Task<AdminPlanDetailDto> UpdatePlanCapabilitiesAsync(
@@ -585,6 +616,38 @@ public sealed class AdminCatalogManagementService : IAdminCatalogManagementServi
                 operatorId,
                 operatorEmail,
                 "PlanCapabilitiesUpdated",
+                "ProductPlan",
+                plan.Id,
+                AdminAuditOutcome.Succeeded,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return (await GetPlanAsync(plan.Id, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    public async Task<AdminPlanDetailDto> UpdatePlanAllowancesAsync(
+        Guid operatorId,
+        string operatorEmail,
+        Guid planId,
+        UpdateAdminPlanAllowancesRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ProductPlan plan = await _db.ProductPlans.FirstOrDefaultAsync(x => x.Id == planId, cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new InvalidOperationException("Plan not found.");
+        if (plan.Status == ProductPlanStatus.Retired)
+        {
+            throw new InvalidOperationException("Retired plans cannot be edited.");
+        }
+
+        plan.AllowancesJson = AllowanceRules.Serialize(request.Allowances);
+        plan.UpdatedUtc = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await AuditAsync(
+                operatorId,
+                operatorEmail,
+                "PlanAllowancesUpdated",
                 "ProductPlan",
                 plan.Id,
                 AdminAuditOutcome.Succeeded,
@@ -701,6 +764,11 @@ public sealed class AdminCatalogManagementService : IAdminCatalogManagementServi
         if (plan.Status == ProductPlanStatus.Retired)
         {
             throw new InvalidOperationException("Cannot add prices to a retired plan.");
+        }
+
+        if (plan.BillingType == BillingType.Free)
+        {
+            throw new InvalidOperationException("A free plan has no price. Add a separate plan to sell.");
         }
 
         string currency = request.Currency.Trim().ToUpperInvariant();
@@ -1306,6 +1374,9 @@ public sealed class AdminCatalogManagementService : IAdminCatalogManagementServi
         Features = DeserializeFeatures(plan.FeaturesJson),
         Capabilities = DeserializeCapabilities(plan.CapabilitiesJson),
         CapabilityCatalog = PackageCapabilityCatalog.For(product?.PackageId),
+        Allowances = AllowanceRules.Parse(plan.AllowancesJson)
+            .Select(x => new AdminPlanAllowanceDto { Key = x.Key, Limit = x.Value })
+            .ToList(),
         Prices = prices.Select(p => MapPrice(p, plan.ProductId, mappings.GetValueOrDefault(p.Id))).ToList(),
         CreatedUtc = plan.CreatedUtc,
         UpdatedUtc = plan.UpdatedUtc,

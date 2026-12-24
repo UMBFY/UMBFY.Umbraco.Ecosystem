@@ -1,7 +1,11 @@
 using System.Reflection;
 using Microsoft.Extensions.Logging.Abstractions;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
+using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Scoping;
+using Umbraco.Cms.Core.Services;
+using Umbraco.Cms.Core.Services.OperationStatus;
 using Xunit;
 
 namespace UMBFY.Umbraco.StarterKit.Tests;
@@ -13,22 +17,19 @@ public sealed class StarterKitDataTypeSaveTests
     public async Task Save_TakesTheWriteLock_BeforeUmbracoReadsAnything()
     {
         var calls = new List<string>();
+        Attempt<IDataType, DataTypeOperationStatus> saved = Attempt.SucceedWithStatus(DataTypeOperationStatus.Success, Recorder.Create<IDataType>([]));
         var installer = new StarterKitDataTypeInstaller(
+            Recorder.Create<IDataTypeService>(calls, Task.FromResult(saved)),
             null!,
             null!,
             null!,
-            null!,
-            Recorder.Create<ICoreScopeProvider>(calls, Recorder.Create<ICoreScope>(calls)),
-            NullLogger<StarterKitDataTypeInstaller>.Instance);
+            NullLogger<StarterKitDataTypeInstaller>.Instance,
+            Recorder.Create<ICoreScopeProvider>(calls, Recorder.Create<ICoreScope>(calls)));
 
-        int result = await installer.SaveAsync(() =>
-        {
-            calls.Add("save");
-            return Task.FromResult(7);
-        });
+        Attempt<IDataType, DataTypeOperationStatus> result = await installer.UpdateLockedAsync(saved.Result, Guid.Empty);
 
-        Assert.Equal(7, result);
-        Assert.Equal(["CreateCoreScope", "EagerWriteLock", "save", "Complete", "Dispose"], calls);
+        Assert.True(result.Success);
+        Assert.Equal(["CreateCoreScope", "WriteLock", "UpdateAsync", "Complete", "Dispose"], calls);
     }
 
     /// <summary>Stands in for an Umbraco service, notes each call, and returns the given result where it fits.</summary>

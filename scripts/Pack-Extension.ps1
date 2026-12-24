@@ -105,7 +105,7 @@ if (-not $isShared -and -not (Test-IsStandalonePackage $Name)) {
     foreach ($id in $required.Keys | Where-Object { $_ -ne 'UMBFY.Umbraco.Shared' }) {
         $rewriteArgs += @('--dep', "$id=$($required[$id])")
     }
-    $rewriteArgs += @($UmbfySharedDependencyRange, $nupkg.FullName)
+    $rewriteArgs += @((Get-UmbfySharedDependencyRange $Name), $nupkg.FullName)
     Invoke-Native -FilePath $python.File -ArgumentList ($python.Prefix + $rewriteArgs) -WorkingDirectory $repo
 }
 

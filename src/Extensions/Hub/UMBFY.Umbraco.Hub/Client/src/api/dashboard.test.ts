@@ -58,6 +58,7 @@ describe("packageStatus and packageLicence", () => {
   it("shows a dash for free packages and warns on expired licences", () => {
     expect(packageLicence(pkg()).label).toBe("—");
     expect(packageLicence(pkg({ licensePlan: "Pro", licenseStatus: "Active" }))).toEqual({ label: "Pro · Active", tone: "positive" });
+    expect(packageLicence(pkg({ licensePlan: "Agency", licenseStatus: "Active", licenseSites: 8 })).label).toBe("Agency · Active · 8 sites");
     expect(packageLicence(pkg({ licensePlan: "Pro", licenseStatus: "Expired" })).tone).toBe("warning");
   });
 });
