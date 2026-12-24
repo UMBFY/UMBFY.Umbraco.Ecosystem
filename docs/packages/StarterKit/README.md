@@ -232,7 +232,7 @@ closes only with the release-candidate evidence it asks for (both Umbraco channe
 | #270 | Header burger menu and mobile Bottom Dock | Built (mobile navigation, 0.95 Bottom Dock); browser evidence on Umbraco 17.9 and 18.4 (RELEASE-GATES §21) |
 | #271 | Maps and locations | Built (0.96 Map & Location); browser evidence on Umbraco 17.9 and 18.4 (RELEASE-GATES §21) |
 | #272 | Safe Embed and approved widgets | Built (0.97 Safe Embed, 0.101 HTML Embed, ADR-0017); browser evidence on Umbraco 17.9 and 18.4 (RELEASE-GATES §21) |
-| #265 | Release-candidate audit and component acceptance matrix | Open |
+| #265 | Release-candidate audit and component acceptance matrix | 0.106.0 RC: every Accepted design (159) found in the browser on Umbraco 17.9 and 18.4, gallery of 161 pictures (RELEASE-GATES §25). Open until you review the gallery |
 | #266 | Fresh NuGet install and upgrade regression, Umbraco 17/18 | Evidence complete locally on 17.9 and 18.4: a fresh install with Shared/Hub from nuget.org, first and second website, publish, restart (RELEASE-GATES §23); upgrade 0.104 → 0.105 with real content (gate 10). Open until CI runs it |
 | #268 | Security, accessibility, SEO and performance gates | Gates added in #512 (versioned asset URLs, anti-spam, first paint; RELEASE-GATES §24). Open until CI runs them |
 | #269 | NuGet and Marketplace release preparation | Package checks pass on `develop` 0.106.0, dependencies resolve from nuget.org, no source maps shipped (FIRST-PUBLICATION, "Starter Kit"). Bumped to 0.106.0; waits on your publish |

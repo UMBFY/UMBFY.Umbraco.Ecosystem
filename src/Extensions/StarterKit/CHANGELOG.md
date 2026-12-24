@@ -2,7 +2,18 @@
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+
+- Two Columns, Three Columns and Section blocks now write `data-umbfy-variant` and a real
+  `umbfy-component--variant-*` class (`two-equal`, `thirty-seventy`, …, `three-equal`, `default`) like every other
+  component. Before, they always said `variant-default`, so the designs could not be told apart in the page (#265).
+- The Columns designs are labelled 33/67 and 67/33, as stored and rendered, instead of 30/70 and 70/30. Ids
+  unchanged.
+
+### Added
+
+- `tests/qa/suites/21-variant-gallery.spec.mjs` (opt-in, `UMBFY_QA_VARIANT_GALLERY=1`): one picture of every
+  component design on the showcase plus an `index.html` contact sheet, for the human visual pass.
 
 ## 0.106.0
 

@@ -205,11 +205,14 @@ public sealed class ComponentAcceptanceTests
         sb.Append("#265 closed two mismatches between the registry and the schema rather than reporting them again.\n");
         sb.Append("The Columns component advertised a one-column and a four-column design that no block could store;\n");
         sb.Append("it now advertises the five ratios the two-column block really accepts, written to its own Column\n");
-        sb.Append("Widths setting, plus the three-column design, demonstrated with the Three Columns block.\n\n");
+        sb.Append("Widths setting, plus the three-column design, demonstrated with the Three Columns block.\n");
+        sb.Append("On the 0.106.0 release candidate the blocks also name that design in `data-umbfy-variant`, so the\n");
+        sb.Append("browser pass can tell the six apart (RELEASE-GATES section 25).\n\n");
 
         sb.Append("## What this does not prove\n\n");
-        sb.Append("Rendering markup is not the same as looking right. Visual regression covers the pages the browser\n");
-        sb.Append("suites visit, not all of these variants, and no row here claims a human has looked at it.\n\n");
+        sb.Append("Rendering markup is not the same as looking right. The browser pass (`04-component-render`) finds\n");
+        sb.Append("every Accepted variant on a page on both channels, and `21-variant-gallery` takes a picture of each\n");
+        sb.Append("for a person to review (RELEASE-GATES section 25). No row here claims a human has signed one off.\n\n");
 
         foreach (IGrouping<string, Case> group in cases.GroupBy(c => c.Category, StringComparer.Ordinal))
         {
