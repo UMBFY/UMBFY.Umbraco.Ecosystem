@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using NPoco;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
@@ -115,6 +116,42 @@ public sealed class ContentStudioDatabaseHostTests(ContentStudioHost host)
         Guid[] all = [.. claims.SelectMany(c => c).Where(created.Contains)];
         Assert.Equal(created.Count, all.Length);
         Assert.Equal(created.Count, all.Distinct().Count());
+    }
+
+    /// <summary>
+    /// The worker polls all the time, also while Umbraco installs or saves. On SQLite any change that it makes breaks a
+    /// transaction of somebody else that has read and is about to write.
+    /// </summary>
+    [Fact]
+    public async Task AnEmptyQueue_IsPolled_WithoutDisturbingAnotherTransaction()
+    {
+        if (host.UsesSqlServer)
+            return; // Only SQLite works like this.
+
+        host.PauseWorker(true);
+        using var resume = new Resume(() => host.PauseWorker(false));
+        IGenerationJobStore store = host.Get<IGenerationJobStore>();
+        while (await store.TryClaimNextAsync("test", DateTime.UtcNow.AddMinutes(5), DateTime.UtcNow) is { } left)
+            Assert.True(await store.TryFailAsync(left, "test", left.Revision, Audit(left.Id)));
+
+        string connectionString = new SqliteConnectionStringBuilder(host.Get<IConfiguration>().GetConnectionString("umbracoDbDSN"))
+        {
+            Cache = SqliteCacheMode.Private,
+            DefaultTimeout = 2,
+        }.ConnectionString;
+        await using var other = new SqliteConnection(connectionString);
+        await other.OpenAsync();
+        await using SqliteTransaction transaction = other.BeginTransaction(deferred: true);
+        await using SqliteCommand command = other.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "SELECT COUNT(*) FROM umbracoLock";
+        await command.ExecuteScalarAsync();
+
+        await store.RecoverExpiredLeasesAsync(DateTime.UtcNow, 3);
+        Assert.Null(await store.TryClaimNextAsync("test", DateTime.UtcNow.AddMinutes(5), DateTime.UtcNow));
+
+        command.CommandText = "UPDATE umbracoLock SET value = value";
+        Assert.True(await command.ExecuteNonQueryAsync() > 0);
     }
 
     private static GenerationJobAuditDto Audit(Guid jobId) => new() { Id = Guid.NewGuid(), JobId = jobId, OccurredUtc = DateTime.UtcNow };
