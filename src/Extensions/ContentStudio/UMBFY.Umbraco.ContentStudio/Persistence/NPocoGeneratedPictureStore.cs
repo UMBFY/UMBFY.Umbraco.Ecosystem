@@ -16,7 +16,7 @@ public sealed class NPocoGeneratedPictureStore : IGeneratedPictureStore
     {
         ArgumentNullException.ThrowIfNull(picture);
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         scope.Database.Execute($"DELETE FROM {Pictures} WHERE jobId = @0", picture.JobId);
         scope.Database.Insert(picture);
         scope.Complete();
@@ -48,7 +48,7 @@ public sealed class NPocoGeneratedPictureStore : IGeneratedPictureStore
     public Task MarkApprovedAsync(Guid jobId, Guid mediaKey, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         scope.Database.Execute(
             $"UPDATE {Pictures} SET mediaKey = @0, content = @1 WHERE jobId = @2", mediaKey, Array.Empty<byte>(), jobId);
         scope.Complete();
@@ -58,7 +58,7 @@ public sealed class NPocoGeneratedPictureStore : IGeneratedPictureStore
     public Task<int> DeleteExpiredAsync(DateTime nowUtc, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int deleted = scope.Database.Execute($"DELETE FROM {Pictures} WHERE expiresUtc <= @0", nowUtc);
         scope.Complete();
         return Task.FromResult(deleted);

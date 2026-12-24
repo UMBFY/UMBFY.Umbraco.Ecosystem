@@ -1,8 +1,8 @@
-using NPoco;
+using System.Globalization;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 using Umbraco.Cms.Core.Packaging;
 using Umbraco.Cms.Infrastructure.Migrations;
-using Umbraco.Cms.Infrastructure.Persistence;
+using Umbraco.Cms.Infrastructure.Persistence.DatabaseModelDefinitions;
 
 namespace UMBFY.Umbraco.ContentStudio.Persistence;
 
@@ -130,7 +130,7 @@ public sealed class CreateContentStudioGenerationJobTables : AsyncMigrationBase
     }
 }
 
-public sealed class CreateContentStudioProposalTables : AsyncMigrationBase
+public sealed class CreateContentStudioProposalTables : ContentStudioColumnMigration
 {
     public CreateContentStudioProposalTables(IMigrationContext context)
         : base(context)
@@ -141,8 +141,7 @@ public sealed class CreateContentStudioProposalTables : AsyncMigrationBase
     {
         // Expand: brief column on existing job rows (fresh installs already have it via GenerationJobDto).
         string jobs = ContentStudioPersistenceConstants.JobTableName;
-        if (TableExists(jobs) && !ColumnExists(jobs, "briefText"))
-            AddColumn<GenerationJobDto>(jobs, "briefText");
+        AddRequiredColumn<GenerationJobDto>(jobs, "briefText", string.Empty);
 
         if (!TableExists(ContentStudioPersistenceConstants.ProposalTableName))
             Create.Table<ProposalDto>().Do();
@@ -173,7 +172,7 @@ public sealed class CreateContentStudioApplyRevertTables : AsyncMigrationBase
     }
 }
 
-public sealed class CreateContentStudioAiOAuthTables : AsyncMigrationBase
+public sealed class CreateContentStudioAiOAuthTables : ContentStudioColumnMigration
 {
     public CreateContentStudioAiOAuthTables(IMigrationContext context)
         : base(context)
@@ -183,21 +182,16 @@ public sealed class CreateContentStudioAiOAuthTables : AsyncMigrationBase
     protected override Task MigrateAsync()
     {
         string connections = ContentStudioPersistenceConstants.AiConnectionTableName;
-        // SQLite refuses ADD COLUMN … NOT NULL without a default when the table already has rows.
-        if (TableExists(connections) && !ColumnExists(connections, "ownerUserKey"))
-            AddNotNullColumnSqliteAware(connections, "ownerUserKey", $"TEXT NOT NULL DEFAULT '{Guid.Empty:D}'", () => AddColumn<AiConnectionDto>(connections, "ownerUserKey"));
+        AddRequiredColumn<AiConnectionDto>(connections, "ownerUserKey", Guid.Empty.ToString());
 
         if (!TableExists(ContentStudioPersistenceConstants.AiOAuthTransactionTableName))
             Create.Table<AiOAuthTransactionDto>().Do();
 
         return Task.CompletedTask;
     }
-
-    private void AddNotNullColumnSqliteAware(string table, string column, string sqliteDefinition, Action sqlServerAdd)
-        => ContentStudioOAuthColumnMigration.AddNotNull(Database, DatabaseType, table, column, sqliteDefinition, sqlServerAdd);
 }
 
-public sealed class ApplyContentStudioAiOAuthSecurity : AsyncMigrationBase
+public sealed class ApplyContentStudioAiOAuthSecurity : ContentStudioColumnMigration
 {
     public ApplyContentStudioAiOAuthSecurity(IMigrationContext context)
         : base(context)
@@ -207,33 +201,19 @@ public sealed class ApplyContentStudioAiOAuthSecurity : AsyncMigrationBase
     protected override Task MigrateAsync()
     {
         string credentials = ContentStudioPersistenceConstants.AiCredentialTableName;
-        if (TableExists(credentials))
-        {
-            if (!ColumnExists(credentials, "oauthTokenRevision"))
-                AddNotNullColumnSqliteAware(credentials, "oauthTokenRevision", "INTEGER NOT NULL DEFAULT 0", () => AddColumn<AiCredentialDto>(credentials, "oauthTokenRevision"));
-            if (!ColumnExists(credentials, "refreshLeaseExpiresUtc"))
-                AddNotNullColumnSqliteAware(credentials, "refreshLeaseExpiresUtc", "TEXT NOT NULL DEFAULT '0001-01-01 00:00:00'", () => AddColumn<AiCredentialDto>(credentials, "refreshLeaseExpiresUtc"));
-            if (!ColumnExists(credentials, "refreshLeaseOwner"))
-                AddNotNullColumnSqliteAware(credentials, "refreshLeaseOwner", $"TEXT NOT NULL DEFAULT '{Guid.Empty:D}'", () => AddColumn<AiCredentialDto>(credentials, "refreshLeaseOwner"));
-        }
+        AddRequiredColumn<AiCredentialDto>(credentials, "oauthTokenRevision", "0");
+        AddRequiredColumn<AiCredentialDto>(credentials, "refreshLeaseExpiresUtc", NoLease);
+        AddRequiredColumn<AiCredentialDto>(credentials, "refreshLeaseOwner", Guid.Empty.ToString());
 
         string transactions = ContentStudioPersistenceConstants.AiOAuthTransactionTableName;
-        if (TableExists(transactions))
-        {
-            if (!ColumnExists(transactions, "requireIdToken"))
-                AddNotNullColumnSqliteAware(transactions, "requireIdToken", "INTEGER NOT NULL DEFAULT 1", () => AddColumn<AiOAuthTransactionDto>(transactions, "requireIdToken"));
-            if (!ColumnExists(transactions, "oidcMetadataAddress"))
-                AddNotNullColumnSqliteAware(transactions, "oidcMetadataAddress", "TEXT NOT NULL DEFAULT ''", () => AddColumn<AiOAuthTransactionDto>(transactions, "oidcMetadataAddress"));
-        }
+        AddRequiredColumn<AiOAuthTransactionDto>(transactions, "requireIdToken", "1");
+        AddRequiredColumn<AiOAuthTransactionDto>(transactions, "oidcMetadataAddress", string.Empty);
 
         return Task.CompletedTask;
     }
-
-    private void AddNotNullColumnSqliteAware(string table, string column, string sqliteDefinition, Action sqlServerAdd)
-        => ContentStudioOAuthColumnMigration.AddNotNull(Database, DatabaseType, table, column, sqliteDefinition, sqlServerAdd);
 }
 
-public sealed class ApplyContentStudioAiOAuthLifecycle : AsyncMigrationBase
+public sealed class ApplyContentStudioAiOAuthLifecycle : ContentStudioColumnMigration
 {
     public ApplyContentStudioAiOAuthLifecycle(IMigrationContext context)
         : base(context)
@@ -243,45 +223,38 @@ public sealed class ApplyContentStudioAiOAuthLifecycle : AsyncMigrationBase
     protected override Task MigrateAsync()
     {
         string transactions = ContentStudioPersistenceConstants.AiOAuthTransactionTableName;
-        if (!TableExists(transactions))
-            return Task.CompletedTask;
-
-        if (!ColumnExists(transactions, "expectedConnectionRevision"))
-            AddNotNullColumnSqliteAware(transactions, "expectedConnectionRevision", "INTEGER NOT NULL DEFAULT 0", () => AddColumn<AiOAuthTransactionDto>(transactions, "expectedConnectionRevision"));
-        if (!ColumnExists(transactions, "expectedCredentialRevision"))
-            AddNotNullColumnSqliteAware(transactions, "expectedCredentialRevision", "INTEGER NOT NULL DEFAULT 0", () => AddColumn<AiOAuthTransactionDto>(transactions, "expectedCredentialRevision"));
-        if (!ColumnExists(transactions, "expectedOAuthTokenRevision"))
-            AddNotNullColumnSqliteAware(transactions, "expectedOAuthTokenRevision", "INTEGER NOT NULL DEFAULT 0", () => AddColumn<AiOAuthTransactionDto>(transactions, "expectedOAuthTokenRevision"));
+        AddRequiredColumn<AiOAuthTransactionDto>(transactions, "expectedConnectionRevision", "0");
+        AddRequiredColumn<AiOAuthTransactionDto>(transactions, "expectedCredentialRevision", "0");
+        AddRequiredColumn<AiOAuthTransactionDto>(transactions, "expectedOAuthTokenRevision", "0");
 
         return Task.CompletedTask;
     }
-
-    private void AddNotNullColumnSqliteAware(string table, string column, string sqliteDefinition, Action sqlServerAdd)
-        => ContentStudioOAuthColumnMigration.AddNotNull(Database, DatabaseType, table, column, sqliteDefinition, sqlServerAdd);
 }
 
 /// <summary>
-/// SQLite cannot add a NOT NULL column without a DEFAULT when the target table already has rows.
-/// Package upgrades that widen existing AI connection / OAuth tables must supply defaults on SQLite;
-/// SQL Server continues to use Umbraco's typed <c>AddColumn</c> path.
+/// Adds required columns to tables that may already have rows. SQL Server and SQLite both refuse that without a
+/// default value, and Umbraco's <c>AddColumn</c> only writes one when the DTO declares it.
 /// </summary>
-internal static class ContentStudioOAuthColumnMigration
+public abstract class ContentStudioColumnMigration : AsyncMigrationBase
 {
-    public static void AddNotNull(
-        IUmbracoDatabase database,
-        IDatabaseType databaseType,
-        string table,
-        string column,
-        string sqliteDefinition,
-        Action sqlServerAdd)
+    protected ContentStudioColumnMigration(IMigrationContext context)
+        : base(context)
     {
-        if (databaseType == DatabaseType.SQLite)
-        {
-            database.Execute($"ALTER TABLE [{table}] ADD COLUMN [{column}] {sqliteDefinition}");
-            return;
-        }
+    }
 
-        sqlServerAdd();
+    /// <summary><see cref="ContentStudioPersistenceConstants.NoLeaseExpiresUtc"/>, in a form that both databases read.</summary>
+    protected const string NoLease = "2000-01-01 00:00:00";
+
+    /// <summary>Adds the column when the table is there without it. Existing rows get <paramref name="value"/>.</summary>
+    protected void AddRequiredColumn<TDto>(string table, string column, string value)
+    {
+        if (!TableExists(table) || ColumnExists(table, column))
+            return;
+
+        ColumnDefinition definition = DefinitionFactory.GetTableDefinition(typeof(TDto), SqlSyntax).Columns.Single(c => c.Name == column);
+        definition.DefaultValue = value;
+        Database.Execute(string.Format(
+            CultureInfo.InvariantCulture, SqlSyntax.AddColumn, SqlSyntax.GetQuotedTableName(table), SqlSyntax.Format(definition)));
     }
 }
 
@@ -313,7 +286,7 @@ public sealed class CreateContentStudioBusinessIntelligenceTables : AsyncMigrati
     }
 }
 
-public sealed class CreateContentStudioKnowledgeExtractionTables : AsyncMigrationBase
+public sealed class CreateContentStudioKnowledgeExtractionTables : ContentStudioColumnMigration
 {
     public CreateContentStudioKnowledgeExtractionTables(IMigrationContext context)
         : base(context)
@@ -330,16 +303,9 @@ public sealed class CreateContentStudioKnowledgeExtractionTables : AsyncMigratio
 
             if (!ColumnExists(sources, "lastError"))
                 AddColumn<KnowledgeSourceDto>(sources, "lastError");
-
-            if (!ColumnExists(sources, "itemCount"))
-            {
-                AddNotNullColumnSqliteAware(
-                    sources,
-                    "itemCount",
-                    "INTEGER NOT NULL DEFAULT 0",
-                    () => AddColumn<KnowledgeSourceDto>(sources, "itemCount"));
-            }
         }
+
+        AddRequiredColumn<KnowledgeSourceDto>(sources, "itemCount", "0");
 
         if (!TableExists(ContentStudioPersistenceConstants.KnowledgeItemTableName))
             Create.Table<KnowledgeItemDto>().Do();
@@ -349,12 +315,9 @@ public sealed class CreateContentStudioKnowledgeExtractionTables : AsyncMigratio
 
         return Task.CompletedTask;
     }
-
-    private void AddNotNullColumnSqliteAware(string table, string column, string sqliteDefinition, Action sqlServerAdd)
-        => ContentStudioOAuthColumnMigration.AddNotNull(Database, DatabaseType, table, column, sqliteDefinition, sqlServerAdd);
 }
 
-public sealed class CreateContentStudioBusinessDiscoveryTables : AsyncMigrationBase
+public sealed class CreateContentStudioBusinessDiscoveryTables : ContentStudioColumnMigration
 {
     public CreateContentStudioBusinessDiscoveryTables(IMigrationContext context)
         : base(context)
@@ -364,8 +327,7 @@ public sealed class CreateContentStudioBusinessDiscoveryTables : AsyncMigrationB
     protected override Task MigrateAsync()
     {
         string jobs = ContentStudioPersistenceConstants.JobTableName;
-        if (TableExists(jobs) && !ColumnExists(jobs, "jobContextJson"))
-            AddColumn<GenerationJobDto>(jobs, "jobContextJson");
+        AddRequiredColumn<GenerationJobDto>(jobs, "jobContextJson", string.Empty);
 
         if (!TableExists(ContentStudioPersistenceConstants.BizDiscoveryProposalTableName))
             Create.Table<BusinessDiscoveryProposalDto>().Do();
@@ -396,7 +358,7 @@ public sealed class CreateContentStudioBusinessDiscoveryApplyTables : AsyncMigra
     }
 }
 
-public sealed class ApplyContentStudioBusinessDiscoveryApplyLifecycle : AsyncMigrationBase
+public sealed class ApplyContentStudioBusinessDiscoveryApplyLifecycle : ContentStudioColumnMigration
 {
     public ApplyContentStudioBusinessDiscoveryApplyLifecycle(IMigrationContext context)
         : base(context)
@@ -406,14 +368,11 @@ public sealed class ApplyContentStudioBusinessDiscoveryApplyLifecycle : AsyncMig
     protected override Task MigrateAsync()
     {
         string applies = ContentStudioPersistenceConstants.BizDiscoveryApplyTableName;
-        if (TableExists(applies) && !ColumnExists(applies, "leaseOwner"))
-            AddColumn<BusinessDiscoveryApplyDto>(applies, "leaseOwner");
-        if (TableExists(applies) && !ColumnExists(applies, "leaseExpiresUtc"))
-            AddColumn<BusinessDiscoveryApplyDto>(applies, "leaseExpiresUtc");
+        AddRequiredColumn<BusinessDiscoveryApplyDto>(applies, "leaseOwner", Guid.Empty.ToString());
+        AddRequiredColumn<BusinessDiscoveryApplyDto>(applies, "leaseExpiresUtc", NoLease);
 
         string applyItems = ContentStudioPersistenceConstants.BizDiscoveryApplyItemTableName;
-        if (TableExists(applyItems) && !ColumnExists(applyItems, "expectedValue"))
-            AddColumn<BusinessDiscoveryApplyItemDto>(applyItems, "expectedValue");
+        AddRequiredColumn<BusinessDiscoveryApplyItemDto>(applyItems, "expectedValue", string.Empty);
 
         return Task.CompletedTask;
     }

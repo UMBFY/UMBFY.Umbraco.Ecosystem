@@ -7,6 +7,7 @@ name: Release Package
 # Examples: Shared/v1.0.0 | Hub/v1.0.0-rc.1 | MediaOrder/v0.1.0 | Collaboration/v1.0.0 | ContentGuard/v1.0.0 | EnvironmentManager/v1.0.0-rc.1
 #
 # Publish order: Shared first, then Hub (optional), then dependent extensions.
+# Content Studio also needs its contracts first: ContentStudio.AI.Abstractions/v0.3.1, then ContentStudio and its AI providers.
 # Do not use legacy shapes such as collaboration-v1.0.0 — recreate as Collaboration/v1.0.0.
 on:
   push:
@@ -62,7 +63,8 @@ jobs:
           if [[ "$NAME" == "Shared" ]]; then
             SEARCH_DIR="src/Shared"
           else
-            SEARCH_DIR="src/Extensions/${NAME}"
+            # A package such as ContentStudio.AI.OpenAI lives in the folder of its extension.
+            SEARCH_DIR="src/Extensions/${NAME%%.*}"
           fi
 
           if [[ ! -d "$SEARCH_DIR" ]]; then

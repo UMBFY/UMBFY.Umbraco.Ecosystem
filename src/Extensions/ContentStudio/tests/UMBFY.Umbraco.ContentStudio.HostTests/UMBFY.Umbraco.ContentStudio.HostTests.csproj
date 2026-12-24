@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
-  <!-- Boots a real Umbraco site on SQLite with Content Studio and nothing else, so it also proves the package needs no Starter Kit. -->
+  <!-- Boots a real Umbraco site on SQLite, or on SQL Server when CONTENT_STUDIO_SQLSERVER_CONNECTION is set, with Content Studio and nothing else, so it also proves the package needs no Starter Kit. -->
   <PropertyGroup>
     <OutputType>Library</OutputType>
     <IsPackable>false</IsPackable>

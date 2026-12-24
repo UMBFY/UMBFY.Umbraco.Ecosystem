@@ -19,7 +19,7 @@ public sealed class NPocoSemanticMappingStore : ISemanticMappingStore
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         Sql sql = new Sql($"SELECT * FROM {ContentStudioPersistenceConstants.MappingTableName} WHERE 1=1");
         if (siteRootKey is Guid site)
             sql = sql.Append(" AND siteRootKey = @0", site);
@@ -34,7 +34,7 @@ public sealed class NPocoSemanticMappingStore : ISemanticMappingStore
     public Task<SemanticMappingDto?> GetMappingAsync(Guid id, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         SemanticMappingDto? row = scope.Database.SingleOrDefaultById<SemanticMappingDto>(id);
         scope.Complete();
         return Task.FromResult(row);
@@ -50,7 +50,7 @@ public sealed class NPocoSemanticMappingStore : ISemanticMappingStore
     {
         cancellationToken.ThrowIfCancellationRequested();
         culture = NormalizeCulture(culture);
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         SemanticMappingDto? row = scope.Database.FirstOrDefault<SemanticMappingDto>(
             $"SELECT * FROM {ContentStudioPersistenceConstants.MappingTableName} WHERE siteRootKey = @0 AND scopeKind = @1 AND contentTypeKey = @2 AND culture = @3 AND role = @4",
             siteRootKey,
@@ -67,7 +67,7 @@ public sealed class NPocoSemanticMappingStore : ISemanticMappingStore
         ArgumentNullException.ThrowIfNull(dto);
         cancellationToken.ThrowIfCancellationRequested();
         dto.Culture = NormalizeCulture(dto.Culture);
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         scope.Database.Insert(dto);
         scope.Complete();
         return Task.CompletedTask;
@@ -78,7 +78,7 @@ public sealed class NPocoSemanticMappingStore : ISemanticMappingStore
         ArgumentNullException.ThrowIfNull(dto);
         cancellationToken.ThrowIfCancellationRequested();
         dto.Culture = NormalizeCulture(dto.Culture);
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         // Cast nullable columns through object? so NPoco's params object[] accepts DBNull-equivalent nulls (CS8604).
         int affected = scope.Database.Execute(
             $@"UPDATE {ContentStudioPersistenceConstants.MappingTableName}
@@ -110,7 +110,7 @@ WHERE id = @15 AND revision = @16",
     public Task<bool> DeleteMappingAsync(Guid id, int expectedRevision, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"DELETE FROM {ContentStudioPersistenceConstants.MappingTableName} WHERE id = @0 AND revision = @1",
             id,
@@ -125,7 +125,7 @@ WHERE id = @15 AND revision = @16",
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         Sql sql = new Sql($"SELECT * FROM {ContentStudioPersistenceConstants.GuidanceTableName} WHERE 1=1");
         if (siteRootKey is Guid site)
             sql = sql.Append(" AND siteRootKey = @0", site);
@@ -140,7 +140,7 @@ WHERE id = @15 AND revision = @16",
     public Task<SemanticGuidanceDto?> GetGuidanceAsync(Guid id, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         SemanticGuidanceDto? row = scope.Database.SingleOrDefaultById<SemanticGuidanceDto>(id);
         scope.Complete();
         return Task.FromResult(row);
@@ -151,7 +151,7 @@ WHERE id = @15 AND revision = @16",
         ArgumentNullException.ThrowIfNull(dto);
         cancellationToken.ThrowIfCancellationRequested();
         dto.Culture = NormalizeCulture(dto.Culture);
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         scope.Database.Insert(dto);
         scope.Complete();
         return Task.CompletedTask;
@@ -162,7 +162,7 @@ WHERE id = @15 AND revision = @16",
         ArgumentNullException.ThrowIfNull(dto);
         cancellationToken.ThrowIfCancellationRequested();
         dto.Culture = NormalizeCulture(dto.Culture);
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $@"UPDATE {ContentStudioPersistenceConstants.GuidanceTableName}
 SET siteRootKey = @0, scopeKind = @1, contentTypeKey = @2, contentTypeAlias = @3, culture = @4, role = @5,
@@ -188,7 +188,7 @@ WHERE id = @11 AND revision = @12",
     public Task<bool> DeleteGuidanceAsync(Guid id, int expectedRevision, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"DELETE FROM {ContentStudioPersistenceConstants.GuidanceTableName} WHERE id = @0 AND revision = @1",
             id,
@@ -201,7 +201,7 @@ WHERE id = @11 AND revision = @12",
     {
         ArgumentNullException.ThrowIfNull(dto);
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         scope.Database.Insert(dto);
         scope.Complete();
         return Task.CompletedTask;
@@ -218,7 +218,7 @@ WHERE id = @11 AND revision = @12",
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         foreach (SemanticMappingDto dto in mappings)
         {
             dto.Culture = NormalizeCulture(dto.Culture);

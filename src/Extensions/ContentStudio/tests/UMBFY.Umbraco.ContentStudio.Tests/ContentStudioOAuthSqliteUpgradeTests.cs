@@ -36,7 +36,7 @@ public sealed class ContentStudioOAuthSqliteUpgradeTests : IDisposable
         Guid id = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
         Execute($"INSERT INTO [{table}] ([id],[displayName],[providerId],[revision]) VALUES ('{id:D}','Pilot Conn','openai',3);");
 
-        // Same SQL shape as ContentStudioOAuthColumnMigration for SQLite.
+        // The real upgrade runs in ContentStudioDatabaseHostTests; this pins the SQLite rule that it relies on.
         Execute($"ALTER TABLE [{table}] ADD COLUMN [ownerUserKey] TEXT NOT NULL DEFAULT '{Guid.Empty:D}'");
         Execute($"ALTER TABLE [{table}] ADD COLUMN [oauthTokenRevision] INTEGER NOT NULL DEFAULT 0");
 

@@ -215,7 +215,7 @@ public sealed class NPocoBusinessDiscoveryApplyStore : IBusinessDiscoveryApplySt
         ArgumentNullException.ThrowIfNull(items);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         try
         {
             scope.Database.Insert(operation);
@@ -332,7 +332,7 @@ public sealed class NPocoBusinessDiscoveryApplyStore : IBusinessDiscoveryApplySt
     {
         ArgumentNullException.ThrowIfNull(items);
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         bool owned = scope.Database.ExecuteScalar<int>(
             $"""
              SELECT COUNT(1) FROM {Applies}
@@ -402,7 +402,7 @@ public sealed class NPocoBusinessDiscoveryApplyStore : IBusinessDiscoveryApplySt
         cancellationToken.ThrowIfCancellationRequested();
 
         DateTime now = DateTime.UtcNow;
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"""
              UPDATE {Proposals}

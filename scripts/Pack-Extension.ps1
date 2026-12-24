@@ -17,9 +17,12 @@ Set-StrictMode -Version Latest
 $repo = Get-RepoRoot
 $project = Get-ExtensionProject $Name
 $isShared = Test-IsSharedPackage $Name
-$tests = @(Get-ChildItem -Path (Get-ExtensionRoot $Name) -Recurse -Filter "UMBFY.Umbraco.$Name.Tests.csproj")
+$isLibrary = Test-IsLibraryPackage $Name
+# The tests of a library package are in the folder of the extension that it belongs to.
+$testRoot = if ($isLibrary) { Split-Path (Get-ExtensionRoot $Name) -Parent } else { Get-ExtensionRoot $Name }
+$tests = @(Get-ChildItem -Path $testRoot -Recurse -Filter "UMBFY.Umbraco.$Name.Tests.csproj")
 
-if (-not $isShared) {
+if (-not $isShared -and -not $isLibrary) {
     $client = Get-ExtensionClient $Name
     $workspace = (Get-Content (Join-Path $client 'package.json') | ConvertFrom-Json).name
     Invoke-Native -FilePath 'npm' -ArgumentList @('run', 'build', '--workspace', $workspace) -WorkingDirectory $repo
@@ -95,17 +98,12 @@ elseif ($nupkg.Name -notlike "$expectedPackageId.*.nupkg") {
 if (-not $isShared -and -not (Test-IsStandalonePackage $Name)) {
     # 'python3' is not a command on Windows; Resolve-Python3 finds whichever name this machine uses.
     $python = Resolve-Python3
-    $rewriteArgs = @(
-        (Join-Path $repo 'scripts/rewrite-nupkg-shared-range.py'),
-        '--dep', "UMBFY.Umbraco.Hub=$UmbfyHubDependencyRange"
-    )
-    # Content Studio also ProjectReferences AI.Abstractions; keep that dependency on the Abstractions package
-    # version (not the Content Studio Version that -p:Version would cascade into the nuspec).
-    if ($Name -eq 'ContentStudio') {
-        $rewriteArgs += @(
-            '--dep',
-            "$UmbfyContentStudioAiAbstractionsPackageId=$UmbfyContentStudioAiAbstractionsDependencyVersion"
-        )
+    $rewriteArgs = @((Join-Path $repo 'scripts/rewrite-nupkg-shared-range.py'))
+    # Content Studio and its AI providers also reference AI.Abstractions. That one keeps its own version: a
+    # -p:Version for the package that is packed would otherwise end up in the nuspec for both.
+    $required = Get-UmbfyRequiredDependency $Name
+    foreach ($id in $required.Keys | Where-Object { $_ -ne 'UMBFY.Umbraco.Shared' }) {
+        $rewriteArgs += @('--dep', "$id=$($required[$id])")
     }
     $rewriteArgs += @($UmbfySharedDependencyRange, $nupkg.FullName)
     Invoke-Native -FilePath $python.File -ArgumentList ($python.Prefix + $rewriteArgs) -WorkingDirectory $repo
