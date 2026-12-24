@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Next
+- **Added:** plans. A website on a live address needs a plan to start work with AI; the free one is enough, after connecting the
+  site in the UMBFY Hub. Local test sites need none. Features and numbers come from the plan, never from the package, and forms
+  show how many new and translated pages are left. See `docs/packages/ContentStudio/LICENSING.md`.
+- **Changed:** the package now has the UMBFY Commercial Software Licence. The AI connector packages stay MIT.
+- **Changed:** the database gets one new table, `umbfyContentStudioPlanUse`.
 - **Added:** the page "AI connectors". It shows every installed AI package with a switch, all connections, and which AI does
   what on each website. The AI tab of Settings moved there; old links still work.
 - **Added:** a connection can allow several text and picture models. Every form has one "AI model" list, so each request can use

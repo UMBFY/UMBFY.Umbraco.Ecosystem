@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using UMBFY.Umbraco.ContentStudio.Authorization;
+using UMBFY.Umbraco.ContentStudio.Licensing;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using UMBFY.Umbraco.ContentStudio.Semantics;
 using Umbraco.Cms.Api.Management.Controllers;
@@ -17,6 +18,7 @@ namespace UMBFY.Umbraco.ContentStudio.Api;
 [ApiVersion("1.0")]
 [VersionedApiBackOfficeRoute("umbfy/content-studio/mappings/ai")]
 [ApiExplorerSettings(GroupName = ContentStudioConstants.ApiGroupName)]
+[ContentStudioPlanErrors]
 [Authorize(Policy = ContentStudioAuthorizationPolicies.ManageMappings)]
 public sealed class ContentStudioAiMappingController : ManagementApiControllerBase
 {

@@ -52,6 +52,7 @@ import {
   studioCultureFilterFromSelection,
   studioCultureListQuery,
 } from "./studio-destination.shared.js";
+import "../plan/content-studio-plan.element.js";
 
 /** What people come here to do, in the order they usually do it. */
 const TASKS = [
@@ -280,6 +281,7 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
           this.localize.term("contentStudio_studioOverviewTitle"),
           this.localize.term("contentStudio_studioOverviewIntro"),
         )}
+        <umbfy-content-studio-plan topic="all"></umbfy-content-studio-plan>
 
         ${needsAi
           ? html`

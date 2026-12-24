@@ -50,6 +50,8 @@ describe("Content Studio English localization", () => {
       ...termsUsedIn("modals/content-request.modal.element.ts"),
       ...termsUsedIn("modals/content-requests.modal.element.ts"),
       ...termsUsedIn("components/health-terms.ts"),
+      ...termsUsedIn("components/plan/content-studio-plan.element.ts"),
+      ...termsUsedIn("components/plan/plan-note.ts"),
       ...termsUsedIn("manifests.ts"),
       ...termsUsedIn("ui/content-studio-studio-toolbar.element.ts"),
       ...termsUsedIn("ui/umbfy-content-studio-section-main-views.element.ts"),

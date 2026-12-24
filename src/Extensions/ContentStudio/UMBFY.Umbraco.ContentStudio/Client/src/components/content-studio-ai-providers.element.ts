@@ -37,6 +37,7 @@ import { CONTENT_STUDIO_AI_MODELS_MODAL } from "../modals/ai-models.modal.token.
 import { IMAGE_MODEL_FIELD } from "./studio/model-picker.helpers.js";
 import { INSTALLATION_WIDE_SCOPE } from "./studio/ai-connection-wizard.js";
 import "./studio/content-studio-data-protection-readiness.element.js";
+import "./plan/content-studio-plan.element.js";
 
 const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
   unauthorized: "contentStudio_statusUnauthorized",
@@ -396,6 +397,7 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
   #renderConnections(data: ContentStudioAiProvidersResponse) {
     if (!data.providers.length) return nothing;
     return html`<uui-box headline=${this.localize.term("contentStudio_aiConnectionsTitle")}>
+      <umbfy-content-studio-plan topic="connections"></umbfy-content-studio-plan>
       <uui-button
         slot="header-actions"
         look=${this._connections.length ? "secondary" : "primary"}

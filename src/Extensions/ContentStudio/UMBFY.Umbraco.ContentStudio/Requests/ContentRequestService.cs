@@ -10,6 +10,7 @@ using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Jobs;
+using UMBFY.Umbraco.ContentStudio.Licensing;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
@@ -58,6 +59,7 @@ public sealed class ContentRequestService : IContentRequestService
     private readonly IProposalStore _proposals;
     private readonly IOptionsMonitor<ContentStudioAiJobsOptions> _options;
     private readonly IDataProtector _protector;
+    private readonly IContentStudioPlan? _plan;
 
     public ContentRequestService(
         IContentRequestPages pages,
@@ -71,8 +73,10 @@ public sealed class ContentRequestService : IContentRequestService
         IGenerationJobStore jobStore,
         IProposalStore proposals,
         IOptionsMonitor<ContentStudioAiJobsOptions> options,
-        IDataProtectionProvider dataProtection)
+        IDataProtectionProvider dataProtection,
+        IContentStudioPlan? plan = null)
     {
+        _plan = plan;
         _pages = pages ?? throw new ArgumentNullException(nameof(pages));
         _access = access ?? throw new ArgumentNullException(nameof(access));
         _routing = routing ?? throw new ArgumentNullException(nameof(routing));
@@ -243,6 +247,14 @@ public sealed class ContentRequestService : IContentRequestService
                         ? await PageTextAsync(request, page, culture, user, cancellationToken).ConfigureAwait(false)
                         : await FieldsAsync(request, page, culture, connection, user, cancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
             work.Add(prepared ?? new Work(Item(request, page, culture, 0) with { SkippedReason = reason }, null));
+        }
+
+        if (_plan is not null && request.Kind == ContentRequestKinds.Translate)
+        {
+            await _plan.EnsurePagesLeftAsync(
+                    [.. work.Where(w => w.Start is not null).Select(w => ContentStudioPlan.TranslatedPage(w.Item.ContentKey, w.Item.Culture))],
+                    cancellationToken)
+                .ConfigureAwait(false);
         }
 
         // The confirmation covers what the person saw: the same pages, the same estimates, the same connection.

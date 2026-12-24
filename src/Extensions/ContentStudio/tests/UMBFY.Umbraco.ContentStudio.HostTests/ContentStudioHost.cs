@@ -98,6 +98,8 @@ public sealed class ContentStudioHost : IAsyncLifetime
             ["Umbraco:CMS:Unattended:UnattendedUserPassword"] = Guid.NewGuid().ToString("N") + "aA1!",
             ["Umbraco:CMS:ModelsBuilder:ModelsMode"] = "Nothing",
             ["Umbraco:CMS:Hosting:Debug"] = "false",
+            // Jobs are started without a browser here, so this address says that it is a local test site.
+            ["Umbraco:CMS:WebRouting:UmbracoApplicationUrl"] = "https://localhost/",
             ["UMBFY:ContentStudio:Ai:DurableKeyRingAttested"] = "true",
             ["UMBFY:ContentStudio:Ai:AllowedOutboundHosts:0"] = "api.provider.example",
             ["UMBFY:ContentStudio:Ai:Jobs:PollIntervalSeconds"] = "1",

@@ -37,6 +37,7 @@ Licence below. Their applicable terms are in LICENSE-COMMERCIAL.txt:
   - UMBFY.Umbraco.StarterKit         (src/Extensions/StarterKit/)
   - UMBFY.Umbraco.ContentGuard       (src/Extensions/ContentGuard/)
   - UMBFY.Umbraco.EnvironmentManager (src/Extensions/EnvironmentManager/)
+  - UMBFY.Umbraco.ContentStudio      (src/Extensions/ContentStudio/UMBFY.Umbraco.ContentStudio/)
 
 The commercial licence permits specified development and basic-feature use and licensed
 use of paid features. It restricts unauthorized source reuse, redistribution and

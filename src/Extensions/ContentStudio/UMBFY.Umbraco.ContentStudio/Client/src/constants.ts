@@ -177,6 +177,7 @@ export const CONTENT_STUDIO_AI_PROVIDERS_PATH = `${API_ROOT}/ai/providers`;
 export const CONTENT_STUDIO_AI_CONNECTIONS_PATH = `${API_ROOT}/ai/connections`;
 export const CONTENT_STUDIO_AI_MODELS_PATH = `${API_ROOT}/ai/models`;
 export const CONTENT_STUDIO_AI_CONSENT_PATH = `${API_ROOT}/ai/consent`;
+export const CONTENT_STUDIO_PLAN_PATH = `${API_ROOT}/plan`;
 export const CONTENT_STUDIO_AI_JOBS_PATH = `${API_ROOT}/ai/jobs`;
 export const CONTENT_STUDIO_AI_PROPOSALS_PATH = `${API_ROOT}/ai/proposals`;
 export const CONTENT_STUDIO_AI_APPLY_PATH = `${API_ROOT}/ai/apply`;

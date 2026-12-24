@@ -60,6 +60,7 @@ import {
 } from "./discovery/content-studio-bi-discovery.element.js";
 import "./discovery/content-studio-bi-discovery.element.js";
 import { contentStudioSelectStyles, selectOptions } from "../ui/select.js";
+import "./plan/content-studio-plan.element.js";
 
 type TabId =
   | "overview"
@@ -1157,6 +1158,7 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
       selected: p.id === this._selectedId,
     }));
     return html`
+      <umbfy-content-studio-plan topic="brand-voice"></umbfy-content-studio-plan>
       <uui-box class="toolbar">
         <div class="row">
           <uui-form-layout-item class="grow">

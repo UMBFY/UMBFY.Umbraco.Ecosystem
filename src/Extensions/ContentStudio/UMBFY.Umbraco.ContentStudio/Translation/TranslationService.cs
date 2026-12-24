@@ -10,6 +10,7 @@ using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Jobs;
+using UMBFY.Umbraco.ContentStudio.Licensing;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
@@ -49,6 +50,7 @@ public sealed class TranslationService : ITranslationService
     private readonly PageTextBusinessContext _business;
     private readonly IDataProtector _protector;
     private readonly ILogger<TranslationService> _logger;
+    private readonly IContentStudioPlan? _plan;
 
     public TranslationService(
         TranslationSource source,
@@ -61,8 +63,10 @@ public sealed class TranslationService : ITranslationService
         BusinessDiscoveryAuthorizationGuard authorization,
         PageTextBusinessContext business,
         IDataProtectionProvider dataProtection,
-        ILogger<TranslationService> logger)
+        ILogger<TranslationService> logger,
+        IContentStudioPlan? plan = null)
     {
+        _plan = plan;
         _source = source ?? throw new ArgumentNullException(nameof(source));
         _content = content ?? throw new ArgumentNullException(nameof(content));
         _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
@@ -91,6 +95,12 @@ public sealed class TranslationService : ITranslationService
                 cancellationToken).ConfigureAwait(false) is { } refused)
         {
             throw new PagePlanningValidationException(refused);
+        }
+
+        if (_plan is not null && request.Improvement is null)
+        {
+            await _plan.EnsurePagesLeftAsync([ContentStudioPlan.TranslatedPage(request.ContentKey, request.TargetCulture)], cancellationToken)
+                .ConfigureAwait(false);
         }
 
         DateTime now = DateTime.UtcNow;

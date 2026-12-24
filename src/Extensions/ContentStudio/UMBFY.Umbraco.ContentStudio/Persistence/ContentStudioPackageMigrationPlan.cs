@@ -32,6 +32,7 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
     public const string JobPriorityStep = "content-studio-job-priority-v1";
     public const string BlockSettingsStep = "content-studio-block-settings-v1";
     public const string AiRoutingStep = "content-studio-ai-routing-v1";
+    public const string PlanUseStep = "content-studio-plan-use-v1";
 
     public ContentStudioPackageMigrationPlan()
         : base(ContentStudioConstants.PackageId, ContentStudioConstants.PackageTitle, "Content Studio Semantic Mapping")
@@ -57,7 +58,8 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
             .To<CreateContentStudioGeneratedPictureTable>(GeneratedPicturesStep)
             .To<AddContentStudioJobPriority>(JobPriorityStep)
             .To<CreateContentStudioBlockSettingsTable>(BlockSettingsStep)
-            .To<AddContentStudioAiRouting>(AiRoutingStep);
+            .To<AddContentStudioAiRouting>(AiRoutingStep)
+            .To<CreateContentStudioPlanUseTable>(PlanUseStep);
     }
 }
 
@@ -453,6 +455,23 @@ public sealed class AddContentStudioAiRouting : AsyncMigrationBase
             Create.Table<AiDefaultsDto>().Do();
         if (!TableExists(ContentStudioPersistenceConstants.AiConnectorTableName))
             Create.Table<AiConnectorDto>().Do();
+
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>The pages that count for a plan with a limit.</summary>
+public sealed class CreateContentStudioPlanUseTable : AsyncMigrationBase
+{
+    public CreateContentStudioPlanUseTable(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(ContentStudioPersistenceConstants.PlanUseTableName))
+            Create.Table<PlanUseDto>().Do();
 
         return Task.CompletedTask;
     }

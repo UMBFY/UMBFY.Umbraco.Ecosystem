@@ -23,6 +23,7 @@ using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.Knowledge;
+using UMBFY.Umbraco.ContentStudio.Licensing;
 using UMBFY.Umbraco.ContentStudio.PageContent;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using UMBFY.Umbraco.ContentStudio.Requests;
@@ -96,7 +97,15 @@ public sealed class ContentStudioComposer : IComposer
         // Durable generation jobs (M3.3) + schema-driven generation / proposals (M3.4) + draft apply/revert (M3.6).
         // No concrete OpenAI package reference; no production fake executor; never publish/schedule/unpublish.
         builder.Services.AddOptions<ContentStudioAiJobsOptions>().BindConfiguration(ContentStudioAiJobsOptions.SectionName);
-        builder.Services.TryAddSingleton<IGenerationJobStore, NPocoGenerationJobStore>();
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.TryAddSingleton(TimeProvider.System);
+        builder.Services.TryAddSingleton<IPlanUseStore, NPocoPlanUseStore>();
+        builder.Services.TryAddSingleton<IContentStudioPlan, ContentStudioPlan>();
+        builder.Services.AddHostedService<PlanUseSettler>();
+        builder.Services.TryAddSingleton<NPocoGenerationJobStore>();
+        // The only way to store a job, so no kind of AI work can skip the plan.
+        builder.Services.TryAddSingleton<IGenerationJobStore>(s =>
+            new PlanCheckedJobStore(s.GetRequiredService<NPocoGenerationJobStore>(), s.GetRequiredService<IContentStudioPlan>()));
         builder.Services.TryAddSingleton<IGenerationJobService, GenerationJobService>();
         builder.Services.TryAddSingleton<IProposalStore, NPocoProposalStore>();
         builder.Services.TryAddSingleton<IBusinessAwareProposalAuthorization, BusinessAwareProposalAuthorization>();

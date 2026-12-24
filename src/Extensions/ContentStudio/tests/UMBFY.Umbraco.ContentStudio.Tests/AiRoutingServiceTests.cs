@@ -1,5 +1,6 @@
 using UMBFY.Umbraco.ContentStudio.Ai.Connections;
 using UMBFY.Umbraco.ContentStudio.Ai.Routing;
+using UMBFY.Umbraco.ContentStudio.Licensing;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using UMBFY.Umbraco.ContentStudio.Tests.Helpers;
 using Umbraco.Cms.Core.Models.Membership;
@@ -10,8 +11,49 @@ namespace UMBFY.Umbraco.ContentStudio.Tests;
 public sealed class AiRoutingServiceTests
 {
     private static readonly Guid Site = AiTestContext.SiteA;
-    private readonly AiTestContext _ai = new();
+    private readonly PlanTestSite _site = new() { Features = null };
+    private readonly AiTestContext _ai;
     private readonly IUser _user = new FakeUser { Key = AiTestContext.Actor };
+
+    public AiRoutingServiceTests() => _ai = new AiTestContext(plan: _site.Plan);
+
+    [Fact]
+    public async Task ASmallerPlan_KeepsTheChoicesButDoesNotUseThem()
+    {
+        AiConnectionView first = await ConnectionAsync("First");
+        AiConnectionView second = await ConnectionAsync("Second");
+        await SaveAsync(AiTasks.Page, 0, new(first.Id, "model-a"), new(second.Id, "model-a"));
+        Assert.Single((await ResolveAsync(first, null)).NextNames);
+
+        _site.Features = [ContentStudioFeatures.Pages];
+        Assert.Empty((await ResolveAsync(first, null)).NextNames);
+        await Assert.ThrowsAsync<ContentStudioPlanException>(() => SaveAsync(AiTasks.Page, 1, new AiModelChoice(second.Id, "model-a")));
+        await Assert.ThrowsAsync<ContentStudioPlanException>(() =>
+            _ai.Routing.ResolveAsync(AiTasks.Translate, Site, first.Id, null, _user));
+
+        _site.Features = null;
+        Assert.Single((await ResolveAsync(first, null)).NextNames);
+    }
+
+    [Fact]
+    public async Task MoreConnectionsThanThePlanIncludes_CannotBeSwitchedOnOrUsed()
+    {
+        AiConnectionView first = await ConnectionAsync("First");
+        AiConnectionView second = await ConnectionAsync("Second");
+        _site.Limits[ContentStudioLimits.Connections] = 1;
+
+        await Assert.ThrowsAsync<ContentStudioPlanException>(() => ConnectionAsync("Third"));
+        await Assert.ThrowsAsync<ContentStudioPlanException>(() => ResolveAsync(first, null));
+
+        // Switching one off is always possible, and both ways to switch it on again are checked.
+        second = await _ai.Connections.SetEnabledAsync(second.Id, false, second.Revision, AiTestContext.Actor);
+        await ResolveAsync(first, null);
+        await Assert.ThrowsAsync<ContentStudioPlanException>(() =>
+            _ai.Connections.SetEnabledAsync(second.Id, true, second.Revision, AiTestContext.Actor));
+        AiConnectionWriteRequest edit = AiTestContext.ApiKeyRequest("Second", secret: null);
+        (edit.Enabled, edit.ExpectedRevision) = (true, second.Revision);
+        await Assert.ThrowsAsync<ContentStudioPlanException>(() => _ai.Connections.UpdateAsync(second.Id, edit, AiTestContext.Actor));
+    }
 
     [Fact]
     public async Task AConnection_AllowsItsOwnModelAndTheAddedOnes_AndNothingElse()

@@ -37,6 +37,7 @@ public sealed class ContentStudioMigrationPlanTests
                 ContentStudioPackageMigrationPlan.JobPriorityStep,
                 ContentStudioPackageMigrationPlan.BlockSettingsStep,
                 ContentStudioPackageMigrationPlan.AiRoutingStep,
+                ContentStudioPackageMigrationPlan.PlanUseStep,
             ],
             states);
         Assert.Equal("content-studio-semantic-mapping-v1", ContentStudioPackageMigrationPlan.SemanticMappingStep);
@@ -46,8 +47,8 @@ public sealed class ContentStudioMigrationPlanTests
         Assert.Equal("content-studio-apply-revert-v1", ContentStudioPackageMigrationPlan.ApplyRevertStep);
         Assert.Equal("content-studio-business-intelligence-v1", ContentStudioPackageMigrationPlan.BusinessIntelligenceStep);
         Assert.Equal("content-studio-knowledge-extraction-v1", ContentStudioPackageMigrationPlan.KnowledgeExtractionStep);
-        Assert.Equal(ContentStudioPackageMigrationPlan.AiRoutingStep, plan.FinalState);
-        Assert.Equal("17", ContentStudioPersistenceConstants.SchemaVersion);
+        Assert.Equal(ContentStudioPackageMigrationPlan.PlanUseStep, plan.FinalState);
+        Assert.Equal("18", ContentStudioPersistenceConstants.SchemaVersion);
     }
 
     [Theory]
@@ -64,6 +65,7 @@ public sealed class ContentStudioMigrationPlanTests
     [InlineData(typeof(BusinessDiscoveryApplyItemDto), ContentStudioPersistenceConstants.BizDiscoveryApplyItemTableName)]
     [InlineData(typeof(GeneratedPictureDto), ContentStudioPersistenceConstants.GeneratedPictureTableName)]
     [InlineData(typeof(BlockSettingsDto), ContentStudioPersistenceConstants.BlockSettingsTableName)]
+    [InlineData(typeof(PlanUseDto), ContentStudioPersistenceConstants.PlanUseTableName)]
     public void BusinessIntelligenceDtos_MapToPackageOwnedTables(Type dto, string table)
     {
         Assert.Equal(table, dto.GetCustomAttribute<TableNameAttribute>()!.Value);

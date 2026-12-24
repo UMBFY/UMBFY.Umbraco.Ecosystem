@@ -166,3 +166,17 @@ Outstanding:
 - Evaluate moving sensitive commercial platform/implementation source to private repositories
   in a separate owner-approved architecture change. Public source cannot be made confidential
   by licensing; signing secrets must remain outside Git under ADR-0010.
+
+## ContentStudio: proposed, waits for the owner
+
+The branch that adds plans to Content Studio also declares the commercial licence for `UMBFY.Umbraco.ContentStudio`, for the same
+reason as the first three: its licence check would otherwise be in an MIT assembly. The packages
+`UMBFY.Umbraco.ContentStudio.AI.*` contain no check and stay MIT.
+
+This is a **proposal in code, not an approval**. Before it is merged or published the owner decides on:
+
+- the licence itself, with the legal review that is outstanding above;
+- section 2(b) of `LICENSE-COMMERCIAL.txt`: it grants the Basic Features "without a Licence Key" on any production host. In
+  Content Studio only reading, checking and reviewing work without a plan. Work with AI needs at least the free plan and a
+  connected account, so the text should say that;
+- earlier versions of this source, which carried MIT. Those grants stay valid.

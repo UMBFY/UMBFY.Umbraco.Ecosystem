@@ -45,6 +45,7 @@ import { DestinationRequestGate, studioScopeKey } from "./studio-destination.sha
 import "./content-studio-page-content.element.js";
 import { contentStudioPageStyles, pageHeader } from "../../ui/page.js";
 import { contentStudioSelectStyles, selectOptions } from "../../ui/select.js";
+import "../plan/content-studio-plan.element.js";
 
 const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
   unauthorized: "contentStudio_statusUnauthorized",
@@ -718,6 +719,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
     return html`
       <div class="page" data-testid="cs-page-composer">
         ${header}
+        <umbfy-content-studio-plan topic="pages"></umbfy-content-studio-plan>
 
         <uui-box headline=${this.localize.term("contentStudio_pageComposerBrief")}>
           <uui-form-layout-item>

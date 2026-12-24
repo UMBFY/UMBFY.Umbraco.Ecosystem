@@ -15,6 +15,7 @@ import { contentStudioSelectStyles } from "../../ui/select.js";
 import { requestAuth } from "../requests/content-requests.shared.js";
 import { changeOrder, choiceKey, groupByConnection, MAX_TASK_MODELS, modelName, modelsFor } from "./ai-model-choice.js";
 import { DestinationRequestGate } from "./studio-destination.shared.js";
+import "../plan/content-studio-plan.element.js";
 
 const TASK_TERMS: Record<AiTask, string> = {
   page: "contentStudio_aiTaskPage",
@@ -192,6 +193,7 @@ export class ContentStudioAiDefaultsElement extends UmbLitElement {
     >
       ${this._choices?.options.length
         ? html`<p class="muted">${this.localize.term("contentStudio_aiDefaultsIntro")}</p>
+            <umbfy-content-studio-plan topic="routing"></umbfy-content-studio-plan>
             <table>
               <thead>
                 <tr>

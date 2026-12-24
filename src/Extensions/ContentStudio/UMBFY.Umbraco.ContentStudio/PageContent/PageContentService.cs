@@ -10,6 +10,7 @@ using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
 using UMBFY.Umbraco.ContentStudio.Discovery.Models;
 using UMBFY.Umbraco.ContentStudio.Jobs;
+using UMBFY.Umbraco.ContentStudio.Licensing;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
@@ -38,6 +39,7 @@ public sealed class PageContentService : IPageContentService
     private readonly IAiKeyRingHealthService _keyRing;
     private readonly IDataProtector _protector;
     private readonly ILogger<PageContentService> _logger;
+    private readonly IContentStudioPlan? _plan;
 
     public PageContentService(
         IPagePlanningService plans,
@@ -54,8 +56,10 @@ public sealed class PageContentService : IPageContentService
         IOptionsMonitor<ContentStudioAiJobsOptions> options,
         IAiKeyRingHealthService keyRing,
         IDataProtectionProvider dataProtection,
-        ILogger<PageContentService> logger)
+        ILogger<PageContentService> logger,
+        IContentStudioPlan? plan = null)
     {
+        _plan = plan;
         _plans = plans ?? throw new ArgumentNullException(nameof(plans));
         _routing = routing ?? throw new ArgumentNullException(nameof(routing));
         _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
@@ -84,6 +88,12 @@ public sealed class PageContentService : IPageContentService
             .GetApprovedPlanAsync(request.PlanProposalId, request.ExpectedPlanRevision, user, cancellationToken)
             .ConfigureAwait(false);
         await EnsureKeyRingAsync(cancellationToken).ConfigureAwait(false);
+
+        if (_plan is not null)
+        {
+            await _plan.EnsureAsync(ContentStudioFeatures.Pages, cancellationToken).ConfigureAwait(false);
+            await _plan.EnsurePagesLeftAsync([ContentStudioPlan.NewPage(request.PlanProposalId)], cancellationToken).ConfigureAwait(false);
+        }
 
         int estimate = Estimate(approved);
         DateTime now = DateTime.UtcNow;

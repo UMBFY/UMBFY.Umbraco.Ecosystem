@@ -203,7 +203,7 @@ Everything is checked on the server, not only hidden in the UI:
 
 ## What this release does not do
 
-No publish/schedule/unpublish, image generation, translation, changes to blocks on existing pages, campaign automation, social connectors or
+No publish/schedule/unpublish, changes to blocks on existing pages, campaign automation, social connectors or
 persistence of health results. Draft apply/revert is supported for accepted text/SEO proposal items only; Page Composer creates new draft pages. Concrete AI
 providers ship as separate NuGets. Health findings are advisory: nothing is fixed or published automatically. OD-11
 score deltas are not shown (rule-level notes only).
@@ -213,3 +213,14 @@ score deltas are not shown (rule-level notes only).
 Bugs, suggestions, and compatibility reports:
 
 - https://github.com/UMBFY/UMBFY-Packages/issues
+
+## Plans and licence
+
+Content Studio has a free plan and paid plans. Checking content, and reviewing or undoing results, needs no plan. Starting work
+with AI on a live website needs one; for the free plan, connect the site to an UMBFY account in the Hub. Local test sites need
+none. What a plan includes is shown in the portal and in Content Studio.
+[How plans work, and what is sent to UMBFY](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/docs/packages/ContentStudio/LICENSING.md).
+
+[UMBFY Commercial Software Licence](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/LICENSE-COMMERCIAL.txt). You may
+always read, debug and extend the source, and anything you make with it is yours. The one thing the licence does not permit is
+removing the licence check and redistributing that build. The AI connector packages (`UMBFY.Umbraco.ContentStudio.AI.*`) are MIT.

@@ -16,7 +16,7 @@ namespace UMBFY.Umbraco.Architecture.Tests;
 public sealed class LicenceDeclarationTests
 {
     /// <summary>Packages that gate paid features in their own code, so they are not MIT.</summary>
-    private static readonly string[] Commercial = ["StarterKit", "ContentGuard", "EnvironmentManager"];
+    private static readonly string[] Commercial = ["StarterKit", "ContentGuard", "EnvironmentManager", "ContentStudio"];
 
     /// <summary>Packages that gate nothing. MIT on purpose: everything depends on Shared and Hub.</summary>
     private static readonly string[] Mit = ["Shared", "Hub", "Collaboration", "MediaOrder", "PropertyRules"];

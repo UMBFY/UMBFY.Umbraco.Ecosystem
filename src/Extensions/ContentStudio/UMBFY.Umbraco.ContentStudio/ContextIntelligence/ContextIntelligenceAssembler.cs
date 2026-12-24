@@ -5,6 +5,7 @@ using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Health.Semantics;
+using UMBFY.Umbraco.ContentStudio.Licensing;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 using Umbraco.Cms.Core.Models.Membership;
@@ -22,6 +23,7 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
     private readonly IAiTransmissionConsentService _consent;
     private readonly IAiConnectionStore _connections;
     private readonly IGenerationContentReader _contentReader;
+    private readonly IContentStudioPlan? _plan;
 
     public ContextIntelligenceAssembler(
         IBusinessProfileStore profiles,
@@ -32,8 +34,10 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
         IContentStudioAccessService access,
         IAiTransmissionConsentService consent,
         IAiConnectionStore connections,
-        IGenerationContentReader contentReader)
+        IGenerationContentReader contentReader,
+        IContentStudioPlan? plan = null)
     {
+        _plan = plan;
         _profiles = profiles ?? throw new ArgumentNullException(nameof(profiles));
         _knowledge = knowledge ?? throw new ArgumentNullException(nameof(knowledge));
         _profileService = profileService ?? throw new ArgumentNullException(nameof(profileService));
@@ -45,12 +49,22 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
         _contentReader = contentReader ?? throw new ArgumentNullException(nameof(contentReader));
     }
 
-    public Task<ContextIntelligenceBundle> AssembleAsync(
+    /// <summary>Only for new work. A job that was accepted keeps the profile it was asked for with.</summary>
+    public async Task<ContextIntelligenceBundle> AssembleAsync(
         ContextIntelligenceRequest request,
         bool includeBusinessContext,
         IUser user,
         CancellationToken cancellationToken = default) =>
-        BuildBundleAsync(request, includeBusinessContext, user, frozenContext: null, cancellationToken);
+        await BuildBundleAsync(
+                request,
+                includeBusinessContext && await InPlanAsync(cancellationToken).ConfigureAwait(false),
+                user,
+                frozenContext: null,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+    private async Task<bool> InPlanAsync(CancellationToken cancellationToken) =>
+        _plan is null || await _plan.HasAsync(ContentStudioFeatures.BrandVoice, cancellationToken).ConfigureAwait(false);
 
     public Task<ContextIntelligenceBundle?> AssembleFromJobContextAsync(
         ContextIntelligenceJobContext jobContext,
@@ -83,6 +97,12 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
         if (!authOk)
         {
             blockers.Add("Business context is not available for this user or site.");
+            return SanitizedPreflight(request, culture, objective, blockers, warnings);
+        }
+
+        if (!await InPlanAsync(cancellationToken).ConfigureAwait(false))
+        {
+            blockers.Add("The business profile is not part of the plan of this website.");
             return SanitizedPreflight(request, culture, objective, blockers, warnings);
         }
 

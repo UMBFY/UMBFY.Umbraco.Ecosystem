@@ -7,6 +7,7 @@ using UMBFY.Umbraco.ContentStudio.Ai.Consent;
 using UMBFY.Umbraco.ContentStudio.Ai.Credentials;
 using UMBFY.Umbraco.ContentStudio.Ai.Egress;
 using UMBFY.Umbraco.ContentStudio.Ai.Routing;
+using UMBFY.Umbraco.ContentStudio.Licensing;
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using Umbraco.Cms.Core.Models.Membership;
@@ -30,7 +31,8 @@ internal sealed class AiTestContext
         Action<ContentStudioAiOptions>? configure = null,
         IDataProtectionProvider? dataProtection = null,
         IContentStudioAiProvider? provider = null,
-        bool providerInstalled = true)
+        bool providerInstalled = true,
+        IContentStudioPlan? plan = null)
     {
         var options = new ContentStudioAiOptions
         {
@@ -65,8 +67,9 @@ internal sealed class AiTestContext
             Consent,
             Access,
             Options,
-            NullLogger<AiConnectionService>.Instance);
-        Routing = new AiRoutingService(RoutingStore, Store, Connections, Consent, Registry);
+            NullLogger<AiConnectionService>.Instance,
+            plan);
+        Routing = new AiRoutingService(RoutingStore, Store, Connections, Consent, Registry, plan);
         Audit = new AiConnectionAuditService(Store, Options, NullLogger<AiConnectionAuditService>.Instance);
     }
 

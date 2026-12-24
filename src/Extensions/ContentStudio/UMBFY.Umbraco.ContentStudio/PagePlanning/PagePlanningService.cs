@@ -12,6 +12,7 @@ using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Health.Semantics;
 using UMBFY.Umbraco.ContentStudio.Jobs;
+using UMBFY.Umbraco.ContentStudio.Licensing;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 using UMBFY.Umbraco.ContentStudio.Proposals;
@@ -38,6 +39,7 @@ public sealed class PagePlanningService : IPagePlanningService
     private readonly IOptionsMonitor<ContentStudioAiJobsOptions> _options;
     private readonly IAiKeyRingHealthService _keyRing;
     private readonly IDataProtector _confirmationProtector;
+    private readonly IContentStudioPlan? _plan;
 
     public PagePlanningService(
         IComponentIntelligenceService components,
@@ -54,8 +56,10 @@ public sealed class PagePlanningService : IPagePlanningService
         IGenerationContentReader contentReader,
         IOptionsMonitor<ContentStudioAiJobsOptions> options,
         IAiKeyRingHealthService keyRing,
-        IDataProtectionProvider dataProtection)
+        IDataProtectionProvider dataProtection,
+        IContentStudioPlan? plan = null)
     {
+        _plan = plan;
         _components = components ?? throw new ArgumentNullException(nameof(components));
         _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
         _jobService = jobService ?? throw new ArgumentNullException(nameof(jobService));
@@ -98,6 +102,9 @@ public sealed class PagePlanningService : IPagePlanningService
         ContextIntelligenceJobContext? business = submit.IncludeBusinessContext
             ? await FreezeBusinessContextAsync(submit, scoped, user, cancellationToken).ConfigureAwait(false)
             : null;
+        if (_plan is not null)
+            await _plan.EnsurePagesLeftAsync([ContentStudioPlan.NewPage(Guid.NewGuid())], cancellationToken).ConfigureAwait(false);
+
         int estimated = EstimateUsage(submit, scoped);
         await EnsureConfirmationKeyRingAsync(cancellationToken).ConfigureAwait(false);
         DateTime issuedUtc = DateTime.UtcNow;

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.Jobs;
+using UMBFY.Umbraco.ContentStudio.Licensing;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
@@ -19,6 +20,7 @@ namespace UMBFY.Umbraco.ContentStudio.Api;
 [ApiVersion("1.0")]
 [VersionedApiBackOfficeRoute("umbfy/content-studio/page-plans")]
 [ApiExplorerSettings(GroupName = ContentStudioConstants.ApiGroupName)]
+[ContentStudioPlanErrors]
 [Authorize(Policy = ContentStudioAuthorizationPolicies.ViewGenerationJobs)]
 public sealed class ContentStudioPagePlanningController : ManagementApiControllerBase
 {

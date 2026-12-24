@@ -23,9 +23,9 @@ public sealed class ContentStudioHubRegistrationTests
     }
 
     [Fact]
-    public void Package_DeclaresNoLicensingCapability()
+    public void Package_DeclaresThatItNeedsAPlan()
     {
-        Assert.False(new ContentStudioUmbfyPackage().Capabilities.HasFlag(UmbfyPackageCapabilities.Licensing));
+        Assert.True(new ContentStudioUmbfyPackage().Capabilities.HasFlag(UmbfyPackageCapabilities.Licensing));
     }
 
     [Fact]

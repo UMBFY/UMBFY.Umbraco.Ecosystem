@@ -6,7 +6,8 @@
     <AssemblyName>UMBFY.Umbraco.ContentStudio</AssemblyName>
     <IsPackable>true</IsPackable>
     <Version>0.4.1</Version>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageLicenseFile>LICENSE-COMMERCIAL.txt</PackageLicenseFile>
+    <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
     <PackageId>UMBFY.Umbraco.ContentStudio</PackageId>
     <Title>Content Studio for Umbraco</Title>
     <Description>Content Studio for Umbraco: schema-aware content intelligence for Umbraco 17 and 18. Discovers document/element types, property editor capabilities, Block Grid/List configuration and a permission-scoped content inventory; provides a provisional, read-only Content Health and editorial SEO assessment and persistent semantic mappings; manages AI provider connections with write-only, Data Protection-encrypted customer credentials, transmission consent and a guarded egress policy; runs durable, lease-based AI generation jobs; produces schema-driven, validated ReadyForReview proposals; and applies accepted items as drafts with conflict-aware revert (never publish).</Description>
@@ -55,6 +56,7 @@
     <None Remove="packages.*.lock.json" />
     <None Include="Client\**" Exclude="Client\node_modules\**;Client\dist\**" />
     <None Include="icon.png" Pack="true" PackagePath="\" />
+    <None Include="$(RepoRoot)LICENSE-COMMERCIAL.txt" Pack="true" PackagePath="\" />
     <None Include="..\README.md" Pack="true" PackagePath="\" />
     <None Include="..\CHANGELOG.md" Pack="true" PackagePath="\" />
     <None Include="$(RepoRoot)LICENSE" Pack="true" PackagePath="\" />

@@ -8,6 +8,7 @@ import type { AiJobModel, AiModelChoice } from "../../api/content-studio-ai-mode
 import "./content-studio-ai-model-select.element.js";
 import "./content-studio-generated-picture.element.js";
 import { slotName, type PictureChoice } from "./page-content.helpers.js";
+import "../plan/content-studio-plan.element.js";
 
 export type PictureOrder = { description: string; model?: AiJobModel };
 
@@ -110,7 +111,8 @@ export class ContentStudioPagePictureElement extends UmbLitElement {
             )}`
         : nothing}
       ${model
-        ? html`<label>
+        ? html`<umbfy-content-studio-plan topic="pictures"></umbfy-content-studio-plan>
+            <label>
               ${label}
               <uui-textarea
                 label=${label}

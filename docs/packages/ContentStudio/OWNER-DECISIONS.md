@@ -121,7 +121,12 @@ M2 on absence; a documented upgrade path. Need an owner choice of key names and 
 **Risks.** Gating mapping makes the free tier less honest about scores; gating too little undermines the commercial case.
 A licence bypass is a *capability* bypass only, because UMBFY holds no inference.
 
-**Status: Proposed.**
+**Update 2026-12-24.** The owner chose a free plan with an account and a limited number of new and translated pages, and paid
+plans Pro and Agency. All numbers belong to the plan in the portal, not to the package. The key names and the split are in
+[LICENSING.md](LICENSING.md). Counting pages is the one exception to "capability, not consumption"; it is counted by the portal
+and only for plans with a limit. Prices and the package licence remain owner decisions.
+
+**Status: Proposed** (plan model chosen by the owner; key names and package licence wait for approval)**.**
 
 ## OD-03 Initial providers
 

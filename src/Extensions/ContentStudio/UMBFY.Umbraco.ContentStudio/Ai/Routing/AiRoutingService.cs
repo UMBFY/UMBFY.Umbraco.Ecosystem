@@ -3,6 +3,7 @@ using UMBFY.Umbraco.ContentStudio.Ai.Connections;
 using UMBFY.Umbraco.ContentStudio.Ai.Consent;
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
 using UMBFY.Umbraco.ContentStudio.Jobs;
+using UMBFY.Umbraco.ContentStudio.Licensing;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
@@ -20,14 +21,17 @@ public sealed class AiRoutingService : IAiRoutingService
     private readonly IAiConnectionService _views;
     private readonly IAiTransmissionConsentService _consent;
     private readonly IContentStudioAiProviderRegistry _providers;
+    private readonly IContentStudioPlan? _plan;
 
     public AiRoutingService(
         IAiRoutingStore store,
         IAiConnectionStore connections,
         IAiConnectionService views,
         IAiTransmissionConsentService consent,
-        IContentStudioAiProviderRegistry providers)
+        IContentStudioAiProviderRegistry providers,
+        IContentStudioPlan? plan = null)
     {
+        _plan = plan;
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _connections = connections ?? throw new ArgumentNullException(nameof(connections));
         _views = views ?? throw new ArgumentNullException(nameof(views));
@@ -112,6 +116,9 @@ public sealed class AiRoutingService : IAiRoutingService
                 tasks[task] = list;
         }
 
+        if (_plan is not null && tasks.Count > 0)
+            await _plan.EnsureAsync(ContentStudioFeatures.Routing, cancellationToken).ConfigureAwait(false);
+
         var defaults = new AiDefaultsDto
         {
             SiteRootKey = request.SiteRootKey,
@@ -180,6 +187,15 @@ public sealed class AiRoutingService : IAiRoutingService
                 ? "The selected AI connection cannot make pictures with this model. Choose another one."
                 : "The selected AI connection does not allow this model any more. Choose another one.");
         GenerationJobRouteStep current = Step(task, connection);
+        if (_plan is not null)
+        {
+            await _plan.EnsureAsync(Feature(task), cancellationToken).ConfigureAwait(false);
+            await _plan.EnsureConnectionsAsync(await SwitchedOnAsync(cancellationToken).ConfigureAwait(false), adding: false, cancellationToken)
+                .ConfigureAwait(false);
+            // The choices stay stored for when the plan includes them again.
+            if (!await _plan.HasAsync(ContentStudioFeatures.Routing, cancellationToken).ConfigureAwait(false))
+                return new AiRoute(connection, new GenerationJobRoute(current, []));
+        }
 
         var next = new List<GenerationJobRouteStep>();
         AiDefaultsDto? defaults = await _store.GetDefaultsAsync(siteRootKey, cancellationToken).ConfigureAwait(false);
@@ -205,6 +221,17 @@ public sealed class AiRoutingService : IAiRoutingService
 
         return new AiRoute(connection, new GenerationJobRoute(current, next));
     }
+
+    private static string Feature(string task) => task switch
+    {
+        AiTasks.Page => ContentStudioFeatures.Pages,
+        AiTasks.Translate => ContentStudioFeatures.Translation,
+        AiTasks.Picture => ContentStudioFeatures.Pictures,
+        _ => ContentStudioFeatures.Text,
+    };
+
+    private async Task<int> SwitchedOnAsync(CancellationToken cancellationToken) =>
+        (await _connections.ListConnectionsAsync(cancellationToken).ConfigureAwait(false)).Count(c => c.Enabled);
 
     private static AiModelChoice? Default(string task, IReadOnlyList<AiModelChoice> chosen, List<AiModelOption> options)
     {

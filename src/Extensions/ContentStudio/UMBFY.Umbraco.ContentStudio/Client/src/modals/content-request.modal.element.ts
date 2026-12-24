@@ -19,6 +19,7 @@ import "../components/studio/content-studio-ai-model-select.element.js";
 import { DestinationRequestGate } from "../components/studio/studio-destination.shared.js";
 import { contentStudioSelectStyles, selectOptions, type SelectChoice } from "../ui/select.js";
 import type { ContentRequestModalData } from "./content-request.modal.token.js";
+import "../components/plan/content-studio-plan.element.js";
 
 const OPERATIONS = [
   { value: "improve-existing", term: "contentStudio_requestFocusText" },
@@ -223,6 +224,7 @@ export class ContentStudioRequestModalElement extends UmbModalBaseElement<Conten
     const languages = this._languages.map((l) => ({ name: l.name, value: l.isoCode, selected: l.isoCode === r.culture }));
     const translate = r.kind === "translate";
     return html`${this.#renderKind()}
+      <umbfy-content-studio-plan topic=${translate ? "translation" : "text"}></umbfy-content-studio-plan>
       ${languages.length > 1
         ? this.#select(
             "cs-rq-culture",

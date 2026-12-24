@@ -25,6 +25,7 @@ import { PAGE_QUALITY_TERMS, plainText } from "./page-content.helpers.js";
 import { DestinationRequestGate, documentEditorHref } from "./studio-destination.shared.js";
 import { acceptedTextIds, canAccept, groupTexts, skippedByReason, TRANSLATION_SKIP_TERMS } from "./translation.helpers.js";
 import { contentStudioSelectStyles, selectOptions } from "../../ui/select.js";
+import "../plan/content-studio-plan.element.js";
 
 /** The same review is used for a translation and for better text in the same language. */
 const WORDS = {
@@ -445,6 +446,7 @@ export class ContentStudioTranslationElement extends UmbLitElement {
         data-testid="cs-translation"
       >
         <p>${this.localize.term("contentStudio_translationIntro")}</p>
+        <umbfy-content-studio-plan topic="translation"></umbfy-content-studio-plan>
         ${this._choices?.blocked ? html`<p role="status">${this.localize.term(noModelTerm(this._choices))}</p>` : nothing}
         ${this.#renderChoices()}
         ${this._preview

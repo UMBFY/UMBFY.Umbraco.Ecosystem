@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 using UMBFY.Umbraco.ContentStudio.Jobs;
+using UMBFY.Umbraco.ContentStudio.Licensing;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
 using Umbraco.Cms.Core.Models.Membership;
@@ -16,6 +17,7 @@ namespace UMBFY.Umbraco.ContentStudio.Api;
 [ApiVersion("1.0")]
 [VersionedApiBackOfficeRoute("umbfy/content-studio/business-profiles")]
 [ApiExplorerSettings(GroupName = ContentStudioConstants.ApiGroupName)]
+[ContentStudioPlanErrors]
 public sealed class ContentStudioBusinessDiscoveryController : ManagementApiControllerBase
 {
     private readonly IBusinessDiscoveryService _discovery;

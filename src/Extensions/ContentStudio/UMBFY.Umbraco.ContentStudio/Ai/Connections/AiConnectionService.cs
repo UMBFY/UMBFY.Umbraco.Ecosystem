@@ -10,6 +10,7 @@ using UMBFY.Umbraco.ContentStudio.Ai.Egress;
 using UMBFY.Umbraco.ContentStudio.Ai.OAuth;
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
 using UMBFY.Umbraco.ContentStudio.Authorization;
+using UMBFY.Umbraco.ContentStudio.Licensing;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 using Umbraco.Cms.Core.Models.Membership;
@@ -49,6 +50,7 @@ public sealed class AiConnectionService : IAiConnectionService
     private readonly IContentStudioAccessService _access;
     private readonly IOptionsMonitor<ContentStudioAiOptions> _options;
     private readonly ILogger<AiConnectionService> _logger;
+    private readonly IContentStudioPlan? _plan;
 
     public AiConnectionService(
         IAiConnectionStore store,
@@ -60,8 +62,10 @@ public sealed class AiConnectionService : IAiConnectionService
         IAiTransmissionConsentService consent,
         IContentStudioAccessService access,
         IOptionsMonitor<ContentStudioAiOptions> options,
-        ILogger<AiConnectionService> logger)
+        ILogger<AiConnectionService> logger,
+        IContentStudioPlan? plan = null)
     {
+        _plan = plan;
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _routing = routing ?? throw new ArgumentNullException(nameof(routing));
         _providers = providers ?? throw new ArgumentNullException(nameof(providers));
@@ -135,6 +139,9 @@ public sealed class AiConnectionService : IAiConnectionService
         {
             throw new AiConnectionValidationException($"A connection named '{settings.DisplayName}' already exists.");
         }
+
+        if (request.Enabled)
+            await EnsureOneMoreAsync(Guid.Empty, cancellationToken).ConfigureAwait(false);
 
         string? allowedModels = AiConnectionModelList.Write(request.AllowedModels, request.AllowedPictureModels);
         DateTime now = DateTime.UtcNow;
@@ -250,6 +257,8 @@ public sealed class AiConnectionService : IAiConnectionService
         existing.AllowedModelsJson = allowedModels;
         existing.SiteScopeKey = request.SiteScopeKey;
         existing.DisplayName = settings.DisplayName;
+        if (request.Enabled && !existing.Enabled)
+            await EnsureOneMoreAsync(id, cancellationToken).ConfigureAwait(false);
         existing.Enabled = request.Enabled;
         existing.EndpointHost = settings.EndpointHost;
         existing.EndpointBaseUrl = settings.EndpointBaseUrl;
@@ -279,6 +288,15 @@ public sealed class AiConnectionService : IAiConnectionService
         return (await GetAsync(id, cancellationToken: cancellationToken).ConfigureAwait(false))!;
     }
 
+    /// <summary>The plan can limit how many connections are switched on.</summary>
+    private async Task EnsureOneMoreAsync(Guid id, CancellationToken cancellationToken)
+    {
+        if (_plan is null)
+            return;
+        int others = (await _store.ListConnectionsAsync(cancellationToken).ConfigureAwait(false)).Count(c => c.Enabled && c.Id != id);
+        await _plan.EnsureConnectionsAsync(others + 1, adding: true, cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<AiConnectionView> SetEnabledAsync(
         Guid id,
         bool enabled,
@@ -293,6 +311,8 @@ public sealed class AiConnectionService : IAiConnectionService
             throw new AiConnectionPolicyException(
                 PolicyReason.ProviderMissing,
                 "The provider package for this connection is not installed.");
+        if (enabled && !existing.Enabled)
+            await EnsureOneMoreAsync(id, cancellationToken).ConfigureAwait(false);
 
         DateTime now = DateTime.UtcNow;
         existing.Enabled = enabled;
