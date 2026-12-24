@@ -22,10 +22,7 @@ public static class PagePlanApplyIsolation
         if (job is not null && BusinessAwareJobContextResolver.IsPagePlanJob(job))
             return true;
 
-        if (string.Equals(
-                proposal.PromptTemplateVersion,
-                PagePlanPromptTemplates.Version,
-                StringComparison.Ordinal))
+        if (PagePlanPromptTemplates.IsPagePlanVersion(proposal.PromptTemplateVersion))
         {
             return true;
         }

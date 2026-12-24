@@ -505,6 +505,19 @@ public sealed class DependencyBoundaryTests
     }
 
     [Fact]
+    public void ContentStudioAiCompatible_ReferencesOnlyAiAbstractions()
+    {
+        string[] referenced = typeof(UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible.CompatibleProviderConstants)
+            .Assembly
+            .GetReferencedAssemblies()
+            .Select(name => name.Name!)
+            .Where(name => name.StartsWith("UMBFY.Umbraco.", StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.Equal(["UMBFY.Umbraco.ContentStudio.AI.Abstractions"], referenced);
+    }
+
+    [Fact]
     public void ContentStudio_DoesNotReferenceOpenAiProvider()
     {
         string[] referenced = typeof(ContentStudioConstants).Assembly.GetReferencedAssemblies()
@@ -518,6 +531,7 @@ public sealed class DependencyBoundaryTests
     [InlineData("ContentStudio/UMBFY.Umbraco.ContentStudio", "UMBFY.Umbraco.ContentStudio")]
     [InlineData("ContentStudio/UMBFY.Umbraco.ContentStudio.AI.Abstractions", "UMBFY.Umbraco.ContentStudio.AI.Abstractions")]
     [InlineData("ContentStudio/UMBFY.Umbraco.ContentStudio.AI.OpenAI", "UMBFY.Umbraco.ContentStudio.AI.OpenAI")]
+    [InlineData("ContentStudio/UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible", "UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible")]
     public void ContentStudioFamily_DoesNotReferenceUmbracoAi(string relativeProjectDir, string assemblyName)
     {
         // ADR-0023: study Umbraco.AI as a reference only — never depend on it.
@@ -536,6 +550,8 @@ public sealed class DependencyBoundaryTests
                 typeof(UMBFY.Umbraco.ContentStudio.AI.Abstractions.ContentStudioAiContractVersions).Assembly,
             "UMBFY.Umbraco.ContentStudio.AI.OpenAI" =>
                 typeof(UMBFY.Umbraco.ContentStudio.AI.OpenAI.OpenAiProviderConstants).Assembly,
+            "UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible" =>
+                typeof(UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible.CompatibleProviderConstants).Assembly,
             _ => throw new InvalidOperationException($"Unknown assembly {assemblyName}"),
         };
 

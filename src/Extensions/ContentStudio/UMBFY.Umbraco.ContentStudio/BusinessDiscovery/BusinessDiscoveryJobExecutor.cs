@@ -6,6 +6,7 @@ using UMBFY.Umbraco.ContentStudio.Ai.Connections;
 using UMBFY.Umbraco.ContentStudio.Ai.Egress;
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
 using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
+using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.Knowledge;
 using UMBFY.Umbraco.ContentStudio.Persistence;
@@ -110,6 +111,7 @@ public sealed class BusinessDiscoveryJobExecutor
         int outputTokens = 0;
         bool usageEstimated = true;
         string? lastFailure = null;
+        string? retryFeedback = null;
 
         for (int attempt = 1; attempt <= MaxValidationAttempts; attempt++)
         {
@@ -144,7 +146,8 @@ public sealed class BusinessDiscoveryJobExecutor
             AiStructuredGenerationResult providerResult;
             try
             {
-                providerResult = await structured.GenerateStructuredAsync(
+                providerResult = await StructuredGenerationCall.InvokeAsync(
+                        structured,
                         connection,
                         new AiStructuredGenerationRequest(
                             job.CorrelationId.ToString("N"),
@@ -152,8 +155,9 @@ public sealed class BusinessDiscoveryJobExecutor
                             instructions,
                             segments,
                             jsonSchema,
-                            MaxOutputTokens: Math.Clamp(_options.CurrentValue.RequestTimeoutSeconds * 40, 256, 8192),
+                            MaxOutputTokens: _options.CurrentValue.EffectiveMaxOutputTokens,
                             Timeout: _options.CurrentValue.RequestTimeout),
+                        retryFeedback,
                         cancellationToken)
                     .ConfigureAwait(false);
             }
@@ -202,6 +206,7 @@ public sealed class BusinessDiscoveryJobExecutor
             if (!validation.Accepted || validation.Suggestions is null)
             {
                 lastFailure = BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.ValidationFailed);
+                retryFeedback = AiErrorSanitizer.Sanitize(validation.FailureReason ?? lastFailure);
                 if (attempt >= MaxValidationAttempts)
                     return Fail(GenerationJobFailureKinds.ValidationFailed, lastFailure);
                 continue;

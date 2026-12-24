@@ -14,6 +14,7 @@ public static class PagePlanPlanningCatalogue
     public const int MaxComponents = 48;
     public const int MaxProperties = 16;
     public const int MaxAreasPerBlock = 12;
+    public const int MaxOptionalContentPerComponent = 12;
 
     private static readonly JsonSerializerOptions Compact = new() { WriteIndented = false };
 
@@ -107,6 +108,8 @@ public static class PagePlanPlanningCatalogue
                     key = c.Key.ToString("D"),
                     name = c.Name,
                     alias = c.Alias,
+                    purpose = c.Purpose.DisplayName,
+                    purposeMatch = c.Purpose.MatchStrength,
                     generationReadiness = c.GenerationReadiness,
                     blocksAutomaticComposition = c.Readiness.BlocksAutomaticComposition,
                     requiredEditorActions = c.Readiness.RequiredEditorActions,
@@ -137,6 +140,11 @@ public static class PagePlanPlanningCatalogue
                             name = p.Name,
                             generationClass = p.GenerationClass,
                         })
+                        .ToArray(),
+                    optionalContent = c.Properties
+                        .Where(p => !p.Mandatory && p.GenerationClass != PropertyGenerationClass.Unsupported)
+                        .Take(MaxOptionalContentPerComponent)
+                        .Select(p => p.Name)
                         .ToArray(),
                 })
                 .ToArray(),

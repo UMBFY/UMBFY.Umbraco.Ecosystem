@@ -285,6 +285,29 @@ public sealed class PagePlanValidatorTests
         Assert.Contains(result.Errors, e => e.Contains("settings element identity", StringComparison.OrdinalIgnoreCase));
     }
 
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void SettingsType_BlocksComposition_OnlyWhenItHasMandatoryValues(bool settingsOptional, bool executable)
+    {
+        ScopedComponentIntelligenceCatalogue scoped =
+            Catalogue(ready: true, requireSettings: true, settingsOptional: settingsOptional);
+        string json = ProviderJson(Component, PropertyType, DataType, settingsKey: Settings);
+
+        PagePlanValidationResult result = PagePlanValidator.ValidateProviderOutput(json, Request(), scoped);
+
+        Assert.True(result.Accepted, string.Join('|', result.Errors));
+        Assert.Equal(executable, result.Plan!.ExecutableComposition);
+    }
+
+    [Fact]
+    public void PlanningCatalogue_TellsTheModelWhatEachBlockIsFor()
+    {
+        string json = PagePlanPlanningCatalogue.Build(Catalogue(ready: true), Request()).Json;
+        Assert.Contains("\"purpose\":\"Hero\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"optionalContent\":", json, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void NotReadyComponent_IsAcceptedForReview_ButNotExecutable()
     {
@@ -588,6 +611,7 @@ public sealed class PagePlanValidatorTests
         bool columnSpanUnknown = false,
         string areaKind = AreaAllowanceKind.Open,
         bool requireSettings = false,
+        bool settingsOptional = false,
         bool duplicateProperty = false)
     {
         Guid secondProperty = Guid.Parse("99999999-9999-9999-9999-999999999999");
@@ -596,7 +620,7 @@ public sealed class PagePlanValidatorTests
             Overall = ready ? GenerationReadiness.Ready : GenerationReadiness.NotReady,
             TextGeneration = ready ? GenerationReadiness.Ready : GenerationReadiness.NotReady,
             MandatoryProperties = GenerationReadiness.Ready,
-            Settings = requireSettings ? GenerationReadiness.Partial : GenerationReadiness.NotApplicable,
+            Settings = settingsOptional ? GenerationReadiness.Ready : requireSettings ? GenerationReadiness.Partial : GenerationReadiness.NotApplicable,
             References = GenerationReadiness.NotApplicable,
             NestedComposition = GenerationReadiness.NotApplicable,
             ValidationConstraints = GenerationReadiness.Ready,

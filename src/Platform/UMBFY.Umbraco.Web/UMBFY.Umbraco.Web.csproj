@@ -53,9 +53,12 @@
     <ProjectReference Include="..\..\Extensions\PropertyRules\UMBFY.Umbraco.PropertyRules\UMBFY.Umbraco.PropertyRules.csproj" />
   </ItemGroup>
 
-  <!-- OpenAI stays on the host graph only (ADR-0020); never add to ContentStudio.csproj. -->
+  <!-- AI providers stay on the host graph only (ADR-0020); never add to ContentStudio.csproj. -->
   <ItemGroup Condition="'$(IncludeContentStudioOpenAi)' == 'true'">
     <ProjectReference Include="..\..\Extensions\ContentStudio\UMBFY.Umbraco.ContentStudio.AI.OpenAI\UMBFY.Umbraco.ContentStudio.AI.OpenAI.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(IncludeContentStudioOpenAiCompatible)' == 'true'">
+    <ProjectReference Include="..\..\Extensions\ContentStudio\UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible\UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,160 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
+using Xunit;
+
+namespace UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible.Tests;
+
+public sealed class CompatibleProviderTests
+{
+    private const string Key = "secret-key-0123456789";
+    private const string Schema = """{"type":"object","properties":{"title":{"type":"string"}},"required":["title"],"additionalProperties":false}""";
+
+    [Theory]
+    [InlineData("https://ai.example.com/v1", "https://ai.example.com/v1/chat/completions")]
+    [InlineData("https://ai.example.com/v1/", "https://ai.example.com/v1/chat/completions")]
+    [InlineData("https://ai.example.com/v1beta/openai", "https://ai.example.com/v1beta/openai/chat/completions")]
+    [InlineData("http://localhost:11434/v1", "http://localhost:11434/v1/chat/completions")]
+    public async Task Structured_KeepsTheServiceVersionPath(string endpoint, string expected)
+    {
+        var handler = new Handler(Answer("""{"title":"Hi"}"""));
+        await Generate(handler, endpoint: endpoint);
+        Assert.Equal(expected, handler.Uri!.ToString());
+    }
+
+    [Fact]
+    public async Task SchemaMode_SendsStrictSchema_AndReturnsUsage()
+    {
+        var handler = new Handler(Answer("""{"title":"Hi"}"""));
+        AiStructuredGenerationResult result = await Generate(handler);
+
+        using JsonDocument body = JsonDocument.Parse(handler.Body!);
+        JsonElement format = body.RootElement.GetProperty("response_format");
+        Assert.Equal("json_schema", format.GetProperty("type").GetString());
+        Assert.True(format.GetProperty("json_schema").GetProperty("strict").GetBoolean());
+        Assert.Equal(900, body.RootElement.GetProperty("max_tokens").GetInt32());
+        Assert.Equal(2, body.RootElement.GetProperty("messages").GetArrayLength());
+        Assert.Equal("Bearer " + Key, handler.Authorization);
+        Assert.Equal(12, result.Usage.InputTokens);
+        Assert.Equal(5, result.Usage.OutputTokens);
+    }
+
+    [Theory]
+    [InlineData("json_object", true)]
+    [InlineData("prompt", false)]
+    public async Task OtherModes_DescribeTheSchemaInThePrompt(string mode, bool sendsFormat)
+    {
+        var handler = new Handler(Answer("""{"title":"Hi"}"""));
+        await Generate(handler, settings: new() { ["structuredOutput"] = mode });
+
+        using JsonDocument body = JsonDocument.Parse(handler.Body!);
+        Assert.Equal(sendsFormat, body.RootElement.TryGetProperty("response_format", out _));
+        Assert.Contains("\"additionalProperties\":false", body.RootElement.GetProperty("messages")[0].GetProperty("content").GetString());
+    }
+
+    [Theory]
+    [InlineData("```json\n{\"title\":\"Hi\"}\n```")]
+    [InlineData("Here you go: {\"title\":\"Hi\"} Enjoy!")]
+    [InlineData("<think>use {braces} here</think>{\"title\":\"Hi\"}")]
+    public async Task Structured_FindsJsonInsideChattyAnswers(string content)
+    {
+        AiStructuredGenerationResult result = await Generate(new Handler(Answer(content)));
+        Assert.Equal("""{"title":"Hi"}""", result.OutputJson);
+    }
+
+    [Theory]
+    [InlineData("""{"title":"Hi""", "length")]
+    [InlineData("I cannot do that as JSON", "stop")]
+    public async Task UnusableAnswers_AreRetryable(string content, string finish)
+    {
+        AiProviderException ex = await Assert.ThrowsAsync<AiProviderException>(() => Generate(new Handler(Answer(content, finish))));
+        Assert.True(ex.Error.Retryable);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, AiProviderErrorKind.Authentication, false)]
+    [InlineData(HttpStatusCode.TooManyRequests, AiProviderErrorKind.RateLimited, true)]
+    [InlineData(HttpStatusCode.BadGateway, AiProviderErrorKind.ProviderUnavailable, true)]
+    [InlineData(HttpStatusCode.BadRequest, AiProviderErrorKind.InvalidRequest, false)]
+    public async Task HttpErrors_AreMapped_AndNeverLeakTheKey(HttpStatusCode status, AiProviderErrorKind kind, bool retryable)
+    {
+        var handler = new Handler("{\"error\":{\"message\":\"bad key " + Key + "\"}}", status);
+        AiProviderException ex = await Assert.ThrowsAsync<AiProviderException>(() => Generate(handler));
+        Assert.Equal(kind, ex.Error.Kind);
+        Assert.Equal(retryable, ex.Error.Retryable);
+        Assert.DoesNotContain(Key, ex.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task MissingKey_IsRefused_UnlessTheEndpointIsTrustedLocal()
+    {
+        var handler = new Handler(Answer("""{"title":"Hi"}"""));
+        await Assert.ThrowsAsync<AiProviderException>(() => Generate(handler, credential: new AiApiKeyCredential("")));
+        Assert.Null(handler.Uri);
+
+        await Generate(handler, "http://localhost:11434/v1", credential: new AiTrustedLocalEndpointCredential("http://localhost:11434/v1"));
+        Assert.Null(handler.Authorization);
+    }
+
+    [Fact]
+    public async Task Settings_ChangeTheKeyHeaderAndTokenParameter()
+    {
+        var handler = new Handler(Answer("""{"title":"Hi"}"""));
+        await Generate(handler, settings: new() { ["apiKeyHeader"] = "api-key", ["tokenParameter"] = "max_completion_tokens" });
+        Assert.Null(handler.Authorization);
+        Assert.Equal(Key, handler.ApiKey);
+        Assert.Contains("max_completion_tokens", handler.Body);
+        Assert.DoesNotContain("\"max_tokens\"", handler.Body);
+    }
+
+    [Fact]
+    public async Task ModelsAndConnectionTest_UseTheModelsRoute()
+    {
+        var handler = new Handler("""{"data":[{"id":"a"},{"name":"no-id"},{"id":"b"}]}""");
+        var provider = new CompatibleContentStudioAiProvider(new CompatibleHttpTransport(handler));
+        AiResolvedConnection connection = Connection("https://ai.example.com/v1");
+        Assert.Equal(["a", "b"], (await provider.ListModelsAsync(connection)).Select(m => m.ModelId));
+        Assert.True((await provider.TestConnectionAsync(connection)).Healthy);
+        Assert.Equal("https://ai.example.com/v1/models", handler.Uri!.ToString());
+    }
+
+    private static Task<AiStructuredGenerationResult> Generate(
+        Handler handler,
+        string endpoint = "https://ai.example.com/v1",
+        Dictionary<string, string>? settings = null,
+        AiCredentialMaterial? credential = null) =>
+        new CompatibleContentStudioAiProvider(new CompatibleHttpTransport(handler)).GenerateStructuredAsync(
+            Connection(endpoint, settings, credential),
+            new AiStructuredGenerationRequest(
+                "c", "model-a", "Write.", [new("brief", "one"), new("brand", "two")], Schema, 900, TimeSpan.FromSeconds(5)));
+
+    private static AiResolvedConnection Connection(
+        string endpoint, Dictionary<string, string>? settings = null, AiCredentialMaterial? credential = null) =>
+        new("id", CompatibleProviderConstants.ProviderId, endpoint, "model-a", settings ?? [], null, credential ?? new AiApiKeyCredential(Key));
+
+    private static string Answer(string content, string finish = "stop") => JsonSerializer.Serialize(new
+    {
+        id = "r1",
+        model = "model-a",
+        choices = new[] { new { finish_reason = finish, message = new { role = "assistant", content } } },
+        usage = new { prompt_tokens = 12, completion_tokens = 5 },
+    });
+
+    private sealed class Handler(string response, HttpStatusCode status = HttpStatusCode.OK) : HttpMessageHandler
+    {
+        public Uri? Uri { get; private set; }
+        public string? Body { get; private set; }
+        public string? Authorization { get; private set; }
+        public string? ApiKey { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Uri = request.RequestUri;
+            Authorization = request.Headers.Authorization?.ToString();
+            ApiKey = request.Headers.TryGetValues("api-key", out IEnumerable<string>? values) ? values.Single() : null;
+            Body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
+            return new HttpResponseMessage(status) { Content = new StringContent(response, Encoding.UTF8, "application/json") };
+        }
+    }
+}

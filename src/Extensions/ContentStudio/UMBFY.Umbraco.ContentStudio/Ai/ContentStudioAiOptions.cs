@@ -37,7 +37,11 @@ public sealed class ContentStudioAiOptions
 
     public int MaxResponseBytes { get; set; } = 2_000_000;
 
-    public int RequestTimeoutSeconds { get; set; } = 30;
+    /// <summary>
+    /// HTTP timeout for one outbound AI call. Keep it at or above the jobs section's <c>RequestTimeoutSeconds</c>,
+    /// otherwise long generations are cut off here first.
+    /// </summary>
+    public int RequestTimeoutSeconds { get; set; } = 120;
 
     /// <summary>Consent policy text version users acknowledge. A change invalidates every recorded consent.</summary>
     public string ConsentPolicyVersion { get; set; } = ContentStudioAiConstants.ConsentPolicyVersion;

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A structured answer cut off at the output limit is now retryable instead of failing the job.
+
 ## 0.1.1
 
 - Depends on `UMBFY.Umbraco.ContentStudio.AI.Abstractions` **0.3.1** (`AiProviderException`).

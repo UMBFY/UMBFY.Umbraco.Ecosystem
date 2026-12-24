@@ -55,6 +55,8 @@ preserved per Data Type. Multiple Block Grid properties on one document type are
 
 ## Planned milestones (M4.1–M4.8)
 
+> **M4.3 to M4.8 are proposed for replacement** by [CONTENT-ENGINE-DESIGN.md](CONTENT-ENGINE-DESIGN.md) (ADR-0025).
+
 1. **M4.1 Component Intelligence** — catalogue, purpose categories, multi-dimension readiness,
    scoped explorer (this PR).
 2. **M4.2 Page planning** — structured page plan of allowed components/areas from scoped catalogue;

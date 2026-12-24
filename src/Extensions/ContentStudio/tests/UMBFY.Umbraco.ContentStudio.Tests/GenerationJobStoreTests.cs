@@ -59,6 +59,23 @@ public sealed class GenerationJobStoreTests
     }
 
     [Fact]
+    public async Task Heartbeat_KeepsTheClaimedRevision_SoTheResultIsAccepted()
+    {
+        InMemoryGenerationJobStore store = new();
+        GenerationJobDto job = QueuedJob("heartbeat-1");
+        await store.CreateAsync(job, Audit(job), default);
+        GenerationJobDto claimed = (await store.TryClaimNextAsync("node-a", DateTime.UtcNow.AddMinutes(2), DateTime.UtcNow))!;
+        for (int i = 0; i < 3; i++)
+            Assert.True(await store.TryHeartbeatAsync(job.Id, "node-a", claimed.Revision, DateTime.UtcNow.AddMinutes(2), DateTime.UtcNow));
+
+        claimed.ProposalId = Guid.NewGuid();
+        claimed.CompletedUtc = DateTime.UtcNow;
+
+        Assert.True(await store.TryCompleteAsync(
+            claimed, "node-a", claimed.Revision, Audit(job, GenerationJobAuditActions.JobCompleted), usage: null));
+    }
+
+    [Fact]
     public async Task LeaseLoss_CannotWriteResult()
     {
         InMemoryGenerationJobStore store = new();

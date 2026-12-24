@@ -40,7 +40,11 @@ public interface IGenerationJobStore
         DateTime nowUtc,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Renews the lease when still owned by <paramref name="leaseOwner"/> at <paramref name="expectedRevision"/>.</summary>
+    /// <summary>
+    /// Renews the lease when still owned by <paramref name="leaseOwner"/> at <paramref name="expectedRevision"/>.
+    /// A renewal is not a state change, so it must not advance the revision: executors complete the job with the
+    /// revision they were handed at claim time.
+    /// </summary>
     Task<bool> TryHeartbeatAsync(
         Guid id,
         string leaseOwner,

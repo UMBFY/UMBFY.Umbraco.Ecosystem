@@ -336,7 +336,7 @@ public sealed class AiOutboundHttpGatewayTests
 
         HttpClient client = provider.GetRequiredService<IHttpClientFactory>().CreateClient(ContentStudioAiConstants.EgressHttpClientName);
 
-        Assert.Equal(TimeSpan.FromSeconds(30), client.Timeout);
+        Assert.Equal(TimeSpan.FromSeconds(120), client.Timeout);
         Assert.NotNull(provider.GetRequiredService<IAiOutboundHttpGateway>());
     }
 

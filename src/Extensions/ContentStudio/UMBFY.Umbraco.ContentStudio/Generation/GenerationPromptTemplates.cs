@@ -9,8 +9,17 @@ namespace UMBFY.Umbraco.ContentStudio.Generation;
 /// </summary>
 public static class GenerationPromptTemplates
 {
-    public const string Version = "content-studio-generation-v1";
-    public const string BusinessAwareVersion = "content-studio-generation-v2";
+    public const string Version = "content-studio-generation-v3";
+    public const string BusinessAwareVersion = "content-studio-generation-v4";
+
+    /// <summary>
+    /// Every business-aware version ever shipped. Stored jobs and proposals keep the version they were created with, and
+    /// authorization fails closed on it, so entries are append-only.
+    /// </summary>
+    private static readonly string[] BusinessAwareVersions = ["content-studio-generation-v2", BusinessAwareVersion];
+
+    public static bool IsBusinessAwareVersion(string? version) =>
+        BusinessAwareVersions.Contains(version, StringComparer.Ordinal);
 
     public static string ResolveTemplateVersion(bool businessAware) =>
         businessAware ? BusinessAwareVersion : Version;
@@ -45,6 +54,7 @@ public static class GenerationPromptTemplates
             Schema constraints take precedence over business knowledge and the brief.
             Improve clarity and SEO readiness for the listed roles while staying faithful to approved facts and the site's topic.
             """
+            + ContentPlaybook.Build(plan.Items.Select(i => i.Role), plan.Culture)
             + businessRules
             + objectiveNote
             + $"\nTarget document type: {plan.ContentTypeAlias}. Culture: {(string.IsNullOrEmpty(plan.Culture) ? "invariant" : plan.Culture)}.\n"

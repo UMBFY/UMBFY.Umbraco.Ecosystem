@@ -102,7 +102,7 @@ Configuration (`appsettings.json`):
         "AllowPrivateNetworkEndpoints": false,
         "AllowLocalOllamaEndpoints": false,
         "MaxResponseBytes": 2000000,
-        "RequestTimeoutSeconds": 30,
+        "RequestTimeoutSeconds": 120,
         "ConnectionAuditRetentionDays": 365,
         "Jobs": {
           "Enabled": true,
@@ -114,7 +114,9 @@ Configuration (`appsettings.json`):
           "MaxQueuedJobs": 100,
           "MaxRunningJobs": 10,
           "RetentionDaysTerminalJobs": 30,
-          "RequestTimeoutSeconds": 60,
+          "RequestTimeoutSeconds": 110,
+          "JobTimeoutSeconds": 600,
+          "MaxOutputTokens": 8192,
           "RequireFourEyes": false
         }
       }

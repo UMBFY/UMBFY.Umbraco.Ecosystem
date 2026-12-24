@@ -45,6 +45,7 @@ export interface ContentStudioAiProviderDto {
     required: boolean;
     helpText?: string | null;
     placeholder?: string | null;
+    options?: Array<{ value: string; label: string }>;
   }>;
   /** Dual-auth account options (may be informational/disabled until product policy enables them). */
   accountAuthorizationOptions?: ContentStudioAiAccountAuthorizationOption[];
