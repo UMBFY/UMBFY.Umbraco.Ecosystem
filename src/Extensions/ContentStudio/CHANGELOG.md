@@ -3,6 +3,12 @@
 ## Unreleased
 
 ### Next
+- **Changed:** Content Studio works out by itself which field is the heading, main text, search title and so on. Nobody has to
+  link fields first, and new fields are picked up. Only unclear cases are listed under "Needs your choice". Your own choices
+  always win, also "Not used". Suggestions made before the upgrade may ask to be created again, because the fields changed.
+- **Added:** a "Content Studio" tab on every document type shows what each field is used for and who decided it.
+- **Changed:** a choice made on a composition counts for every document type that uses it. It had to be repeated on each one.
+- **Fixed:** changing such a field on one document type took the choice away from the composition and all its other types.
 - **Added:** "Ask Content Studio" in the menu of a page, to improve the text or translate it, for one page or also the pages
   below it. The work runs in the background, one job for each page and language. "Do this first" puts a request at the front.
 - **Added:** an icon in the header with the number of results to review, and a message with a "Review" button when work ends.

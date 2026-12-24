@@ -910,6 +910,7 @@ public sealed class SemanticMappingService : ISemanticMappingService
             Confidence = mapping.Confidence,
             Reason = mapping.Reason,
             IsWriteEligible = mapping.IsWriteEligible,
+            IsInherited = mapping.CompositionInherited,
         };
 
     private static SemanticGuidanceView ToGuidanceView(SemanticGuidanceDto dto) =>

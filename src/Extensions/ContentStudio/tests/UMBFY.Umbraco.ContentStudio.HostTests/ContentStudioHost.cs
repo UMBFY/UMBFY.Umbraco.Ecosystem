@@ -5,8 +5,6 @@ using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
 using UMBFY.Umbraco.ContentStudio.Ai;
 using UMBFY.Umbraco.ContentStudio.Ai.Connections;
 using UMBFY.Umbraco.ContentStudio.Ai.Consent;
-using UMBFY.Umbraco.ContentStudio.Health.Models;
-using UMBFY.Umbraco.ContentStudio.Semantics;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Membership;
@@ -130,19 +128,6 @@ public sealed class ContentStudioHost : IAsyncLifetime
         Admin = (await Get<IUserService>().GetAsync(Constants.Security.SuperUserKey))!;
         await CreateSchemaAsync();
         await CreateConnectionAsync();
-        await Get<ISemanticMappingService>().CreateAsync(
-            new SemanticMappingWriteRequest
-            {
-                SiteRootKey = Home.Key,
-                ScopeKind = "DocumentType",
-                ContentTypeKey = VariantPageType.Key,
-                ContentTypeAlias = VariantPageType.Alias,
-                Role = SemanticRole.PageHeading,
-                Disposition = "Property",
-                PropertyTypeKey = VariantTitleKey,
-                PropertyAlias = "title",
-            },
-            Admin.Key);
     }
 
     public async Task DisposeAsync()

@@ -31,11 +31,12 @@ public sealed class SemanticMappingResolverChainTests
     [Fact]
     public void ExplicitNone_IsDistinctFromUnmapped()
     {
-        ContentTypeProfile type = Typed("utility", "colour");
-        SemanticMappingDto row = NoneRow(type, SemanticRole.MainContent);
+        // "seoTitle" is a clear match, so only the decision keeps Content Studio away from it.
+        ContentTypeProfile type = Typed("utility", "seoTitle");
+        SemanticMappingDto row = NoneRow(type, SemanticRole.SeoTitle);
 
         SemanticPropertyMapping mapping = new SemanticPropertyResolver().Resolve(
-            type, SemanticRole.MainContent, Guid.Empty, null, typeMappings: [row]);
+            type, SemanticRole.SeoTitle, Guid.Empty, null, typeMappings: [row]);
 
         Assert.Equal(SemanticMappingConfidence.ExplicitNone, mapping.Confidence);
         Assert.Null(mapping.PropertyAlias);

@@ -9,8 +9,14 @@ Customer-facing term: **Content Mapping**. Internal architecture remains the aut
 - Explanations based on property alias, name and editor kind — **never** statistical confidence percentages.
 - Suggestions for roles that already have an explicit Property or None decision are excluded by default (`includeAlreadyDecided=false`).
 - Bulk promote API `POST …/mappings/promote/bulk` skips existing scopes; never overwrites approved or None decisions.
-- Composition-inherited mappings inform health/read but are **not** write-eligible until approved on the consuming document type.
 - Block Grid main-content matches are `weak` and marked not generation-write-compatible (M4 deferred).
+
+## Changed since: no setup needed
+
+By the amended OD-09 (2026-12-24), a role that nobody decided about and that has exactly one strong match is mapped
+automatically (`confidence: automatic`, `revision: 0`, never stored). Bulk approval is only for what is left. A mapping made
+on a composition is used for every type that has the composition (`isInherited: true`; its `id` is the composition's row, so
+a client must create a new mapping instead of updating it).
 
 ## API
 
@@ -22,8 +28,9 @@ Customer-facing term: **Content Mapping**. Internal architecture remains the aut
 
 ## Editor workflow
 
-1. Open Settings → Content Mapping.
-2. Select a document type (and website/culture when scoped).
-3. Review suggested roles with strength and alternatives.
-4. Approve individually or bulk-approve eligible generation-compatible suggestions.
-5. Explicit None remains a first-class decision and blocks further suggestions for that role.
+Nothing has to be done. To see or change what a field is for:
+
+1. Open the document type and choose the **Content Studio** tab, or open Settings → Content Mapping for all types.
+2. "Needs your choice" lists only roles that could not be settled, with a button for each field that could fit.
+3. "In use" shows who set each field. Choose another field, or "Not used" to keep AI away from that role.
+4. "Back to automatic" removes your own choice.

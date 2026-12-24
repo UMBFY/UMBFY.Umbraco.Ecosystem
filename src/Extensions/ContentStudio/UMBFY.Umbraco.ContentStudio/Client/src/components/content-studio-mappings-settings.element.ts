@@ -1,4 +1,4 @@
-import { css, customElement, html, nothing, state } from "@umbraco-cms/backoffice/external/lit";
+import { css, customElement, html, nothing, property, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import {
@@ -14,11 +14,16 @@ import {
   fetchEffectiveMappings,
   fetchMappingSuggestions,
   isBulkPromotableSuggestion,
+  isOwnMapping,
+  mappingSetBy,
+  needsCheck,
+  needsChoice as suggestionNeedsChoice,
   previewImportMappings,
   promoteSuggestion,
   promoteSuggestionsBulk,
   reconfirmMapping,
   updateMapping,
+  type MappingSetBy,
   type SemanticEffectiveMappingsResponse,
   type SemanticImportPreviewResult,
   type SemanticMappingExportDocument,
@@ -41,8 +46,23 @@ const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
 
 const EMPTY_GUID = "00000000-0000-0000-0000-000000000000";
 
+/** Cannot be a property alias. */
+const NOT_USED = "-";
+
+const SET_BY_TERMS: Record<MappingSetBy, string> = {
+  you: "contentStudio_mappingsSetByYou",
+  none: "contentStudio_mappingsSetByYou",
+  automatic: "contentStudio_mappingsSetByAutomatic",
+  shared: "contentStudio_mappingsSetByShared",
+  open: "contentStudio_mappingsSetByNobody",
+};
+
 @customElement("umbfy-content-studio-mappings-settings")
 export class ContentStudioMappingsSettingsElement extends UmbLitElement {
+  /** Shows only this type, without the type picker and the import, for use inside the type's own editor. */
+  @property({ attribute: false })
+  typeKey?: string;
+
   @state()
   private _loading = true;
 
@@ -110,8 +130,9 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
       this._schema = await fetchContentStudioSchema(() => this.#authConfig(), abort.signal);
       // A link from another screen can name the type to work on.
       const wanted = new URLSearchParams(globalThis.location?.search ?? "").get("type");
+      if (this.typeKey) this._contentTypeKey = this.#allTypes().some((t) => t.key === this.typeKey) ? this.typeKey : "";
       const first = this.#allTypes().find((type) => type.alias === wanted) ?? this.#allTypes()[0];
-      if (first && !this._contentTypeKey) {
+      if (first && !this._contentTypeKey && !this.typeKey) {
         this._contentTypeKey = first.key;
       }
       if (this._contentTypeKey) {
@@ -161,37 +182,17 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
     }
   }
 
-  #suggestionFor(role: string): SemanticSuggestionView | undefined {
-    return this._suggestions.find((s) => s.role === role);
-  }
-
-  #strengthLabel(strength: string | undefined | null): string {
-    const value = (strength ?? "").toString().trim().toLowerCase();
-    switch (value) {
-      case "strong":
-        return this.localize.term("contentStudio_mappingsStrengthStrong");
-      case "moderate":
-        return this.localize.term("contentStudio_mappingsStrengthModerate");
-      case "weak":
-        return this.localize.term("contentStudio_mappingsStrengthWeak");
-      case "ambiguous":
-        return this.localize.term("contentStudio_mappingsStrengthAmbiguous");
-      default:
-        return strength?.toString() || "—";
-    }
-  }
-
   #roleLabel(role: string): string {
     return semanticRoleLabel((key) => this.localize.term(key), role);
   }
 
   #eligibleSuggestions(): SemanticSuggestionView[] {
-    return this._suggestions.filter(isBulkPromotableSuggestion);
+    return this.#openSuggestions().filter(isBulkPromotableSuggestion);
   }
 
-  #isDecidedMapping(mapping: SemanticMappingView): boolean {
-    const confidence = (mapping.confidence ?? "").toString().toLowerCase();
-    return confidence === "explicit" || confidence === "explicitnone";
+  /** Only what Content Studio could not settle by itself. */
+  #openSuggestions(): SemanticSuggestionView[] {
+    return this._suggestions.filter((s) => suggestionNeedsChoice(s, this._effective?.mappings ?? []));
   }
 
   async #setProperty(mapping: SemanticMappingView, propertyAlias: string): Promise<void> {
@@ -209,7 +210,7 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
         disposition: "Property",
         propertyAlias,
       };
-      if (mapping.id && mapping.id !== EMPTY_GUID && mapping.revision > 0) {
+      if (isOwnMapping(mapping)) {
         await updateMapping(() => this.#authConfig(), mapping.id, {
           ...request,
           expectedRevision: mapping.revision,
@@ -240,7 +241,7 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
         role: mapping.role,
         disposition: "None",
       };
-      if (mapping.id && mapping.id !== EMPTY_GUID && mapping.revision > 0) {
+      if (isOwnMapping(mapping)) {
         await updateMapping(() => this.#authConfig(), mapping.id, {
           ...request,
           expectedRevision: mapping.revision,
@@ -257,9 +258,9 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
     }
   }
 
-  async #promote(suggestion: SemanticSuggestionView): Promise<void> {
+  async #promote(suggestion: SemanticSuggestionView, propertyAlias: string): Promise<void> {
     const type = this.#selectedType();
-    if (!type || suggestion.alreadyDecided || !suggestion.propertyAlias) return;
+    if (!type || !propertyAlias) return;
     this._busyRole = suggestion.role;
     this._message = undefined;
     try {
@@ -270,7 +271,7 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
         contentTypeAlias: type.alias,
         role: suggestion.role,
         disposition: "Property",
-        propertyAlias: suggestion.propertyAlias,
+        propertyAlias,
       });
       await this.#loadMappings();
       this._message = this.localize.term("contentStudio_mappingsPromoted");
@@ -385,10 +386,12 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
 
   override render() {
     return html`
-      <header class="header">
-        <h2>${this.localize.term("contentStudio_mappingsTitle")}</h2>
-        <p class="tagline">${this.localize.term("contentStudio_mappingsTagline")}</p>
-      </header>
+      ${this.typeKey
+        ? nothing
+        : html`<header class="header">
+            <h2>${this.localize.term("contentStudio_mappingsTitle")}</h2>
+            <p class="tagline">${this.localize.term("contentStudio_mappingsTagline")}</p>
+          </header>`}
 
       ${this._loading
         ? html`<div class="status" role="status">
@@ -417,9 +420,17 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
     }
 
     const type = this.#selectedType();
+    if (!type) return html`<p class="empty-inline">${this.localize.term("contentStudio_mappingsSaveTypeFirst")}</p>`;
+
     const eligible = this.#eligibleSuggestions();
+    const suggested = new Set(this.#openSuggestions().map((s) => s.role));
+    const mappings = this._effective?.mappings ?? [];
+    // A block needs no mapping, so it never asks for a choice.
+    const needsChoice = type.isElement ? [] : mappings.filter((m) => suggested.has(m.role) || needsCheck(m));
+    const inUse = type.isElement ? [] : mappings.filter((m) => !needsChoice.includes(m) && mappingSetBy(m) !== "open");
+    const unused = mappings.filter((m) => !needsChoice.includes(m) && !inUse.includes(m));
     return html`
-      <section class="toolbar">
+      ${this.typeKey ? nothing : html`<section class="toolbar">
         <label>
           <span>${this.localize.term("contentStudio_mappingsContentType")}</span>
           <select
@@ -438,20 +449,11 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
         <uui-button look="secondary" @click=${() => void this.#reload()}>
           ${this.localize.term("contentStudio_refresh")}
         </uui-button>
-        <uui-button
-          look="primary"
-          color="positive"
-          data-testid="cs-mappings-bulk-approve"
-          ?disabled=${this._bulkBusy || eligible.length === 0}
-          @click=${() => void this.#bulkApprove()}
-        >
-          ${this._bulkBusy
-            ? this.localize.term("contentStudio_mappingsBulkBusy")
-            : this.localize.term("contentStudio_mappingsBulkApprove")}
-        </uui-button>
-      </section>
-      <p class="meta">${this.localize.term("contentStudio_mappingsScopeInstallationWide")}</p>
-      <p class="meta">${this.localize.term("contentStudio_mappingsBulkApproveHint")}</p>
+      </section>`}
+      <p class="meta">
+        ${this.localize.term(type.isElement ? "contentStudio_mappingsBlockIntro" : "contentStudio_mappingsAutomaticIntro")}
+        ${this.localize.term("contentStudio_mappingsScopeInstallationWide")}
+      </p>
 
       ${this._message ? html`<p class="meta" role="status">${this._message}</p>` : nothing}
       ${this._effective?.driftCount
@@ -460,44 +462,51 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
           </p>`
         : nothing}
 
-      <uui-box headline=${this.localize.term("contentStudio_mappingsSuggestions")}>
-        ${this._suggestions.length === 0
-          ? html`<p class="empty-inline">${this.localize.term("contentStudio_mappingsSuggestionsEmpty")}</p>`
-          : html`<table class="table">
-              <thead>
-                <tr>
-                  <th scope="col">${this.localize.term("contentStudio_mappingsRole")}</th>
-                  <th scope="col">${this.localize.term("contentStudio_mappingsStrength")}</th>
-                  <th scope="col">${this.localize.term("contentStudio_mappingsProperty")}</th>
-                  <th scope="col">${this.localize.term("contentStudio_mappingsAlternatives")}</th>
-                  <th scope="col">${this.localize.term("contentStudio_mappingsActions")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${this._suggestions.map((s) => this.#renderSuggestionRow(s))}
-              </tbody>
-            </table>`}
-      </uui-box>
+      ${needsChoice.length === 0
+        ? nothing
+        : html`<uui-box headline=${this.localize.term("contentStudio_mappingsSuggestions")} data-testid="cs-mappings-open">
+            <div class="toolbar intro">
+              <p class="meta">${this.localize.term("contentStudio_mappingsBulkApproveHint")}</p>
+              ${eligible.length < 2
+                ? nothing
+                : html`<uui-button
+                    look="primary"
+                    data-testid="cs-mappings-bulk-approve"
+                    ?disabled=${this._bulkBusy}
+                    @click=${() => void this.#bulkApprove()}
+                  >
+                    ${this._bulkBusy
+                      ? this.localize.term("contentStudio_mappingsBulkBusy")
+                      : this.localize.term("contentStudio_mappingsBulkApprove")}
+                  </uui-button>`}
+            </div>
+            ${this.#renderTable(needsChoice, type)}
+          </uui-box>`}
+      ${inUse.length === 0
+        ? nothing
+        : html`<uui-box headline=${this.localize.term("contentStudio_mappingsEffective")}>
+            ${this.#renderTable(inUse, type)}
+          </uui-box>`}
+      ${unused.length === 0
+        ? nothing
+        : html`<uui-box>
+            <details ?open=${!type.isElement && needsChoice.length + inUse.length === 0}>
+              <summary>
+                ${this.localize.term(type.isElement ? "contentStudio_mappingsAsPart" : "contentStudio_mappingsUnused")}
+              </summary>
+              <p class="meta">
+                ${this.localize.term(type.isElement ? "contentStudio_mappingsAsPartHint" : "contentStudio_mappingsUnusedHint")}
+              </p>
+              ${this.#renderTable(unused, type)}
+            </details>
+          </uui-box>`}
 
-      <uui-box headline=${this.localize.term("contentStudio_mappingsEffective")}>
-        ${!this._effective || this._effective.mappings.length === 0
-          ? html`<p class="empty-inline">${this.localize.term("contentStudio_mappingsEmpty")}</p>`
-          : html`<table class="table">
-              <thead>
-                <tr>
-                  <th scope="col">${this.localize.term("contentStudio_mappingsRole")}</th>
-                  <th scope="col">${this.localize.term("contentStudio_mappingsConfidence")}</th>
-                  <th scope="col">${this.localize.term("contentStudio_mappingsProperty")}</th>
-                  <th scope="col">${this.localize.term("contentStudio_mappingsStatus")}</th>
-                  <th scope="col">${this.localize.term("contentStudio_mappingsActions")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${this._effective.mappings.map((m) => this.#renderRow(m, type))}
-              </tbody>
-            </table>`}
-      </uui-box>
+      ${this.typeKey ? nothing : this.#renderImportExport()}
+    `;
+  }
 
+  #renderImportExport() {
+    return html`
       <uui-box headline=${this.localize.term("contentStudio_mappingsImportExport")}>
         <p class="meta">${this.localize.term("contentStudio_mappingsImportHelp")}</p>
         <div class="toolbar">
@@ -537,104 +546,90 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
     `;
   }
 
-  #renderSuggestionRow(suggestion: SemanticSuggestionView) {
-    const busy = this._busyRole === suggestion.role || this._bulkBusy;
-    const strength = suggestion.strength ?? suggestion.confidence;
-    const propertyLabel = suggestion.propertyName
-      ? `${suggestion.propertyName} (${suggestion.propertyAlias})`
-      : suggestion.propertyAlias;
-    const decided = suggestion.alreadyDecided === true;
-    const writeOk = suggestion.generationWriteCompatible !== false;
-    return html`<tr data-testid=${`cs-mapping-suggestion-${suggestion.role}`}>
-      <td>
-        <strong>${this.#roleLabel(suggestion.role)}</strong>
-        <div class="reason">${suggestion.reason}</div>
-        ${decided
-          ? html`<div class="meta">${this.localize.term("contentStudio_mappingsAlreadyDecided")}</div>`
-          : nothing}
-        <div class="meta">
-          ${writeOk
-            ? this.localize.term("contentStudio_mappingsWriteCompatible")
-            : this.localize.term("contentStudio_mappingsWriteIncompatible")}
-        </div>
-      </td>
-      <td>${this.#strengthLabel(strength)}</td>
-      <td>${propertyLabel || "—"}</td>
-      <td>
-        ${(suggestion.alternatives ?? []).length
-          ? html`<ul class="alts">
-              ${(suggestion.alternatives ?? []).map(
-                (alt) => html`<li>
-                  <strong
-                    >${alt.propertyName
-                      ? `${alt.propertyName} (${alt.propertyAlias})`
-                      : alt.propertyAlias}</strong
-                  >
-                  · ${this.#strengthLabel(alt.strength)}
-                  <div class="reason">${alt.reason}</div>
-                </li>`,
-              )}
-            </ul>`
-          : html`<span class="meta">—</span>`}
-      </td>
-      <td class="actions">
-        ${!decided && writeOk && suggestion.propertyAlias
-          ? html`<uui-button look="secondary" compact ?disabled=${busy} @click=${() => void this.#promote(suggestion)}>
-              ${this.localize.term("contentStudio_mappingsPromote")}
-            </uui-button>`
-          : nothing}
-      </td>
-    </tr>`;
+  #renderTable(mappings: SemanticMappingView[], type: ContentTypeProfile) {
+    return html`<table class="table">
+      <thead>
+        <tr>
+          <th scope="col">${this.localize.term("contentStudio_mappingsRole")}</th>
+          <th scope="col">${this.localize.term("contentStudio_mappingsProperty")}</th>
+          <th scope="col">${this.localize.term("contentStudio_mappingsSetBy")}</th>
+          <th scope="col">${this.localize.term("contentStudio_mappingsActions")}</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${mappings.map((m) => this.#renderRow(m, type))}
+      </tbody>
+    </table>`;
   }
 
-  #renderRow(mapping: SemanticMappingView, type?: ContentTypeProfile) {
+  /** One button for each field that could fit, best first. */
+  #renderChoices(suggestion: SemanticSuggestionView, busy: boolean) {
+    const fits = [suggestion, ...(suggestion.alternatives ?? [])].filter((c) => c.generationWriteCompatible !== false);
+    return fits.map(
+      (choice) => html`<uui-button
+        look="secondary"
+        compact
+        title=${choice.propertyAlias}
+        ?disabled=${busy}
+        @click=${() => void this.#promote(suggestion, choice.propertyAlias)}
+      >
+        ${this.localize.term("contentStudio_mappingsPromote", choice.propertyName || choice.propertyAlias)}
+      </uui-button>`,
+    );
+  }
+
+  #renderRow(mapping: SemanticMappingView, type: ContentTypeProfile) {
     const busy = this._busyRole === mapping.role || this._bulkBusy;
-    const suggestion = this.#suggestionFor(mapping.role);
-    const properties = type?.properties ?? [];
-    const persisted = Boolean(mapping.id && mapping.id !== EMPTY_GUID && mapping.revision > 0);
-    const decided = this.#isDecidedMapping(mapping);
-    return html`<tr>
-      <td>
-        <strong>${this.#roleLabel(mapping.role)}</strong>
-        ${mapping.reason ? html`<div class="reason">${mapping.reason}</div>` : nothing}
-      </td>
-      <td>${mapping.confidence}</td>
+    const own = isOwnMapping(mapping);
+    const setBy = mappingSetBy(mapping);
+    const suggestion = this.#openSuggestions().find((s) => s.role === mapping.role);
+    // A suggestion that is not in use must not look as if it were chosen.
+    const inUse = setBy === "open" ? "" : (mapping.propertyAlias ?? "");
+    const label = this.#roleLabel(mapping.role);
+    return html`<tr data-testid=${`cs-mapping-${mapping.role}`}>
+      <td><strong>${label}</strong></td>
       <td>
         <select
+          aria-label=${label}
           ?disabled=${busy}
           @change=${(e: Event) => {
-            const alias = (e.target as HTMLSelectElement).value;
-            if (alias) void this.#setProperty(mapping, alias);
+            const value = (e.target as HTMLSelectElement).value;
+            if (value === NOT_USED) void this.#setExplicitNone(mapping);
+            else if (value) void this.#setProperty(mapping, value);
           }}
         >
-          <option value="" .selected=${(mapping.propertyAlias ?? "") === ""}>${this.localize.term("contentStudio_mappingsChooseProperty")}</option>
-          ${properties.map(
-            (p) => html`<option value=${p.alias} .selected=${p.alias === mapping.propertyAlias}>
-              ${p.alias} (${p.kind})
+          <option value="" disabled .selected=${setBy !== "none" && inUse === ""}>
+            ${this.localize.term("contentStudio_mappingsChooseProperty")}
+          </option>
+          <option value=${NOT_USED} .selected=${setBy === "none"}>
+            ${this.localize.term("contentStudio_mappingsExplicitNone")}
+          </option>
+          ${type.properties.map(
+            (p) => html`<option value=${p.alias} .selected=${setBy !== "none" && p.alias === inUse}>
+              ${p.name || p.alias} (${p.alias})
             </option>`,
           )}
         </select>
       </td>
-      <td>${mapping.status || "—"}</td>
-      <td class="actions">
-        <uui-button look="secondary" compact ?disabled=${busy} @click=${() => void this.#setExplicitNone(mapping)}>
-          ${this.localize.term("contentStudio_mappingsExplicitNone")}
-        </uui-button>
-        ${suggestion && !decided && suggestion.alreadyDecided !== true && mapping.confidence === "suggested"
-          ? html`<uui-button look="secondary" compact ?disabled=${busy} @click=${() => void this.#promote(suggestion)}>
-              ${this.localize.term("contentStudio_mappingsPromote")}
-            </uui-button>`
-          : nothing}
-        ${persisted && (mapping.status === "NeedsReview" || mapping.status === "Broken")
+      <td>
+        ${needsCheck(mapping)
+          ? html`<uui-tag color="warning">${this.localize.term("contentStudio_mappingsNeedsCheck")}</uui-tag>`
+          : html`<uui-tag look="secondary" data-set-by=${setBy}>${this.localize.term(SET_BY_TERMS[setBy])}</uui-tag>`}
+      </td>
+      <td>
+        <div class="actions">
+        ${suggestion ? this.#renderChoices(suggestion, busy) : nothing}
+        ${own && mapping.status === "NeedsReview"
           ? html`<uui-button look="secondary" compact ?disabled=${busy} @click=${() => void this.#reconfirm(mapping)}>
               ${this.localize.term("contentStudio_mappingsReconfirm")}
             </uui-button>`
           : nothing}
-        ${persisted
+        ${own
           ? html`<uui-button look="secondary" compact ?disabled=${busy} @click=${() => void this.#delete(mapping)}>
               ${this.localize.term("contentStudio_mappingsDelete")}
             </uui-button>`
           : nothing}
+        </div>
       </td>
     </tr>`;
   }
@@ -645,7 +640,7 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
       :host {
         display: flex;
         flex-direction: column;
-        gap: var(--uui-size-layout-1);
+        gap: var(--uui-size-space-5);
       }
 
       .header h2 {
@@ -655,7 +650,6 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
 
       .tagline,
       .meta,
-      .reason,
       .empty-inline {
         color: var(--uui-color-text-alt);
       }
@@ -680,6 +674,11 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
         font-size: var(--uui-type-small-size);
       }
 
+      .intro {
+        justify-content: space-between;
+        align-items: center;
+      }
+
       .toolbar select {
         min-width: 16rem;
       }
@@ -701,9 +700,33 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
         vertical-align: top;
       }
 
-      .alts {
+      .table th:first-child {
+        width: 20%;
+      }
+
+      .table th:nth-child(2) {
+        width: 40%;
+      }
+
+      .table td {
+        vertical-align: middle;
+      }
+
+      .actions {
+        align-items: center;
+      }
+
+      .meta {
         margin: 0;
-        padding-left: 1.1rem;
+      }
+
+      summary {
+        cursor: pointer;
+        font-weight: bold;
+      }
+
+      details .meta {
+        margin: var(--uui-size-space-3) 0;
       }
 
       .import {

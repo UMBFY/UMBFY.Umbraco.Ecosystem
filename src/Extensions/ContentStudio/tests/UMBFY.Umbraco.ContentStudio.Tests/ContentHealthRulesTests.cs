@@ -103,7 +103,7 @@ public sealed class ContentHealthRulesTests
 
         Assert.Equal(ContentHealthEvaluationStatus.Fail, empty.Status);
         Assert.Equal("seoTitle", empty.PropertyAlias);
-        Assert.Equal(SemanticMappingConfidence.Suggested, empty.EvidenceSummary);
+        Assert.Equal(SemanticMappingConfidence.Automatic, empty.EvidenceSummary);
         Assert.Contains("configured metadata", empty.Explanation, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(ContentHealthEvaluationStatus.Pass, filled.Status);
     }

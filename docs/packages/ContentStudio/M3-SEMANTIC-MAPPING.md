@@ -1,5 +1,9 @@
 # ContentStudio M3: persistent semantic mapping
 
+> **Amended 2026-12-24 (OD-09):** where this document says that generation needs an explicit mapping, one clear automatic
+> match is now enough, and a mapping made on a composition counts for the types that use it. See
+> [OWNER-DECISIONS.md](OWNER-DECISIONS.md), OD-09.
+
 > **Status: Design Accepted for OD-09 (2026-12-04).** This document remains the design reference. Mapping persistence
 > implementation is milestone work (M3.1 / write-capable generation gates), not this file.
 > [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md) is **Accepted** with ADR-0026.

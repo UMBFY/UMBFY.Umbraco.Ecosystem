@@ -23,6 +23,7 @@ import {
   CONTENT_STUDIO_BUSINESS_PROFILE_CREATE_MODAL_ALIAS,
   CONTENT_STUDIO_BUSINESS_PROFILES_PATH,
   CONTENT_STUDIO_DASHBOARD_ALIAS,
+  CONTENT_STUDIO_DOCUMENT_TYPE_WORKSPACE_VIEW_ALIAS,
   CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
   CONTENT_STUDIO_HEALTH_PATH,
   CONTENT_STUDIO_HEALTH_SUMMARY_PATH,
@@ -129,9 +130,15 @@ describe("Content Studio manifests", () => {
     expect(source).toContain("cs-legacy-compat");
   });
 
-  it("adds one Content Studio tab to the page editor, with writing, checking and requests inside", () => {
+  it("adds one Content Studio tab to the page editor and one to the document type editor", () => {
     const views = bundleManifests.filter((m) => m.type === "workspaceView");
-    expect(views.map((v) => v.alias)).toEqual([CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS]);
+    expect(views.map((v) => v.alias)).toEqual([
+      CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
+      CONTENT_STUDIO_DOCUMENT_TYPE_WORKSPACE_VIEW_ALIAS,
+    ]);
+    expect(views[1].conditions).toEqual([
+      { alias: "Umb.Condition.WorkspaceAlias", match: "Umb.Workspace.DocumentType" },
+    ]);
     expect(views[0].conditions).toEqual([{ alias: "Umb.Condition.WorkspaceAlias", match: "Umb.Workspace.Document" }]);
     const source = readFileSync(join(root, "src/components/requests/content-studio-document.element.ts"), "utf8");
     for (const element of ["ai-studio", "workspace", "request-list"])
