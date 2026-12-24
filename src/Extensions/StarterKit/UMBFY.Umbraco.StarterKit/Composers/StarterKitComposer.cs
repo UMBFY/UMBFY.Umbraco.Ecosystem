@@ -158,6 +158,11 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddScoped<Licensing.IUmbfyRequestEntitlements, Licensing.UmbfyRequestEntitlements>();
         builder.Services.AddHostedService<Licensing.UmbfyLicenceCacheEviction>();
         builder.Services.AddHostedService<Licensing.UmbfyHubLicenceRefresh>();
+        builder.Services.AddSingleton<Licensing.IStarterKitAllowances, Licensing.StarterKitAllowances>();
+        builder.AddNotificationHandler<ContentSavingNotification, Licensing.StarterKitPageAllowanceHandler>();
+        builder.AddNotificationHandler<ContentSavedNotification, Licensing.StarterKitPageAllowanceHandler>();
+        builder.AddNotificationHandler<ContentCopyingNotification, Licensing.StarterKitPageAllowanceHandler>();
+        builder.AddNotificationHandler<ContentCopiedNotification, Licensing.StarterKitPageAllowanceHandler>();
         builder.Services.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(o => o.Filters.Add<Licensing.UmbfyBackofficeLicenceFilter>());
         builder.Services.AddSingleton<IFormSubmissionStore, NPocoFormSubmissionStore>();
         builder.Services.AddScoped<ContactFormSubmissionHandler>();

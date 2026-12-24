@@ -224,6 +224,38 @@ licence keys. The UMBFY Hub adds its section to the Administrators group on firs
 (UMBFY › Overview) is there straight after install. Both sources can be used together, for example the portal for SaaS customers and offline keys for
 agency-hosted sites.
 
+## Free plans and their limits
+
+A portal plan with billing type **Free** (see `docs/ecosystem/LICENSING-AN-INSTALLATION.md`) reaches every linked
+website that reports the Starter Kit, with no checkout. It is set up like any plan:
+
+1. **Features:** Admin › Commerce › Plans › **Features included**: tick what the free plan offers above the Basics
+   (for example two looks and the Agency kit). Everything else is locked as described above.
+2. **Limits per website:** lifetime totals the portal counts per website (one count per account and domain, so clearing
+   the database does not reset it). No number is fixed in the package:
+
+   | Key | What is counted | When it is refused |
+   | --- | --- | --- |
+   | `starter-kit.websites` | Starter Sites › **Create a website** and **Clone** | The request answers with the plan's message; nothing is created |
+   | `starter-kit.pages` | A new **Page** or **Article**, created or copied in the backoffice | The save is cancelled with the plan's message; the editor's work stays in the open document |
+
+   Example free plan: `starter-kit.websites = 1`, `starter-kit.pages = 10`.
+
+**Rules**
+
+- A limit applies only when the installation's subscription is usable, lists the key, and **no licence key** is
+  installed on the site (a licence key's plan wins). A site with no plan at all keeps the Basics, uncounted.
+- Pages that Create a website, Clone and the Component Showcase add are part of that website and are not counted again.
+  Settings, navigation and design nodes are never counted. Deleting a page or website does not give its unit back.
+- Without a limit nothing is sent to the portal and nothing waits. With a limit the portal is asked (through the UMBFY
+  Hub) before the work: a portal that cannot be reached is **not** permission, and the message says to try again.
+- Only the package id, the key and new ids are sent, never titles or content. A unit is confirmed when the work
+  succeeded and released when it failed; one left unconfirmed is given back by the portal after 7 days.
+- The Licence tab lists the limits under **UMBFY subscription**, with what is used ("1 of 1 used"), or only the total
+  when the portal cannot be asked.
+- Buying a plan later: the bought plan wins while it can be used; when it ends the site is back on Free with the units
+  it had used.
+
 ## What this protects, and what it does not
 
 The checks run on the customer's server. They stop a site from using features its plan does not include, and stop a
