@@ -25,6 +25,12 @@ public sealed class ContentStudioSecurityTests
         typeof(ContentStudioAiMappingController),
     ];
 
+    /// <summary>Reading these settings is part of a read-only controller, so this one only saves.</summary>
+    private static readonly HashSet<Type> BlockSettingsControllers =
+    [
+        typeof(ContentStudioBlockSettingsController),
+    ];
+
     private static readonly HashSet<Type> ConnectionControllers =
     [
         typeof(ContentStudioAiConnectionsController),
@@ -62,6 +68,7 @@ public sealed class ContentStudioSecurityTests
 
     private static readonly Type[] ReadOnlyControllers = Controllers
         .Where(c => !MappingControllers.Contains(c)
+            && !BlockSettingsControllers.Contains(c)
             && !ConnectionControllers.Contains(c)
             && !GenerationJobControllers.Contains(c)
             && !ProposalControllers.Contains(c)
@@ -223,6 +230,14 @@ public sealed class ContentStudioSecurityTests
                 .ToArray();
             Assert.Contains(ContentStudioAuthorizationPolicies.ManageMappings, policies);
         }
+    }
+
+    [Fact]
+    public void BlockSettingsController_OnlySaves_AndRequiresManageMappings()
+    {
+        Type controller = Assert.Single(BlockSettingsControllers);
+        Assert.Equal([ContentStudioAuthorizationPolicies.ManageMappings], Policies(controller));
+        Assert.Equal(["PUT"], Verbs(Assert.Single(Actions(controller))));
     }
 
     [Fact]

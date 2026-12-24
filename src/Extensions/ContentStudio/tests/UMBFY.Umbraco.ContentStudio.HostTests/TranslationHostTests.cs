@@ -111,6 +111,23 @@ public sealed class TranslationHostTests(ContentStudioHost host)
         Assert.Equal("How long?", grid[1].Content.Value<BlockListModel>("entries")![0].Content.Value<string>("question"));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AFieldThatIsNeverChanged_IsCopied_AndOneThatAPersonFillsIsStillTranslated(bool shared)
+    {
+        IContent page = CreatePage(shared);
+        await using IAsyncDisposable settings = await host.ChangeBlockAsync(host.Hero, ("headline", "never", null), ("body", "you", "Friendly tone"));
+        int sent = host.Ai.Requests.Count;
+        TranslationView made = await TranslateAsync(page, ContentStudioHost.Danish);
+        Assert.DoesNotContain(made.Texts, t => t.Source == "We fix bikes");
+        Assert.Contains(host.Ai.Requests.Skip(sent), r => r.UntrustedSegments.Any(s => s.Text.Contains("Friendly tone", StringComparison.Ordinal)));
+        await ApplyAsync(made);
+        IPublishedElement banner = Render(page.Key, ContentStudioHost.Danish)[0].Content;
+        Assert.Equal("We fix bikes", banner.Value<string>("headline", ContentStudioHost.Danish));
+        Assert.Contains("[da-DK] our prices", banner.Value<string>("body", ContentStudioHost.Danish), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task ChangedOriginal_IsOutdated_AndOnlyThatTextIsTranslatedAgain()
     {

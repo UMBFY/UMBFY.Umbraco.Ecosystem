@@ -38,6 +38,7 @@ import {
 import { semanticRoleLabel } from "./studio/semantic-role-labels.js";
 import { contentStudioSelectStyles } from "../ui/select.js";
 import "./content-studio-ai-mapping.element.js";
+import "./content-studio-block-settings.element.js";
 
 const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
   unauthorized: "contentStudio_statusUnauthorized",
@@ -453,8 +454,13 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
           ${this.localize.term("contentStudio_refresh")}
         </uui-button>
       </section>`}
+      ${type.isElement
+        ? html`<uui-box headline=${this.localize.term("contentStudio_blockSettingsTitle")}>
+            <umbfy-content-studio-block-settings .typeKey=${type.key}></umbfy-content-studio-block-settings>
+          </uui-box>`
+        : nothing}
       <p class="meta">
-        ${this.localize.term(type.isElement ? "contentStudio_mappingsBlockIntro" : "contentStudio_mappingsAutomaticIntro")}
+        ${type.isElement ? nothing : this.localize.term("contentStudio_mappingsAutomaticIntro")}
         ${this.localize.term("contentStudio_mappingsScopeInstallationWide")}
       </p>
 

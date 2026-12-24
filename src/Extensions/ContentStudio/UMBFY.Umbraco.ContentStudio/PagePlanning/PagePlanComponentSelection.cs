@@ -23,9 +23,10 @@ internal static class PagePlanComponentSelection
         ArgumentNullException.ThrowIfNull(scoped);
         ArgumentNullException.ThrowIfNull(request);
         HashSet<Guid> preferred = [.. (request.PreferredComponentKeys ?? []).Where(k => k != Guid.Empty)];
+        IReadOnlyList<ComponentIntelligenceEntry> usable = Usable(scoped.AllowedComponents);
         ComponentIntelligenceEntry[] all = preferred.Count == 0
-            ? [.. scoped.AllowedComponents]
-            : [.. scoped.AllowedComponents.OrderByDescending(c => preferred.Contains(c.Key)).ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)];
+            ? [.. usable]
+            : [.. usable.OrderByDescending(c => preferred.Contains(c.Key)).ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)];
         if (all.Length <= max)
             return new Result(all, []);
 
@@ -66,6 +67,25 @@ internal static class PagePlanComponentSelection
         string more = result.Omitted.Count > shown ? $" and {result.Omitted.Count - shown} more" : string.Empty;
         return $"This page type allows more blocks than fit in one request. AI chose from the {result.Selected.Count} that suit your request best."
             + $" Not considered: {names}{more}. To use one of these, name it in your description and plan again.";
+    }
+
+    /// <summary>Without the blocks that a person switched off for AI, and without those that could only go inside one of them.</summary>
+    internal static IReadOnlyList<ComponentIntelligenceEntry> Usable(IReadOnlyList<ComponentIntelligenceEntry> components)
+    {
+        if (components.All(c => c.AiMayUse))
+            return components;
+        List<ComponentIntelligenceEntry> usable = [.. components.Where(c => c.AiMayUse)];
+        int before;
+        do
+        {
+            before = usable.Count;
+            HashSet<Guid> keys = [.. usable.Select(c => c.Key)];
+            usable.RemoveAll(c => c.Placement.Count > 0 && c.Placement.All(p => p.AllowAtRoot == false
+                && p.AcceptedAreas.Where(a => a.Acceptance != AreaAcceptanceKind.Prohibited).ToArray() is { Length: > 0 } areas
+                && areas.All(a => !keys.Contains(a.ParentBlockContentTypeKey))));
+        }
+        while (usable.Count < before);
+        return usable;
     }
 
     private static int Score(ComponentIntelligenceEntry component, IReadOnlyList<string> wanted) =>

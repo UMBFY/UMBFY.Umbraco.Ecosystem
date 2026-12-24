@@ -541,7 +541,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
       <div class="preview" data-testid="cs-page-composer-context">
         <p>
           <strong>${this.localize.term("contentStudio_pageComposerComponents")}:</strong>
-          ${scoped.allowedComponents.length}
+          ${scoped.allowedComponents.filter((block) => block.aiMayUse !== false).length}
         </p>
       </div>
     `;

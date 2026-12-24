@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using UMBFY.Umbraco.ContentStudio.PageContent;
 
 namespace UMBFY.Umbraco.ContentStudio.Translation;
@@ -81,6 +82,10 @@ public sealed record TranslationText
     /// <summary>The mapped role, such as the search title, when there is one.</summary>
     public string? Role { get; init; }
     public int? MaxChars { get; init; }
+
+    /// <summary>What the website's owner wrote about this field. Used for the AI call and not stored.</summary>
+    [JsonIgnore]
+    public string? Help { get; init; }
     public required string Source { get; init; }
 
     /// <summary>What the target language had when this was read.</summary>

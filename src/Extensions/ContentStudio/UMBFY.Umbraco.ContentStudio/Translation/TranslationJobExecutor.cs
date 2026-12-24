@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentStudio.Ai;
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
 using UMBFY.Umbraco.ContentStudio.Ai.Egress;
+using UMBFY.Umbraco.ContentStudio.Ai.Consent;
 using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 using UMBFY.Umbraco.ContentStudio.Generation;
@@ -260,18 +261,21 @@ public sealed class TranslationJobExecutor : IGenerationJobExecutor
         AiResolvedConnection connection = await _gate
             .ResolveConnectionAsync(job, context.ConnectionFingerprint, cancellationToken)
             .ConfigureAwait(false);
+        bool includeHelp = parts.Any(p => p.Text.Help is not null)
+            && await _authorization.HasConsentForAsync(job, AiConsentDataCategory.SemanticGuidance, cancellationToken).ConfigureAwait(false);
+        string instructions = context.Improvement is null
+            ? TranslationPrompt.Instructions(context.SourceCulture, context.TargetCulture)
+            : TranslationPrompt.ImproveInstructions(context.Improvement, parts, business.Count > 0);
         return await StructuredGenerationCall.InvokeAsync(
                 generator,
                 connection,
                 new AiStructuredGenerationRequest(
                     job.CorrelationId.ToString("D"),
                     string.IsNullOrWhiteSpace(job.ModelId) ? connection.ModelId ?? string.Empty : job.ModelId,
+                    includeHelp ? instructions + TranslationPrompt.HelpInstruction : instructions,
                     context.Improvement is null
-                        ? TranslationPrompt.Instructions(context.SourceCulture, context.TargetCulture)
-                        : TranslationPrompt.ImproveInstructions(context.Improvement, parts, business.Count > 0),
-                    context.Improvement is null
-                        ? TranslationPrompt.Segments(pageName, parts, keep, glossary)
-                        : TranslationPrompt.ImproveSegments(pageName, parts, context.Improvement, business),
+                        ? TranslationPrompt.Segments(pageName, parts, keep, glossary, includeHelp)
+                        : TranslationPrompt.ImproveSegments(pageName, parts, context.Improvement, business, includeHelp),
                     TranslationPrompt.Schema(parts),
                     MaxOutputTokens: options.EffectiveMaxOutputTokens,
                     Timeout: options.RequestTimeout),

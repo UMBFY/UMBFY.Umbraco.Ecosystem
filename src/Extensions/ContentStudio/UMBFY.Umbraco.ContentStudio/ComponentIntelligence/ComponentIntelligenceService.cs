@@ -3,6 +3,7 @@ using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
 using UMBFY.Umbraco.ContentStudio.Discovery;
 using UMBFY.Umbraco.ContentStudio.Discovery.Models;
 using UMBFY.Umbraco.ContentStudio.Persistence;
+using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Membership;
@@ -27,6 +28,7 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
     private readonly IBusinessKnowledgeContentValidator _contentScope;
     private readonly IContentService _content;
     private readonly IIdKeyMap _idKeys;
+    private readonly IBlockSettingsStore _settings;
 
     public ComponentIntelligenceService(
         ISchemaDiscoveryService schema,
@@ -36,7 +38,8 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
         IBusinessWebsiteRootValidator websiteRoots,
         IBusinessKnowledgeContentValidator contentScope,
         IContentService content,
-        IIdKeyMap idKeys)
+        IIdKeyMap idKeys,
+        IBlockSettingsStore settings)
     {
         _schema = schema ?? throw new ArgumentNullException(nameof(schema));
         _cache = cache ?? throw new ArgumentNullException(nameof(cache));
@@ -46,17 +49,19 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
         _contentScope = contentScope ?? throw new ArgumentNullException(nameof(contentScope));
         _content = content ?? throw new ArgumentNullException(nameof(content));
         _idKeys = idKeys ?? throw new ArgumentNullException(nameof(idKeys));
+        _settings = settings ?? throw new ArgumentNullException(nameof(settings));
     }
 
     public async Task<ComponentIntelligenceCatalogue> GetCatalogueAsync(CancellationToken cancellationToken = default)
     {
         SchemaSnapshot snapshot = await _schema.GetSnapshotAsync(cancellationToken).ConfigureAwait(false);
-        ComponentIntelligenceCatalogue? cached = _cache.TryGet(snapshot.Fingerprint);
-        if (cached is not null)
-            return cached;
+        ComponentIntelligenceCatalogue catalogue = _cache.TryGet(snapshot.Fingerprint) ?? _cache.Set(Build(snapshot));
 
-        ComponentIntelligenceCatalogue catalogue = Build(snapshot);
-        return _cache.Set(catalogue);
+        // Read every time, so a change made on another server counts here at once.
+        IReadOnlyList<BlockSettingsDto> settings = await _settings.ListAsync(cancellationToken).ConfigureAwait(false);
+        return settings.Count == 0
+            ? catalogue
+            : _cache.WithSettings(catalogue, BlockSettings.Stamp(settings), () => BlockSettings.Apply(catalogue, settings));
     }
 
     public async Task<ComponentIntelligenceEntry?> GetEntryAsync(
@@ -182,7 +187,10 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
                 NotReadyCount = notReady,
             },
         };
-        return catalogue with { ElementTypes = [.. elements.Select(e => BlockFieldFiller.Describe(e, catalogue))] };
+        return catalogue with { ElementTypes = [.. elements.Select(e => WithUses(BlockFieldFiller.Describe(e, catalogue)))] };
+
+        static ComponentIntelligenceEntry WithUses(ComponentIntelligenceEntry element) =>
+            element with { Properties = [.. element.Properties.Select(p => p with { Uses = BlockFieldFiller.Uses(p) })] };
     }
 
     private async Task<ScopedComponentIntelligenceCatalogue> BuildScopedAsync(
@@ -337,24 +345,12 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
                 // Registration-specific readiness for the selected Data Type(s) — never copy global aggregate.
                 ComponentGenerationReadiness readiness = ResolveRegistrationReadiness(scopedPlacements)
                     ?? entry.Readiness;
-                return new ComponentIntelligenceEntry
+                return entry with
                 {
-                    Key = entry.Key,
-                    Alias = entry.Alias,
-                    Name = entry.Name,
-                    IsElement = entry.IsElement,
-                    AllowedAsRoot = entry.AllowedAsRoot,
-                    Variations = entry.Variations,
-                    Icon = entry.Icon,
-                    Compositions = entry.Compositions,
-                    AllowedChildAliases = entry.AllowedChildAliases,
-                    Properties = entry.Properties,
-                    Purpose = entry.Purpose,
                     GenerationReadiness = readiness.Overall,
                     ReadinessNotes = readiness.Reasons,
                     Readiness = readiness,
                     Placement = scopedPlacements,
-                    Dependencies = entry.Dependencies,
                 };
             }
         }
@@ -553,6 +549,7 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
             Key = property.Key,
             Alias = property.Alias,
             Name = property.Name,
+            HelpText = string.IsNullOrWhiteSpace(property.Description) ? null : property.Description.Trim(),
             DataTypeKey = property.DataTypeKey,
             DataTypeUpdatedUtc = property.DataTypeUpdatedUtc,
             PropertyEditorAlias = property.PropertyEditorAlias,

@@ -3,6 +3,13 @@
 ## Unreleased
 
 ### Next
+- **Added:** every block can be adjusted, on the "Content Studio" tab of the block type and under Blocks. You can say what the
+  block is good for, keep AI from adding it to pages, and choose for each field: AI writes it, you fill it, or never change it.
+  Everything works without this. It is set once for a block type and counts for new pages, better text and translation.
+- **Added:** a note for AI on a field, such as "at most six words". Without a note AI reads the help text of the field. Both are
+  sent only when the AI connection may receive guidance about content types.
+- **Added:** "Let AI choose" also decides what a block is good for when its names do not say so. Your own choice always wins.
+- **Changed:** the database gets one new table, `umbfyContentStudioBlockSettings`. Template version `page-content-v3`.
 - **Added:** blocks with a required link or page picker can be used by AI. You choose the link when you review the text: a page
   that Content Studio suggests, any other page, or a web address. AI proposes the words of the link, never the address.
 - **Fixed:** page planning told AI about the first 48 blocks only. It now offers the blocks that suit your request best, at

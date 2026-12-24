@@ -6,6 +6,7 @@ using UMBFY.Umbraco.ContentStudio.Ai.Connections;
 using UMBFY.Umbraco.ContentStudio.Ai.Consent;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
+using UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
 using UMBFY.Umbraco.ContentStudio.Discovery;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
@@ -36,6 +37,7 @@ public sealed class AiMappingService : IAiMappingService
 
     private readonly AiMappingGaps _gaps;
     private readonly ISchemaDiscoveryService _schema;
+    private readonly IComponentIntelligenceService _components;
     private readonly IAiConnectionService _connections;
     private readonly IAiConnectionStore _connectionStore;
     private readonly BusinessDiscoveryAuthorizationGuard _authorization;
@@ -48,6 +50,7 @@ public sealed class AiMappingService : IAiMappingService
     public AiMappingService(
         AiMappingGaps gaps,
         ISchemaDiscoveryService schema,
+        IComponentIntelligenceService components,
         IAiConnectionService connections,
         IAiConnectionStore connectionStore,
         BusinessDiscoveryAuthorizationGuard authorization,
@@ -59,6 +62,7 @@ public sealed class AiMappingService : IAiMappingService
     {
         _gaps = gaps ?? throw new ArgumentNullException(nameof(gaps));
         _schema = schema ?? throw new ArgumentNullException(nameof(schema));
+        _components = components ?? throw new ArgumentNullException(nameof(components));
         _connections = connections ?? throw new ArgumentNullException(nameof(connections));
         _connectionStore = connectionStore ?? throw new ArgumentNullException(nameof(connectionStore));
         _authorization = authorization ?? throw new ArgumentNullException(nameof(authorization));
@@ -72,7 +76,8 @@ public sealed class AiMappingService : IAiMappingService
     public async Task<AiMappingStatus> GetStatusAsync(Guid? contentTypeKey, IUser user, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(user);
-        int open = (await _gaps.FindAsync(contentTypeKey, cancellationToken).ConfigureAwait(false)).Count;
+        int open = (await _gaps.FindAsync(contentTypeKey, cancellationToken).ConfigureAwait(false)).Count
+            + (await OpenBlocksAsync(contentTypeKey, cancellationToken).ConfigureAwait(false)).Count;
         if (open == 0)
             return new AiMappingStatus(0, null, null, null, null, false);
         (Usable? usable, string? reason) = await FindConnectionAsync(user, cancellationToken).ConfigureAwait(false);
@@ -104,7 +109,8 @@ public sealed class AiMappingService : IAiMappingService
         AiConnectionDto connection = await _connectionStore.GetConnectionAsync(usable.Connection.Id, cancellationToken).ConfigureAwait(false)
             ?? throw new PagePlanningValidationException(NoConnection);
         IReadOnlyList<AiMappingType> open = await _gaps.FindAsync(request.ContentTypeKey, cancellationToken).ConfigureAwait(false);
-        if (open.Count == 0)
+        IReadOnlyList<ComponentIntelligenceEntry> blocks = await OpenBlocksAsync(request.ContentTypeKey, cancellationToken).ConfigureAwait(false);
+        if (open.Count == 0 && blocks.Count == 0)
             throw new PagePlanningValidationException("Every field that Content Studio can use has been decided already.");
 
         ContentStudioAiJobsOptions options = _options.CurrentValue;
@@ -123,7 +129,7 @@ public sealed class AiMappingService : IAiMappingService
         open = [.. open.Where(t => string.CompareOrdinal(t.Type.Alias, resumeAfter) > 0)];
 
         DateTime now = DateTime.UtcNow;
-        int estimate = AiMappingPrompt.Estimate(open);
+        int estimate = AiMappingPrompt.Estimate(open) + AiBlockPurposes.Estimate(blocks);
         var job = new GenerationJobDto
         {
             Id = Guid.NewGuid(),
@@ -161,7 +167,7 @@ public sealed class AiMappingService : IAiMappingService
                     Action = GenerationJobAuditActions.JobRequested,
                     JobId = job.Id,
                     CorrelationId = job.CorrelationId,
-                    Detail = $"{job.JobType};types={open.Count};estimated={estimate}",
+                    Detail = $"{job.JobType};types={open.Count};blocks={blocks.Count};estimated={estimate}",
                 },
                 cancellationToken)
             .ConfigureAwait(false);
@@ -183,6 +189,9 @@ public sealed class AiMappingService : IAiMappingService
             ? []
             : await _proposals.ListItemsAsync(job.ProposalId, cancellationToken).ConfigureAwait(false));
     }
+
+    private async Task<IReadOnlyList<ComponentIntelligenceEntry>> OpenBlocksAsync(Guid? contentTypeKey, CancellationToken cancellationToken) =>
+        AiBlockPurposes.Open(await _components.GetCatalogueAsync(cancellationToken).ConfigureAwait(false), contentTypeKey);
 
     private async Task<GenerationJobDto?> FindRunningAsync(Guid? contentTypeKey, IUser user, CancellationToken cancellationToken) =>
         (await ListRecentAsync(user, cancellationToken).ConfigureAwait(false)).FirstOrDefault(j =>

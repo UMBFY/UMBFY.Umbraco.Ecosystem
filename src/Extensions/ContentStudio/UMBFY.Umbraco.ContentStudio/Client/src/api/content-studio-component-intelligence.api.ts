@@ -1,7 +1,7 @@
 import {
   CONTENT_STUDIO_COMPONENT_INTELLIGENCE_PATH,
 } from "../constants.js";
-import { contentStudioGet, type ContentStudioAuthConfig } from "./content-studio-http.js";
+import { contentStudioGet, contentStudioSendJson, type ContentStudioAuthConfig } from "./content-studio-http.js";
 
 export interface ComponentPurposeSuggestion {
   purposeId: string;
@@ -28,6 +28,9 @@ export interface ComponentGenerationReadiness {
   requiredEditorActions: string[];
 }
 
+/** Who fills a field of a block. */
+export type BlockFieldUse = "ai" | "choice" | "you" | "never";
+
 export interface ComponentPropertyIntelligence {
   key: string;
   alias: string;
@@ -44,7 +47,14 @@ export interface ComponentPropertyIntelligence {
   generationClass: string;
   generationClassReason?: string | null;
   /** Who fills this field of a block. */
-  filledBy?: "ai" | "choice" | "you" | "default" | null;
+  filledBy?: BlockFieldUse | "default" | null;
+  /** What a person can choose, with the automatic behaviour first. */
+  uses?: BlockFieldUse[];
+  /** What a person chose, or nothing for the automatic behaviour. */
+  use?: BlockFieldUse | null;
+  helpText?: string | null;
+  /** What a person wants AI to know, instead of the help text. */
+  note?: string | null;
   hasDefaultValueHint: boolean;
   valueResolved: boolean;
 }
@@ -106,6 +116,10 @@ export interface ComponentIntelligenceEntry {
   icon?: string | null;
   properties: ComponentPropertyIntelligence[];
   purpose: ComponentPurposeSuggestion;
+  purposeSetBy?: "automatic" | "you" | "ai";
+  /** False when AI adds no more blocks of this type. */
+  aiMayUse?: boolean;
+  settingsRevision?: number;
   generationReadiness: string;
   readinessNotes: string[];
   readiness: ComponentGenerationReadiness;
@@ -260,6 +274,31 @@ export async function fetchComponentIntelligenceEntry(
   return contentStudioGet<ComponentIntelligenceEntry>(
     `${CONTENT_STUDIO_COMPONENT_INTELLIGENCE_PATH}/${contentTypeKey}`,
     getConfig,
+    signal,
+    fetchImpl,
+  );
+}
+
+export interface BlockSettingsRequest {
+  purposeId: string | null;
+  aiMayUse: boolean;
+  fields: Array<{ propertyKey: string; use: BlockFieldUse | null; note: string | null }>;
+  expectedRevision: number;
+}
+
+/** Replaces the settings of a block type and returns how the block works now. */
+export async function saveBlockSettings(
+  contentTypeKey: string,
+  request: BlockSettingsRequest,
+  getConfig: () => Promise<ContentStudioAuthConfig>,
+  signal?: AbortSignal,
+  fetchImpl: typeof fetch = fetch,
+): Promise<ComponentIntelligenceEntry | undefined> {
+  return contentStudioSendJson<ComponentIntelligenceEntry>(
+    `${CONTENT_STUDIO_COMPONENT_INTELLIGENCE_PATH}/${contentTypeKey}/settings`,
+    "PUT",
+    getConfig,
+    request,
     signal,
     fetchImpl,
   );

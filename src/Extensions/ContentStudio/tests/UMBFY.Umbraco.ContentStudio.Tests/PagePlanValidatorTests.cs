@@ -352,6 +352,43 @@ public sealed class PagePlanValidatorTests
     }
 
     [Fact]
+    public void ABlockThatIsSwitchedOff_IsNotOffered_NotAccepted_AndTakesTheBlocksInsideItAlong()
+    {
+        ScopedComponentIntelligenceCatalogue one = Catalogue(ready: true);
+        ComponentIntelligenceEntry normal = one.AllowedComponents[0];
+        ComponentIntelligenceEntry layout = normal with { Key = Guid.NewGuid(), Name = "Row", AiMayUse = false };
+        ComponentIntelligenceEntry inside = normal with
+        {
+            Key = Guid.NewGuid(),
+            Name = "Card",
+            Placement =
+            [
+                normal.Placement[0] with
+                {
+                    AllowAtRoot = false,
+                    AcceptedAreas =
+                    [
+                        Accepts(layout.Key, AreaAcceptanceKind.Allowed), Accepts(normal.Key, AreaAcceptanceKind.Prohibited),
+                    ],
+                },
+            ],
+        };
+        ScopedComponentIntelligenceCatalogue scoped = one with { AllowedComponents = [normal, layout, inside] };
+        PagePlanSubmitRequest request = Request();
+        request.PreferredComponentKeys = [layout.Key];
+
+        Assert.Equal([normal.Key], PagePlanComponentSelection.Select(scoped, request, 48).Selected.Select(c => c.Key));
+        Assert.DoesNotContain("Card", PagePlanPlanningCatalogue.Build(scoped, request).Json, StringComparison.Ordinal);
+
+        ScopedComponentIntelligenceCatalogue off = one with { AllowedComponents = [normal with { AiMayUse = false }] };
+        PagePlanValidationResult result = PagePlanValidator.ValidateProviderOutput(ProviderJson(Component, PropertyType, DataType), Request(), off);
+        Assert.Contains(result.Errors, e => e.Contains("switched off for AI", StringComparison.Ordinal));
+
+        static ComponentAreaAcceptance Accepts(Guid parent, string acceptance) =>
+            new() { AreaKey = Area, AreaAlias = "main", ParentBlockContentTypeKey = parent, DataTypeKey = DataType, Acceptance = acceptance };
+    }
+
+    [Fact]
     public void NotReadyComponent_IsAcceptedForReview_ButNotExecutable()
     {
         ScopedComponentIntelligenceCatalogue scoped = Catalogue(ready: false);

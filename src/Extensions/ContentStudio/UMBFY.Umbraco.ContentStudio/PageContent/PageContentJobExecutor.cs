@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentStudio.Ai;
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
 using UMBFY.Umbraco.ContentStudio.Ai.Egress;
+using UMBFY.Umbraco.ContentStudio.Ai.Consent;
 using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 using UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
 using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
@@ -42,6 +43,7 @@ public sealed class PageContentJobExecutor : IGenerationJobExecutor
     private readonly IKnowledgeExtractionUserResolver _users;
     private readonly IContextIntelligenceAssembler _contextIntelligence;
     private readonly PageContentExecutionGate _gate;
+    private readonly BusinessDiscoveryAuthorizationGuard _authorization;
     private readonly IOptionsMonitor<ContentStudioAiJobsOptions> _options;
     private readonly ILogger<PageContentJobExecutor> _logger;
 
@@ -53,6 +55,7 @@ public sealed class PageContentJobExecutor : IGenerationJobExecutor
         IKnowledgeExtractionUserResolver users,
         IContextIntelligenceAssembler contextIntelligence,
         PageContentExecutionGate gate,
+        BusinessDiscoveryAuthorizationGuard authorization,
         IOptionsMonitor<ContentStudioAiJobsOptions> options,
         ILogger<PageContentJobExecutor> logger)
     {
@@ -63,6 +66,7 @@ public sealed class PageContentJobExecutor : IGenerationJobExecutor
         _users = users ?? throw new ArgumentNullException(nameof(users));
         _contextIntelligence = contextIntelligence ?? throw new ArgumentNullException(nameof(contextIntelligence));
         _gate = gate ?? throw new ArgumentNullException(nameof(gate));
+        _authorization = authorization ?? throw new ArgumentNullException(nameof(authorization));
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
@@ -229,10 +233,15 @@ public sealed class PageContentJobExecutor : IGenerationJobExecutor
         CancellationToken cancellationToken)
     {
         string schema = PageContentOutputContract.BuildSchema(fields);
-        string instructions = PageContentPrompt.BuildInstructions(fields, plan.Culture, business is not null, envelope.Rewrite is not null);
+
+        // Help texts and notes are guidance about the content types, which a connection receives only with that consent.
+        bool includeHelp = await _authorization
+            .HasConsentForAsync(job, AiConsentDataCategory.SemanticGuidance, cancellationToken)
+            .ConfigureAwait(false);
+        string instructions = PageContentPrompt.BuildInstructions(fields, plan.Culture, business is not null, envelope.Rewrite is not null, includeHelp);
         IReadOnlyList<AiUntrustedSegment> sources = PageContentPrompt.BuildSources(envelope.Request, plan, section, envelope.Rewrite, business);
         IReadOnlyList<AiUntrustedSegment> segments =
-            [.. sources, .. PageContentPrompt.BuildWorkingSegments(result.SectionId, fields, writtenSoFar, storedVersion)];
+            [.. sources, .. PageContentPrompt.BuildWorkingSegments(result.SectionId, fields, writtenSoFar, storedVersion, includeHelp)];
 
         string? lastFailure = null;
         for (int attempt = 1; attempt <= MaxSectionAttempts; attempt++)

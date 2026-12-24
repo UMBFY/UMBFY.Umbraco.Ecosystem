@@ -153,6 +153,8 @@ public sealed class PagePlanningService : IPagePlanningService
             await PrepareAuthorizedRequestAsync(request, user, cancellationToken).ConfigureAwait(false);
         if (scoped.AllowedComponents.Count == 0 || scoped.CompositionProperties.Count == 0)
             throw new PagePlanningValidationException("No allowed components are available for the selected scope.");
+        if (PagePlanComponentSelection.Usable(scoped.AllowedComponents).Count == 0)
+            throw new PagePlanningValidationException("Every block of this page type is switched off for AI. Switch one on under Content Studio, Blocks.");
 
         (string catalogueJson, string catalogueFingerprint) = PagePlanPlanningCatalogue.Build(scoped, request);
         _ = catalogueJson;
@@ -410,7 +412,7 @@ public sealed class PagePlanningService : IPagePlanningService
             .ConfigureAwait(false);
 
         if (!string.Equals(current.SchemaFingerprint, scoped.SchemaFingerprint, StringComparison.Ordinal))
-            throw new PagePlanningConcurrencyException("Schema changed since this page plan was created. Regenerate.");
+            throw new PagePlanningConcurrencyException("The blocks or their settings changed since this page plan was made. Create the plan again.");
 
         if (envelope.Business is { IncludeBusinessContext: true })
         {
@@ -525,7 +527,7 @@ public sealed class PagePlanningService : IPagePlanningService
             .ConfigureAwait(false);
 
         if (!string.Equals(current.SchemaFingerprint, scoped.SchemaFingerprint, StringComparison.Ordinal))
-            throw new PagePlanningConcurrencyException("Schema changed since this page plan was created. Regenerate.");
+            throw new PagePlanningConcurrencyException("The blocks or their settings changed since this page plan was made. Create the plan again.");
 
         if (envelope.Business is { IncludeBusinessContext: true })
         {
@@ -613,7 +615,7 @@ public sealed class PagePlanningService : IPagePlanningService
         if (!string.Equals(plan.SchemaFingerprint, scoped.SchemaFingerprint, StringComparison.Ordinal)
             || !string.Equals(catalogueFingerprint, envelope.PlanningCatalogueFingerprint, StringComparison.Ordinal))
         {
-            throw new PagePlanningConcurrencyException("Schema changed since this page plan was created. Regenerate.");
+            throw new PagePlanningConcurrencyException("The blocks or their settings changed since this page plan was made. Create the plan again.");
         }
 
         if (envelope.Business is { IncludeBusinessContext: true })

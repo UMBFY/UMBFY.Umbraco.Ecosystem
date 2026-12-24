@@ -35,6 +35,7 @@ public sealed class TranslationMap
     private readonly List<TranslationSkipped> _skipped = [];
     private readonly List<StoredWrite> _writes = [];
     private int _used;
+    private bool _kept;
 
     private TranslationMap(
         ComponentIntelligenceCatalogue catalogue, string source, string target, bool replace, IReadOnlyDictionary<string, string> translations)
@@ -126,6 +127,16 @@ public sealed class TranslationMap
     /// </summary>
     private string? Value(ComponentPropertyIntelligence type, string source, string? target, Place place, bool ownLanguage, string? role = null)
     {
+        // "You fill it" keeps AI from better words, but a person's text still belongs in the translation.
+        if (!_kept && (type.Use == BlockFieldFiller.Never || (_rewrite && type.Use == BlockFieldFiller.You)))
+        {
+            // The blocks inside are still walked through, because a copy for another language needs that language's marks.
+            _kept = true;
+            string? same = Value(type, source, target, place, ownLanguage, role);
+            _kept = false;
+            return same;
+        }
+
         switch (type.Kind)
         {
             case PropertyEditorKind.ShortText or PropertyEditorKind.LongText when IsCopy(type, source):
@@ -180,6 +191,8 @@ public sealed class TranslationMap
 
     private string? Text(ComponentPropertyIntelligence type, string source, string? target, Place place, string? role, string? kind = null)
     {
+        if (_kept)
+            return string.IsNullOrWhiteSpace(target) ? source : target;
         _texts.Add(new TranslationText
         {
             Id = place.Id,
@@ -189,6 +202,7 @@ public sealed class TranslationMap
             Kind = kind ?? type.Kind,
             Role = role,
             MaxChars = type.Constraints?.MaxChars,
+            Help = PageContentFieldPlanner.Help(type),
             Source = source,
             Existing = _rewrite ? string.Empty : target ?? string.Empty,
             Shared = place.Shared,
@@ -398,7 +412,12 @@ public sealed class TranslationMap
         return ownLanguage ? target : source;
     }
 
-    private void Skip(Place place, string reason) => _skipped.Add(new TranslationSkipped(place.GroupName, place.Name, reason));
+    private void Skip(Place place, string reason)
+    {
+        // Keeping it as it is was the person's own choice, so there is nothing to check.
+        if (!_kept)
+            _skipped.Add(new TranslationSkipped(place.GroupName, place.Name, reason));
+    }
 
     /// <summary>Every block with its settings, in the order the page shows them.</summary>
     private IEnumerable<(JsonObject Block, ComponentIntelligenceEntry? Type, Place Place, bool Settings)> Blocks(JsonObject value, Place place)
@@ -431,7 +450,7 @@ public sealed class TranslationMap
     /// <summary>Written for a reader, and not an address, a code or a setting.</summary>
     private bool IsCopy(ComponentPropertyIntelligence type, string text) =>
         type.PropertyEditorAlias != Editors.EmailAddress
-        && !PageContentFieldPlanner.IsTechnical(type.Alias)
+        && (type.Use == BlockFieldFiller.Ai || !PageContentFieldPlanner.IsTechnical(type.Alias))
         && TextTemplate.HasLetters(text)
 
         // Better words for a picture need someone who sees it, and a fixed pattern leaves no room for other words.

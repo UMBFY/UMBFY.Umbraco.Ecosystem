@@ -139,6 +139,13 @@ public static class PagePlanValidator
                 continue;
             }
 
+            if (!component.AiMayUse)
+            {
+                errors.Add($"Section '{section.ClientTempId}' uses '{component.Name}', which is switched off for AI.");
+                executable = false;
+                continue;
+            }
+
             DocumentCompositionProperty? composition = ResolveComposition(section, request, scoped, errors);
             if (composition is null)
             {
