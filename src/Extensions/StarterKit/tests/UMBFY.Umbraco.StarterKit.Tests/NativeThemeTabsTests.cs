@@ -190,7 +190,10 @@ public sealed class NativeThemeTabsTests
         string schema = Path.Combine(
             Root(), "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Components/Schema");
 
-        foreach (string file in Directory.GetFiles(schema, "*.cs", SearchOption.AllDirectories))
+        // ADR-0023: the opt-in step for the website's pages is the one exception; MultilingualTests pins that it
+        // never names the Theme or any element type.
+        foreach (string file in Directory.GetFiles(schema, "*.cs", SearchOption.AllDirectories)
+                     .Where(f => Path.GetFileName(f) != MultilingualTests.CultureVariationSource))
         {
             string source = File.ReadAllText(file);
             Assert.DoesNotContain("VariesByCulture", source, StringComparison.Ordinal);

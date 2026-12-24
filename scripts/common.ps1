@@ -236,7 +236,12 @@ function Clear-UmbfyGlobalPackageCache {
     # so a freshly packed build published under a version that was validated before would be silently ignored and
     # the run would test the older binaries. Drop exactly the ids and versions this run feeds, and nothing else:
     # every other package (Umbraco itself) stays cached, so restores stay fast.
-    param([Parameter(Mandatory)][string]$FeedDir)
+    param(
+        [Parameter(Mandatory)][string]$FeedDir,
+        # Ids to drop at every cached version as well: a dependency that must come from nuget.org, not from a
+        # copy packed locally under the same version.
+        [string[]]$AlsoIds = @()
+    )
 
     $listed = & dotnet nuget locals global-packages --list 2>$null
     $globalPackages = $null
@@ -247,6 +252,14 @@ function Clear-UmbfyGlobalPackageCache {
     if (-not $globalPackages -or -not (Test-Path -LiteralPath $globalPackages)) {
         Write-Warning "Could not locate the NuGet global packages folder; a stale cached package may be used."
         return
+    }
+
+    foreach ($id in $AlsoIds) {
+        $cachedId = Join-Path $globalPackages $id.ToLowerInvariant()
+        if (Test-Path -LiteralPath $cachedId) {
+            Remove-Item -LiteralPath $cachedId -Recurse -Force
+            Write-Host "Dropped every cached $id so it is restored from its package source"
+        }
     }
 
     foreach ($package in Get-ChildItem $FeedDir -Filter 'UMBFY.Umbraco.*.nupkg' -ErrorAction SilentlyContinue) {

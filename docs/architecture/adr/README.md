@@ -30,14 +30,15 @@ where it came from and what enforces it.
 | [0020](0020-starterkit-native-theme-persistence.md) | Starter Kit theme: native properties persist, the recipe compiles, `design` is derived | Starter Kit |
 | [0021](0021-starterkit-visual-editor-contract.md) | Starter Kit visual property editors: one primitive, stable ids, server-side validation | Starter Kit |
 | [0022](0022-starterkit-design-resolution.md) | Starter Kit design resolution: one ordered, property-specific model implemented by the cascade | Starter Kit |
-| [0023](0023-content-studio-independent-of-umbraco-ai.md) | Content Studio AI remains independent of Umbraco.AI — study as reference only; no direct/transitive deps — **Accepted** 2026-12-05 | Content Studio AI family |
+| [0023](0023-starterkit-culture-variation.md) | Starter Kit culture variation: opt-in, one-way, pages and their text only | Starter Kit |
+| [0024](0024-content-studio-independent-of-umbraco-ai.md) | Content Studio AI remains independent of Umbraco.AI — study as reference only; no direct/transitive deps — **Accepted** 2026-12-05 | Content Studio AI family |
 | [0025](0025-content-studio-any-model-content-engine.md) | Content Studio is a content engine for any Umbraco site and any AI model — **Accepted** 2026-12-24 | Content Studio family, Shared |
 | [0026](0026-content-studio-m3-architecture-amendments.md) | Amendments to ADR-0018 for Content Studio M3 (Shared sequencing, persistence, authz, retention, BYOK fail-closed, transmission, draft-only) — **Accepted** 2026-12-04 | Repo, Content Studio |
 | [0027](0027-content-studio-modular-ai-providers.md) | Content Studio AI providers as independently installable NuGet packages + family Abstractions contract — **Accepted** (distribution 2026-12-03; credential/egress design 2026-12-04; OD-03 provider set not accepted) | Content Studio AI family |
 | [0028](0028-content-studio-siwc-distribution.md) | Sign in with ChatGPT / BYOAI distribution principles — **Accepted (principles)** 2026-12-05; operational ChatGPT login still blocked on OpenAI eligibility | Content Studio AI |
 | [0029](0029-content-studio-business-brand-intelligence.md) | Business and brand intelligence: structured profiles, site assignment, culture overrides, knowledge provenance — **Accepted** for M3.9.1 foundations 2026-12-05 (OD-17/OD-18) | Content Studio |
 
-Content Studio ADRs 0026–0029 were numbered 0019–0022 until that branch met `develop`; 0024 is unused.
+Content Studio ADRs 0026–0029 were numbered 0019–0022 until that branch met `develop`, and 0024 was 0023.
 
 ## Writing a new ADR
 

@@ -34,6 +34,44 @@ public sealed class Sk098KitRefreshTests
     public void ShortBlockNames_ResolveToTheElementTypes(string name, string alias) =>
         Assert.Equal(alias, BlueprintValueConverter.BlockTypes[name]);
 
+    /// <summary>
+    /// The footer's call to action is on every page. A page's own CTA band with the same heading shows the same
+    /// question twice in a row at the bottom of that page, as the Agency home page did before 0.106.0 (#265).
+    /// </summary>
+    [Fact]
+    public void NoKitPage_RepeatsTheFootersCallToAction()
+    {
+        foreach (StarterSiteBlueprint kit in Catalog.All)
+        {
+            HashSet<string> footer = new(StringComparer.OrdinalIgnoreCase);
+            if ((string?)kit.Home.Values["footerCtaHeading"] is { Length: > 0 } heading)
+            {
+                footer.Add(heading.Trim());
+            }
+
+            foreach (JsonObject text in Descendants(kit.Home.Values["footerLayout"]).Where(o => (string?)o["type"] == "footerText"))
+            {
+                if ((string?)text["title"] is { Length: > 0 } title)
+                {
+                    footer.Add(title.Trim());
+                }
+            }
+
+            foreach (JsonObject cta in Blocks(kit.Id).Where(b => (string?)b["type"] == "cta"))
+            {
+                string? own = ((string?)cta["heading"])?.Trim();
+                Assert.False(own is not null && footer.Contains(own), $"{kit.Id}: a CTA band repeats the footer's \"{own}\"");
+            }
+        }
+    }
+
+    private static IEnumerable<JsonObject> Descendants(JsonNode? node) => node switch
+    {
+        JsonObject o => new[] { o }.Concat(o.Select(p => p.Value).SelectMany(Descendants)),
+        JsonArray a => a.SelectMany(Descendants),
+        _ => [],
+    };
+
     [Fact]
     public void EveryKitBlock_HasAKnownType()
     {

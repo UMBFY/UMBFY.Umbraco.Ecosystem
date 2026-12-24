@@ -2393,10 +2393,10 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
     }
 
     public string RenderTabsScriptTag() =>
-        "<script type=\"module\" src=\"/App_Plugins/UMBFY.StarterKit/umbfy-tabs.js\"></script>";
+        "<script type=\"module\" src=\"" + StarterKitAssets.Url("umbfy-tabs.js") + "\"></script>";
 
     public string RenderCountdownScriptTag() =>
-        "<script type=\"module\" src=\"/App_Plugins/UMBFY.StarterKit/umbfy-countdown.js\"></script>";
+        "<script type=\"module\" src=\"" + StarterKitAssets.Url("umbfy-countdown.js") + "\"></script>";
 
     private static void AppendCountdownUnit(StringBuilder sb, string unit, long value, string label)
     {

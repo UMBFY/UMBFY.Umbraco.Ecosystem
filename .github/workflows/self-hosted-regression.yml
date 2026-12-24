@@ -1,4 +1,4 @@
-name: Self-hosted regression
+name: Windows regression
 
 on:
   workflow_dispatch:
@@ -30,8 +30,8 @@ concurrency:
   group: umbfy-ci-regression-${{ github.repository }}
   cancel-in-progress: false
 
-# Scheduled and develop-push execution stay disabled until a self-hosted smoke run
-# has passed on GitHub. A workflow_dispatch file must also be on the default branch
+# Scheduled and develop-push execution stay disabled until a smoke run on the
+# GitHub-hosted Windows runner has passed. A workflow_dispatch file must also be on the default branch
 # before the Actions UI can run it. Do not merge only to expose that button.
 
 jobs:
@@ -67,7 +67,7 @@ jobs:
       inputs.include_clean_install &&
       (github.event_name != 'pull_request' ||
        github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, Windows, umbfy-ci]
+    runs-on: windows-latest
     timeout-minutes: 60
     defaults:
       run:

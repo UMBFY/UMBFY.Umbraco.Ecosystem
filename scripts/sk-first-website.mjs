@@ -71,12 +71,30 @@ page.on("console", (m) => {
 });
 
 let auth = "";
-page.on("request", (r) => {
+// Any tab of this browser: the token a second tab fetches is as good as the first's.
+page.context().on("request", (r) => {
   const h = r.headers().authorization;
   if (h && /management\/api/.test(r.url())) auth = h;
 });
+/** A fresh backoffice token without leaving the page under test, which may be waiting on an import. */
+const refreshAuth = async () => {
+  const tab = await page.context().newPage();
+  try {
+    await tab.goto(`${base}/umbraco/section/content`, { waitUntil: "networkidle" });
+    await tab.waitForTimeout(3000);
+  } finally {
+    await tab.close();
+  }
+};
 const api = async (path) => {
-  const r = await page.request.get(`${base}/umbraco/management/api/v1/${path}`, { headers: { authorization: auth } });
+  const get = () => page.request.get(`${base}/umbraco/management/api/v1/${path}`, { headers: { authorization: auth } });
+  let r = await get();
+  // The dashboard sends no request while an import runs, so the token it last used can expire before the
+  // import ends; that is the check's problem, not the website's.
+  if (r.status() === 401) {
+    await refreshAuth();
+    r = await get();
+  }
   if (!r.ok()) throw new Error(`${path}: ${r.status()}`);
   return r.json();
 };

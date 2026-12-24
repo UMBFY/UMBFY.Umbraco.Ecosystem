@@ -75,7 +75,7 @@ public sealed partial class ComponentDesignTests
         Assert.Contains("umbfy-cd--anim-fade", look.Classes);
         Assert.Contains("umbfy-cd--ease-snappy", look.Classes);
         Assert.True(UmbfyMotion.IsRequired(http));
-        Assert.Equal("<script src=\"/App_Plugins/UMBFY.StarterKit/umbfy-motion.js\"></script>", UmbfyMotion.ScriptTag());
+        Assert.Equal("<script src=\"/App_Plugins/UMBFY.StarterKit/umbfy-motion.js?v=" + StarterKitAssets.Version + "\"></script>", UmbfyMotion.ScriptTag());
 
         // A hidden block doesn't pull the runtime onto the page.
         (BlockAppearanceMapper mapper2, DefaultHttpContext http2) = Mapper();

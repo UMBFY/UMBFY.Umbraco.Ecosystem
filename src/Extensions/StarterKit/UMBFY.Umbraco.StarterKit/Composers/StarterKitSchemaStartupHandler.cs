@@ -82,7 +82,8 @@ public sealed class StarterKitSchemaStartupHandler :
     public static string CurrentStamp(StarterKitOptions options, IEnumerable<CustomComponentVariant>? customLayouts = null) =>
         ComponentSchemaAliases.SchemaInstallerVersion + "|" + SiteBuilderAliases.SchemaVersion + "|" + PackageVersion +
         CustomLayoutStamp(customLayouts) +
-        (options.InstallDemoDocumentTypes ? "|demo" : string.Empty);
+        (options.InstallDemoDocumentTypes ? "|demo" : string.Empty) +
+        (options.Multilingual.Enabled ? "|multilingual" : string.Empty);
 
     /// <summary>
     /// 0.104 (#438): the layouts a developer registered are part of the stamp, so adding or removing one re-runs

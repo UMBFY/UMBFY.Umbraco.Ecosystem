@@ -12,6 +12,24 @@ This monorepo contains:
 
 There is no ecosystem NuGet package. Each extension publishes on its own.
 
+## Source availability and licensing
+
+This public repository is **mixed-licence, not entirely open source**. Public visibility
+is for transparency and collaboration; it is not permission to reuse all UMBFY source code.
+
+| Material | Licence |
+| --- | --- |
+| Shared, Hub, Collaboration, Media Order, Property Rules | [MIT](LICENSE) — as scoped in the root licence |
+| Starter Kit, Content Guard, Environment Manager | [UMBFY commercial licence](LICENSE-COMMERCIAL.txt) — permitted development/basic use and licensed premium features |
+| Other UMBFY-owned material (including the platform, internal tooling and unclassified packages) | Rights reserved, unless expressly licensed otherwise |
+
+See [LICENSE](LICENSE) for the precise scope, GitHub public-repository rights, third-party
+licences and preservation of earlier licence grants. The commercial licence remains
+subject to legal review. Contact [UMBFY](https://umbfy.com) for licensing enquiries.
+
+The development quick start below is for UMBFY maintainers or otherwise authorized use;
+it does not itself grant permission to run or distribute proprietary repository material.
+
 ## Requirements
 
 - .NET SDK 10 (see `global.json`)

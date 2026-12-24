@@ -15,7 +15,14 @@ public sealed record LayoutBlockRenderModel(
     string? AnchorId,
     string ThemeScope,
     string LayoutClasses,
-    IReadOnlyList<string> AreasHtml);
+    IReadOnlyList<string> AreasHtml)
+{
+    /// <summary>
+    /// The registry variant this block shows: a Columns design (<c>two-equal</c>, <c>three-equal</c>, …) or the
+    /// Section Container's <c>default</c>, written as <c>data-umbfy-variant</c> like every other component.
+    /// </summary>
+    public string? VariantId { get; init; }
+}
 
 public sealed record ImageBlockRenderModel(
     UmbfyImage Image,
@@ -51,6 +58,11 @@ public sealed class SiteBuilderMarkupRenderer : ISiteBuilderMarkupRenderer
         sb.Append("<section class=\"").Append(E(model.CssClasses)).Append('"');
         AppendCommon(sb, model.AnchorId, model.InlineStyle);
         sb.Append(" data-umbfy-component=\"").Append(E(model.Kind)).Append('"');
+        if (!string.IsNullOrWhiteSpace(model.VariantId))
+        {
+            sb.Append(" data-umbfy-variant=\"").Append(E(model.VariantId)).Append('"');
+        }
+
         if (!string.IsNullOrWhiteSpace(model.ThemeScope))
         {
             sb.Append(" data-umbfy-theme=\"").Append(E(model.ThemeScope)).Append('"');
@@ -472,10 +484,21 @@ public sealed class SiteBuilderMarkupRenderer : ISiteBuilderMarkupRenderer
 /// <summary>Section, Two Columns and Three Columns layout blocks (Block Grid areas).</summary>
 public sealed class LayoutBlockMapper : IUmbfyBlockMapper
 {
-    private static readonly HashSet<string> Ratios = new(StringComparer.OrdinalIgnoreCase)
+    /// <summary>
+    /// The Two Columns block's stored ratios and the Columns component variant each one is (#265). The registry
+    /// describes designs; the block stores the ratio. The showcase writes the same pairs the other way round.
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, string> RatioVariants = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
-        "50-50", "33-67", "67-33", "25-75", "75-25",
+        ["50-50"] = "two-equal",
+        ["33-67"] = "thirty-seventy",
+        ["67-33"] = "seventy-thirty",
+        ["25-75"] = "twenty-five-seventy-five",
+        ["75-25"] = "seventy-five-twenty-five",
     };
+
+    /// <summary>The Three Columns block is the Columns component's <c>three-equal</c> variant.</summary>
+    internal const string ThreeColumnsVariant = "three-equal";
 
     private readonly BlockMappingServices _services;
     private readonly ISiteBuilderMarkupRenderer _markup;
@@ -516,10 +539,13 @@ public sealed class LayoutBlockMapper : IUmbfyBlockMapper
         }
 
         List<string> layout = ["umbfy-columns", "umbfy-columns--" + areas.Length];
+        string variant = kind == "three-columns" ? ThreeColumnsVariant : "default";
         if (kind == "two-columns")
         {
             string ratio = PublishedValues.Text(s, "ratio") ?? "50-50";
-            layout.Add("umbfy-columns--" + (Ratios.Contains(ratio) ? ratio : "50-50"));
+            ratio = RatioVariants.ContainsKey(ratio) ? ratio : "50-50";
+            layout.Add("umbfy-columns--" + ratio);
+            variant = RatioVariants[ratio];
         }
 
         string valign = PublishedValues.Text(s, "verticalAlign")?.ToLowerInvariant() ?? "start";
@@ -529,14 +555,20 @@ public sealed class LayoutBlockMapper : IUmbfyBlockMapper
             layout.Add("umbfy-columns--reverse-mobile");
         }
 
+        // The variant class names the design, as on every other component (it was always "default" here, so the
+        // browser acceptance pass could not tell the Columns designs apart).
+        BlockAppearance classes = look with { VariantId = variant };
         LayoutBlockRenderModel model = new(
             kind,
-            BlockMappingServices.CssClasses(kind, look, "umbfy-layout"),
+            BlockMappingServices.CssClasses(kind, classes, "umbfy-layout"),
             look.InlineStyle,
             look.AnchorId,
             context.Render.ThemeScope,
             string.Join(' ', layout),
-            html);
+            html)
+        {
+            VariantId = variant,
+        };
 
         return new UmbfyBlockView(null, folder, "default", model, () => _markup.RenderLayout(model));
     }

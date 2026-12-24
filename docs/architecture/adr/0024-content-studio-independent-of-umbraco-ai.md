@@ -1,4 +1,4 @@
-# ADR-0023: Content Studio AI remains independent of Umbraco.AI
+# ADR-0024: Content Studio AI remains independent of Umbraco.AI
 
 - **Status:** Accepted — 2026-12-05 (owner M3.9.3 security/release hardening brief, `harikrishna43`)
 - **Date:** 2026-12-05

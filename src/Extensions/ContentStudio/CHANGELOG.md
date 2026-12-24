@@ -285,7 +285,7 @@
   with Active site-assigned business profiles and `business-knowledge-text` consent. Deterministic knowledge selection,
   bounded untrusted segments (`business-facts`, `brand-guidelines`, `knowledge:…`), manifest in `jobContextJson`,
   `content-studio-generation-v2` prompts, execution-time auth/freshness fences, and `POST …/ai/workspace/context-preflight`.
-  AI Studio exposes generation objectives and business-context summary. Schema remains **13**; ADR-0023 preserved (no Umbraco.AI).
+  AI Studio exposes generation objectives and business-context summary. Schema remains **13**; ADR-0024 preserved (no Umbraco.AI).
 
 - **M3.9.4 security/reliability hardening:** CamelCase `jobContextJson` round-trip; execution-time authorization
   guard (requester, browse, culture, knowledge source revalidation, `business-knowledge-text` consent category);
@@ -315,7 +315,7 @@
   separate job/item knobs (still Proposed — not silently Accepted). No AI discovery, crawl, vector DB, or content
   writes. Extracted text is never logged. Inaccessible knowledge sources always show the generic display label
   `(content inaccessible)`.
-- **M3.9.3 security/release hardening:** ADR-0023 — Content Studio remains independent of Umbraco.AI (architecture
+- **M3.9.3 security/release hardening:** ADR-0024 — Content Studio remains independent of Umbraco.AI (architecture
   regression test). Background extraction re-resolves the requesting user and revalidates profile lifecycle,
   website assignment, Browse, culture, content membership and published-vs-draft selection before each source write.
   Culture isolation on job targets; inventory auth-before-search/count with restricted metadata redaction; lease-

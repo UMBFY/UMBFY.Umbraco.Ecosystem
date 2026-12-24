@@ -99,8 +99,9 @@ schema JSON, build-generated views or model ids. Reviews apply [REVIEW.md](REVIE
 
 - ContentStudio (proposed independent package): [architecture and delivery plan](docs/packages/ContentStudio/README.md); M0 package foundation in `src/Extensions/ContentStudio` (status dashboard only); ADR-0018 is still Proposed.\n\n## Current state (verify before relying on it; update when it changes)
 
-- Starter Kit is at `0.105.0` (script loader, Rich Text toolbar, footer credit, SaaS search, Umbraco 17 browser QA; 0.104 moved Instagram state into the site database), not yet published to nuget.org; integration branch `feature/starter-kit`. V1 checklist: `docs/packages/StarterKit/README.md#v1-release-checklist`.
-- Hub `1.0.0` is a dependency of every package; Shared `[1.1.0,2.0.0)`.
+- Starter Kit is at `0.106.0` (opt-in languages in one website, ADR-0023; versioned asset URLs; no source maps in the package; 0.105 added the script loader, Rich Text toolbar, footer credit and SaaS search), not yet published to nuget.org; integration branch `feature/starter-kit`. V1 checklist: `docs/packages/StarterKit/README.md#v1-release-checklist`.
+- Hub `1.0.0` is a dependency of every package; Shared `[1.1.0,2.0.0)`. Both are on nuget.org as of 2026-12-24
+  (Shared 1.1.0 and Hub 1.0.0, published by `release-package.yml` with Trusted Publishing; the repository is public).
 - **Actions runs that end in the same second with no job created are a workflow parse error, not a
   billing block.** `runner.*` is not available in job-level `env:` — GitHub rejects the whole file with
   "Unrecognized named-value: 'runner'". Put `DOTNET_INSTALL_DIR` on the `setup-dotnet` step instead.
@@ -109,6 +110,11 @@ schema JSON, build-generated views or model ids. Reviews apply [REVIEW.md](REVIE
   `gh api repos/UMBFY/UMBFY.Umbraco.Ecosystem/actions/workflows/<file>/dispatches -f ref=<branch>`, which
   returns the parse error rather than failing silently. Verified 2026-11-26: a corrected workflow ran a
   real job on the `MADNATX` self-hosted runner.
+- **CI runs on GitHub-hosted runners as of 2026-12-24.** `ci`, CMS validation and Starter Kit QA run on
+  `ubuntu-latest` (windows-latest had no Redis for `ci` and was 5x slower on CMS validation); the
+  Environment Manager jobs and manual workflows on `windows-latest`. `scripts/ci` is cross-platform. Only
+  `deploy-ecosystem.yml` and the two runner-diagnostic workflows still use the self-hosted machine. See
+  `docs/ci/README.md`.
 - Fixed 2026-12-21: on fresh installs Content Guard's Publish Guard cancelled the starter Home publish
   (IndexUnhealthy) because the dependency index had never been built yet. Publish Guard now initialises the index
   and waits (`PublishGuard:IndexInitializationWaitSeconds`, default 60, 0 to disable) before deciding. An index
