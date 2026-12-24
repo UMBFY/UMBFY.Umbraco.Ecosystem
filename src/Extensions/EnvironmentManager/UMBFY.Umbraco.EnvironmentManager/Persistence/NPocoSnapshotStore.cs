@@ -39,7 +39,7 @@ public sealed class NPocoSnapshotStore : ISnapshotStore
         cancellationToken.ThrowIfCancellationRequested();
         Ensure.NotNull(snapshot, nameof(snapshot));
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         SnapshotDto header = ToDto(snapshot);
         scope.Database.Insert(header);
 
