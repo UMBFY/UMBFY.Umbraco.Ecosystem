@@ -7,7 +7,7 @@ on:
 
 jobs:
   # Kept on ubuntu-latest: needs Redis via GitHub Actions services: (Docker).
-  # MADNATX Windows self-hosted (self-hosted, Windows, umbfy-ci) cannot run services: containers.
+  # Windows runners cannot run services: containers.
   # Primary Windows build/test is in ci.yml + reusable-self-hosted-backend.yml.
   ecosystem:
     runs-on: ubuntu-latest

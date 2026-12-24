@@ -141,10 +141,11 @@ with `--update-snapshots`, look at every file it writes, and commit them.
 `.github/workflows/starter-kit-qa.yml` runs on a pull request that touches the package, the suites or the
 pipeline, on every push to `develop` that touches the package or the suites, nightly at 02:19 UTC, and on
 demand with a channel and an optional `--grep`. It dispatches `reusable-self-hosted-starter-kit-qa.yml`, which runs
-`scripts/ci/Invoke-StarterKitQa.ps1` on `[self-hosted, Windows, umbfy-ci]`. Each job publishes its own host,
-with its own SQLite database, its own free TCP port and its own workspace, so parallel jobs do not collide.
-A pull request from a fork never runs on the persistent runner, and one QA run at a time is allowed per
-branch and channel, because each run owns a host on that machine. The job installs all three browser engines,
+`scripts/ci/Invoke-StarterKitQa.ps1` on GitHub-hosted `windows-latest` (since 24 December 2026; before, the
+self-hosted `[self-hosted, Windows, umbfy-ci]` runner). Each job publishes its own host, with its own SQLite
+database, its own free TCP port and its own workspace, so parallel jobs do not collide. The runner is a fresh
+image per job, so a fork's pull request runs too, with a read-only token and no secrets. One QA run at a time
+is allowed per branch and channel. The job installs all three browser engines,
 so the `@critical` projects actually run there. The evidence artifact carries the acceptance
 report, the HTML report, the JSON results and the failure screenshots, with the run's password scrubbed out.
 

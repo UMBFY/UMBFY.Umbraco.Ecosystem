@@ -15,7 +15,7 @@ on:
 jobs:
   package:
     if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
-    runs-on: [self-hosted, Windows, umbfy-ci]
+    runs-on: windows-latest
     defaults:
       run:
         shell: pwsh

@@ -32,12 +32,19 @@ try {
     # dotnet --version above resolves global.json, including its roll-forward policy.
     $nodeVersion = & node -p 'process.versions.node'
     if ([int]($nodeVersion.Split('.')[0]) -lt 22) { throw 'Node.js 22+ is required.' }
-    foreach ($path in @($repo, $script:CiRunnerDirectory)) {
+    # The 20 GiB floor protects the persistent self-hosted machine, which fills up between runs. A GitHub-hosted
+    # runner is a fresh image for every job, so there the free space is reported and only warned about.
+    $githubHosted = $env:RUNNER_ENVIRONMENT -eq 'github-hosted'
+    $paths = if ($githubHosted) { @($repo) } else { @($repo, $script:CiRunnerDirectory) }
+    foreach ($path in $paths) {
         $root = [IO.Path]::GetPathRoot($path)
         if ([string]::IsNullOrWhiteSpace($root)) { continue }
         $drive = Get-PSDrive -Name ($root.TrimEnd('\').TrimEnd(':'))
         Write-Host ("Drive {0} free GiB: {1:N1}" -f $drive.Name, ($drive.Free / 1GB))
-        if ($drive.Free -lt 20GB) { throw "Keep at least 20 GiB free on $($drive.Name) before executing builds." }
+        if ($drive.Free -lt 20GB) {
+            if ($githubHosted) { Write-Warning "Only $([math]::Round($drive.Free / 1GB, 1)) GiB free on $($drive.Name)." }
+            else { throw "Keep at least 20 GiB free on $($drive.Name) before executing builds." }
+        }
     }
     if (-not $SkipNetwork) {
         Test-PackageFeed -Name 'nuget.org' -Uri 'https://api.nuget.org/v3/index.json'
