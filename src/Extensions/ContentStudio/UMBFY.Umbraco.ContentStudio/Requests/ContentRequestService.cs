@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentStudio.Ai.Connections;
 using UMBFY.Umbraco.ContentStudio.Ai.Consent;
+using UMBFY.Umbraco.ContentStudio.Ai.Routing;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 using UMBFY.Umbraco.ContentStudio.Generation;
@@ -48,6 +49,7 @@ public sealed class ContentRequestService : IContentRequestService
     private readonly IContentRequestPages _pages;
     private readonly IContentStudioAccessService _access;
     private readonly IAiConnectionService _connections;
+    private readonly IAiRoutingService _routing;
     private readonly IAiTransmissionConsentService _consent;
     private readonly IGenerationWorkspaceService _workspace;
     private readonly IGenerationJobService _jobs;
@@ -61,6 +63,7 @@ public sealed class ContentRequestService : IContentRequestService
         IContentRequestPages pages,
         IContentStudioAccessService access,
         IAiConnectionService connections,
+        IAiRoutingService routing,
         IAiTransmissionConsentService consent,
         IGenerationWorkspaceService workspace,
         IGenerationJobService jobs,
@@ -72,6 +75,7 @@ public sealed class ContentRequestService : IContentRequestService
     {
         _pages = pages ?? throw new ArgumentNullException(nameof(pages));
         _access = access ?? throw new ArgumentNullException(nameof(access));
+        _routing = routing ?? throw new ArgumentNullException(nameof(routing));
         _connections = connections ?? throw new ArgumentNullException(nameof(connections));
         _consent = consent ?? throw new ArgumentNullException(nameof(consent));
         _workspace = workspace ?? throw new ArgumentNullException(nameof(workspace));
@@ -95,6 +99,8 @@ public sealed class ContentRequestService : IContentRequestService
             EstimatedUsage = ready.Sum(w => w.Item.EstimatedUsage),
             ConnectionName = prepared.Connection.DisplayName,
             ConnectionHost = prepared.Connection.EndpointHost,
+            ModelId = prepared.Route.Job.Current.ModelId,
+            ContinuesWith = prepared.Route.NextNames,
             IncludesBusinessContext = ready.Any(w => w.BusinessContext),
             ConfirmationBound = ready.Length == 0
                 ? string.Empty
@@ -181,6 +187,8 @@ public sealed class ContentRequestService : IContentRequestService
                 Mine = j.RequestedByPrincipalKey == user.Key,
                 ProposalId = j.ProposalId,
                 Message = j.State == GenerationJobStates.Failed ? j.FailureMessage : null,
+                AiName = j.AiName,
+                SwitchedFrom = j.SwitchedFrom,
                 CreatedUtc = j.CreatedUtc,
                 CompletedUtc = j.CompletedUtc,
             }),
@@ -217,6 +225,13 @@ public sealed class ContentRequestService : IContentRequestService
         if (!await _consent.HasValidConsentAsync(connection.Id, site, cancellationToken).ConfigureAwait(false))
             throw new PagePlanningValidationException("An administrator must first allow this AI connection to receive content of this website.");
 
+        AiRoute route = await _routing
+            .ResolveAsync(
+                request.Kind == ContentRequestKinds.Translate ? AiTasks.Translate : AiTasks.Improve,
+                site, connection.Id, request.ModelId, user, cancellationToken)
+            .ConfigureAwait(false);
+        request.ModelId = route.Job.Current.ModelId;
+
         var work = new List<Work>(targets.Length);
         foreach ((RequestedPage page, string culture) in targets)
         {
@@ -240,9 +255,11 @@ public sealed class ContentRequestService : IContentRequestService
             request.Instructions,
             connection.Id,
             connection.Revision,
+            request.ModelId,
+            continuesWith = route.NextFingerprint,
             items = work.Select(w => new { w.Item.ContentKey, w.Item.Culture, w.Item.EstimatedUsage, included = w.Start is not null, w.BusinessContext }),
         }));
-        return new Prepared(site, connection, work, binding);
+        return new Prepared(site, connection, route, work, binding);
     }
 
     /// <summary>The pages the person may see, once for each language.</summary>
@@ -293,6 +310,7 @@ public sealed class ContentRequestService : IContentRequestService
             SourceCulture = request.Culture ?? string.Empty,
             TargetCulture = culture,
             ProviderConnectionId = request.ProviderConnectionId,
+            ModelId = request.ModelId,
             Priority = Priority(request),
         };
         TranslationPreview preview = await _translations.PreviewAsync(translation, user, cancellationToken).ConfigureAwait(false);
@@ -316,6 +334,7 @@ public sealed class ContentRequestService : IContentRequestService
             ContentKey = page.Key,
             SourceCulture = culture,
             ProviderConnectionId = request.ProviderConnectionId,
+            ModelId = request.ModelId,
             Improvement = new PageImprovement(request.Operation, Instructions(request)),
             Priority = Priority(request),
         };
@@ -386,7 +405,7 @@ public sealed class ContentRequestService : IContentRequestService
             RequestedRoles = roles,
             ProviderConnectionId = connection.Id,
             ProviderId = connection.ProviderId,
-            ModelId = connection.ModelId,
+            ModelId = request.ModelId,
             ContentVersionId = plan.ContentVersionId,
             SchemaFingerprint = plan.SchemaFingerprint,
             MappingRevision = plan.MappingRevision,
@@ -464,5 +483,5 @@ public sealed class ContentRequestService : IContentRequestService
 
     private sealed record Work(ContentRequestItem Item, Func<string, Task>? Start, bool BusinessContext = false);
 
-    private sealed record Prepared(Guid SiteRootKey, AiConnectionView Connection, IReadOnlyList<Work> Work, string Binding);
+    private sealed record Prepared(Guid SiteRootKey, AiConnectionView Connection, AiRoute Route, IReadOnlyList<Work> Work, string Binding);
 }

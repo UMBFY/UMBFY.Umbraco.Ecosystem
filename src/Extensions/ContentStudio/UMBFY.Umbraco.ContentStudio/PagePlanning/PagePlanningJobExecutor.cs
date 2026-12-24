@@ -414,6 +414,7 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
                         AiOutboundPurpose.ContentTransmission,
                         job.SiteRootKey,
                         job.RequestedByPrincipalKey == Guid.Empty ? null : job.RequestedByPrincipalKey,
+                        new AiModelUse(job.ModelId),
                         cancellationToken)
                     .ConfigureAwait(false);
             }
@@ -430,7 +431,7 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
 
             // Compare the configuration of the actual resolved connection, not a separate
             // earlier store read. Credential refresh is allowed; changed destinations/models/settings are not.
-            if (!PagePlanConnectionFence.Matches(envelope.OutboundConnectionFingerprint, connection)
+            if (!PagePlanConnectionFence.Matches(GenerationJobRoute.Fingerprint(job, envelope.OutboundConnectionFingerprint), connection)
                 || !string.Equals(job.ProviderId, connection.ProviderId, StringComparison.Ordinal)
                 || !string.Equals(job.ModelId ?? string.Empty, connection.ModelId ?? string.Empty, StringComparison.Ordinal))
             {
@@ -455,6 +456,7 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
                             MaxOutputTokens: _options.CurrentValue.EffectiveMaxOutputTokens,
                             Timeout: _options.CurrentValue.RequestTimeout),
                         lastFailure,
+                        GenerationJobRoute.CanSwitch(job),
                         cancellationToken)
                     .ConfigureAwait(false);
             }
@@ -470,9 +472,7 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
                     job.Id,
                     attempt,
                     ex.Error.Kind);
-                string kind = ex.Error.Kind is AiProviderErrorKind.Configuration or AiProviderErrorKind.InvalidRequest
-                    ? GenerationJobFailureKinds.ProviderConfiguration
-                    : GenerationJobFailureKinds.ExecutorFailed;
+                string kind = GenerationJobFailureKinds.From(ex.Error.Kind);
                 return FailWithUsage(
                     kind,
                     Truncate(AiErrorSanitizer.Sanitize(ex.Error.SanitizedMessage), 512),

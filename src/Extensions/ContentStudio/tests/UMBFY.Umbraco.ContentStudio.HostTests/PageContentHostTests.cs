@@ -440,7 +440,11 @@ public sealed class PageContentHostTests(ContentStudioHost host)
         await host.RevokeConsentAsync();
         try
         {
-            GenerationJobView refused = await EndedAsync(await service.StartAsync(written.ProposalId, Request(), host.Admin));
+            // Nothing to choose from, and a choice that was made before the consent ended is stopped by the job itself.
+            await Assert.ThrowsAsync<PagePlanningValidationException>(() => service.StartAsync(written.ProposalId, Request(), host.Admin));
+            GeneratePictureRequest chosen = Request();
+            chosen.ProviderConnectionId = host.ConnectionId;
+            GenerationJobView refused = await EndedAsync(await service.StartAsync(written.ProposalId, chosen, host.Admin));
             Assert.Equal(GenerationJobFailureKinds.BlockedByPolicy, refused.FailureKind);
         }
         finally

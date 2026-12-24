@@ -4,8 +4,12 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import "@umbraco-cms/backoffice/imaging";
 import "@umbraco-cms/backoffice/media";
 import type { GeneratedPicture, PagePictureSlot, PagePictureSuggestion } from "../../api/content-studio-page-content.api.js";
+import type { AiJobModel, AiModelChoice } from "../../api/content-studio-ai-models.api.js";
+import "./content-studio-ai-model-select.element.js";
 import "./content-studio-generated-picture.element.js";
 import { slotName, type PictureChoice } from "./page-content.helpers.js";
+
+export type PictureOrder = { description: string; model?: AiJobModel };
 
 /** Lets the reviewer fill one picture place: from matching pictures, or with Umbraco's own media picker. */
 @customElement("umbfy-content-studio-page-picture")
@@ -19,9 +23,12 @@ export class ContentStudioPagePictureElement extends UmbLitElement {
   @property({ type: Boolean })
   disabled = false;
 
-  /** False when the page's AI connection cannot make pictures. */
-  @property({ type: Boolean })
-  canGenerate = false;
+  /** The picture models to choose from, the suggested one first. Without any, no picture can be made. */
+  @property({ attribute: false })
+  models: AiJobModel[] = [];
+
+  @property({ attribute: false })
+  order: AiModelChoice[] = [];
 
   /** Pictures made for this place that nobody has approved yet. */
   @property({ attribute: false })
@@ -32,6 +39,9 @@ export class ContentStudioPagePictureElement extends UmbLitElement {
 
   @state()
   private _description = "";
+
+  @state()
+  private _model?: AiJobModel;
 
   protected override willUpdate(changed: PropertyValues<this>) {
     // A reloaded list of places must not undo what the reviewer typed.
@@ -84,7 +94,8 @@ export class ContentStudioPagePictureElement extends UmbLitElement {
   }
 
   #renderGenerate() {
-    if (!this.canGenerate && !this.generated.length) return nothing;
+    const model = this.models.find((m) => m === this._model) ?? this.models[0];
+    if (!model && !this.generated.length) return nothing;
     const label = this.localize.term("contentStudio_generatedPictureDescription");
     return html`${this.generated.length
         ? html`<p>${this.localize.term("contentStudio_generatedPictureApproveHint")}</p>
@@ -98,7 +109,7 @@ export class ContentStudioPagePictureElement extends UmbLitElement {
               ></umbfy-content-studio-generated-picture>`,
             )}`
         : nothing}
-      ${this.canGenerate
+      ${model
         ? html`<label>
               ${label}
               <uui-textarea
@@ -110,6 +121,14 @@ export class ContentStudioPagePictureElement extends UmbLitElement {
               ></uui-textarea>
               <small class="muted">${this.localize.term("contentStudio_generatedPictureHint")}</small>
             </label>
+            <umbfy-content-studio-ai-model-select
+              .label=${this.localize.term("contentStudio_aiModelForPicture")}
+              .models=${this.models}
+              .order=${this.order}
+              .value=${model}
+              ?disabled=${this.disabled}
+              @umbfy-ai-model-change=${(e: CustomEvent<AiJobModel>) => (this._model = e.detail)}
+            ></umbfy-content-studio-ai-model-select>
             <uui-button
               look="secondary"
               ?disabled=${this.disabled || this._description.trim().length < 10}
@@ -117,7 +136,11 @@ export class ContentStudioPagePictureElement extends UmbLitElement {
                 this.generated.length ? "contentStudio_generatedPictureAgain" : "contentStudio_generatedPictureStart",
               )}
               @click=${() =>
-                this.dispatchEvent(new CustomEvent<string>("umbfy-picture-generate", { detail: this._description.trim() }))}
+                this.dispatchEvent(
+                  new CustomEvent<PictureOrder>("umbfy-picture-generate", {
+                    detail: { description: this._description.trim(), model },
+                  }),
+                )}
             ></uui-button>`
         : nothing}`;
   }

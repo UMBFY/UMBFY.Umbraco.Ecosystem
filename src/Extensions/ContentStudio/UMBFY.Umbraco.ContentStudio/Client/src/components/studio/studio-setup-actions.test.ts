@@ -3,7 +3,7 @@ import { buildStudioSetupActions } from "./studio-setup-actions.js";
 
 const aliases = {
   business: "business",
-  settings: "settings",
+  connectors: "ai-connectors",
   knowledge: "knowledge",
 };
 

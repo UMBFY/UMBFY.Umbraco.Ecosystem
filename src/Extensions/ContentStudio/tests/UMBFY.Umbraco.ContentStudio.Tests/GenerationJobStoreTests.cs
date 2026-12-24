@@ -210,6 +210,7 @@ public sealed class GenerationJobStoreTests
             new StubGenerationContentReaderForJobs(null),
             new NullContextIntelligenceAssembler(),
             BusinessDiscoveryGuardFactory.Create(profiles, access),
+            new PassThroughAiRouting(),
             options);
         IUser user = new FakeUser { Key = Actor };
 
@@ -314,6 +315,7 @@ public sealed class GenerationJobStoreTests
             new StubGenerationContentReaderForJobs(null),
             new NullContextIntelligenceAssembler(),
             BusinessDiscoveryGuardFactory.Create(profiles, access),
+            new PassThroughAiRouting(),
             new StaticOptionsMonitor<ContentStudioAiJobsOptions>(new ContentStudioAiJobsOptions()));
 
         await Assert.ThrowsAsync<GenerationJobValidationException>(() => service.SubmitAsync(

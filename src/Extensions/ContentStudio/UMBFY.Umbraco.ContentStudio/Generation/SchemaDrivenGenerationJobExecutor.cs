@@ -195,6 +195,7 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
                     AiOutboundPurpose.ContentTransmission,
                     job.SiteRootKey,
                     job.RequestedByPrincipalKey == Guid.Empty ? null : job.RequestedByPrincipalKey,
+                    new AiModelUse(job.ModelId),
                     cancellationToken)
                 .ConfigureAwait(false);
         }
@@ -354,6 +355,7 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
                             MaxOutputTokens: _options.CurrentValue.EffectiveMaxOutputTokens,
                             Timeout: _options.CurrentValue.RequestTimeout),
                         lastFailure,
+                        GenerationJobRoute.CanSwitch(job),
                         cancellationToken)
                     .ConfigureAwait(false);
             }
@@ -369,9 +371,7 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
                     attempt,
                     job.CorrelationId,
                     ex.Error.Kind);
-                string kind = ex.Error.Kind is AiProviderErrorKind.Configuration or AiProviderErrorKind.InvalidRequest
-                    ? GenerationJobFailureKinds.ProviderConfiguration
-                    : GenerationJobFailureKinds.ExecutorFailed;
+                string kind = GenerationJobFailureKinds.From(ex.Error.Kind);
                 return Fail(kind, AiErrorSanitizer.Sanitize(ex.Error.SanitizedMessage));
             }
             catch (Exception ex)

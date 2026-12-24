@@ -32,6 +32,12 @@ public sealed class GenerationJobView
     public DateTime? StartedUtc { get; init; }
     public DateTime? CompletedUtc { get; init; }
     public int Priority { get; init; }
+
+    /// <summary>The connection and model in use, as people know them. Empty for a job from before this was stored.</summary>
+    public string AiName { get; init; } = string.Empty;
+
+    /// <summary>The models that did not finish the job because their limit was reached.</summary>
+    public IReadOnlyList<string> SwitchedFrom { get; init; } = [];
     public required DateTime ExpiresUtc { get; init; }
 }
 
@@ -83,6 +89,9 @@ public sealed class GenerationJobEstimate
 {
     public required int EstimatedUsage { get; init; }
     public required bool RequiresConfirmation { get; init; }
+
+    /// <summary>The connections and models that continue, in this order, when a limit is reached.</summary>
+    public IReadOnlyList<string> ContinuesWith { get; init; } = [];
     public required string ConfirmationBound { get; init; }
     public required DateTime ExpiresUtc { get; init; }
 }

@@ -67,6 +67,8 @@ export interface GenerationJobSubmitRequest {
 export interface GenerationJobEstimate {
   estimatedUsage: number;
   requiresConfirmation: boolean;
+  /** The models that take over, in order, when a limit is reached. */
+  continuesWith: string[];
   confirmationBound: string;
   expiresUtc: string;
 }

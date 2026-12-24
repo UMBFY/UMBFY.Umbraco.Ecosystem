@@ -30,8 +30,8 @@ export function modelMatchesPrice(model: AiModelOption, filter: ModelPriceFilter
   return true;
 }
 
-/** By name, with the current model first, so that it is in view when the list opens. */
-export function searchModels(models: AiModelOption[], search: string, current = ""): AiModelOption[] {
+/** By name, with the current models first, so that it is in view when the list opens. */
+export function searchModels(models: AiModelOption[], search: string, current: readonly string[] = []): AiModelOption[] {
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   return models
     .filter((model) => {
@@ -40,7 +40,7 @@ export function searchModels(models: AiModelOption[], search: string, current = 
     })
     .sort(
       (a, b) =>
-        Number(b.modelId === current) - Number(a.modelId === current) ||
+        Number(current.includes(b.modelId)) - Number(current.includes(a.modelId)) ||
         a.displayName.localeCompare(b.displayName, undefined, { numeric: true }),
     );
 }

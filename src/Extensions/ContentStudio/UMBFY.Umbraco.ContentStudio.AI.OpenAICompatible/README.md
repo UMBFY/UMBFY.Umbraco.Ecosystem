@@ -18,7 +18,7 @@ Allow the service host in the deployment configuration, then restart:
 
 ## Connect
 
-1. In Settings → AI providers, choose **Any compatible AI service**.
+1. In Content Studio → AI connectors, choose **Add connection** and **Any compatible AI service**.
 2. Enter the service's base URL **including its version path**, for example `https://ai.example.com/v1`. The package adds
    `chat/completions`, `models` and, for pictures, `images/generations`.
 3. Add your key, pick or type a model id, and test the connection. The test calls `GET models`; a service without that

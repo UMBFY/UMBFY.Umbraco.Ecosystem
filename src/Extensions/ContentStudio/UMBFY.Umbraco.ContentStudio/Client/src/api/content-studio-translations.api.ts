@@ -11,6 +11,7 @@ export interface TranslationRequest {
   sourceCulture: string;
   targetCulture: string;
   providerConnectionId: string;
+  modelId: string;
   replaceExisting: boolean;
 }
 
@@ -28,6 +29,8 @@ export interface TranslationPreview {
   existingTexts: number;
   skipped: TranslationSkipped[];
   estimatedUsage: number;
+  /** The models that take over, in order, when a limit is reached. */
+  continuesWith: string[];
   confirmationBound: string;
 }
 

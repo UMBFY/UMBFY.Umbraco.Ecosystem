@@ -42,6 +42,7 @@ import { formatContentStudioValidationError, type ContentStudioAuthConfig } from
 import { EMPTY_GUID } from "./content-studio-ai-workspace.helpers.js";
 import { DestinationRequestGate, documentEditorHref } from "./studio-destination.shared.js";
 import "./content-studio-page-link.element.js";
+import type { PictureOrder } from "./content-studio-page-picture.element.js";
 import "./content-studio-page-picture.element.js";
 import {
   chosenLinks,
@@ -61,7 +62,7 @@ import {
 /** Longer than the default job time limit, so the page appears by itself when it is ready. */
 const MAX_POLLS = 100;
 
-const NO_GENERATED: GeneratedPictures = { available: false, pictures: [] };
+const NO_GENERATED: GeneratedPictures = { options: [], order: [], pictures: [] };
 
 /** Writes an approved page plan, shows the result for review and creates the draft page. */
 @customElement("umbfy-content-studio-page-content")
@@ -266,13 +267,20 @@ export class ContentStudioPageContentElement extends UmbLitElement {
     }
   }
 
-  #generate = (slot: PagePictureSlot, description: string) =>
+  #generate = (slot: PagePictureSlot, { description, model }: PictureOrder) =>
     this.#run(async (signal, isCurrent) => {
       const view = this._view;
       if (!view) return;
       const job = await generatePicture(
         view.proposalId,
-        { sectionId: slot.sectionId, slot: slot.slot, description, idempotencyKey: createJobIdempotencyKey() },
+        {
+          sectionId: slot.sectionId,
+          slot: slot.slot,
+          description,
+          providerConnectionId: model?.connectionId,
+          modelId: model?.modelId,
+          idempotencyKey: createJobIdempotencyKey(),
+        },
         this.#auth,
         signal,
       );
@@ -450,10 +458,11 @@ export class ContentStudioPageContentElement extends UmbLitElement {
           .slotInfo=${p}
           .choice=${this._choices.get(pictureId(p))}
           ?disabled=${this._busy}
-          ?canGenerate=${this._generated.available}
+          .models=${this._generated.options}
+          .order=${this._generated.order}
           .generated=${generatedFor(p, this._generated.pictures)}
           .loadGenerated=${this.#loadGenerated}
-          @umbfy-picture-generate=${(e: CustomEvent<string>) => void this.#generate(p, e.detail)}
+          @umbfy-picture-generate=${(e: CustomEvent<PictureOrder>) => void this.#generate(p, e.detail)}
           @umbfy-picture-approve=${(e: CustomEvent<GeneratedPicture>) => void this.#approve(p, e.detail)}
           @umbfy-picture-change=${(e: CustomEvent<PictureChoice | undefined>) => this.#choose(p, e.detail)}
         ></umbfy-content-studio-page-picture>`,

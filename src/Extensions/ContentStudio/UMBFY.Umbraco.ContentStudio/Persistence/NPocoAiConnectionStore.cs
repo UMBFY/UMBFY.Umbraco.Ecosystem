@@ -573,8 +573,8 @@ WHERE connectionId = @0 AND refreshLeaseOwner = @1 AND refreshLeaseExpiresUtc > 
             $@"UPDATE {Connections}
 SET siteScopeKey = @0, ownerUserKey = @1, providerId = @2, displayName = @3, enabled = @4, endpointHost = @5, endpointBaseUrl = @6,
     modelId = @7, authenticationMode = @8, settingsJson = @9, credentialId = @10, providerIdentityFingerprint = @11,
-    status = @12, revision = @13, updatedUtc = @14, updatedBy = @15
-WHERE id = @16 AND revision = @17",
+    status = @12, revision = @13, updatedUtc = @14, updatedBy = @15, allowedModelsJson = @16
+WHERE id = @17 AND revision = @18",
             dto.SiteScopeKey,
             dto.OwnerUserKey,
             dto.ProviderId,
@@ -591,6 +591,7 @@ WHERE id = @16 AND revision = @17",
             dto.Revision,
             dto.UpdatedUtc,
             dto.UpdatedBy,
+            (object?)dto.AllowedModelsJson ?? DBNull.Value,
             dto.Id,
             expectedRevision) == 1;
 

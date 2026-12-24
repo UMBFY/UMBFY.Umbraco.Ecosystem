@@ -64,11 +64,11 @@ public sealed class PagePlanValidatorTests
         var assembler = ContextIntelligenceAssemblerFactory.Create(profiles, knowledge, access, roots, ai.Store, contentReader: reader);
         var jobs = new InMemoryGenerationJobStore();
         var opts = new StaticOptionsMonitor<ContentStudioAiJobsOptions>(new ContentStudioAiJobsOptions { Enabled = true, MaxJobsPerUserPerDay = 1 });
-        var jobService = new GenerationJobService(jobs, access, reader, assembler, guard, opts, cultures);
+        var jobService = new GenerationJobService(jobs, access, reader, assembler, guard, ai.Routing, opts, cultures);
         var authorization = new BusinessAwareProposalAuthorization(guard, profiles, knowledge, reader,
             new FakeKnowledgeExtractionUserResolver { User = user });
         var service = new PagePlanningService(new FixedPageCatalogue(scoped), jobs, jobService,
-            new InMemoryProposalStore(jobs), ai.Store, access, assembler, guard, authorization,
+            new InMemoryProposalStore(jobs), ai.Routing, access, assembler, guard, authorization,
             profiles, knowledge, reader, opts, ai.KeyRing, ai.DataProtection);
 
         var estimate = await service.EstimateAsync(new PagePlanEstimateRequest

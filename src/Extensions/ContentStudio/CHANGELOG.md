@@ -3,6 +3,14 @@
 ## Unreleased
 
 ### Next
+- **Added:** the page "AI connectors". It shows every installed AI package with a switch, all connections, and which AI does
+  what on each website. The AI tab of Settings moved there; old links still work.
+- **Added:** a connection can allow several text and picture models. Every form has one "AI model" list, so each request can use
+  a different service or model. Pictures have their own choice.
+- **Added:** the model that continues when a limit is reached or the credit has run out. Nothing is chosen by default. The
+  form names it before you start, and the request shows what was used (ADR-0031).
+- **Changed:** the database gets the tables `umbfyContentStudioAiDefaults` and `umbfyContentStudioAiConnector`, and one new column
+  on the connections and jobs tables. A picture job that waits during the upgrade may ask to be started again.
 - **Fixed:** adding the Content Studio section at the first start no longer waits for minutes on SQLite when Umbraco writes at
   the same moment.
 - **Added:** the package `UMBFY.Umbraco.ContentStudio.AI.OpenRouter`: one key for the models of many makers, free and paid. You

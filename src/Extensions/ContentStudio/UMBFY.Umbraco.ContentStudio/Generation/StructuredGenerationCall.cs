@@ -1,10 +1,12 @@
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
+using UMBFY.Umbraco.ContentStudio.Jobs;
 
 namespace UMBFY.Umbraco.ContentStudio.Generation;
 
 /// <summary>
 /// Shared behaviour for one structured provider attempt: enforces the per-request timeout (providers may ignore
-/// <see cref="AiStructuredGenerationRequest.Timeout"/>) and tells a retry why the previous answer was rejected.
+/// <see cref="AiStructuredGenerationRequest.Timeout"/>) and tells a retry why the previous answer was rejected. When another
+/// model can continue the job, a reached limit is final.
 /// </summary>
 internal static class StructuredGenerationCall
 {
@@ -12,11 +14,44 @@ internal static class StructuredGenerationCall
 
     private const int MaxFeedbackChars = 1_000;
 
+    private static readonly TimeSpan ShortPause = TimeSpan.FromSeconds(3);
+
+    private static readonly TimeSpan LongestPause = TimeSpan.FromSeconds(15);
+
     private const string FeedbackInstruction =
         "\nYour previous answer was rejected by server validation. The '" + FeedbackLabel
         + "' segment lists the reasons. Return a complete corrected answer; if it was cut off, be more concise.";
 
     public static async Task<AiStructuredGenerationResult> InvokeAsync(
+        IAiStructuredGenerator generator,
+        AiResolvedConnection connection,
+        AiStructuredGenerationRequest request,
+        string? previousFailure,
+        bool canSwitch,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            try
+            {
+                return await InvokeOnceAsync(generator, connection, request, previousFailure, cancellationToken).ConfigureAwait(false);
+            }
+            catch (AiProviderException ex) when (canSwitch && ex.Error is { Kind: AiProviderErrorKind.RateLimited, Retryable: true }
+                && (ex.Error.RetryAfter ?? ShortPause) <= LongestPause)
+            {
+                // "Too many requests at once" is often over in seconds, and then the chosen model can do the work after all.
+                await Task.Delay(ex.Error.RetryAfter ?? ShortPause, cancellationToken).ConfigureAwait(false);
+                return await InvokeOnceAsync(generator, connection, request, previousFailure, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch (AiProviderException ex) when (canSwitch && GenerationJobFailureKinds.IsServiceLimit(ex.Error.Kind))
+        {
+            // Another model waits to continue, so this one is not asked again.
+            throw new AiProviderException(ex.Error with { Retryable = false });
+        }
+    }
+
+    private static async Task<AiStructuredGenerationResult> InvokeOnceAsync(
         IAiStructuredGenerator generator,
         AiResolvedConnection connection,
         AiStructuredGenerationRequest request,

@@ -1,3 +1,5 @@
+using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
+
 namespace UMBFY.Umbraco.ContentStudio.AI.OpenAI;
 
 /// <summary>Stable OpenAI provider identity and official API surface used by this package.</summary>
@@ -29,7 +31,7 @@ public static class OpenAiProviderConstants
     public const string ProjectFieldId = "project";
 
     /// <summary>Empty = this connection does not make pictures.</summary>
-    public const string ImageModelFieldId = "imageModel";
+    public const string ImageModelFieldId = IAiImageGenerator.ImageModelSettingId;
 
     public const int MaxModelsReturned = 200;
 

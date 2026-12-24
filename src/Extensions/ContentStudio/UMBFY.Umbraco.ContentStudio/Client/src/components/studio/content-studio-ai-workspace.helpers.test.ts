@@ -1,35 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { AiConnectionView } from "../../api/content-studio-ai-connections.api.js";
 import {
   EMPTY_GUID,
-  filterConnectionsForSite,
   formatRecordedUsage,
   isValidProposalId,
   operationIsActionable,
   proposalMatchesStudioCulture,
   resolveContentDisplayName,
 } from "./content-studio-ai-workspace.helpers.js";
-
-function conn(partial: Partial<AiConnectionView> & Pick<AiConnectionView, "id">): AiConnectionView {
-  return {
-    providerId: "openai",
-    providerInstalled: true,
-    displayName: partial.displayName ?? "Test",
-    enabled: partial.enabled ?? true,
-    endpointHost: "api.example.com",
-    endpointBaseUrl: "https://api.example.com",
-    modelId: "gpt-test",
-    authenticationMode: "ApiKey",
-    settings: {},
-    credentialState: "Configured",
-    status: partial.status ?? "Available",
-    siteScopeKey: partial.siteScopeKey ?? EMPTY_GUID,
-    revision: 1,
-    createdUtc: "2026-01-01T00:00:00Z",
-    createdBy: "user",
-    ...partial,
-  };
-}
 
 describe("formatRecordedUsage", () => {
   it("prefers recorded usage when actual usage is present and not estimated", () => {
@@ -58,23 +35,6 @@ describe("formatRecordedUsage", () => {
       kind: "unavailable",
     });
     expect(formatRecordedUsage({})).toEqual({ kind: "unavailable" });
-  });
-});
-
-describe("filterConnectionsForSite", () => {
-  it("keeps installation-wide and site-scoped Available connections", () => {
-    const site = "11111111-1111-1111-1111-111111111111";
-    const filtered = filterConnectionsForSite(
-      [
-        conn({ id: "a", siteScopeKey: EMPTY_GUID }),
-        conn({ id: "b", siteScopeKey: site }),
-        conn({ id: "c", siteScopeKey: "22222222-2222-2222-2222-222222222222" }),
-        conn({ id: "d", enabled: false }),
-        conn({ id: "e", status: "Unavailable" }),
-      ],
-      site,
-    );
-    expect(filtered.map((c) => c.id)).toEqual(["a", "b"]);
   });
 });
 

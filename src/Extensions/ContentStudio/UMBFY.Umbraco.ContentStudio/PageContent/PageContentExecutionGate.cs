@@ -135,6 +135,7 @@ public sealed class PageContentExecutionGate
         string confirmedConnectionFingerprint,
         CancellationToken cancellationToken)
     {
+        bool picture = job.JobType == PagePlanJobTypes.Picture;
         AiResolvedConnection connection;
         try
         {
@@ -143,6 +144,7 @@ public sealed class PageContentExecutionGate
                     AiOutboundPurpose.ContentTransmission,
                     job.SiteRootKey,
                     job.RequestedByPrincipalKey == Guid.Empty ? null : job.RequestedByPrincipalKey,
+                    new AiModelUse(job.ModelId, picture),
                     cancellationToken)
                 .ConfigureAwait(false);
         }
@@ -151,9 +153,9 @@ public sealed class PageContentExecutionGate
             throw new PageContentGateException(GenerationJobFailureKinds.BlockedByPolicy, AiErrorSanitizer.Sanitize(ex.Message));
         }
 
-        if (!PagePlanConnectionFence.Matches(confirmedConnectionFingerprint, connection)
+        if (!PagePlanConnectionFence.Matches(GenerationJobRoute.Fingerprint(job, confirmedConnectionFingerprint), connection)
             || !string.Equals(job.ProviderId, connection.ProviderId, StringComparison.Ordinal)
-            || !string.Equals(job.ModelId ?? string.Empty, connection.ModelId ?? string.Empty, StringComparison.Ordinal))
+            || !picture && !string.Equals(job.ModelId ?? string.Empty, connection.ModelId ?? string.Empty, StringComparison.Ordinal))
         {
             throw new PageContentGateException(
                 GenerationJobFailureKinds.BlockedByPolicy,

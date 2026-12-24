@@ -1,3 +1,4 @@
+using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
 using UMBFY.Umbraco.ContentStudio.AI.ChatCompletions;
 
 namespace UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible;
@@ -21,7 +22,7 @@ public static class CompatibleProviderConstants
     public const string KeyHeaderFieldId = ChatCompletionsDefaults.KeyHeaderFieldId;
 
     /// <summary>Empty = this connection does not make pictures.</summary>
-    public const string ImageModelFieldId = "imageModel";
+    public const string ImageModelFieldId = IAiImageGenerator.ImageModelSettingId;
 
     public const string ImageFormatFieldId = "imageFormat";
 

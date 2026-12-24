@@ -194,6 +194,7 @@ public sealed class IdempotencyAuthorizationTests
             new StubGenerationContentReaderForJobs(null),
             new NullContextIntelligenceAssembler(),
             BusinessDiscoveryGuardFactory.Create(profiles, access),
+            new PassThroughAiRouting(),
             new StaticOptionsMonitor<ContentStudioAiJobsOptions>(new ContentStudioAiJobsOptions
             {
                 Enabled = true,

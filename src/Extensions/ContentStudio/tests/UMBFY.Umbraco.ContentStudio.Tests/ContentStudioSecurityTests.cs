@@ -69,6 +69,7 @@ public sealed class ContentStudioSecurityTests
     private static readonly Type[] ReadOnlyControllers = Controllers
         .Where(c => !MappingControllers.Contains(c)
             && !BlockSettingsControllers.Contains(c)
+            && c != typeof(ContentStudioAiModelsController)
             && !ConnectionControllers.Contains(c)
             && !GenerationJobControllers.Contains(c)
             && !ProposalControllers.Contains(c)
@@ -238,6 +239,15 @@ public sealed class ContentStudioSecurityTests
         Type controller = Assert.Single(BlockSettingsControllers);
         Assert.Equal([ContentStudioAuthorizationPolicies.ManageMappings], Policies(controller));
         Assert.Equal(["PUT"], Verbs(Assert.Single(Actions(controller))));
+    }
+
+    [Fact]
+    public void AiModelsController_LetsEditorsChoose_AndOnlyAdministratorsChange()
+    {
+        Type controller = typeof(ContentStudioAiModelsController);
+        Assert.Equal([ContentStudioAuthorizationPolicies.GenerateContent], Policies(controller));
+        foreach (MethodInfo action in Actions(controller).Where(a => a.Name != "Get"))
+            Assert.Contains(ContentStudioAuthorizationPolicies.ManageConnections, Policies(action));
     }
 
     [Fact]

@@ -43,6 +43,12 @@ public interface IAiStructuredGenerator
 /// <summary>Optional (contract 1.3). Makes one picture from a description.</summary>
 public interface IAiImageGenerator
 {
+    /// <summary>
+    /// The setting that names the picture model. A connection can allow several: Content Studio puts the one that was chosen
+    /// for the job here, so read it from the settings on every call.
+    /// </summary>
+    const string ImageModelSettingId = "imageModel";
+
     /// <summary>Whether a connection with these settings can make pictures, for example because an image model is chosen.</summary>
     bool CanGenerateImages(IReadOnlyDictionary<string, string> settings);
 

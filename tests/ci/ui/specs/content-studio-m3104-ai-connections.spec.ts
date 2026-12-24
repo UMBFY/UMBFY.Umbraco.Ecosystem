@@ -4,6 +4,7 @@ import {
   expectStudioNavVisible,
   openStudioSection,
   selectStudioWebsite,
+  STUDIO_SECTION_PATH,
   toggleTheme,
 } from "../helpers/content-studio-studio";
 
@@ -17,9 +18,8 @@ async function shot(page: Page, name: string): Promise<void> {
 }
 
 async function openAiSettings(page: Page): Promise<void> {
-  await openStudioSection(page, "settings");
+  await openStudioSection(page, "ai-connectors");
   await expectStudioNavVisible(page);
-  await expect(page.locator('[data-testid="cs-settings-workspace"]')).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('[data-testid="cs-ai-connections-dashboard"]')).toBeVisible({ timeout: 60_000 });
 }
 
@@ -87,12 +87,16 @@ async function expectCheckedConnection(page: Page): Promise<void> {
   await expect(page.locator('[data-testid="cs-ai-wizard-model"]')).toBeVisible({ timeout: 30_000 });
 }
 
-async function completeFromModelStep(page: Page): Promise<void> {
-  await expectCheckedConnection(page);
-  // A model is only chosen for you when there is a single suitable one.
+/** A model is only chosen for you when there is a single suitable one. */
+async function chooseModel(page: Page): Promise<void> {
   const picker = page.locator('[data-testid="cs-ai-wizard-model"]');
   if ((await picker.locator('input[type="radio"]:checked').count()) === 0)
     await picker.locator('input[type="radio"]').first().check();
+}
+
+async function completeFromModelStep(page: Page): Promise<void> {
+  await expectCheckedConnection(page);
+  await chooseModel(page);
   const scope = page.locator('[data-testid="cs-ai-wizard-scope-select"]');
   // Prefer an authorised website when available (skip installation-wide index 0).
   if ((await scope.locator("option").count()) > 1) await scope.selectOption({ index: 1 });
@@ -146,13 +150,18 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
         }
         await expect(page.locator('[data-testid="cs-ai-wizard-credentials"]')).toBeVisible({ timeout: 15_000 });
         await expect(page.locator('[data-testid="cs-ai-wizard-secret"]')).toBeVisible();
-        await expect(page.getByText(/Uses the official OpenAI API endpoint/i)).toBeVisible();
+        // Its address is fixed, so there is none to enter.
+        await expect(page.locator('[data-testid="cs-ai-wizard-endpoint"]')).toHaveCount(0);
         await shot(page, "03-wizard-credentials-openai");
       }
 
       await page.locator('[data-testid="cs-ai-wizard-cancel"]').click();
     }
 
+    // The AI tab of Settings moved. Its old address leads to the new page.
+    await page.goto(`${STUDIO_SECTION_PATH}/view/settings?tab=ai`);
+    await expect(page.locator('[data-testid="cs-ai-connections-dashboard"]')).toBeVisible({ timeout: 60_000 });
+    await openStudioSection(page, "settings");
     await page.getByRole("tab", { name: /Security/i }).click();
     await expect(page.locator('[data-testid="cs-dp-readiness"]')).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('[data-testid="cs-dp-readiness-snippet"]')).toBeVisible();
@@ -366,6 +375,7 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
     await continueWizard(page);
     await expect(page.locator('[data-testid="cs-ai-wizard-verify"]')).toBeVisible({ timeout: 60_000 });
     await expectCheckedConnection(page);
+    await chooseModel(page);
     const scope = page.locator('[data-testid="cs-ai-wizard-scope-select"]');
     const optionCount = await scope.locator("option").count();
     if (optionCount < 2) {
@@ -516,6 +526,7 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
     await page.unroute(matchCollection, createRoute);
 
     await expectCheckedConnection(page);
+    await chooseModel(page);
     await continueWizard(page);
     await ackConsent(page);
 
@@ -591,7 +602,9 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
     }
     await expectConnectionState(page, disabledId, { enabled: true });
 
-    await page.locator(`[data-testid="cs-ai-connection-toggle-enabled"][data-connection-id="${disabledId}"]`).click();
+    await page
+      .locator(`[data-connection-id="${disabledId}"] [data-testid="cs-ai-connection-toggle-enabled"]`)
+      .click();
     // Dashboard toggle opens Umbraco confirm modal before calling disable.
     const confirmDisable = page.getByRole("button", { name: /^Turn off$/i }).last();
     await expect(confirmDisable).toBeVisible({ timeout: 15_000 });

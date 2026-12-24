@@ -73,6 +73,7 @@ public sealed class OpenAiConnectionLifecycleTests
         // Same store + shared key ring, new service instances (process restart simulation).
         var second = new AiConnectionService(
             first.Store,
+            new InMemoryAiRoutingStore(),
             first.Registry,
             first.Protector,
             first.KeyRing,
@@ -141,6 +142,7 @@ public sealed class OpenAiConnectionLifecycleTests
 
         var withoutProvider = new AiConnectionService(
             withProvider.Store,
+            new InMemoryAiRoutingStore(),
             new ContentStudioAiProviderRegistry([], NullLogger<ContentStudioAiProviderRegistry>.Instance),
             withProvider.Protector,
             withProvider.KeyRing,

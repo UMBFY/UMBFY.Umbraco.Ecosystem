@@ -55,6 +55,12 @@ public sealed class AiConnectionDto
     [SpecialDbType(SpecialDbTypes.NVARCHARMAX)]
     public string SettingsJson { get; set; } = "{}";
 
+    /// <summary>More models that jobs may use, see <see cref="Ai.Connections.AiConnectionModelList"/>. Null means only the model above.</summary>
+    [Column("allowedModelsJson")]
+    [SpecialDbType(SpecialDbTypes.NVARCHARMAX)]
+    [NullSetting(NullSetting = NullSettings.Null)]
+    public string? AllowedModelsJson { get; set; }
+
     [Column("credentialId")]
     [NullSetting(NullSetting = NullSettings.Null)]
     public Guid? CredentialId { get; set; }
@@ -82,4 +88,13 @@ public sealed class AiConnectionDto
 
     [Column("updatedBy")]
     public Guid UpdatedBy { get; set; }
+
+    /// <summary>A copy for one job. It is never stored.</summary>
+    internal AiConnectionDto With(string modelId, string settingsJson)
+    {
+        var copy = (AiConnectionDto)MemberwiseClone();
+        copy.ModelId = modelId;
+        copy.SettingsJson = settingsJson;
+        return copy;
+    }
 }

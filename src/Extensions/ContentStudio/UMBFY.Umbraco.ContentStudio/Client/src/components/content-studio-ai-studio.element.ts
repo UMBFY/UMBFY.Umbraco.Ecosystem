@@ -3,7 +3,7 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { UMB_ENTITY_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/workspace";
 import { UMB_MODAL_MANAGER_CONTEXT } from "@umbraco-cms/backoffice/modal";
-import { fetchAiConnections, type AiConnectionView } from "../api/content-studio-ai-connections.api.js";
+import { fetchAiChoices, type AiChoices, type AiJobModel } from "../api/content-studio-ai-models.api.js";
 import { fetchContentStudioInventoryItem } from "../api/content-studio-intelligence.api.js";
 import {
   cancelGenerationJob,
@@ -33,6 +33,8 @@ import {
 import { CONTENT_STUDIO_AI_PREFLIGHT_MODAL } from "../modals/ai-preflight.modal.token.js";
 import { CONTENT_STUDIO_PROPOSAL_REVIEW_MODAL } from "../modals/proposal-review.modal.token.js";
 import { contentStudioSelectStyles, selectOptions } from "../ui/select.js";
+import { defaultModel, modelName, modelsFor } from "./studio/ai-model-choice.js";
+import "./studio/content-studio-ai-model-select.element.js";
 
 const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
   unauthorized: "contentStudio_statusUnauthorized",
@@ -70,14 +72,13 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
   @state() private _notSaved = false;
   @state() private _readiness?: GenerationReadinessView;
   @state() private _plan?: GenerationPlanPreviewView;
-  @state() private _connections: AiConnectionView[] = [];
+  @state() private _choices?: AiChoices;
   @state() private _operation: GenerationWorkspaceOperation = "improve-existing";
   @state() private _contextPreflight?: ContextIntelligencePreflightView;
   @state() private _includeBusinessContext = false;
   @state() private _excludedKnowledgeSourceIds: string[] = [];
   @state() private _selectedRoles: string[] = [];
-  @state() private _connectionId = "";
-  @state() private _modelId = "";
+  @state() private _model?: AiJobModel;
   @state() private _brief = "";
   @state() private _job?: GenerationJobView;
   @state() private _busy = false;
@@ -146,7 +147,7 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
       this._documentName = inventory.name;
       this._culture = inventory.culture ?? "";
 
-      const [readiness, connections] = await Promise.all([
+      const [readiness, choices] = await Promise.all([
         fetchGenerationReadiness(
           () => this.#authConfig(),
           {
@@ -156,18 +157,11 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
           },
           abort.signal,
         ),
-        fetchAiConnections(() => this.#authConfig(), abort.signal),
+        fetchAiChoices(this._siteRootKey, () => this.#authConfig(), abort.signal),
       ]);
       this._readiness = readiness;
-      this._connections = connections.filter(
-        (c) =>
-          c.enabled &&
-          c.status === "Available" &&
-          (c.siteScopeKey === EMPTY_GUID || c.siteScopeKey === this._siteRootKey),
-      );
-      const first = this._connections[0];
-      this._connectionId = first?.id ?? "";
-      this._modelId = first?.modelId ?? "";
+      this._choices = choices;
+      this._model = defaultModel(choices, "improve");
 
       if (readiness.documentSaved) {
         await this.#loadPlan(abort.signal);
@@ -205,7 +199,7 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
   }
 
   async #refreshBusinessContextAvailability(signal?: AbortSignal): Promise<void> {
-    if (!this.#unique || !this._connectionId) {
+    if (!this.#unique || !this._model) {
       this._includeBusinessContext = false;
       this._contextPreflight = undefined;
       return;
@@ -217,7 +211,7 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
           siteRootKey: this._siteRootKey,
           contentKey: this.#unique,
           culture: this._culture || undefined,
-          providerConnectionId: this._connectionId,
+          providerConnectionId: this._model.connectionId,
           generationObjective: this._operation,
           includeBusinessContext: true,
           requestedRoles: this._selectedRoles.length ? this._selectedRoles : undefined,
@@ -256,10 +250,6 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
 
   #selectedItems(): GenerationPlanPreviewItem[] {
     return (this._plan?.items ?? []).filter((i) => this._selectedRoles.includes(i.role));
-  }
-
-  #connection(): AiConnectionView | undefined {
-    return this._connections.find((c) => c.id === this._connectionId);
   }
 
   #knowledgeSourcesForExclusion(): string[] {
@@ -320,8 +310,8 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
 
   async #openPreflightAndSubmit(): Promise<void> {
     if (!this.#unique || !this._plan || !this._readiness?.ready) return;
-    const connection = this.#connection();
-    if (!connection) return;
+    const model = this._model;
+    if (!model) return;
 
     const selected = this.#selectedItems();
     if (!selected.length) {
@@ -337,9 +327,8 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
         culture: this._culture || undefined,
         scopeKind: this._plan.scopeKind,
         requestedRoles: selected.map((i) => i.role),
-        providerConnectionId: connection.id,
-        providerId: connection.providerId,
-        modelId: this._modelId || connection.modelId,
+        providerConnectionId: model.connectionId,
+        modelId: model.modelId,
         contentVersionId: this._plan.contentVersionId,
         schemaFingerprint: this._plan.schemaFingerprint,
         mappingRevision: this._plan.mappingRevision,
@@ -351,7 +340,7 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
           siteRootKey: this._siteRootKey,
           contentKey: this.#unique,
           culture: this._culture || undefined,
-          providerConnectionId: connection.id,
+          providerConnectionId: model.connectionId,
           generationObjective: this._operation,
           includeBusinessContext: true,
           requestedRoles: selected.map((i) => i.role),
@@ -382,9 +371,10 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
           documentName: this._documentName,
           culture: this._culture,
           propertyLabels: selected.map((i) => `${i.role} (${i.propertyAlias})`),
-          connectionHost: connection.endpointHost,
-          connectionName: connection.displayName,
-          modelId: this._modelId || connection.modelId,
+          connectionHost: model.host,
+          connectionName: model.connectionName,
+          modelId: model.modelId,
+          continuesWith: estimate.continuesWith,
           businessProfileName: this._contextPreflight?.businessProfileDisplayName ?? undefined,
           generationObjective: this._operation,
           dataCategories: categories,
@@ -608,11 +598,6 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
       value: op.value,
       selected: this._operation === op.value,
     }));
-    const connectionOptions = this._connections.map((c) => ({
-      name: `${c.displayName} (${c.endpointHost})`,
-      value: c.id,
-      selected: c.id === this._connectionId,
-    }));
 
     return html`
       <div class="composer">
@@ -696,34 +681,19 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
             : nothing}
         </uui-box>
 
-        <uui-box headline=${this.localize.term("contentStudio_aiStudioConnection")}>
-          <uui-form-layout-item>
-            <uui-label slot="label" for="cs-ai-connection"
-              >${this.localize.term("contentStudio_aiStudioConnection")}</uui-label
-            >
-            <select
-              id="cs-ai-connection"
-              aria-label=${this.localize.term("contentStudio_aiStudioConnection")}
-              @change=${(e: Event) => {
-                this._connectionId = (e.target as HTMLSelectElement).value;
-                this._modelId = this.#connection()?.modelId ?? "";
-                void this.#refreshBusinessContextAvailability();
-              }}
-            >${selectOptions(connectionOptions)}</select>
-          </uui-form-layout-item>
-          <uui-form-layout-item>
-            <uui-label slot="label" for="cs-ai-model"
-              >${this.localize.term("contentStudio_aiConnectionModel")}</uui-label
-            >
-            <uui-input
-              id="cs-ai-model"
-              label=${this.localize.term("contentStudio_aiConnectionModel")}
-              .value=${this._modelId}
-              @input=${(e: Event) => {
-                this._modelId = (e.target as HTMLInputElement).value;
-              }}
-            ></uui-input>
-          </uui-form-layout-item>
+        <uui-box headline=${this.localize.term("contentStudio_aiModel")}>
+          <p>${this._model ? `${modelName(this._model)} (${this._model.host})` : this.localize.term("contentStudio_requestNoConnection")}</p>
+          <umbfy-content-studio-ai-model-select
+            .label=${this.localize.term("contentStudio_aiModelOther")}
+            .models=${modelsFor(this._choices, "improve")}
+            .order=${this._choices?.tasks.improve ?? []}
+            .value=${this._model}
+            ?disabled=${this._busy}
+            @umbfy-ai-model-change=${(e: CustomEvent<AiJobModel>) => {
+              this._model = e.detail;
+              void this.#refreshBusinessContextAvailability();
+            }}
+          ></umbfy-content-studio-ai-model-select>
         </uui-box>
 
         <uui-box headline=${this.localize.term("contentStudio_aiStudioBrief")}>
@@ -752,7 +722,7 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
             look="primary"
             color="positive"
             label=${this.localize.term("contentStudio_aiStudioGenerate")}
-            ?disabled=${this._busy || !this._connectionId || !this.#selectedItems().length}
+            ?disabled=${this._busy || !this._model || !this.#selectedItems().length}
             .state=${this._busy ? "waiting" : undefined}
             @click=${() => void this.#openPreflightAndSubmit()}
             >${this.localize.term("contentStudio_aiStudioGenerate")}</uui-button

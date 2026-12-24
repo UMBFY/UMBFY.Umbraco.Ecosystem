@@ -62,6 +62,17 @@ public interface IGenerationJobStore
         GenerationUsageDto? usage,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Conditional requeue with the connection, model and route that <paramref name="job"/> has now. The job starts again from
+    /// the beginning, with all its attempts.
+    /// </summary>
+    Task<bool> TrySwitchModelAsync(
+        GenerationJobDto job,
+        string leaseOwner,
+        int expectedRevision,
+        GenerationJobAuditDto audit,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Conditional fail: requires matching lease owner and revision.</summary>
     Task<bool> TryFailAsync(
         GenerationJobDto job,

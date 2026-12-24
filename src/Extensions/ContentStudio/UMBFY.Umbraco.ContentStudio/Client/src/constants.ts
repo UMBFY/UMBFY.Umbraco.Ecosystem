@@ -4,6 +4,7 @@ export const CONTENT_STUDIO_ALIAS_PREFIX = "Umbfy.ContentStudio";
 export const CONTENT_STUDIO_SECTION_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Section`;
 
 export const CONTENT_STUDIO_SECTION_PATH = "/umbraco/section/content-studio";
+export const CONTENT_STUDIO_AI_CONNECTORS_HREF = `${CONTENT_STUDIO_SECTION_PATH}/view/ai-connectors`;
 
 export const CONTENT_STUDIO_DASHBOARD_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Dashboard`;
 
@@ -41,6 +42,7 @@ export const CONTENT_STUDIO_VIEW_BUSINESS_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX
 export const CONTENT_STUDIO_VIEW_KNOWLEDGE_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.Knowledge`;
 export const CONTENT_STUDIO_VIEW_PROPOSALS_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.Proposals`;
 export const CONTENT_STUDIO_VIEW_ACTIVITY_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.Activity`;
+export const CONTENT_STUDIO_VIEW_AI_CONNECTORS_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.AiConnectors`;
 export const CONTENT_STUDIO_VIEW_SETTINGS_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.Settings`;
 
 export type ContentStudioNavGroup = "write" | "website" | "manage";
@@ -133,6 +135,13 @@ export const CONTENT_STUDIO_NAV_ITEMS: readonly ContentStudioNavItem[] = [
     group: "manage",
   },
   {
+    alias: CONTENT_STUDIO_VIEW_AI_CONNECTORS_ALIAS,
+    pathname: "ai-connectors",
+    labelKey: "contentStudio_navAiConnectors",
+    icon: "icon-plugin",
+    group: "manage",
+  },
+  {
     alias: CONTENT_STUDIO_VIEW_SETTINGS_ALIAS,
     pathname: "settings",
     labelKey: "contentStudio_navSettings",
@@ -166,6 +175,7 @@ export const CONTENT_STUDIO_HEALTH_PATH = `${API_ROOT}/health`;
 export const CONTENT_STUDIO_HEALTH_SUMMARY_PATH = `${CONTENT_STUDIO_HEALTH_PATH}/summary`;
 export const CONTENT_STUDIO_AI_PROVIDERS_PATH = `${API_ROOT}/ai/providers`;
 export const CONTENT_STUDIO_AI_CONNECTIONS_PATH = `${API_ROOT}/ai/connections`;
+export const CONTENT_STUDIO_AI_MODELS_PATH = `${API_ROOT}/ai/models`;
 export const CONTENT_STUDIO_AI_CONSENT_PATH = `${API_ROOT}/ai/consent`;
 export const CONTENT_STUDIO_AI_JOBS_PATH = `${API_ROOT}/ai/jobs`;
 export const CONTENT_STUDIO_AI_PROPOSALS_PATH = `${API_ROOT}/ai/proposals`;

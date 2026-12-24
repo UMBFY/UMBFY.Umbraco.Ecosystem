@@ -196,4 +196,10 @@ public sealed class GenerationJobDto
     [Column("priority")]
     [Constraint(Default = "10")]
     public int Priority { get; set; } = Jobs.GenerationJobPriorities.Interactive;
+
+    /// <summary>The models that may continue when a limit is reached. See <see cref="Jobs.GenerationJobRoute"/>.</summary>
+    [Column("aiRouteJson")]
+    [SpecialDbType(SpecialDbTypes.NVARCHARMAX)]
+    [NullSetting(NullSetting = NullSettings.Null)]
+    public string? AiRouteJson { get; set; }
 }

@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.DataProtection;
 using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
+using UMBFY.Umbraco.ContentStudio.Ai.Routing;
+using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 using Xunit;
@@ -140,25 +142,31 @@ public sealed class PagePlanApplyIsolationTests
         request.PageName = "Named services page";
         request.IncludeBusinessContext = true;
         var connection = new AiConnectionDto { ProviderId = "openai", ModelId = "model", Revision = 1 };
+        GenerationJobRouteStep[] next = [];
+        AiRoute Route() => new(connection, new GenerationJobRoute(new(Guid.Empty, "openai", "model", "f", "Name"), next));
         var context = new ContextIntelligenceJobContext { ProfileRevision = 1, IncludeBusinessContext = true };
-        string binding = PagePlanConfirmation.Binding(principal, request, 2500, "cat-a", connection, context);
+        string binding = PagePlanConfirmation.Binding(principal, request, 2500, "cat-a", Route(), context);
         string token = PagePlanConfirmation.Issue(protector, binding, issued, issued.AddMinutes(15));
         Assert.True(PagePlanConfirmation.TryValidate(protector, token, binding, issued.AddMinutes(1), out _));
         Assert.False(PagePlanConfirmation.TryValidate(protector, token,
-            PagePlanConfirmation.Binding(Guid.NewGuid(), request, 2500, "cat-a", connection, context), issued, out _));
+            PagePlanConfirmation.Binding(Guid.NewGuid(), request, 2500, "cat-a", Route(), context), issued, out _));
         Assert.False(PagePlanConfirmation.TryValidate(protector, token,
-            PagePlanConfirmation.Binding(principal, request, 2500, "cat-b", connection, context), issued, out _));
+            PagePlanConfirmation.Binding(principal, request, 2500, "cat-b", Route(), context), issued, out _));
         request.PageName = "Changed name";
         Assert.False(PagePlanConfirmation.TryValidate(protector, token,
-            PagePlanConfirmation.Binding(principal, request, 2500, "cat-a", connection, context), issued, out _));
+            PagePlanConfirmation.Binding(principal, request, 2500, "cat-a", Route(), context), issued, out _));
         request.PageName = "Named services page";
         context.ProfileRevision++;
         Assert.False(PagePlanConfirmation.TryValidate(protector, token,
-            PagePlanConfirmation.Binding(principal, request, 2500, "cat-a", connection, context), issued, out _));
+            PagePlanConfirmation.Binding(principal, request, 2500, "cat-a", Route(), context), issued, out _));
         context.ProfileRevision--;
         connection.Revision++;
         Assert.False(PagePlanConfirmation.TryValidate(protector, token,
-            PagePlanConfirmation.Binding(principal, request, 2500, "cat-a", connection, context), issued, out _));
+            PagePlanConfirmation.Binding(principal, request, 2500, "cat-a", Route(), context), issued, out _));
+        connection.Revision--;
+        next = [new(Guid.NewGuid(), "other", "other", "g", "Other")];
+        Assert.False(PagePlanConfirmation.TryValidate(protector, token,
+            PagePlanConfirmation.Binding(principal, request, 2500, "cat-a", Route(), context), issued, out _));
     }
 
     [Fact]

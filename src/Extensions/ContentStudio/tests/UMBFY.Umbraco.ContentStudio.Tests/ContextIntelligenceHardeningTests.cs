@@ -1105,6 +1105,7 @@ public sealed class ContextIntelligenceHardeningTests
             AiOutboundPurpose purpose,
             Guid siteRootKey,
             Guid? actingUserKey = null,
+            AiModelUse? model = null,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(new AiResolvedConnection(
                 connectionId.ToString("N"),

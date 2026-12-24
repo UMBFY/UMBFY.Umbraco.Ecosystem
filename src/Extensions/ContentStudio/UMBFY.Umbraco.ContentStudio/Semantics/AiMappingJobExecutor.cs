@@ -246,6 +246,7 @@ public sealed class AiMappingJobExecutor : IGenerationJobExecutor
                             MaxOutputTokens: options.EffectiveMaxOutputTokens,
                             Timeout: options.RequestTimeout),
                         rejected,
+                        GenerationJobRoute.CanSwitch(job),
                         cancellationToken)
                     .ConfigureAwait(false);
                 usage.Add(answer);
@@ -263,9 +264,7 @@ public sealed class AiMappingJobExecutor : IGenerationJobExecutor
                 if (!ex.Error.Retryable)
                 {
                     throw new PageContentGateException(
-                        ex.Error.Kind is AiProviderErrorKind.Configuration or AiProviderErrorKind.InvalidRequest
-                            ? GenerationJobFailureKinds.ProviderConfiguration
-                            : GenerationJobFailureKinds.ExecutorFailed,
+                        GenerationJobFailureKinds.From(ex.Error.Kind),
                         problem);
                 }
             }

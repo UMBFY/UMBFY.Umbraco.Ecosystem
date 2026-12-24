@@ -44,6 +44,9 @@ public class ContentRequest
     /// <summary>What the writer should keep in mind. Not used for translations.</summary>
     public string? Instructions { get; set; }
     public Guid ProviderConnectionId { get; set; }
+
+    /// <summary>One of the models that the connection allows. Empty uses the connection's own.</summary>
+    public string? ModelId { get; set; }
     public bool HighPriority { get; set; }
 }
 
@@ -71,6 +74,10 @@ public sealed record ContentRequestPreview
     public required int EstimatedUsage { get; init; }
     public required string ConnectionName { get; init; }
     public required string ConnectionHost { get; init; }
+    public required string ModelId { get; init; }
+
+    /// <summary>The connections and models that continue, in this order, when a limit is reached.</summary>
+    public required IReadOnlyList<string> ContinuesWith { get; init; }
 
     /// <summary>True when the brand profile is sent along, so the text sounds like the business.</summary>
     public required bool IncludesBusinessContext { get; init; }
@@ -99,6 +106,12 @@ public sealed record ContentRequestView
     public required bool Mine { get; init; }
     public required Guid ProposalId { get; init; }
     public string? Message { get; init; }
+
+    /// <summary>The connection and model in use.</summary>
+    public required string AiName { get; init; }
+
+    /// <summary>The models whose limit was reached before.</summary>
+    public required IReadOnlyList<string> SwitchedFrom { get; init; }
     public required DateTime CreatedUtc { get; init; }
     public DateTime? CompletedUtc { get; init; }
 }

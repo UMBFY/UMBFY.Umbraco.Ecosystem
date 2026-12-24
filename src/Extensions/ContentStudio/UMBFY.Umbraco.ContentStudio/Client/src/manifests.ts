@@ -33,6 +33,7 @@ import {
   CONTENT_STUDIO_VIEW_ONBOARDING_ALIAS,
   CONTENT_STUDIO_VIEW_OVERVIEW_ALIAS,
   CONTENT_STUDIO_VIEW_PROPOSALS_ALIAS,
+  CONTENT_STUDIO_VIEW_AI_CONNECTORS_ALIAS,
   CONTENT_STUDIO_VIEW_SETTINGS_ALIAS,
   SETTINGS_SECTION_ALIAS,
 } from "./constants.js";
@@ -209,6 +210,19 @@ export const manifests: Array<UmbExtensionManifest> = [
       label: "#contentStudio_navOnboarding",
       pathname: "onboarding",
       icon: "icon-list",
+    },
+    conditions: [studioSectionCondition],
+  },
+  {
+    type: "sectionView",
+    alias: CONTENT_STUDIO_VIEW_AI_CONNECTORS_ALIAS,
+    name: "Content Studio AI connectors",
+    element: viewHost,
+    weight: 22,
+    meta: {
+      label: "#contentStudio_navAiConnectors",
+      pathname: "ai-connectors",
+      icon: "icon-plugin",
     },
     conditions: [studioSectionCondition],
   },

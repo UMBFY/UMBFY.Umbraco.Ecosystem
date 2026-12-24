@@ -18,17 +18,17 @@ import {
   type ContentStudioRequestErrorKind,
 } from "../../api/content-studio-http.js";
 import { DestinationRequestGate, studioScopeKey } from "./studio-destination.shared.js";
-import "../content-studio-ai-providers.element.js";
 import "../content-studio-mappings-settings.element.js";
 import "./content-studio-data-protection-readiness.element.js";
 import {
   fetchAiKeyRingHealth,
   type AiKeyRingHealth,
 } from "../../api/content-studio-ai-connections.api.js";
-import { parseSettingsTabFromSearch, type SettingsTab } from "./settings-tabs.js";
+import { CONTENT_STUDIO_AI_CONNECTORS_HREF } from "../../constants.js";
+import { asksForAiConnections, parseSettingsTabFromSearch, type SettingsTab } from "./settings-tabs.js";
 
 /**
- * Studio Settings destination: AI connections, mappings, consent guidance, and light diagnostics.
+ * Studio Settings destination: field mappings, security, and light diagnostics.
  */
 @customElement("umbfy-content-studio-settings-workspace")
 export class ContentStudioSettingsWorkspaceElement extends UmbLitElement {
@@ -36,7 +36,7 @@ export class ContentStudioSettingsWorkspaceElement extends UmbLitElement {
   private _snapshot?: StudioSnapshot;
 
   @state()
-  private _tab: SettingsTab = "ai";
+  private _tab: SettingsTab = "mappings";
 
   @state()
   private _overview?: ContentStudioOverview;
@@ -79,6 +79,10 @@ export class ContentStudioSettingsWorkspaceElement extends UmbLitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    if (asksForAiConnections(globalThis.location?.search ?? "")) {
+      globalThis.history.replaceState({}, "", CONTENT_STUDIO_AI_CONNECTORS_HREF);
+      return;
+    }
     const fromQuery = parseSettingsTabFromSearch(globalThis.location?.search ?? "");
     if (fromQuery) {
       this.#selectTab(fromQuery, { syncUrl: false });
@@ -182,7 +186,6 @@ export class ContentStudioSettingsWorkspaceElement extends UmbLitElement {
         )}
 
         <uui-tab-group class="tabs" aria-label=${this.localize.term("contentStudio_settingsWorkspaceTitle")}>
-          ${this.#tabButton("ai", "contentStudio_settingsAiSection")}
           ${this.#tabButton("mappings", "contentStudio_settingsMappingsSection")}
           ${this.#tabButton("security", "contentStudio_settingsSecuritySection")}
           ${this.#tabButton("diagnostics", "contentStudio_settingsDiagnosticsSection")}
@@ -195,8 +198,6 @@ export class ContentStudioSettingsWorkspaceElement extends UmbLitElement {
 
   #renderBody() {
     switch (this._tab) {
-      case "ai":
-        return html`<umbfy-content-studio-ai-providers></umbfy-content-studio-ai-providers>`;
       case "mappings":
         return html`<umbfy-content-studio-mappings-settings></umbfy-content-studio-mappings-settings>`;
       case "security":
@@ -219,8 +220,8 @@ export class ContentStudioSettingsWorkspaceElement extends UmbLitElement {
           .health=${this._keyRing}></umbfy-content-studio-data-protection-readiness>
         <uui-box headline=${this.localize.term("contentStudio_settingsSecuritySection")}>
           <p>${this.localize.term("contentStudio_settingsSecurityHelp")}</p>
-          <uui-button look="secondary" @click=${() => this.#selectTab("ai")}
-            >${this.localize.term("contentStudio_settingsAiSection")}</uui-button
+          <uui-button look="secondary" href=${CONTENT_STUDIO_AI_CONNECTORS_HREF}
+            >${this.localize.term("contentStudio_aiOpenConnectors")}</uui-button
           >
         </uui-box>
       </div>

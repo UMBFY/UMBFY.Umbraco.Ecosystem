@@ -14,7 +14,7 @@ public sealed class StructuredGenerationCallTests
     public async Task SlowProvider_BecomesARetryableTimeout_EvenWhenItIgnoresTheRequestTimeout()
     {
         AiProviderException ex = await Assert.ThrowsAsync<AiProviderException>(() => StructuredGenerationCall.InvokeAsync(
-            new StallingGenerator(), Connection, Request(TimeSpan.FromMilliseconds(50)), null, CancellationToken.None));
+            new StallingGenerator(), Connection, Request(TimeSpan.FromMilliseconds(50)), null, false, CancellationToken.None));
 
         Assert.Equal(AiProviderErrorKind.Timeout, ex.Error.Kind);
         Assert.True(ex.Error.Retryable);
@@ -25,7 +25,44 @@ public sealed class StructuredGenerationCallTests
     {
         using var cancelled = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => StructuredGenerationCall.InvokeAsync(
-            new StallingGenerator(), Connection, Request(TimeSpan.FromMinutes(1)), null, cancelled.Token));
+            new StallingGenerator(), Connection, Request(TimeSpan.FromMinutes(1)), null, false, cancelled.Token));
+    }
+
+    [Fact]
+    public async Task ShortRateLimit_IsWaitedFor_AndTheSameModelFinishes()
+    {
+        var generator = new LimitedGenerator(1, new(AiProviderErrorKind.RateLimited, "Busy.", true, TimeSpan.FromMilliseconds(10)));
+
+        await StructuredGenerationCall.InvokeAsync(generator, Connection, Request(TimeSpan.FromSeconds(5)), null, true, CancellationToken.None);
+
+        Assert.Equal(2, generator.Calls);
+    }
+
+    [Theory]
+    [InlineData(AiProviderErrorKind.QuotaExceeded, true, false)]
+    [InlineData(AiProviderErrorKind.ProviderUnavailable, true, false)]
+    [InlineData(AiProviderErrorKind.ProviderUnavailable, false, true)]
+    [InlineData(AiProviderErrorKind.Timeout, true, true)]
+    public async Task ALimit_IsFinal_OnlyWhenAnotherModelWaits(AiProviderErrorKind kind, bool canSwitch, bool retryable)
+    {
+        var generator = new LimitedGenerator(9, new(kind, "No.", true));
+
+        AiProviderException ex = await Assert.ThrowsAsync<AiProviderException>(() => StructuredGenerationCall.InvokeAsync(
+            generator, Connection, Request(TimeSpan.FromSeconds(5)), null, canSwitch, CancellationToken.None));
+
+        Assert.Equal(retryable, ex.Error.Retryable);
+        Assert.Equal(1, generator.Calls);
+    }
+
+    [Fact]
+    public async Task ALongRateLimit_IsNotWaitedFor()
+    {
+        var generator = new LimitedGenerator(9, new(AiProviderErrorKind.RateLimited, "Tomorrow.", true, TimeSpan.FromHours(5)));
+
+        await Assert.ThrowsAsync<AiProviderException>(() => StructuredGenerationCall.InvokeAsync(
+            generator, Connection, Request(TimeSpan.FromSeconds(5)), null, true, CancellationToken.None));
+
+        Assert.Equal(1, generator.Calls);
     }
 
     [Fact]
@@ -49,6 +86,15 @@ public sealed class StructuredGenerationCallTests
     }
 
     private static AiStructuredGenerationRequest Request(TimeSpan timeout) => new("c", "m", "Write.", [], "{}", 100, timeout);
+
+    private sealed class LimitedGenerator(int refusals, AiProviderError error) : IAiStructuredGenerator
+    {
+        public int Calls { get; private set; }
+
+        public Task<AiStructuredGenerationResult> GenerateStructuredAsync(
+            AiResolvedConnection connection, AiStructuredGenerationRequest request, CancellationToken cancellationToken = default) =>
+            ++Calls <= refusals ? throw new AiProviderException(error) : Task.FromResult<AiStructuredGenerationResult>(null!);
+    }
 
     private sealed class StallingGenerator : IAiStructuredGenerator
     {

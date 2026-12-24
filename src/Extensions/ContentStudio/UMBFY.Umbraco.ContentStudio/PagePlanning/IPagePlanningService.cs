@@ -1,4 +1,4 @@
-using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
+using UMBFY.Umbraco.ContentStudio.Ai.Routing;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using Umbraco.Cms.Core.Models.Membership;
 
@@ -58,4 +58,4 @@ public interface IPagePlanningService
 public sealed record ApprovedPagePlan(
     PagePlanDocument Plan,
     PagePlanJobContext Context,
-    AiConnectionDto Connection);
+    AiRoute Route);

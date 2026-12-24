@@ -2,7 +2,7 @@ import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { css, customElement, html, nothing, property, state, type PropertyValues } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
-import { fetchAiConnections, type AiConnectionView } from "../../api/content-studio-ai-connections.api.js";
+import { fetchAiChoices, type AiChoices, type AiJobModel } from "../../api/content-studio-ai-models.api.js";
 import { formatContentStudioValidationError, type ContentStudioAuthConfig } from "../../api/content-studio-http.js";
 import { cancelGenerationJob, createJobIdempotencyKey, isTerminalJobState } from "../../api/content-studio-jobs.api.js";
 import { fetchContentStudioLanguagesResult, type ContentStudioLanguage } from "../../api/content-studio-languages.js";
@@ -18,7 +18,9 @@ import {
   type TranslationView,
 } from "../../api/content-studio-translations.api.js";
 import { pollGenerationJobUntilTerminal } from "../../api/job-polling.js";
-import { EMPTY_GUID, filterConnectionsForSite } from "./content-studio-ai-workspace.helpers.js";
+import { defaultModel, modelsFor, noModelTerm } from "./ai-model-choice.js";
+import "./content-studio-ai-model-select.element.js";
+import { EMPTY_GUID } from "./content-studio-ai-workspace.helpers.js";
 import { PAGE_QUALITY_TERMS, plainText } from "./page-content.helpers.js";
 import { DestinationRequestGate, documentEditorHref } from "./studio-destination.shared.js";
 import { acceptedTextIds, canAccept, groupTexts, skippedByReason, TRANSLATION_SKIP_TERMS } from "./translation.helpers.js";
@@ -72,7 +74,7 @@ export class ContentStudioTranslationElement extends UmbLitElement {
   private _languages: ContentStudioLanguage[] = [];
 
   @state()
-  private _connections: AiConnectionView[] = [];
+  private _choices?: AiChoices;
 
   @state()
   private _source = "";
@@ -81,7 +83,7 @@ export class ContentStudioTranslationElement extends UmbLitElement {
   private _target = "";
 
   @state()
-  private _connectionId = "";
+  private _model?: AiJobModel;
 
   @state()
   private _replace = false;
@@ -132,7 +134,8 @@ export class ContentStudioTranslationElement extends UmbLitElement {
       contentKey: this.contentKey,
       sourceCulture: this._source,
       targetCulture: this._target,
-      providerConnectionId: this._connectionId,
+      providerConnectionId: this._model?.connectionId ?? "",
+      modelId: this._model?.modelId ?? "",
       replaceExisting: this._replace,
     };
   }
@@ -161,15 +164,15 @@ export class ContentStudioTranslationElement extends UmbLitElement {
 
   #load = () =>
     this.#run(async (signal, isCurrent) => {
-      const [languages, connections] = await Promise.all([
+      const [languages, choices] = await Promise.all([
         fetchContentStudioLanguagesResult(this.#auth, signal),
-        fetchAiConnections(this.#auth, signal),
+        fetchAiChoices(this.siteRootKey, this.#auth, signal),
       ]);
       if (!isCurrent()) return;
       if (languages.failed) this._message = this.localize.term("contentStudio_statusFailed");
       this._languages = languages.languages;
-      this._connections = filterConnectionsForSite(connections, this.siteRootKey);
-      this._connectionId = this._connections[0]?.id ?? "";
+      this._choices = choices;
+      this._model = defaultModel(choices, "translate");
       this._source =
         this.sourceCulture || (languages.languages.find((l) => l.isDefault) ?? languages.languages[0])?.isoCode || "";
       this._target = languages.languages.find((l) => l.isoCode !== this._source)?.isoCode ?? "";
@@ -291,15 +294,13 @@ export class ContentStudioTranslationElement extends UmbLitElement {
           if (this._target === v) this._target = this._languages.find((l) => l.isoCode !== v)?.isoCode ?? "";
         })}
         ${this.#select("cs-tr-target", "contentStudio_translationTo", this._target, languages.filter((l) => l.value !== this._source), (v) => (this._target = v))}
-        ${this._connections.length > 1
-          ? this.#select(
-              "cs-tr-connection",
-              "contentStudio_aiStudioConnection",
-              this._connectionId,
-              this._connections.map((c) => ({ name: c.displayName, value: c.id })),
-              (v) => (this._connectionId = v),
-            )
-          : nothing}
+        <umbfy-content-studio-ai-model-select
+          .models=${modelsFor(this._choices, "translate")}
+          .order=${this._choices?.tasks.translate ?? []}
+          .value=${this._model}
+          ?disabled=${this._busy}
+          @umbfy-ai-model-change=${(e: CustomEvent<AiJobModel>) => this.#choose(() => (this._model = e.detail))}
+        ></umbfy-content-studio-ai-model-select>
       </div>
       <uui-checkbox
         label=${this.localize.term("contentStudio_translationReplace")}
@@ -329,6 +330,9 @@ export class ContentStudioTranslationElement extends UmbLitElement {
       ${preview.textsToTranslate === 0
         ? html`<p role="status">${this.localize.term("contentStudio_translationNothing")}</p>`
         : html`<p>${this.localize.term("contentStudio_pageContentEstimate")}: ${preview.estimatedUsage} tokens</p>
+            ${preview.continuesWith.length
+              ? html`<p>${this.localize.term("contentStudio_aiModelContinues", preview.continuesWith.join(", "))}</p>`
+              : nothing}
             <uui-button
               look="primary"
               data-testid="cs-translation-confirm"
@@ -434,13 +438,14 @@ export class ContentStudioTranslationElement extends UmbLitElement {
 
   override render() {
     if (this.proposalId) return html`${this.#renderStatus()} ${this._view ? this.#renderReview(this._view) : nothing}`;
-    const ready = this._source && this._target && this._source !== this._target && this._connectionId;
+    const ready = this._source && this._target && this._source !== this._target && this._model;
     return html`
       <uui-box
         headline=${`${this.localize.term("contentStudio_translationTitle")}: ${this.pageName}`}
         data-testid="cs-translation"
       >
         <p>${this.localize.term("contentStudio_translationIntro")}</p>
+        ${this._choices?.blocked ? html`<p role="status">${this.localize.term(noModelTerm(this._choices))}</p>` : nothing}
         ${this.#renderChoices()}
         ${this._preview
           ? this.#renderPreview(this._preview)

@@ -501,6 +501,7 @@ public sealed class BusinessDiscoveryApplyConsistencyTests
                     new StubGenerationContentReaderForJobs(null),
                     new NullContextIntelligenceAssembler(),
                     guard,
+                    new PassThroughAiRouting(),
                     new StaticOptionsMonitor<ContentStudioAiJobsOptions>(new ContentStudioAiJobsOptions { Enabled = true })),
                 new AiTestContext().Store,
                 new AiTestContext().Consent,

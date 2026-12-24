@@ -6,6 +6,7 @@ using UMBFY.Umbraco.ContentStudio.Ai.Connections;
 using UMBFY.Umbraco.ContentStudio.Ai.Consent;
 using UMBFY.Umbraco.ContentStudio.Ai.Credentials;
 using UMBFY.Umbraco.ContentStudio.Ai.Egress;
+using UMBFY.Umbraco.ContentStudio.Ai.Routing;
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using Umbraco.Cms.Core.Models.Membership;
@@ -56,6 +57,7 @@ internal sealed class AiTestContext
         Access = new FakeAccessService();
         Connections = new AiConnectionService(
             Store,
+            RoutingStore,
             Registry,
             Protector,
             KeyRing,
@@ -64,6 +66,7 @@ internal sealed class AiTestContext
             Access,
             Options,
             NullLogger<AiConnectionService>.Instance);
+        Routing = new AiRoutingService(RoutingStore, Store, Connections, Consent, Registry);
         Audit = new AiConnectionAuditService(Store, Options, NullLogger<AiConnectionAuditService>.Instance);
     }
 
@@ -91,6 +94,10 @@ internal sealed class AiTestContext
     public FakeAccessService Access { get; }
 
     public AiConnectionService Connections { get; }
+
+    public InMemoryAiRoutingStore RoutingStore { get; } = new();
+
+    public AiRoutingService Routing { get; }
 
     public AiConnectionAuditService Audit { get; }
 

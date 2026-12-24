@@ -1,3 +1,4 @@
+import type { AiJobModel, AiModelChoice } from "./content-studio-ai-models.api.js";
 import { CONTENT_STUDIO_PAGE_CONTENT_PATH } from "../constants.js";
 import { contentStudioGet, contentStudioGetBlob, contentStudioSendJson, type ContentStudioAuthConfig } from "./content-studio-http.js";
 import type { GenerationJobEstimate, GenerationJobView } from "./content-studio-jobs.api.js";
@@ -116,7 +117,9 @@ export interface GeneratedPicture {
 }
 
 export interface GeneratedPictures {
-  available: boolean;
+  /** The picture models to choose from, the suggested one first. Empty when there is none. */
+  options: AiJobModel[];
+  order: AiModelChoice[];
   pictures: GeneratedPicture[];
 }
 
@@ -141,6 +144,8 @@ export interface PageContentRequest {
 }
 
 type Auth = () => Promise<ContentStudioAuthConfig>;
+
+type JobModel = { providerConnectionId?: string; modelId?: string };
 
 export function estimatePageContent(body: PageContentRequest, auth: Auth, signal?: AbortSignal) {
   return send<GenerationJobEstimate>("/estimate", body, auth, signal);
@@ -178,7 +183,7 @@ export function fetchGeneratedPictureFile(proposalId: string, id: string, auth: 
 
 export function generatePicture(
   proposalId: string,
-  body: { sectionId: string; slot: string; description: string; idempotencyKey: string },
+  body: { sectionId: string; slot: string; description: string; idempotencyKey: string } & JobModel,
   auth: Auth,
   signal?: AbortSignal,
 ) {

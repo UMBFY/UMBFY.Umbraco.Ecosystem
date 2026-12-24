@@ -29,13 +29,18 @@ public sealed class AiConnectionService : IAiConnectionService
         public const string CredentialMissing = "CredentialMissing";
         public const string CredentialUnreadable = "CredentialUnreadable";
         public const string CapabilityMissing = "CapabilityMissing";
+        public const string ConnectorDisabled = "ConnectorDisabled";
+        public const string ModelNotAllowed = "ModelNotAllowed";
     }
 
     private const int MaxModels = 1000;
 
+    private const string ConnectorOff = "This AI connector is switched off.";
+
     private static readonly JsonSerializerOptions SettingsJsonOptions = new(JsonSerializerDefaults.Web);
 
     private readonly IAiConnectionStore _store;
+    private readonly IAiRoutingStore _routing;
     private readonly IContentStudioAiProviderRegistry _providers;
     private readonly IAiCredentialProtector _protector;
     private readonly IAiKeyRingHealthService _keyRing;
@@ -47,6 +52,7 @@ public sealed class AiConnectionService : IAiConnectionService
 
     public AiConnectionService(
         IAiConnectionStore store,
+        IAiRoutingStore routing,
         IContentStudioAiProviderRegistry providers,
         IAiCredentialProtector protector,
         IAiKeyRingHealthService keyRing,
@@ -57,6 +63,7 @@ public sealed class AiConnectionService : IAiConnectionService
         ILogger<AiConnectionService> logger)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
+        _routing = routing ?? throw new ArgumentNullException(nameof(routing));
         _providers = providers ?? throw new ArgumentNullException(nameof(providers));
         _protector = protector ?? throw new ArgumentNullException(nameof(protector));
         _keyRing = keyRing ?? throw new ArgumentNullException(nameof(keyRing));
@@ -129,6 +136,7 @@ public sealed class AiConnectionService : IAiConnectionService
             throw new AiConnectionValidationException($"A connection named '{settings.DisplayName}' already exists.");
         }
 
+        string? allowedModels = AiConnectionModelList.Write(request.AllowedModels, request.AllowedPictureModels);
         DateTime now = DateTime.UtcNow;
         var connection = new AiConnectionDto
         {
@@ -142,6 +150,7 @@ public sealed class AiConnectionService : IAiConnectionService
             ModelId = settings.ModelId,
             AuthenticationMode = settings.Mode.ToString(),
             SettingsJson = settings.SettingsJson,
+            AllowedModelsJson = allowedModels,
             ProviderIdentityFingerprint = IdentityFingerprint(descriptor.ProviderId, settings.EndpointUri, settings.Mode),
             Revision = 1,
             CreatedUtc = now,
@@ -232,8 +241,13 @@ public sealed class AiConnectionService : IAiConnectionService
         else if (request.SiteScopeKey != existing.SiteScopeKey)
             invalidate = AiConsentInvalidationReason.SiteScopeChanged;
 
+        string? allowedModels = AiConnectionModelList.Write(
+            request.AllowedModels ?? AiConnectionModelList.Text(existing).Where(m => m != existing.ModelId),
+            request.AllowedPictureModels ?? AiConnectionModelList.Picture(existing).Skip(1));
+
         int expected = request.ExpectedRevision.Value;
         DateTime now = DateTime.UtcNow;
+        existing.AllowedModelsJson = allowedModels;
         existing.SiteScopeKey = request.SiteScopeKey;
         existing.DisplayName = settings.DisplayName;
         existing.Enabled = request.Enabled;
@@ -419,6 +433,7 @@ public sealed class AiConnectionService : IAiConnectionService
         AiOutboundPurpose purpose,
         Guid siteRootKey,
         Guid? actingUserKey = null,
+        AiModelUse? model = null,
         CancellationToken cancellationToken = default)
     {
         AiConnectionDto connection = await RequireConnectionAsync(id, cancellationToken).ConfigureAwait(false);
@@ -439,6 +454,17 @@ public sealed class AiConnectionService : IAiConnectionService
         {
             throw new AiConnectionPolicyException(PolicyReason.ConnectionDisabled, "The connection is disabled.");
         }
+
+        if (purpose == AiOutboundPurpose.ContentTransmission
+            && (await _routing.ListDisabledConnectorsAsync(cancellationToken).ConfigureAwait(false)).Contains(connection.ProviderId))
+        {
+            throw new AiConnectionPolicyException(PolicyReason.ConnectorDisabled, ConnectorOff);
+        }
+
+        connection = AiConnectionModelList.Select(connection, model)
+            ?? throw new AiConnectionPolicyException(
+                PolicyReason.ModelNotAllowed,
+                "The AI connection does not allow this model any more. Start again with another model.");
 
         if (connection.SiteScopeKey != ContentStudioPersistenceConstants.InstallationWideSentinel
             && connection.SiteScopeKey != siteRootKey)
@@ -518,7 +544,7 @@ public sealed class AiConnectionService : IAiConnectionService
         }
 
         AiResolvedConnection resolved = await ResolveForOutboundAsync(
-                id, AiOutboundPurpose.ConnectionTest, connection.SiteScopeKey, actorKey, cancellationToken)
+                id, AiOutboundPurpose.ConnectionTest, connection.SiteScopeKey, actorKey, cancellationToken: cancellationToken)
             .ConfigureAwait(false);
 
         bool healthy;
@@ -576,7 +602,7 @@ public sealed class AiConnectionService : IAiConnectionService
         }
 
         AiResolvedConnection resolved = await ResolveForOutboundAsync(
-                id, AiOutboundPurpose.ModelDiscovery, connection.SiteScopeKey, actorKey, cancellationToken)
+                id, AiOutboundPurpose.ModelDiscovery, connection.SiteScopeKey, actorKey, cancellationToken: cancellationToken)
             .ConfigureAwait(false);
 
         IReadOnlyList<AiModelDescriptor> models = [];
@@ -783,10 +809,12 @@ public sealed class AiConnectionService : IAiConnectionService
             credentialState = AiCredentialState.Configured;
 
         AiEndpointValidationResult endpoint = _endpoints.ValidateEndpoint(dto.EndpointBaseUrl);
-        (string status, string? reason) = (installed, dto.Enabled, credentialState, endpoint.IsValid) switch
+        bool connectorOff = installed && dto.Enabled
+            && (await _routing.ListDisabledConnectorsAsync(cancellationToken).ConfigureAwait(false)).Contains(dto.ProviderId);
+        (string status, string? reason) = connectorOff ? (AiConnectionStatus.Disabled, ConnectorOff) : (installed, dto.Enabled, credentialState, endpoint.IsValid) switch
         {
             (false, _, _, _) => (AiConnectionStatus.UnavailableMissingProvider,
-                "The provider package is not installed. Reinstall it or delete this connection; Content Studio never switches providers."),
+                "The provider package is not installed. Reinstall it or delete this connection."),
             (_, false, _, _) => (AiConnectionStatus.Disabled, (string?)null),
             (_, _, AiCredentialState.Unreadable, _) => (AiConnectionStatus.UnavailableCredentialUnreadable,
                 health.CredentialOperationsAllowed
@@ -809,6 +837,8 @@ public sealed class AiConnectionService : IAiConnectionService
             EndpointHost = dto.EndpointHost,
             EndpointBaseUrl = dto.EndpointBaseUrl,
             ModelId = dto.ModelId,
+            AllowedModels = AiConnectionModelList.Text(dto),
+            AllowedPictureModels = AiConnectionModelList.Picture(dto),
             AuthenticationMode = dto.AuthenticationMode,
             Settings = ParseSettings(dto.SettingsJson),
             CredentialState = credentialState,

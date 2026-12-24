@@ -9,7 +9,7 @@ dotnet add package UMBFY.Umbraco.ContentStudio
 dotnet add package UMBFY.Umbraco.ContentStudio.AI.OpenAI
 ```
 
-Restart the site. Content Studio Settings → AI providers should list **OpenAI**.
+Restart the site. Content Studio → AI connectors should list **OpenAI**.
 
 ## Requirements
 
@@ -54,7 +54,7 @@ Connection endpoint: `https://api.openai.com/` (this package rejects other hosts
 ## Manual smoke test (owner)
 
 1. Attest Data Protection + allowlist `api.openai.com`.
-2. Install packages; open Settings → Content Studio AI.
+2. Install packages; open Content Studio → AI connectors.
 3. Create an OpenAI connection with a customer-owned key; endpoint `https://api.openai.com/`.
 4. Test connection; discover models; grant transmission consent before any content-bound job (future M3.3+).
 

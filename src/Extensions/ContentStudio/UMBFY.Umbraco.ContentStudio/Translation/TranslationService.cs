@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentStudio.Ai.Credentials;
+using UMBFY.Umbraco.ContentStudio.Ai.Routing;
 using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 using UMBFY.Umbraco.ContentStudio.Generation;
@@ -41,7 +42,7 @@ public sealed class TranslationService : ITranslationService
     private readonly ITranslationContent _content;
     private readonly IGenerationJobStore _jobs;
     private readonly IProposalStore _proposals;
-    private readonly IAiConnectionStore _connections;
+    private readonly IAiRoutingService _routing;
     private readonly IOptionsMonitor<ContentStudioAiJobsOptions> _options;
     private readonly IAiKeyRingHealthService _keyRing;
     private readonly BusinessDiscoveryAuthorizationGuard _authorization;
@@ -54,7 +55,7 @@ public sealed class TranslationService : ITranslationService
         ITranslationContent content,
         IGenerationJobStore jobs,
         IProposalStore proposals,
-        IAiConnectionStore connections,
+        IAiRoutingService routing,
         IOptionsMonitor<ContentStudioAiJobsOptions> options,
         IAiKeyRingHealthService keyRing,
         BusinessDiscoveryAuthorizationGuard authorization,
@@ -66,7 +67,7 @@ public sealed class TranslationService : ITranslationService
         _content = content ?? throw new ArgumentNullException(nameof(content));
         _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
         _proposals = proposals ?? throw new ArgumentNullException(nameof(proposals));
-        _connections = connections ?? throw new ArgumentNullException(nameof(connections));
+        _routing = routing ?? throw new ArgumentNullException(nameof(routing));
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _keyRing = keyRing ?? throw new ArgumentNullException(nameof(keyRing));
         _authorization = authorization ?? throw new ArgumentNullException(nameof(authorization));
@@ -105,6 +106,7 @@ public sealed class TranslationService : ITranslationService
             Skipped = [.. prepared.Page.Map.Skipped.Distinct()],
             EstimatedUsage = prepared.Estimate,
             IncludesBusinessContext = prepared.Business is not null,
+            ContinuesWith = prepared.Route.NextNames,
             ConfirmationBound = PagePlanConfirmation.Issue(_protector, prepared.Binding, now, expires),
             ExpiresUtc = expires,
         };
@@ -119,7 +121,7 @@ public sealed class TranslationService : ITranslationService
             throw new PagePlanningValidationException("The page changed or the estimate expired. Check the new estimate and confirm again.");
 
         string context = JsonSerializer.Serialize(new TranslationJobContext(
-            request.SourceCulture, request.TargetCulture, request.ReplaceExisting, PagePlanConnectionFence.Capture(prepared.Connection),
+            request.SourceCulture, request.TargetCulture, request.ReplaceExisting, PagePlanConnectionFence.Capture(prepared.Route.Connection),
             request.Improvement, prepared.Business));
         string? supplied = request.IdempotencyKey?.Trim();
         if (supplied is { Length: > 128 })
@@ -153,8 +155,9 @@ public sealed class TranslationService : ITranslationService
             RequestedByPrincipalKey = user.Key,
             PermissionSnapshotHash = Hash($"{user.Key:N}:{request.ContentKey:N}"),
             ProviderConnectionId = request.ProviderConnectionId,
-            ProviderId = prepared.Connection.ProviderId,
-            ModelId = prepared.Connection.ModelId ?? string.Empty,
+            ProviderId = prepared.Route.Connection.ProviderId,
+            ModelId = prepared.Route.Connection.ModelId ?? string.Empty,
+            AiRouteJson = prepared.Route.Job.Serialize(),
             PromptTemplateVersion = request.Improvement is null ? PagePlanPromptTemplates.TranslationVersion : PagePlanPromptTemplates.PageTextVersion,
             BriefText = request.Improvement?.Instructions ?? string.Empty,
             IdempotencyKey = key,
@@ -337,14 +340,11 @@ public sealed class TranslationService : ITranslationService
             throw new PagePlanningValidationException("The durable Data Protection key ring is unavailable. Repair it before translating.");
         }
 
-        AiConnectionDto connection = await _connections.GetConnectionAsync(request.ProviderConnectionId, cancellationToken).ConfigureAwait(false)
-            ?? throw new PagePlanningValidationException("AI connection was not found.");
-        if (!connection.Enabled
-            || (connection.SiteScopeKey != Guid.Empty && connection.SiteScopeKey != request.SiteRootKey)
-            || (connection.OwnerUserKey != Guid.Empty && connection.OwnerUserKey != user.Key))
-        {
-            throw new PagePlanningForbiddenException("The selected AI connection is not available for this scope.");
-        }
+        AiRoute route = await _routing
+            .ResolveAsync(
+                request.Improvement is null ? AiTasks.Translate : AiTasks.Improve,
+                request.SiteRootKey, request.ProviderConnectionId, request.ModelId, user, cancellationToken)
+            .ConfigureAwait(false);
 
         TranslationSnapshot page = await _source
             .LoadAsync(
@@ -372,12 +372,13 @@ public sealed class TranslationService : ITranslationService
             request.ReplaceExisting,
             request.Improvement,
             profile = business is null ? null : $"{business.ProfileId:N}:{business.ProfileRevision}",
-            connection = PagePlanConnectionFence.Capture(connection),
-            connection.Revision,
+            connection = PagePlanConnectionFence.Capture(route.Connection),
+            continuesWith = route.NextFingerprint,
+            route.Connection.Revision,
             texts = texts.Select(t => new { t.Id, t.Source, t.Existing }),
             estimate,
         }));
-        return new Prepared(page, connection, estimate, binding, business);
+        return new Prepared(page, route, estimate, binding, business);
     }
 
     private Task<TranslationSnapshot> LoadAsync(
@@ -469,7 +470,7 @@ public sealed class TranslationService : ITranslationService
     private static string Hash(string value) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant()[..32];
 
-    private sealed record Prepared(TranslationSnapshot Page, AiConnectionDto Connection, int Estimate, string Binding, ContextIntelligenceJobContext? Business);
+    private sealed record Prepared(TranslationSnapshot Page, AiRoute Route, int Estimate, string Binding, ContextIntelligenceJobContext? Business);
 
     private sealed record Stored(
         ProposalDto Proposal,
