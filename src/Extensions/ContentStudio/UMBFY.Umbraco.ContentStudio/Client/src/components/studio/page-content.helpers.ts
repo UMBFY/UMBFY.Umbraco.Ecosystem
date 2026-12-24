@@ -28,6 +28,8 @@ export const PAGE_QUALITY_TERMS: Record<PageQualityRule, string> = {
   "placeholder-text": "contentStudio_pageQualityPlaceholder",
   "unverified-fact": "contentStudio_pageQualityUnverified",
   "no-link": "contentStudio_pageQualityNoLink",
+  "number-changed": "contentStudio_pageQualityNumberChanged",
+  "name-changed": "contentStudio_pageQualityNameChanged",
 };
 
 /** Findings for one section, or for the whole page when no id is given. Warnings come first. */

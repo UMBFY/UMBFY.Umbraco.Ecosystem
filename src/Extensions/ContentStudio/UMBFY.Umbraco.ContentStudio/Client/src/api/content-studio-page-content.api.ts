@@ -46,7 +46,9 @@ export type PageQualityRule =
   | "repeated-phrase"
   | "placeholder-text"
   | "unverified-fact"
-  | "no-link";
+  | "no-link"
+  | "number-changed"
+  | "name-changed";
 
 export interface PageQualityFinding {
   rule: PageQualityRule;

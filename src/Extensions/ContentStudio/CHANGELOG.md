@@ -19,6 +19,12 @@
 - **Added:** the written page is checked before you create it: search text length, missing introduction, heading order,
   long paragraphs, repetition, placeholders, and numbers or links that were not in the information you supplied.
 - **Added:** rewrite one section, with an optional instruction. The earlier version is retired.
+- **Added:** translate a page into another language from the Content view. Only missing texts, and texts whose original
+  changed, are translated unless you ask for all. Blocks, layout, pictures, links and HTML stay the same. You compare both
+  languages, and accepted texts are saved as a draft.
+- **Changed (needs owner approval, OD-20):** consent policy v2 adds the category `page-text`, which translation needs.
+  Administrators must consent again for every AI connection.
+- **Added:** `translations` API (`preview`, start, read, `apply`).
 - **Added:** `page-content` API (`estimate`, start, read, `create-draft`). Creating the page needs Umbraco's own Create
   permission on the parent page.
 - **Fixed:** on Umbraco 18 the job workers started before the package tables existed and logged errors on first install.

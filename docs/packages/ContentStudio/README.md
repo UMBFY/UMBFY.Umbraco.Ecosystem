@@ -48,6 +48,7 @@ still does not transmit authored content or write CMS content.
 | [M3-AI-PROVIDERS.md](M3-AI-PROVIDERS.md) | Modular provider naming, dependency diagrams, discovery, Settings, routing, packaging QA matrix |
 | [M3-2-2-GATE.md](M3-2-2-GATE.md) | M3.2.2 gate: accepted decisions, what M3.2.2A/B implement, what is still blocked |
 | [CONSENT-POLICY-v1.md](CONSENT-POLICY-v1.md) | Transmission consent wording, policy `content-studio-transmission-consent-v1` |
+| [CONSENT-POLICY-v2.md](CONSENT-POLICY-v2.md) | **Proposed** wording, adds the `page-text` category that translation needs (OD-20) |
 | [DATA-PROTECTION-RUNBOOK.md](DATA-PROTECTION-RUNBOOK.md) | Durable Data Protection key ring for IIS, Azure, containers and multi-node hosting |
 | [VALIDATION-EVIDENCE-M3.2.2B.md](VALIDATION-EVIDENCE-M3.2.2B.md) | M3.2.2B build/test evidence (SQLite PASS, SQL Server NOT RUN) |
 | [VALIDATION-EVIDENCE-M3.3.md](VALIDATION-EVIDENCE-M3.3.md) | M3.3 durable jobs evidence |

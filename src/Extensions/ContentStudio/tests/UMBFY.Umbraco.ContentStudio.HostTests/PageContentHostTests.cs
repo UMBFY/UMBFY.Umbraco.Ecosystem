@@ -16,7 +16,8 @@ using Xunit;
 namespace UMBFY.Umbraco.ContentStudio.HostTests;
 
 /// <summary>Plan, write, review and create a page against a real Umbraco database.</summary>
-public sealed class PageContentHostTests(ContentStudioHost host) : IClassFixture<ContentStudioHost>
+[Collection(ContentStudioHostCollection.Name)]
+public sealed class PageContentHostTests(ContentStudioHost host)
 {
     [Theory]
     [InlineData(false)]
@@ -197,7 +198,7 @@ public sealed class PageContentHostTests(ContentStudioHost host) : IClassFixture
         host.Ai.BreakSection = null;
         PageContentView written = await WriteAsync(await ApprovedPlanAsync(host.PageType));
         IPageContentService service = host.Get<IPageContentService>();
-        IUser stranger = host.Get<IUserService>().CreateUserWithIdentity("stranger", $"{Guid.NewGuid():N}@example.invalid");
+        IUser stranger = host.Get<IUserService>().CreateUserWithIdentity($"stranger {Guid.NewGuid():N}", $"{Guid.NewGuid():N}@example.invalid");
 
         Assert.Null(await service.GetAsync(written.ProposalId, stranger));
         var request = new PageContentCreateDraftRequest { ExpectedRevision = written.ProposalRevision, AcceptedSectionIds = ["s1"] };

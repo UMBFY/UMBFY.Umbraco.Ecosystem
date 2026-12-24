@@ -17,11 +17,19 @@ using Xunit;
 
 namespace UMBFY.Umbraco.ContentStudio.HostTests;
 
+/// <summary>Umbraco keeps static state, so all tests share one site and run one after another.</summary>
+[CollectionDefinition(Name)]
+public sealed class ContentStudioHostCollection : ICollectionFixture<ContentStudioHost>
+{
+    public const string Name = "Content Studio host";
+}
+
 /// <summary>A running Umbraco site with its own small set of block types, created here and unknown to the package.</summary>
 public sealed class ContentStudioHost : IAsyncLifetime
 {
     public const string English = "en-US";
     public const string Danish = "da-DK";
+    public const string German = "de-DE";
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"umbfy-cs-host-{Guid.NewGuid():N}");
     private WebApplication? _app;
@@ -33,6 +41,9 @@ public sealed class ContentStudioHost : IAsyncLifetime
     public IContent Home { get; private set; } = null!;
     public IContentType PageType { get; private set; } = null!;
     public IContentType VariantPageType { get; private set; } = null!;
+
+    /// <summary>Has one block grid for all languages; the blocks in it have their own languages.</summary>
+    public IContentType SharedGridPageType { get; private set; } = null!;
     public IContentType Hero { get; private set; } = null!;
     public IContentType Columns { get; private set; } = null!;
     public IContentType Faq { get; private set; } = null!;
@@ -135,6 +146,7 @@ public sealed class ContentStudioHost : IAsyncLifetime
     private async Task CreateSchemaAsync()
     {
         await Get<ILanguageService>().CreateAsync(new Language(Danish, "Danish"), Admin.Key);
+        await Get<ILanguageService>().CreateAsync(new Language(German, "German"), Admin.Key);
         IDataType text = await DataTypeAsync(Constants.DataTypes.Guids.TextstringGuid);
         IDataType area = await DataTypeAsync(Constants.DataTypes.Guids.TextareaGuid);
         IDataType rich = await DataTypeAsync(Constants.DataTypes.Guids.RichtextEditorGuid);
@@ -178,6 +190,9 @@ public sealed class ContentStudioHost : IAsyncLifetime
 
         PageType = await TypeAsync("infoPage", element: false, varies: false, ("sections", Grid, false));
         VariantPageType = await TypeAsync("infoPageMultilingual", element: false, varies: true, ("title", text, true), ("sections", Grid, false));
+        SharedGridPageType = await TypeAsync("infoPageShared", element: false, varies: true, ("title", text, true), ("sections", Grid, false));
+        SharedGridPageType.PropertyTypes.Single(p => p.Alias == "sections").Variations = ContentVariation.Nothing;
+        await Get<IContentTypeService>().UpdateAsync(SharedGridPageType, Admin.Key);
         IPropertyType title = VariantPageType.PropertyTypes.Single(p => p.Alias == "title");
         VariantTitleKey = title.Key;
         IContentType home = await TypeAsync("siteHome", element: false, varies: false, []);
@@ -185,6 +200,7 @@ public sealed class ContentStudioHost : IAsyncLifetime
         home.AllowedContentTypes =
         [
             new ContentTypeSort(PageType.Key, 0, PageType.Alias), new ContentTypeSort(VariantPageType.Key, 1, VariantPageType.Alias),
+            new ContentTypeSort(SharedGridPageType.Key, 2, SharedGridPageType.Alias),
         ];
         await Get<IContentTypeService>().UpdateAsync(home, Admin.Key);
 

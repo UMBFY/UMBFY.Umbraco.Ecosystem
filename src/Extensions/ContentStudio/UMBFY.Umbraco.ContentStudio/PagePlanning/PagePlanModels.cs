@@ -6,6 +6,9 @@ public static class PagePlanJobTypes
 
     /// <summary>Writes the text of an approved plan's sections. Shares the page-plan job envelope and its guards.</summary>
     public const string PageContent = "page-content";
+
+    /// <summary>Translates the texts of one page into another language.</summary>
+    public const string Translation = "translation";
 }
 
 /// <summary>Lifecycle of a page plan proposal (M4.2). Approval does not write content.</summary>

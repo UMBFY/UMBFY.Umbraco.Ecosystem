@@ -62,6 +62,7 @@ ADR in the same PR (repo rule 10). Do not infer acceptance from silence or from 
 | OD-17 | Business / brand profile domain | Package-owned structured documents; multi-profile; one assignment per site root; culture inheritance; optimistic revisions + audit | M3.9.1+ | **Accepted** — 2026-12-05 (owner M3.9 brief) |
 | OD-18 | Business intelligence permissions | Named view/manage/discovery/review policies (OD-08 layering); Settings for manage; Content for view/review | M3.9.1+ | **Accepted** — 2026-12-05 (owner M3.9 brief) |
 | OD-19 | Extracted knowledge retention | 90-day terminal item/job retention; purge items with source delete; max items/source + text length bounds | M3.9.3+ | **Proposed** |
+| OD-20 | Consent for page text | Consent policy v2 with a separate `page-text` category; existing consents must be given again | Translation | **Proposed** |
 
 ---
 
@@ -576,6 +577,23 @@ must re-extract after purge if knowledge is still needed.
 
 **Status: Proposed** — recommended defaults and separate knobs ship in M3.9.3; owner acceptance still required before
 treating the 90-day windows as binding product policy.
+
+---
+
+## OD-20 Consent for page text
+
+**Question.** Translation sends every text of a page to the AI provider. Policy v1 covers mapped fields, briefs, guidance,
+media names and business knowledge, but not the rest of a page. May the policy get a category for it?
+
+**Recommended.** Yes: policy v2 ([proposed wording](CONSENT-POLICY-v2.md)) adds `page-text`, "All text of a page that an
+editor chooses to translate". Without it a translation job sends nothing and fails with an explanation.
+
+**Alternatives.** (a) Translate mapped fields only: needs no new policy, but leaves out all block text. (b) Reword an
+existing category: silently widens what administrators already agreed to.
+
+**Consequences.** Every existing consent stops applying until an administrator gives it again, for all AI features.
+
+**Status: Proposed.** The code uses v2, so it must not be merged or released before the owner accepts this.
 
 ---
 

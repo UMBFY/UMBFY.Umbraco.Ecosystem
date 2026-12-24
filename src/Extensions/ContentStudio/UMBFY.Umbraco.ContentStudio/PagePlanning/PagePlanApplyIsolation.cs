@@ -10,7 +10,7 @@ namespace UMBFY.Umbraco.ContentStudio.PagePlanning;
 public static class PagePlanApplyIsolation
 {
     public const string ApplyBlockedMessage =
-        "Page-plan proposals cannot enter generic text-proposal apply/revert paths. Approval records the plan only and never writes Umbraco content.";
+        "Page plans, written pages and translations cannot enter generic text-proposal apply/revert paths. Use their own review screen.";
 
     public static bool IsPagePlanProposal(
         ProposalDto proposal,
@@ -20,6 +20,10 @@ public static class PagePlanApplyIsolation
         ArgumentNullException.ThrowIfNull(proposal);
 
         if (job is not null && BusinessAwareJobContextResolver.IsPagePlanJob(job))
+            return true;
+
+        // Translations have their own apply, which checks both languages.
+        if (job?.JobType == PagePlanJobTypes.Translation || proposal.PromptTemplateVersion == PagePlanPromptTemplates.TranslationVersion)
             return true;
 
         if (PagePlanPromptTemplates.IsPagePlanVersion(proposal.PromptTemplateVersion))

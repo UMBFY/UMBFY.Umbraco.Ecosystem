@@ -9,8 +9,11 @@ public static class AiConsentDataCategory
     public const string MediaAltTextAndFileNames = "media-alt-text-and-filenames";
     public const string BusinessKnowledgeText = "business-knowledge-text";
 
+    /// <summary>All text of a page, not only its mapped fields. Translation needs it.</summary>
+    public const string PageText = "page-text";
+
     public static IReadOnlyList<string> All { get; } =
-        [MappedTextFields, BriefText, SemanticGuidance, MediaAltTextAndFileNames, BusinessKnowledgeText];
+        [MappedTextFields, BriefText, SemanticGuidance, MediaAltTextAndFileNames, BusinessKnowledgeText, PageText];
 }
 
 public static class AiConsentInvalidationReason

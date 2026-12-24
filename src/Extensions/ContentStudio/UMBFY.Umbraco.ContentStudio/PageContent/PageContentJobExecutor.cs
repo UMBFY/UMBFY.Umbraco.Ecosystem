@@ -72,7 +72,7 @@ public sealed class PageContentJobExecutor : IGenerationJobExecutor
         ArgumentNullException.ThrowIfNull(job);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var usage = new Usage();
+        var usage = new AiJobUsage();
         try
         {
             return await WriteAsync(job, usage, cancellationToken).ConfigureAwait(false);
@@ -83,7 +83,7 @@ public sealed class PageContentJobExecutor : IGenerationJobExecutor
         }
     }
 
-    private async Task<GenerationJobExecutionResult> WriteAsync(GenerationJobDto job, Usage usage, CancellationToken cancellationToken)
+    private async Task<GenerationJobExecutionResult> WriteAsync(GenerationJobDto job, AiJobUsage usage, CancellationToken cancellationToken)
     {
         long started = Stopwatch.GetTimestamp();
         if (job.CancelRequestedUtc is not null)
@@ -225,7 +225,7 @@ public sealed class PageContentJobExecutor : IGenerationJobExecutor
         ContextIntelligenceBundle? business,
         IAiStructuredGenerator generator,
         IUser requester,
-        Usage usage,
+        AiJobUsage usage,
         CancellationToken cancellationToken)
     {
         string schema = PageContentOutputContract.BuildSchema(fields);
@@ -239,7 +239,7 @@ public sealed class PageContentJobExecutor : IGenerationJobExecutor
         {
             await _gate.EnsureAllowedAsync(job, envelope, requester, cancellationToken).ConfigureAwait(false);
             AiResolvedConnection connection =
-                await _gate.ResolveConnectionAsync(job, envelope, cancellationToken).ConfigureAwait(false);
+                await _gate.ResolveConnectionAsync(job, envelope.OutboundConnectionFingerprint, cancellationToken).ConfigureAwait(false);
             try
             {
                 AiStructuredGenerationResult answer = await StructuredGenerationCall.InvokeAsync(
@@ -304,123 +304,41 @@ public sealed class PageContentJobExecutor : IGenerationJobExecutor
         PagePlanJobContext envelope,
         string schemaFingerprint,
         IReadOnlyList<PageContentSection> sections,
-        Usage usage,
+        AiJobUsage usage,
         ContentStudioAiJobsOptions options,
         CancellationToken cancellationToken)
     {
-        DateTime now = DateTime.UtcNow;
-        Guid proposalId = Guid.NewGuid();
-        string modelId = string.IsNullOrWhiteSpace(usage.ModelUsed) ? job.ModelId ?? string.Empty : usage.ModelUsed;
-        var proposal = new ProposalDto
+        ProposalItemDto[] items = [.. sections.Select(section => new ProposalItemDto
         {
-            Id = proposalId,
-            JobId = job.Id,
-            State = ProposalStates.ReadyForReview,
-            Revision = 1,
-            SiteRootKey = job.SiteRootKey,
-            ContentKey = job.ContentKey,
-            Culture = job.Culture,
-            Segment = job.Segment,
-            ContentVersionId = job.ContentVersionId,
-            ContentUpdateUtc = job.ContentUpdateUtc,
-            SchemaFingerprint = schemaFingerprint,
-            MappingRevision = job.MappingRevision,
-            PromptTemplateVersion = PagePlanPromptTemplates.PageContentVersion,
-            ProviderId = job.ProviderId,
-            ModelId = modelId,
-            SupersedesProposalId = envelope.Rewrite?.SourceProposalId ?? Guid.Empty,
-            CorrelationId = job.CorrelationId,
-            CreatedUtc = now,
-            UpdatedUtc = now,
-            ExpiresUtc = now.AddDays(options.EffectiveRetentionDays),
-        };
-
-        ProposalItemDto[] items = [.. sections.Select((section, index) => new ProposalItemDto
-        {
-            Id = Guid.NewGuid(),
-            ProposalId = proposalId,
             Role = SectionItemRole,
             PropertyTypeKey = envelope.Request.TargetPropertyTypeKey ?? Guid.Empty,
             PropertyAlias = Truncate(section.SectionId, 255),
-            Culture = job.Culture,
             EditorKind = SectionEditorKind,
-            BindingFingerprint = schemaFingerprint,
-            BeforeValueHash = GenerationOutputValidator.HashValue(null),
-            BeforeValue = string.Empty,
             ProposedValue = Truncate(section.Name, 255),
             ConstraintsJson = JsonSerializer.Serialize(section, Json),
             Rationale = Truncate(section.Purpose, 512),
             ItemState = section.State == PageSectionStates.Failed ? ProposalItemStates.Unsupported : ProposalItemStates.Pending,
             UnsupportedReason = section.FailureMessage ?? string.Empty,
-            SortOrder = index,
         })];
-
-        job.ProposalId = proposalId;
-        job.ActualTokens = usage.Input + usage.Output;
-        job.UsageEstimated = usage.Estimated;
-        job.CompletedUtc = now;
-        job.PromptTemplateVersion = PagePlanPromptTemplates.PageContentVersion;
-        job.SchemaFingerprint = schemaFingerprint;
-
-        bool persisted = await _proposals.TryCreateReadyForReviewAndCompleteJobAsync(
-                proposal,
-                items,
+        bool persisted = await JobProposalWriter.TrySaveAsync(
+                _proposals,
                 job,
-                job.LeaseOwner,
-                job.Revision,
-                new GenerationJobAuditDto
-                {
-                    Id = Guid.NewGuid(),
-                    OccurredUtc = now,
-                    ActorKey = Guid.Empty,
-                    Action = GenerationJobAuditActions.JobCompleted,
-                    JobId = job.Id,
-                    CorrelationId = job.CorrelationId,
-                    Detail = $"pageContentProposal={proposalId:N};written={sections.Count(s => s.State == PageSectionStates.Written)}"
-                             + $";failed={sections.Count(s => s.State == PageSectionStates.Failed)};calls={usage.Calls}",
-                },
-                new GenerationUsageDto
-                {
-                    Id = Guid.NewGuid(),
-                    JobId = job.Id,
-                    AttemptNumber = job.AttemptCount,
-                    SiteRootKey = job.SiteRootKey,
-                    PrincipalKey = job.RequestedByPrincipalKey,
-                    DayUtc = now.Date,
-                    ProviderId = job.ProviderId,
-                    ModelId = modelId,
-                    InputTokens = usage.Input,
-                    OutputTokens = usage.Output,
-                    Estimated = usage.Estimated,
-                    CreatedUtc = now,
-                },
-                cancellationToken)
+                items,
+                PagePlanPromptTemplates.PageContentVersion,
+                schemaFingerprint,
+                $"pageContent;written={sections.Count(s => s.State == PageSectionStates.Written)}"
+                + $";failed={sections.Count(s => s.State == PageSectionStates.Failed)}",
+                usage,
+                options.EffectiveRetentionDays,
+                cancellationToken,
+                supersedes: envelope.Rewrite?.SourceProposalId ?? Guid.Empty)
             .ConfigureAwait(false);
-        if (!persisted)
-            return Fail(GenerationJobFailureKinds.WorkerShutdown, "The job lost its lease, or the page was changed, before the text was stored.", usage);
-
-        return new GenerationJobExecutionResult
-        {
-            Succeeded = true,
-            ProposalId = proposalId,
-            AlreadyCompleted = true,
-            InputTokens = usage.Input,
-            OutputTokens = usage.Output,
-            UsageEstimated = usage.Estimated,
-        };
+        return persisted
+            ? usage.Succeeded(job.ProposalId)
+            : Fail(GenerationJobFailureKinds.WorkerShutdown, "The job lost its lease, or the page was changed, before the text was stored.", usage);
     }
 
-    private static GenerationJobExecutionResult Fail(string kind, string message, Usage usage) =>
-        new()
-        {
-            Succeeded = false,
-            FailureKind = kind,
-            FailureMessageScrubbed = Truncate(message, 512),
-            ProposalId = Guid.Empty,
-            InputTokens = usage.Input,
-            OutputTokens = usage.Output,
-            UsageEstimated = usage.Estimated,
-        };
+    private static GenerationJobExecutionResult Fail(string kind, string message, AiJobUsage usage) => usage.Failed(kind, message);
 
     private static string SectionId(PagePlanSection? section) => section?.ClientTempId ?? PageContentSection.PageFieldsId;
 
@@ -432,22 +350,4 @@ public sealed class PageContentJobExecutor : IGenerationJobExecutor
     ];
 
     private static string Truncate(string value, int max) => value.Length <= max ? value : value[..max];
-
-    private sealed class Usage
-    {
-        public int Input { get; private set; }
-        public int Output { get; private set; }
-        public int Calls { get; private set; }
-        public bool Estimated { get; private set; }
-        public string? ModelUsed { get; private set; }
-
-        public void Add(AiStructuredGenerationResult answer)
-        {
-            Input += answer.Usage.InputTokens ?? 0;
-            Output += answer.Usage.OutputTokens ?? 0;
-            Estimated |= answer.Usage.Estimated;
-            ModelUsed = answer.ModelUsed;
-            Calls++;
-        }
-    }
 }

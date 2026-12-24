@@ -80,11 +80,18 @@ promise a ranking or a citation.
 ## Translation
 
 - Source culture → target culture, on **variant** text only. Invariant fields are listed as not translated.
-- Section by section, keeping block structure, links, media and placeholders. HTML tags must match the source.
-- Glossary and "never translate" terms come from the brand profile.
+- Works on Umbraco's **stored** values, so everything that is not text is copied exactly. HTML tags are replaced by numbers
+  before the text is sent and put back afterwards; an answer that loses, adds or reorders one is refused.
+- A few thousand characters per call, in page order. Short translated texts go along with later calls, so terms stay the
+  same. Only refused texts are asked for again, and one failed text does not lose the others.
+- Brand and company names from the profile stay unchanged. A changed number or name is shown to the reviewer.
 - SEO fields are rewritten for how people search in that language, not translated word for word.
-- The proposal stores the source version. When the source changes later, the translation is marked **outdated**.
+- The proposal stores each original text. When that text changes later, its translation is **outdated** and only that text
+  is translated again. Texts changed during review cannot be saved.
 - Needs permission for both languages. Block editors that do not vary by culture are reported before the job starts.
+- Needs consent for the category `page-text`, which policy v2 adds (OD-20, **waiting for the owner**).
+- Block grids may belong to one language or be shared by all, with languages inside the blocks. Both work.
+- Not translated: `alt` and `title` attributes inside rich text, and text in custom editors.
 
 ## Images
 
@@ -105,7 +112,7 @@ Generation never depicts a real, named person, and never stands in for customer 
 | 2 | Real-model check | Three models each write 10 pages; results scored with the pilot rubric. **Decides whether 3 goes ahead as designed** |
 | 3 | Section writing and block compiler (**plain Umbraco done; Starter Kit custom editors need adapters**) | A landing page on a plain Umbraco site and on Starter Kit is saved as a draft and renders |
 | 4 | Quality checks and section regeneration (**done**) | Every check has a test page that fails it and one that passes |
-| 5 | Translation | A Block Grid page goes from English to two languages with structure unchanged |
+| 5 | Translation (**done; consent policy v2 needs the owner**) | A Block Grid page goes from English to two languages with structure unchanged |
 | 6 | Image suggestions and alt text | No suggestion points to media the user cannot open |
 | 7 | Image generation | Unapproved images are unreachable from the public site |
 | 8 | Marketplace hardening | Umbraco 17 and 18, SQL Server, two nodes, accessibility pass |

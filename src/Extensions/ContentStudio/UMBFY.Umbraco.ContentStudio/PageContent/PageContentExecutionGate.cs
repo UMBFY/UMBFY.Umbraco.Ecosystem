@@ -132,7 +132,7 @@ public sealed class PageContentExecutionGate
     /// <summary>Resolves credentials, and refuses a connection that is no longer the one the user confirmed.</summary>
     public async Task<AiResolvedConnection> ResolveConnectionAsync(
         GenerationJobDto job,
-        PagePlanJobContext envelope,
+        string confirmedConnectionFingerprint,
         CancellationToken cancellationToken)
     {
         AiResolvedConnection connection;
@@ -151,13 +151,13 @@ public sealed class PageContentExecutionGate
             throw new PageContentGateException(GenerationJobFailureKinds.BlockedByPolicy, AiErrorSanitizer.Sanitize(ex.Message));
         }
 
-        if (!PagePlanConnectionFence.Matches(envelope.OutboundConnectionFingerprint, connection)
+        if (!PagePlanConnectionFence.Matches(confirmedConnectionFingerprint, connection)
             || !string.Equals(job.ProviderId, connection.ProviderId, StringComparison.Ordinal)
             || !string.Equals(job.ModelId ?? string.Empty, connection.ModelId ?? string.Empty, StringComparison.Ordinal))
         {
             throw new PageContentGateException(
                 GenerationJobFailureKinds.BlockedByPolicy,
-                "The confirmed AI connection changed. Start writing again.");
+                "The confirmed AI connection changed. Start again.");
         }
 
         return connection;

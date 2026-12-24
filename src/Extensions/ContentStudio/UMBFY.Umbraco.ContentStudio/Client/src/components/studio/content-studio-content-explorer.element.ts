@@ -35,6 +35,7 @@ import {
   resolveDocumentWorkspaceVariant,
   studioScopeKey,
 } from "./studio-destination.shared.js";
+import "./content-studio-translation.element.js";
 
 @customElement("umbfy-content-studio-content-explorer")
 export class ContentStudioContentExplorerElement extends UmbLitElement {
@@ -68,6 +69,10 @@ export class ContentStudioContentExplorerElement extends UmbLitElement {
   @state()
   private _skip = 0;
 
+  /** The page whose translation panel is open. */
+  @state()
+  private _translating?: ContentInventoryItem;
+
   #loadKey = "";
   #studio?: ContentStudioStudioContext;
   #gate = new DestinationRequestGate();
@@ -86,6 +91,7 @@ export class ContentStudioContentExplorerElement extends UmbLitElement {
         this._skip = 0;
         // Never show the previous site/culture under a new selection.
         this.#clearScopeResults();
+        this._translating = undefined;
         this._loading = true;
         void this.#load();
       });
@@ -191,6 +197,12 @@ export class ContentStudioContentExplorerElement extends UmbLitElement {
       this._healthByKey = {};
       this._loading = false;
     }
+  }
+
+  async #openTranslation(item: ContentInventoryItem) {
+    this._translating = item;
+    await this.updateComplete;
+    this.renderRoot.querySelector("umbfy-content-studio-translation")?.scrollIntoView({ block: "start" });
   }
 
   #typeLabel(item: ContentInventoryItem): string {
@@ -371,6 +383,14 @@ export class ContentStudioContentExplorerElement extends UmbLitElement {
                     : nothing}
                 `}
         </uui-box>
+        ${this._translating
+          ? html`<umbfy-content-studio-translation
+              .siteRootKey=${this._snapshot.selectedSiteRootKey}
+              .contentKey=${this._translating.key}
+              .pageName=${this._translating.name}
+              .sourceCulture=${culture ?? ""}
+            ></umbfy-content-studio-translation>`
+          : nothing}
       </div>
     `;
   }
@@ -413,6 +433,15 @@ export class ContentStudioContentExplorerElement extends UmbLitElement {
         <a href=${editorHref}>${this.localize.term("contentStudio_explorerOpenEditor")}</a>
         ${this.#renderActionLink(healthHref, this.localize.term("contentStudio_explorerOpenHealth"))}
         ${this.#renderActionLink(aiHref, this.localize.term("contentStudio_explorerOpenAi"))}
+        ${item.availableCultures?.length
+          ? html`<uui-button
+              look="secondary"
+              compact
+              label=${`${this.localize.term("contentStudio_explorerTranslate")}: ${item.name}`}
+              @click=${() => void this.#openTranslation(item)}
+              >${this.localize.term("contentStudio_explorerTranslate")}</uui-button
+            >`
+          : nothing}
       </td>
     </tr>`;
   }

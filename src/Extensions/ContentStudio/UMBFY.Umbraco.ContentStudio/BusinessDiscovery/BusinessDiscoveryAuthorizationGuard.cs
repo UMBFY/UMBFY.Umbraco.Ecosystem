@@ -426,6 +426,26 @@ public sealed class BusinessDiscoveryAuthorizationGuard
         CancellationToken cancellationToken = default) =>
         ValidateConsentCategoriesAsync(job, includeBusinessKnowledge, includeBrief, cancellationToken);
 
+    /// <summary>Whether the connection may receive one more kind of data, such as the whole text of a page.</summary>
+    public async Task<bool> HasConsentForAsync(GenerationJobDto job, string category, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        return await _consent.HasValidConsentAsync(job.ProviderConnectionId, job.SiteRootKey, cancellationToken).ConfigureAwait(false)
+               && await ActiveConsentAsync(job, cancellationToken).ConfigureAwait(false) is { } row
+               && ParseCategories(row.DataCategoriesJson).Contains(category, StringComparer.Ordinal);
+    }
+
+    private async Task<AiConsentDto?> ActiveConsentAsync(GenerationJobDto job, CancellationToken cancellationToken) =>
+        await _connections
+            .GetActiveConsentAsync(job.ProviderConnectionId, job.SiteRootKey, cancellationToken)
+            .ConfigureAwait(false)
+        ?? await _connections
+            .GetActiveConsentAsync(
+                job.ProviderConnectionId,
+                ContentStudioPersistenceConstants.InstallationWideSentinel,
+                cancellationToken)
+            .ConfigureAwait(false);
+
     private async Task<string?> ValidateConsentCategoriesAsync(
         GenerationJobDto job,
         bool includeBusinessKnowledge,
@@ -438,15 +458,7 @@ public sealed class BusinessDiscoveryAuthorizationGuard
             return BusinessDiscoveryFailureCodes.ConsentRequired;
         }
 
-        AiConsentDto? row = await _connections
-                .GetActiveConsentAsync(job.ProviderConnectionId, job.SiteRootKey, cancellationToken)
-                .ConfigureAwait(false)
-            ?? await _connections
-                .GetActiveConsentAsync(
-                    job.ProviderConnectionId,
-                    ContentStudioPersistenceConstants.InstallationWideSentinel,
-                    cancellationToken)
-                .ConfigureAwait(false);
+        AiConsentDto? row = await ActiveConsentAsync(job, cancellationToken).ConfigureAwait(false);
         if (row is null)
             return BusinessDiscoveryFailureCodes.ConsentRequired;
 
