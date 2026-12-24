@@ -15,15 +15,14 @@ Restart the site. Content Studio Settings → AI providers should list **OpenAI*
 
 - Content Studio **≥ 0.3.27** for the strict structured-output hotfix (business-aware SEO).
 - AI.Abstractions **≥ 0.3.1** (contract **1.2** major-compatible; includes `AiProviderException`).
-- Deployment allowlist must include `api.openai.com`:
+- A lasting key ring. `api.openai.com` itself needs no entry in `AllowedOutboundHosts`:
 
 ```json
 {
   "UMBFY": {
     "ContentStudio": {
       "Ai": {
-        "DurableKeyRingAttested": true,
-        "AllowedOutboundHosts": [ "api.openai.com" ]
+        "DurableKeyRingAttested": true
       }
     }
   }

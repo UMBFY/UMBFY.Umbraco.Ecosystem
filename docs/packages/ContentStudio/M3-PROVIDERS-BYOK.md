@@ -233,8 +233,9 @@ shape. Controls, in layers:
 
 1. **Deployment allowlist (fail-closed).** A deployment-configuration list of permitted hosts (or host patterns). It
    is **not** editable from the backoffice, so a compromised or careless backoffice administrator cannot redirect
-   traffic. **An empty list means no outbound provider calls.** A provider's configured endpoint must match an
-   entry.
+   traffic. A provider's configured endpoint must match an
+   entry, or be the fixed host that an installed provider package declares (ADR-0030; HTTPS and port 443 only, can be
+   turned off). **With an empty list and no such package there are no outbound provider calls.**
 2. **Scheme and shape.** HTTPS only. Loopback/private-network exceptions (needed for Ollama) are separate, explicit
    allowlist entries marked as private. Userinfo in the URL is rejected. Only configured ports are allowed. The
    request path is fixed by the adapter; only the base URL is configurable.

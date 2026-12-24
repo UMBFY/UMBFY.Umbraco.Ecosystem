@@ -20,4 +20,15 @@ public static class ContentStudioAiServiceCollectionExtensions
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IContentStudioAiProvider, TProvider>());
         return services;
     }
+
+    /// <summary>
+    /// Declares the fixed public host of the provider's own service, so that nobody has to allow it by hand. Only for a
+    /// host that is a constant of the package; never for an address that somebody can enter.
+    /// </summary>
+    public static IServiceCollection AddContentStudioAiProviderHost(this IServiceCollection services, string host)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddSingleton(new AiProviderHost(host));
+        return services;
+    }
 }

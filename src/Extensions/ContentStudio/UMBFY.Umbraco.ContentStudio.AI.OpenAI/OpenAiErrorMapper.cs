@@ -29,6 +29,8 @@ internal static class OpenAiErrorMapper
         {
             HttpStatusCode.Unauthorized => new AiProviderError(AiProviderErrorKind.Authentication, sanitized, false),
             HttpStatusCode.Forbidden => new AiProviderError(AiProviderErrorKind.Authorization, sanitized, false),
+            HttpStatusCode.TooManyRequests when AiProviderQuota.IsExhausted(body) =>
+                new AiProviderError(AiProviderErrorKind.QuotaExceeded, sanitized, false),
             HttpStatusCode.TooManyRequests => new AiProviderError(
                 AiProviderErrorKind.RateLimited,
                 sanitized,

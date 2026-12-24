@@ -137,6 +137,23 @@ public sealed class OpenAiProviderTests
         Assert.Equal(TimeSpan.FromSeconds(12), ex.Error.RetryAfter);
     }
 
+    [Theory]
+    [InlineData("insufficient_quota", "credit_balance_exhausted")]
+    [InlineData("insufficient_quota", null)]
+    [InlineData(null, "billing_hard_limit_reached")]
+    public async Task NoCreditLeft_IsNotRetried_AlthoughItIsAlsoStatus429(string? type, string? code)
+    {
+        string body = System.Text.Json.JsonSerializer.Serialize(new { error = new { message = "You have no credits remaining.", type, code } });
+        OpenAiContentStudioAiProvider provider = OpenAiContentStudioAiProvider.CreateForTests(
+            new StubHandler(_ => Json(HttpStatusCode.TooManyRequests, body)));
+
+        var ex = await Assert.ThrowsAsync<OpenAiProviderException>(() => provider.ListModelsAsync(Connection(), CancellationToken.None));
+
+        Assert.Equal(AiProviderErrorKind.QuotaExceeded, ex.Error.Kind);
+        Assert.False(ex.Error.Retryable);
+        Assert.Equal("You have no credits remaining.", ex.Error.SanitizedMessage);
+    }
+
     [Fact]
     public async Task ListModels_ReturnsStableIds_WithoutFabricatingUnknownCapabilities()
     {

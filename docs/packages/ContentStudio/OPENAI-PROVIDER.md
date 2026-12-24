@@ -26,7 +26,7 @@ Core does **not** reference this package. Install both NuGets on the host (or Pr
 
 - Credentials stored only by Content Studio core (Data Protection).
 - Outbound HTTP via named client `UMBFY.ContentStudio.AiEgress` (allowlist, HTTPS, SSRF, redirects, size, consent).
-- Operator must allowlist `api.openai.com` and attest the durable key ring (see [DATA-PROTECTION-RUNBOOK.md](DATA-PROTECTION-RUNBOOK.md)).
+- `api.openai.com` is allowed by installing the package (ADR-0030). The operator must attest the durable key ring (see [DATA-PROTECTION-RUNBOOK.md](DATA-PROTECTION-RUNBOOK.md)).
 - Errors scrubbed; secrets never in descriptors, logs or `ToString`.
 
 ## Automated fixtures (PR A)
@@ -52,7 +52,7 @@ from unrelated apps or developer credentials without authorisation. Never paste 
 1. Pack independently: Content Studio **0.3.27**, AI.Abstractions **0.3.1**, AI.OpenAI **0.1.1** → local feed or folder.
 2. Fresh disposable host **without** Starter Kit; install core + Abstractions + OpenAI nupkgs (not project references alone).
 3. Configure:
-   - `UMBFY:ContentStudio:Ai:AllowedOutboundHosts: ["api.openai.com"]`
+   - No outbound host entry is needed for `api.openai.com`
    - Durable Data Protection key ring + `UMBFY:ContentStudio:Ai:DurableKeyRingAttested: true`
 4. Start the host; confirm package migrations and Content Studio registration.
 5. Settings → Content Studio AI: OpenAI appears; create connection (API key write-only); endpoint `https://api.openai.com/`.

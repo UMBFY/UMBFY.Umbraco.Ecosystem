@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### Next
+- **Changed:** an installed AI package may call the fixed address of its own service. With the OpenAI package you no longer have
+  to add `api.openai.com` to `AllowedOutboundHosts`. Any other address still needs an entry. Set
+  `UMBFY:ContentStudio:Ai:AllowProviderPackageHosts` to `false` to go back to the list only.
+- **Fixed:** an AI account without credit is no longer asked three times, and a rejected key is named when models are listed.
 - **Added:** every block can be adjusted, on the "Content Studio" tab of the block type and under Blocks. You can say what the
   block is good for, keep AI from adding it to pages, and choose for each field: AI writes it, you fill it, or never change it.
   Everything works without this. It is set once for a block type and counts for new pages, better text and translation.

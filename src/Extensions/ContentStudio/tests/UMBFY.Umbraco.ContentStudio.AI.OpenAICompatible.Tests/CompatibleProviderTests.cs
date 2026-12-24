@@ -86,6 +86,17 @@ public sealed class CompatibleProviderTests
         Assert.DoesNotContain(Key, ex.ToString(), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("""{"error":{"message":"no credit","type":"insufficient_quota"}}""")]
+    [InlineData("""[{"error":{"message":"no credit","code":"insufficient_quota"}}]""")]
+    public async Task NoCreditLeft_IsNotRetried_AlthoughItIsAlsoStatus429(string body)
+    {
+        AiProviderException ex = await Assert.ThrowsAsync<AiProviderException>(
+            () => Generate(new Handler(body, HttpStatusCode.TooManyRequests)));
+        Assert.Equal(AiProviderErrorKind.QuotaExceeded, ex.Error.Kind);
+        Assert.False(ex.Error.Retryable);
+    }
+
     [Fact]
     public async Task MissingKey_IsRefused_UnlessTheEndpointIsTrustedLocal()
     {

@@ -113,6 +113,24 @@ public sealed class OpenAiConnectionLifecycleTests
     }
 
     [Fact]
+    public async Task ARejectedKey_IsNamed_WhenModelsAreListed()
+    {
+        OpenAiContentStudioAiProvider openai = OpenAiContentStudioAiProvider.CreateForTests(new StubHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.Unauthorized)
+            {
+                Content = new StringContent("{\"error\":{\"message\":\"Incorrect API key provided: " + FakeKey + "\"}}"),
+            }));
+        var context = new AiTestContext(o => o.AllowedOutboundHosts = [OpenAiProviderConstants.OfficialHost], provider: openai);
+        AiConnectionView view = await context.Connections.CreateAsync(OpenAiRequest(), AiTestContext.Actor);
+
+        AiModelDiscoveryResult models = await context.Connections.DiscoverModelsAsync(view.Id, AiTestContext.Actor);
+
+        Assert.Equal("Authentication", models.ErrorKind);
+        Assert.StartsWith("Incorrect API key provided", models.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(FakeKey, models.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task MissingProvider_MarksSavedOpenAiConnectionUnavailable_UntilReinstalled()
     {
         OpenAiContentStudioAiProvider openai = OpenAiContentStudioAiProvider.CreateForTests(new StubHandler(_ => OkModels()));

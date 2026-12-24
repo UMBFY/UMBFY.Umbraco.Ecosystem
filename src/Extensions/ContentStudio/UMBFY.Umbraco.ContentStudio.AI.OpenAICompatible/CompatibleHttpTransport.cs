@@ -116,6 +116,8 @@ internal sealed class CompatibleHttpTransport
             HttpStatusCode.Unauthorized => new(AiProviderErrorKind.Authentication, message, false),
             HttpStatusCode.Forbidden => new(AiProviderErrorKind.Authorization, message, false),
             HttpStatusCode.PaymentRequired => new(AiProviderErrorKind.QuotaExceeded, message, false),
+            HttpStatusCode.TooManyRequests when AiProviderQuota.IsExhausted(body) =>
+                new(AiProviderErrorKind.QuotaExceeded, message, false),
             HttpStatusCode.TooManyRequests => new(AiProviderErrorKind.RateLimited, message, true, response.Headers.RetryAfter?.Delta),
             HttpStatusCode.RequestTimeout => new(AiProviderErrorKind.Timeout, message, true),
             HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity => new(AiProviderErrorKind.InvalidRequest, message, false),

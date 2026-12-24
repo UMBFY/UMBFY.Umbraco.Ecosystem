@@ -77,6 +77,7 @@ public sealed class ContentStudioComposerTests
 
         Assert.False(options.DurableKeyRingAttested);
         Assert.Empty(options.AllowedOutboundHosts);
+        Assert.True(options.AllowProviderPackageHosts);
         Assert.False(options.AllowPrivateNetworkEndpoints);
         Assert.False(options.AllowLocalOllamaEndpoints);
         Assert.Equal(ContentStudioAiConstants.ConsentPolicyVersion, options.ConsentPolicyVersion);

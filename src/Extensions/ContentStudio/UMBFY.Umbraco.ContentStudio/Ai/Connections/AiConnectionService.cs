@@ -545,6 +545,10 @@ public sealed class AiConnectionService : IAiConnectionService
             {
                 (healthy, message, errorKind) = (false, AiErrorSanitizer.Sanitize(ex.Message, resolved.Credential), ex.Kind.ToString());
             }
+            catch (AiProviderException ex)
+            {
+                (healthy, message, errorKind) = (false, AiErrorSanitizer.Sanitize(ex.Error.SanitizedMessage, resolved.Credential), ex.Error.Kind.ToString());
+            }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 _logger.LogWarning("Content Studio AI connection test threw {ExceptionType} for provider {ProviderId}.", ex.GetType().Name, connection.ProviderId);
@@ -603,6 +607,10 @@ public sealed class AiConnectionService : IAiConnectionService
             catch (AiOutboundRequestException ex)
             {
                 (message, errorKind) = (AiErrorSanitizer.Sanitize(ex.Message, resolved.Credential), ex.Kind.ToString());
+            }
+            catch (AiProviderException ex)
+            {
+                (message, errorKind) = (AiErrorSanitizer.Sanitize(ex.Error.SanitizedMessage, resolved.Credential), ex.Error.Kind.ToString());
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

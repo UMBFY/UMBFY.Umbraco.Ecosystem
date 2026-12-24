@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Registration;
 
 namespace UMBFY.Umbraco.ContentStudio.Ai.Egress;
 
@@ -24,10 +25,14 @@ public sealed class AiOutboundEndpointValidator
     ];
 
     private readonly IOptionsMonitor<ContentStudioAiOptions> _options;
+    private readonly HashSet<string> _providerHosts;
 
-    public AiOutboundEndpointValidator(IOptionsMonitor<ContentStudioAiOptions> options)
+    public AiOutboundEndpointValidator(
+        IOptionsMonitor<ContentStudioAiOptions> options,
+        IEnumerable<AiProviderHost>? providerHosts = null)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
+        _providerHosts = (providerHosts ?? []).Select(h => h.Host).ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>Validates a connection base URL (no query or fragment; path allowed).</summary>
@@ -82,10 +87,6 @@ public sealed class AiOutboundEndpointValidator
                 return literalResult;
         }
 
-        if (options.AllowedOutboundHosts is not { Length: > 0 })
-            return AiEndpointValidationResult.Fail(
-                "No outbound AI hosts are allowlisted (UMBFY:ContentStudio:Ai:AllowedOutboundHosts); outbound provider calls are disabled.");
-
         if (!IsHostAllowlisted(host, uri.Port, uri.Scheme))
             return AiEndpointValidationResult.Fail(
                 $"The endpoint host '{host}' (port {uri.Port.ToString(CultureInfo.InvariantCulture)}) is not in the deployment allowlist.");
@@ -126,6 +127,14 @@ public sealed class AiOutboundEndpointValidator
     public bool IsHostAllowlisted(string host, int port, string scheme)
     {
         host = NormalizeHost(host);
+        if (port == 443
+            && string.Equals(scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
+            && _options.CurrentValue.AllowProviderPackageHosts
+            && _providerHosts.Contains(host))
+        {
+            return true;
+        }
+
         int defaultPort = string.Equals(scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) ? 80 : 443;
         foreach (string raw in _options.CurrentValue.AllowedOutboundHosts ?? [])
         {
