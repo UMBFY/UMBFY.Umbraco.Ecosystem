@@ -42,7 +42,7 @@ public sealed class DispatchingGenerationJobExecutor : IGenerationJobExecutor
             return _pagePlanning.ExecuteAsync(job, cancellationToken);
         if (string.Equals(job.JobType, PagePlanJobTypes.PageContent, StringComparison.Ordinal))
             return _pageContent.ExecuteAsync(job, cancellationToken);
-        if (string.Equals(job.JobType, PagePlanJobTypes.Translation, StringComparison.Ordinal))
+        if (job.JobType is PagePlanJobTypes.Translation or PagePlanJobTypes.PageText)
             return _translation.ExecuteAsync(job, cancellationToken);
         if (string.Equals(job.JobType, PagePlanJobTypes.Picture, StringComparison.Ordinal))
             return _picture.ExecuteAsync(job, cancellationToken);

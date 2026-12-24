@@ -11,7 +11,7 @@ namespace UMBFY.Umbraco.ContentStudio.PagePlanning;
 public static class PagePlanApplyIsolation
 {
     public const string ApplyBlockedMessage =
-        "Page plans, written pages, translations and generated pictures cannot enter generic text-proposal apply/revert paths. Use their own review screen.";
+        "Page plans, written pages, improved pages, translations and generated pictures cannot enter generic text-proposal apply/revert paths. Use their own review screen.";
 
     public static bool IsPagePlanProposal(
         ProposalDto proposal,
@@ -23,8 +23,9 @@ public static class PagePlanApplyIsolation
         if (job is not null && BusinessAwareJobContextResolver.IsPagePlanJob(job))
             return true;
 
-        // Translations have their own apply, which checks both languages.
-        if (job?.JobType == PagePlanJobTypes.Translation || proposal.PromptTemplateVersion == PagePlanPromptTemplates.TranslationVersion)
+        // Translations and improved pages have their own apply, which puts each text back where it was found.
+        if (job?.JobType is PagePlanJobTypes.Translation or PagePlanJobTypes.PageText
+            || proposal.PromptTemplateVersion is PagePlanPromptTemplates.TranslationVersion or PagePlanPromptTemplates.PageTextVersion)
             return true;
 
         // A generated picture becomes a media item through its own approval.
@@ -61,12 +62,13 @@ public static class PagePlanApplyIsolation
 
         if (!IsPagePlanProposal(proposal, job, items))
             return null;
-        if (job?.JobType is PagePlanJobTypes.PageContent or PagePlanJobTypes.Translation or PagePlanJobTypes.Picture)
+        if (job?.JobType is PagePlanJobTypes.PageContent or PagePlanJobTypes.Translation or PagePlanJobTypes.PageText or PagePlanJobTypes.Picture)
             return job.JobType;
 
         string version = proposal.PromptTemplateVersion ?? string.Empty;
         return version.StartsWith("page-content-v", StringComparison.Ordinal) ? PagePlanJobTypes.PageContent
             : version == PagePlanPromptTemplates.TranslationVersion ? PagePlanJobTypes.Translation
+            : version == PagePlanPromptTemplates.PageTextVersion ? PagePlanJobTypes.PageText
             : version == PicturePrompt.Version ? PagePlanJobTypes.Picture
             : PagePlanJobTypes.PagePlan;
     }

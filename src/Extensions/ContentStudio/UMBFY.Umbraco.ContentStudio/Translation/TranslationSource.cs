@@ -69,8 +69,9 @@ public sealed class TranslationSource
 
         try
         {
-            await _cultures.EnsureUserMayAccessCultureAsync(user, source, cancellationToken).ConfigureAwait(false);
-            await _cultures.EnsureUserMayAccessCultureAsync(user, target, cancellationToken).ConfigureAwait(false);
+            // A page without languages has no culture to check.
+            foreach (string culture in new[] { source, target }.Distinct(StringComparer.OrdinalIgnoreCase).Where(c => c.Length > 0))
+                await _cultures.EnsureUserMayAccessCultureAsync(user, culture, cancellationToken).ConfigureAwait(false);
         }
         catch (BusinessProfileForbiddenException ex)
         {
@@ -98,10 +99,13 @@ public sealed class TranslationSource
         TranslationPage page = _content.Read(contentKey, source, target, catalogue) ?? throw new PagePlanningNotFoundException();
         if (page.SiteRootKey != siteRootKey)
             throw new PagePlanningValidationException("This page does not belong to the selected website.");
-        if (!page.VariesByCulture)
+        bool rewrite = string.Equals(source, target, StringComparison.OrdinalIgnoreCase);
+        if (rewrite && page.VariesByCulture == (source.Length == 0))
+            throw new PagePlanningValidationException("Choose the language to improve.");
+        if (!rewrite && !page.VariesByCulture)
             throw new PagePlanningValidationException("Pages of this type have one version for all languages. A developer can turn on language variants for the document type.");
         if (string.IsNullOrWhiteSpace(page.SourceName))
-            throw new PagePlanningValidationException("This page does not exist in the language you want to translate from.");
+            throw new PagePlanningValidationException(rewrite ? "This page does not exist in this language yet." : "This page does not exist in the language you want to translate from.");
 
         SemanticEffectiveMappingsResponse mapped = await _mappings
             .GetEffectiveAsync(page.Type.Key, siteRootKey, source, cancellationToken)
@@ -123,7 +127,9 @@ public sealed class TranslationSource
             Source = page.SourceName,
             Existing = page.TargetName ?? string.Empty,
         };
-        TranslationText[] texts = [name, .. map.Texts];
+
+        // The page name is part of the address, so better text leaves it alone.
+        TranslationText[] texts = rewrite ? [.. map.Texts] : [name, .. map.Texts];
         IReadOnlyDictionary<string, string> earlier = await EarlierSourcesAsync(contentKey, source, target, cancellationToken).ConfigureAwait(false);
         return new TranslationSnapshot(
             page,

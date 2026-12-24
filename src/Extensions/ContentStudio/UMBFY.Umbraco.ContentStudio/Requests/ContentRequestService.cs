@@ -158,7 +158,7 @@ public sealed class ContentRequestService : IContentRequestService
         GenerationJobListView jobs = await _jobs
             .ListAuthorizedAsync(user, null, contentKey, null, 0, ListSize, cancellationToken)
             .ConfigureAwait(false);
-        GenerationJobView[] mine = [.. jobs.Items.Where(j => j.JobType is ImproveJobType or PagePlanJobTypes.Translation)];
+        GenerationJobView[] mine = [.. jobs.Items.Where(j => j.JobType is ImproveJobType or PagePlanJobTypes.PageText or PagePlanJobTypes.Translation)];
         IReadOnlyDictionary<Guid, string> states = await _proposals
             .GetStatesAsync([.. mine.Select(j => j.ProposalId).Where(id => id != Guid.Empty).Distinct()], cancellationToken)
             .ConfigureAwait(false);
@@ -224,7 +224,9 @@ public sealed class ContentRequestService : IContentRequestService
             string? reason = await PendingAsync(request, page, culture, cancellationToken).ConfigureAwait(false)
                 ?? await ReasonAsync(async () => prepared = request.Kind == ContentRequestKinds.Translate
                     ? await TranslationAsync(request, page, culture, user, cancellationToken).ConfigureAwait(false)
-                    : await ImprovementAsync(request, page, culture, connection, user, cancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
+                    : WholePage(request.Operation)
+                        ? await PageTextAsync(request, page, culture, user, cancellationToken).ConfigureAwait(false)
+                        : await FieldsAsync(request, page, culture, connection, user, cancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
             work.Add(prepared ?? new Work(Item(request, page, culture, 0) with { SkippedReason = reason }, null));
         }
 
@@ -304,7 +306,44 @@ public sealed class ContentRequestService : IContentRequestService
         });
     }
 
-    private async Task<Work> ImprovementAsync(
+    /// <summary>Every text a visitor reads, on the page and in its blocks. Needs no linked fields.</summary>
+    private async Task<Work> PageTextAsync(
+        ContentRequest request, RequestedPage page, string culture, IUser user, CancellationToken cancellationToken)
+    {
+        var improvement = new TranslationStartRequest
+        {
+            SiteRootKey = page.SiteRootKey,
+            ContentKey = page.Key,
+            SourceCulture = culture,
+            ProviderConnectionId = request.ProviderConnectionId,
+            Improvement = new PageImprovement(request.Operation, Instructions(request)),
+            Priority = Priority(request),
+        };
+        TranslationPreview preview = await _translations.PreviewAsync(improvement, user, cancellationToken).ConfigureAwait(false);
+        if (preview.TextsToTranslate == 0)
+            throw new PagePlanningValidationException(TranslationService.NothingToImprove);
+        improvement.ConfirmationBound = preview.ConfirmationBound;
+        return new Work(
+            Item(request, page, culture, preview.EstimatedUsage),
+            key =>
+            {
+                improvement.IdempotencyKey = key;
+                return _translations.StartAsync(improvement, user, cancellationToken);
+            },
+            preview.IncludesBusinessContext);
+    }
+
+    private static string? Instructions(ContentRequest request)
+    {
+        string text = request.Instructions?.Trim() ?? string.Empty;
+        return text.Length == 0 ? null : text[..Math.Min(text.Length, ContentStudioPersistenceConstants.MaxBriefLength)];
+    }
+
+    private static bool WholePage(string operation) =>
+        operation is GenerationWorkspaceOperations.ImproveExisting or GenerationWorkspaceOperations.RewriteBrandVoice;
+
+    /// <summary>The page's linked fields, such as the search title. These are written even when they are still empty.</summary>
+    private async Task<Work> FieldsAsync(
         ContentRequest request, RequestedPage page, string culture, AiConnectionView connection, IUser user, CancellationToken cancellationToken)
     {
         GenerationPlanPreviewView plan = await _workspace.PreviewPlanAsync(
@@ -372,7 +411,7 @@ public sealed class ContentRequestService : IContentRequestService
     private async Task<string?> PendingAsync(ContentRequest request, RequestedPage page, string culture, CancellationToken cancellationToken)
     {
         bool translate = request.Kind == ContentRequestKinds.Translate;
-        string type = translate ? PagePlanJobTypes.Translation : ImproveJobType;
+        string type = translate ? PagePlanJobTypes.Translation : WholePage(request.Operation) ? PagePlanJobTypes.PageText : ImproveJobType;
         GenerationJobListResult recent = await _jobStore
             .ListAsync(new GenerationJobListQuery { ContentKey = page.Key, Take = ListSize }, cancellationToken)
             .ConfigureAwait(false);

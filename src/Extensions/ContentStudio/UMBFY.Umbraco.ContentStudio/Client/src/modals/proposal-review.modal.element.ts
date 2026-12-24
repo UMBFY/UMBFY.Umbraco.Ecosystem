@@ -435,6 +435,7 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
         return html`<umbfy-content-studio-page-composer .proposalId=${proposal.id}></umbfy-content-studio-page-composer>`;
       case "page-content":
         return html`<umbfy-content-studio-page-content .proposalId=${proposal.id}></umbfy-content-studio-page-content>`;
+      case "page-text":
       case "translation":
         return html`<umbfy-content-studio-translation .proposalId=${proposal.id}></umbfy-content-studio-translation>`;
       default:

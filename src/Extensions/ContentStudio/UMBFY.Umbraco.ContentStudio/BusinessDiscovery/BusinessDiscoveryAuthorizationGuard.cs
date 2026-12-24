@@ -435,6 +435,18 @@ public sealed class BusinessDiscoveryAuthorizationGuard
                && ParseCategories(row.DataCategoriesJson).Contains(category, StringComparer.Ordinal);
     }
 
+    /// <summary>Why the text of a page, and the editor's request with it, may not be sent. Null when it may.</summary>
+    public async Task<string?> PageTextRefusalAsync(GenerationJobDto job, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        if (!await HasConsentForAsync(job, AiConsentDataCategory.PageText, cancellationToken).ConfigureAwait(false))
+            return "The AI connection may not receive the full text of a page. Grant consent for page text under AI connections first.";
+        return !string.IsNullOrWhiteSpace(job.BriefText)
+               && await ValidateTransmissionConsentAsync(job, includeBusinessKnowledge: false, includeBrief: true, cancellationToken).ConfigureAwait(false) is { } code
+            ? BusinessDiscoveryFailureCodes.UserMessage(code)
+            : null;
+    }
+
     private async Task<AiConsentDto?> ActiveConsentAsync(GenerationJobDto job, CancellationToken cancellationToken) =>
         await _connections
             .GetActiveConsentAsync(job.ProviderConnectionId, job.SiteRootKey, cancellationToken)

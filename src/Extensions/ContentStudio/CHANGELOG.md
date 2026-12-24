@@ -12,6 +12,13 @@
 - **Added:** a translation that you do not want can be closed with "Don't use this translation".
 - **Changed:** waiting jobs start in order of priority. Work that somebody waits for on the screen goes before background
   requests. The database gets one new column, `priority`, on the jobs table.
+- **Added:** "Improve the text" now covers every text on the page and in its blocks, also in columns, in lists inside blocks
+  and in blocks inside rich text. It works for page types without linked fields and for pages without languages.
+- **Added:** link words, lists with one text per line, and single blocks are translated too. They were copied before.
+- **Changed:** page planning can use rows and columns, picture blocks, blocks that only hold a list, and blocks with a
+  required picture. They were marked as not ready, which kept the AI from choosing them. Template version `page-plan-v4`.
+- **Added:** page writing fills a Block Grid inside a block, and a list that allows several kinds of item (with the kind that
+  holds the most text). Both were left to the editor.
 - **Fixed:** AI jobs running longer than one lease heartbeat (about 40 seconds by default) lost their finished result.
 - **Fixed:** a node shutting down re-queued or failed running jobs that belonged to other nodes.
 - **Fixed:** opening a page plan, written page, translation or picture from Proposals or Activity marked it out of date, and

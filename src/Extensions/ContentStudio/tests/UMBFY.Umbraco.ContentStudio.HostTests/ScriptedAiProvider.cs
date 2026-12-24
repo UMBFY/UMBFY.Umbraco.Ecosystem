@@ -83,10 +83,12 @@ public sealed class ScriptedAiProvider : IContentStudioAiProvider, IAiStructured
     private static AiStructuredGenerationResult Answer(AiStructuredGenerationRequest request, string output) =>
         new(output, request.ModelId, "req", new AiUsageReport(10, 20, Estimated: false), "stop", TimeSpan.FromMilliseconds(1));
 
-    /// <summary>Puts the target language in front of every run of words, and keeps the marks. "BREAK" is never translated.</summary>
+    /// <summary>Puts the target language, or "better", in front of every run of words, and keeps the marks. "BREAK" is never translated.</summary>
     private static string Translate(string instructions, JsonArray texts)
     {
-        string culture = Regex.Match(instructions, @"\(([\w-]+)\)\. Return").Groups[1].Value;
+        string culture = instructions.StartsWith("You improve", StringComparison.Ordinal)
+            ? "better"
+            : Regex.Match(instructions, @"\(([\w-]+)\)\. Return").Groups[1].Value;
         return new JsonObject(texts.Select(t => new KeyValuePair<string, JsonNode?>(
             (string)t!["id"]!,
             ((string)t["text"]!).Contains("BREAK", StringComparison.Ordinal)

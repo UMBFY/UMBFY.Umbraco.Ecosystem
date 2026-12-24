@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
 using UMBFY.Umbraco.ContentStudio.Discovery.Models;
 using UMBFY.Umbraco.ContentStudio.PageContent;
@@ -99,18 +100,53 @@ public sealed class PageContentFieldTests
         Assert.Equal(technical, PageContentFieldPlanner.IsTechnical(alias));
 
     [Fact]
-    public void Planner_LeavesAListToTheEditor_WhenItCanHoldDifferentItems()
+    public void Planner_WritesAListWithTheItemThatHoldsTheMostText()
     {
         ComponentIntelligenceEntry a = Element(Property("text", PropertyEditorKind.ShortText));
-        ComponentIntelligenceEntry b = Element(Property("text", PropertyEditorKind.ShortText));
+        ComponentIntelligenceEntry b = Element(Property("text", PropertyEditorKind.ShortText), Property("body", PropertyEditorKind.RichText));
+        ComponentIntelligenceEntry picture = Element(Property("photo", PropertyEditorKind.MediaPicker));
         ComponentPropertyIntelligence list = Property("rows", PropertyEditorKind.BlockList);
 
         PageContentFieldPlan one = PageContentFieldPlanner.Plan(Element(list), Catalogue([a, b], List(list, a)));
         PageContentFieldPlan two = PageContentFieldPlanner.Plan(Element(list), Catalogue([a, b], List(list, a, b)));
 
         Assert.Equal(a.Key, Assert.Single(one.Fields).ItemElementTypeKey);
-        Assert.Empty(two.Fields);
-        Assert.Equal(PageContentGapKinds.Value, Assert.Single(two.Gaps).Kind);
+        Assert.Equal(b.Key, Assert.Single(two.Fields).ItemElementTypeKey);
+        PageContentFieldPlan none = PageContentFieldPlanner.Plan(Element(list), Catalogue([picture], List(list, picture)));
+        Assert.Empty(none.Fields);
+        Assert.Equal(PageContentGapKinds.Value, Assert.Single(none.Gaps).Kind);
+    }
+
+    [Fact]
+    public void AGridInsideABlock_IsWrittenAsAGrid_AndADeeperOneIsReported()
+    {
+        ComponentPropertyIntelligence deeper = Property("more", PropertyEditorKind.BlockGrid);
+        ComponentIntelligenceEntry card = Element(Property("text", PropertyEditorKind.ShortText), deeper);
+        ComponentPropertyIntelligence cards = Property("cards", PropertyEditorKind.BlockGrid);
+        ComponentPropertyIntelligence main = Property("main", PropertyEditorKind.BlockGrid);
+        ComponentIntelligenceEntry section = Element(cards);
+        ComponentIntelligenceCatalogue catalogue = Catalogue(
+            [card, section], Grid(cards, card), Grid(deeper, card), Grid(main, section));
+
+        PageContentField field = Assert.Single(PageContentFieldPlanner.Plan(section, catalogue).Fields);
+        Assert.Equal((card.Key, (Guid?)cards.DataTypeKey), (field.ItemElementTypeKey, field.ItemGridDataTypeKey));
+        Assert.Equal(["text"], field.ItemFields.Select(f => f.Key));
+        Assert.Contains(PageContentFieldPlanner.Plan(section, catalogue).Gaps, g => g.PropertyAlias.EndsWith("more", StringComparison.Ordinal));
+
+        PageContentOutputResult answer = PageContentOutputContract.Validate([field], """{"cards":[{"text":"One"},{"text":"Two"}]}""");
+        JsonObject value = new BlockValueCompiler(catalogue, culture: null).Compile(
+            new DocumentCompositionProperty
+            {
+                DocumentTypeKey = Guid.NewGuid(), DocumentTypeAlias = "page", PropertyTypeKey = main.Key, PropertyAlias = "main", PropertyName = "main", DataTypeKey = main.DataTypeKey, PropertyEditorAlias = "Umbraco.BlockGrid", Kind = PropertyEditorKind.BlockGrid,
+            },
+            [.. Plan("s1").Sections.Select(s => s with { ContentElementTypeKey = section.Key })],
+            new Dictionary<string, PageContentSection> { ["s1"] = Section("s1", PageSectionStates.Written) with { Values = answer.Values! } });
+
+        JsonNode inner = value["contentData"]![0]!["values"]![0]!["value"]!;
+        JsonArray layout = inner["layout"]!["Umbraco.BlockGrid"]!.AsArray();
+        Assert.Equal(2, layout.Count);
+        Assert.All(layout, i => Assert.Equal((12, 1, 0), ((int)i!["columnSpan"]!, (int)i["rowSpan"]!, i["areas"]!.AsArray().Count)));
+        Assert.Equal("Two", (string?)inner["contentData"]![1]!["values"]![0]!["value"]);
     }
 
     [Fact]
@@ -255,6 +291,16 @@ public sealed class PageContentFieldTests
         Kind = PropertyEditorKind.BlockList,
         Blocks = [.. items.Select(i => new BlockTypeIntelligence { ContentElementTypeKey = i.Key })],
     };
+
+    private static BlockEditorIntelligence Grid(ComponentPropertyIntelligence property, params ComponentIntelligenceEntry[] items) =>
+        new()
+        {
+            DataTypeKey = property.DataTypeKey,
+            DataTypeName = "Grid",
+            PropertyEditorAlias = "Umbraco.BlockGrid",
+            Kind = PropertyEditorKind.BlockGrid,
+            Blocks = [.. items.Select(i => new BlockTypeIntelligence { ContentElementTypeKey = i.Key })],
+        };
 
     private static ComponentIntelligenceCatalogue Catalogue(
         ComponentIntelligenceEntry[]? elements = null, params BlockEditorIntelligence[] editors) => new()

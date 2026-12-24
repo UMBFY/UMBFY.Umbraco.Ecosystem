@@ -58,6 +58,6 @@ public sealed class PropertyEditorCapabilityClassifierTests
 
         Assert.Equal(PropertyEditorKind.Unsupported, kind);
         Assert.False(supported);
-        Assert.Contains("not in the Content Studio M1", reason, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("does not write to the built-in editor", reason, StringComparison.OrdinalIgnoreCase);
     }
 }

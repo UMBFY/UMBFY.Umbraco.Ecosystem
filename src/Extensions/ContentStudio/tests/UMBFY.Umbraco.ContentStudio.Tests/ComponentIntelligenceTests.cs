@@ -929,6 +929,70 @@ public sealed class ComponentIntelligenceTests
     }
 
     [Fact]
+    public void Readiness_LayoutBlocksAndRequiredPictures_CanBePlanned()
+    {
+        ContentTypeProfile columns = Element("columns", "Columns");
+        ContentTypeProfile empty = Element("spacer", "Spacer");
+        ContentTypeProfile hero = Element(
+            "hero", "Hero", Prop("title", PropertyEditorKind.ShortText, mandatory: true), Prop("photo", PropertyEditorKind.MediaPicker, mandatory: true));
+        ContentTypeProfile related = Element(
+            "related", "Related", Prop("title", PropertyEditorKind.ShortText), Prop("page", PropertyEditorKind.ContentPicker, mandatory: true));
+        ContentTypeProfile photo = Element("photo", "Photo", Prop("image", PropertyEditorKind.MediaPicker));
+        ContentTypeProfile cards = Element("cards", "Cards", Prop("items", PropertyEditorKind.BlockList));
+        SchemaSnapshot snapshot = new()
+        {
+            Fingerprint = "fp-layout",
+            GeneratedUtc = DateTimeOffset.UtcNow,
+            Cultures = ["en"],
+            DocumentTypes = [],
+            ElementTypes = [columns, empty, hero, related, photo, cards],
+            BlockEditors =
+            [
+                new BlockEditorProfile
+                {
+                    DataTypeKey = Guid.NewGuid(),
+                    DataTypeName = "Grid",
+                    PropertyEditorAlias = "Umbraco.BlockGrid",
+                    Kind = PropertyEditorKind.BlockGrid,
+                    Blocks =
+                    [
+                        new BlockTypeCapability
+                        {
+                            ContentElementTypeKey = columns.Key,
+                            ContentElementTypeAlias = columns.Alias,
+                            AllowAtRoot = true,
+                            AllowInAreas = false,
+                            Areas =
+                            [
+                                new BlockAreaCapability
+                                {
+                                    Key = Guid.NewGuid(), Alias = "left", AllowanceKind = AreaAllowanceKind.Open,
+                                    AllowedElementTypeKeys = [], AllowedElementTypeAliases = [],
+                                },
+                            ],
+                        },
+                        new BlockTypeCapability { ContentElementTypeKey = empty.Key, ContentElementTypeAlias = empty.Alias, AllowAtRoot = true },
+                    ],
+                },
+            ],
+            Coverage = new CapabilityCoverage { PropertyCount = 4, SupportedCount = 4, UnsupportedCount = 0, UnknownCount = 0 },
+        };
+        IReadOnlyList<ComponentIntelligenceEntry> entries = ComponentIntelligenceService.Build(snapshot).ElementTypes;
+
+        ComponentGenerationReadiness layout = entries.Single(e => e.Alias == "columns").Readiness;
+        Assert.False(layout.BlocksAutomaticComposition);
+        Assert.Equal(GenerationReadiness.Ready, layout.Overall);
+        Assert.Contains(layout.Reasons, r => r.Contains("holds other blocks", StringComparison.Ordinal));
+        Assert.True(entries.Single(e => e.Alias == "spacer").Readiness.BlocksAutomaticComposition);
+
+        ComponentGenerationReadiness picture = entries.Single(e => e.Alias == "hero").Readiness;
+        Assert.False(picture.BlocksAutomaticComposition);
+        Assert.Contains(picture.Reasons, r => r.Contains("choose during review", StringComparison.Ordinal));
+        Assert.All(new[] { "photo", "cards" }, a => Assert.False(entries.Single(e => e.Alias == a).Readiness.BlocksAutomaticComposition, a));
+        Assert.True(entries.Single(e => e.Alias == "related").Readiness.BlocksAutomaticComposition);
+    }
+
+    [Fact]
     public void Readiness_MandatoryDeterministicWithoutDefault_IsNotFullyReady()
     {
         SchemaSnapshot snapshot = new()

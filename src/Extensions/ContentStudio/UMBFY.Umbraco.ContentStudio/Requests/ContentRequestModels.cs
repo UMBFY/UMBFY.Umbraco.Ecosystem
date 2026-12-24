@@ -2,7 +2,7 @@ namespace UMBFY.Umbraco.ContentStudio.Requests;
 
 public static class ContentRequestKinds
 {
-    /// <summary>Suggests better text for the linked fields.</summary>
+    /// <summary>Suggests better text for the page and its blocks, or for its search and social texts.</summary>
     public const string Improve = "improve";
 
     /// <summary>Translates the missing and outdated texts.</summary>
@@ -38,7 +38,7 @@ public class ContentRequest
     /// <summary>The languages to translate into.</summary>
     public IReadOnlyList<string> TargetCultures { get; set; } = [];
 
-    /// <summary>Which fields to improve. One of <see cref="Generation.GenerationWorkspaceOperations"/>.</summary>
+    /// <summary>Which texts to improve. One of <see cref="Generation.GenerationWorkspaceOperations"/>.</summary>
     public string Operation { get; set; } = Generation.GenerationWorkspaceOperations.ImproveExisting;
 
     /// <summary>What the writer should keep in mind. Not used for translations.</summary>

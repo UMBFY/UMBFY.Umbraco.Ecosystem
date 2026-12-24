@@ -37,10 +37,13 @@ public sealed record PageContentField
     public string? ValidationRegExp { get; init; }
     public IReadOnlyList<string> AllowedValues { get; init; } = [];
 
-    /// <summary>Block List fields: the single element type its items use, and that element's own fields.</summary>
+    /// <summary>Lists of blocks: the element type its items use, and that element's own fields.</summary>
     public Guid ItemElementTypeKey { get; init; }
     public Guid? ItemSettingsElementTypeKey { get; init; }
     public bool ItemVariesByCulture { get; init; }
+
+    /// <summary>Set when the items stand in a Block Grid instead of a Block List.</summary>
+    public Guid? ItemGridDataTypeKey { get; init; }
     public int MinItems { get; init; }
     public int MaxItems { get; init; }
     public IReadOnlyList<PageContentField> ItemFields { get; init; } = [];

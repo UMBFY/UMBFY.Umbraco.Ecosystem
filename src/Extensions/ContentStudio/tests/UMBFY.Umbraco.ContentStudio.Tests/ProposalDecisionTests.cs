@@ -61,6 +61,7 @@ public sealed class ProposalDecisionTests
     [Theory]
     [InlineData(PagePlanPromptTemplates.Version, PagePlanJobTypes.PagePlan)]
     [InlineData(PagePlanPromptTemplates.PageContentVersion, PagePlanJobTypes.PageContent)]
+    [InlineData(PagePlanPromptTemplates.PageTextVersion, PagePlanJobTypes.PageText)]
     [InlineData(PagePlanPromptTemplates.TranslationVersion, PagePlanJobTypes.Translation)]
     [InlineData(PicturePrompt.Version, PagePlanJobTypes.Picture)]
     public async Task WorkWithItsOwnReviewScreen_SurvivesBeingOpened_AndRefusesGenericDecisions(string version, string kind)

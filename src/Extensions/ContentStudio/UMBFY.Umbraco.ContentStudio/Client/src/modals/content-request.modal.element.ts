@@ -22,6 +22,7 @@ import type { ContentRequestModalData } from "./content-request.modal.token.js";
 const OPERATIONS = [
   { value: "improve-existing", term: "contentStudio_requestFocusText" },
   { value: "seo", term: "contentStudio_requestFocusSeo" },
+  { value: "social", term: "contentStudio_requestFocusSocial" },
   { value: "rewrite-brand-voice", term: "contentStudio_requestFocusBrand" },
 ];
 

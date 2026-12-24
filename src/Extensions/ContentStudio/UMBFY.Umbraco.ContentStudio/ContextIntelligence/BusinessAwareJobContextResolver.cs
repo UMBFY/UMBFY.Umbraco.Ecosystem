@@ -2,6 +2,7 @@ using System.Text.Json;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
+using UMBFY.Umbraco.ContentStudio.Translation;
 
 namespace UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 
@@ -29,9 +30,9 @@ public static class BusinessAwareJobContextResolver
         bool proposalIsPagePlan = proposal is not null
             && PagePlanPromptTemplates.IsPagePlanVersion(proposal.PromptTemplateVersion);
 
-        // Orphaned page-plan proposals cannot prove BI was disabled — fail closed.
+        // Orphaned page plans and improved pages cannot prove BI was disabled — fail closed.
         if (job is null)
-            return proposalIsPagePlan;
+            return proposalIsPagePlan || proposal?.PromptTemplateVersion == PagePlanPromptTemplates.PageTextVersion;
 
         if (GenerationPromptTemplates.IsBusinessAwareVersion(job.PromptTemplateVersion))
         {
@@ -49,6 +50,12 @@ public static class BusinessAwareJobContextResolver
             if (envelope.Business is { IncludeBusinessContext: true })
                 return true;
             return false;
+        }
+
+        if (job.JobType == PagePlanJobTypes.PageText)
+        {
+            // An unreadable context cannot prove that no business context was used.
+            return TranslationJobExecutor.ReadContext(job) is not { } text || text.Business is not null;
         }
 
         ContextIntelligenceJobContext? direct = ContextIntelligenceJobContextJson.Deserialize(job.JobContextJson);
@@ -83,6 +90,12 @@ public static class BusinessAwareJobContextResolver
             context = envelope.Business is { IncludeBusinessContext: true }
                 ? envelope.Business
                 : null;
+            return true;
+        }
+
+        if (job.JobType == PagePlanJobTypes.PageText)
+        {
+            context = TranslationJobExecutor.ReadContext(job)?.Business;
             return true;
         }
 

@@ -11,6 +11,7 @@ const text = (id: string, extra: Partial<TranslationText> = {}): TranslationText
   source: "One",
   existing: "",
   translation: "En",
+  shared: false,
   findings: [],
   ...extra,
 });

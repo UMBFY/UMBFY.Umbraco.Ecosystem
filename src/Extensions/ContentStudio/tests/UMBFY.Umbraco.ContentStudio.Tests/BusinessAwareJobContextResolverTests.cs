@@ -119,6 +119,26 @@ public sealed class BusinessAwareJobContextResolverTests
         Assert.Equal(context.ProfileId, resolved!.ProfileId);
     }
 
+    [Theory]
+    [InlineData("""{"SourceCulture":"en-US","TargetCulture":"en-US","ReplaceExisting":true,"ConnectionFingerprint":"f"}""", false)]
+    [InlineData("""{"SourceCulture":"en-US","TargetCulture":"en-US","ReplaceExisting":true,"ConnectionFingerprint":"f","Business":{"includeBusinessContext":true}}""", true)]
+    [InlineData("not json", true)]
+    [InlineData(null, true)]
+    public void ImprovedPage_ExpectsBusinessContext_UnlessItProvesOtherwise(string? context, bool expected)
+    {
+        var proposal = new ProposalDto { Id = Guid.NewGuid(), PromptTemplateVersion = PagePlanPromptTemplates.PageTextVersion };
+        GenerationJobDto? job = context is null
+            ? null
+            : new GenerationJobDto
+            {
+                Id = Guid.NewGuid(),
+                JobType = PagePlanJobTypes.PageText,
+                PromptTemplateVersion = PagePlanPromptTemplates.PageTextVersion,
+                JobContextJson = context,
+            };
+        Assert.Equal(expected, BusinessAwareJobContextResolver.ExpectsBusinessContext(proposal, job));
+    }
+
     [Fact]
     public void ProposalExpectsBusinessContext_UsesResolverForPagePlans()
     {

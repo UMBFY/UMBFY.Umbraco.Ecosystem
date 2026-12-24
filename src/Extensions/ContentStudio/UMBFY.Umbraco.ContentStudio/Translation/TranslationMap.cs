@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
 using UMBFY.Umbraco.ContentStudio.Discovery.Models;
 using UMBFY.Umbraco.ContentStudio.PageContent;
+using Editors = Umbraco.Cms.Core.Constants.PropertyEditors.Aliases;
 
 namespace UMBFY.Umbraco.ContentStudio.Translation;
 
@@ -15,7 +16,7 @@ public sealed record StoredWrite(string Alias, bool Shared, object? Value);
 /// <summary>
 /// Finds the texts of a page and builds the stored values for another language. Reading and writing use the same code, so
 /// a text that is found is also a text that can be put back. Works on Umbraco's stored block format; anything that is not
-/// text is copied unchanged.
+/// text is copied unchanged. With the same language on both sides the texts are improved where they stand.
 /// </summary>
 public sealed class TranslationMap
 {
@@ -28,6 +29,7 @@ public sealed class TranslationMap
     private readonly string _source;
     private readonly string _target;
     private readonly bool _replace;
+    private readonly bool _rewrite;
     private readonly IReadOnlyDictionary<string, string> _translations;
     private readonly List<TranslationText> _texts = [];
     private readonly List<TranslationSkipped> _skipped = [];
@@ -41,6 +43,7 @@ public sealed class TranslationMap
         _source = source;
         _target = target;
         _replace = replace;
+        _rewrite = string.Equals(source, target, StringComparison.OrdinalIgnoreCase);
         _translations = translations;
     }
 
@@ -79,6 +82,20 @@ public sealed class TranslationMap
         var place = new Place(property.Type.Alias, PageGroup, PageGroupName, property.Type.Name);
         if (IsBlank(property.Source))
             return;
+
+        if (_rewrite)
+        {
+            int before = _used;
+            place = place with { Shared = _source.Length > 0 && !property.Varies };
+            if (property.Source is string current
+                && Value(property.Type, current, current, place, ownLanguage: true, role) is { } improved
+                && _used > before)
+            {
+                _writes.Add(new StoredWrite(property.Type.Alias, !property.Varies, improved));
+            }
+
+            return;
+        }
 
         if (property.Varies)
         {
@@ -121,8 +138,15 @@ public sealed class TranslationMap
                 return RichText(type, source, target, place, ownLanguage, role);
 
             case PropertyEditorKind.BlockList or PropertyEditorKind.BlockGrid:
+            case var _ when type.PropertyEditorAlias == Editors.SingleBlock:
                 if (ReadObject(source) is not { } blocks || blocks["contentData"] is not JsonArray)
                     return Unreadable(source, target, place, ownLanguage);
+                if (_rewrite)
+                {
+                    RewriteBlocks(blocks, place);
+                    return blocks.ToJsonString(StoredJson);
+                }
+
                 if (!ownLanguage)
                 {
                     SharedBlocks(blocks, place);
@@ -139,12 +163,22 @@ public sealed class TranslationMap
                 OwnBlocks(blocks, existing, place);
                 return blocks.ToJsonString(StoredJson);
 
+            case PropertyEditorKind.MultiUrlPicker when ownLanguage:
+                return Links(type, source, target, place);
+
+            // One text per line, such as a list of benefits.
+            case var _ when type.PropertyEditorAlias == Editors.MultipleTextstring && TextTemplate.HasLetters(source):
+                if (ownLanguage)
+                    return Text(type, source, target, place, role, TranslationText.LinesKind);
+                Skip(place, TranslationSkipReasons.Shared);
+                return source;
+
             default:
                 return ownLanguage ? (string?)Copy(source, target, type, place) : source;
         }
     }
 
-    private string? Text(ComponentPropertyIntelligence type, string source, string? target, Place place, string? role)
+    private string? Text(ComponentPropertyIntelligence type, string source, string? target, Place place, string? role, string? kind = null)
     {
         _texts.Add(new TranslationText
         {
@@ -152,16 +186,40 @@ public sealed class TranslationMap
             GroupId = place.GroupId,
             GroupName = place.GroupName,
             Name = place.Name,
-            Kind = type.Kind,
+            Kind = kind ?? type.Kind,
             Role = role,
             MaxChars = type.Constraints?.MaxChars,
             Source = source,
-            Existing = target ?? string.Empty,
+            Existing = _rewrite ? string.Empty : target ?? string.Empty,
+            Shared = place.Shared,
         });
         if (!_translations.TryGetValue(place.Id, out string? translated))
             return string.IsNullOrWhiteSpace(target) ? null : target;
         _used++;
         return translated;
+    }
+
+    /// <summary>The words on links and buttons. Where they lead stays the same.</summary>
+    private string? Links(ComponentPropertyIntelligence type, string source, string? target, Place place)
+    {
+        bool own = !string.IsNullOrWhiteSpace(target);
+        if (ReadArray(own ? target! : source) is not { } links || ReadArray(source) is not { } original || original.Count != links.Count)
+            return (string?)Copy(source, target, type, place);
+        if (!own)
+            Skip(place, TranslationSkipReasons.Copied);
+
+        int used = _used;
+        for (int i = 0; i < links.Count; i++)
+        {
+            string name = TextOf(original[i]?["name"]);
+            if (links[i] is not JsonObject link || !TextTemplate.HasLetters(name) || name.Contains("://", StringComparison.Ordinal))
+                continue;
+            string? changed = Text(type, name, own ? TextOf(link["name"]) : null, place with { Id = $"{place.Id}#{i}" }, null, PropertyEditorKind.ShortText);
+            if (changed is not null)
+                link["name"] = changed;
+        }
+
+        return _used > used || !own ? links.ToJsonString(StoredJson) : target;
     }
 
     /// <summary>Stored as markup plus the blocks inside it; older values are only the markup.</summary>
@@ -186,7 +244,9 @@ public sealed class TranslationMap
 
         if (value["blocks"] is JsonObject blocks && blocks["contentData"] is JsonArray { Count: > 0 })
         {
-            if (ownLanguage)
+            if (_rewrite)
+                RewriteBlocks(blocks, place);
+            else if (ownLanguage)
                 OwnBlocks(blocks, existing?["blocks"] as JsonObject, place);
             else
                 SharedBlocks(blocks, place);
@@ -194,6 +254,19 @@ public sealed class TranslationMap
 
         value["markup"] = translated ?? string.Empty;
         return translated is null && value["blocks"] is not JsonObject ? null : value.ToJsonString(StoredJson);
+    }
+
+    /// <summary>The texts this language shows, changed in place. Other languages, segments and the structure stay as they are.</summary>
+    private void RewriteBlocks(JsonObject blocks, Place place)
+    {
+        foreach ((JsonObject block, ComponentIntelligenceEntry? type, Place blockPlace, _) in Blocks(blocks, place))
+        {
+            foreach (JsonObject entry in (block["values"] as JsonArray ?? []).OfType<JsonObject>())
+            {
+                if (entry["segment"] is null && IsSharedOr(_source, entry))
+                    Replace(entry, entry["value"], type, blockPlace with { Shared = place.Shared && entry["culture"] is null }, ownLanguage: true);
+            }
+        }
     }
 
     /// <summary>Blocks that belong to one language: the whole value is a copy of the original with the texts replaced.</summary>
@@ -218,7 +291,6 @@ public sealed class TranslationMap
                 string alias = TextOf(entry["alias"]);
                 JsonNode? beforeValue = (before?["values"] as JsonArray)?.OfType<JsonObject>()
                     .FirstOrDefault(v => TextOf(v["alias"]) == alias && IsSharedOr(_target, v))?["value"];
-
 
                 // The schema decides, because values stored before an element type got language variants have no culture.
                 if (entry["culture"] is not null || Varies(type, alias))
@@ -357,10 +429,13 @@ public sealed class TranslationMap
         (value["contentData"] as JsonArray ?? []).OfType<JsonObject>().Select(b => KeyOf(b));
 
     /// <summary>Written for a reader, and not an address, a code or a setting.</summary>
-    private static bool IsCopy(ComponentPropertyIntelligence type, string text) =>
-        type.PropertyEditorAlias != global::Umbraco.Cms.Core.Constants.PropertyEditors.Aliases.EmailAddress
+    private bool IsCopy(ComponentPropertyIntelligence type, string text) =>
+        type.PropertyEditorAlias != Editors.EmailAddress
         && !PageContentFieldPlanner.IsTechnical(type.Alias)
         && TextTemplate.HasLetters(text)
+
+        // Better words for a picture need someone who sees it, and a fixed pattern leaves no room for other words.
+        && !(_rewrite && (PageContentFieldPlanner.IsAltTextAlias(type.Alias) || !string.IsNullOrWhiteSpace(type.ValidationRegExp)))
         && (text.Any(char.IsWhiteSpace) || !(text.Contains("://", StringComparison.Ordinal) || text.Contains('@') || text[0] is '/' or '#'));
 
     private static bool IsBlank(object? value) => value is null || (value is string text && string.IsNullOrWhiteSpace(text));
@@ -389,11 +464,15 @@ public sealed class TranslationMap
         _ => node.ToJsonString(StoredJson),
     };
 
-    private static JsonObject? ReadObject(string json)
+    private static JsonObject? ReadObject(string json) => Read(json) as JsonObject;
+
+    private static JsonArray? ReadArray(string json) => Read(json) as JsonArray;
+
+    private static JsonNode? Read(string json)
     {
         try
         {
-            return JsonNode.Parse(json) as JsonObject;
+            return JsonNode.Parse(json);
         }
         catch (JsonException)
         {
@@ -406,11 +485,11 @@ public sealed class TranslationMap
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    private sealed record Place(string Id, string GroupId, string GroupName, string Name)
+    private sealed record Place(string Id, string GroupId, string GroupName, string Name, bool Shared = false)
     {
         /// <summary>A block inside another block belongs to the outer one's group.</summary>
         public Place Block(string key, string name) => GroupId == PageGroup
-            ? new Place($"{Id}/{key}", key, name, string.Empty)
+            ? new Place($"{Id}/{key}", key, name, string.Empty, Shared)
             : this with { Id = $"{Id}/{key}" };
 
         public Place Field(string alias, string name) => this with { Id = $"{Id}/{alias}", Name = Name.Length == 0 ? name : $"{Name}: {name}" };

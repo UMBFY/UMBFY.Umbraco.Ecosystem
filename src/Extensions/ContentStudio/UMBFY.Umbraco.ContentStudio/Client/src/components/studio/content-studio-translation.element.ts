@@ -24,10 +24,32 @@ import { DestinationRequestGate, documentEditorHref } from "./studio-destination
 import { acceptedTextIds, canAccept, groupTexts, skippedByReason, TRANSLATION_SKIP_TERMS } from "./translation.helpers.js";
 import { contentStudioSelectStyles, selectOptions } from "../../ui/select.js";
 
+/** The same review is used for a translation and for better text in the same language. */
+const WORDS = {
+  translation: {
+    changed: "contentStudio_translationChanged",
+    failed: "contentStudio_translationFailed",
+    use: "contentStudio_translationUse",
+    saved: "contentStudio_translationSaved",
+    rejected: "contentStudio_translationRejected",
+    reject: "contentStudio_translationReject",
+    saveHint: "contentStudio_translationSaveHint",
+  },
+  improvement: {
+    changed: "contentStudio_betterTextChanged",
+    failed: "contentStudio_betterTextFailed",
+    use: "contentStudio_betterTextUse",
+    saved: "contentStudio_betterTextSaved",
+    rejected: "contentStudio_betterTextRejected",
+    reject: "contentStudio_betterTextReject",
+    saveHint: "contentStudio_betterTextSaveHint",
+  },
+};
+
 /** Longer than the default job time limit, so the translation appears by itself when it is ready. */
 const MAX_POLLS = 100;
 
-/** Translates one page into another language, shows both side by side and saves accepted texts as a draft. */
+/** Translates one page, or shows better text for it, side by side with the original. Accepted texts are saved as a draft. */
 @customElement("umbfy-content-studio-translation")
 export class ContentStudioTranslationElement extends UmbLitElement {
   @property({ attribute: false })
@@ -316,15 +338,26 @@ export class ContentStudioTranslationElement extends UmbLitElement {
             ></uui-button>`}`;
   }
 
+  #words = (view: TranslationView) => WORDS[view.improvement ? "improvement" : "translation"];
+
   #renderText(view: TranslationView, text: TranslationText) {
     const name = text.name || this.localize.term("contentStudio_translationPageName");
     const changed = view.changedTextIds.includes(text.id);
+    const heading = (term: string) =>
+      view.improvement ? html`<div class="muted">${this.localize.term(term)}</div>` : nothing;
     return html`<div class="text" data-testid=${`cs-translation-text-${text.id}`}>
       <h4>${name}</h4>
       <div class="columns">
-        <div lang=${view.sourceCulture} class="copy">${plainText(text.kind, text.source)}</div>
-        <div lang=${view.targetCulture} class="copy">${plainText(text.kind, text.translation)}</div>
+        <div lang=${view.sourceCulture || nothing}>
+          ${heading("contentStudio_betterTextNow")}
+          <div class="copy">${plainText(text.kind, text.source)}</div>
+        </div>
+        <div lang=${view.targetCulture || nothing}>
+          ${heading("contentStudio_betterTextSuggested")}
+          <div class="copy">${plainText(text.kind, text.translation)}</div>
+        </div>
       </div>
+      ${text.shared ? html`<p class="muted">${this.localize.term("contentStudio_betterTextShared")}</p>` : nothing}
       ${text.existing
         ? html`<details>
             <summary>${this.localize.term("contentStudio_translationCurrent")}</summary>
@@ -337,13 +370,13 @@ export class ContentStudioTranslationElement extends UmbLitElement {
           </ul>`
         : nothing}
       ${changed
-        ? html`<p class="problem">${this.localize.term("contentStudio_translationChanged")}</p>`
+        ? html`<p class="problem">${this.localize.term(this.#words(view).changed)}</p>`
         : text.translation.length === 0
-          ? html`<p class="problem">${this.localize.term("contentStudio_translationFailed")} ${text.failureMessage ?? ""}</p>`
+          ? html`<p class="problem">${this.localize.term(this.#words(view).failed)} ${text.failureMessage ?? ""}</p>`
           : nothing}
       ${canAccept(view, text)
         ? html`<uui-checkbox
-            label=${`${this.localize.term("contentStudio_translationUse")}: ${name}`}
+            label=${`${this.localize.term(this.#words(view).use)}: ${name}`}
             ?disabled=${this._busy}
             .checked=${!this._excluded.has(text.id)}
             @change=${(e: Event) => this.#toggle(text.id, (e.target as HTMLInputElement).checked)}
@@ -355,16 +388,19 @@ export class ContentStudioTranslationElement extends UmbLitElement {
   #renderReview(view: TranslationView) {
     if (view.state === "Applied")
       return html`<uui-box data-testid="cs-translation-saved">
-        <p role="status">${this.localize.term("contentStudio_translationSaved")}</p>
+        <p role="status">${this.localize.term(this.#words(view).saved)}</p>
         <uui-button
           look="primary"
-          href=${documentEditorHref(view.contentKey, { kind: "culture", culture: view.targetCulture })}
+          href=${documentEditorHref(
+            view.contentKey,
+            view.targetCulture ? { kind: "culture", culture: view.targetCulture } : { kind: "invariant" },
+          )}
           label=${this.localize.term("contentStudio_pageContentOpen")}
         ></uui-button>
       </uui-box>`;
     if (view.state === "Rejected")
       return html`<uui-box data-testid="cs-translation-rejected">
-        <p role="status">${this.localize.term("contentStudio_translationRejected")}</p>
+        <p role="status">${this.localize.term(this.#words(view).rejected)}</p>
       </uui-box>`;
     return html`${groupTexts(view.texts).map(
         (g) => html`<uui-box headline=${g.name || this.localize.term("contentStudio_translationPageFields")}>
@@ -384,10 +420,10 @@ export class ContentStudioTranslationElement extends UmbLitElement {
           look="secondary"
           data-testid="cs-translation-reject"
           ?disabled=${this._busy}
-          label=${this.localize.term("contentStudio_translationReject")}
+          label=${this.localize.term(this.#words(view).reject)}
           @click=${this.#reject}
         ></uui-button>
-        <p class="muted">${this.localize.term("contentStudio_translationSaveHint")}</p>
+        <p class="muted">${this.localize.term(this.#words(view).saveHint)}</p>
       </div>`;
   }
 

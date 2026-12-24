@@ -40,6 +40,12 @@ internal sealed partial class TextTemplate
         };
     }
 
+    /// <summary>Every line is its own part, so the number of lines cannot change.</summary>
+    public static TextTemplate Lines(string text) => new(html: false)
+    {
+        Parts = [.. LineBreaks().Split(text).Where(p => p.Length > 0).Select(p => new TextPart(p, HasLetters(p)))],
+    };
+
     public static TextTemplate Html(string markup)
     {
         // Markup that is not well formed keeps every tag in its original place.
@@ -214,4 +220,7 @@ internal sealed partial class TextTemplate
 
     [GeneratedRegex(@"(\r?\n[ \t]*\r?\n\s*)")]
     private static partial Regex ParagraphBreaks();
+
+    [GeneratedRegex(@"(\r?\n)")]
+    private static partial Regex LineBreaks();
 }
