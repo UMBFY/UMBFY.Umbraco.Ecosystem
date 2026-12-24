@@ -19,7 +19,7 @@ public sealed class NPocoClusterNodeStore : IClusterNodeStore
     {
         cancellationToken.ThrowIfCancellationRequested();
         Ensure.NotNull(node, nameof(node));
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         string table = EnvironmentManagerConstants.ClusterNodesTableName;
         ClusterNodeDto? existing = scope.Database.SingleOrDefault<ClusterNodeDto>(
             $"SELECT * FROM {table} WHERE nodeIdentity = @0",

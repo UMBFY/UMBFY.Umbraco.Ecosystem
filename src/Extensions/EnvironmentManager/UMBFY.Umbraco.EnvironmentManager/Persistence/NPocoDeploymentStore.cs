@@ -29,7 +29,7 @@ public sealed class NPocoDeploymentStore : IDeploymentStore
     {
         cancellationToken.ThrowIfCancellationRequested();
         Ensure.NotNull(deployment, nameof(deployment));
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         DeploymentDto? existing = scope.Database.SingleOrDefault<DeploymentDto>(
             $"SELECT * FROM {EnvironmentManagerConstants.DeploymentsTableName} WHERE id = @0",
             deployment.Id);
@@ -54,7 +54,7 @@ public sealed class NPocoDeploymentStore : IDeploymentStore
     {
         cancellationToken.ThrowIfCancellationRequested();
         Ensure.NotNull(deployment, nameof(deployment));
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         DeploymentDto? existing = scope.Database.SingleOrDefault<DeploymentDto>(
             $"SELECT * FROM {EnvironmentManagerConstants.DeploymentsTableName} WHERE id = @0",
             deployment.Id);
@@ -216,7 +216,7 @@ public sealed class NPocoDeploymentStore : IDeploymentStore
     {
         cancellationToken.ThrowIfCancellationRequested();
         Ensure.NotNull(deploymentLock, nameof(deploymentLock));
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         string table = EnvironmentManagerConstants.DeploymentLocksTableName;
         DateTime now = DateTime.UtcNow;
         DeploymentLockDto? existing = scope.Database.SingleOrDefault<DeploymentLockDto>(
@@ -323,7 +323,7 @@ public sealed class NPocoDeploymentStore : IDeploymentStore
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         DateTime now = DateTime.UtcNow;
         int affected = scope.Database.Execute(
             $"""
@@ -373,7 +373,7 @@ public sealed class NPocoDeploymentStore : IDeploymentStore
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         if (fencingToken is long fence)
         {
             scope.Database.Execute(
@@ -499,7 +499,7 @@ public sealed class NPocoDeploymentStore : IDeploymentStore
     {
         cancellationToken.ThrowIfCancellationRequested();
         Ensure.NotNull(receipt, nameof(receipt));
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         RemoteExecutionReceiptDto? existing = scope.Database.SingleOrDefault<RemoteExecutionReceiptDto>(
             $"SELECT * FROM {EnvironmentManagerConstants.RemoteExecutionReceiptsTableName} WHERE deploymentId = @0 AND stepFingerprint = @1",
             receipt.DeploymentId,

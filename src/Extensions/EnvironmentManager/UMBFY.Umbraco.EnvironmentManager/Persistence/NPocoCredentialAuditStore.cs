@@ -20,7 +20,7 @@ public sealed class NPocoCredentialAuditStore : ICredentialAuditStore
         cancellationToken.ThrowIfCancellationRequested();
         Ensure.NotNull(entry, nameof(entry));
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         scope.Database.Insert(new CredentialAuditDto
         {
             Id = entry.Id,

@@ -30,7 +30,7 @@ public sealed class NPocoPromotionPlanStore : IPromotionPlanStore
         cancellationToken.ThrowIfCancellationRequested();
         Ensure.NotNull(plan, nameof(plan));
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         PromotionPlanDto? existing = scope.Database.SingleOrDefault<PromotionPlanDto>(
             $"SELECT * FROM {EnvironmentManagerConstants.PromotionPlansTableName} WHERE id = @0",
             plan.Id);
@@ -134,7 +134,7 @@ public sealed class NPocoPromotionPlanStore : IPromotionPlanStore
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         PromotionPlanDto? dto = scope.Database.SingleOrDefault<PromotionPlanDto>(
             $"SELECT * FROM {EnvironmentManagerConstants.PromotionPlansTableName} WHERE id = @0",
             planId);

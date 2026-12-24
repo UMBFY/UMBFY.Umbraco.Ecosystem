@@ -26,7 +26,7 @@ public sealed class NPocoComparisonStore : IComparisonStore
         cancellationToken.ThrowIfCancellationRequested();
         Ensure.NotNull(comparison, nameof(comparison));
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         scope.Database.Insert(ToDto(comparison));
         foreach (EnvironmentDifference difference in comparison.Differences)
         {

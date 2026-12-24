@@ -29,7 +29,7 @@ public sealed class NPocoRecoveryAssessmentStore : IRecoveryAssessmentStore
         cancellationToken.ThrowIfCancellationRequested();
         Ensure.NotNull(assessment, nameof(assessment));
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         RecoveryAssessmentDto? existing = scope.Database.SingleOrDefault<RecoveryAssessmentDto>(
             $"SELECT * FROM {EnvironmentManagerConstants.RecoveryAssessmentsTableName} WHERE id = @0",
             assessment.Id);

@@ -30,7 +30,7 @@ public sealed class NPocoVerificationStore : IVerificationStore
         cancellationToken.ThrowIfCancellationRequested();
         Ensure.NotNull(verification, nameof(verification));
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         VerificationDto? existing = scope.Database.SingleOrDefault<VerificationDto>(
             $"SELECT * FROM {EnvironmentManagerConstants.VerificationsTableName} WHERE id = @0",
             verification.Id);
