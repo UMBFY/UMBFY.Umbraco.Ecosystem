@@ -234,8 +234,8 @@ closes only with the release-candidate evidence it asks for (both Umbraco channe
 | #272 | Safe Embed and approved widgets | Built (0.97 Safe Embed, 0.101 HTML Embed, ADR-0017); browser evidence on Umbraco 17.9 and 18.4 (RELEASE-GATES §21) |
 | #265 | Release-candidate audit and component acceptance matrix | Open |
 | #266 | Fresh NuGet install and upgrade regression, Umbraco 17/18 | Evidence complete locally on 17.9 and 18.4: a fresh install with Shared/Hub from nuget.org, first and second website, publish, restart (RELEASE-GATES §23); upgrade 0.104 → 0.105 with real content (gate 10). Open until CI runs it |
-| #268 | Security, accessibility, SEO and performance gates | Open |
-| #269 | NuGet and Marketplace release preparation | In progress (versions synced in 0.103) |
+| #268 | Security, accessibility, SEO and performance gates | Gates added in #512 (versioned asset URLs, anti-spam, first paint; RELEASE-GATES §24). Open until CI runs them |
+| #269 | NuGet and Marketplace release preparation | Package checks pass on `develop` 0.105.0, dependencies resolve from nuget.org, no source maps shipped (FIRST-PUBLICATION, "Starter Kit"). Waits on the version bump and your publish |
 | #273 | UMBFY website pilot on the packaged kit | Open |
 
 ### Next
