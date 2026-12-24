@@ -29,7 +29,7 @@ public sealed class NPocoDependencyStore : IDependencyStore
         cancellationToken.ThrowIfCancellationRequested();
         Ensure.NotNull(analysis, nameof(analysis));
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         DependencyAnalysisDto? existing = scope.Database.SingleOrDefault<DependencyAnalysisDto>(
             $"SELECT * FROM {EnvironmentManagerConstants.DependencyAnalysesTableName} WHERE id = @0",
             analysis.Id);

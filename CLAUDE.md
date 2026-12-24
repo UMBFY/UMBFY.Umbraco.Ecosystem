@@ -110,9 +110,11 @@ schema JSON, build-generated views or model ids. Reviews apply [REVIEW.md](REVIE
   `gh api repos/UMBFY/UMBFY.Umbraco.Ecosystem/actions/workflows/<file>/dispatches -f ref=<branch>`, which
   returns the parse error rather than failing silently. Verified 2026-11-26: a corrected workflow ran a
   real job on the `MADNATX` self-hosted runner.
-- **CI runs on GitHub-hosted runners as of 2026-12-24** (`windows-latest`; `ubuntu-latest` for Redis/SQL Server
-  services). Only `deploy-ecosystem.yml` and the two runner-diagnostic workflows still use the self-hosted
-  machine. See `docs/ci/README.md`. Not yet confirmed by a full run on the hosted runner.
+- **CI runs on GitHub-hosted runners as of 2026-12-24.** `ci`, CMS validation and Starter Kit QA run on
+  `ubuntu-latest` (windows-latest had no Redis for `ci` and was 5x slower on CMS validation); the
+  Environment Manager jobs and manual workflows on `windows-latest`. `scripts/ci` is cross-platform. Only
+  `deploy-ecosystem.yml` and the two runner-diagnostic workflows still use the self-hosted machine. See
+  `docs/ci/README.md`.
 - Fixed 2026-12-21: on fresh installs Content Guard's Publish Guard cancelled the starter Home publish
   (IndexUnhealthy) because the dependency index had never been built yet. Publish Guard now initialises the index
   and waits (`PublishGuard:IndexInitializationWaitSeconds`, default 60, 0 to disable) before deciding. An index

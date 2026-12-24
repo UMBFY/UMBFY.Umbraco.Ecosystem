@@ -19,8 +19,18 @@ This repository holds the initial automation because no separate approved organi
 ## Runner routing (since 24 December 2026)
 
 The repository is public, so GitHub's standard hosted runners carry no minutes bill. Every CI, QA, packaging and
-validation job now runs on `windows-latest` (the CI scripts call `npm.cmd` / `npx.cmd` and require Windows x64) or,
-for Docker services such as Redis and SQL Server, on `ubuntu-latest`. Hosted runners are a fresh image per job,
+validation job runs on a GitHub-hosted runner:
+
+| Runner | Jobs |
+| --- | --- |
+| `ubuntu-latest` | `ci` (with a Redis service: packing Collaboration runs its Redis suites), `starter-kit-cms-validation`, `qa / starter-kit-qa`, `ci-redis`, `ecosystem`, `ecosystem-sqlserver`, the release and Collaboration jobs |
+| `windows-latest` | `environment-manager-live-validation`, the Environment Manager release candidate, `package.yml`, and the manual backend / UI smoke / regression / visual baseline workflows |
+
+Linux is the default for new jobs. On the first hosted run (24 December 2026), `windows-latest` could not run
+`ci` at all (no Docker services, so no Redis) and ran `starter-kit-cms-validation` for over 25 minutes. On
+Linux, the same `ci` steps took about 7 minutes and the CMS validation about 4.5. Starter Kit QA fails its setup
+step on both platforms for a product reason, not a runner one: see the Starter Kit RELEASE-GATES section 26. `scripts/ci` runs on both: `npm`/`npx`, the runtime identifier, the SQLite
+native library, the process table and the clean-up path are chosen per platform in `Ci.Common.ps1`. Hosted runners are a fresh image per job,
 so a fork's pull request runs too, with a read-only token and no secrets; the `head.repo` gate below no longer
 applies to those jobs.
 
