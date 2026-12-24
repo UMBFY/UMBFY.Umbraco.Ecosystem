@@ -45,7 +45,7 @@ public sealed class NPocoSetupStateStore : ISetupStateStore
             UpdatedUtc = state.UpdatedUtc.UtcDateTime,
         };
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         SetupStateDto? existing = scope.Database.SingleOrDefault<SetupStateDto>(
             $"SELECT * FROM {EnvironmentManagerConstants.SetupStateTableName} WHERE id = @0",
             SetupStateDto.SingletonId);

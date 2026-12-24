@@ -76,7 +76,7 @@ public sealed class NPocoLocalSettingsStore : ILocalSettingsStore
             UpdatedBy = settings.UpdatedBy,
         };
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         LocalSettingsDto? existing = scope.Database.SingleOrDefault<LocalSettingsDto>(
             $"SELECT * FROM {EnvironmentManagerConstants.LocalSettingsTableName} WHERE id = @0",
             LocalSettingsDto.SingletonId);

@@ -12,6 +12,8 @@ using Umbraco.Cms.Core.Serialization;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.OperationStatus;
 using Umbraco.Cms.Core.Strings;
+using Umbraco.Cms.Infrastructure.Scoping;
+using UMBFY.Umbraco.EnvironmentManager.Persistence;
 
 namespace UMBFY.Umbraco.EnvironmentManager.Mutations;
 
@@ -34,6 +36,7 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
     private readonly IDomainService _domains;
     private readonly IShortStringHelper _shortStringHelper;
     private readonly IConfigurationEditorJsonSerializer _serializer;
+    private readonly IScopeProvider _scopes;
     private readonly ILogger<LocalUmbracoSchemaMutationAdapter> _logger;
 
     public LocalUmbracoSchemaMutationAdapter(
@@ -45,6 +48,7 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         IDomainService domains,
         IShortStringHelper shortStringHelper,
         IConfigurationEditorJsonSerializer serializer,
+        IScopeProvider scopes,
         ILogger<LocalUmbracoSchemaMutationAdapter> logger)
     {
         _contentTypes = Ensure.NotNull(contentTypes, nameof(contentTypes));
@@ -55,6 +59,7 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         _domains = Ensure.NotNull(domains, nameof(domains));
         _shortStringHelper = Ensure.NotNull(shortStringHelper, nameof(shortStringHelper));
         _serializer = Ensure.NotNull(serializer, nameof(serializer));
+        _scopes = Ensure.NotNull(scopes, nameof(scopes));
         _logger = Ensure.NotNull(logger, nameof(logger));
     }
 
@@ -442,7 +447,7 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
             DatabaseType = template.DatabaseType,
         };
         Attempt<IDataType, DataTypeOperationStatus> create =
-            await _dataTypes.CreateAsync(dataType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await _scopes.WriteAsync(() => _dataTypes.CreateAsync(dataType, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!create.Success)
         {
             throw new InvalidOperationException($"DataType CreateAsync failed: {create.Status}");
@@ -473,7 +478,7 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         }
 
         Attempt<IDataType, DataTypeOperationStatus> update =
-            await _dataTypes.UpdateAsync(dataType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await _scopes.WriteAsync(() => _dataTypes.UpdateAsync(dataType, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!update.Success)
         {
             throw new InvalidOperationException($"DataType UpdateAsync failed: {update.Status}");
@@ -498,7 +503,7 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         }
 
         Attempt<IDataType?, DataTypeOperationStatus> delete =
-            await _dataTypes.DeleteAsync(dataType.Key, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await _scopes.WriteAsync(() => _dataTypes.DeleteAsync(dataType.Key, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!delete.Success)
         {
             throw new InvalidOperationException($"DataType DeleteAsync failed: {delete.Status}");
@@ -658,7 +663,7 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         }
 
         Attempt<ContentTypeOperationStatus> create =
-            await _contentTypes.CreateAsync(contentType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await _scopes.WriteAsync(() => _contentTypes.CreateAsync(contentType, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!create.Success)
         {
             throw new InvalidOperationException($"ContentType CreateAsync failed: {create.Result}");
@@ -760,7 +765,7 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         }
 
         Attempt<ContentTypeOperationStatus> update =
-            await _contentTypes.UpdateAsync(contentType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await _scopes.WriteAsync(() => _contentTypes.UpdateAsync(contentType, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!update.Success)
         {
             throw new InvalidOperationException($"ContentType UpdateAsync failed: {update.Result}");
@@ -781,7 +786,7 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         }
 
         ContentTypeOperationStatus delete =
-            await _contentTypes.DeleteAsync(contentType.Key, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await _scopes.WriteAsync(() => _contentTypes.DeleteAsync(contentType.Key, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (delete != ContentTypeOperationStatus.Success)
         {
             throw new InvalidOperationException($"ContentType DeleteAsync failed: {delete}");
@@ -800,7 +805,7 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         string content = root.TryGetProperty("content", out JsonElement contentEl) ? contentEl.GetString() ?? "@{}" : "@{}";
 
         Attempt<ITemplate, TemplateOperationStatus> create =
-            await _templates.CreateAsync(name, alias, content, Constants.Security.SuperUserKey, key).ConfigureAwait(false);
+            await _scopes.WriteAsync(() => _templates.CreateAsync(name, alias, content, Constants.Security.SuperUserKey, key)).ConfigureAwait(false);
         if (!create.Success)
         {
             throw new InvalidOperationException($"Template CreateAsync failed: {create.Status}");
@@ -831,7 +836,7 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         }
 
         Attempt<ITemplate, TemplateOperationStatus> update =
-            await _templates.UpdateAsync(template, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await _scopes.WriteAsync(() => _templates.UpdateAsync(template, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!update.Success)
         {
             throw new InvalidOperationException($"Template UpdateAsync failed: {update.Status}");
@@ -851,7 +856,7 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         }
 
         Attempt<ITemplate?, TemplateOperationStatus> delete =
-            await _templates.DeleteAsync(template.Alias, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await _scopes.WriteAsync(() => _templates.DeleteAsync(template.Alias, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!delete.Success)
         {
             throw new InvalidOperationException($"Template DeleteAsync failed: {delete.Status}");
@@ -873,7 +878,7 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         item.Translations = await ReadDictionaryTranslationsAsync(root).ConfigureAwait(false);
 
         Attempt<IDictionaryItem, DictionaryItemOperationStatus> create =
-            await _dictionary.CreateAsync(item, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await _scopes.WriteAsync(() => _dictionary.CreateAsync(item, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!create.Success)
         {
             throw new InvalidOperationException($"Dictionary CreateAsync failed: {create.Status}");
@@ -898,7 +903,7 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         }
 
         Attempt<IDictionaryItem, DictionaryItemOperationStatus> update =
-            await _dictionary.UpdateAsync(item, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await _scopes.WriteAsync(() => _dictionary.UpdateAsync(item, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!update.Success)
         {
             throw new InvalidOperationException($"Dictionary UpdateAsync failed: {update.Status}");
@@ -949,7 +954,7 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         }
 
         Attempt<IDictionaryItem?, DictionaryItemOperationStatus> delete =
-            await _dictionary.DeleteAsync(item.Key, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await _scopes.WriteAsync(() => _dictionary.DeleteAsync(item.Key, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!delete.Success)
         {
             throw new InvalidOperationException($"Dictionary DeleteAsync failed: {delete.Status}");
@@ -990,7 +995,7 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         }
 
         Attempt<ILanguage, LanguageOperationStatus> create =
-            await _languages.CreateAsync(language, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await _scopes.WriteAsync(() => _languages.CreateAsync(language, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!create.Success)
         {
             throw new InvalidOperationException($"Language CreateAsync failed: {create.Status}");
@@ -1005,7 +1010,7 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         ILanguage? language = await _languages.GetAsync(iso).ConfigureAwait(false)
             ?? throw new InvalidOperationException("Language not found.");
         Attempt<ILanguage, LanguageOperationStatus> update =
-            await _languages.UpdateAsync(language, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await _scopes.WriteAsync(() => _languages.UpdateAsync(language, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!update.Success)
         {
             throw new InvalidOperationException($"Language UpdateAsync failed: {update.Status}");
@@ -1025,7 +1030,7 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         }
 
         Attempt<ILanguage?, LanguageOperationStatus> delete =
-            await _languages.DeleteAsync(language.IsoCode, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await _scopes.WriteAsync(() => _languages.DeleteAsync(language.IsoCode, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!delete.Success)
         {
             throw new InvalidOperationException($"Language DeleteAsync failed: {delete.Status}");

@@ -56,7 +56,7 @@ public sealed class NPocoPromotionRouteStore : IPromotionRouteStore
         cancellationToken.ThrowIfCancellationRequested();
         Ensure.NotNull(route, nameof(route));
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         PromotionRouteDto? existing = scope.Database.SingleOrDefault<PromotionRouteDto>(
             $"""
              SELECT * FROM {EnvironmentManagerConstants.PromotionRoutesTableName}
@@ -86,7 +86,7 @@ public sealed class NPocoPromotionRouteStore : IPromotionRouteStore
     public Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"DELETE FROM {EnvironmentManagerConstants.PromotionRoutesTableName} WHERE id = @0",
             id);

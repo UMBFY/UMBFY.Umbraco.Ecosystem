@@ -81,6 +81,9 @@
 
 ### Fixed
 
+- **Requests no longer hang now and then on SQLite.** Saving read a row before it wrote; if one of Umbraco's scheduled
+  jobs wrote in between, SQLite let the request wait until it timed out. Every save now starts as the writer. Nothing
+  changes on SQL Server.
 - **A single operator can approve their own promotion.** The approval policy forbids self-approval and
   nothing carried configuration into it, so the evaluator always fell back to its own default: on a site
   with one backoffice user, a promotion they requested could never be approved by anyone and `Approve`
