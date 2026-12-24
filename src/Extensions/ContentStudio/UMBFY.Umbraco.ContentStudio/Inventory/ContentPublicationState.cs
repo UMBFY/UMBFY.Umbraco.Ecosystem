@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Reflection;
 using Umbraco.Cms.Core.Models;
+using Umbraco.Extensions;
 
 namespace UMBFY.Umbraco.ContentStudio.Inventory;
 
@@ -10,7 +11,11 @@ namespace UMBFY.Umbraco.ContentStudio.Inventory;
 /// </summary>
 public sealed class ContentPublicationState
 {
+    private const BindingFlags Declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+
     private static readonly Func<IContent, bool>? PublishedGetter = BindBoolGetter("Published");
+
+    private static readonly Func<IContent, string, bool>? CulturePublished = BindCultureMethod("IsCulturePublished");
 
     public bool ApiBound => PublishedGetter is not null;
 
@@ -19,6 +24,13 @@ public sealed class ContentPublicationState
         ArgumentNullException.ThrowIfNull(content);
         return PublishedGetter?.Invoke(content) ?? false;
     }
+
+    /// <summary>Whether visitors can open the page in this language. A page without language variants has one state for all.</summary>
+    public bool IsPublished(IContent content, string? culture) =>
+        IsPublished(content)
+        && (string.IsNullOrWhiteSpace(culture)
+            || !content.ContentType.VariesByCulture()
+            || CulturePublished?.Invoke(content, culture) == true);
 
     public IReadOnlySet<string> GetAvailableCultures(IContent content)
     {
@@ -33,7 +45,7 @@ public sealed class ContentPublicationState
 
     private static Func<IContent, bool>? BindBoolGetter(string propertyName)
     {
-        PropertyInfo? property = FindInstanceProperty(typeof(IContent), propertyName);
+        PropertyInfo? property = FindInstanceMember(typeof(IContent), t => t.GetProperty(propertyName, Declared));
         if (property?.GetMethod is null)
         {
             return null;
@@ -42,7 +54,13 @@ public sealed class ContentPublicationState
         return (Func<IContent, bool>)Delegate.CreateDelegate(typeof(Func<IContent, bool>), property.GetMethod);
     }
 
-    private static PropertyInfo? FindInstanceProperty(Type seed, string propertyName)
+    private static Func<IContent, string, bool>? BindCultureMethod(string methodName) =>
+        FindInstanceMember(typeof(IContent), t => t.GetMethod(methodName, Declared, [typeof(string)])) is { } method
+            ? method.CreateDelegate<Func<IContent, string, bool>>()
+            : null;
+
+    private static T? FindInstanceMember<T>(Type seed, Func<Type, T?> find)
+        where T : MemberInfo
     {
         var seen = new HashSet<Type>();
         var queue = new Queue<Type>();
@@ -55,12 +73,9 @@ public sealed class ContentPublicationState
                 continue;
             }
 
-            PropertyInfo? property = current.GetProperty(
-                propertyName,
-                BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
-            if (property?.GetMethod is not null)
+            if (find(current) is { } member)
             {
-                return property;
+                return member;
             }
 
             if (current.BaseType is not null)

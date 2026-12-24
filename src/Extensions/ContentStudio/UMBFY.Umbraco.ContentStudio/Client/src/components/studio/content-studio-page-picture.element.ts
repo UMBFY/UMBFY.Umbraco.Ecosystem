@@ -5,7 +5,7 @@ import "@umbraco-cms/backoffice/imaging";
 import "@umbraco-cms/backoffice/media";
 import type { GeneratedPicture, PagePictureSlot, PagePictureSuggestion } from "../../api/content-studio-page-content.api.js";
 import "./content-studio-generated-picture.element.js";
-import type { PictureChoice } from "./page-content.helpers.js";
+import { slotName, type PictureChoice } from "./page-content.helpers.js";
 
 /** Lets the reviewer fill one picture place: from matching pictures, or with Umbraco's own media picker. */
 @customElement("umbfy-content-studio-page-picture")
@@ -128,7 +128,7 @@ export class ContentStudioPagePictureElement extends UmbLitElement {
     const choice = this.choice;
     return html`<fieldset data-testid=${`cs-page-picture-${slot.sectionId}-${slot.slot}`}>
       <legend>
-        ${slot.name}
+        ${slotName(slot)}
         ${slot.mandatory
           ? html`<uui-tag look="secondary">${this.localize.term("contentStudio_pageContentRequired")}</uui-tag>`
           : nothing}

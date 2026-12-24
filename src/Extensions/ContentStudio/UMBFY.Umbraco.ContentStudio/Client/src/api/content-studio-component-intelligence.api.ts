@@ -43,6 +43,8 @@ export interface ComponentPropertyIntelligence {
   configurationFingerprint?: string | null;
   generationClass: string;
   generationClassReason?: string | null;
+  /** Who fills this field of a block. */
+  filledBy?: "ai" | "choice" | "you" | "default" | null;
   hasDefaultValueHint: boolean;
   valueResolved: boolean;
 }

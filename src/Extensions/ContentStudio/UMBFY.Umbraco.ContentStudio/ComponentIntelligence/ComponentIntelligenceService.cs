@@ -164,7 +164,7 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
         int partial = documents.Concat(elements).Count(e => e.GenerationReadiness == GenerationReadiness.Partial);
         int notReady = documents.Concat(elements).Count(e => e.GenerationReadiness == GenerationReadiness.NotReady);
 
-        return new ComponentIntelligenceCatalogue
+        var catalogue = new ComponentIntelligenceCatalogue
         {
             SchemaFingerprint = snapshot.Fingerprint,
             GeneratedUtc = DateTimeOffset.UtcNow,
@@ -182,6 +182,7 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
                 NotReadyCount = notReady,
             },
         };
+        return catalogue with { ElementTypes = [.. elements.Select(e => BlockFieldFiller.Describe(e, catalogue))] };
     }
 
     private async Task<ScopedComponentIntelligenceCatalogue> BuildScopedAsync(

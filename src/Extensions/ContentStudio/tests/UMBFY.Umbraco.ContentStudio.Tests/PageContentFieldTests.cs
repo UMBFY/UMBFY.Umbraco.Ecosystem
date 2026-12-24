@@ -79,6 +79,46 @@ public sealed class PageContentFieldTests
         Assert.DoesNotContain("picture idea", PageContentPrompt.BuildInstructions(plan.Fields, "en-US", false), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Links_GetProposedWords_AndOnlyPickersForPagesCount()
+    {
+        ComponentPropertyIntelligence members = Property("members", PropertyEditorKind.ContentPicker) with { PropertyEditorAlias = "Umbraco.MultiNodeTreePicker", Constraints = new PropertyEditorConstraints { PicksPages = false } };
+        ComponentIntelligenceEntry item = Element(Property("text", PropertyEditorKind.ShortText), Link("more", mandatory: true));
+        ComponentPropertyIntelligence list = Property("rows", PropertyEditorKind.BlockList);
+        PageContentFieldPlan plan = PageContentFieldPlanner.Plan(
+            Element(Property("heading", PropertyEditorKind.ShortText), Link("cta"), members, list), Catalogue([item], List(list, item)));
+
+        PageContentOutputResult answer = PageContentOutputContract.Validate(
+            PagePictures.WithIdeas(plan),
+            """{"heading":"H","linkText_cta":"Book a repair","rows":[{"text":"One","linkText_more":"See prices"},{"text":"Two","linkText_more":""}]}""");
+        (IReadOnlyList<PageContentValue> values, IReadOnlyDictionary<string, string> ideas) = PagePictures.Split(answer.Values!);
+
+        Assert.Equal(["cta=Book a repair", "rows[0].more=See prices"], ideas.Select(i => $"{i.Key}={i.Value}").Order());
+        Assert.Equal(["cta", "rows[0].more", "rows[1].more"], PageLinks.Slots(plan, values).Select(s => s.Slot));
+        Assert.Contains("link words", PageContentPrompt.BuildInstructions(PagePictures.WithIdeas(plan), "en-US", false), StringComparison.Ordinal);
+        Assert.DoesNotContain("link words", PageContentPrompt.BuildInstructions(plan.Fields, "en-US", false), StringComparison.Ordinal);
+
+        static ComponentPropertyIntelligence Link(string alias, bool mandatory = false) =>
+            Property(alias, PropertyEditorKind.MultiUrlPicker, mandatory) with { PropertyEditorAlias = "Umbraco.MultiUrlPicker" };
+    }
+
+    [Theory]
+    [InlineData("https://example.com/a?b=c", true)]
+    [InlineData(" /contact ", true)]
+    [InlineData("#prices", true)]
+    [InlineData("mailto:shop@example.com", true)]
+    [InlineData("tel:+4512345678", true)]
+    [InlineData("//example.com", false)]
+    [InlineData("/\\example.com", false)]
+    [InlineData("javascript:alert(1)", false)]
+    [InlineData("java\tscript:alert(1)", false)]
+    [InlineData("data:text/html,x", false)]
+    [InlineData("example.com", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void LinkAddresses_MustBeOnesAVisitorCanFollowSafely(string? url, bool safe) =>
+        Assert.Equal(safe ? url!.Trim() : null, PageLinks.SafeUrl(url));
+
     [Theory]
     [InlineData("A mechanic repairs bicycles", "Bicycle-repair_2024.jpg", 2)]
     [InlineData("Et værksted", "VærkstedFoto.jpg", 1)]

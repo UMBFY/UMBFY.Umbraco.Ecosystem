@@ -93,7 +93,7 @@ public static partial class PageContentFieldPlanner
             }
         }
 
-        return new PageContentFieldPlan(fields, gaps, pictures);
+        return new PageContentFieldPlan(fields, gaps, pictures) { Links = Links(element) };
 
         void Add(string kind, ComponentPropertyIntelligence p) =>
             gaps.Add(new PageContentGap(kind, p.Alias, p.Name, p.Mandatory));
@@ -126,6 +126,16 @@ public static partial class PageContentFieldPlanner
             }),
         ];
     }
+
+    private static PageContentLink[] Links(ComponentIntelligenceEntry element) =>
+    [
+        .. from property in element.Properties
+           let kind = PageLinks.KindOf(property)
+           where kind is not null
+           select new PageContentLink(
+               property.Alias, property.Name, property.Mandatory, VariesByCulture(property.Variations), property.DataTypeKey,
+               property.PropertyEditorAlias, kind),
+    ];
 
     private static bool IsAltText(ComponentPropertyIntelligence property) =>
         property.Supported
@@ -186,6 +196,7 @@ public static partial class PageContentFieldPlanner
             MaxItems = max,
             ItemFields = plan.Fields,
             ItemPictures = plan.Pictures,
+            ItemLinks = plan.Links,
         };
     }
 

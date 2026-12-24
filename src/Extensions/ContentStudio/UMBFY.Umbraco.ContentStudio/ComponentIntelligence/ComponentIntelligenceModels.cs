@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
 /// website or culture. M4.2 must consume <see cref="ScopedComponentIntelligenceCatalogue"/> for
 /// authorized composition capabilities.
 /// </summary>
-public sealed class ComponentIntelligenceCatalogue
+public sealed record ComponentIntelligenceCatalogue
 {
     public required string SchemaFingerprint { get; init; }
 
@@ -32,7 +32,7 @@ public sealed class ComponentIntelligenceCatalogue
 }
 
 /// <summary>Authorized, property-scoped composition capabilities for a website context (M4.2 input).</summary>
-public sealed class ScopedComponentIntelligenceCatalogue
+public sealed record ScopedComponentIntelligenceCatalogue
 {
     public required string SchemaFingerprint { get; init; }
 
@@ -111,7 +111,7 @@ public sealed class ComponentIntelligenceCoverage
     public required int NotReadyCount { get; init; }
 }
 
-public sealed class ComponentIntelligenceEntry
+public sealed record ComponentIntelligenceEntry
 {
     public required Guid Key { get; init; }
 
@@ -149,7 +149,7 @@ public sealed class ComponentIntelligenceEntry
     public IReadOnlyList<ComponentDependencyNode> Dependencies { get; init; } = [];
 }
 
-public sealed class ComponentPropertyIntelligence
+public sealed record ComponentPropertyIntelligence
 {
     public required Guid Key { get; init; }
 
@@ -184,6 +184,9 @@ public sealed class ComponentPropertyIntelligence
 
     public string? GenerationClassReason { get; init; }
 
+    /// <summary>For a field of a block: who fills it when AI writes the block. See <see cref="BlockFieldFiller"/>.</summary>
+    public string? FilledBy { get; init; }
+
     /// <summary>True only when a concrete default value is discoverable from schema/config.</summary>
     public bool HasDefaultValueHint { get; init; }
 
@@ -191,7 +194,7 @@ public sealed class ComponentPropertyIntelligence
     public bool ValueResolved { get; init; }
 }
 
-public sealed class ComponentPurposeSuggestion
+public sealed record ComponentPurposeSuggestion
 {
     public required string PurposeId { get; init; }
 
@@ -212,7 +215,7 @@ public sealed class ComponentPurposeSuggestion
     public IReadOnlyList<string> Evidence { get; init; } = [];
 }
 
-public sealed class ComponentPlacementConstraint
+public sealed record ComponentPlacementConstraint
 {
     public required Guid DataTypeKey { get; init; }
 
@@ -356,7 +359,7 @@ public sealed class BlockTypeIntelligence
     public ComponentGenerationReadiness? Readiness { get; init; }
 }
 
-public sealed class ComponentGenerationReadiness
+public sealed record ComponentGenerationReadiness
 {
     public required string Overall { get; init; }
 

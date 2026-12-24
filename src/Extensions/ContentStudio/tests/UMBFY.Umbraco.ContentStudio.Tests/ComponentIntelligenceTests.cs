@@ -928,6 +928,28 @@ public sealed class ComponentIntelligenceTests
         Assert.Equal("Strong Match", PurposeMatchStrength.DisplayLabel(PurposeMatchStrength.StrongMatch));
     }
 
+    [Theory]
+    [InlineData("headline", PropertyEditorKind.ShortText, false, BlockFieldFiller.Ai)]
+    [InlineData("photo", PropertyEditorKind.MediaPicker, false, BlockFieldFiller.Choice)]
+    [InlineData("photoAlt", PropertyEditorKind.ShortText, false, BlockFieldFiller.You)]
+    [InlineData("linkUrl", PropertyEditorKind.ShortText, false, BlockFieldFiller.You)]
+    [InlineData("embedCode", PropertyEditorKind.LongText, true, BlockFieldFiller.You)]
+    [InlineData("cta", PropertyEditorKind.MultiUrlPicker, true, BlockFieldFiller.Choice)]
+    [InlineData("wide", PropertyEditorKind.Boolean, true, BlockFieldFiller.Default)]
+    [InlineData("from", PropertyEditorKind.DateTime, false, BlockFieldFiller.Default)]
+    [InlineData("from", PropertyEditorKind.DateTime, true, BlockFieldFiller.You)]
+    public void Fields_AreShownAsFilledByWhoeverReallyFillsThem(string alias, string kind, bool mandatory, string expected)
+    {
+        SchemaSnapshot snapshot = new()
+        {
+            Fingerprint = "fp-filled", GeneratedUtc = DateTimeOffset.UtcNow, Cultures = ["en"], DocumentTypes = [],
+            ElementTypes = [Element("card", "Card", Prop(alias, kind, mandatory))], BlockEditors = [],
+            Coverage = new CapabilityCoverage { PropertyCount = 1, SupportedCount = 1, UnsupportedCount = 0, UnknownCount = 0 },
+        };
+        ComponentIntelligenceEntry entry = Assert.Single(ComponentIntelligenceService.Build(snapshot).ElementTypes);
+        Assert.Equal(expected, Assert.Single(entry.Properties).FilledBy);
+    }
+
     [Fact]
     public void Readiness_LayoutBlocksAndRequiredPictures_CanBePlanned()
     {
@@ -936,7 +958,12 @@ public sealed class ComponentIntelligenceTests
         ContentTypeProfile hero = Element(
             "hero", "Hero", Prop("title", PropertyEditorKind.ShortText, mandatory: true), Prop("photo", PropertyEditorKind.MediaPicker, mandatory: true));
         ContentTypeProfile related = Element(
-            "related", "Related", Prop("title", PropertyEditorKind.ShortText), Prop("page", PropertyEditorKind.ContentPicker, mandatory: true));
+            "related", "Related", Prop("title", PropertyEditorKind.ShortText), Prop("page", PropertyEditorKind.ContentPicker, mandatory: true),
+            Prop("link", PropertyEditorKind.MultiUrlPicker, mandatory: true));
+        ContentTypeProfile member = Element(
+            "member", "Member", Prop("title", PropertyEditorKind.ShortText),
+            Prop("person", PropertyEditorKind.ContentPicker, mandatory: true, editor: "Umbraco.MultiNodeTreePicker"));
+        ContentTypeProfile video = Element("video", "Video", Prop("embedCode", PropertyEditorKind.LongText, mandatory: true));
         ContentTypeProfile photo = Element("photo", "Photo", Prop("image", PropertyEditorKind.MediaPicker));
         ContentTypeProfile cards = Element("cards", "Cards", Prop("items", PropertyEditorKind.BlockList));
         SchemaSnapshot snapshot = new()
@@ -945,7 +972,7 @@ public sealed class ComponentIntelligenceTests
             GeneratedUtc = DateTimeOffset.UtcNow,
             Cultures = ["en"],
             DocumentTypes = [],
-            ElementTypes = [columns, empty, hero, related, photo, cards],
+            ElementTypes = [columns, empty, hero, related, member, video, photo, cards],
             BlockEditors =
             [
                 new BlockEditorProfile
@@ -989,7 +1016,9 @@ public sealed class ComponentIntelligenceTests
         Assert.False(picture.BlocksAutomaticComposition);
         Assert.Contains(picture.Reasons, r => r.Contains("choose during review", StringComparison.Ordinal));
         Assert.All(new[] { "photo", "cards" }, a => Assert.False(entries.Single(e => e.Alias == a).Readiness.BlocksAutomaticComposition, a));
-        Assert.True(entries.Single(e => e.Alias == "related").Readiness.BlocksAutomaticComposition);
+        Assert.False(entries.Single(e => e.Alias == "related").Readiness.BlocksAutomaticComposition);
+        Assert.True(entries.Single(e => e.Alias == "member").Readiness.BlocksAutomaticComposition);
+        Assert.Equal(GenerationReadiness.NotApplicable, entries.Single(e => e.Alias == "video").Readiness.TextGeneration);
     }
 
     [Fact]
@@ -1941,16 +1970,17 @@ public sealed class ComponentIntelligenceTests
             Properties = properties,
         };
 
-    private static PropertyCapability Prop(string alias, string kind, bool mandatory = false) =>
+    private static PropertyCapability Prop(string alias, string kind, bool mandatory = false, string? editor = null) =>
         new()
         {
             Key = Guid.NewGuid(),
             Alias = alias,
             Name = alias,
             DataTypeKey = Guid.NewGuid(),
-            PropertyEditorAlias = kind switch
+            PropertyEditorAlias = editor ?? kind switch
             {
                 PropertyEditorKind.ShortText => "Umbraco.TextBox",
+                PropertyEditorKind.ContentPicker => "Umbraco.ContentPicker",
                 PropertyEditorKind.RichText => "Umbraco.RichText",
                 PropertyEditorKind.LongText => "Umbraco.TextArea",
                 PropertyEditorKind.MediaPicker => "Umbraco.MediaPicker3",

@@ -29,13 +29,11 @@ public static class PagePlanPlanningCatalogue
             ? request.PreferredComponentKeys.Where(k => k != Guid.Empty).ToHashSet()
             : null;
 
-        IEnumerable<ComponentIntelligenceEntry> components = scoped.AllowedComponents;
-        if (preferred is not null)
-        {
-            components = components
-                .OrderByDescending(c => preferred.Contains(c.Key))
-                .ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase);
-        }
+        PagePlanComponentSelection.Result selection = PagePlanComponentSelection.Select(scoped, request, MaxComponents);
+        IReadOnlyList<ComponentIntelligenceEntry> components = selection.Selected;
+        HashSet<Guid> leftOut = selection.Omitted.Count == 0
+            ? []
+            : [.. scoped.AllowedComponents.Select(c => c.Key).Except(components.Select(c => c.Key))];
 
         var payload = new
         {
@@ -60,6 +58,7 @@ public static class PagePlanPlanningCatalogue
                     kind = p.Kind,
                     configurationFingerprint = p.ConfigurationFingerprint ?? string.Empty,
                     allowedBlockContentTypeKeys = p.AllowedBlockContentTypeKeys
+                        .Where(k => !leftOut.Contains(k))
                         .Select(k => k.ToString("D"))
                         .ToArray(),
                 })
@@ -75,7 +74,7 @@ public static class PagePlanPlanningCatalogue
                     minBlocks = e.MinBlocks,
                     maxBlocks = e.MaxBlocks,
                     useSingleBlockMode = e.UseSingleBlockMode,
-                    blocks = e.Blocks.Select(b => new
+                    blocks = e.Blocks.Where(b => !leftOut.Contains(b.ContentElementTypeKey)).Select(b => new
                     {
                         contentElementTypeKey = b.ContentElementTypeKey.ToString("D"),
                         contentElementTypeAlias = b.ContentElementTypeAlias ?? string.Empty,
@@ -102,7 +101,6 @@ public static class PagePlanPlanningCatalogue
                 })
                 .ToArray(),
             components = components
-                .Take(MaxComponents)
                 .Select(c => new
                 {
                     key = c.Key.ToString("D"),

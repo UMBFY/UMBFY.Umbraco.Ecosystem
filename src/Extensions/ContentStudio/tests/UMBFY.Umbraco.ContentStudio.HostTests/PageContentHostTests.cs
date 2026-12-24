@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using Examine;
+using UMBFY.Umbraco.ContentStudio.Inventory;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.PageContent;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
@@ -148,6 +149,111 @@ public sealed class PageContentHostTests(ContentStudioHost host)
         Assert.Equal(icon.Key, entries[1].Content.Value<MediaWithCrops>("icon")!.Key);
         Assert.DoesNotContain(created.Sections.Single(s => s.SectionId == "s1").Gaps, g => g.Kind == PageContentGapKinds.Image);
         Assert.Contains(created.Sections.Single(s => s.SectionId == "s4").Gaps, g => g.PropertyAlias == "entries.icon");
+    }
+
+    [Fact]
+    public async Task ChosenLinks_GoIntoTheirBlocks_AndOnlyPagesTheUserMayOpenAreOfferedOrAccepted()
+    {
+        host.Ai.BreakSection = null;
+        IPageContentService service = host.Get<IPageContentService>();
+        IPageLinkLibrary library = host.Get<IPageLinkLibrary>();
+        IContentService content = host.Get<IContentService>();
+        PagePlanView plan = await PlanAsync(host.PageType, Section("s5", 4, "Point to the workshop", host.LinkCard.Key, columnSpan: 12));
+
+        // Required links do not stop the plan, because the reviewer chooses them.
+        plan = await host.Get<IPagePlanningService>().ApproveAsync(plan.ProposalId, plan.ProposalRevision, host.Admin);
+        PageContentView written = await WriteAsync(plan);
+        PageContentSection card = written.Sections.Single(s => s.SectionId == "s5");
+        Assert.Equal(["headline"], card.Values.Select(v => v.Key));
+        IReadOnlyList<PageLinkSlot> slots = (await service.GetLinksAsync(written.ProposalId, host.Admin))!;
+        Assert.Equal(
+            ["s5:target:link:True:Text for linkText_target", "s5:owner:page:True:Text for linkText_owner", "s5:related:page:False:Text for linkText_related"],
+            slots.Select(s => $"{s.SectionId}:{s.Slot}:{s.Kind}:{s.Mandatory}:{s.Text}"));
+
+        PageContentCreateDraftRequest Request(params PageContentLinkChoice[] links) => new()
+        {
+            ExpectedRevision = written.ProposalRevision,
+            AcceptedSectionIds = [.. written.Sections.Select(s => s.SectionId)],
+            Links = links,
+        };
+        PageContentLinkChoice target = new() { SectionId = "s5", Slot = "target", DocumentKey = host.Home.Key, Text = " See the workshop " };
+        IContent binned = content.Create("Old", host.Home.Id, host.PageType.Alias);
+        Assert.True(content.Save(binned).Success);
+        Assert.True(content.MoveToRecycleBin(binned).Success);
+        foreach (PageContentLinkChoice bad in new[]
+        {
+            target with { DocumentKey = Guid.NewGuid() }, target with { DocumentKey = binned.Key }, target with { DocumentKey = null },
+            target with { DocumentKey = null, Url = "javascript:alert(1)" }, target with { Url = "https://example.com" },
+            target with { Slot = "headline" }, target with { Text = new string('x', 201) },
+            target with { Slot = "owner", DocumentKey = null, Url = "https://example.com" },
+        })
+        {
+            await Assert.ThrowsAsync<PagePlanningValidationException>(() => service.CreateDraftAsync(written.ProposalId, Request(bad), host.Admin));
+        }
+
+        await Assert.ThrowsAsync<PagePlanningValidationException>(
+            () => service.CreateDraftAsync(written.ProposalId, Request(target, target), host.Admin));
+
+        PageContentView created = await service.CreateDraftAsync(
+            written.ProposalId,
+            Request(target, target with { Slot = "owner" }, target with { Slot = "related" }),
+            host.Admin);
+        using (host.Get<IUmbracoContextFactory>().EnsureUmbracoContext())
+        {
+            IPublishedElement block = Render(created.CreatedDocumentKey!.Value, null).Single(b => b.Content.ContentType.Alias == "linkCard").Content;
+            Link link = Assert.Single(block.Value<IEnumerable<Link>>("target")!);
+            Assert.Equal(("See the workshop", LinkType.Content), (link.Name, link.Type));
+            Assert.Equal(host.Home.Key, block.Value<IPublishedContent>("owner")!.Key);
+            Assert.Equal([host.Home.Key], block.Value<IEnumerable<IPublishedContent>>("related")!.Select(p => p.Key));
+        }
+
+        Assert.Empty(created.Sections.Single(s => s.SectionId == "s5").Gaps);
+        PageContentLink field = new("target", "Target", true, false, Guid.Empty, Constants.PropertyEditors.Aliases.MultiUrlPicker, PageLinkKinds.Link);
+        PageLinkValue outside = (await library.ResolveAsync(
+            host.Admin, field, target with { DocumentKey = null, Url = "https://example.com/a", Text = null }, null))!;
+        Assert.Equal((null, "https://example.com/a", "https://example.com/a"), (outside.DocumentKey, outside.Url, outside.Text));
+
+        // Suggestions come from published pages of this website that the user may open.
+        IContent repair = Page("Bicycle repair");
+        IContent draft = Page("Bicycle repair prices", publish: false);
+        Assert.True(host.Get<IExamineManager>().TryGetIndex(Constants.UmbracoIndexes.ExternalIndexName, out IIndex? index));
+        index.IndexItems(host.Get<IPublishedContentValueSetBuilder>().GetValueSets(repair, draft));
+        IReadOnlyList<PageLinkSuggestion> found = [];
+        for (int i = 0; i < 40 && found.Count == 0; i++)
+        {
+            await Task.Delay(250);
+            found = await library.SuggestAsync(host.Admin, field, host.Home.Key, null, ["bicycles", "repair"]);
+        }
+
+        Assert.Equal([new PageLinkSuggestion(repair.Key, "Bicycle repair")], found);
+        Assert.Empty(await library.SuggestAsync(host.Admin, field, Guid.NewGuid(), null, ["bicycles"]));
+        IContent danishOnly = content.Create("Bicycle repair", host.Home.Id, host.VariantPageType.Alias);
+        danishOnly.SetCultureName("Cykelværksted", ContentStudioHost.Danish);
+        danishOnly.SetCultureName("Bicycle workshop", ContentStudioHost.English);
+        danishOnly.SetValue("title", "x", ContentStudioHost.Danish);
+        danishOnly.SetValue("title", "x", ContentStudioHost.English);
+        Assert.True(content.Save(danishOnly).Success);
+        Assert.True(content.Publish(danishOnly, [ContentStudioHost.Danish]).Success);
+        ContentPublicationState publication = host.Get<ContentPublicationState>();
+        Assert.True(publication.IsPublished(danishOnly, ContentStudioHost.Danish));
+        Assert.False(publication.IsPublished(danishOnly, ContentStudioHost.English));
+        Assert.True(publication.IsPublished(repair, ContentStudioHost.English));
+
+        IUserService users = host.Get<IUserService>();
+        IUser limited = users.CreateUserWithIdentity($"limited {Guid.NewGuid():N}", $"{Guid.NewGuid():N}@example.invalid");
+        limited.StartContentIds = [draft.Id];
+        users.Save(limited);
+        Assert.Empty(await library.SuggestAsync(limited, field, host.Home.Key, null, ["bicycles", "repair"]));
+        Assert.Null(await library.ResolveAsync(limited, field, target, null));
+        Assert.Null(await service.GetLinksAsync(written.ProposalId, limited));
+
+        IContent Page(string name, bool publish = true)
+        {
+            IContent page = content.Create(name, host.Home.Id, host.PageType.Alias);
+            Assert.True(content.Save(page).Success);
+            Assert.True(!publish || content.Publish(page, ["*"]).Success);
+            return page;
+        }
     }
 
     [Fact]
@@ -505,10 +611,10 @@ public sealed class PageContentHostTests(ContentStudioHost host)
         return await host.Get<IPagePlanningService>().ApproveAsync(plan.ProposalId, plan.ProposalRevision, host.Admin);
     }
 
-    private async Task<PagePlanView> PlanAsync(IContentType type)
+    private async Task<PagePlanView> PlanAsync(IContentType type, params Func<Guid, Guid, object>[] extra)
     {
         Guid property = type.PropertyTypes.Single(p => p.Alias == "sections").Key;
-        host.Ai.PlanJson = PlanJson(type, property);
+        host.Ai.PlanJson = PlanJson(type, property, extra);
         IPagePlanningService service = host.Get<IPagePlanningService>();
         var request = new PagePlanSubmitRequest
         {
@@ -558,7 +664,7 @@ public sealed class PageContentHostTests(ContentStudioHost host)
         return job;
     }
 
-    private string PlanJson(IContentType type, Guid property)
+    private string PlanJson(IContentType type, Guid property, Func<Guid, Guid, object>[] extra)
     {
         bool varies = type.VariesByCulture();
         Guid hero = (varies ? host.Hero : host.PlainHero).Key;
@@ -572,7 +678,7 @@ public sealed class PageContentHostTests(ContentStudioHost host)
                 Section("s2", 1, "Hold the details", host.Columns.Key, columnSpan: 12),
                 Section("s3", 2, "Describe the details", hero, columnSpan: 12, settings: host.Settings.Key, parent: "s2"),
                 Section("s4", 3, "Answer common questions", host.Faq.Key, columnSpan: 12),
-            }.Select(s => s(property, (varies ? host.Grid : host.PlainGrid).Key)),
+            }.Concat(extra).Select(s => s(property, (varies ? host.Grid : host.PlainGrid).Key)),
             unresolvedRequirements = Array.Empty<string>(),
         });
     }

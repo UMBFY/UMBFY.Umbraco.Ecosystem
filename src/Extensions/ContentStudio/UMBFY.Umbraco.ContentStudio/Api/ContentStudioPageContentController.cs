@@ -77,6 +77,15 @@ public sealed class ContentStudioPageContentController : ManagementApiController
         Execute(async user =>
             await _content.GetPicturesAsync(proposalId, user, cancellationToken).ConfigureAwait(false) is { } slots ? Ok(slots) : NotFound());
 
+    [HttpGet("{proposalId:guid}/links")]
+    [MapToApiVersion("1.0")]
+    [Authorize(Policy = ContentStudioAuthorizationPolicies.ViewProposals)]
+    [ProducesResponseType(typeof(IReadOnlyList<PageLinkSlot>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public Task<IActionResult> Links(Guid proposalId, CancellationToken cancellationToken = default) =>
+        Execute(async user =>
+            await _content.GetLinksAsync(proposalId, user, cancellationToken).ConfigureAwait(false) is { } slots ? Ok(slots) : NotFound());
+
     [HttpGet("{proposalId:guid}/generated-pictures")]
     [MapToApiVersion("1.0")]
     [Authorize(Policy = ContentStudioAuthorizationPolicies.ViewProposals)]

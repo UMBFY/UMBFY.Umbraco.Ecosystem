@@ -90,6 +90,22 @@ export interface PagePictureSlot {
   suggestions: PagePictureSuggestion[];
 }
 
+export interface PageLinkSuggestion {
+  documentKey: string;
+  name: string;
+}
+
+/** One place for a link. A `page` takes only a page of this site; a `link` also takes a web address and has its own words. */
+export interface PageLinkSlot {
+  sectionId: string;
+  slot: string;
+  name: string;
+  mandatory: boolean;
+  kind: "link" | "page";
+  text: string;
+  suggestions: PageLinkSuggestion[];
+}
+
 /** A picture the AI service made, waiting for a person to approve it. */
 export interface GeneratedPicture {
   id: string;
@@ -109,6 +125,14 @@ export interface PageContentPictureChoice {
   slot: string;
   mediaKey: string;
   altText: string;
+}
+
+export interface PageContentLinkChoice {
+  sectionId: string;
+  slot: string;
+  documentKey: string | null;
+  url: string | null;
+  text: string;
 }
 
 export interface PageContentRequest {
@@ -136,6 +160,10 @@ export function fetchPageContent(proposalId: string, auth: Auth, signal?: AbortS
 
 export function fetchPagePictures(proposalId: string, auth: Auth, signal?: AbortSignal): Promise<PagePictureSlot[]> {
   return contentStudioGet<PagePictureSlot[]>(`${CONTENT_STUDIO_PAGE_CONTENT_PATH}/${proposalId}/pictures`, auth, signal);
+}
+
+export function fetchPageLinks(proposalId: string, auth: Auth, signal?: AbortSignal): Promise<PageLinkSlot[]> {
+  return contentStudioGet<PageLinkSlot[]>(`${CONTENT_STUDIO_PAGE_CONTENT_PATH}/${proposalId}/links`, auth, signal);
 }
 
 const generatedPath = (proposalId: string) => `/${proposalId}/generated-pictures`;
@@ -173,7 +201,12 @@ export function rewritePageSection(
 
 export function createPageDraft(
   proposalId: string,
-  body: { expectedRevision: number; acceptedSectionIds: string[]; pictures: PageContentPictureChoice[] },
+  body: {
+    expectedRevision: number;
+    acceptedSectionIds: string[];
+    pictures: PageContentPictureChoice[];
+    links: PageContentLinkChoice[];
+  },
   auth: Auth,
   signal?: AbortSignal,
 ) {

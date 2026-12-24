@@ -309,6 +309,49 @@ public sealed class PagePlanValidatorTests
     }
 
     [Fact]
+    public void PlanningCatalogue_OffersTheBlocksThatSuitTheRequest_AndSaysWhichWereLeftOut()
+    {
+        ScopedComponentIntelligenceCatalogue one = Catalogue(ready: true);
+        ComponentIntelligenceEntry hero = one.AllowedComponents[0];
+        ComponentPlacementConstraint place = hero.Placement[0];
+        ComponentIntelligenceEntry Block(string name, string purpose = ComponentPurposeIds.Hero, ComponentPlacementConstraint? placement = null, bool usable = true) => hero with
+        {
+            Key = Guid.NewGuid(), Alias = name, Name = name,
+            Purpose = hero.Purpose with { PurposeId = purpose, DisplayName = purpose },
+            Placement = [placement ?? place],
+            Readiness = usable ? hero.Readiness : hero.Readiness with { BlocksAutomaticComposition = true },
+        };
+        ComponentIntelligenceEntry layout = Block("Zz layout", "layout");
+        ComponentIntelligenceEntry inside = Block("Services overview", "overview", place with
+        {
+            AllowAtRoot = false,
+            AcceptedAreas = [new ComponentAreaAcceptance { AreaKey = Area, AreaAlias = "main", ParentBlockContentTypeKey = layout.Key, DataTypeKey = DataType, Acceptance = AreaAcceptanceKind.Allowed }],
+        });
+        ComponentIntelligenceEntry rare = Block("Zz opening hours", "hours");
+        ComponentIntelligenceEntry chosen = Block("Zz chosen");
+        ComponentIntelligenceEntry unusable = Block("Services member", usable: false);
+        ComponentIntelligenceEntry[] many = [.. Enumerable.Range(0, 60).Select(i => Block($"Block {i:00}"))];
+        ScopedComponentIntelligenceCatalogue scoped = one with { AllowedComponents = [unusable, .. many, layout, inside, rare, chosen] };
+        PagePlanSubmitRequest request = Request();
+        request.PreferredComponentKeys = [chosen.Key];
+
+        PagePlanComponentSelection.Result result = PagePlanComponentSelection.Select(scoped, request, 48);
+
+        Assert.Equal(48, result.Selected.Count);
+        Assert.Equal(["Zz chosen", "Services overview"], result.Selected.Take(2).Select(c => c.Name));
+        Assert.Contains(layout, result.Selected);
+        Assert.Contains(rare, result.Selected);
+        Assert.DoesNotContain(unusable, result.Selected);
+        Assert.DoesNotContain(unusable, result.Omitted);
+        Assert.Equal(16, result.Omitted.Count);
+        Assert.Equal(result.Selected, PagePlanComponentSelection.Select(scoped with { AllowedComponents = [.. scoped.AllowedComponents.Reverse()] }, request, 48).Selected);
+        string notice = PagePlanComponentSelection.Notice(result)!;
+        Assert.Contains("the 48 that suit your request best", notice, StringComparison.Ordinal);
+        Assert.Contains("and 6 more", notice, StringComparison.Ordinal);
+        Assert.Null(PagePlanComponentSelection.Notice(PagePlanComponentSelection.Select(one, request, 48)));
+    }
+
+    [Fact]
     public void NotReadyComponent_IsAcceptedForReview_ButNotExecutable()
     {
         ScopedComponentIntelligenceCatalogue scoped = Catalogue(ready: false);

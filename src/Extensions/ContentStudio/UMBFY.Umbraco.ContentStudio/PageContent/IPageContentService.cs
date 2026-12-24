@@ -29,6 +29,12 @@ public interface IPageContentService
     /// </summary>
     Task<IReadOnlyList<PagePictureSlot>?> GetPicturesAsync(Guid proposalId, IUser user, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Every place for a link, with words for it and pages of this website that may fit. Null when the content does not
+    /// exist for this user.
+    /// </summary>
+    Task<IReadOnlyList<PageLinkSlot>?> GetLinksAsync(Guid proposalId, IUser user, CancellationToken cancellationToken = default);
+
     Task<PageContentView> CreateDraftAsync(
         Guid proposalId,
         PageContentCreateDraftRequest request,

@@ -3,6 +3,12 @@
 ## Unreleased
 
 ### Next
+- **Added:** blocks with a required link or page picker can be used by AI. You choose the link when you review the text: a page
+  that Content Studio suggests, any other page, or a web address. AI proposes the words of the link, never the address.
+- **Fixed:** page planning told AI about the first 48 blocks only. It now offers the blocks that suit your request best, at
+  least one for every purpose, and the plan says which blocks were left out. Blocks that AI cannot fill no longer take a place.
+- **Fixed:** the Blocks screen said that AI fills alternative texts, addresses and codes, and that you fill lists that AI
+  writes. It now shows what really happens.
 - **Changed:** Content Studio works out by itself which field is the heading, main text, search title and so on. Nobody has to
   link fields first, and new fields are picked up. Only unclear cases are listed under "Needs your choice". Your own choices
   always win, also "Not used". Suggestions made before the upgrade may ask to be created again, because the fields changed.

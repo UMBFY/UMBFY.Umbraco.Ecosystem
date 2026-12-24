@@ -32,11 +32,10 @@ const READINESS: Record<string, { term: string; color: "positive" | "warning" | 
 };
 
 const FILLED_BY: Record<string, string> = {
-  "ai-generatable": "contentStudio_blocksFilledByAi",
-  "deterministically-configurable": "contentStudio_blocksFilledBySetting",
-  "reference-selection-required": "contentStudio_blocksFilledByChoice",
-  "human-input-required": "contentStudio_blocksFilledByYou",
-  unsupported: "contentStudio_blocksFilledByYou",
+  ai: "contentStudio_blocksFilledByAi",
+  choice: "contentStudio_blocksFilledByChoice",
+  default: "contentStudio_blocksFilledBySetting",
+  you: "contentStudio_blocksFilledByYou",
 };
 
 @customElement("umbfy-content-studio-component-explorer")
@@ -528,7 +527,7 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
             (p) => html`<tr>
               <td class="name"><strong>${p.name}</strong></td>
               <td>
-                ${this.localize.term(FILLED_BY[p.generationClass] ?? "contentStudio_blocksFilledByYou")}
+                ${this.localize.term(FILLED_BY[p.filledBy ?? "you"] ?? "contentStudio_blocksFilledByYou")}
               </td>
               <td>${p.mandatory ? this.localize.term("contentStudio_blocksRequired") : "—"}</td>
             </tr>`,
