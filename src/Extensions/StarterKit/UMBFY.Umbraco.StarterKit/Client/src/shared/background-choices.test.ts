@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { BACKGROUND_KINDS, GRADIENT_DIRECTIONS, HERO_CONTENT_TYPE_KEY, OVERLAY_STOPS, showsContentOverlay } from "./background-choices.js";
+import { BACKGROUND_KINDS, backgroundKindChoices, GRADIENT_DIRECTIONS, HERO_CONTENT_TYPE_KEY, OVERLAY_STOPS, imageReadability, showsContentOverlay } from "./background-choices.js";
+import { contrastRatio } from "../api/design.api.js";
 import { headingLooks, headingOwnedSettings, TEXT_PRESETS } from "./typography.js";
 
 describe("background choices (0.77)", () => {
   it("offers every kind the renderer knows, as tiles", () => {
-    expect(BACKGROUND_KINDS.map((k) => k.value)).toEqual(["scheme", "gradient", "media", "transparent", "custom"]);
+    expect(BACKGROUND_KINDS.map((k) => k.value)).toEqual(["media", "video"]);
+    // An older kind still shows on a block that uses it, and only there.
+    expect(backgroundKindChoices("gradient").map((k) => k.value)).toEqual(["media", "video", "gradient"]);
+    expect(backgroundKindChoices("scheme").map((k) => k.value)).toEqual(["media", "video", "scheme"]);
+    expect(backgroundKindChoices("inherit").map((k) => k.value)).toEqual(["media", "video"]);
     expect(GRADIENT_DIRECTIONS.map((d) => d.angle)).toEqual([0, 45, 90, 135, 180, 225, 270, 315]);
     // 135° is the default direction and must be one of the arrows.
     expect(GRADIENT_DIRECTIONS.some((d) => d.angle === 135)).toBe(true);
@@ -33,5 +38,28 @@ describe("heading style vs the Heading editor (0.77)", () => {
   it("offers heading sizes, plus the current look when it is another", () => {
     expect(headingLooks(TEXT_PRESETS, undefined).map((p) => p.group)).toEqual(["Display", "Display", "Display", "Heading", "Heading", "Heading", "Heading"]);
     expect(headingLooks(TEXT_PRESETS, "type.body").some((p) => p.roleId === "type.body")).toBe(true);
+  });
+});
+
+
+describe("text on an image (0.105)", () => {
+  it("passes light text through a strong dark overlay on any photo", () => {
+    expect(imageReadability("#ffffff", "#000000", 0.6, contrastRatio).pass).toBe(true);
+  });
+
+  it("fails a weak overlay and names the strength that fixes it", () => {
+    const check = imageReadability("#ffffff", "#000000", 0.2, contrastRatio);
+    expect(check.pass).toBe(false);
+    expect(check.needed).toBeGreaterThan(0.2);
+    expect(imageReadability("#ffffff", "#000000", check.needed!, contrastRatio).pass).toBe(true);
+  });
+
+  it("checks dark text against black, the worst photo for it", () => {
+    expect(imageReadability("#111111", "#ffffff", 0, contrastRatio).pass).toBe(false);
+    expect(imageReadability("#111111", "#ffffff", 0.8, contrastRatio).pass).toBe(true);
+  });
+
+  it("knows when no strength can help: text the colour of its overlay", () => {
+    expect(imageReadability("#ffffff", "#f8f8f8", 0, contrastRatio).needed).toBeUndefined();
   });
 });

@@ -208,3 +208,24 @@ On the test host, published blocks on Harbor Physio's home page were checked at 
 - **Escaping:** the code, including `<script>alert(…)</script>`, rendered as text, and no dialog opened.
 - **Copy:** put exactly the original code on the clipboard and announced "Copied".
 - **Layout:** no sideways overflow.
+
+## Automated acceptance (#272)
+
+QA suite `17-maps-and-embeds` checks on a rendered page what the unit tests check on a string:
+
+- A Safe Embed names the host it would call (`data-umbfy-embed-host`) before the visitor connects to it, shows
+  the notice, and puts no frame in the page until the button is pressed. The frame that then appears has a
+  title and a sandbox.
+- An HTML Embed renders through `srcdoc` in a frame whose sandbox **withholds `allow-same-origin`**. That is
+  what stops an editor's script reading this website's cookies, calling the backoffice or rewriting the page
+  around it; the test fails if `allow-same-origin` ever appears there.
+- None of these pages carries inline script that calls `alert(` or `document.write`, an inline event handler
+  (`onclick`, `onerror`, `onload`) or a `javascript:` link. Editor content never becomes executable code on
+  this origin.
+
+**Result:** 16/16 at 1440, 768 and 390 on a real Umbraco 18 host and again on a real Umbraco 17 host,
+2026-12-21, package 0.104.0.
+
+Who may paste HTML is configuration, not markup: `UMBFY:StarterKit:HtmlEmbed:EditorGroups` defaults to
+`admin`, so an ordinary editor can move, hide, delete or re-head an HTML Embed block but a save that changes
+its HTML is refused. `UMBFY:StarterKit:HtmlEmbed:Enabled` turns the block off for a whole installation.

@@ -100,6 +100,9 @@ public sealed record UmbfySiteContext(
     /// <summary>Where and how breadcrumbs render (Site Settings › Website).</summary>
     public BreadcrumbChrome BreadcrumbChrome { get; init; } = BreadcrumbChrome.Default;
 
+    /// <summary>Look of the page title band (0.105). Site-wide; a page can still hide the band.</summary>
+    public PageBannerChrome PageBannerChrome { get; init; } = PageBannerChrome.Default;
+
     /// <summary>Optional notice shown on every page (Site Settings › Website).</summary>
     public string? CommonNotice { get; init; }
 }
@@ -127,6 +130,7 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
     private readonly ILogger<UmbfySiteContextFactory> _logger;
     private readonly Themes.IUmbfyThemeAssets? _designedThemes;
     private readonly Themes.ThemePreviewStore? _previews;
+    private readonly Design.IActiveSectionStyles? _sections;
 
     public UmbfySiteContextFactory(
         IBuiltInThemes builtIn,
@@ -142,10 +146,12 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         IHttpContextAccessor http,
         ILogger<UmbfySiteContextFactory> logger,
         Themes.IUmbfyThemeAssets? designedThemes = null,
-        Themes.ThemePreviewStore? previews = null)
+        Themes.ThemePreviewStore? previews = null,
+        Design.IActiveSectionStyles? sections = null)
     {
         _designedThemes = designedThemes;
         _previews = previews;
+        _sections = sections;
         _builtIn = builtIn;
         _compiler = compiler;
         _cache = cache;
@@ -193,6 +199,9 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         FooterRenderModel footer = BuildFooter(footerSource, websiteFooter, values, brand, siteName, theme, settings.Contact, render);
         PageLayout layout = PageLayout.For(page);
         BreadcrumbTrail breadcrumbs = values.Bool(SiteBuilderAliases.ShowBreadcrumbs, defaultValue: true) &&
+                                      // The page's own switch, on unless an editor turned it off. The site-wide
+                                      // one still wins: a website with breadcrumbs off shows none anywhere.
+                                      PublishedValues.Bool(page, SiteBuilderAliases.PageBreadcrumbs, defaultValue: true) &&
                                       !layout.HidesBreadcrumbs && !PublishedContentCompat.SameAs(page, root)
             ? BuildBreadcrumbs(page, root)
             : BreadcrumbTrail.Empty;
@@ -219,6 +228,7 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             BreadcrumbChrome = new BreadcrumbChrome(
                 BreadcrumbChrome.ParsePlacement(values.Text(SiteBuilderAliases.BreadcrumbPlacement)),
                 BreadcrumbChrome.ParseStyle(values.Text(SiteBuilderAliases.BreadcrumbStyle))),
+            PageBannerChrome = new PageBannerChrome(PageBannerChrome.Parse(values.Text(SiteBuilderAliases.PageBannerStyle))),
             CommonNotice = values.Text(SiteBuilderAliases.CommonNotice),
         };
     }
@@ -313,6 +323,7 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         if (_previews?.Find(_http.HttpContext?.Request.Query[Themes.ThemePreviewStore.QueryKey].ToString()) is { } preview)
         {
             _http.HttpContext!.Items[Themes.ThemePreviewStore.QueryKey] = true;
+            _sections?.Set(preview.Sections);
             return (preview.Theme, new UmbfyThemeStylesheet(null, preview.Css, preview.FontsHref));
         }
 
@@ -323,6 +334,9 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
                 if (ThemeNodeFor(page, root, values) is { } themeNode &&
                     await _designedThemes.ForThemeNodeAsync(themeNode, cancellationToken).ConfigureAwait(false) is { } designed)
                 {
+                    // The blocks of this page are mapped after this: they resolve a stored section style id
+                    // against the theme actually in use (ADR-0022 level 3).
+                    _sections?.Set(designed.Sections);
                     return (designed.Theme, new UmbfyThemeStylesheet(
                         designed.StylesheetHref,
                         null,
@@ -702,7 +716,10 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             cta.IsEmpty ? null : cta,
             _links.ResolveMany(source.Links(SiteBuilderAliases.LegalLinks)).Where(l => l.CanRender).ToArray(),
             design.IsEmpty ? null : design,
-            newsletter);
+            newsletter)
+        {
+            ShowCredit = site.Bool(SiteBuilderAliases.ShowSiteCredit, defaultValue: true),
+        };
     }
 
     /// <summary>The website's social profiles (Settings › Company), in order.</summary>

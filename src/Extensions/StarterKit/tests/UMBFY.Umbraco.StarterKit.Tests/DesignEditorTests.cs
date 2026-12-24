@@ -169,14 +169,44 @@ public sealed class DesignEditorTests
     public void GradientBackground_UsesSchemeColours_AndTheChosenTextScheme()
     {
         BlockAppearance look = Map(("background", $$"""{"schemaVersion":"{{Pev}}","mode":"preset","kind":"gradient","gradient":{"type":"linear","from":"brand","to":"dark","angle":90},"schemeId":"dark"}"""));
-        Assert.Contains("background-image:linear-gradient(90deg, var(--umbfy-scheme-brand-bg), var(--umbfy-scheme-dark-bg));", look.InlineStyle);
+        Assert.Contains("background-image:linear-gradient(90deg,var(--umbfy-scheme-brand-bg),var(--umbfy-scheme-dark-bg));", look.InlineStyle);
         Assert.Contains("umbfy-scheme--dark", look.Classes);
         Assert.Contains("umbfy-on-dark", look.Classes);
 
         BlockAppearance radial = Map(("background", $$$"""{"schemaVersion":"{{{Pev}}}","mode":"preset","kind":"gradient","gradient":{"type":"radial","from":"accent","to":"brand"}}"""));
-        Assert.StartsWith("background-image:radial-gradient(circle at center, var(--umbfy-scheme-accent-bg)", radial.InlineStyle);
+        Assert.StartsWith("background-image:radial-gradient(circle at center,var(--umbfy-scheme-accent-bg)", radial.InlineStyle);
         Assert.Contains("umbfy-scheme--accent", radial.Classes);
         Assert.Contains("umbfy-on-dark", radial.Classes);
+
+        BlockAppearance conic = Map(("background", $$$"""{"schemaVersion":"{{{Pev}}}","mode":"preset","kind":"gradient","gradient":{"type":"conic","from":"accent","to":"brand","angle":45}}"""));
+        Assert.StartsWith("background-image:conic-gradient(from 45deg at 50% 50%,var(--umbfy-scheme-accent-bg)", conic.InlineStyle);
+    }
+
+    /// <summary>0.105: a video background carries the file for umbfy-bg-video.js and the poster as the image.</summary>
+    [Fact]
+    public void VideoBackground_CarriesTheFileThePosterAndTheOverlay()
+    {
+        Guid film = Guid.NewGuid();
+        Guid still = Guid.NewGuid();
+        FakeMediaResolver media = new();
+        media.ByKey[film] = "/media/loop.mp4";
+        media.ByKey[still] = "/media/still.jpg";
+        BlockAppearance look = Map(media, ("background",
+            $$"""{"schemaVersion":"{{Pev}}","mode":"preset","kind":"video","mediaKey":"{{film}}","posterMediaKey":"{{still}}","schemeId":"dark","overlayOpacity":0.5}"""));
+
+        Assert.Contains("--umbfy-bg-video:url('/media/loop.mp4');", look.InlineStyle);
+        Assert.Contains("background-image:url('/media/still.jpg');", look.InlineStyle);
+        Assert.Contains("umbfy-has-bg-video", look.Classes);
+        Assert.Contains("umbfy-has-bg-image", look.Classes);
+        Assert.Contains("umbfy-has-overlay", look.Classes);
+        Assert.Contains("umbfy-on-dark", look.Classes);
+
+        // Not a video file (an image picked by mistake, or a script): nothing is rendered for it.
+        media.ByKey[film] = "/media/photo.jpg";
+        BlockAppearance wrong = Map(media, ("background",
+            $$"""{"schemaVersion":"{{Pev}}","mode":"preset","kind":"video","mediaKey":"{{film}}"}"""));
+        Assert.DoesNotContain("umbfy-has-bg-video", wrong.Classes);
+        Assert.DoesNotContain("--umbfy-bg-video", wrong.InlineStyle ?? string.Empty);
     }
 
     [Fact]
@@ -195,6 +225,16 @@ public sealed class DesignEditorTests
         Assert.Contains("--umbfy-bg-image-sm:url('/media/tall.jpg');", look.InlineStyle);
         Assert.Contains("--umbfy-overlay-color:var(--umbfy-scheme-dark-bg);", look.InlineStyle);
         Assert.Contains("umbfy-has-overlay", look.Classes);
+        Assert.DoesNotContain("background-repeat", look.InlineStyle);
+
+        // 0.105: natural size and a repeat tile a pattern; an unknown repeat writes nothing.
+        BlockAppearance tiled = Map(media, ("background",
+            $$"""{"schemaVersion":"{{Pev}}","mode":"preset","kind":"media","mediaKey":"{{image}}","fit":"auto","repeat":"repeat-x"}"""));
+        Assert.Contains("background-size:auto;", tiled.InlineStyle);
+        Assert.Contains("background-repeat:repeat-x;", tiled.InlineStyle);
+        BlockAppearance bad = Map(media, ("background",
+            $$"""{"schemaVersion":"{{Pev}}","mode":"preset","kind":"media","mediaKey":"{{image}}","repeat":"space;color:red"}"""));
+        Assert.DoesNotContain("background-repeat", bad.InlineStyle);
         Assert.Contains("umbfy-has-bg-mobile", look.Classes);
         Assert.Contains("umbfy-scheme--dark", look.Classes);
         Assert.Contains("umbfy-on-dark", look.Classes);
@@ -242,7 +282,13 @@ public sealed class DesignEditorTests
         Assert.True(v.ValidateBackground(new BackgroundStyleValue(Pev, StyleValueMode.Preset, Kind: "scheme", SchemeId: "brand")).IsValid);
         Assert.False(v.ValidateBackground(new BackgroundStyleValue(Pev, StyleValueMode.Preset, Kind: "scheme")).IsValid);
         Assert.True(v.ValidateBackground(new BackgroundStyleValue(Pev, StyleValueMode.Preset, Kind: "gradient", Gradient: new BackgroundGradient("linear", "brand", "dark", 45))).IsValid);
-        Assert.False(v.ValidateBackground(new BackgroundStyleValue(Pev, StyleValueMode.Preset, Kind: "gradient", Gradient: new BackgroundGradient("conic", "brand", "dark"))).IsValid);
+        Assert.False(v.ValidateBackground(new BackgroundStyleValue(Pev, StyleValueMode.Preset, Kind: "video")).IsValid);
+        Assert.True(v.ValidateBackground(new BackgroundStyleValue(Pev, StyleValueMode.Preset, Kind: "video", MediaKey: Guid.NewGuid())).IsValid);
+        // 0.105: conic ("Angular") joined linear and radial; anything else is still refused.
+        Assert.True(v.ValidateBackground(new BackgroundStyleValue(Pev, StyleValueMode.Preset, Kind: "gradient", Gradient: new BackgroundGradient("conic", "brand", "dark"))).IsValid);
+        Assert.False(v.ValidateBackground(new BackgroundStyleValue(Pev, StyleValueMode.Preset, Kind: "gradient", Gradient: new BackgroundGradient("spiral", "brand", "dark"))).IsValid);
+        Assert.True(v.ValidateBackground(new BackgroundStyleValue(Pev, StyleValueMode.Preset, Kind: "media", MediaKey: Guid.NewGuid(), Fit: "auto", Repeat: "repeat-x")).IsValid);
+        Assert.False(v.ValidateBackground(new BackgroundStyleValue(Pev, StyleValueMode.Preset, Kind: "media", MediaKey: Guid.NewGuid(), Repeat: "space;color:red")).IsValid);
         Assert.False(v.ValidateBackground(new BackgroundStyleValue(Pev, StyleValueMode.Preset, Kind: "media", MediaKey: Guid.NewGuid(), Position: "upper")).IsValid);
 
         Assert.True(v.ValidateButton(new ButtonStyleValue(Pev, StyleValueMode.Preset, Variant: "my-style")).IsValid);

@@ -2,7 +2,7 @@
 
 > **Status: Design Accepted for OD-09 (2026-12-04).** This document remains the design reference. Mapping persistence
 > implementation is milestone work (M3.1 / write-capable generation gates), not this file.
-> [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md) is **Accepted** with ADR-0019.
+> [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md) is **Accepted** with ADR-0026.
 > Decisions: [OWNER-DECISIONS.md](OWNER-DECISIONS.md) (OD-09 Accepted). Part of the
 > [M3 architecture](M3-ARCHITECTURE.md).
 

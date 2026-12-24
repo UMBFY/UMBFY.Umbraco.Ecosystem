@@ -565,7 +565,7 @@ public sealed class DependencyBoundaryTests
     {
         // Packages install Hub as a NuGet dependency but their code may use Shared contracts only, so a Hub
         // assembly reference (any Hub type used) fails here.
-        // Content Studio may also reference ContentStudio.AI.Abstractions (ADR-0020 family contract).
+        // Content Studio may also reference ContentStudio.AI.Abstractions (ADR-0027 family contract).
         string[] allowed = selfName == "UMBFY.Umbraco.ContentStudio"
             ? ["UMBFY.Umbraco.Shared", "UMBFY.Umbraco.ContentStudio.AI.Abstractions"]
             : ["UMBFY.Umbraco.Shared"];

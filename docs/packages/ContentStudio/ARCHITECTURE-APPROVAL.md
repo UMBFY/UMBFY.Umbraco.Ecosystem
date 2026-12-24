@@ -1,12 +1,12 @@
 # Content Studio M3 — architecture approval checklist
 
 > **Purpose.** Explicit owner sign-off for OD-01…OD-13 and the ADR-0018 amendments in
-> [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md).
+> [ADR-0026](../../architecture/adr/0026-content-studio-m3-architecture-amendments.md).
 > Merging readiness docs ([#387](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/pull/387)) did **not** accept any
 > decision. Do not treat silence, draft PRs or agent recommendations as acceptance.
 >
-> **2026-12-04 — owner M3.2.2B task brief** accepted OD-01 (with ADR-0019), OD-04, OD-05, the M3.2.2 portion of OD-08,
-> the connection-table portion of OD-06 and the connection-audit retention portion of OD-07, plus ADR-0020 for the
+> **2026-12-04 — owner M3.2.2B task brief** accepted OD-01 (with ADR-0026), OD-04, OD-05, the M3.2.2 portion of OD-08,
+> the connection-table portion of OD-06 and the connection-audit retention portion of OD-07, plus ADR-0027 for the
 > credential/egress design.
 >
 > **2026-12-04 — owner M3 generation architecture approval** (`harikrishna43`) accepted **OD-06**, **OD-07**,
@@ -44,7 +44,7 @@ incremental per milestone even when the decision is Accepted.
 
 | ID | Decision | Recommended | Gates | Owner status | Date / note |
 | --- | --- | --- | --- | --- | --- |
-| OD-01 | Accept ADR-0018 **with** [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) amendments | Accept with amendments | All M3 | **Accepted** | 2026-12-04 — owner M3.2.2B task brief; with all ADR-0019 amendments |
+| OD-01 | Accept ADR-0018 **with** [ADR-0026](../../architecture/adr/0026-content-studio-m3-architecture-amendments.md) amendments | Accept with amendments | All M3 | **Accepted** | 2026-12-04 — owner M3.2.2B task brief; with all ADR-0026 amendments |
 | OD-02 | Free vs paid capability boundary | Free core; paid generation | Licence keys; M3.2+ | **Proposed** | |
 | OD-03 | Initial provider packages | OpenAI, Gemini, Ollama first | M3.2.3–M3.2.5 | **Accepted** | 2026-12-04 — M3.2.3 owner brief; OpenAI ships first; Gemini/Ollama deferred |
 | OD-04 | Credential storage | DP + **core** table; fail-closed | M3.2.2 | **Accepted** | 2026-12-04 — owner M3.2.2B task brief |
@@ -59,15 +59,15 @@ incremental per milestone even when the decision is Accepted.
 | OD-13 | Background execution | Lease-based hosted worker | M3.3 | **Accepted** | 2026-12-04 — owner M3 generation architecture approval |
 | OD-14 | Modular AI provider packaging | Independent `AI.*` NuGets + BYOK; Abstractions not Shared | M3.2.* | **Accepted (distribution only)** | 2026-12-03 |
 
-## ADR-0020 (modular providers)
+## ADR-0027 (modular providers)
 
 | Item | Owner status |
 | --- | --- |
-| ADR-0020 packaging + discovery + family dependency direction | **Accepted** (distribution, OD-14, 2026-12-03) |
+| ADR-0027 packaging + discovery + family dependency direction | **Accepted** (distribution, OD-14, 2026-12-03) |
 | Credential persistence / egress design matching OD-14 + OD-04/OD-05 | **Accepted** — 2026-12-04 (M3.2.2B brief) |
 | First-wave concrete provider packages (OD-03) | **Accepted** — OpenAI first (M3.2.3); Gemini/Ollama deferred until OpenAI E2E |
 
-## ADR amendments covered by OD-01 / ADR-0019
+## ADR amendments covered by OD-01 / ADR-0026
 
 | # | Amendment | Owner status |
 | --- | --- | --- |
@@ -85,13 +85,13 @@ incremental per milestone even when the decision is Accepted.
 
 | Accepted | Unlocks |
 | --- | --- |
-| OD-01 (+ ADR-0019) | Architecture baseline |
+| OD-01 (+ ADR-0026) | Architecture baseline |
 | OD-04 | Core-owned protected credential table, key-ring canary, fail-closed credential use |
 | OD-05 | Per-connection, per-site consent records with policy `content-studio-transmission-consent-v1` |
 | OD-06 (AI connection tables only) | Migration step `content-studio-ai-connections-v1` |
 | OD-07 (connection audit only) | 12-month connection audit retention |
 | OD-08 (M3.2.2 policies only) | Connection, credential, consent, test and audit policies |
-| ADR-0020 (credential/egress design) | Named egress client, SSRF guard, provider discovery of connections |
+| ADR-0027 (credential/egress design) | Named egress client, SSRF guard, provider discovery of connections |
 
 ## Set accepted for M3 generation (2026-12-04)
 
@@ -110,7 +110,7 @@ Gemini/Ollama deferred. See [DELIVERY-PLAN.md](DELIVERY-PLAN.md) and [OWNER-DECI
 
 **Still Proposed / not authorised by this approval:** OD-02 licence feature keys; OD-11 score claims; OD-12 Marketing
 product; automatic publish; mandatory external queue/cloud inference; **OD-15** Sign in with ChatGPT distribution;
-**OD-16** SIWC personal binding / background rules; draft **ADR-0021**.
+**OD-16** SIWC personal binding / background rules; draft **ADR-0028**.
 
 ## M3.8 Sign in with ChatGPT / BYOAI (2026-12-05 PR A)
 
@@ -120,7 +120,7 @@ product; automatic publish; mandatory external queue/cloud inference; **OD-15** 
 | BYOAI posture | UMBFY never funds/shares AI subscriptions; licensing ≠ AI consumption | **Accepted with OD-15** | Product boundary |
 | OD-15 SIWC distribution | Prefer direct install↔OpenAI; optional callback broker only if proven required | **Accepted** — 2026-12-05 M3.8B brief | PR B foundation + later C |
 | OD-16 SIWC tenancy + background | Personal-by-default; multi-install isolation; unattended deny | **Accepted** — 2026-12-05 M3.8B brief | PR B–E policy |
-| ADR-0021 distribution principles | Accept with OD-15/OD-16 | **Accepted (principles)** — 2026-12-05 | Direct auth; broker needs separate ADR if required |
+| ADR-0028 distribution principles | Accept with OD-15/OD-16 | **Accepted (principles)** — 2026-12-05 | Direct auth; broker needs separate ADR if required |
 | Provider-independent OAuth foundation | Authorised before OpenAI commercial eligibility | **Authorised** — M3.8B | Core OAuth PKCE / credentials |
 | OpenAI commercial client / plan-usage allowlist | Owner submits interest form; verify multi-install redirects | **Outstanding (provider)** | Operational Continue with ChatGPT |
 | Advertise ChatGPT login in Settings | Only after official integration approved | **Not authorised** | — |
@@ -137,7 +137,7 @@ claim commercial SIWC until OpenAI eligibility is confirmed.
 | --- | --- | --- | --- |
 | OD-17 business/brand domain | Structured documents; multi-profile; site assignment; culture inheritance; revisions + audit | **Accepted** — 2026-12-05 M3.9 brief | M3.9.1 persistence/API |
 | OD-18 BI permissions | Named view/manage/discovery/review policies (OD-08) | **Accepted** — 2026-12-05 M3.9 brief | M3.9.1+ controllers |
-| ADR-0022 | Accept for deterministic foundations | **Accepted** — 2026-12-05 | Schema 9 |
+| ADR-0029 | Accept for deterministic foundations | **Accepted** — 2026-12-05 | Schema 9 |
 | Design [M3.9-BUSINESS-INTELLIGENCE.md](M3.9-BUSINESS-INTELLIGENCE.md) | Accept as delivery split + contracts | **Accepted (design)** | PR A–F sequencing |
 | Website extraction / AI discovery / context builder / BI UI | Later PRs B–E | **Authorised as sequence**; implement per PR | M3.9.2–M3.9.5 |
 | Operational ChatGPT login / new providers / vector / crawler | Out of scope | **Not authorised** | — |

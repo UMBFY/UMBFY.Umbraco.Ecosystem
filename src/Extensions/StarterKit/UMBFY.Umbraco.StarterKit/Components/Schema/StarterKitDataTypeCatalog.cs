@@ -24,6 +24,41 @@ public static class StarterKitDataTypeCatalog
     public const string DocumentPickerUiAlias = "Umb.PropertyEditorUi.DocumentPicker";
     public const string RichTextUiAlias = "Umb.PropertyEditorUi.Tiptap";
 
+    /// <summary>
+    /// 0.105: the editor's toolbar for <see cref="RichTextKey"/> (it shipped with none). Source view is included:
+    /// whatever HTML is typed there is still sanitised on render (<c>RichText.Sanitize</c>: no scripts, iframes,
+    /// event handlers or script URLs). Font family, size and colours are left out so text follows the theme, and
+    /// Embed is left out because the sanitiser removes its iframe. Aliases are the same on Umbraco 17 and 18.
+    /// </summary>
+    public static readonly string[] RichTextExtensions =
+    [
+        "Umb.Tiptap.RichTextEssentials", "Umb.Tiptap.Anchor", "Umb.Tiptap.Blockquote", "Umb.Tiptap.Bold",
+        "Umb.Tiptap.BulletList", "Umb.Tiptap.Figure", "Umb.Tiptap.Heading", "Umb.Tiptap.HorizontalRule",
+        "Umb.Tiptap.Image", "Umb.Tiptap.Italic", "Umb.Tiptap.Link", "Umb.Tiptap.MediaUpload", "Umb.Tiptap.OrderedList",
+        "Umb.Tiptap.Strike", "Umb.Tiptap.Subscript", "Umb.Tiptap.Superscript", "Umb.Tiptap.Table",
+        "Umb.Tiptap.TextAlign", "Umb.Tiptap.TrailingNode", "Umb.Tiptap.Underline", "Umb.Tiptap.WordCount",
+    ];
+
+    /// <summary>One row of groups; each group is a cluster of buttons.</summary>
+    public static readonly string[][][] RichTextToolbar =
+    [
+        [
+            ["Umb.Tiptap.Toolbar.SourceEditor", "Umb.Tiptap.Toolbar.Undo", "Umb.Tiptap.Toolbar.Redo"],
+            ["Umb.Tiptap.Toolbar.Heading2", "Umb.Tiptap.Toolbar.Heading3", "Umb.Tiptap.Toolbar.Heading4"],
+            [
+                "Umb.Tiptap.Toolbar.Bold", "Umb.Tiptap.Toolbar.Italic", "Umb.Tiptap.Toolbar.Underline",
+                "Umb.Tiptap.Toolbar.Strike", "Umb.Tiptap.Toolbar.Subscript", "Umb.Tiptap.Toolbar.Superscript",
+            ],
+            ["Umb.Tiptap.Toolbar.TextAlignLeft", "Umb.Tiptap.Toolbar.TextAlignCenter", "Umb.Tiptap.Toolbar.TextAlignRight"],
+            ["Umb.Tiptap.Toolbar.BulletList", "Umb.Tiptap.Toolbar.OrderedList", "Umb.Tiptap.Toolbar.Blockquote", "Umb.Tiptap.Toolbar.HorizontalRule"],
+            ["Umb.Tiptap.Toolbar.Link", "Umb.Tiptap.Toolbar.Unlink", "Umb.Tiptap.Toolbar.Anchor"],
+            ["Umb.Tiptap.Toolbar.MediaPicker", "Umb.Tiptap.Toolbar.Table", "Umb.Tiptap.Toolbar.CharacterMap"],
+            ["Umb.Tiptap.Toolbar.ClearFormatting"],
+        ],
+    ];
+
+    public static readonly string[][] RichTextStatusbar = [["Umb.Tiptap.Statusbar.ElementPath"], ["Umb.Tiptap.Statusbar.WordCount"]];
+
     public const string HeadingLevelName = "UMBFY - Heading Level";
     public const string RichTextName = "UMBFY - Rich Text";
     public const string DescriptionName = "UMBFY - Description";
@@ -55,6 +90,8 @@ public static class StarterKitDataTypeCatalog
     public const string MediaSourceName = "UMBFY - Media Source";
     public const string BackgroundEditorName = "UMBFY - Background Editor";
     public const string ButtonStylePickerName = "UMBFY - Button Style Picker";
+    /// <summary>0.104: the block-level picker for the theme's section styles (not the retired 0.69 picker).</summary>
+    public const string SectionStyleName = "UMBFY - Section Style";
     public const string SpacingPickerName = "UMBFY - Spacing Picker";
     public const string LayoutPickerName = "UMBFY - Layout Picker";
     public const string SectionAppearanceName = "UMBFY - Section Appearance";
@@ -118,6 +155,12 @@ public static class StarterKitDataTypeCatalog
     public static readonly Guid ResponsiveSettingsKey = Guid.Parse("a1000001-4444-4000-8000-000000000039");
     public static readonly Guid TrackingSettingsKey = Guid.Parse("a1000001-4444-4000-8000-00000000003a");
 
+    /// <summary>
+    /// 0.104: block-level Section Style picker. A new key: <c>…3e</c> (the 0.69 Section Style Picker) is retired
+    /// and would be deleted again by <see cref="StarterKitSchemaRetirement"/>.
+    /// </summary>
+    public static readonly Guid SectionStyleKey = Guid.Parse("a1000001-4444-4000-8000-000000000053");
+
     public static readonly Guid FeatureItemsKey = Guid.Parse("a1000001-4444-4000-8000-000000000041");
     public static readonly Guid CardItemsKey = Guid.Parse("a1000001-4444-4000-8000-000000000042");
     public static readonly Guid FaqItemsKey = Guid.Parse("a1000001-4444-4000-8000-000000000043");
@@ -165,6 +208,7 @@ public static class StarterKitDataTypeCatalog
         (MediaSourceName, MediaSourceKey),
         (BackgroundEditorName, BackgroundEditorKey),
         (ButtonStylePickerName, ButtonStylePickerKey),
+        (SectionStyleName, SectionStyleKey),
         (SpacingPickerName, SpacingPickerKey),
         (LayoutPickerName, LayoutPickerKey),
         (ResponsiveSettingsName, ResponsiveSettingsKey),
@@ -199,6 +243,7 @@ public static class StarterKitDataTypeCatalog
             [MediaSourceName] = PropertyEditorCatalog.MediaSource,
             [BackgroundEditorName] = PropertyEditorCatalog.BackgroundEditor,
             [ButtonStylePickerName] = PropertyEditorCatalog.ButtonStylePicker,
+            [SectionStyleName] = PropertyEditorCatalog.SectionStylePicker,
             [SpacingPickerName] = PropertyEditorCatalog.SpacingPicker,
             [LayoutPickerName] = PropertyEditorCatalog.LayoutPicker,
             [ResponsiveSettingsName] = PropertyEditorCatalog.ResponsiveEditor,

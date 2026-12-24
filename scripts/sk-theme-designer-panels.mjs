@@ -6,6 +6,7 @@
 import { createRequire } from "module";
 import { mkdirSync, writeFileSync } from "fs";
 import { join } from "path";
+import { chromiumExecutablePath } from "./lib/chromium-path.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = (() => {
@@ -30,7 +31,7 @@ mkdirSync(out, { recursive: true });
 const report = { base, kitMatch, panels: [], issues: [], ok: true };
 
 const browser = await chromium.launch({
-  executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined,
+  executablePath: chromiumExecutablePath(),
   headless: true,
 });
 const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1600, height: 1100 } });

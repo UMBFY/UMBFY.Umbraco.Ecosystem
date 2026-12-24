@@ -50,13 +50,26 @@ public sealed class Sk089LogoCloudTests
 
     [Theory]
     [InlineData("static-grid")]
-    [InlineData("inline-row")]
     [InlineData("bordered")]
     [InlineData("muted")]
     [InlineData("cards")]
     [InlineData("split")]
     public void EachStyle_MarksItsList(string variant) =>
         Assert.Contains($"<ul class=\"umbfy-logo-cloud__list umbfy-logo-cloud__list--{variant}\">", Logo(variant), StringComparison.Ordinal);
+
+    [Fact]
+    public void TheScrollingRow_IsATabStopOfItsOwn_SoAKeyboardCanScrollIt()
+    {
+        // The inline row scrolls sideways on a phone. A scrolling region no keyboard can reach strands its
+        // content (WCAG 2.1.1), so the list takes a tab stop and a name that says what it does.
+        Assert.Contains(
+            "<ul class=\"umbfy-logo-cloud__list umbfy-logo-cloud__list--inline-row\" tabindex=\"0\" aria-label=\"Logos (scroll sideways)\">",
+            Logo("inline-row"),
+            StringComparison.Ordinal);
+
+        // A style that wraps instead of scrolling takes no tab stop: there would be nothing to scroll.
+        Assert.DoesNotContain("tabindex=\"0\"", Logo("static-grid"), StringComparison.Ordinal);
+    }
 
     [Fact]
     public void Images_UseTheMediaSize_OrNone_NeverAFixedBox()

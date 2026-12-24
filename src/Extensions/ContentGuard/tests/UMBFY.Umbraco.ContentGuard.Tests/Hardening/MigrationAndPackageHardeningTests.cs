@@ -43,7 +43,11 @@ public sealed class MigrationAndPackageHardeningTests
         Assert.Contains("<PackageTags>", csproj, StringComparison.Ordinal);
         Assert.Contains("umbraco-marketplace", csproj, StringComparison.Ordinal);
         Assert.Contains("<PackageReadmeFile>", csproj, StringComparison.Ordinal);
-        Assert.Contains("<PackageLicenseExpression>MIT</PackageLicenseExpression>", csproj, StringComparison.Ordinal);
+        // Commercial, not MIT: this package decides in its own code whether a paid capability runs, and MIT would
+        // grant every recipient the right to delete that check and redistribute. LicenceDeclarationTests owns the
+        // rule across every package; this keeps the package's own release check honest.
+        Assert.Contains("<PackageLicenseFile>LICENSE-COMMERCIAL.txt</PackageLicenseFile>", csproj, StringComparison.Ordinal);
+        Assert.DoesNotContain("<PackageLicenseExpression>", csproj, StringComparison.Ordinal);
         Assert.Contains("Umbraco.Cms", csproj, StringComparison.Ordinal);
     }
 

@@ -74,7 +74,7 @@ live with the rest of the product docs in [`docs/packages/ContentStudio`](../../
 - [M3-PROVIDERS-BYOK.md](../../../../docs/packages/ContentStudio/M3-PROVIDERS-BYOK.md): provider contract, credentials,
   SSRF/egress, transmission consent.
 - [M3-AI-PROVIDERS.md](../../../../docs/packages/ContentStudio/M3-AI-PROVIDERS.md) /
-  [ADR-0020](../../../../docs/architecture/adr/0020-content-studio-modular-ai-providers.md): independently installable
+  [ADR-0027](../../../../docs/architecture/adr/0027-content-studio-modular-ai-providers.md): independently installable
   `ContentStudio.AI.*` packages and `AI.Abstractions` (OD-14 distribution Accepted; adapters not implemented).
 - [M3-JOBS-PROPOSALS.md](../../../../docs/packages/ContentStudio/M3-JOBS-PROPOSALS.md): job and proposal state machines,
   persistence, retention.

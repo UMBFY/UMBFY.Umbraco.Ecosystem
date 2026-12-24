@@ -12,11 +12,16 @@
   const parallaxSel = '[class*="umbfy-cd--parallax-"]';
   const lists = ".umbfy-feature-grid__items,.umbfy-card-grid__items,.umbfy-testimonials__list,.umbfy-statistics__list,.umbfy-gallery__list,.umbfy-logo-cloud__list,.umbfy-icon-list,.umbfy-pricing__plans,.umbfy-faq__list,.umbfy-team__list,.umbfy-process__list,.umbfy-schedule__list,.umbfy-case-study__list,.umbfy-countdown__units";
   const reveal = (el) => el.classList.add("umbfy-in");
-  const strength = (el) => el.classList.contains("umbfy-cd--parallax-strong") ? 28 : el.classList.contains("umbfy-cd--parallax-medium") ? 16 : 8;
+  // Depth comes from --umbfy-parallax-strength, declared per class in umbfy-site.css, so the stylesheet is the
+  // one place the numbers live and a theme can override them. Read once per element, never inside the scroll tick.
+  const strength = (el) => {
+    const declared = Number.parseFloat(getComputedStyle(el).getPropertyValue("--umbfy-parallax-strength"));
+    return Number.isFinite(declared) ? Math.min(Math.max(declared, 0), 64) : 8;
+  };
 
   const start = () => {
     const elements = Array.from(document.querySelectorAll(animated));
-    const depth = Array.from(document.querySelectorAll(parallaxSel));
+    const depth = Array.from(document.querySelectorAll(parallaxSel), (el) => ({ el, s: strength(el) }));
     const observer = new IntersectionObserver((entries) => {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
@@ -49,10 +54,10 @@
     const tick = () => {
       ticking = false;
       const vh = window.innerHeight || 1;
-      for (const el of depth) {
+      for (const { el, s } of depth) {
         const r = el.getBoundingClientRect();
         const mid = r.top + r.height / 2;
-        const p = ((mid - vh / 2) / vh) * strength(el);
+        const p = ((mid - vh / 2) / vh) * s;
         el.style.setProperty("--umbfy-parallax", p.toFixed(2));
       }
     };

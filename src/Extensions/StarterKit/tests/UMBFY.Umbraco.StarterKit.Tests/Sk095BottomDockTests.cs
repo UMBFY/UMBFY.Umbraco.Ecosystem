@@ -203,6 +203,10 @@ public sealed class Sk095BottomDockTests
         Assert.Contains(":root:has(.umbfy-dock) body.umbfy-site { padding-bottom: var(--umbfy-dock-offset, 0px); }", css, StringComparison.Ordinal);
         Assert.Contains(":root:has(.umbfy-dock) .umbfy-consent {", css, StringComparison.Ordinal);
         Assert.Contains("html:not(.umbfy-js) .umbfy-dock__item--menu { display: none; }", css, StringComparison.Ordinal);
+        // #270: without min-width:0 the button keeps its min-content width and five entries' labels overlap
+        // on a phone. The label's own ellipsis only works once the button may shrink.
+        Assert.Contains("min-width: 0; max-width: 100%;", css, StringComparison.Ordinal);
+        Assert.Contains(".umbfy-dock__label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }", css, StringComparison.Ordinal);
         Assert.Matches(@"@media print \{\s*[^}]*\.umbfy-dock", css);
     }
 

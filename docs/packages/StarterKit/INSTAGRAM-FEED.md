@@ -79,7 +79,8 @@ Production use for customers outside your Meta app roles requires App Review for
       "RedirectUri": "https://www.example.com/umbraco/umbfy/instagram/callback",
       "SyncIntervalMinutes": 60,
       "CacheRetentionHours": 72,
-      "MaxMediaPerConnection": 24
+      "MaxMediaPerConnection": 24,
+      "Storage": "Database"
     }
   }
 }
@@ -162,7 +163,7 @@ editors reconnect.
 
 ## Security considerations
 
-- Encrypted token files (DataProtection); no second database.
+- Tokens encrypted with Data Protection, in the site database; no second database.
 - Website-scoped APIs; cross-site disconnect/list rejected.
 - Backoffice Content section authorization on management APIs, plus content permissions on the website itself: browse
   to see its connections, update to connect, refresh or disconnect. Editors whose start node is another site get 403.
@@ -170,13 +171,35 @@ editors reconnect.
 - HTTP timeouts; secret redaction in API error logs.
 - Minimum permission: `instagram_business_basic` only.
 
-## Hosting limits
+## Storage and multi-server hosting
 
-Connections, encrypted tokens and snapshots are files under `umbraco/Data/UMBFY.StarterKit/instagram/`. That fits a
-single server (including the Docker image, where `umbraco/Data` is a volume). In a load-balanced farm the front-end
-servers do not see the files the scheduling server writes, so either share that folder between servers or keep
-Instagram on single-server sites until this storage moves into the database. Tokens are encrypted with Data
-Protection: losing or changing the key ring means reconnecting.
+Connections, encrypted tokens and feed snapshots are kept in the site's own database, through Umbraco's key/value
+table. No second database and no new schema: the state is backed up and restored with the site, survives a
+container rebuild, and every node of a load-balanced farm reads the same values.
+
+| `UMBFY:StarterKit:Instagram:Storage` | Where state lives | When to use it |
+| --- | --- | --- |
+| `Database` (default) | Site database, key/value table | Always, and required for multi-server |
+| `FileSystem` | `umbraco/Data/UMBFY.StarterKit/instagram/` | A single server that must keep the pre-0.104 layout |
+
+**Multi-server also needs a shared Data Protection key ring.** Tokens are encrypted before they are stored, so a
+token written by one node can only be read by a node that shares the keys — the same requirement Umbraco already
+has for every other protected payload. Without it the token reads as absent and the connection asks to be
+reconnected; the log says so explicitly rather than failing silently.
+
+Render paths still read from memory (ADR-0015). The cache is refreshed whenever this node writes, and otherwise
+re-read on a 30-second interval, which is what lets a snapshot written by the scheduling server appear on the
+front-end servers.
+
+### Upgrading from a file-backed install
+
+A site that stored its connections on disk is imported into the database once, in the background, shortly after the
+Starter Kit starts — on the scheduling server only. It is attempted immediately and again on each sync cycle,
+because the server role is often still unknown at the moment the background service starts. The import is idempotent, it skips an
+install that already has connections in the database, and **it never deletes the files**, so setting `Storage` back
+to `FileSystem` returns the site to exactly its previous state. Tokens are copied as their encrypted payloads:
+nothing is decrypted during the import, so a payload this host cannot decrypt stays unreadable and is a key-ring
+problem, not an import problem.
 
 ## Curated post URLs
 

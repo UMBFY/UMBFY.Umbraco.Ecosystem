@@ -238,12 +238,16 @@ public sealed class ColumnsComponent : IComponentDescriptor
     public string SettingsElementAlias => SiteBuilderAliases.TwoColumnsSettings;
     public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
     [
-        new("one", "One column", "Single column."),
+        // #265: every variant here must be storable. The two-column block keeps its ratio in its own
+        // "ratio" setting, so each of these ids maps to one of the ratios the renderer accepts, and
+        // "three-equal" is the separate Three Columns block. A one-column or four-column layout has no
+        // block behind it, so the catalogue no longer offers one.
         new("two-equal", "Two equal", "50/50 columns."),
         new("thirty-seventy", "30/70", "Narrow then wide."),
         new("seventy-thirty", "70/30", "Wide then narrow."),
-        new("three-equal", "Three equal", "Three columns."),
-        new("four-equal", "Four equal", "Four columns."),
+        new("twenty-five-seventy-five", "25/75", "A sidebar then the main column."),
+        new("seventy-five-twenty-five", "75/25", "The main column then a sidebar."),
+        new("three-equal", "Three equal", "Three columns (the Three Columns block)."),
     ];
     public string DefaultVariantId => "two-equal";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
@@ -256,14 +260,20 @@ public sealed class ColumnsComponent : IComponentDescriptor
     public int CatalogSortOrder => 21;
 }
 
-/// <summary>SK-06 Button Group as a stand-alone Block Grid component.</summary>
+/// <summary>
+/// SK-06 Button Group. This is the shared button editor other components use for their own button fields
+/// (Header, Footer, Hero, CTA Banner...), not a block an editor adds to a page: #265 confirmed no
+/// <c>umbfyButtonGroup</c> element type exists, so its description says where it is really used.
+/// </summary>
 public sealed class ButtonGroupComponent : IComponentDescriptor
 {
     public static ButtonGroupComponent Instance { get; } = new();
     public string Id => StarterKitConstants.ButtonGroupComponentId;
     public string Name => "Button Group";
     public string Category => ComponentCategory.ConversionAndCta.Id;
-    public string Description => "Reusable multi-button group with independent styles.";
+    public string Description =>
+        "Reusable multi-button group with independent styles. Configured inside another component's buttons "
+        + "(Header, Footer, Hero, CTA Banner), not placed on a page on its own.";
     public string Icon => "icon-link";
     public IReadOnlyList<string> Keywords { get; } = ["button", "cta", "links", "actions"];
     public string ContentSchemaReference => "umbfy.content.button-group/1";

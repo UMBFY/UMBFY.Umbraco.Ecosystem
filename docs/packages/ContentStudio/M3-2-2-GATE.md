@@ -10,13 +10,13 @@
 | --- | --- |
 | Customer-owned AI provider API keys (BYOK) | Confirmed / OD-14 distribution |
 | Independently installable AI provider packages | **OD-14 Accepted** (2026-12-03) |
-| **OD-01** ADR-0018 + ADR-0019 | **Accepted** — 2026-12-04, owner M3.2.2B task brief |
+| **OD-01** ADR-0018 + ADR-0026 | **Accepted** — 2026-12-04, owner M3.2.2B task brief |
 | **OD-04** Credential storage (Data Protection, core-owned) | **Accepted** — 2026-12-04 |
 | **OD-05** Transmission consent | **Accepted** — 2026-12-04; policy `content-studio-transmission-consent-v1` |
 | **OD-08** Permissions (M3.2.2 portion) | **Accepted** — 2026-12-04 |
 | **OD-06** Persistence (connection tables only) | **Accepted** — 2026-12-04 |
 | **OD-07** Retention (connection audit only) | **Accepted** — 2026-12-04; 12 months |
-| ADR-0020 credential/egress design | **Accepted** — 2026-12-04 |
+| ADR-0027 credential/egress design | **Accepted** — 2026-12-04 |
 | Official account-based / keyless auth where permitted | Product direction confirmed; **implementation still gated** (reserved modes only) |
 | OD-02, OD-11, OD-12 | **Still Proposed** |
 | OD-06 / OD-07 / OD-08 (full job/proposal scopes), OD-09, OD-10, OD-13 | **Accepted** 2026-12-04 — owner M3 generation architecture approval (see [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md)); M3.2.2B implemented only the connection portions |

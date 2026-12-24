@@ -82,7 +82,8 @@ public sealed class TextSectionMarkupRenderer : ITextSectionMarkupRenderer
         // 0.94 Heading Beside: heading and introduction in one column, the text and buttons in the other.
         // Highlight Box: everything in a tinted panel inside the container (the container keeps its gutters).
         string layout = TextSectionLayout.Normalize(model.Variant.Id);
-        bool beside = TextSectionLayout.HeadingBeside(layout);
+        // 0.104 (#436): with the intro off there is no heading column, so a split layout would leave one empty.
+        bool beside = TextSectionLayout.HeadingBeside(layout) && model.ShowIntro;
         bool box = layout == "highlight";
         if (box)
         {
@@ -100,16 +101,20 @@ public sealed class TextSectionMarkupRenderer : ITextSectionMarkupRenderer
         string? lead = model.Content.HasIntroduction
             ? WebUtility.HtmlEncode(model.Content.Introduction)
             : null;
-        sb.Append(HeadingMarkup.RenderIntro(
-            title,
-            new HeadingMarkup.Options(
-                HeadingClass: "umbfy-text-section__heading",
-                HeaderClass: null,
-                HeadingStyle: model.HeadingStyle,
-                LeadStyle: model.LeadStyle,
-                LeadClass: "umbfy-text-section__intro",
-                LeadHtml: lead,
-                LeadIsEncoded: true)));
+        if (model.ShowIntro)
+        {
+            // Off hides the heading, eyebrow and introduction; the values stay stored and the body is untouched.
+            sb.Append(HeadingMarkup.RenderIntro(
+                title,
+                new HeadingMarkup.Options(
+                    HeadingClass: "umbfy-text-section__heading",
+                    HeaderClass: null,
+                    HeadingStyle: model.HeadingStyle,
+                    LeadStyle: model.LeadStyle,
+                    LeadClass: "umbfy-text-section__intro",
+                    LeadHtml: lead,
+                    LeadIsEncoded: true)));
+        }
 
         if (beside)
         {
@@ -145,8 +150,38 @@ public sealed class TextSectionMarkupRenderer : ITextSectionMarkupRenderer
             sb.Append("</div>");
         }
 
+        AppendOutro(sb, model);
         sb.Append("</div></section>");
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// 0.104 (#435/#436): the optional closing block under the body. Nothing is written unless the editor turned it
+    /// on and filled something in, so a Text Section without an outro renders exactly as before.
+    /// </summary>
+    private void AppendOutro(StringBuilder sb, TextSectionRenderModel model)
+    {
+        if (!OutroMarkup.TryOpen(sb, model.Outro, null, model.LeadStyle, HeadingMarkup.SectionAlign(model.CssClasses)))
+        {
+            return;
+        }
+
+        if (model.Outro!.Buttons is { Buttons.Count: > 0 } buttons)
+        {
+            if (_foundation is not null)
+            {
+                sb.Append(_foundation.RenderButtonGroup(new UmbfyButtonGroupRenderModel(
+                    buttons,
+                    ButtonGroupAppearance.SectionDefaults,
+                    "umbfy-btn-group")));
+            }
+            else
+            {
+                AppendButtonsFallback(sb, buttons);
+            }
+        }
+
+        sb.Append(OutroMarkup.CloseTag);
     }
 
     private static void AppendButtonsFallback(StringBuilder sb, UmbfyButtonGroup group)

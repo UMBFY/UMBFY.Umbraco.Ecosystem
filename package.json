@@ -24,7 +24,9 @@
     "check": "npm run check --workspaces --if-present",
     "typecheck": "npm run check --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "qa:starter-kit": "playwright test --config tests/qa/playwright.config.mjs",
+    "qa:starter-kit:critical": "playwright test --config tests/qa/playwright.config.mjs --grep @critical"
   },
   "devDependencies": {
     "@umbraco-cms/backoffice": "17.6.2",

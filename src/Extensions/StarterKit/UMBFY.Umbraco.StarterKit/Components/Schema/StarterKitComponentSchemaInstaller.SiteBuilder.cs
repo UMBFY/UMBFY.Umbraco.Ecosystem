@@ -116,7 +116,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .ConfigureAwait(false);
         IDataType spacerSize = await _siteDataTypes.EnsureDropdownAsync(
                 SiteBuilderAliases.SpacerSizeDataTypeKey, "UMBFY - Spacer Size", SchemaFolderCatalog.DtLayoutResponsiveKey,
-                ["small", "medium", "large", "extra-large"], null, reconcile: true, created, skipped, cancellationToken)
+                ["small", "medium", "large", "extra-large"], PropertyEditorCatalog.VisualChoice, reconcile: true, created, skipped, cancellationToken, visual: "spacer-size")
             .ConfigureAwait(false);
         IDataType aspectRatio = await _siteDataTypes.EnsureDropdownAsync(
                 SiteBuilderAliases.AspectRatioDataTypeKey, "UMBFY - Aspect Ratio", SchemaFolderCatalog.DtMediaKey,
@@ -190,7 +190,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 [
                     Prop("ratio", "Column Widths", ratio, "layout", "Layout", 0, "Width of the left and right column, e.g. 33-67 = one third / two thirds."),
                     Prop("verticalAlign", "Vertical Alignment", verticalAlign, "layout", "Layout", 1, "How columns of different heights line up."),
-                    Prop("gap", "Gap", dts.Spacing, "layout", "Layout", 2, "Space between the columns."),
+                    Prop("gap", "Gap", dts.Spacing, "layout", "Layout", SettingsOrder["gap"], "Space between the columns."),
                     Prop("reverseOnMobile", "Right column first on mobile", dts.TrueFalse, "layout", "Layout", 3, "Useful when the right column holds an image that should appear first on phones."),
                     .. layoutAppearance,
                 ],
@@ -207,7 +207,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 "Column layout.", "icon-settings", SchemaFolderCatalog.DocComponentSettingsKey,
                 [
                     Prop("verticalAlign", "Vertical Alignment", verticalAlign, "layout", "Layout", 0, "How columns of different heights line up."),
-                    Prop("gap", "Gap", dts.Spacing, "layout", "Layout", 1, "Space between the columns."),
+                    Prop("gap", "Gap", dts.Spacing, "layout", "Layout", SettingsOrder["gap"], "Space between the columns."),
                     .. layoutAppearance,
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
@@ -222,14 +222,15 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop("caption", "Caption", dts.TextBox, "content", "Content", 2, "Optional text shown below the image."),
                     Prop("link", "Link", dts.SingleLink, "content", "Content", 3, "Optional — makes the image clickable."),
                     Prop("aspectRatio", "Shape", aspectRatio, "content", "Content", 4, "Crop the image to a fixed shape, or \"auto\" to keep its original proportions."),
-                    Prop("rounded", "Rounded Corners", dts.TrueFalse, "content", "Content", 5),
+                    Prop("rounded", "Rounded Corners", dts.TrueFalse, "content", "Content", 5,
+                        "Rounds the image to the theme\u2019s corner radius."),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
         await EnsureElementAsync(
                 SiteBuilderAliases.ImageBlockSettingsKey, SiteBuilderAliases.ImageBlockSettings, "Image Settings",
                 "Image appearance.", "icon-settings", SchemaFolderCatalog.DocComponentSettingsKey,
                 [
-                    Prop("spacing", "Spacing", dts.Spacing, "layout", "Layout", 0),
+                    Prop("spacing", "Spacing", dts.Spacing, "layout", "Layout", SettingsOrder["spacing"], "Space above and below the image."),
                     Prop("responsive", "Visibility", dts.Responsive, "responsive", "Responsive", 0, "Hide this image on specific devices."),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
@@ -240,7 +241,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 SchemaFolderCatalog.DocLayoutBlocksKey,
                 [
                     Prop("size", "Size", spacerSize, "content", "Content", 0, "How much space to add."),
-                    Prop("showDivider", "Show Divider Line", dts.TrueFalse, "content", "Content", 1),
+                    Prop("showDivider", "Show Divider Line", dts.TrueFalse, "content", "Content", 1,
+                        "Draws a thin line across the space, separating what is above from what is below."),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
 
@@ -266,9 +268,11 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 [
                     Prop("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("description", "Intro Text", dts.Description, "content", "Content", 1, "Short text above the form, e.g. how quickly you reply."),
-                    Prop("showPhone", "Ask for Phone Number", dts.TrueFalse, "fields", "Fields", 0),
-                    Prop("showCompany", "Ask for Company", dts.TrueFalse, "fields", "Fields", 1),
-                    Prop("showSubject", "Ask for Subject", dts.TrueFalse, "fields", "Fields", 2),
+                    Prop("showPhone", "Ask for Phone Number", dts.TrueFalse, "fields", "Fields", 0,
+                        "Adds a phone field the visitor may leave empty. \"Phone Number Is Required\" below makes it "
+                        + "compulsory, and turns this on by itself."),
+                    Prop("showCompany", "Ask for Company", dts.TrueFalse, "fields", "Fields", 1, AsksFor("company name")),
+                    Prop("showSubject", "Ask for Subject", dts.TrueFalse, "fields", "Fields", 2, AsksFor("subject line")),
                     Prop("consentText", "Consent Checkbox Text", dts.TextBox, "fields", "Fields", 3, "Optional. When filled in, visitors must tick this box, e.g. \"I agree to the privacy policy\"."),
                     Prop("privacyLink", "Privacy Policy Link", dts.SingleLink, "fields", "Fields", 4, "Optional link shown next to the consent checkbox."),
                     Prop("submitLabel", "Button Text", dts.TextBox, "fields", "Fields", 5, "Defaults to \"Send message\"."),
@@ -284,7 +288,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop("variant", "Style", contactFormStyle, "layout", "Layout", 0, "Stacked: intro above the form. Split: intro left, form right. Card: form in a raised card."),
                     .. layoutAppearance,
                     Prop(SiteBuilderAliases.AnchorId, "Anchor Id", dts.TextBox, "advanced", "Advanced", 10, "Lets you link straight to the form, e.g. \"contact\" → yoursite.com/page#contact."),
-                    Prop(SiteBuilderAliases.HideBlock, "Hide This Block", dts.TrueFalse, "advanced", "Advanced", 11, "Temporarily hide the form without deleting it."),
+                    Prop(SiteBuilderAliases.HideBlock, "Hide This Block", dts.TrueFalse, "responsive", "Responsive", 2, "Temporarily hide the form without deleting it."),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
 
@@ -304,8 +308,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 "Search results appearance.", "icon-settings", SchemaFolderCatalog.DocComponentSettingsKey,
                 [
                     .. layoutAppearance,
-                    Prop(SiteBuilderAliases.AnchorId, "Anchor Id", dts.TextBox, "advanced", "Advanced", 10),
-                    Prop(SiteBuilderAliases.HideBlock, "Hide This Block", dts.TrueFalse, "advanced", "Advanced", 11),
+                    Prop(SiteBuilderAliases.AnchorId, "Anchor Id", dts.TextBox, "advanced", "Advanced", 10,
+                        "Lets you link straight to these results, e.g. \"results\" \u2192 yoursite.com/search#results."),
+                    Prop(SiteBuilderAliases.HideBlock, "Hide This Block", dts.TrueFalse, "responsive", "Responsive", 2,
+                        "Temporarily hide the block on every screen, without deleting it."),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
 
@@ -321,17 +327,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 continue;
             }
 
-            // Text Colour retired: Background (scheme / dark token / image) flips to inverse text via
-            // umbfy-on-dark. Heading Editor owns heading look; a separate Text Colour picker invited
-            // wrong tokens (e.g. Accent Foreground) and fought auto-contrast.
-            List<SchemaPropertyDefinition> shared =
-            [
-                Prop("alignment", "Width & Alignment", dts.Layout, "appearance", "Appearance", 3, "Content width and text alignment."),
-                Prop(SiteBuilderAliases.AnchorId, "Anchor Id", dts.TextBox, "advanced", "Advanced", 10, "Lets you link straight to this block, e.g. \"pricing\" → yoursite.com/page#pricing."),
-                Prop(SiteBuilderAliases.HideBlock, "Hide This Block", dts.TrueFalse, "advanced", "Advanced", 11, "Temporarily hide the block on the website without deleting it."),
-            ];
-
-            await EnsureMissingPropertiesAsync(settings, [.. shared], cancellationToken).ConfigureAwait(false);
+            await EnsureMissingPropertiesAsync(settings, SharedBlockSettingsProps(dts), cancellationToken).ConfigureAwait(false);
 
             await EnsurePropertyLabelsAsync(settingsKey, SettingsLabels, created, cancellationToken).ConfigureAwait(false);
 
@@ -454,7 +450,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 "A blog post or news article: date, author, summary, image and text.", "icon-newspaper", SchemaFolderCatalog.DocPagesKey,
                 [
                     Prop(SiteBuilderAliases.ArticleDate, "Publish Date", date, "content", "Content", 0, "Shown on the article and used to sort listings (newest first)."),
-                    Prop(SiteBuilderAliases.ArticleAuthor, "Author", dts.TextBox, "content", "Content", 1),
+                    Prop(SiteBuilderAliases.ArticleAuthor, "Author", dts.TextBox, "content", "Content", 1,
+                        "Shown on the article and on its listing card. Leave empty to show none."),
                     Prop(SiteBuilderAliases.ArticleExcerpt, "Summary", dts.Description, "content", "Content", 2, "One or two sentences shown in listings and under the title."),
                     Prop(SiteBuilderAliases.ArticleImage, "Header Image", dts.SingleImage, "content", "Content", 3, "Shown at the top of the article and on listing cards."),
                     Prop(SiteBuilderAliases.ArticleBody, "Article Text", dts.RichText, "content", "Content", 4, "The main text. Use headings, lists, links and quotes."),
@@ -518,11 +515,16 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         SiteBuilderAliases.BreadcrumbStyleDataTypeKey, "UMBFY - Breadcrumb Style", SchemaFolderCatalog.DtLayoutResponsiveKey,
                         SiteBuilderAliases.BreadcrumbStyleLabels, PropertyEditorCatalog.BreadcrumbStylePicker, reconcile: true, created, skipped, cancellationToken).ConfigureAwait(false),
                         "site", "Website", 2, "Toggle the look of the trail (click again to reset to Simple)."),
-                    Prop(SiteBuilderAliases.CommonNotice, "Common Page Notice", dts.Description, "site", "Website", 3, "Optional short notice shown on every page (above the footer). Leave empty for none."),
-                    Prop(SiteBuilderAliases.NotFoundPage, "Page Not Found", dts.RelatedContent, "site", "Website", 4, "Page shown when a visitor opens a link that does not exist (404)."),
-                    Prop(SiteBuilderAliases.ContactEmail, "Form Notification Email", dts.TextBox, "site", "Website", 5, ContactEmailDescription),
-                    Prop(SiteBuilderAliases.SearchResultsPage, "Search Results Page", dts.RelatedContent, "site", "Website", 6, SearchResultsPageHelp),
-                    Prop(SiteBuilderAliases.StructuredDataEnabled, "Structured Data", toggleOn, "site", "Website", 7, StructuredDataEnabledHelp),
+                    Prop(SiteBuilderAliases.PageBannerStyle, "Page Title Banner Look", await _siteDataTypes.EnsureDropdownAsync(
+                        SiteBuilderAliases.PageBannerStyleDataTypeKey, "UMBFY - Page Banner Look", SchemaFolderCatalog.DtLayoutResponsiveKey,
+                        SiteBuilderAliases.PageBannerStyleLabels, PropertyEditorCatalog.PageBannerStylePicker, reconcile: true, created, skipped, cancellationToken).ConfigureAwait(false),
+                        "site", "Website", 3, PageBannerStyleHelp),
+                    Prop(SiteBuilderAliases.CommonNotice, "Common Page Notice", dts.Description, "site", "Website", 4, "Optional short notice shown on every page (above the footer). Leave empty for none."),
+                    Prop(SiteBuilderAliases.NotFoundPage, "Page Not Found", dts.RelatedContent, "site", "Website", 5, "Page shown when a visitor opens a link that does not exist (404)."),
+                    Prop(SiteBuilderAliases.ContactEmail, "Form Notification Email", dts.TextBox, "site", "Website", 6, ContactEmailDescription),
+                    Prop(SiteBuilderAliases.SearchResultsPage, "Search Results Page", dts.RelatedContent, "site", "Website", 7, SearchResultsPageHelp),
+                    Prop(SiteBuilderAliases.StructuredDataEnabled, "Structured Data", toggleOn, "site", "Website", 8, StructuredDataEnabledHelp),
+                    Prop(SiteBuilderAliases.ShowSiteCredit, "Show UMBFY Credit", toggleOn, "site", "Website", 9, SiteCreditHelp),
                     SiteThemeDefinition(themePicker),
                     Prop(SiteBuilderAliases.Theme, BuiltInThemeName, dts.ThemeSelector, "design", "Design", 1, BuiltInThemeDescription),
                     // SK-08.10: headers and footers are designed on Header and Footer nodes (Navigation) only.
@@ -565,7 +567,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         await EnsureNavigationNodeTypesAsync(
                 dts, headerVariant, footerVariant, footerColumns, nav, themePicker, pageLayout, navigationFolder, [page, article], created, skipped, cancellationToken)
             .ConfigureAwait(false);
-        await EnsureThemeTypesAsync(siteConfiguration, designsFolder, created, skipped, cancellationToken).ConfigureAwait(false);
+        await EnsureThemeTypesAsync(dts, siteConfiguration, designsFolder, created, skipped, cancellationToken).ConfigureAwait(false);
         await ReconcileConfigurationLayoutAsync(siteSettings, created, cancellationToken).ConfigureAwait(false);
 
         diagnostics.Add("site-builder:" + SiteBuilderAliases.SchemaVersion);
@@ -672,21 +674,91 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
     /// <summary>Help of Heading Style: what it adds to the Heading editor in Content (which owns tag, size and alignment).</summary>
     internal const string HeadingStyleHelp =
-        "The heading's theme look: text style, colour, font and spacing. Tag, size, weight and alignment are set on the heading itself (Content › Heading).";
+        "Usually left empty: headings follow the theme (Headings tab) and this block's Section style, and tag, size, weight and alignment are set on the heading itself (Content › Heading). Set it only to make this one heading different.";
 
     /// <summary>Friendly labels + help text for the shared settings properties.</summary>
     internal static readonly IReadOnlyDictionary<string, (string Name, string Description)> SettingsLabels =
         new Dictionary<string, (string Name, string Description)>(StringComparer.Ordinal)
         {
             ["variant"] = ("Style", "How this block is laid out. Pick the card that looks closest to what you want."),
-            ["background"] = ("Background", "Colour or image behind the block. Theme colours keep the site consistent."),
+            ["sectionStyle"] = ("Section style", "A band style from the theme (Theme, Sections tab): its colours, padding, corners, shadow and border. Empty: the theme's Base Content Section."),
+            ["background"] = ("Background", "An image or a video behind the block. Its colours come from the Section style above."),
             ["spacing"] = ("Spacing", "Space above and below the block."),
             ["alignment"] = ("Width & Alignment", "Content width and text alignment."),
             ["gap"] = ("Gap", "Space between items."),
             ["responsive"] = ("Visibility", "Choose which devices show this block."),
-            [SiteBuilderAliases.HeadingStyle] = ("Heading Style", HeadingStyleHelp),
-            ["typography"] = ("Body Text Style", "Size, weight and colour of the body text. The heading and intro have their own styles."),
+            [SiteBuilderAliases.HeadingStyle] = (HeadingOverrideName, HeadingStyleHelp),
+            ["typography"] = ("Body text override", "Usually left empty: body text follows the theme (Headings tab › Body) and this block's Section style. Set it only to make this one block's text different."),
+            [SiteBuilderAliases.CssClass] = ("CSS Class", "Up to three of your own class names, e.g. \"team-intro\". Separate them with spaces. Package classes (umbfy-…) are ignored."),
         };
+
+    /// <summary>
+    /// The settings every component block shares, added with <see cref="EnsureMissingPropertiesAsync"/> so an
+    /// upgrade never touches a property that is already there.
+    /// <para>
+    /// These stay local to each settings type rather than moving into the Block Chrome composition: the aliases
+    /// already exist on every installed site, and a composition cannot provide an alias a type declares itself, so
+    /// the move would mean deleting properties that hold editor data. That is an owner decision, not a refactor.
+    /// </para>
+    /// <para>
+    /// Text Colour is retired: Background (scheme / dark token / image) flips to inverse text via
+    /// <c>umbfy-on-dark</c>, the Heading editor owns the heading's look, and a separate Text Colour picker invited
+    /// wrong tokens (e.g. Accent Foreground) and fought auto-contrast.
+    /// </para>
+    /// </summary>
+    internal sealed record SharedBlockSetting(
+        string Alias,
+        string Name,
+        string Group,
+        string GroupName,
+        int Sort,
+        string Description,
+        Func<StarterKitDataTypeSet, IDataType> DataType);
+
+    internal static readonly SharedBlockSetting[] SharedBlockSettings =
+    [
+        new("alignment", "Width & Alignment", "appearance", "Appearance", 3, "Content width and text alignment.", static d => d.Layout),
+        new(
+            SiteBuilderAliases.AnchorId,
+            "Anchor Id",
+            "advanced",
+            "Advanced",
+            10,
+            "Lets you link straight to this block, e.g. \"pricing\" → yoursite.com/page#pricing.",
+            static d => d.TextBox),
+        new(
+            SiteBuilderAliases.HideBlock,
+            "Hide This Block",
+            "responsive",
+            "Responsive",
+            2,
+            "Temporarily hide the block on every screen, without deleting it.",
+            static d => d.TrueFalse),
+
+        // 0.104 (#435): the renderer has sanitised editor class names since SK-08.12 (up to three, never a package
+        // class), but no component settings type exposed the field. Additive: no existing property is touched, so
+        // stored values and the tab layout are unchanged.
+        new(
+            SiteBuilderAliases.CssClass,
+            "CSS Class",
+            "advanced",
+            "Advanced",
+            12,
+            "Up to three of your own class names, e.g. \"team-intro\". Separate them with spaces. Package classes (umbfy-…) are ignored.",
+            static d => d.TextBox),
+    ];
+
+    internal static SchemaPropertyDefinition[] SharedBlockSettingsProps(StarterKitDataTypeSet dts) =>
+    [
+        .. SharedBlockSettings.Select(setting => Prop(
+            setting.Alias,
+            setting.Name,
+            setting.DataType(dts),
+            setting.Group,
+            setting.GroupName,
+            setting.Sort,
+            setting.Description)),
+    ];
 
     /// <summary>
     /// 0.80: Hero › Split with Form shows one Contact Form or Newsletter Signup beside the copy. The form is the same
@@ -899,9 +971,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
     /// <summary>Background, spacing, width and visibility: the look of a section, header or footer row.</summary>
     private static SchemaPropertyDefinition[] LayoutAppearance(StarterKitDataTypeSet dts) =>
     [
-        Prop("background", "Background", dts.Background, "appearance", "Design", 0, "Colour or image behind the whole section. Dark colours and images switch text to a readable colour automatically."),
-        Prop("spacing", "Spacing", dts.Spacing, "layout", "Layout", 6, "Space above and below the section."),
-        Prop("alignment", "Width & Alignment", dts.Layout, "layout", "Layout", 7, "Content width and text alignment."),
+        Prop("background", "Background", dts.Background, "appearance", "Design", SettingsOrder["background"], "Colour or image behind the whole section. Dark colours and images switch text to a readable colour automatically."),
+        Prop("spacing", "Spacing", dts.Spacing, "layout", "Layout", SettingsOrder["spacing"], "Space above and below the section."),
+        Prop("alignment", "Width & Alignment", dts.Layout, "layout", "Layout", SettingsOrder["alignment"], "Content width and text alignment."),
         Prop("responsive", "Visibility", dts.Responsive, "responsive", "Responsive", 0, "Hide this section on specific devices."),
     ];
 
@@ -915,4 +987,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
         await _siteDataTypes.ReplaceConfigurationAsync(blockGrid, configuration, created, cancellationToken).ConfigureAwait(false);
     }
+    /// <summary>Help of a form field toggle: what it asks for, and that it is optional for the visitor.</summary>
+    private static string AsksFor(string field) =>
+        $"Adds an optional {field} to the form. Required fields are the name, the email address and the message.";
+
 }

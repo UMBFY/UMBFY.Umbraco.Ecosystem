@@ -23,6 +23,49 @@ $expectedRanges = @{
     'UMBFY.Umbraco.Hub'    = $UmbfyHubDependencyRange
 }
 
+# A package id existing on a feed says nothing about whether the version this package needs is there.
+# Parse the declared NuGet range and ask whether any published stable version actually falls inside it,
+# so a dependency published only below the floor fails the gate instead of reporting FOUND.
+function Get-UmbfyStableVersion {
+    param([string]$Version)
+    if ([string]::IsNullOrWhiteSpace($Version)) { return $null }
+    $core = ($Version -split '[-+]', 2)[0]
+    $parts = @($core -split '\.') | Where-Object { $_ -match '^\d+$' }
+    if ($parts.Count -eq 0) { return $null }
+    while ($parts.Count -lt 3) { $parts += '0' }
+    try { return [version](($parts | Select-Object -First 4) -join '.') } catch { return $null }
+}
+
+function Test-UmbfyVersionSatisfiesRange {
+    param([string]$Version, [string]$Range)
+    $candidate = Get-UmbfyStableVersion $Version
+    if (-not $candidate) { return $false }
+    # Prerelease versions never satisfy a stable range unless the range itself names one.
+    if (($Version -match '-') -and ($Range -notmatch '-')) { return $false }
+    if ([string]::IsNullOrWhiteSpace($Range)) { return $true }
+    $text = $Range.Trim()
+    if ($text -notmatch '^[\[\(]') {
+        $floor = Get-UmbfyStableVersion $text
+        return ($null -ne $floor) -and ($candidate -ge $floor)
+    }
+    $minInclusive = $text.StartsWith('[')
+    $maxInclusive = $text.EndsWith(']')
+    $inner = $text.Substring(1, $text.Length - 2)
+    $bounds = $inner -split ',', 2
+    $min = Get-UmbfyStableVersion $bounds[0]
+    $max = if ($bounds.Count -gt 1) { Get-UmbfyStableVersion $bounds[1] } else { $min }
+    if ($bounds.Count -eq 1) { $maxInclusive = $true }
+    if ($min) {
+        if ($minInclusive) { if ($candidate -lt $min) { return $false } }
+        elseif ($candidate -le $min) { return $false }
+    }
+    if ($max) {
+        if ($maxInclusive) { if ($candidate -gt $max) { return $false } }
+        elseif ($candidate -ge $max) { return $false }
+    }
+    return $true
+}
+
 if (-not (Test-Path -LiteralPath $NupkgPath)) {
     throw "Package not found: $NupkgPath"
 }
@@ -79,6 +122,7 @@ try {
         }
 
         $resolved = $false
+        $outOfRange = $false
         foreach ($source in $Sources) {
             Write-Host "Checking $required@$($hit.version) on $source"
             $args = @('package', 'search', $required, '--source', $source, '--take', '5', '--format', 'json')
@@ -93,9 +137,17 @@ try {
                     $indexUrl = "https://api.nuget.org/v3-flatcontainer/$idLower/index.json"
                     try {
                         $versions = Invoke-RestMethod -Uri $indexUrl -Method Get
-                        if (@($versions.versions).Count -gt 0) {
-                            $resolved = $true
-                            Write-Host "FOUND on nuget.org: $required versions=$($versions.versions -join ',')"
+                        $published = @($versions.versions)
+                        if ($published.Count -gt 0) {
+                            $usable = @($published | Where-Object { Test-UmbfyVersionSatisfiesRange $_ $hit.version })
+                            if ($usable.Count -gt 0) {
+                                $resolved = $true
+                                Write-Host "FOUND on nuget.org: $required versions=$($published -join ',') (satisfying $($hit.version): $($usable -join ','))"
+                            }
+                            else {
+                                Write-Host "OUT OF RANGE on nuget.org: $required published=$($published -join ',') but none satisfies $($hit.version)"
+                                $outOfRange = $true
+                            }
                         }
                     }
                     catch {
@@ -110,7 +162,12 @@ try {
         }
 
         if (-not $resolved) {
-            $failures.Add("Required dependency '$required' is not available on configured sources: $($Sources -join ', ')")
+            if ($outOfRange) {
+                $failures.Add("Required dependency '$required' is published, but no available version satisfies the declared range $($hit.version) on: $($Sources -join ', ')")
+            }
+            else {
+                $failures.Add("Required dependency '$required' is not available on configured sources: $($Sources -join ', ')")
+            }
         }
     }
 

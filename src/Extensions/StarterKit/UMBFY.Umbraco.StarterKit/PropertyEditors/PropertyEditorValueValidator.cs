@@ -235,6 +235,12 @@ public sealed class PropertyEditorValueValidator
             errors.Add("Media background requires mediaKey.");
         }
 
+        if (string.Equals(value.Kind, BackgroundStyleValue.KindVideo, StringComparison.OrdinalIgnoreCase) &&
+            value.MediaKey is null)
+        {
+            errors.Add("Video background requires mediaKey (the video file).");
+        }
+
         if (string.Equals(value.Kind, BackgroundStyleValue.KindScheme, StringComparison.OrdinalIgnoreCase) &&
             !ColorSchemes.IsValidId(value.SchemeId))
         {
@@ -243,9 +249,9 @@ public sealed class PropertyEditorValueValidator
 
         if (string.Equals(value.Kind, BackgroundStyleValue.KindGradient, StringComparison.OrdinalIgnoreCase) &&
             (value.Gradient is null || !ColorSchemes.IsValidId(value.Gradient.From) || !ColorSchemes.IsValidId(value.Gradient.To) ||
-             value.Gradient.Type is not (null or "linear" or "radial") || value.Gradient.Angle is < 0 or > 360))
+             value.Gradient.Type is not (null or "linear" or "radial" or "conic") || value.Gradient.Angle is < 0 or > 360))
         {
-            errors.Add("Gradient background requires two colour schemes, a type (linear or radial) and an angle of 0–360.");
+            errors.Add("Gradient background requires two colour schemes, a type (linear, radial or conic) and an angle of 0–360.");
         }
 
         if (value.SchemeId is not null && !ColorSchemes.IsValidId(value.SchemeId))
@@ -260,9 +266,14 @@ public sealed class PropertyEditorValueValidator
             errors.Add("Overlay opacity must be between 0 and 1.");
         }
 
-        if (value.Fit is not null && value.Fit is not ("cover" or "contain"))
+        if (value.Fit is not null && value.Fit is not ("cover" or "contain" or "auto"))
         {
-            errors.Add("Background fit must be cover or contain.");
+            errors.Add("Background fit must be cover, contain or auto.");
+        }
+
+        if (value.Repeat is not null && !BackgroundStyleValue.Repeats.Contains(value.Repeat))
+        {
+            errors.Add("Background repeat must be no-repeat, repeat, repeat-x or repeat-y.");
         }
 
         return Result(errors);

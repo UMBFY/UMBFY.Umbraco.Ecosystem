@@ -49,6 +49,24 @@ describe("getting started", () => {
     expect(progressLabel(done)).toContain("Ready");
   });
 
+  it("explains the theme's own tabs, the named styles and the spacing step", () => {
+    const byId = new Map(HELP_TOPICS.map((t) => [t.id, t]));
+    const look = byId.get("look");
+    expect(look).toBeDefined();
+    for (const tab of ["General", "Colours", "Fonts", "Spaces", "Buttons", "Sections", "Effects", "Advanced"]) {
+      expect(look!.points.join(" ")).toContain(tab);
+    }
+
+    const styles = byId.get("styles");
+    expect(styles).toBeDefined();
+    expect(styles!.points.join(" ")).toContain("Base Content Section");
+    expect(styles!.points.join(" ")).toContain("Base Button");
+
+    const spacing = byId.get("spacing");
+    expect(spacing).toBeDefined();
+    expect(spacing!.points.join(" ")).toContain("None is a decision");
+  });
+
   it("has unique, non-empty help topics", () => {
     expect(new Set(HELP_TOPICS.map((t) => t.id)).size).toBe(HELP_TOPICS.length);
     for (const topic of HELP_TOPICS) {

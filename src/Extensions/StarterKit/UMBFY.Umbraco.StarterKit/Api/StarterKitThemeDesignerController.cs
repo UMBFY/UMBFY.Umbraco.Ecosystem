@@ -103,11 +103,12 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
         }
 
         return Ok(new ThemeDesignerOptions(
-            ThemeRecipePresets.All.Select(p => new ThemeDesignerPreset(p.Id, p.Name, p.Description, p.Recipe.Normalize())).ToArray(),
+            ThemeRecipePresets.All.Select(Describe).ToArray(),
             ThemeFontCatalog.All.Select(f => new ThemeDesignerFont(f.Id, f.Name, f.Source, f.Category, f.Stack)).ToArray(),
             ThemeRecipe.LockablePanels.ToArray(),
             _authorization.CanPublish(_authorization.CurrentUser),
-            sites.OrderByDescending(s => s.OwnsTheme).ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToArray()));
+            sites.OrderByDescending(s => s.OwnsTheme).ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToArray(),
+            ThemePaletteCatalog.All.Select(p => new ThemeDesignerPalette(p.Id, p.Name, p.Mood, p.Values())).ToArray()));
     }
 
     /// <summary>Designs hub gallery: themes under a Designs folder with colour strips and site-theme status.</summary>
@@ -152,6 +153,42 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
             _authorization.CanPublish(_authorization.CurrentUser)));
     }
 
+    /// <summary>
+    /// The font catalogue on its own: what the native Font Picker fields offer. Cheaper than
+    /// <see cref="Options"/>, which also reads every site's pages.
+    /// </summary>
+    [HttpGet("fonts")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(IReadOnlyList<ThemeDesignerFont>), StatusCodes.Status200OK)]
+    public IActionResult Fonts() =>
+        Ok(ThemeFontCatalog.All.Select(f => new ThemeDesignerFont(f.Id, f.Name, f.Source, f.Category, f.Stack)).ToArray());
+
+    /// <summary>
+    /// Resolves a font file picked in the Media library: its URL plus the family name, weight and style its
+    /// file name suggests. Only .woff2/.woff are accepted; anything else comes back as a message to show.
+    /// </summary>
+    [HttpGet("font-file")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(FontFileDescription), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public IActionResult FontFile([FromQuery] Guid mediaKey)
+    {
+        if (mediaKey == Guid.Empty)
+        {
+            return BadRequest();
+        }
+
+        string? url = _media.UrlForKey(mediaKey);
+        if (string.IsNullOrEmpty(url))
+        {
+            return NotFound();
+        }
+
+        FontFileDescription? described = FontFileNaming.Describe(url, out string? error);
+        return described is null ? BadRequest(new { error }) : Ok(described);
+    }
+
     /// <summary>Assign a Theme as the site theme on the Designs folder's parent Site Settings.</summary>
     [HttpPost("gallery/assign")]
     [MapToApiVersion("1.0")]
@@ -188,6 +225,25 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
         _versions.Update(settings, userId, (content, _) =>
             content.SetValue(SiteBuilderAliases.SiteTheme, WebsiteSettingsProvisioner.Udi(theme.Key)));
         return NoContent();
+    }
+
+    /// <summary>
+    /// ADR-0020: a preset is offered as the native property values it fills in, projected with the same
+    /// <see cref="ThemeRecipeProjection"/> the save path uses, so one mapping serves both directions.
+    /// </summary>
+    private static ThemeDesignerPreset Describe(ThemeRecipePreset preset)
+    {
+        ThemeRecipe recipe = preset.Recipe.Normalize();
+        Dictionary<string, string> values = new(StringComparer.Ordinal);
+        foreach ((string alias, string? value) in ThemeRecipeProjection.Flatten(recipe))
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                values[alias] = value;
+            }
+        }
+
+        return new ThemeDesignerPreset(preset.Id, preset.Name, preset.Description, recipe, values);
     }
 
     private static Guid? ActiveThemeKey(IContent? settings)
@@ -247,7 +303,7 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
         string css = _assets.CompilePreviewCss(recipe, themeId);
         // Self-hosted fonts are copied on first real use; the preview loads them from Google.
         string? fonts = build.GoogleFontsUrl ?? (build.SelfHostedGoogleFonts.Count > 0 ? ThemeRecipeBuilder.GoogleStylesheetUrl(recipe) : null);
-        ThemePreview preview = new(build.Effective, css, fonts);
+        ThemePreview preview = new(build.Effective, css, fonts, recipe.Sections);
         IReadOnlyDictionary<string, string> tokens = TokenReferenceResolver.Resolve(build.Effective.Tokens.ToFlatTokenMap(), out _);
 
         string token = request.Token is { } existing && _previews.Update(existing, preview) ? existing : _previews.Create(preview);
@@ -291,9 +347,30 @@ public sealed record ThemeDesignerOptions(
     IReadOnlyList<ThemeDesignerFont> Fonts,
     IReadOnlyList<string> LockablePanels,
     bool CanManageLocks,
-    IReadOnlyList<ThemeDesignerSite> Sites);
+    IReadOnlyList<ThemeDesignerSite> Sites,
+    IReadOnlyList<ThemeDesignerPalette>? Palettes = null);
 
-public sealed record ThemeDesignerPreset(string Id, string Name, string Description, ThemeRecipe Recipe);
+/// <param name="Id">The palette's stable id.</param>
+/// <param name="Name">Its display name.</param>
+/// <param name="Mood">Where it suits, in one line.</param>
+/// <param name="Values">The Colours tab's fields it fills (alias to stored value), written as a preset writes them.</param>
+public sealed record ThemeDesignerPalette(string Id, string Name, string Mood, IReadOnlyDictionary<string, string> Values);
+
+/// <param name="Id">The preset's id.</param>
+/// <param name="Name">Its display name.</param>
+/// <param name="Description">One line about what it looks like.</param>
+/// <param name="Recipe">The normalised recipe, for the preview.</param>
+/// <param name="Values">
+/// ADR-0020: the preset as native theme property values (alias to stored value), so the backoffice fills in the
+/// theme's own tabs and the properties stay the one owner of the design. Aliases the preset does not set are
+/// absent, so picking a preset never clears what it has no opinion about.
+/// </param>
+public sealed record ThemeDesignerPreset(
+    string Id,
+    string Name,
+    string Description,
+    ThemeRecipe Recipe,
+    IReadOnlyDictionary<string, string> Values);
 
 public sealed record ThemeDesignerFont(string Id, string Name, string Source, string Category, string Stack);
 

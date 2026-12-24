@@ -39,23 +39,23 @@
     },
     {
       "ref": "workspace",
-      "template": "workspace.svg",
-      "name": "Team at work"
+      "template": "photo-workspace.webp",
+      "name": "Photo — laptop by a window"
     },
     {
       "ref": "cover-1",
-      "template": "cover-grid.svg",
-      "name": "Article cover — grid"
+      "template": "photo-cover-towers.webp",
+      "name": "Article cover — towers"
     },
     {
       "ref": "cover-2",
-      "template": "cover-steps.svg",
-      "name": "Article cover — steps"
+      "template": "photo-cover-notebook.webp",
+      "name": "Article cover — notebook and coffee"
     },
     {
       "ref": "cover-3",
-      "template": "cover-waves.svg",
-      "name": "Article cover — waves"
+      "template": "photo-cover-architecture.webp",
+      "name": "Article cover — architecture"
     },
     {
       "ref": "client-1",
@@ -132,6 +132,7 @@
       "showBreadcrumbs": false,
       "stickyHeader": true,
       "notFoundPage": "$page:not-found",
+      "searchResultsPage": "$page:search",
       "contactEmail": "sales@example.com",
       "metaDescription": "{{siteName}} helps teams automate busywork, collaborate in one place and ship faster.",
       "socialImage": "$media:hero",
@@ -186,6 +187,12 @@
                     "page": "contact"
                   }
                 ]
+              },
+              {
+                "type": "headerSearch",
+                "resultsPage": "$page:search",
+                "placeholder": "Search {{siteName}}",
+                "style": "button"
               }
             ]
           }
@@ -389,6 +396,52 @@
         }
       },
       {
+        "type": "schedule",
+        "heading": "Launch week agenda",
+        "eyebrow": "Live sessions",
+        "description": "Join the virtual launch — demos, workshops and office hours.",
+        "items": [
+          {
+            "day": "Day one",
+            "time": "09:00 – 09:45",
+            "title": "Keynote: the next chapter",
+            "description": "Product vision and the AI workflow roadmap.",
+            "speaker": "Maya Chen"
+          },
+          {
+            "day": "Day one",
+            "time": "11:00 – 12:00",
+            "title": "Hands-on: build your first automation",
+            "description": "A guided workshop for new and existing customers.",
+            "speaker": "Lucas Berg"
+          },
+          {
+            "day": "Day two",
+            "time": "10:00 – 10:45",
+            "title": "Security deep dive",
+            "description": "SSO, audit logs and how we keep customer data safe.",
+            "speaker": "Amara Diallo"
+          },
+          {
+            "day": "Day two",
+            "time": "15:00 – 16:00",
+            "title": "Office hours",
+            "description": "Bring your questions — our team will be live.",
+            "speaker": "Product team"
+          }
+        ],
+        "settings": {
+          "variant": "days",
+          "componentDesign": {
+            "animation": "fade"
+          },
+          "background": {
+            "kind": "semantic",
+            "colorTokenId": "color.surface.secondary"
+          }
+        }
+      },
+      {
         "type": "features",
         "heading": "Everything your team needs in one place",
         "columns": 3,
@@ -469,6 +522,10 @@
           "variant": "horizontal",
           "componentDesign": {
             "animation": "stagger"
+          },
+          "background": {
+            "kind": "semantic",
+            "colorTokenId": "color.surface.secondary"
           }
         }
       },
@@ -669,48 +726,6 @@
           "alignment": {
             "textAlignment": "center",
             "containerWidth": "narrow"
-          }
-        }
-      },
-      {
-        "type": "schedule",
-        "heading": "Launch week agenda",
-        "eyebrow": "Live sessions",
-        "description": "Join the virtual launch — demos, workshops and office hours.",
-        "items": [
-          {
-            "day": "Day one",
-            "time": "09:00 – 09:45",
-            "title": "Keynote: the next chapter",
-            "description": "Product vision and the AI workflow roadmap.",
-            "speaker": "Maya Chen"
-          },
-          {
-            "day": "Day one",
-            "time": "11:00 – 12:00",
-            "title": "Hands-on: build your first automation",
-            "description": "A guided workshop for new and existing customers.",
-            "speaker": "Lucas Berg"
-          },
-          {
-            "day": "Day two",
-            "time": "10:00 – 10:45",
-            "title": "Security deep dive",
-            "description": "SSO, audit logs and how we keep customer data safe.",
-            "speaker": "Amara Diallo"
-          },
-          {
-            "day": "Day two",
-            "time": "15:00 – 16:00",
-            "title": "Office hours",
-            "description": "Bring your questions — our team will be live.",
-            "speaker": "Product team"
-          }
-        ],
-        "settings": {
-          "variant": "days",
-          "componentDesign": {
-            "animation": "fade"
           }
         }
       },
@@ -1293,21 +1308,25 @@
           },
           {
             "type": "cta",
-            "heading": "Get the best posts in your inbox",
-            "description": "One email a month. No spam.",
+            "heading": "Ready to ship faster?",
+            "description": "Try {{siteName}} free for 14 days. No credit card needed.",
             "buttons": [
               {
-                "label": "Subscribe",
+                "label": "Start free trial",
                 "style": "secondary",
+                "page": "pricing"
+              },
+              {
+                "label": "Book a demo",
+                "style": "outline",
                 "page": "contact"
               }
             ],
             "settings": {
               "background": {
                 "kind": "semantic",
-                "colorTokenId": "color.surface.secondary"
-              },
-              "variant": "horizontal"
+                "colorTokenId": "color.primary"
+              }
             }
           }
         ],
@@ -1425,6 +1444,23 @@
                 }
               ]
             }
+          }
+        ]
+      },
+      {
+        "ref": "search",
+        "name": "Search",
+        "values": {
+          "umbracoNaviHide": true,
+          "noIndex": true,
+          "metaDescription": "Search the {{siteName}} website."
+        },
+        "blocks": [
+          {
+            "type": "searchResults",
+            "placeholder": "Search features, pricing and the blog",
+            "pageSize": 10,
+            "noResultsText": "Nothing matches that search. Try a shorter word, or browse the blog."
           }
         ]
       },

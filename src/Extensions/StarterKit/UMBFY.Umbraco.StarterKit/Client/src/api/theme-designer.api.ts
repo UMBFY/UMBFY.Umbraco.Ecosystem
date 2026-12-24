@@ -7,6 +7,11 @@ export interface ThemeDesignerPreset {
   name: string;
   description: string;
   recipe: ThemeRecipe;
+  /**
+   * ADR-0020: the preset as native theme property values (alias to stored value). The "Based on" picker writes
+   * these into the theme's own properties, so the properties stay the one owner of the design.
+   */
+  values?: Record<string, string>;
 }
 
 export interface ThemeDesignerFont {
@@ -24,8 +29,17 @@ export interface ThemeDesignerSite {
   pages: Array<{ name: string; url: string }>;
 }
 
+/** A ready colour combination for the Colours tab: the colour fields it fills, alias to stored value. */
+export interface ThemeDesignerPalette {
+  id: string;
+  name: string;
+  mood: string;
+  values: Record<string, string>;
+}
+
 export interface ThemeDesignerOptions {
   presets: ThemeDesignerPreset[];
+  palettes?: ThemeDesignerPalette[];
   fonts: ThemeDesignerFont[];
   lockablePanels: string[];
   canManageLocks: boolean;
@@ -72,6 +86,36 @@ export function fetchThemeDesignerOptions(
 ): Promise<ThemeDesignerOptions> {
   const query = themeKey ? `?themeKey=${encodeURIComponent(themeKey)}` : "";
   return starterKitFetch<ThemeDesignerOptions>(getConfig, `theme-designer/options${query}`, { signal });
+}
+
+/** The font catalogue on its own, for the native Font Picker fields (#434). */
+export function fetchThemeFonts(
+  getConfig: StarterKitAuthConfigProvider,
+  signal?: AbortSignal,
+): Promise<ThemeDesignerFont[]> {
+  return starterKitFetch<ThemeDesignerFont[]>(getConfig, "theme-designer/fonts", { signal });
+}
+
+/** A font file picked in the Media library, as the server reads it (SK-08.3.1). */
+export interface ThemeDesignerFontFile {
+  url: string;
+  format: "woff2" | "woff";
+  suggestedName: string;
+  weight: number;
+  style: "normal" | "italic";
+}
+
+/** Resolves a Media item to a usable font file, or throws with the server's reason (.ttf, no file, …). */
+export function fetchThemeFontFile(
+  getConfig: StarterKitAuthConfigProvider,
+  mediaKey: string,
+  signal?: AbortSignal,
+): Promise<ThemeDesignerFontFile> {
+  return starterKitFetch<ThemeDesignerFontFile>(
+    getConfig,
+    `theme-designer/font-file?mediaKey=${encodeURIComponent(mediaKey)}`,
+    { signal },
+  );
 }
 
 export function requestThemePreview(

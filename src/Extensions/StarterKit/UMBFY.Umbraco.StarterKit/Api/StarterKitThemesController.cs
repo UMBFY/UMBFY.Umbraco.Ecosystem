@@ -1,10 +1,12 @@
 using Asp.Versioning;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using UMBFY.Umbraco.StarterKit.Backoffice;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
+using Umbraco.Cms.Web.Common.Authorization;
 
 namespace UMBFY.Umbraco.StarterKit.Api;
 
@@ -16,6 +18,8 @@ namespace UMBFY.Umbraco.StarterKit.Api;
 [ApiVersion("1.0")]
 [VersionedApiBackOfficeRoute("umbfy/starter-kit/themes")]
 [ApiExplorerSettings(GroupName = "UMBFY Starter Kit")]
+// #268: a read, but a backoffice one; state the Content-section policy like the rest of the package's API.
+[Authorize(Policy = AuthorizationPolicies.SectionAccessContent)]
 public sealed class StarterKitThemesController : ManagementApiControllerBase
 {
     private readonly IBuiltInThemes _themes;

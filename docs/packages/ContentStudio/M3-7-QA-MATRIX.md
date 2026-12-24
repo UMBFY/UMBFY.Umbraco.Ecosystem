@@ -24,7 +24,7 @@
 | M37-16 | Multi-node | Two nodes, shared DB + key ring, lease/idempotent apply | Harness script | Self-hosted | **See M3.7B** | `Run-ContentStudio-MultiNode.ps1` | Workers/SQL |
 | M37-17 | Concurrency | Duplicate apply/revert idempotent; bookkeeping races | Unit fault-injection | Cloud agent | **PASS** | `ProposalApplyRevertTests` (+ 0.3.9 cases) | — |
 | M37-18 | Security | No AllowAnonymous; Apply/Revert policies; no secret echo | ContentStudioSecurityTests + prior evidence | Cloud agent | **PASS** | Suite in M37-06; M3.6 security doc | — |
-| M37-19 | Package compat | Core nupkg does not reference concrete OpenAI; Abstractions boundary | Architecture + pack | Cloud agent | **PASS** | Arch 68; ADR-0020 | — |
+| M37-19 | Package compat | Core nupkg does not reference concrete OpenAI; Abstractions boundary | Architecture + pack | Cloud agent | **PASS** | Arch 68; ADR-0027 | — |
 | M37-20 | Apply/revert recovery | BookkeepingIncomplete recoverable; no second revert after incomplete revert; reconcile when draft matches | Code + tests | Cloud agent | **PASS** (+ M3.7B reconcile) | [APPLY-REVERT-RECOVERY-M3.7.md](APPLY-REVERT-RECOVERY-M3.7.md) | — |
 | M37-26 | M3.7B automation | Orchestrator + SQL helpers + evidence | `Run-ContentStudio-Validation.*` | Cloud agent | **See M3.7B** | [VALIDATION-EVIDENCE-M3.7B.md](VALIDATION-EVIDENCE-M3.7B.md) | — |
 | M37-21 | Performance | Load / latency numbers on disposable host | Owner | — | **NOT RUN** | No fabricated numbers | Host |

@@ -6,7 +6,7 @@ An editor should be able to answer: *What pages exist? What is missing? Which ch
 
 **Standalone package:** `src/Extensions/ContentStudio/UMBFY.Umbraco.ContentStudio` once scaffolded with `scripts/New-Extension.ps1 -Name ContentStudio`; Umbraco 17 compilation and 17/18 testing, RCL and Lit/TypeScript/Vite client. Include Hub as a NuGet dependency and register through Shared interfaces; **no direct Hub, StarterKit, MediaOrder, ContentGuard, Web or Core project references**. An ordinary Umbraco website without other UMBFY extensions must work. Platform service is not required to analyse or draft.
 
-**Independent of Umbraco.AI (ADR-0023):** Content Studio owns its AI abstractions, providers and orchestration (ADR-0020). Do **not** take direct or transitive dependencies on `Umbraco.AI` / `Umbraco.Cms.AI`. Umbraco.AI may be studied as a competitive and technical reference only. Deterministic features (including website knowledge extraction) must work with zero AI packages installed.
+**Independent of Umbraco.AI (ADR-0023):** Content Studio owns its AI abstractions, providers and orchestration (ADR-0027). Do **not** take direct or transitive dependencies on `Umbraco.AI` / `Umbraco.Cms.AI`. Umbraco.AI may be studied as a competitive and technical reference only. Deterministic features (including website knowledge extraction) must work with zero AI packages installed.
 
 **Out of scope for the first version:** autonomous publishing, site-wide destructive rewrites, search-ranking guarantees, discovering individual visitor identity, replacing Umbraco's Content or Media trees, native integration with an undocumented UMBFY CLI command.
 

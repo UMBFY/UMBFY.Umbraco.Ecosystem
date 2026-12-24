@@ -4,7 +4,7 @@ using Umbraco.Cms.Core.Models.Membership;
 namespace UMBFY.Umbraco.ContentStudio.Ai.Connections;
 
 /// <summary>
-/// Core-owned AI connection management (ADR-0020 §5). Responses are masked; credentials are write-only and decrypted
+/// Core-owned AI connection management (ADR-0027 §5). Responses are masked; credentials are write-only and decrypted
 /// only inside <see cref="ResolveForOutboundAsync"/> after every policy precondition has passed.
 /// </summary>
 public interface IAiConnectionService

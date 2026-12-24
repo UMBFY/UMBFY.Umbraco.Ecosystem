@@ -1,0 +1,105 @@
+UMBFY COMMERCIAL SOFTWARE LICENCE
+
+Version 1.0, 2026-12-21
+Copyright (c) UMBFY. All rights reserved.
+
+NOTE TO THE READER: this licence has not yet been reviewed by a lawyer. It states the intent of the
+publisher plainly and is believed to be internally consistent, but it must be reviewed before the first
+publication to nuget.org or the Umbraco Marketplace. See docs/publishing/LICENCE-DECISION.md.
+
+This licence governs the following packages ("the Software"):
+
+  - UMBFY.Umbraco.StarterKit
+  - UMBFY.Umbraco.ContentGuard
+  - UMBFY.Umbraco.EnvironmentManager
+
+Other UMBFY packages, including UMBFY.Umbraco.Shared, UMBFY.Umbraco.Hub, UMBFY.Umbraco.Collaboration,
+UMBFY.Umbraco.MediaOrder and UMBFY.Umbraco.PropertyRules, are published under the MIT Licence and are not
+covered by this document. See LICENSE.
+
+1. DEFINITIONS
+
+   "Licence Key" means a licence issued by UMBFY that names the features and production host names it
+   covers. "Feature" means a capability of the Software that the Software itself identifies by a feature
+   key. "Basic Features" means the features the Software treats as available without a Licence Key.
+   "Development Host" means a host the Software recognises as local or non-production.
+
+2. GRANT
+
+   Subject to this licence, UMBFY grants you a non-exclusive, non-transferable, worldwide right to:
+
+   a) install and run the Software, in unmodified form, on any number of Development Hosts;
+
+   b) install and run the Basic Features, in unmodified form, on any number of production hosts, at no
+      charge and for any purpose, including for clients and for commercial work; and
+
+   c) install and run any other Feature on a production host named in a valid Licence Key that covers that
+      Feature, for as long as that Licence Key remains valid.
+
+   This grant covers use by you, by your employees, and by the clients on whose behalf you build and
+   operate a website.
+
+3. WHAT YOU MAY NOT DO
+
+   You may not:
+
+   a) remove, disable, bypass, or alter any part of the Software that determines whether a Feature is
+      licensed, nor distribute a build of the Software in which that has been done;
+
+   b) forge, alter, or share a Licence Key, or use one on a host it does not name;
+
+   c) redistribute, sublicense, sell, rent, or host the Software as a product of your own, whether modified
+      or not, except as part of a website you build and operate for a client;
+
+   d) publish a derivative work of the Software, or incorporate its source into another product; or
+
+   e) remove or obscure any copyright, licence, or attribution notice in the Software.
+
+   Nothing in this section restricts any right you have under applicable law that cannot be waived by
+   contract, including rights of interoperability.
+
+4. WHAT YOU MAY ALWAYS DO
+
+   For the avoidance of doubt, and without a Licence Key, you may: read the source of the Software;
+   inspect, debug and profile it; report defects; extend it through the extension points it documents;
+   write your own components, layouts, themes and templates against it; and keep anything you create that
+   way, which is yours.
+
+5. OWNERSHIP
+
+   The Software is licensed, not sold. UMBFY retains all right, title and interest in it. Content, sites,
+   configuration and code you create using the Software are yours.
+
+6. SUPPORT, UPDATES AND TERM
+
+   This licence grants no entitlement to support or to future versions. A Licence Key may carry its own
+   term and its own support terms; those are stated with the Licence Key, not here. This licence continues
+   until terminated.
+
+7. TERMINATION
+
+   This licence terminates automatically if you breach section 3 and do not remedy the breach within 30
+   days of being notified of it. On termination you must stop using every Feature that is not a Basic
+   Feature. Your right to run the Basic Features under section 2(b) survives termination unless the breach
+   was of section 3(a), 3(b) or 3(c).
+
+8. NO WARRANTY
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+   LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+
+9. LIMITATION OF LIABILITY
+
+   TO THE EXTENT PERMITTED BY LAW, UMBFY SHALL NOT BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+   WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+   SOFTWARE OR ITS USE. Nothing here excludes liability that cannot lawfully be excluded, including for
+   death or personal injury caused by negligence, or for fraud.
+
+10. THIRD-PARTY COMPONENTS
+
+   The Software depends on third-party components, including Umbraco CMS, each under its own licence.
+   This licence does not alter them.
+
+11. CONTACT
+
+   https://umbfy.com

@@ -1,15 +1,15 @@
 # ContentStudio M3: provider adapters and BYOK (proposed)
 
-> **Status: Proposed, owner-gated** (except packaging/BYOK distribution facts in OD-14 / ADR-0020). Design only.
+> **Status: Proposed, owner-gated** (except packaging/BYOK distribution facts in OD-14 / ADR-0027). Design only.
 > [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md) is still **Proposed**. No adapter,
 > credential store, endpoint or setting is implemented by this document. Modular package layout:
-> [M3-AI-PROVIDERS.md](M3-AI-PROVIDERS.md) and [ADR-0020](../../architecture/adr/0020-content-studio-modular-ai-providers.md).
+> [M3-AI-PROVIDERS.md](M3-AI-PROVIDERS.md) and [ADR-0027](../../architecture/adr/0027-content-studio-modular-ai-providers.md).
 > First-wave provider **packages** (proposed): OpenAI, Gemini, Ollama (OD-03). Credential storage is OD-04;
 > transmission consent is OD-05. Part of the [M3 architecture](M3-ARCHITECTURE.md).
 
 ## 1. Posture
 
-ADR-0018 and ADR-0020 fix things that this design must not erode:
+ADR-0018 and ADR-0027 fix things that this design must not erode:
 
 1. **The customer brings the model account and API keys.** UMBFY does not supply, resell or proxy inference. There is
    no mandatory UMBFY server in the request path.

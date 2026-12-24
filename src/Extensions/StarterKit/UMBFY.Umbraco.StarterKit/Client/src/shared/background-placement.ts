@@ -38,5 +38,6 @@ export function normalizePlacement(value: string | null | undefined): string {
 
 /** Fit label for editors. */
 export function fitLabel(fit: string | null | undefined): string {
+  if (fit === "auto") return "Natural size";
   return fit === "contain" ? "Show whole image" : "Fill area (crop)";
 }

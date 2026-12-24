@@ -33,6 +33,8 @@
     <PackageReference Include="Umbraco.Cms.Infrastructure" />
     <PackageReference Include="Umbraco.Cms.Web.Common" />
     <PackageReference Include="Umbraco.Cms.Api.Management" />
+    <!-- Security pin, see Directory.Packages.props. Host only; never in a packed extension. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(UmbracoUseAppLocalIcu)' == 'true'">
@@ -53,7 +55,7 @@
     <ProjectReference Include="..\..\Extensions\PropertyRules\UMBFY.Umbraco.PropertyRules\UMBFY.Umbraco.PropertyRules.csproj" />
   </ItemGroup>
 
-  <!-- AI providers stay on the host graph only (ADR-0020); never add to ContentStudio.csproj. -->
+  <!-- AI providers stay on the host graph only (ADR-0027); never add to ContentStudio.csproj. -->
   <ItemGroup Condition="'$(IncludeContentStudioOpenAi)' == 'true'">
     <ProjectReference Include="..\..\Extensions\ContentStudio\UMBFY.Umbraco.ContentStudio.AI.OpenAI\UMBFY.Umbraco.ContentStudio.AI.OpenAI.csproj" />
   </ItemGroup>

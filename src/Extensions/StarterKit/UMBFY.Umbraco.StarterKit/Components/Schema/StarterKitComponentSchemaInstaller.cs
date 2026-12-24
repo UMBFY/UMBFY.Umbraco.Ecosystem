@@ -29,6 +29,16 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
 {
     private static readonly SemaphoreSlim InstallGate = new(1, 1);
 
+    /// <summary>
+    /// Added to the diagnostics when a run stopped because the database was busy, not because an item is wrong.
+    /// Provisioning is idempotent and resumable, so the run is picked up again where it stopped.
+    /// </summary>
+    public const string TransientLockDiagnostic = "transient-database-lock";
+
+    /// <summary>How long to wait before each resumed attempt after a busy database.</summary>
+    private static readonly TimeSpan[] TransientLockBackoff =
+        [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10)];
+
     private readonly IContentTypeService _contentTypes;
     private readonly IShortStringHelper _shortStringHelper;
     private readonly IStarterKitSchemaFolderInstaller _folders;
@@ -76,7 +86,28 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         await InstallGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            return await EnsureInstalledCoreAsync(cancellationToken).ConfigureAwait(false);
+            ComponentSchemaInstallationResult result = await EnsureInstalledCoreAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            // A fresh database (SQLite above all) can report "database is locked" part way through the several
+            // hundred saves a first install makes. The run is additive and resumable, so pick it up again rather
+            // than leave a half-provisioned site until the next restart.
+            for (int attempt = 0;
+                 !result.Success
+                     && attempt < TransientLockBackoff.Length
+                     && result.Diagnostics.Contains(TransientLockDiagnostic)
+                     && !cancellationToken.IsCancellationRequested;
+                 attempt++)
+            {
+                _logger.LogInformation(
+                    "UMBFY Starter Kit schema: the database was busy after {Created} item(s); resuming in {Delay}",
+                    result.Created.Count,
+                    TransientLockBackoff[attempt]);
+                await Task.Delay(TransientLockBackoff[attempt], cancellationToken).ConfigureAwait(false);
+                result = await EnsureInstalledCoreAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            return result;
         }
         finally
         {
@@ -309,6 +340,9 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
             await EnsureSiteBuilderAsync(dts, buttonGroup, socialLinks, blockGrid, created, skipped, diagnostics, cancellationToken)
                 .ConfigureAwait(false);
 
+            // 0.105: last, after every step that places Content fields: Intro, Content and Outro groups.
+            await ArrangeContentGroupsAsync(created, cancellationToken).ConfigureAwait(false);
+
             if (_options.Value.InstallDemoDocumentTypes)
             {
                 await EnsureDemoDocumentTypeAsync(
@@ -372,6 +406,11 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 "; message=" + Truncate(ex.Message, 240) +
                 "; created=" + created.Count +
                 "; skipped=" + skipped.Count);
+            if (IsTransientDatabaseLock(ex))
+            {
+                diagnostics.Add(TransientLockDiagnostic);
+            }
+
             return new ComponentSchemaInstallationResult(
                 false,
                 ComponentSchemaAliases.SchemaInstallerVersion,
@@ -379,6 +418,29 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 skipped,
                 diagnostics);
         }
+    }
+
+    /// <summary>
+    /// True when the failure is the database saying it is busy rather than anything wrong with the schema:
+    /// SQLite's locked database, SQL Server's deadlock or lock timeout. Matched on the message so the package
+    /// keeps no reference to a database provider.
+    /// </summary>
+    public static bool IsTransientDatabaseLock(Exception? exception)
+    {
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            string message = current.Message;
+            if (message.Contains("database is locked", StringComparison.OrdinalIgnoreCase)
+                || message.Contains("database table is locked", StringComparison.OrdinalIgnoreCase)
+                || message.Contains("deadlock", StringComparison.OrdinalIgnoreCase)
+                || message.Contains("Timeout expired", StringComparison.OrdinalIgnoreCase)
+                || message.Contains("Lock request time out", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private async Task EnsureButtonElementAsync(
@@ -723,11 +785,13 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     // background / spacing / responsive: umbfyBlockChrome composition (v13).
                     // Overlay strength: Style → Background. Text Colour / Heading Style / Intro Text Style
                     // are retired on Hero (Heading Editor + Background cover look and contrast).
-                    FullWidthProp("variant", "Variant", dts.Variant(ComponentSchemaAliases.HeroSettingsKey), "appearance", "Appearance", 0),
-                    Prop("heroHeight", "Height", dts.HeroHeight, "layout", "Layout", 1,
+                    // 0.105: the Hero wrote its own tabs out by hand, so a fresh install put Alignment on Design
+                    // while every upgraded site had it on Layout. Both now come from the shared maps.
+                    Appearance("variant", dts.Variant(ComponentSchemaAliases.HeroSettingsKey)),
+                    Prop("heroHeight", "Height", dts.HeroHeight, "layout", "Layout", SettingsOrder["heroHeight"],
                         "Small, Medium, Large, or Fit to viewport. With Card / Elevated / Inverted this sizes the floating panel; otherwise the full section band."),
                     Prop("backgroundToken", "Background Token (legacy)", dts.TextBox, "advanced", "Advanced", 90, isLegacy: true),
-                    FullWidthProp("alignment", "Layout / Alignment", dts.Layout, "appearance", "Appearance", 2),
+                    Appearance("alignment", dts.Layout),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
     }
@@ -1387,30 +1451,55 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         bool minimal = false)
     {
         // background / spacing / responsive come from umbfyBlockChrome composition (v13).
-        // Appearance editors use label-on-top so custom PEs render full width.
+        //
+        // 0.105: the tab and the order of each field are read from SettingsTabOf and SettingsOrder, the same
+        // two maps the upgrade reconciler uses. They were written out by hand here as well, and the two had
+        // drifted: a fresh install put Alignment and Gap under Design, while every upgraded site had them
+        // under Layout, so the same package showed two different backoffices. Deriving them means a field
+        // can only ever be in one place, and the help below is the sentence an editor reads in both.
         List<SchemaPropertyDefinition> props =
         [
-            FullWidthProp("variant", "Variant", dts.Variant(settingsKey), "appearance", "Appearance", 0),
+            Appearance("variant", dts.Variant(settingsKey)),
             Prop("backgroundToken", "Background Token (legacy)", dts.TextBox, "advanced", "Advanced", 90, isLegacy: true),
         ];
 
         if (!minimal)
         {
             // Text Colour retired — dark / image backgrounds use umbfy-on-dark auto-contrast.
-            props.Add(FullWidthProp("alignment", "Alignment", dts.Layout, "appearance", "Appearance", 3));
+            props.Add(Appearance("alignment", dts.Layout));
         }
 
         if (includeTypography)
         {
-            props.Add(FullWidthProp("typography", "Typography", dts.Typography, "appearance", "Appearance", 4));
+            props.Add(Appearance("typography", dts.Typography));
         }
 
         if (includeGap)
         {
-            props.Add(FullWidthProp("gap", "Gap", dts.Spacing, "appearance", "Appearance", 5));
+            props.Add(Appearance("gap", dts.Spacing));
         }
 
         return props.ToArray();
+    }
+
+    /// <summary>
+    /// The settings fields a block declares for itself. Their name and help come from
+    /// <see cref="SettingsLabels"/>, which the installer also applies to every component's settings, and their
+    /// tab and order from <see cref="SettingsTabOf"/> and <see cref="SettingsOrder"/> — so one field reads the
+    /// same on every block, wherever it was declared. 0.105: the declarations said "Variant" and the labels
+    /// said "Style", and whichever ran last decided what an editor saw.
+    /// </summary>
+    internal static readonly string[] AppearanceFields = ["variant", "alignment", "typography", "gap"];
+
+    /// <summary>
+    /// One settings field, on the tab and at the position the reconciler would give it. Appearance editors use
+    /// label-on-top so the package's own property editors render full width.
+    /// </summary>
+    private static SchemaPropertyDefinition Appearance(string alias, IDataType dataType)
+    {
+        (string name, string help) = SettingsLabels[alias];
+        string tab = SettingsTabOf[alias];
+        return FullWidthProp(alias, name, dataType, tab, SettingsTabs.First(t => t.Alias == tab).Name, SettingsOrder[alias], help);
     }
 
     private async Task EnsureDemoDocumentTypeAsync(
@@ -1603,27 +1692,71 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         bool dirty = false;
         foreach (SchemaPropertyDefinition definition in properties)
         {
-            if (definition.ReconcileSortOrder &&
-                existing.PropertyTypes.FirstOrDefault(p => string.Equals(p.Alias, definition.Alias, StringComparison.OrdinalIgnoreCase)) is { } present &&
-                present.SortOrder != definition.SortOrder)
+            if (existing.PropertyTypes.FirstOrDefault(p => string.Equals(p.Alias, definition.Alias, StringComparison.OrdinalIgnoreCase)) is { } present)
             {
-                present.SortOrder = definition.SortOrder;
-                dirty = true;
-                continue;
-            }
+                if (definition.ReconcileSortOrder && present.SortOrder != definition.SortOrder)
+                {
+                    present.SortOrder = definition.SortOrder;
+                    dirty = true;
+                }
 
-            // Upgrade path: flip label-on-top for visual editors without re-adding the property.
-            if (!definition.IsLegacy &&
-                definition.LabelOnTop &&
-                existing.PropertyTypes.FirstOrDefault(p => string.Equals(p.Alias, definition.Alias, StringComparison.OrdinalIgnoreCase)) is { LabelOnTop: false } narrow)
-            {
-                narrow.LabelOnTop = true;
-                dirty = true;
+                // 0.105: a legacy field stayed wherever an early schema created it, so upgraded sites met
+                // "Heading Level" and "Video URL" on the Content tab beside the fields that replaced them. It is
+                // moved to its tab (Advanced) under its "(legacy)" name; the field and its values are kept, and
+                // the renderer still falls back to them.
+                if (definition.IsLegacy)
+                {
+                    PropertyGroup? group = existing.PropertyGroups.FirstOrDefault(g =>
+                        g.PropertyTypes?.Any(t => string.Equals(t.Alias, present.Alias, StringComparison.OrdinalIgnoreCase)) == true);
+                    if (group is null || !string.Equals(group.Alias, definition.GroupAlias, StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!existing.PropertyGroups.Any(g => string.Equals(g.Alias, definition.GroupAlias, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            existing.AddPropertyGroup(definition.GroupAlias, definition.GroupName);
+                            EnsureGroupIsTab(existing, definition.GroupAlias);
+                        }
+
+                        if (existing.MovePropertyType(present.Alias, definition.GroupAlias))
+                        {
+                            present.SortOrder = definition.SortOrder;
+                            dirty = true;
+                        }
+                    }
+
+                    if (!string.Equals(present.Name, definition.Name, StringComparison.Ordinal))
+                    {
+                        present.Name = definition.Name;
+                        dirty = true;
+                    }
+
+                    continue;
+                }
+
+                // Upgrade path: flip label-on-top for visual editors without re-adding the property.
+                if (!definition.IsLegacy && definition.LabelOnTop && !present.LabelOnTop)
+                {
+                    present.LabelOnTop = true;
+                    dirty = true;
+                }
+
+                // 0.105: an existing property kept whatever help it was created with, so every sentence of help
+                // written after a release reached new installs only, and an upgraded site met the same fields with
+                // nothing under them. The package owns these element types, so the help it ships is the help they
+                // carry. Only added or reworded help is applied: a definition without help leaves the field alone,
+                // and a site's own wording on a field the package does not describe is untouched.
+                if (!definition.IsLegacy &&
+                    definition.Description is { Length: > 0 } help &&
+                    !string.Equals(present.Description, help, StringComparison.Ordinal))
+                {
+                    present.Description = help;
+                    dirty = true;
+                }
+
                 continue;
             }
 
             // Legacy (schema v1–v3) fields are only kept where they already exist, never added.
-            if (definition.IsLegacy || existing.PropertyTypeExists(definition.Alias))
+            if (definition.IsLegacy)
             {
                 continue;
             }

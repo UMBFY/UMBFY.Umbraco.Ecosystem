@@ -15,6 +15,9 @@
     "App_Plugins/UMBFY.StarterKit/umbfy-lightbox.js",
     "App_Plugins/UMBFY.StarterKit/umbfy-embed.js",
     "App_Plugins/UMBFY.StarterKit/umbfy-code.js",
+    "App_Plugins/UMBFY.StarterKit/umbfy-back-to-top.js",
+    "App_Plugins/UMBFY.StarterKit/umbfy-bg-video.js",
+    "App_Plugins/UMBFY.StarterKit/umbfy-enhance.js",
     "App_Plugins/UMBFY.StarterKit/umbfy-site.css",
     "App_Plugins/UMBFY.StarterKit/umbfy-icons.css"
   ],
@@ -24,5 +27,17 @@
     "Corporate page templates provisioned",
     "Demo content tree created",
     "Authenticated Block Grid document workspace browser UI"
-  ]
+  ],
+  "requiredDocumentTypeAliases": [
+    "umbfyTextSection",
+    "umbfyTextSectionSettings",
+    "umbfyButton",
+    "umbfyHero",
+    "umbfyFeatureGrid",
+    "umbfyCtaBanner",
+    "umbfyHeader",
+    "umbfyFooter",
+    "umbfyPage"
+  ],
+  "minDocumentTypeCount": 100
 }

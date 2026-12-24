@@ -42,6 +42,9 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
   @state() private _siteName = "";
   @state() private _hostname = "";
   @state() private _createEditorGroup = false;
+
+  /** Phase 2: on by default — a demonstration site is more useful with the showcase than without it. */
+  @state() private _includeShowcase = true;
   @state() private _previews: Record<string, string> = {};
   @state() private _busy = false;
   @state() private _result?: StarterSiteImportResponse;
@@ -123,6 +126,7 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
       siteName: this._siteName.trim(),
       hostname: this._hostname.trim() || undefined,
       createEditorGroup: this._createEditorGroup,
+      includeComponentShowcase: this._includeShowcase,
     });
     this._busy = false;
   }
@@ -289,6 +293,12 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
             Create an editor group for this website (<em>${this._siteName.trim() || "…"} Editors</em>): they can edit and publish its
             pages and images only. Its settings and design stay with administrators.
           </uui-checkbox>
+          <uui-checkbox .checked=${this._includeShowcase} label="Include the Component Showcase"
+            @change=${(e: Event) => (this._includeShowcase = (e.target as HTMLInputElement).checked)}>
+            Include the <strong>Component Showcase</strong>: one page per component showing every built-in design, plus the design
+            system, all in this website's look. The pages are hidden from search engines and left out of the sitemap, and you can
+            remove them in one click later.
+          </uui-checkbox>
         </div>
       </uui-box>
 
@@ -329,6 +339,7 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
       <div class="notice notice--success" role="status">
         <strong>Your website is ready.</strong> ${r.pagesCreated} pages and ${r.mediaCreated} images were created and published.
         ${r.editorGroup ? html`The user group <strong>${r.editorGroup}</strong> was created; add users to it under Users.` : nothing}
+        ${r.showcaseInstalled ? html`The <strong>Component Showcase</strong> was added under the home page.` : nothing}
         <div class="actions">
           <uui-button look="primary" label="Open in Content" @click=${() => this.#open(r.homeKey!)}>Open in Content</uui-button>
         </div>
