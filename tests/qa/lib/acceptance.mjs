@@ -74,5 +74,18 @@ export function kindClassesIn(html, variantId) {
  * components, and another component's block on the same page would otherwise count as this one's.
  */
 export function variantSelectors(kinds, variantId) {
-  return [...new Set(kinds)].filter(Boolean).map((kind) => `.umbfy-component--${kind}.umbfy-component--variant-${variantId}`);
+  const expanded = kinds.flatMap((kind) => [kind, ...(BLOCK_KINDS[kind] ?? [])]);
+  return [...new Set(expanded)].filter(Boolean).map((kind) => `.umbfy-component--${kind}.umbfy-component--variant-${variantId}`);
 }
+
+/**
+ * Components whose page blocks carry a different kind from their preview (#265): the one Columns component is the
+ * Two Columns and Three Columns blocks on a page, and the FAQ, Pricing and Section blocks keep the short kind they
+ * shipped with. Each block kind still has to carry the variant class.
+ */
+const BLOCK_KINDS = {
+  columns: ["two-columns", "three-columns"],
+  "faq-accordion": ["faq"],
+  "pricing-table": ["pricing"],
+  "section-container": ["section"],
+};

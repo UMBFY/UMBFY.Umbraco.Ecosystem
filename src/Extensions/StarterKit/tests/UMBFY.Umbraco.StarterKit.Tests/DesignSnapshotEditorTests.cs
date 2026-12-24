@@ -105,13 +105,15 @@ public sealed class DesignSnapshotEditorTests
     public void NoThemeProperty_VariesByCultureOrSegment_SoTheSnapshotHasOneValue()
     {
         // The projection and every reader of `design` work without a culture, so a culture-variant theme would
-        // silently project the invariant values. Nothing in the package asks for variance; this holds that.
+        // silently project the invariant values. Only the ADR-0023 step asks for variance, and only for the website's
+        // pages (MultilingualTests pins which); this holds that for every other file.
         string[] sources = Directory.GetFiles(
             Path.Combine(RepositoryRoot(), "src", "Extensions", "StarterKit", "UMBFY.Umbraco.StarterKit"),
             "*.cs",
             SearchOption.AllDirectories);
 
-        foreach (string file in sources.Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)))
+        foreach (string file in sources.Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                                                   && Path.GetFileName(f) != MultilingualTests.CultureVariationSource))
         {
             string text = File.ReadAllText(file);
             Assert.DoesNotContain("ContentVariation.Culture", text, StringComparison.Ordinal);

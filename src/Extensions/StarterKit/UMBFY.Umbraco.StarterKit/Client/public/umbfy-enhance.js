@@ -16,8 +16,15 @@ const features = [
   ["umbfy-bg-video.js", ".umbfy-has-bg-video"],
 ];
 
+// #268: this file is loaded as umbfy-enhance.js?v=<package version>. Each script it imports carries the same
+// query, so an upgrade reaches every visitor's browser at once. A module is evaluated once per URL, and
+// StarterKitAssets.Url writes the same query on the tags the package writes itself.
+const version = new URL(import.meta.url).search;
+
 for (const [file, selector] of features) {
   if (document.querySelector(selector)) {
-    import(new URL(file, import.meta.url).href).catch(() => {});
+    const url = new URL(file, import.meta.url);
+    url.search = version;
+    import(url.href).catch(() => {});
   }
 }

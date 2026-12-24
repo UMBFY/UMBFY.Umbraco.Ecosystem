@@ -537,7 +537,7 @@ public sealed class DependencyBoundaryTests
     [InlineData("ContentStudio/UMBFY.Umbraco.ContentStudio.AI.OpenRouter", "UMBFY.Umbraco.ContentStudio.AI.OpenRouter")]
     public void ContentStudioFamily_DoesNotReferenceUmbracoAi(string relativeProjectDir, string assemblyName)
     {
-        // ADR-0023: study Umbraco.AI as a reference only — never depend on it.
+        // ADR-0024: study Umbraco.AI as a reference only — never depend on it.
         string repoRoot = FindRepoRoot();
         string csproj = Path.Combine(repoRoot, "src", "Extensions", relativeProjectDir, $"{Path.GetFileName(relativeProjectDir)}.csproj");
         Assert.True(File.Exists(csproj), $"Missing project file: {csproj}");

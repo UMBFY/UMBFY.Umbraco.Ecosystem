@@ -15,7 +15,9 @@ export default defineConfig({
     },
     outDir: "../wwwroot/App_Plugins/UMBFY.StarterKit",
     emptyOutDir: true,
-    sourcemap: true,
+    // Commercial package: maps would ship the TypeScript source (sourcesContent) in the NuGet package, as Hub,
+    // Collaboration and the other paid packages already avoid.
+    sourcemap: false,
     copyPublicDir: true,
     rollupOptions: {
       external: [/^@umbraco/, /^@umbraco-cms/],
