@@ -62,7 +62,9 @@ $env:UMBFY_CI_ADMIN_EMAIL = $email
 $env:UMBFY_CI_ADMIN_PASSWORD = $password
 $env:UMBFY_CI_SEED_MANIFEST = $seed
 $env:UMBFY_CI_ROLE = $Role
-$env:ConnectionStrings__umbracoDbDSN = "Data Source=$sqlite;Cache=Shared;Foreign Keys=True;Pooling=True"
+# Umbraco updates relations after a save in a transaction that reads first, and SQLite then refuses its write for good
+# when a package writes in between. The seeding starts over after such a failure, so let it fail in seconds, not minutes.
+$env:ConnectionStrings__umbracoDbDSN = "Data Source=$sqlite;Cache=Shared;Foreign Keys=True;Pooling=True;Default Timeout=5"
 $env:ConnectionStrings__umbracoDbDSN_ProviderName = 'Microsoft.Data.Sqlite'
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $hostFile = if ($IsWindows -and (Test-Path -LiteralPath $exe)) { $exe } else { 'dotnet' }

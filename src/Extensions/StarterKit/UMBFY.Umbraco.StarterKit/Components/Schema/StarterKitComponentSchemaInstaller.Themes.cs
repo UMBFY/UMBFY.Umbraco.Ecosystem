@@ -184,7 +184,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
         design.LabelOnTop = true;
         Attempt<ContentTypeOperationStatus> update =
-            await _contentTypes.UpdateAsync(current, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await UpdateTypeAsync(current).ConfigureAwait(false);
         if (!update.Success)
         {
             _logger.LogWarning("Could not show the Theme Designer full width: {Status}", update.Result);
@@ -217,7 +217,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         property.Name = name;
         property.Description = description;
         Attempt<ContentTypeOperationStatus> update =
-            await _contentTypes.UpdateAsync(current, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await UpdateTypeAsync(current).ConfigureAwait(false);
         if (update.Success)
         {
             created.Add(current.Alias + ":" + alias + ":relabelled");

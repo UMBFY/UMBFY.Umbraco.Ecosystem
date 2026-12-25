@@ -3,6 +3,7 @@ using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Services.OperationStatus;
 using Umbraco.Extensions;
 
 namespace UMBFY.Umbraco.StarterKit.Components.Schema;
@@ -77,7 +78,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             if (folder is null)
             {
                 folder = new DictionaryItem(folderKey);
-                if ((await _dictionary.CreateAsync(folder, Constants.Security.SuperUserKey).ConfigureAwait(false)).Success)
+                if ((await CreateTextAsync(folder).ConfigureAwait(false)).Success)
                 {
                     created.Add("dictionary:" + folderKey);
                 }
@@ -96,7 +97,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
                 DictionaryItem item = new(folder.Key, key);
                 item.AddOrUpdateDictionaryValue(language, text);
-                if ((await _dictionary.CreateAsync(item, Constants.Security.SuperUserKey).ConfigureAwait(false)).Success)
+                if ((await CreateTextAsync(item).ConfigureAwait(false)).Success)
                 {
                     created.Add("dictionary:" + key);
                 }
@@ -108,4 +109,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             _logger.LogWarning(ex, "Could not create the Umbfy.Forms dictionary items");
         }
     }
+
+    private Task<Attempt<IDictionaryItem, DictionaryItemOperationStatus>> CreateTextAsync(IDictionaryItem item) =>
+        LockedAsync(Constants.Locks.Languages, () => _dictionary!.CreateAsync(item, Constants.Security.SuperUserKey));
 }
