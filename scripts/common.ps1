@@ -44,9 +44,12 @@ function Get-UmbfyRequiredDependency {
 $UmbfySharedDependencyRangeByPackage = @{
     'Hub' = '[1.2.0,2.0.0)' # IUmbfyAllowanceClient
     'ContentStudio' = '[1.2.0,2.0.0)'
+    'StarterKit' = '[1.2.0,2.0.0)' # counts websites and pages
 }
+# An older Hub does not know the plan's limits, so they would not apply.
 $UmbfyHubDependencyRangeByPackage = @{
-    'ContentStudio' = '[1.1.0,2.0.0)' # counts created pages
+    'ContentStudio' = '[1.1.0,2.0.0)'
+    'StarterKit' = '[1.1.0,2.0.0)'
 }
 
 function Get-UmbfySharedDependencyRange {
