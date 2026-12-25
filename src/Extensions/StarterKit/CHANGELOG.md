@@ -11,6 +11,12 @@
   limit send nothing. The Licence tab shows each limit and what is used. Needs Shared 1.2.0 and Hub 1.1.0.
   See LICENSING.md › Free plans and their limits.
 
+### Changed
+
+- **A Page Title that only repeats the page name gets the site name.** "Services" becomes "Services | Your site", as if the
+  field were empty; on the home page the title is the site name. Any other title is used exactly as written. Content Studio
+  fills an empty title with the page name, and the Component Showcase does the same.
+
 ### Fixed
 
 - **"database is locked" when a website is created on SQLite (RELEASE-GATES §26, root cause).**
