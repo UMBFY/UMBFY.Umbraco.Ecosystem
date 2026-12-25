@@ -3,19 +3,19 @@ import { expect, type Page } from "@playwright/test";
 /** Prefer custom elements and visible copy; add data-mark when surfaces expose them. */
 
 export async function openContentStudioDashboard(page: Page): Promise<void> {
-  await page.goto("/umbraco/section/content/dashboard/content-studio");
-  await expect(page.locator("umbfy-content-studio-dashboard").first()).toBeVisible({ timeout: 60_000 });
+  await page.goto("/umbraco/section/content-studio/view/overview");
+  await expect(page.locator("umbfy-content-studio-section").first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/Content Studio/i).first()).toBeVisible({ timeout: 30_000 });
 }
 
 export async function openAiProviders(page: Page): Promise<void> {
-  await page.goto("/umbraco/section/settings/dashboard/content-studio-ai");
+  await page.goto("/umbraco/section/content-studio/view/ai-connectors");
   await expect(page.locator("umbfy-content-studio-ai-providers").first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/AI|provider|connection/i).first()).toBeVisible({ timeout: 30_000 });
 }
 
 export async function openMappings(page: Page): Promise<void> {
-  await page.goto("/umbraco/section/settings/dashboard/content-studio-mappings");
+  await page.goto("/umbraco/section/content-studio/view/settings");
   await expect(page.locator("umbfy-content-studio-mappings-settings").first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/mapping|Content Studio/i).first()).toBeVisible({ timeout: 30_000 });
 }

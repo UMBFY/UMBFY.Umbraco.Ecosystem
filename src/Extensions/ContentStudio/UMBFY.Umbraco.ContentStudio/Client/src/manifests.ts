@@ -1,15 +1,11 @@
 import { UMB_WORKSPACE_CONDITION_ALIAS } from "@umbraco-cms/backoffice/workspace";
 import {
-  CONTENT_SECTION_ALIAS,
   CONTENT_STUDIO_AI_CONNECTION_FORM_MODAL_ALIAS,
   CONTENT_STUDIO_AI_CONSENT_MODAL_ALIAS,
   CONTENT_STUDIO_AI_MODELS_MODAL_ALIAS,
   CONTENT_STUDIO_AI_PREFLIGHT_MODAL_ALIAS,
-  CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
   CONTENT_STUDIO_APPLY_CONFIRM_MODAL_ALIAS,
   CONTENT_STUDIO_BUSINESS_PROFILE_CREATE_MODAL_ALIAS,
-  CONTENT_STUDIO_BUSINESS_INTELLIGENCE_DASHBOARD_ALIAS,
-  CONTENT_STUDIO_DASHBOARD_ALIAS,
   CONTENT_STUDIO_DOCUMENT_TYPE_WORKSPACE_ALIAS,
   CONTENT_STUDIO_DOCUMENT_TYPE_WORKSPACE_VIEW_ALIAS,
   CONTENT_STUDIO_DOCUMENT_WORKSPACE_ALIAS,
@@ -21,7 +17,6 @@ import {
   CONTENT_STUDIO_REQUESTS_HEADER_APP_ALIAS,
   CONTENT_STUDIO_REQUESTS_MODAL_ALIAS,
   CONTENT_STUDIO_SECTION_ALIAS,
-  CONTENT_STUDIO_SETTINGS_DASHBOARD_ALIAS,
   CONTENT_STUDIO_VIEW_ACTIVITY_ALIAS,
   CONTENT_STUDIO_VIEW_AI_WORKSPACE_ALIAS,
   CONTENT_STUDIO_VIEW_BUSINESS_ALIAS,
@@ -35,7 +30,6 @@ import {
   CONTENT_STUDIO_VIEW_PROPOSALS_ALIAS,
   CONTENT_STUDIO_VIEW_AI_CONNECTORS_ALIAS,
   CONTENT_STUDIO_VIEW_SETTINGS_ALIAS,
-  SETTINGS_SECTION_ALIAS,
 } from "./constants.js";
 
 const studioSectionCondition = {
@@ -44,7 +38,6 @@ const studioSectionCondition = {
 };
 
 const viewHost = () => import("./components/studio/content-studio-view-host.element.js");
-const legacyRedirect = () => import("./components/studio/content-studio-legacy-redirect.element.js");
 
 export const manifests: Array<UmbExtensionManifest> = [
   {
@@ -238,76 +231,6 @@ export const manifests: Array<UmbExtensionManifest> = [
       icon: "icon-settings",
     },
     conditions: [studioSectionCondition],
-  },
-
-  // —— Legacy Content/Settings dashboards → Studio redirects (migration bridge) ——
-  {
-    type: "dashboard",
-    alias: CONTENT_STUDIO_DASHBOARD_ALIAS,
-    name: "Content Studio Dashboard (legacy redirect)",
-    element: legacyRedirect,
-    weight: 5,
-    meta: {
-      label: "#contentStudio_dashboardLabel",
-      pathname: "content-studio",
-    },
-    conditions: [
-      {
-        alias: "Umb.Condition.SectionAlias",
-        match: CONTENT_SECTION_ALIAS,
-      },
-    ],
-  },
-  {
-    type: "dashboard",
-    alias: CONTENT_STUDIO_SETTINGS_DASHBOARD_ALIAS,
-    name: "Content Studio Content Mapping (legacy redirect)",
-    element: legacyRedirect,
-    weight: 10,
-    meta: {
-      label: "#contentStudio_mappingsDashboardLabel",
-      pathname: "content-studio-mappings",
-    },
-    conditions: [
-      {
-        alias: "Umb.Condition.SectionAlias",
-        match: SETTINGS_SECTION_ALIAS,
-      },
-    ],
-  },
-  {
-    type: "dashboard",
-    alias: CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
-    name: "Content Studio AI Providers (legacy redirect)",
-    element: legacyRedirect,
-    weight: 20,
-    meta: {
-      label: "#contentStudio_aiProvidersDashboardLabel",
-      pathname: "content-studio-ai",
-    },
-    conditions: [
-      {
-        alias: "Umb.Condition.SectionAlias",
-        match: SETTINGS_SECTION_ALIAS,
-      },
-    ],
-  },
-  {
-    type: "dashboard",
-    alias: CONTENT_STUDIO_BUSINESS_INTELLIGENCE_DASHBOARD_ALIAS,
-    name: "Content Studio Business Intelligence (legacy redirect)",
-    element: legacyRedirect,
-    weight: 15,
-    meta: {
-      label: "#contentStudio_biDashboardLabel",
-      pathname: "content-studio-business-intelligence",
-    },
-    conditions: [
-      {
-        alias: "Umb.Condition.SectionAlias",
-        match: CONTENT_SECTION_ALIAS,
-      },
-    ],
   },
 
   // —— Content Studio where the page is ——

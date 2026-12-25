@@ -3,6 +3,7 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import type { UmbInputMediaElement } from "@umbraco-cms/backoffice/media";
 import "@umbraco-cms/backoffice/media";
 import type { BusinessClaimItem, NamedBusinessItem } from "../../api/content-studio-business-profiles.api.js";
+import type { ProfileProblem } from "./business-profile-checks.js";
 import { addWords, isEssential, isFilled, normaliseColour, type ProfileField } from "./business-profile-steps.js";
 
 /** The value as a row with two boxes: a name or a sentence, and something about it. */
@@ -22,6 +23,11 @@ export class ContentStudioProfileFieldElement extends UmbLitElement {
   @property({ type: Boolean }) readonly = false;
   /** Shown in an empty box instead of the example, such as the text of the default language. */
   @property() fallback = "";
+  /** What is wrong with or missing in this answer. */
+  @property({ attribute: false }) problems: readonly ProfileProblem[] = [];
+  /** Shows the problems at once. Otherwise they wait until the person leaves the answer, so nobody is corrected while typing. */
+  @property({ type: Boolean }) checked = false;
+  @state() private _left = false;
   @state() private _typed = "";
   @state() private _problem = "";
 
@@ -41,6 +47,35 @@ export class ContentStudioProfileFieldElement extends UmbLitElement {
     return example ? this.localize.term("contentStudio_bpExample", example) : "";
   }
 
+  /** Lit uses the same element for another question when the step changes; what belonged to the old one must go. */
+  override willUpdate(changed: Map<PropertyKey, unknown>): void {
+    const before = changed.get("field") as ProfileField | undefined;
+    if (!before || before.path === this.field?.path) return;
+    this._left = false;
+    this._typed = "";
+    this._problem = "";
+  }
+
+  /** Brings the person to this answer, for example from the list of missing answers. */
+  async focusAnswer(): Promise<void> {
+    await this.updateComplete;
+    this.scrollIntoView({ block: "center" });
+    this.renderRoot.querySelector<HTMLElement>(".answer uui-input, .answer uui-textarea, .answer uui-button, .answer umb-input-media")?.focus();
+  }
+
+  #onLeave(e: FocusEvent): void {
+    const answer = e.currentTarget as HTMLElement;
+    if (!answer.contains(e.relatedTarget as Node | null)) this._left = true;
+  }
+
+  get #shown(): readonly ProfileProblem[] {
+    return this.readonly || !(this.checked || this._left) ? [] : this.problems;
+  }
+
+  get #wrong(): boolean {
+    return this.#shown.some((p) => p.level === "error");
+  }
+
   override updated(): void {
     if (this.#focusRow < 0) return;
     const rows = this.renderRoot.querySelectorAll<HTMLElement>("[data-row-main]");
@@ -55,17 +90,39 @@ export class ContentStudioProfileFieldElement extends UmbLitElement {
       <div class="question">
         <span id="label" class="label"
           >${this.#term(field.label)}
-          ${isEssential(field.path)
+          ${isEssential(field.path) && !this.fallback
             ? html`<span class="tag">${this.#term("bpImportant")}</span>`
             : nothing}</span
         >
         <span id="help" class="help">${this.#term(field.help)}</span>
+        ${this.readonly ? nothing : this.#renderExamples(field)}
       </div>
-      <div class="answer">
+      <div class="answer" @focusout=${this.#onLeave}>
         ${this.#renderAnswer(field)} ${this.readonly ? nothing : this.#renderIdeas(field)}
-        ${this._problem ? html`<p class="problem" role="alert">${this._problem}</p>` : nothing}
+        ${this._problem ? html`<p class="problem error" role="alert">${this._problem}</p>` : nothing}
+        ${this.#shown.map(
+          (problem) => html`<p class="problem ${problem.level}" role=${problem.level === "error" ? "alert" : "status"}>
+            <uui-icon name=${problem.level === "advice" ? "icon-info" : "icon-alert"} aria-hidden="true"></uui-icon>
+            <span>${this.localize.term(`contentStudio_${problem.text}`, ...(problem.values ?? []))}</span>
+          </p>`,
+        )}
       </div>
     </div>`;
+  }
+
+  /** Open while an important question has no answer; otherwise one click away. */
+  #renderExamples(field: ProfileField) {
+    const examples = this.#term(field.examples).split("|").filter(Boolean);
+    if (!examples.length) return nothing;
+    return html`<details ?open=${isEssential(field.path) && !this.fallback && !isFilled(this.value)}>
+      <summary>${this.#term("bpSeeExamples")}</summary>
+      <ul>
+        ${examples.map((example) => {
+          const split = example.indexOf(": ");
+          return html`<li><strong>${example.slice(0, split)}</strong>${example.slice(split + 2)}</li>`;
+        })}
+      </ul>
+    </details>`;
   }
 
   #renderAnswer(field: ProfileField) {
@@ -116,10 +173,11 @@ export class ContentStudioProfileFieldElement extends UmbLitElement {
           auto-height
           placeholder=${placeholder}
           .value=${value}
+          ?error=${this.#wrong}
           ?readonly=${this.readonly}
           @input=${changed}
         ></uui-textarea>`
-      : html`<uui-input label=${label} placeholder=${placeholder} .value=${value} ?readonly=${this.readonly} @input=${changed}></uui-input>`;
+      : html`<uui-input label=${label} placeholder=${placeholder} .value=${value} ?error=${this.#wrong} ?readonly=${this.readonly} @input=${changed}></uui-input>`;
   }
 
   #renderWords(field: ProfileField) {
@@ -188,7 +246,7 @@ export class ContentStudioProfileFieldElement extends UmbLitElement {
             <div class="row-boxes">
               ${long
                 ? html`<uui-textarea data-row-main label=${label} rows="3" auto-height placeholder=${this.#example(field.example)} .value=${row.main} ?readonly=${this.readonly} @input=${typed}></uui-textarea>`
-                : html`<uui-input data-row-main label=${label} placeholder=${this.#example(field.example)} .value=${row.main} ?readonly=${this.readonly} @input=${typed}></uui-input>`}
+                : html`<uui-input data-row-main label=${label} placeholder=${this.#example(field.example)} .value=${row.main} ?error=${this.#wrong && !!row.detail.trim() && !row.main.trim()} ?readonly=${this.readonly} @input=${typed}></uui-input>`}
               ${field.detail
                 ? html`${index ? nothing : html`<span class="help">${this.#term(field.detail)}</span>`}<uui-input
                     label=${this.#term(field.detail)}
@@ -483,9 +541,53 @@ export class ContentStudioProfileFieldElement extends UmbLitElement {
     }
 
     .problem {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--uui-size-space-2);
       margin: 0;
-      color: var(--uui-color-danger);
       font-size: var(--uui-type-small-size);
+      line-height: 1.5;
+    }
+
+    .problem uui-icon {
+      flex: none;
+      margin-top: 2px;
+    }
+
+    .problem.error {
+      color: var(--uui-color-danger);
+    }
+
+    .problem.missing uui-icon {
+      color: var(--uui-color-warning-standalone, #a17700);
+    }
+
+    details {
+      margin-top: var(--uui-size-space-1);
+      font-size: var(--uui-type-small-size);
+      line-height: 1.5;
+    }
+
+    summary {
+      width: fit-content;
+      color: var(--uui-color-interactive);
+      cursor: pointer;
+    }
+
+    summary:focus-visible {
+      outline: 2px solid var(--uui-color-focus);
+      outline-offset: 2px;
+    }
+
+    details li {
+      margin-top: var(--uui-size-space-2);
+      padding-left: var(--uui-size-space-3);
+      border-left: 2px solid var(--uui-color-border);
+      overflow-wrap: anywhere;
+    }
+
+    details strong {
+      display: block;
     }
   `;
 }

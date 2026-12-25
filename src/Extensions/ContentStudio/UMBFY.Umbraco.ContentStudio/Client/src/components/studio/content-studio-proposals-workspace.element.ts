@@ -39,6 +39,7 @@ import {
 import { CONTENT_STUDIO_PROPOSAL_REVIEW_MODAL } from "../../modals/proposal-review.modal.token.js";
 import { discoveryProposalStateLabel } from "../discovery/discovery-display.helpers.js";
 import { addSuggestions } from "../discovery/suggestion-actions.js";
+import "../../ui/content-studio-sidebar.element.js";
 import "../discovery/content-studio-profile-suggestions.element.js";
 import { sourceDisplayLabel } from "../knowledge/knowledge-display.helpers.js";
 import {
@@ -777,6 +778,9 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
 
         ${this._loading ? html`<uui-loader></uui-loader>` : nothing}
 
+        ${this._discoveryAdded
+          ? html`<uui-box><p role="status">${this.localize.term("contentStudio_bpAiAdded")}</p></uui-box>`
+          : nothing}
         <uui-box headline=${this.localize.term("contentStudio_proposalsKindDiscovery")}>
           ${!page || page.items.length === 0
             ? html`<p class="empty">${this.localize.term("contentStudio_proposalsEmpty")}</p>`
@@ -819,12 +823,13 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
               `}
         </uui-box>
 
-        ${this._discoveryAdded
-          ? html`<uui-box><p role="status">${this.localize.term("contentStudio_bpAiAdded")}</p></uui-box>`
-          : nothing}
         ${this._discoveryProposal
           ? html`
-              <umbfy-content-studio-profile-suggestions
+              <umbfy-content-studio-sidebar
+                size="large"
+                .headline=${this.localize.term("contentStudio_proposalsKindDiscovery")}
+                @sidebar-close=${() => (this._discoveryProposal = undefined)}
+              ><umbfy-content-studio-profile-suggestions
                 .proposal=${this._discoveryProposal}
                 .sourceNames=${Object.fromEntries(
                   this._discoverySources.map((source) => [
@@ -835,7 +840,7 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
                 .busy=${this._busy}
                 @profile-suggestions-add=${(e: CustomEvent) => void this.#decideDiscovery(e.detail.decisions, true)}
                 @profile-suggestions-dismiss=${(e: CustomEvent) => void this.#decideDiscovery(e.detail.decisions, false)}
-              ></umbfy-content-studio-profile-suggestions>
+              ></umbfy-content-studio-profile-suggestions></umbfy-content-studio-sidebar>
             `
           : nothing}
       </div>

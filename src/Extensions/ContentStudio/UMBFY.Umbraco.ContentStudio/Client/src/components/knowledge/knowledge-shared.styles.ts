@@ -50,7 +50,6 @@ export const knowledgeSharedStyles = css`
     border-bottom: 1px solid var(--uui-color-border);
     vertical-align: top;
   }
-  .knowledge-form,
   .panel {
     margin: var(--uui-size-space-4) 0;
     padding: var(--uui-size-space-3);

@@ -690,6 +690,8 @@ public sealed class BusinessProfileService : IBusinessProfileService
         (string kind, Guid contentKey, Guid siteRootKey, string culture, string? label, string? manual, string? sourceRevision) =
             await ValidateKnowledgeRequestAsync(user, request, cancellationToken).ConfigureAwait(false);
 
+        await EnsurePageIsNewSourceAsync(profileId, null, kind, contentKey, culture, cancellationToken).ConfigureAwait(false);
+
         DateTime now = DateTime.UtcNow;
         var dto = new KnowledgeSourceDto
         {
@@ -755,6 +757,9 @@ public sealed class BusinessProfileService : IBusinessProfileService
 
         int expected = request.ExpectedRevision
             ?? throw new BusinessProfileValidationException("ExpectedRevision is required when updating a knowledge source.");
+
+        await EnsurePageIsNewSourceAsync(existing.ProfileId, sourceId, kind, contentKey, culture, cancellationToken)
+            .ConfigureAwait(false);
 
         existing.SourceKind = kind;
         existing.ContentKey = contentKey;
@@ -925,6 +930,28 @@ public sealed class BusinessProfileService : IBusinessProfileService
             throw new BusinessProfileValidationException("Brand document exceeds the maximum allowed size.");
         await _brandMedia.EnsureWritableLogoMediaAsync(user, brand.Identity.LogoMediaKeys, cancellationToken)
             .ConfigureAwait(false);
+    }
+
+    private async Task EnsurePageIsNewSourceAsync(
+        Guid profileId,
+        Guid? exceptId,
+        string kind,
+        Guid contentKey,
+        string culture,
+        CancellationToken cancellationToken)
+    {
+        if (kind == KnowledgeSourceKind.Manual)
+            return;
+
+        IReadOnlyList<KnowledgeSourceDto> sources = await _store.ListKnowledgeSourcesAsync(profileId, cancellationToken)
+            .ConfigureAwait(false);
+        if (sources.Any(s => s.Id != exceptId
+                && s.SourceKind == kind
+                && s.ContentKey == contentKey
+                && string.Equals(s.Culture, culture, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new BusinessProfileValidationException("This page is already in the list for this language.");
+        }
     }
 
     private async Task<(string Kind, Guid ContentKey, Guid SiteRootKey, string Culture, string? Label, string? Manual, string? SourceRevision)>

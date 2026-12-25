@@ -25,6 +25,8 @@ import {
   type StudioSnapshot,
 } from "../../context/content-studio-studio.context.js";
 import { PRIORITY_TERMS, priorityColor } from "../health-terms.js";
+import "../../ui/content-studio-sidebar.element.js";
+import "../content-studio-health-detail.element.js";
 import {
   DestinationRequestGate,
   STUDIO_PAGE_SIZE,
@@ -59,6 +61,10 @@ export class ContentStudioContentExplorerElement extends UmbLitElement {
 
   @state()
   private _healthByKey: Record<string, ContentHealthAssessment> = {};
+
+  /** The page whose check is shown in the sidebar. */
+  @state()
+  private _openKey?: string;
 
   @state()
   private _search = "";
@@ -432,10 +438,25 @@ export class ContentStudioContentExplorerElement extends UmbLitElement {
                 >${this.localize.term("contentStudio_explorerTranslate")}</uui-button
               >`
             : nothing}
-          ${this.#renderActionLink(healthHref, this.localize.term("contentStudio_explorerOpenHealth"), item.name)}
+          ${health
+            ? html`<uui-button
+                look="secondary"
+                compact
+                label=${`${this.localize.term("contentStudio_explorerOpenHealth")}: ${item.name}`}
+                aria-haspopup="dialog"
+                @click=${() => (this._openKey = item.key)}
+                >${this.localize.term("contentStudio_explorerOpenHealth")}</uui-button
+              >`
+            : this.#renderActionLink(healthHref, this.localize.term("contentStudio_explorerOpenHealth"), item.name)}
         </div>
       </td>
-    </tr>`;
+    </tr>
+    ${health && this._openKey === item.key
+      ? html`<umbfy-content-studio-sidebar .headline=${item.name} @sidebar-close=${() => (this._openKey = undefined)}>
+          <uui-box><umbfy-content-studio-health-detail .assessment=${health}></umbfy-content-studio-health-detail></uui-box>
+          <uui-button slot="actions" look="secondary" label=${this.localize.term("contentStudio_explorerOpenPage")} href=${editorHref}></uui-button>
+        </umbfy-content-studio-sidebar>`
+      : nothing}`;
   }
 
   static override styles = [UmbTextStyles, contentStudioPageStyles, contentStudioSelectStyles];

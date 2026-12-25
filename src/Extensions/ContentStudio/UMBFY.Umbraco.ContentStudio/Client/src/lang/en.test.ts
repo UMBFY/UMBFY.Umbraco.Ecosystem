@@ -25,9 +25,8 @@ describe("Content Studio English localization", () => {
     }
   });
 
-  it("defines every term the dashboard and manifests use", () => {
+  it("defines every term the screens and manifests use", () => {
     const used = [
-      ...termsUsedIn("components/content-studio-dashboard.element.ts"),
       ...termsUsedIn("components/content-studio-workspace.element.ts"),
       ...termsUsedIn("components/content-studio-health-detail.element.ts"),
       ...termsUsedIn("components/content-studio-mappings-settings.element.ts"),
@@ -68,7 +67,6 @@ describe("Content Studio English localization", () => {
       ...termsUsedIn("ui/umbfy-content-studio-section-main-views.element.ts"),
       ...termsUsedIn("components/studio/content-studio-studio-overview.element.ts"),
       ...termsUsedIn("components/studio/content-studio-onboarding.element.ts"),
-      ...termsUsedIn("components/studio/content-studio-legacy-redirect.element.ts"),
       ...termsUsedIn("components/studio/content-studio-knowledge-workspace.element.ts"),
       ...termsUsedIn("components/studio/content-studio-settings-workspace.element.ts"),
       ...termsUsedIn("components/studio/content-studio-content-explorer.element.ts"),

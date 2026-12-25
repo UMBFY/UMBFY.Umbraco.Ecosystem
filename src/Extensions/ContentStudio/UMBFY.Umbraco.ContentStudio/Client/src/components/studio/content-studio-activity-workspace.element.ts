@@ -90,6 +90,10 @@ const JOB_STATE_COLORS: Record<string, "positive" | "warning" | "danger"> = {
   Failed: "danger",
 };
 
+/** Field setup and the business profile are not about one page, so the server names no page for them. */
+const isAboutPage = (job: GenerationJobView): boolean =>
+  job.jobType !== "field-mapping" && !!job.contentKey && !/^[0-]+$/.test(job.contentKey);
+
 @customElement("umbfy-content-studio-activity-workspace")
 export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
   @state() private _snapshot?: StudioSnapshot;
@@ -218,7 +222,7 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
       this._jobsStatus = activitySectionFromItems(jobs.items.length);
 
       await this.#names.resolveMissing(
-        jobs.items.map((j) => j.contentKey),
+        jobs.items.filter(isAboutPage).map((j) => j.contentKey),
         () => this.#authConfig(),
         cultureFilter.kind === "culture" ? cultureFilter.culture : undefined,
         req.signal,
@@ -257,6 +261,14 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
             );
             this._sources = scoped;
             this._knowledgeStatus = activitySectionFromItems(scoped.length);
+            await this.#names.resolveMissing(
+              scoped.flatMap((s) => (s.contentKey && !s.displayLabel ? [s.contentKey] : [])),
+              () => this.#authConfig(),
+              cultureFilter.kind === "culture" ? cultureFilter.culture : undefined,
+              req.signal,
+              () => req.isCurrent(),
+            );
+            if (req.isCurrent()) this._contentNames = this.#names.snapshot();
           } catch (error) {
             if (!req.isCurrent()) return;
             this._sources = [];
@@ -348,6 +360,13 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
   #jobStateLabel(state: string): string {
     const term = JOB_STATE_TERMS[state];
     return term ? this.localize.term(term) : state;
+  }
+
+  #sourceName(source: KnowledgeSourceView): string {
+    if (source.displayLabel) return source.displayLabel;
+    if (source.contentKey) return resolveContentDisplayName(source.contentKey, this._contentNames);
+    const text = source.manualText?.trim() ?? "";
+    return text.length > 60 ? `${text.slice(0, 60)}…` : text || this.localize.term("contentStudio_biFormText");
   }
 
   #sourceScopeHint(source: KnowledgeSourceView): string | undefined {
@@ -489,7 +508,7 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
           ? html`<ul class="list" data-testid="cs-activity-knowledge-list">
               ${this._sources.map(
                 (s) => html`<li data-testid=${`cs-activity-source-${s.id}`}>
-                  <strong>${s.displayLabel || s.id}</strong>
+                  <strong>${this.#sourceName(s)}</strong>
                   ${this.#sourceScopeHint(s)
                     ? html`<span class="scope" data-testid="cs-activity-source-scope"
                         >${this.#sourceScopeHint(s)}</span
@@ -529,8 +548,7 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
 
   #renderJobRow(job: GenerationJobView) {
     const cancellable = isCancellableJobState(job.state, job.cancelRequested);
-    // Field setup is about page types, not about a page.
-    const isSetup = job.jobType === "field-mapping";
+    const isSetup = !isAboutPage(job);
     const page = isSetup
       ? this.localize.term(jobTypeTerm(job.jobType))
       : resolveContentDisplayName(job.contentKey, this._contentNames);

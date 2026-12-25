@@ -1,8 +1,10 @@
 import { css, customElement, html, nothing, property, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
+import { umbOpenModal, UMB_DISCARD_CHANGES_MODAL } from "@umbraco-cms/backoffice/modal";
 import type { BusinessCultureOverrideView } from "../../api/content-studio-business-profiles.api.js";
 import type { ContentStudioLanguage } from "../../api/content-studio-languages.js";
 import { LANGUAGE_FIELDS, ownLanguageFields, readValue, writeValue, type ProfileDocuments, type ProfileField } from "./business-profile-steps.js";
+import "../../ui/content-studio-sidebar.element.js";
 import "./content-studio-profile-field.element.js";
 
 export interface ProfileLanguageSaveDetail {
@@ -33,6 +35,18 @@ export class ContentStudioProfileLanguagesElement extends UmbLitElement {
     this._open = "";
     this._draft = undefined;
     this._changed = new Set();
+  }
+
+  /** The same question Umbraco asks on a document, because closing would lose the texts. */
+  async #leave(): Promise<void> {
+    if (this.dirty) {
+      try {
+        await umbOpenModal(this, UMB_DISCARD_CHANGES_MODAL);
+      } catch {
+        return;
+      }
+    }
+    this.close();
   }
 
   #edit(culture: string): void {
@@ -86,7 +100,7 @@ export class ContentStudioProfileLanguagesElement extends UmbLitElement {
                   : this.localize.term(row.isDefault ? "contentStudio_bpLanguageDefault" : "contentStudio_bpLanguageSame")}</span
               >
             </span>
-            ${editable && !open
+            ${editable
               ? html`<uui-button
                   look="secondary"
                   label=${this.localize.term(own ? "contentStudio_bpLanguageChange" : "contentStudio_bpLanguageAdd", row.name)}
@@ -95,7 +109,7 @@ export class ContentStudioProfileLanguagesElement extends UmbLitElement {
                 ></uui-button>`
               : nothing}
           </div>
-          ${open ? this.#renderForm(row.culture, own > 0) : nothing}
+          ${open ? this.#renderForm(row.culture, row.name, own > 0) : nothing}
         </li>`;
       })}
     </ul>`;
@@ -106,8 +120,8 @@ export class ContentStudioProfileLanguagesElement extends UmbLitElement {
     return [...LANGUAGE_FIELDS, ...extra];
   }
 
-  #renderForm(culture: string, hasVersion: boolean) {
-    return html`<div class="form">
+  #renderForm(culture: string, name: string, hasVersion: boolean) {
+    return html`<umbfy-content-studio-sidebar .headline=${name} @sidebar-close=${() => void this.#leave()}><uui-box>
       <p class="muted">${this.localize.term("contentStudio_bpLanguageFormHint")}</p>
       ${this.#fields().map((field) => {
         const fallback = this.documents ? readValue(this.documents, field.path) : "";
@@ -121,25 +135,25 @@ export class ContentStudioProfileLanguagesElement extends UmbLitElement {
           }}
         ></umbfy-content-studio-profile-field>`;
       })}
-      <div class="actions">
-        ${hasVersion
-          ? html`<uui-button
-              look="secondary"
-              label=${this.localize.term("contentStudio_bpLanguageReset")}
-              ?disabled=${this.busy}
-              @click=${() => this.#reset(culture)}
-            ></uui-button>`
-          : nothing}
-        <uui-button look="secondary" label=${this.localize.term("contentStudio_bpCancel")} @click=${() => this.close()}></uui-button>
-        <uui-button
-          look="primary"
-          color="positive"
-          label=${this.localize.term("contentStudio_bpSave")}
-          ?disabled=${this.busy || !this.dirty}
-          @click=${() => this.#save()}
-        ></uui-button>
-      </div>
-    </div>`;
+      </uui-box>
+      ${hasVersion
+        ? html`<uui-button
+            slot="actions"
+            look="secondary"
+            label=${this.localize.term("contentStudio_bpLanguageReset")}
+            ?disabled=${this.busy}
+            @click=${() => this.#reset(culture)}
+          ></uui-button>`
+        : nothing}
+      <uui-button
+        slot="actions"
+        look="primary"
+        color="positive"
+        label=${this.localize.term("contentStudio_bpSave")}
+        ?disabled=${this.busy || !this.dirty}
+        @click=${() => this.#save()}
+      ></uui-button>
+    </umbfy-content-studio-sidebar>`;
   }
 
   static override styles = css`
@@ -174,13 +188,6 @@ export class ContentStudioProfileLanguagesElement extends UmbLitElement {
 
     .row .muted {
       display: block;
-    }
-
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      gap: var(--uui-size-space-2);
     }
   `;
 }

@@ -353,6 +353,19 @@ public sealed class BusinessProfileServiceTests
             },
             manager);
 
+        // The same page and language once more is said in words, not by a database error.
+        await Assert.ThrowsAsync<BusinessProfileValidationException>(() =>
+            service.RegisterKnowledgeSourceAsync(
+                profile.Id,
+                new KnowledgeSourceWriteRequest
+                {
+                    SourceKind = KnowledgeSourceKind.ContentNode,
+                    SiteRootKey = SiteA,
+                    ContentKey = contentOnA,
+                    Culture = "en-US",
+                },
+                manager));
+
         // Update requires Browse on the original site even when moving destination.
         access.DeniedSites.Add(SiteA);
         await Assert.ThrowsAsync<BusinessProfileForbiddenException>(() =>

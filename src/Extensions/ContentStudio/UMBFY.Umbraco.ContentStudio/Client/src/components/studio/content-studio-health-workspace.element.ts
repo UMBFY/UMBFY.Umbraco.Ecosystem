@@ -25,6 +25,7 @@ import {
   type StudioSnapshot,
 } from "../../context/content-studio-studio.context.js";
 import { CATEGORY_TERMS, PRIORITY_TERMS, SEVERITY_TERMS, priorityColor } from "../health-terms.js";
+import "../../ui/content-studio-sidebar.element.js";
 import "../content-studio-health-detail.element.js";
 import {
   DestinationRequestGate,
@@ -72,7 +73,7 @@ export class ContentStudioHealthWorkspaceElement extends UmbLitElement {
   private _skip = 0;
 
   @state()
-  private _expandedKey?: string;
+  private _openKey?: string;
 
   #loadKey = "";
   #studio?: ContentStudioStudioContext;
@@ -90,7 +91,7 @@ export class ContentStudioHealthWorkspaceElement extends UmbLitElement {
         if (key === this.#loadKey) return;
         this.#loadKey = key;
         this._skip = 0;
-        this._expandedKey = undefined;
+        this._openKey = undefined;
         // Never show the previous site/culture under a new selection.
         this.#clearScopeResults();
         this._loading = true;
@@ -123,7 +124,7 @@ export class ContentStudioHealthWorkspaceElement extends UmbLitElement {
 
   #applyFilters(): void {
     this._skip = 0;
-    this._expandedKey = undefined;
+    this._openKey = undefined;
     void this.#load();
   }
 
@@ -351,7 +352,7 @@ export class ContentStudioHealthWorkspaceElement extends UmbLitElement {
                         .list=${page}
                         @skip=${(e: CustomEvent<number>) => {
                           this._skip = e.detail;
-                        this._expandedKey = undefined;
+                        this._openKey = undefined;
                           void this.#load();
                         }}
                       ></umbfy-content-studio-pager>
@@ -431,7 +432,6 @@ export class ContentStudioHealthWorkspaceElement extends UmbLitElement {
   }
 
   #renderRow(item: ContentHealthAssessment) {
-    const expanded = this._expandedKey === item.contentKey;
     const noScore = this.localize.term("contentStudio_healthNoScore");
     const availableCultures = this.#assessmentCultures(item);
     const selectedCulture = this._snapshot?.selectedCulture;
@@ -472,14 +472,10 @@ export class ContentStudioHealthWorkspaceElement extends UmbLitElement {
             <uui-button
               look="secondary"
               compact
-              label=${`${this.localize.term(expanded ? "contentStudio_healthHideFindings" : "contentStudio_healthViewFindings")}: ${item.contentName}`}
-              aria-expanded=${expanded ? "true" : "false"}
-              @click=${() => {
-                this._expandedKey = expanded ? undefined : item.contentKey;
-              }}
-              >${this.localize.term(
-                expanded ? "contentStudio_healthHideFindings" : "contentStudio_healthViewFindings",
-              )}</uui-button
+              label=${`${this.localize.term("contentStudio_healthViewFindings")}: ${item.contentName}`}
+              aria-haspopup="dialog"
+              @click=${() => (this._openKey = item.contentKey)}
+              >${this.localize.term("contentStudio_healthViewFindings")}</uui-button
             >
             <uui-button
               look="secondary"
@@ -492,12 +488,11 @@ export class ContentStudioHealthWorkspaceElement extends UmbLitElement {
           </div>
         </td>
       </tr>
-      ${expanded
-        ? html`<tr class="detail-row">
-            <td colspan="6">
-              <umbfy-content-studio-health-detail .assessment=${item}></umbfy-content-studio-health-detail>
-            </td>
-          </tr>`
+      ${this._openKey === item.contentKey
+        ? html`<umbfy-content-studio-sidebar .headline=${item.contentName} @sidebar-close=${() => (this._openKey = undefined)}>
+            <uui-box><umbfy-content-studio-health-detail .assessment=${item}></umbfy-content-studio-health-detail></uui-box>
+            <uui-button slot="actions" look="secondary" label=${this.localize.term("contentStudio_explorerOpenPage")} href=${editorHref}></uui-button>
+          </umbfy-content-studio-sidebar>`
         : nothing}`;
   }
 
@@ -534,10 +529,6 @@ export class ContentStudioHealthWorkspaceElement extends UmbLitElement {
       dd {
         margin: 0;
         font-weight: 600;
-      }
-
-      .detail-row td {
-        background: var(--uui-color-surface-alt);
       }
     `,
   ];

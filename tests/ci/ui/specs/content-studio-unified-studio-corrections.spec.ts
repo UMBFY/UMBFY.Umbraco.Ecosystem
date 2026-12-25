@@ -35,7 +35,7 @@ async function captureBearer(page: import("@playwright/test").Page): Promise<str
 }
 
 test.describe("Content Studio M3.10.1 corrections", () => {
-  test("multi-website selection, unassigned site, rapid changes, legacy bridge", async ({ page }) => {
+  test("multi-website selection, unassigned site, rapid changes", async ({ page }) => {
     test.setTimeout(300_000);
     await login(page);
     await openStudioSection(page, "overview");
@@ -76,12 +76,6 @@ test.describe("Content Studio M3.10.1 corrections", () => {
     await expect(page.locator('[data-testid="cs-studio-toolbar"]').first()).toBeVisible();
     await expectOverviewReady(page);
     await shot(page, "22-rapid-site-culture-settle");
-
-    // Admin with Studio section: legacy Content dashboard redirects into Studio.
-    await page.goto("/umbraco/section/content/dashboard/content-studio");
-    await page.waitForURL(/\/umbraco\/section\/content-studio\/view\//, { timeout: 60_000 });
-    await expect(page.locator("umbfy-content-studio-section").first()).toBeVisible({ timeout: 60_000 });
-    await shot(page, "23-admin-legacy-redirect");
   });
 
   test("document workspace remains available after Studio navigation", async ({ page }) => {
@@ -177,7 +171,7 @@ async function revokeStudioSectionFromGroup(
 }
 
 test.describe("Content Studio M3.10.1 restricted editor permissions", () => {
-  test("editor without Studio section keeps legacy dashboard (no Studio redirect)", async ({
+  test("editor without Studio section cannot open Studio", async ({
     page,
     browser,
   }) => {
@@ -204,15 +198,6 @@ test.describe("Content Studio M3.10.1 restricted editor permissions", () => {
     await editorPage.waitForTimeout(3000);
     expect(await editorPage.locator("umbfy-content-studio-section").count()).toBe(0);
     await shot(editorPage, "26-editor-unauthorized-studio-route");
-
-    await editorPage.goto("/umbraco/section/content/dashboard/content-studio");
-    await editorPage.waitForTimeout(4000);
-    expect(/\/section\/content-studio\//.test(editorPage.url())).toBe(false);
-    const compat =
-      (await editorPage.locator('[data-testid="cs-legacy-compat"]').count()) > 0 ||
-      (await editorPage.locator("umbfy-content-studio-dashboard").count()) > 0;
-    expect(compat).toBe(true);
-    await shot(editorPage, "27-editor-legacy-compat-dashboard");
     await editorCtx.close();
   });
 

@@ -41,9 +41,9 @@ import { contentStudioPageStyles, pageHeader } from "../ui/page.js";
 import { contentStudioSelectStyles, selectOptions } from "../ui/select.js";
 import {
   changedDocuments,
-  essentialsState,
   filledCount,
   languageDocuments,
+  PROFILE_ESSENTIALS,
   PROFILE_STEPS,
   readValue,
   startingDocuments,
@@ -54,6 +54,9 @@ import {
   type ProfileFormStep,
   type ProfileStepId,
 } from "./business/business-profile-steps.js";
+import { checkProfile, stepStatus, type ProfileProblem } from "./business/business-profile-checks.js";
+import type { ContentStudioProfileFieldElement } from "./business/content-studio-profile-field.element.js";
+import type { ProfileStepGoDetail, ProfileStepRow } from "./business/content-studio-profile-step-list.element.js";
 import type {
   ContentStudioProfileLanguagesElement,
   ProfileLanguageSaveDetail,
@@ -62,6 +65,7 @@ import type { BiKnowledgeNotifyDetail } from "./content-studio-bi-knowledge.elem
 import type { BiDiscoveryNotifyDetail } from "./discovery/discovery-types.js";
 import "./business/content-studio-profile-field.element.js";
 import "./business/content-studio-profile-languages.element.js";
+import "./business/content-studio-profile-step-list.element.js";
 import "./content-studio-bi-knowledge.element.js";
 import "./discovery/content-studio-bi-discovery.element.js";
 import "./plan/content-studio-plan.element.js";
@@ -73,7 +77,12 @@ const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
 };
 
 type Website = { key: string; name: string };
+type NavStep = { id: ProfileStepId; title: string; number?: number; count?: { filled: number; total: number } };
 type Notice = { tone: "good" | "bad"; text: string };
+
+function essentialLabel(path: string): string {
+  return PROFILE_ESSENTIALS.find((e) => e.paths.includes(path))?.label ?? "";
+}
 
 /** Who the business is and how it sounds: the profile AI reads before it writes anything for a website. */
 @customElement("umbfy-content-studio-business-intelligence")
@@ -97,6 +106,8 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
   @state() private _languages: ContentStudioLanguage[] = [];
   @state() private _websites: Website[] = [];
   @state() private _site?: Website;
+  /** Steps the person has been through. Only there the form says at once what is missing. */
+  @state() private _checked: ReadonlySet<ProfileStepId> = new Set();
 
   @query("umbfy-content-studio-profile-languages") private _languageForm?: ContentStudioProfileLanguagesElement;
 
@@ -218,6 +229,7 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
       fetchCultureOverrides(id, this.#auth, signal).catch(() => []),
     ]);
     if (signal?.aborted) return;
+    if (this._profile?.id !== id) this._checked = new Set();
     this._versions = versions;
     this.#show(profile);
   }
@@ -247,7 +259,13 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
   }
 
   get #formDirty(): boolean {
-    return !!this._profile && (this.#nameChanged || changedDocuments(this.#saved, this._draft).size > 0);
+    if (!this._profile) return false;
+    // A row without a name is not a change that can be stored, but leaving would lose it all the same.
+    return this.#nameChanged || changedDocuments(this.#saved, this._draft).size > 0 || this.#problems.some((p) => p.text === "bpCheckRow");
+  }
+
+  get #problems(): ProfileProblem[] {
+    return checkProfile(this._draft);
   }
 
   get #dirty(): boolean {
@@ -315,6 +333,13 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
       this.#say("biDisplayNameRequired", "bad");
       return false;
     }
+    const wrong = this.#problems.filter((p) => p.level === "error" && this.#canEdit(p.path.split(".")[0]));
+    if (wrong.length) {
+      const here = wrong.find((p) => p.step === this._step) ?? wrong[0];
+      await this.#goTo(here.step, here.path);
+      this.#say("bpCheckFixFirst", "bad");
+      return false;
+    }
     const done = await this.#run(async () => {
       const changed = changedDocuments(this.#saved, this._draft);
       const tidy = tidyDocuments(this._draft);
@@ -344,6 +369,11 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
 
   async #setStatus(status: "Active" | "Draft"): Promise<void> {
     if (!(await this.#save())) return;
+    const missing = this.#problems.filter((p) => p.level === "missing").map((p) => this.#term(essentialLabel(p.path)));
+    if (status === "Active" && missing.length) {
+      const body = this.#term("bpUseIncompleteBody", missing.join(", "));
+      if (!(await this.#confirm(this.#term("bpUseIncompleteTitle"), body, this.#term("bpDraftButton")))) return;
+    }
     const done = await this.#run(async (profile) => {
       this.#show(
         await updateBusinessProfile(
@@ -484,28 +514,46 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
     void this.#studio?.refresh();
   }
 
-  async #goTo(step: ProfileStepId): Promise<void> {
-    if (step === this._step) return;
-    // AI adds its suggestions to the stored profile. Open answers would then clash with them, so they are saved first.
-    if (step === "ai" && !(await this.#save())) return;
-    if (this._languageForm?.dirty) {
-      if (!(await this.#mayDiscard())) return;
-      this._languageForm.close();
+  /** Opens a step, and brings the person to one answer when a path is given. */
+  async #goTo(step: ProfileStepId, path?: string): Promise<void> {
+    if (step !== this._step) {
+      // AI adds its suggestions to the stored profile. Open answers would then clash with them, so they are saved first.
+      if (step === "ai" && !(await this.#save())) return;
+      if (this._languageForm?.dirty) {
+        if (!(await this.#mayDiscard())) return;
+        this._languageForm.close();
+      }
+      this._checked = new Set([...this._checked, this._step]);
+      this._step = step;
+      this._notice = undefined;
     }
-    this._step = step;
-    this._notice = undefined;
+    if (path) this._checked = new Set([...this._checked, step]);
     await this.updateComplete;
-    this.scrollIntoView({ block: "start" });
+    if (!path) return this.scrollIntoView({ block: "start" });
+    const fields = [...this.renderRoot.querySelectorAll<ContentStudioProfileFieldElement>("umbfy-content-studio-profile-field")];
+    await fields.find((f) => f.field?.path === path)?.focusAnswer();
+  }
+
+  /** The two last steps are done on the overview itself. */
+  #onStepGo({ id, path }: ProfileStepGoDetail): void {
+    if (id === "use") void this.#setStatus("Active");
+    else if (id === "website") this.renderRoot.querySelector("#websites")?.scrollIntoView({ block: "center" });
+    else void this.#goTo(id, path);
   }
 
   // ---- Screen --------------------------------------------------------------------------------------------------------
 
-  #steps(): { id: ProfileStepId; title: string; count?: { filled: number; total: number } }[] {
+  #steps(): NavStep[] {
     return [
       { id: "overview", title: this.#term("bpStepOverview") },
       ...(this.#showsAi ? [{ id: "ai" as const, title: this.#term("bpStepAi") }] : []),
-      ...PROFILE_STEPS.map((step) => ({ id: step.id, title: this.#term(step.title), count: filledCount(this._draft, step) })),
-      { id: "languages", title: this.#term("bpStepLanguages") },
+      ...PROFILE_STEPS.map((step, index) => ({
+        id: step.id,
+        title: this.#term(step.title),
+        number: index + 1,
+        count: filledCount(this._draft, step),
+      })),
+      { id: "languages", number: PROFILE_STEPS.length + 1, title: this.#term("bpStepLanguages") },
       ...(this.studioSurface ? [] : [{ id: "knowledge" as const, title: this.#term("biTabKnowledge") }]),
     ];
   }
@@ -562,7 +610,8 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
         <uui-button look="primary" label=${this.#term("bpConflictReload")} @click=${() => void this.#reload(this._profile?.id)}></uui-button>
       </div>`;
     }
-    if (!this._notice) return nothing;
+    // A step says it in the bar with the Save button, which stays in view.
+    if (!this._notice || PROFILE_STEPS.some((s) => s.id === this._step)) return nothing;
     return html`<p class="callout ${this._notice.tone}" role=${this._notice.tone === "bad" ? "alert" : "status"}>
       ${this._notice.text}
     </p>`;
@@ -607,18 +656,79 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
     </uui-box>`;
   }
 
+  /** Every step of the profile up to the moment AI uses it, with what is still missing in each. */
+  #rows(profile: BusinessProfileView): ProfileStepRow[] {
+    const problems = this.#problems;
+    const website = profile.assignments.length > 0;
+    const active = profile.status === "Active";
+    const languages = this._versions.length;
+    return [
+      ...PROFILE_STEPS.map((step) => {
+        const status = stepStatus(step, this._draft, problems);
+        return {
+          id: step.id,
+          title: step.title,
+          about: `${step.title}About`,
+          status,
+          needed: step.id !== "facts",
+          count: filledCount(this._draft, step),
+          problems: problems.filter((p) => p.step === step.id && p.level !== "advice"),
+        };
+      }),
+      {
+        id: "languages" as const,
+        title: "bpStepLanguages",
+        about: "bpStepLanguagesAbout",
+        status: languages ? ("done" as const) : ("optional" as const),
+        notNeeded: this._languages.length < 2,
+      },
+      {
+        id: "website" as const,
+        title: "bpStepWebsite",
+        about: "bpStepWebsiteAbout",
+        status: website ? ("done" as const) : ("todo" as const),
+        needed: true,
+        hint: website ? undefined : "bpStepWebsiteMissing",
+        action: website ? undefined : "bpChoose",
+        locked: !this._can.canManageBusinessProfiles,
+      },
+      {
+        id: "use" as const,
+        title: "bpStepUse",
+        about: "bpStepUseAbout",
+        status: active ? ("done" as const) : ("todo" as const),
+        needed: true,
+        hint: active ? undefined : "bpStepUseMissing",
+        action: active ? undefined : "bpDraftButton",
+        locked: active || !this._can.canManageBusinessProfiles,
+      },
+    ];
+  }
+
+  /** Not only a colour: a tick, a sign or the number of the step, with words for a screen reader. */
+  #renderMark(step: NavStep) {
+    if (step.id === "ai") return html`<uui-icon name="icon-wand"></uui-icon>`;
+    if (!step.number) return nothing;
+    const form = PROFILE_STEPS.find((s) => s.id === step.id);
+    const status = form ? stepStatus(form, this._draft, this.#problems) : this._versions.length ? "done" : "optional";
+    if (status === "optional" || this.#archived) return html`<span class="mark">${step.number}</span>`;
+    const icon = status === "done" ? "icon-check" : "icon-alert";
+    const text = this.#term(status === "done" ? "bpStatusDone" : status === "todo" ? "bpStatusTodo" : "bpStatusProblem");
+    return html`<span class="mark ${status}" title=${text}><uui-icon name=${icon} label=${text}></uui-icon></span>`;
+  }
+
   #renderSteps() {
     return html`<nav aria-label=${this.#term("bpSteps")}>
       ${this.#steps().map(
-        ({ id, title, count }) => html`<button
+        ({ id, title, number, count }) => html`<button
           type="button"
           class=${id === "ai" ? "ai" : ""}
           aria-current=${id === this._step ? "step" : "false"}
           data-testid=${`cs-profile-nav-${id}`}
           @click=${() => void this.#goTo(id)}
         >
-          ${id === "ai" ? html`<uui-icon name="icon-wand"></uui-icon>` : nothing}
-          <span>${title}</span>
+          ${this.#renderMark({ id, title, number })}
+          <span class="nav-title">${title}</span>
           ${count
             ? html`<span class="count ${count.filled ? "some" : ""}" title=${this.#term("bpCount", count.filled, count.total)}
                 >${count.filled}/${count.total}</span
@@ -640,25 +750,48 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
 
   #renderForm(step: ProfileFormStep) {
     const editable = this.#canEdit(step.id === "brand" || step.id === "tone" ? "brand" : "business");
-    return html`<uui-box headline=${this.#term(step.title)}>
+    const problems = this.#problems;
+    const number = PROFILE_STEPS.indexOf(step) + 1;
+    return html`<uui-box>
+        <div class="step-head" slot="headline">
+          <span class="muted">${this.#term("bpStepNumber", number)}</span>
+          <h2>${this.#term(step.title)}</h2>
+        </div>
         <p class="intro">${this.#term(step.intro)}</p>
+        ${editable
+          ? html`<details class="compare" ?open=${filledCount(this.#saved, step).filled === 0}>
+              <summary>${this.#term("bpCompareTitle")}</summary>
+              <div>
+                <figure>
+                  <figcaption>${this.#term("bpCompareWithout")}</figcaption>
+                  <blockquote>${this.#term(step.without)}</blockquote>
+                </figure>
+                <figure class="better">
+                  <figcaption>${this.#term("bpCompareWith")}</figcaption>
+                  <blockquote>${this.#term(step.with)}</blockquote>
+                </figure>
+              </div>
+            </details>`
+          : nothing}
         ${editable ? nothing : html`<p class="callout">${this.#term(this.#archived ? "bpArchivedHint" : "bpReadonlyHint")}</p>`}
         ${step.groups.map(
           (group) => html`<section>
             ${group.title ? html`<h3>${this.#term(group.title)}</h3>` : nothing}
             ${group.intro ? html`<p class="muted">${this.#term(group.intro)}</p>` : nothing}
-            <div class="fields">${group.fields.map((field) => this.#renderField(field, !editable))}</div>
+            <div class="fields">${group.fields.map((field) => this.#renderField(step, field, problems, !editable))}</div>
           </section>`,
         )}
       </uui-box>
       ${this.#renderSaveBar(step.id)}`;
   }
 
-  #renderField(field: ProfileField, readonly: boolean) {
+  #renderField(step: ProfileFormStep, field: ProfileField, problems: ProfileProblem[], readonly: boolean) {
     return html`<umbfy-content-studio-profile-field
       .field=${field}
       .value=${readValue(this._draft, field.path)}
       .readonly=${readonly}
+      .problems=${problems.filter((p) => p.path === field.path)}
+      .checked=${this._checked.has(step.id)}
       @profile-field-change=${(e: CustomEvent<{ path: string; value: unknown }>) => {
         this._draft = writeValue(this._draft, e.detail.path, e.detail.value);
         this._notice = undefined;
@@ -671,7 +804,9 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
     const next = order[order.findIndex((s) => s.id === current) + 1];
     const dirty = this.#formDirty;
     return html`<div class="save-bar">
-      <span class="muted" role="status">${dirty ? this.#term("biUnsaved") : this.#term("bpAllSaved")}</span>
+      <span class="says ${this._notice?.tone ?? ""}" role=${this._notice?.tone === "bad" ? "alert" : "status"}
+        >${this._notice?.text ?? this.#term(dirty ? "biUnsaved" : "bpAllSaved")}</span
+      >
       <div class="buttons">
         ${dirty
           ? html`<uui-button look="secondary" label=${this.#term("bpUndo")} ?disabled=${this._busy} @click=${() => this.#undo()}></uui-button>`
@@ -698,87 +833,57 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
   }
 
   #renderOverview(profile: BusinessProfileView) {
-    const essentials = essentialsState(this._draft);
-    const website = profile.assignments.length > 0;
-    const done = essentials.filter((e) => e.done).length + (website ? 1 : 0);
-    const total = essentials.length + 1;
-    return html`${this.#renderUse(profile, website)}
-      <uui-box headline=${this.#term("bpProgressTitle")}>
-        <p class="intro">${this.#term("bpProgressIntro")}</p>
-        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax=${total} aria-valuenow=${done} aria-label=${this.#term("bpProgress", done, total)}>
-          <span style=${`width:${Math.round((done / total) * 100)}%`}></span>
-        </div>
-        <p class="muted">${done === total ? this.#term("bpProgressDone") : this.#term("bpProgress", done, total)}</p>
-        <ul class="essentials">
-          ${essentials.map(
-            ({ essential, done: filled }) => html`<li class=${filled ? "done" : ""}>
-              <uui-icon name=${filled ? "icon-check" : "icon-circle-dotted"} aria-hidden="true"></uui-icon>
-              <span>
-                <strong>${this.#term(essential.label)}</strong>
-                <span class="muted">${this.#term(essential.why)}</span>
-              </span>
-              <uui-button
-                look=${filled ? "default" : "secondary"}
-                compact
-                label=${this.#term(filled ? "bpChange" : "bpFillIn")}
-                @click=${() => void this.#goTo(essential.step)}
-              ></uui-button>
-            </li>`,
-          )}
-          <li class=${website ? "done" : ""}>
-            <uui-icon name=${website ? "icon-check" : "icon-circle-dotted"} aria-hidden="true"></uui-icon>
-            <span>
-              <strong>${this.#term("bpWebsiteEssential")}</strong>
-              <span class="muted">${this.#term("bpWhyWebsite")}</span>
-            </span>
-          </li>
-        </ul>
-        ${this.#showsAi && done < total
-          ? html`<div class="callout ai">
-              <div>
-                <strong>${this.#term("bpAiTitle")}</strong>
-                <p>${this.#term("bpAiBody")}</p>
-              </div>
-              <uui-button look="primary" label=${this.#term("bpAiStart")} @click=${() => void this.#goTo("ai")}></uui-button>
-            </div>`
-          : nothing}
+    const rows = this.#rows(profile);
+    const open = rows.some((r) => r.status === "todo");
+    return html`${this.#renderUse(profile, rows)}
+      ${this.#showsAi && open && rows.some((r) => r.count && r.status === "todo")
+        ? html`<div class="callout ai">
+            <div>
+              <strong>${this.#term("bpAiTitle")}</strong>
+              <p>${this.#term("bpAiBody")}</p>
+            </div>
+            <uui-button look="secondary" label=${this.#term("bpAiStart")} @click=${() => void this.#goTo("ai")}></uui-button>
+          </div>`
+        : nothing}
+      <uui-box headline=${this.#term("bpStepsTitle")}>
+        <umbfy-content-studio-profile-step-list
+          .rows=${rows}
+          .readonly=${this.#archived}
+          .busy=${this._busy}
+          @profile-step-go=${(e: CustomEvent<ProfileStepGoDetail>) => this.#onStepGo(e.detail)}
+        ></umbfy-content-studio-profile-step-list>
       </uui-box>
       ${this.#renderWebsites(profile)} ${this.#renderSettings(profile)} ${this.#nameChanged ? this.#renderSaveBar("overview") : nothing}`;
   }
 
-  /** AI only reads a profile that is switched on and used by a website. Nobody can guess that, so it is said on top. */
-  #renderUse(profile: BusinessProfileView, website: boolean) {
-    const manage = this._can.canManageBusinessProfiles;
+  /** AI only reads a profile that is switched on and used by a website. Nobody can guess that, so it is said on top, with the next thing to do. */
+  #renderUse(profile: BusinessProfileView, rows: ProfileStepRow[]) {
     if (profile.status === "Archived") return html`<p class="callout">${this.#term("bpArchivedHint")}</p>`;
-    if (profile.status !== "Active") {
-      return html`<div class="callout warn">
-        <div>
-          <strong>${this.#term("bpDraftTitle")}</strong>
-          <p>${this.#term("bpDraftBody")}</p>
-        </div>
-        ${manage
-          ? html`<uui-button
-              look="primary"
-              color="positive"
-              data-testid="cs-profile-activate"
-              label=${this.#term("bpDraftButton")}
-              ?disabled=${this._busy}
-              @click=${() => void this.#setStatus("Active")}
-            ></uui-button>`
-          : nothing}
-      </div>`;
-    }
-    return html`<div class="callout ${website ? "good" : "warn"}">
+    const active = profile.status === "Active";
+    const website = profile.assignments.length > 0;
+    const next = rows.find((r) => (r.status === "problem" || r.status === "todo") && !r.locked);
+    const last = next?.id === "use";
+    return html`<div class="callout ${active && website ? "good" : "warn"}">
       <div>
-        <strong>${this.#term(website ? "bpActiveTitle" : "bpNoWebsiteTitle")}</strong>
-        <p>${this.#term(website ? "bpActiveBody" : "bpNoWebsiteBody")}</p>
+        <strong>${this.#term(!active ? "bpDraftTitle" : website ? "bpActiveTitle" : "bpNoWebsiteTitle")}</strong>
+        <p>${this.#term(!active ? "bpDraftBody" : website ? "bpActiveBody" : "bpNoWebsiteBody")}</p>
       </div>
+      ${next
+        ? html`<uui-button
+            look="primary"
+            color=${last ? "positive" : "default"}
+            data-testid=${last ? "cs-profile-activate" : "cs-profile-next"}
+            label=${last ? this.#term("bpDraftButton") : this.#term("bpNextUp", this.#term(next.title))}
+            ?disabled=${this._busy}
+            @click=${() => this.#onStepGo({ id: next.id, path: next.problems?.[0]?.path })}
+          ></uui-button>`
+        : nothing}
     </div>`;
   }
 
   #renderWebsites(profile: BusinessProfileView) {
     const manage = this._can.canManageBusinessProfiles && !this.#archived;
-    return html`<uui-box headline=${this.#term("bpWebsitesTitle")}>
+    return html`<uui-box id="websites" headline=${this.#term("bpWebsitesTitle")}>
       <p class="intro">${this.#term("bpWebsitesIntro")}</p>
       ${this._websites.length
         ? html`<ul class="websites">
@@ -948,7 +1053,7 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
         cursor: pointer;
       }
 
-      nav button span:first-of-type {
+      nav button .nav-title {
         flex: 1;
       }
 
@@ -970,6 +1075,79 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
       summary:focus-visible {
         outline: 2px solid var(--uui-color-focus);
         outline-offset: -2px;
+      }
+
+      .mark {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        width: 20px;
+        height: 20px;
+        border: 1px solid var(--uui-color-border-emphasis);
+        border-radius: 50%;
+        font-size: 11px;
+        font-weight: 600;
+      }
+
+      .mark.done {
+        border-color: var(--uui-color-positive);
+        background: var(--uui-color-positive);
+        color: var(--uui-color-positive-contrast);
+      }
+
+      .mark.todo,
+      .mark.problem {
+        border: 0;
+        color: var(--uui-color-warning-standalone, #a17700);
+        font-size: 16px;
+      }
+
+      .mark.problem {
+        color: var(--uui-color-danger);
+      }
+
+      .step-head {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .compare {
+        margin-bottom: var(--uui-size-space-4);
+      }
+
+      .compare summary {
+        width: fit-content;
+        color: var(--uui-color-interactive);
+      }
+
+      .compare > div {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+        gap: var(--uui-size-space-4);
+        margin-top: var(--uui-size-space-2);
+      }
+
+      figure {
+        margin: 0;
+        padding: var(--uui-size-space-4);
+        border: 1px solid var(--uui-color-border);
+        border-radius: var(--uui-border-radius);
+      }
+
+      figure.better {
+        border-color: var(--uui-color-positive);
+      }
+
+      figcaption {
+        color: var(--uui-color-text-alt);
+        font-size: var(--uui-type-small-size);
+        font-weight: 600;
+      }
+
+      blockquote {
+        margin: var(--uui-size-space-2) 0 0;
       }
 
       .count {
@@ -1076,32 +1254,15 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
       }
 
       .callout.ai {
-        margin-top: var(--uui-size-space-5);
         border-left-color: var(--uui-color-interactive);
       }
 
-      .progress {
-        height: 8px;
-        overflow: hidden;
-        border-radius: 4px;
-        background: var(--uui-color-surface-emphasis, #edecf5);
-      }
-
-      .progress span {
-        display: block;
-        height: 100%;
-        border-radius: 4px;
-        background: var(--uui-color-positive);
-      }
-
-      .essentials,
       .websites {
         margin: var(--uui-size-space-4) 0 0;
         padding: 0;
         list-style: none;
       }
 
-      .essentials li,
       .websites li {
         display: flex;
         flex-wrap: wrap;
@@ -1109,23 +1270,6 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
         gap: var(--uui-size-space-4);
         padding: var(--uui-size-space-3) 0;
         border-top: 1px solid var(--uui-color-divider);
-      }
-
-      .essentials li > span {
-        flex: 1;
-        min-width: 12rem;
-      }
-
-      .essentials .muted {
-        display: block;
-      }
-
-      .essentials uui-icon {
-        color: var(--uui-color-border-emphasis);
-      }
-
-      .essentials .done uui-icon {
-        color: var(--uui-color-positive);
       }
 
       .websites li {
@@ -1182,6 +1326,17 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
         border-radius: var(--uui-border-radius);
         background: var(--uui-color-surface);
         box-shadow: var(--uui-shadow-depth-1);
+      }
+
+      .says {
+        flex: 1 1 14rem;
+        font-size: var(--uui-type-small-size);
+        white-space: pre-line;
+      }
+
+      .says.bad {
+        color: var(--uui-color-danger);
+        font-weight: 600;
       }
 
       .buttons {

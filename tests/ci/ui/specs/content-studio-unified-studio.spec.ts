@@ -4,7 +4,6 @@ import { openAiStudio } from "../helpers/content-studio.js";
 import {
   expectOverviewReady,
   expectStudioNavVisible,
-  openLegacyContentStudioDashboard,
   openStudioSection,
   selectStudioCulture,
   selectStudioWebsite,
@@ -114,7 +113,7 @@ test.describe("Content Studio M3.10.1 Unified Studio", () => {
       .click();
     await page.waitForURL(/\/view\/health/, { timeout: 30_000 });
     await expect(
-      page.locator("umbfy-content-studio-view-host, umbfy-content-studio-dashboard").first(),
+      page.locator("umbfy-content-studio-view-host").first(),
     ).toBeVisible({ timeout: 60_000 });
     await shot(page, "05-studio-health");
 
@@ -150,14 +149,14 @@ test.describe("Content Studio M3.10.1 Unified Studio", () => {
     await toggleTheme(page, "light");
   });
 
-  test("legacy Content dashboard redirects into Studio", async ({ page }) => {
+  test("the start screen of Content has no Content Studio tabs", async ({ page }) => {
     test.setTimeout(120_000);
-    await openLegacyContentStudioDashboard(page);
-    await page.waitForURL(/\/umbraco\/section\/content-studio\/view\//, { timeout: 60_000 });
-    await expect(page.locator("umbfy-content-studio-section").first()).toBeVisible({
-      timeout: 60_000,
-    });
-    await shot(page, "10-legacy-dashboard-redirect");
+    await page.goto("/umbraco/section/content");
+    await expect(page.getByRole("tab", { name: /Redirect URL Management/i }).first()).toBeVisible({ timeout: 60_000 });
+    // The one that is left is the section in the top menu.
+    await expect(page.getByRole("tab", { name: "Content Studio" })).toHaveCount(1);
+    await expect(page.getByRole("tab", { name: "Business Intelligence" })).toHaveCount(0);
+    await shot(page, "10-content-start-screen");
   });
 
   test("document workspace AI Studio + Health views remain available", async ({ page }) => {

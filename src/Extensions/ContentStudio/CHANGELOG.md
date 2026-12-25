@@ -6,6 +6,20 @@
 - **Changed:** Business & Brand is new. Every question says what it is for and shows an example, the seven answers that matter
   most are listed first, and everything is saved with one button. The page says whether AI uses the profile, on which websites,
   and which answers AI never gets (contact details, legal name, logos, colours, fonts and notes).
+- **Added:** Business & Brand shows all steps with their state: done, not done yet, optional or needs a correction. A missing or
+  wrong answer is named and is a link to its question. Every question has examples from different trades, and each step shows
+  what a text looks like with and without the answers.
+- **Added:** answers are checked before they are saved: email, phone and web addresses, rows without a name (these were lost
+  before) and words or claims that are both wanted and forbidden.
+- **Changed:** what you open from a list or table opens in a sidebar: blocks, page health, suggestions for the profile, sources,
+  the form for a source, texts per language and page details. The list stays where it was.
+- **Removed:** the tabs "Content Studio" and "Business Intelligence" on the start screen of Content, and "Content Mapping" and
+  "Content Studio AI" on that of Settings. They only forwarded to the Content Studio section. People without that section saw
+  an old dashboard there: give their user group the Content Studio section. The tab in the page editor stays for everyone.
+- **Changed:** pages stand in the middle of a wide screen.
+- **Fixed:** a profile could hold only one own text per language as knowledge; a second one ended in an error. Adding the same
+  page twice now says so.
+- **Fixed:** Activity shows names instead of ids for work on the business profile and for knowledge sources.
 - **Changed:** a new profile asks for one name and starts with the name of the website.
 - **Changed:** "Fill in with AI" is one button. AI reads the website and suggests answers, you tick what is right, and the ticked
   answers are in the profile at once. It asks for permission to send texts first when that is missing; before, the box for that

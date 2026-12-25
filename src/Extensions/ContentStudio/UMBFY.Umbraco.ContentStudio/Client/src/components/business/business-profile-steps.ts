@@ -19,6 +19,8 @@ export interface ProfileField {
   /** Second box of a named thing or a claim. */
   detail?: string;
   detailExample?: string;
+  /** Longer examples from different kinds of business: "Bakery: …|Law firm: …". */
+  examples?: string;
   /** Ready-made answers, separated by "|", for people who do not know what to write. */
   ideas?: string;
 }
@@ -36,6 +38,9 @@ export interface ProfileFormStep {
   id: ProfileFormStepId;
   title: string;
   intro: string;
+  /** What AI writes without and with the answers of this step. */
+  without: string;
+  with: string;
   groups: ProfileGroup[];
 }
 
@@ -48,21 +53,23 @@ export const PROFILE_STEPS: readonly ProfileFormStep[] = [
     id: "company",
     title: "bpStepCompany",
     intro: "bpStepCompanyIntro",
+    without: "bpStepCompanyWithout",
+    with: "bpStepCompanyWith",
     groups: [
       {
         fields: [
           { path: "business.company.companyName", kind: "line", label: "biFieldCompanyName", help: "bpCompanyNameHelp", example: "bpCompanyNameExample" },
-          { path: "business.company.description", kind: "text", label: "bpDescription", help: "bpDescriptionHelp", example: "bpDescriptionExample" },
+          { path: "business.company.description", kind: "text", label: "bpDescription", help: "bpDescriptionHelp", example: "bpDescriptionExample", examples: "bpDescriptionMore" },
           { path: "business.company.industry", kind: "line", label: "biFieldIndustry", help: "bpIndustryHelp", example: "bpIndustryExample" },
-          { path: "business.company.categories", kind: "words", label: "bpCategories", help: "bpCategoriesHelp", example: "bpCategoriesExample" },
+          { path: "business.company.categories", kind: "words", label: "bpCategories", help: "bpCategoriesHelp", example: "bpCategoriesExample", examples: "bpCategoriesMore" },
         ],
       },
       {
         title: "bpGroupPurpose",
         intro: "bpGroupPurposeIntro",
         fields: [
-          { path: "business.company.mission", kind: "text", label: "biFieldMission", help: "bpMissionHelp", example: "bpMissionExample" },
-          { path: "business.company.vision", kind: "text", label: "biFieldVision", help: "bpVisionHelp", example: "bpVisionExample" },
+          { path: "business.company.mission", kind: "text", label: "biFieldMission", help: "bpMissionHelp", example: "bpMissionExample", examples: "bpMissionMore" },
+          { path: "business.company.vision", kind: "text", label: "biFieldVision", help: "bpVisionHelp", example: "bpVisionExample", examples: "bpVisionMore" },
         ],
       },
       {
@@ -82,13 +89,15 @@ export const PROFILE_STEPS: readonly ProfileFormStep[] = [
     id: "offer",
     title: "bpStepOffer",
     intro: "bpStepOfferIntro",
+    without: "bpStepOfferWithout",
+    with: "bpStepOfferWith",
     groups: [
       {
         fields: [
-          { path: "business.offerings.products", kind: "named", label: "biFieldProducts", help: "bpProductsHelp", example: "bpProductsExample", detail: "bpNamedDetail", detailExample: "bpProductsDetailExample" },
-          { path: "business.offerings.services", kind: "named", label: "biFieldServices", help: "bpServicesHelp", example: "bpServicesExample", detail: "bpNamedDetail", detailExample: "bpServicesDetailExample" },
-          { path: "business.positioning.differentiators", kind: "sentences", label: "bpDifferent", help: "bpDifferentHelp", example: "bpDifferentExample" },
-          { path: "business.offerings.expertise", kind: "words", label: "biFieldExpertise", help: "bpExpertiseHelp", example: "bpExpertiseExample" },
+          { path: "business.offerings.products", kind: "named", label: "biFieldProducts", help: "bpProductsHelp", example: "bpProductsExample", examples: "bpProductsMore", detail: "bpNamedDetail", detailExample: "bpProductsDetailExample" },
+          { path: "business.offerings.services", kind: "named", label: "biFieldServices", help: "bpServicesHelp", example: "bpServicesExample", examples: "bpServicesMore", detail: "bpNamedDetail", detailExample: "bpServicesDetailExample" },
+          { path: "business.positioning.differentiators", kind: "sentences", label: "bpDifferent", help: "bpDifferentHelp", example: "bpDifferentExample", examples: "bpDifferentMore" },
+          { path: "business.offerings.expertise", kind: "words", label: "biFieldExpertise", help: "bpExpertiseHelp", example: "bpExpertiseExample", examples: "bpExpertiseMore" },
         ],
       },
     ],
@@ -97,21 +106,23 @@ export const PROFILE_STEPS: readonly ProfileFormStep[] = [
     id: "audience",
     title: "bpStepAudience",
     intro: "bpStepAudienceIntro",
+    without: "bpStepAudienceWithout",
+    with: "bpStepAudienceWith",
     groups: [
       {
         fields: [
-          { path: "business.audiences.targetAudiences", kind: "named", label: "bpAudiences", help: "bpAudiencesHelp", example: "bpAudiencesExample", detail: "bpAudiencesDetail", detailExample: "bpAudiencesDetailExample" },
-          { path: "business.audiences.industriesServed", kind: "words", label: "bpIndustriesServed", help: "bpIndustriesServedHelp", example: "bpIndustriesServedExample" },
+          { path: "business.audiences.targetAudiences", kind: "named", label: "bpAudiences", help: "bpAudiencesHelp", example: "bpAudiencesExample", examples: "bpAudiencesMore", detail: "bpAudiencesDetail", detailExample: "bpAudiencesDetailExample" },
+          { path: "business.audiences.industriesServed", kind: "words", label: "bpIndustriesServed", help: "bpIndustriesServedHelp", example: "bpIndustriesServedExample", examples: "bpIndustriesServedMore" },
           { path: "business.markets.countries", kind: "words", label: "bpCountries", help: "bpCountriesHelp", example: "bpCountriesExample" },
-          { path: "business.markets.regions", kind: "words", label: "bpRegions", help: "bpRegionsHelp", example: "bpRegionsExample" },
+          { path: "business.markets.regions", kind: "words", label: "bpRegions", help: "bpRegionsHelp", example: "bpRegionsExample", examples: "bpRegionsMore" },
         ],
       },
       {
         title: "bpGroupGoals",
         intro: "bpGroupGoalsIntro",
         fields: [
-          { path: "business.positioning.businessObjectives", kind: "sentences", label: "bpBusinessGoals", help: "bpBusinessGoalsHelp", example: "bpBusinessGoalsExample" },
-          { path: "business.positioning.marketingObjectives", kind: "sentences", label: "bpWebsiteGoals", help: "bpWebsiteGoalsHelp", example: "bpWebsiteGoalsExample" },
+          { path: "business.positioning.businessObjectives", kind: "sentences", label: "bpBusinessGoals", help: "bpBusinessGoalsHelp", example: "bpBusinessGoalsExample", examples: "bpBusinessGoalsMore" },
+          { path: "business.positioning.marketingObjectives", kind: "sentences", label: "bpWebsiteGoals", help: "bpWebsiteGoalsHelp", example: "bpWebsiteGoalsExample", examples: "bpWebsiteGoalsMore" },
         ],
       },
     ],
@@ -120,12 +131,14 @@ export const PROFILE_STEPS: readonly ProfileFormStep[] = [
     id: "facts",
     title: "bpStepFacts",
     intro: "bpStepFactsIntro",
+    without: "bpStepFactsWithout",
+    with: "bpStepFactsWith",
     groups: [
       {
         fields: [
-          { path: "business.claims.verifiedFacts", kind: "claims", label: "bpFacts", help: "bpFactsHelp", example: "bpFactsExample", detail: "bpClaimNote", detailExample: "bpFactsNoteExample" },
-          { path: "business.claims.approvedClaims", kind: "claims", label: "bpClaims", help: "bpClaimsHelp", example: "bpClaimsExample", detail: "bpClaimNote", detailExample: "bpClaimsNoteExample" },
-          { path: "business.claims.prohibitedClaims", kind: "claims", label: "bpNeverSay", help: "bpNeverSayHelp", example: "bpNeverSayExample", detail: "bpClaimNote", detailExample: "bpNeverSayNoteExample" },
+          { path: "business.claims.verifiedFacts", kind: "claims", label: "bpFacts", help: "bpFactsHelp", example: "bpFactsExample", examples: "bpFactsMore", detail: "bpClaimNote", detailExample: "bpFactsNoteExample" },
+          { path: "business.claims.approvedClaims", kind: "claims", label: "bpClaims", help: "bpClaimsHelp", example: "bpClaimsExample", examples: "bpClaimsMore", detail: "bpClaimNote", detailExample: "bpClaimsNoteExample" },
+          { path: "business.claims.prohibitedClaims", kind: "claims", label: "bpNeverSay", help: "bpNeverSayHelp", example: "bpNeverSayExample", examples: "bpNeverSayMore", detail: "bpClaimNote", detailExample: "bpNeverSayNoteExample" },
         ],
       },
     ],
@@ -134,11 +147,13 @@ export const PROFILE_STEPS: readonly ProfileFormStep[] = [
     id: "brand",
     title: "bpStepBrand",
     intro: "bpStepBrandIntro",
+    without: "bpStepBrandWithout",
+    with: "bpStepBrandWith",
     groups: [
       {
         fields: [
           { path: "brand.identity.brandName", kind: "line", label: "biFieldBrandName", help: "bpBrandNameHelp", example: "bpBrandNameExample" },
-          { path: "brand.identity.tagline", kind: "line", label: "bpTagline", help: "bpTaglineHelp", example: "bpTaglineExample" },
+          { path: "brand.identity.tagline", kind: "line", label: "bpTagline", help: "bpTaglineHelp", example: "bpTaglineExample", examples: "bpTaglineMore" },
         ],
       },
       {
@@ -148,7 +163,7 @@ export const PROFILE_STEPS: readonly ProfileFormStep[] = [
           { path: "brand.identity.logoMediaKeys", kind: "logos", label: "bpLogos", help: "bpLogosHelp" },
           { path: "brand.visual.primaryColors", kind: "colours", label: "biFieldPrimaryColors", help: "bpPrimaryColoursHelp" },
           { path: "brand.visual.secondaryColors", kind: "colours", label: "biFieldSecondaryColors", help: "bpSecondaryColoursHelp" },
-          { path: "brand.visual.typographyGuidelines", kind: "text", label: "bpFonts", help: "bpFontsHelp", example: "bpFontsExample" },
+          { path: "brand.visual.typographyGuidelines", kind: "text", label: "bpFonts", help: "bpFontsHelp", example: "bpFontsExample", examples: "bpFontsMore" },
         ],
       },
     ],
@@ -157,31 +172,33 @@ export const PROFILE_STEPS: readonly ProfileFormStep[] = [
     id: "tone",
     title: "bpStepTone",
     intro: "bpStepToneIntro",
+    without: "bpStepToneWithout",
+    with: "bpStepToneWith",
     groups: [
       {
         fields: [
-          { path: "brand.voice.toneOfVoice", kind: "line", label: "biFieldTone", help: "bpToneHelp", example: "bpToneExample", ideas: "bpToneIdeas" },
-          { path: "brand.voice.personality", kind: "words", label: "biFieldVoice", help: "bpPersonalityHelp", example: "bpPersonalityExample", ideas: "bpPersonalityIdeas" },
-          { path: "brand.voice.writingStyle", kind: "text", label: "biFieldWritingStyle", help: "bpWritingStyleHelp", example: "bpWritingStyleExample" },
+          { path: "brand.voice.toneOfVoice", kind: "line", label: "biFieldTone", help: "bpToneHelp", example: "bpToneExample", examples: "bpToneMore", ideas: "bpToneIdeas" },
+          { path: "brand.voice.personality", kind: "words", label: "biFieldVoice", help: "bpPersonalityHelp", example: "bpPersonalityExample", examples: "bpPersonalityMore", ideas: "bpPersonalityIdeas" },
+          { path: "brand.voice.writingStyle", kind: "text", label: "biFieldWritingStyle", help: "bpWritingStyleHelp", example: "bpWritingStyleExample", examples: "bpWritingStyleMore" },
         ],
       },
       {
         title: "bpGroupWords",
         intro: "bpGroupWordsIntro",
         fields: [
-          { path: "brand.voice.preferredTerminology", kind: "words", label: "bpUseWords", help: "bpUseWordsHelp", example: "bpUseWordsExample" },
-          { path: "brand.voice.restrictedTerminology", kind: "words", label: "bpAvoidWords", help: "bpAvoidWordsHelp", example: "bpAvoidWordsExample" },
-          { path: "brand.guidelines.callsToAction", kind: "words", label: "bpButtons", help: "bpButtonsHelp", example: "bpButtonsExample", ideas: "bpButtonsIdeas" },
+          { path: "brand.voice.preferredTerminology", kind: "words", label: "bpUseWords", help: "bpUseWordsHelp", example: "bpUseWordsExample", examples: "bpUseWordsMore" },
+          { path: "brand.voice.restrictedTerminology", kind: "words", label: "bpAvoidWords", help: "bpAvoidWordsHelp", example: "bpAvoidWordsExample", examples: "bpAvoidWordsMore" },
+          { path: "brand.guidelines.callsToAction", kind: "words", label: "bpButtons", help: "bpButtonsHelp", example: "bpButtonsExample", examples: "bpButtonsMore", ideas: "bpButtonsIdeas" },
         ],
       },
       {
         title: "bpGroupRules",
         intro: "bpGroupRulesIntro",
         fields: [
-          { path: "brand.guidelines.contentLengthPreferences", kind: "line", label: "bpLength", help: "bpLengthHelp", example: "bpLengthExample", ideas: "bpLengthIdeas" },
-          { path: "brand.guidelines.seoGuidelines", kind: "text", label: "bpSeo", help: "bpSeoHelp", example: "bpSeoExample" },
-          { path: "brand.guidelines.audienceWritingGuidelines", kind: "named", label: "bpPerAudience", help: "bpPerAudienceHelp", example: "bpPerAudienceExample", detail: "bpPerAudienceDetail", detailExample: "bpPerAudienceDetailExample" },
-          { path: "brand.guidelines.exampleApprovedContent", kind: "sentences", label: "bpExamples", help: "bpExamplesHelp", example: "bpExamplesExample" },
+          { path: "brand.guidelines.contentLengthPreferences", kind: "line", label: "bpLength", help: "bpLengthHelp", example: "bpLengthExample", examples: "bpLengthMore", ideas: "bpLengthIdeas" },
+          { path: "brand.guidelines.seoGuidelines", kind: "text", label: "bpSeo", help: "bpSeoHelp", example: "bpSeoExample", examples: "bpSeoMore" },
+          { path: "brand.guidelines.audienceWritingGuidelines", kind: "named", label: "bpPerAudience", help: "bpPerAudienceHelp", example: "bpPerAudienceExample", examples: "bpPerAudienceMore", detail: "bpPerAudienceDetail", detailExample: "bpPerAudienceDetailExample" },
+          { path: "brand.guidelines.exampleApprovedContent", kind: "sentences", label: "bpExamples", help: "bpExamplesHelp", example: "bpExamplesExample", examples: "bpExamplesMore" },
         ],
       },
     ],

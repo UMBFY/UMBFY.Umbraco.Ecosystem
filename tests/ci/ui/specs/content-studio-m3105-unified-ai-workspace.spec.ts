@@ -1245,10 +1245,6 @@ test.describe("Content Studio M3.10.5 Unified AI Workspace", () => {
     // Deep-link URL may remain, but Studio section must not mount without the grant.
     expect(await editorPage.locator("umbfy-content-studio-section").count()).toBe(0);
     await shot(editorPage, "14-restricted-editor");
-
-    await editorPage.goto("/umbraco/section/content/dashboard/content-studio");
-    await editorPage.waitForTimeout(4000);
-    expect(/\/section\/content-studio\//.test(editorPage.url())).toBe(false);
     await editorCtx.close();
   });
 

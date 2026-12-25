@@ -36,6 +36,18 @@ describe("the business profile form", () => {
     }
   });
 
+  it("shows longer examples wherever AI uses the answer, except for names", () => {
+    const without = fields.filter((f) => !f.examples).map((f) => f.path);
+    expect(without.filter((path) => !/contact|legalName|companyName|industry$|brandName|countries|Colors|logo/.test(path))).toEqual([]);
+    for (const { examples } of fields) {
+      for (const example of examples ? terms[examples].split("|") : []) expect(example).toMatch(/^[A-Z][\w ]+: \S/);
+    }
+  });
+
+  it("shows for every step what AI writes without and with it", () => {
+    for (const step of PROFILE_STEPS) for (const key of [step.without, step.with, `${step.title}About`]) expect(terms[key], key).toBeTruthy();
+  });
+
   it("gives every field of the stored documents a place, and only once", () => {
     const leaves = (value: unknown, path: string): string[] =>
       value && typeof value === "object" && !Array.isArray(value)

@@ -41,6 +41,13 @@ sentence on what it is for, an example and a place. A test fails when a stored a
 missing. What the form says about answers AI does not get rests on `ContextIntelligenceDocumentTextTests`; change both together.
 AI suggestions show in the same order and words (`content-studio-profile-suggestions`), on the profile and in Review.
 
+`business-profile-checks.ts` says what is wrong or missing. An error stops saving; a missing answer only shows, also when the
+profile is switched on. The server checks name, status and size only.
+
+Details of a row open in `<umbfy-content-studio-sidebar>` (`ui/content-studio-sidebar.element.ts`), never below the row. It is a
+native dialog, so Escape, focus and Umbraco's own windows on top of it work. Render it while it is open and drop it on
+`sidebar-close`. Every screen uses `.page` from `ui/page.ts`, which sets the width and centres it.
+
 In the page editor there is one Content Studio tab: Requests, Write now, Check this page. See
 [CONTENT-REQUESTS.md](CONTENT-REQUESTS.md).
 
