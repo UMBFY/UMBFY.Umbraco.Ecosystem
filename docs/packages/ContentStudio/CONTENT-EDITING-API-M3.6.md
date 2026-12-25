@@ -3,6 +3,13 @@
 > Package **0.3.8**. Confirmed against NuGet **Umbraco.Cms.Core 17.6.2** and **18.1.1** (XML + reflection on
 > `IContentEditingService` / `ContentUpdateModel` / `PropertyValueModel`).
 
+> **Superseded for the draft writer.** `UpdateAsync` treats the list of properties as complete: a property that is left out
+> is emptied, and a property that is filled in from storage is read as an *editor* value. Those two forms differ for
+> pickers, links and blocks, so content pickers (header, footer, theme and settings of a page) were lost.
+> `UmbracoContentStudioDraftWriter` now loads the page, converts the accepted values with the value editor of their own
+> data type, and saves with `IContentService.Save`. Everything else keeps the stored value. `DraftWriterHostTests` covers
+> this on a real site. New pages are still created with `IContentEditingService`.
+
 ## API choice
 
 | Channel | Surface | Result |

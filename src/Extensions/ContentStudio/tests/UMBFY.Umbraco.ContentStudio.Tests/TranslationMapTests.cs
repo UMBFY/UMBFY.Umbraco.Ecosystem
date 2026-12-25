@@ -77,6 +77,58 @@ public sealed class TranslationMapTests
     }
 
     [Fact]
+    public void ACopiedBlock_LooksLikeTheOriginal_WhateverTheOtherLanguageHadBefore()
+    {
+        ComponentIntelligenceEntry look = Element(Property("frame", PropertyEditorKind.ShortText));
+        ComponentIntelligenceEntry card = Element(
+            Property("headline", PropertyEditorKind.ShortText), Property("lead", PropertyEditorKind.LongText), Property("columns", PropertyEditorKind.Dropdown),
+            Property("look", PropertyEditorKind.ShortText), Property("photo", PropertyEditorKind.MediaPicker), Property("picker", PropertyEditorKind.Unknown),
+            Property("custom", PropertyEditorKind.Unknown));
+        string block = Guid.NewGuid().ToString(), settings = Guid.NewGuid().ToString();
+        string Stored(string words, string lead, string frame, string columns, string code, string photo, string custom) => $$"""
+            {"layout":{"Umbraco.BlockGrid":[{"contentKey":"{{block}}","settingsKey":"{{settings}}","columnSpan":12}]},
+             "contentData":[{"contentTypeKey":"{{card.Key}}","key":"{{block}}","values":[
+               {"alias":"headline","culture":null,"segment":null,"value":"{{words}}"},
+               {"alias":"lead","culture":null,"segment":null,"value":"{{lead}}"},
+               {"alias":"columns","culture":null,"segment":null,"value":"{{columns}}"},
+               {"alias":"look","culture":null,"segment":null,"value":"{{code}}"},
+               {"alias":"photo","culture":null,"segment":null,"value":"{{photo}}"},
+               {"alias":"picker","culture":null,"segment":null,"value":"{{code}}"},
+               {"alias":"custom","culture":null,"segment":null,"value":"{{custom}}"}]}],
+             "settingsData":[{"contentTypeKey":"{{look.Key}}","key":"{{settings}}","values":[
+               {"alias":"frame","culture":null,"segment":null,"value":"{{frame}}"}]}],
+             "expose":[{"contentKey":"{{block}}","culture":null,"segment":null}]}
+            """;
+        ComponentIntelligenceCatalogue catalogue = Catalogue(look, card);
+        string english = Stored("Hello there", "Read this too", "Wide and dark", "3", "split-left", "english-photo", "Own words");
+        var property = new StoredProperty(Grid, true, english, Stored("Hej", "", "Narrow", "1", "stacked-top", "dansk-foto", "Egne ord"));
+
+        TranslationMap found = Create([]);
+        Assert.Equal(["Hello there", "Read this too"], found.Texts.Select(t => t.Source));
+        JsonNode written = Written(Create(new() { [found.Texts[0].Id] = "Hej med dig" }));
+        JsonNode original = JsonNode.Parse(english)!;
+        Assert.Equal("Wide and dark", (string?)Assert.Single(written["settingsData"]![0]!["values"]!.AsArray())!["value"]);
+        Assert.True(JsonNode.DeepEquals(original["layout"], written["layout"]));
+
+        // The words and the picture are the language's own. A text that is not translated yet shows the original one.
+        Assert.Equal(
+            ["Hej med dig", "Read this too", "3", "split-left", "dansk-foto", "split-left", "Egne ord"],
+            written["contentData"]![0]!["values"]!.AsArray().Select(v => (string?)v!["value"]));
+
+        TranslationMap Create(Dictionary<string, string> accepted) =>
+            TranslationMap.Create(catalogue, [property], English, Danish, replace: false, translations: accepted);
+    }
+
+    [Theory]
+    [InlineData("look", "split-left", false)]
+    [InlineData("imageRatio", "wide", false)]
+    [InlineData("closesOn", "2026-12-31T10:00:00", false)]
+    [InlineData("buttonLabel", "e-mail", true)]
+    [InlineData("title", "Welcome", true)]
+    public void AChoiceTypedAsText_IsNotTranslated(string alias, string value, bool offered) =>
+        Assert.Equal(offered, Map(new StoredProperty(Property(alias, PropertyEditorKind.ShortText), true, value, null)).Texts.Count == 1);
+
+    [Fact]
     public void ExistingTranslation_IsKept_WhenItIsNotAccepted()
     {
         TranslationMap map = Map(new StoredProperty(Title, true, "Our services", "Vores ydelser"));
@@ -286,11 +338,11 @@ public sealed class TranslationMapTests
         },
     };
 
-    private static ComponentIntelligenceCatalogue Catalogue() => new()
+    private static ComponentIntelligenceCatalogue Catalogue(params ComponentIntelligenceEntry[] more) => new()
     {
         SchemaFingerprint = "f",
         GeneratedUtc = DateTimeOffset.UtcNow,
-        ElementTypes = [HeroType],
+        ElementTypes = [HeroType, .. more],
         BlockEditors = [],
         Coverage = new ComponentIntelligenceCoverage
         {

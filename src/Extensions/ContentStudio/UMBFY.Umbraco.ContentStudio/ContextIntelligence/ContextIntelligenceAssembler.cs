@@ -202,6 +202,7 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
             TransmittedKnowledge = bundle.Selection.TransmittedKnowledge,
             AvailableKnowledge = bundle.Selection.AvailableKnowledge,
             ExcludedSources = bundle.Selection.ExcludedSources,
+            KnowledgeSources = bundle.Selection.Sources,
             GenerationObjective = objective,
             ProviderId = connection?.ProviderId,
             ModelId = connection?.ModelId,
@@ -684,8 +685,11 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
             id => id,
             id => knowledge.Sources.First(s => s.Id == id).Revision);
         var itemFingerprints = knowledge.SelectedItems.ToDictionary(i => i.ItemId, i => i.ContentFingerprint);
+        var pageNames = new Dictionary<Guid, string>();
         Dictionary<Guid, string> contentVersionIds = await CaptureLiveContentVersionsAsync(
                 knowledge.Sources,
+                pageNames,
+                user,
                 cancellationToken)
             .ConfigureAwait(false);
 
@@ -720,6 +724,15 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
             SelectedKnowledge = knowledge.SelectedItems,
             TransmittedKnowledge = transmittedKnowledge,
             ExcludedSources = knowledge.Excluded,
+            Sources =
+            [
+                .. knowledge.Sources
+                    .Select(s => new ContextIntelligenceKnowledgeSource(
+                        s.Id,
+                        SourceName(s, pageNames),
+                        s.Culture ?? string.Empty))
+                    .OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase),
+            ],
             BudgetExcludedItemIds = budgetExcluded.Distinct().ToArray(),
             BrandGuidelinesIncluded = brandTransmitted,
             BusinessProfileIncluded = businessTransmitted,
@@ -785,6 +798,8 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
 
     private async Task<Dictionary<Guid, string>> CaptureLiveContentVersionsAsync(
         IReadOnlyList<KnowledgeSourceDto> sources,
+        Dictionary<Guid, string> names,
+        IUser user,
         CancellationToken cancellationToken)
     {
         var versions = new Dictionary<Guid, string>();
@@ -798,9 +813,23 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
                 .ConfigureAwait(false);
             if (snapshot is not null && !string.IsNullOrEmpty(snapshot.ContentVersionId))
                 versions[source.Id] = snapshot.ContentVersionId;
+            if (!string.IsNullOrWhiteSpace(snapshot?.Name)
+                && await _access.CanBrowseAsync(user, source.ContentKey, cancellationToken).ConfigureAwait(false))
+            {
+                names[source.Id] = snapshot.Name;
+            }
         }
 
         return versions;
+    }
+
+    /// <summary>The label of a source, or the name of its page. Nothing for a page this person may not see.</summary>
+    private static string? SourceName(KnowledgeSourceDto source, Dictionary<Guid, string> pageNames)
+    {
+        bool visible = source.ContentKey == Guid.Empty || pageNames.ContainsKey(source.Id);
+        if (!visible)
+            return null;
+        return string.IsNullOrWhiteSpace(source.DisplayLabel) ? pageNames.GetValueOrDefault(source.Id) : source.DisplayLabel;
     }
 
     private static ContextIntelligenceBundle EmptyBundle() =>

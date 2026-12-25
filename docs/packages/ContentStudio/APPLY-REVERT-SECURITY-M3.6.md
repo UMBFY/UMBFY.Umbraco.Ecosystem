@@ -5,7 +5,7 @@
 - Apply uses **persisted** accepted items only — browser-supplied property values are ignored.
 - Optimistic concurrency: unique apply scope/idempotency + conditional proposal state update
   (`ReadyForReview|PartiallyAccepted` → `Applied`).
-- Draft-only via `IContentEditingService.UpdateAsync`. Static tests forbid publish/schedule/unpublish and raw SQL
+- Draft-only via `IContentService.Save`, for the accepted properties alone. Static tests forbid publish/schedule/unpublish and raw SQL
   against Umbraco content tables.
 - Revert restores only fields whose current value hash still equals the recorded applied hash; conflicts left
   untouched. Retention default 180 days for values (OD-07); UI must not offer revert without retained values (410).

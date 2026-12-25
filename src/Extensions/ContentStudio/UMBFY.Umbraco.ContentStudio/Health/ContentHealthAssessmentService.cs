@@ -375,6 +375,9 @@ public sealed class ContentHealthAssessmentService : IContentHealthAssessmentSer
             }
         }
 
+        foreach (ContentHealthFinding finding in findings)
+            finding.FieldNames = FieldNames(finding, context.DocumentType);
+
         ContentHealthScoreResult scored = ScoringCalculator.Calculate(findings);
         double? Cat(string category) =>
             scored.CategoryScores.FirstOrDefault(c => c.Category == category)?.Score;
@@ -464,6 +467,14 @@ public sealed class ContentHealthAssessmentService : IContentHealthAssessmentSer
         ContentHealthSeverity.Advisory => 1,
         _ => 0,
     };
+
+    /// <summary>Rules name fields by alias, one or several, sometimes with what is wrong behind it.</summary>
+    internal static IReadOnlyList<string> FieldNames(ContentHealthFinding finding, ContentTypeProfile type)
+    {
+        string text = $"{finding.PropertyAlias},{finding.EvidenceSummary}";
+        HashSet<string> aliases = new(text.Split([',', ';', '/', ':', ' '], StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
+        return [.. type.Properties.Where(p => aliases.Contains(p.Alias)).Select(p => p.Name).Distinct(StringComparer.Ordinal)];
+    }
 
     private static ContentHealthAssessment EmptyPublishedAssessment(IContent content, string? culture, string fingerprint) =>
         new()

@@ -54,6 +54,9 @@ public sealed class GenerationPlanItem
     public int? MaxChars { get; init; }
     public string? ValidationRegExp { get; init; }
     public string? CurrentValue { get; init; }
+
+    /// <summary>The field's name in the page editor.</summary>
+    public string? Name { get; init; }
 }
 
 public sealed class GenerationUnsupportedTarget

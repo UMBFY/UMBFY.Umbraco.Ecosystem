@@ -118,7 +118,8 @@ export class ContentStudioRequestModalElement extends UmbModalBaseElement<Conten
       const known = (culture?: string | null) => languages.languages.find((l) => l.isoCode === culture)?.isoCode;
       const culture =
         known(this.data?.culture) ?? (languages.languages.find((l) => l.isDefault) ?? languages.languages[0])?.isoCode ?? "";
-      this._request = { ...this._request, contentKey, culture, ...this.#startModel(this._request.kind) };
+      const operation = OPERATIONS.find((o) => o.value === this.data?.operation)?.value ?? this._request.operation;
+      this._request = { ...this._request, contentKey, culture, operation, ...this.#startModel(this._request.kind) };
       this.#pickOnlyTarget();
       this._loaded = true;
     });

@@ -1,4 +1,5 @@
 using UMBFY.Umbraco.ContentStudio.Discovery.Models;
+using UMBFY.Umbraco.ContentStudio.Health;
 using UMBFY.Umbraco.ContentStudio.Health.Models;
 using UMBFY.Umbraco.ContentStudio.Health.Rules;
 using UMBFY.Umbraco.ContentStudio.Tests.Helpers;
@@ -13,6 +14,22 @@ public sealed class ContentHealthRulesTests
 
     private static IReadOnlyDictionary<string, object?> Values(params (string Alias, object? Value)[] values) =>
         values.ToDictionary(v => v.Alias, v => v.Value, StringComparer.Ordinal);
+
+    [Fact]
+    public void FieldNames_AreTheNamesAnEditorSees()
+    {
+        PropertyCapability title = HealthTestData.Property("metaTitle");
+        PropertyCapability summary = HealthTestData.Property("summary");
+        ContentTypeProfile type = HealthTestData.DocumentType("page", title, summary, HealthTestData.Property("body"));
+        var finding = new ContentHealthFinding
+        {
+            RuleId = "x", RuleVersion = "1", Category = "x", Severity = "x", Status = "x", Title = "x", Explanation = "x", Remediation = "x",
+            PropertyAlias = "metaTitle",
+            EvidenceSummary = "metaTitle, summary",
+        };
+
+        Assert.Equal([title.Name, summary.Name], ContentHealthAssessmentService.FieldNames(finding, type));
+    }
 
     // ---- Mandatory properties -------------------------------------------------------------------------------
 

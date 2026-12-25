@@ -248,7 +248,7 @@ public sealed class GenerationWorkspaceService : IGenerationWorkspaceService
                 Role = i.Role,
                 PropertyTypeKey = i.PropertyTypeKey,
                 PropertyAlias = i.PropertyAlias,
-                Label = i.PropertyAlias,
+                Label = string.IsNullOrWhiteSpace(i.Name) ? i.PropertyAlias : i.Name,
                 EditorKind = i.EditorKind,
                 BindingFingerprint = i.BindingFingerprint,
                 Mandatory = i.Mandatory,

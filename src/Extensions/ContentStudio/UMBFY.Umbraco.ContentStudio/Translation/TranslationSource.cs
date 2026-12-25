@@ -137,7 +137,10 @@ public sealed class TranslationSource
             texts.ToDictionary(
                 t => t.Id,
                 t => string.IsNullOrWhiteSpace(t.Existing) ? TranslationTextStates.Missing
-                    : earlier.TryGetValue(t.Id, out string? original) && original != t.Source ? TranslationTextStates.Outdated
+                    : earlier.TryGetValue(t.Id, out string? original) ? original != t.Source ? TranslationTextStates.Outdated : TranslationTextStates.Existing
+
+                    // The original words stand in for a text that was not accepted yet.
+                    : t.Existing == t.Source ? TranslationTextStates.Missing
                     : TranslationTextStates.Existing,
                 StringComparer.Ordinal),
             map)

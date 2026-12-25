@@ -350,6 +350,9 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
     const stale = proposal.state === "Stale";
     const acceptedCount = proposal.items.filter((i) => i.itemState === "Accepted").length;
     const decidable = proposal.state === "ReadyForReview" || proposal.state === "PartiallyAccepted";
+    // The proposal keeps this state until it is saved, also when every text is accepted.
+    const allAccepted =
+      proposal.state === "PartiallyAccepted" && proposal.items.every((item) => item.itemState === "Accepted");
     const canApply =
       !stale &&
       decidable &&
@@ -360,8 +363,8 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
     return html`
       <div class="layout">
         <div class="header-meta">
-          <uui-tag look="secondary" color=${this.#proposalStateColor(proposal.state)}
-            >${this.#proposalStateLabel(proposal.state)}</uui-tag
+          <uui-tag look="secondary" color=${allAccepted ? "positive" : this.#proposalStateColor(proposal.state)}
+            >${allAccepted ? this.localize.term("contentStudio_proposalItemAccepted") : this.#proposalStateLabel(proposal.state)}</uui-tag
           >
           <span class="meta"
             >${proposal.modelId} ·
@@ -502,7 +505,8 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
   }
 
   #fieldLabel(role: string, alias: string): string {
-    return `${semanticRoleLabel((key) => this.localize.term(key), role)} (${alias})`;
+    const label = semanticRoleLabel((key) => this.localize.term(key), role);
+    return label === role ? alias : label;
   }
 
   #renderItem(proposal: ProposalView, item: ProposalItemView, decidable: boolean) {

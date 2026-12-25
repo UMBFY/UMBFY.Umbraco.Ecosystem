@@ -42,10 +42,6 @@ import {
   type StudioSnapshot,
 } from "../../context/content-studio-studio.context.js";
 import {
-  fetchKnowledgeSources,
-  type KnowledgeSourceView,
-} from "../../api/content-studio-business-profiles.api.js";
-import {
   BRIEF_MAX,
   EMPTY_GUID,
   OPERATION_OPTIONS,
@@ -55,6 +51,7 @@ import {
 } from "./content-studio-ai-workspace.helpers.js";
 import { defaultModel, modelName, modelsFor } from "./ai-model-choice.js";
 import "./content-studio-ai-model-select.element.js";
+import "./content-studio-knowledge-choice.element.js";
 import { semanticRoleLabel } from "./semantic-role-labels.js";
 import { DestinationRequestGate, STUDIO_PAGE_SIZE, studioScopeKey } from "./studio-destination.shared.js";
 import { contentStudioPageStyles, pageHeader } from "../../ui/page.js";
@@ -136,9 +133,6 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
   private _excludedKnowledgeSourceIds: string[] = [];
 
   @state()
-  private _knowledgeSourcesById: Record<string, KnowledgeSourceView> = {};
-
-  @state()
   private _selectedRoles: string[] = [];
 
   @state()
@@ -156,7 +150,6 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
   /** Monotonic owner for _busy so superseded/cancelled requests cannot clear a newer operation. */
   #busyOwner = 0;
   #loadKey = "";
-  #knowledgeLabelProfileId = "";
   #studio?: ContentStudioStudioContext;
   #gate = new DestinationRequestGate();
   #pollAbort?: AbortController;
@@ -200,8 +193,6 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
     this._contextPreflight = undefined;
     this._includeBusinessContext = false;
     this._excludedKnowledgeSourceIds = [];
-    this._knowledgeSourcesById = {};
-    this.#knowledgeLabelProfileId = "";
     this._selectedRoles = [];
     this._model = undefined;
     this._brief = "";
@@ -218,8 +209,6 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
     this._contextPreflight = undefined;
     this._includeBusinessContext = false;
     this._excludedKnowledgeSourceIds = [];
-    this._knowledgeSourcesById = {};
-    this.#knowledgeLabelProfileId = "";
     this._selectedRoles = [];
     this._model = undefined;
     this._brief = "";
@@ -383,7 +372,6 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
         preflight.businessContextAvailable &&
         !preflight.blockers?.length &&
         preflight.consentIncludesBusinessKnowledge;
-      await this.#ensureKnowledgeSourceLabels(signal);
     } catch {
       if (signal?.aborted) return;
       this._contextPreflight = undefined;
@@ -418,46 +406,8 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
     return (this._plan?.items ?? []).filter((i) => this._selectedRoles.includes(i.role));
   }
 
-  #knowledgeSourcesForExclusion(): string[] {
-    const pool =
-      this._contextPreflight?.availableKnowledge ?? this._contextPreflight?.selectedKnowledge ?? [];
-    return [...new Set(pool.map((k) => k.sourceId).filter(Boolean))];
-  }
-
-  #knowledgeSourceLabel(sourceId: string): string {
-    const source = this._knowledgeSourcesById[sourceId];
-    if (!source) return sourceId;
-    const name = source.displayLabel?.trim() || source.sourceKind?.trim();
-    if (!name) return sourceId;
-    const culture = source.culture?.trim();
-    return culture ? `${name} (${culture})` : name;
-  }
-
   #roleLabel(role: string): string {
     return semanticRoleLabel((key) => this.localize.term(key), role);
-  }
-
-  async #ensureKnowledgeSourceLabels(signal?: AbortSignal): Promise<void> {
-    const profileId =
-      this._contextPreflight?.businessProfileId?.trim() ||
-      this._snapshot?.assignedProfile?.id?.trim() ||
-      "";
-    if (!profileId) return;
-    if (this.#knowledgeLabelProfileId === profileId && Object.keys(this._knowledgeSourcesById).length > 0) {
-      return;
-    }
-    try {
-      const sources = await fetchKnowledgeSources(profileId, () => this.#authConfig(), signal);
-      if (signal?.aborted) return;
-      const byId: Record<string, KnowledgeSourceView> = {};
-      for (const source of sources) {
-        if (source.id) byId[source.id] = source;
-      }
-      this._knowledgeSourcesById = byId;
-      this.#knowledgeLabelProfileId = profileId;
-    } catch {
-      // Labels are best-effort; exclusion still works with source ids.
-    }
   }
 
   #jobStateColor(state: string): "default" | "positive" | "warning" | "danger" {
@@ -650,13 +600,15 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
         data: {
           documentName: selected.name,
           culture: mutationIdentity.culture,
-          propertyLabels: selectedItems.map((i) => `${this.#roleLabel(i.role)} (${i.propertyAlias})`),
+          propertyLabels: selectedItems.map((i) => i.label || i.propertyAlias),
           connectionHost: model.host,
           connectionName: model.connectionName,
           modelId: mutationIdentity.modelId,
           continuesWith: estimate.continuesWith,
           businessProfileName: this._contextPreflight?.businessProfileDisplayName ?? undefined,
-          generationObjective: mutationIdentity.operation,
+          generationObjective: this.localize.term(
+            OPERATION_OPTIONS.find((o) => o.value === mutationIdentity.operation)?.term ?? "",
+          ),
           dataCategories: categories,
           estimatedUsage,
           requiresConfirmation: estimate.requiresConfirmation,
@@ -1038,7 +990,7 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
         ${this.#renderPropertyPicker()}
       </uui-box>
 
-      ${modelsFor(this._choices, "improve").length > 1 || this.#knowledgeSourcesForExclusion().length
+      ${modelsFor(this._choices, "improve").length > 1 || (this._contextPreflight?.knowledgeSources?.length || this._excludedKnowledgeSourceIds.length)
         ? html`<uui-box>
         <umbfy-content-studio-ai-model-select
           .models=${modelsFor(this._choices, "improve")}
@@ -1050,24 +1002,14 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
             void this.#refreshBusinessContextAvailability();
           }}
         ></umbfy-content-studio-ai-model-select>
-        ${this.#knowledgeSourcesForExclusion().length
-          ? html`<div>
-              <p><strong>${this.localize.term("contentStudio_aiStudioKnowledgeExclusions")}</strong></p>
-              ${this.#knowledgeSourcesForExclusion().map(
-                (sourceId) => html`<uui-checkbox
-                  .checked=${this._excludedKnowledgeSourceIds.includes(sourceId)}
-                  @change=${(e: Event) => {
-                    const checked = (e.target as HTMLInputElement).checked;
-                    this._excludedKnowledgeSourceIds = checked
-                      ? [...new Set([...this._excludedKnowledgeSourceIds, sourceId])]
-                      : this._excludedKnowledgeSourceIds.filter((id) => id !== sourceId);
-                    void this.#refreshBusinessContextAvailability();
-                  }}
-                  >${this.#knowledgeSourceLabel(sourceId)}</uui-checkbox
-                >`,
-              )}
-            </div>`
-          : nothing}
+        <umbfy-content-studio-knowledge-choice
+          .sources=${this._contextPreflight?.knowledgeSources ?? []}
+          .excluded=${this._excludedKnowledgeSourceIds}
+          @umbfy-knowledge-change=${(e: CustomEvent<string[]>) => {
+            this._excludedKnowledgeSourceIds = e.detail;
+            void this.#refreshBusinessContextAvailability();
+          }}
+        ></umbfy-content-studio-knowledge-choice>
       </uui-box>`
         : nothing}
 

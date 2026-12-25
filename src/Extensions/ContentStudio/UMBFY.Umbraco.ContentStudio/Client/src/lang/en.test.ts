@@ -28,6 +28,7 @@ describe("Content Studio English localization", () => {
       ...termsUsedIn("components/studio/content-studio-ai-connectors.element.ts"),
       ...termsUsedIn("components/studio/content-studio-ai-defaults.element.ts"),
       ...termsUsedIn("components/studio/content-studio-ai-model-select.element.ts"),
+      ...termsUsedIn("components/studio/content-studio-knowledge-choice.element.ts"),
       ...termsUsedIn("components/content-studio-ai-studio.element.ts"),
       ...termsUsedIn("modals/ai-connection-form.modal.element.ts"),
       ...termsUsedIn("modals/ai-consent.modal.element.ts"),

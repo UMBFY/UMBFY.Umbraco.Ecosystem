@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
 using UMBFY.Umbraco.ContentStudio.Discovery.Models;
 using UMBFY.Umbraco.ContentStudio.PageContent;
@@ -16,9 +17,10 @@ public sealed record StoredWrite(string Alias, bool Shared, object? Value);
 /// <summary>
 /// Finds the texts of a page and builds the stored values for another language. Reading and writing use the same code, so
 /// a text that is found is also a text that can be put back. Works on Umbraco's stored block format; anything that is not
-/// text is copied unchanged. With the same language on both sides the texts are improved where they stand.
+/// text is copied unchanged, and a block's settings are never read as text, so a page looks the same in every language.
+/// With the same language on both sides the texts are improved where they stand.
 /// </summary>
-public sealed class TranslationMap
+public sealed partial class TranslationMap
 {
     public const string PageGroup = "$page";
     public const string PageNameId = "$name";
@@ -36,6 +38,7 @@ public sealed class TranslationMap
     private readonly List<StoredWrite> _writes = [];
     private int _used;
     private bool _kept;
+    private int _depth;
 
     private TranslationMap(
         ComponentIntelligenceCatalogue catalogue, string source, string target, bool replace, IReadOnlyDictionary<string, string> translations)
@@ -208,7 +211,11 @@ public sealed class TranslationMap
             Shared = place.Shared,
         });
         if (!_translations.TryGetValue(place.Id, out string? translated))
-            return string.IsNullOrWhiteSpace(target) ? null : target;
+        {
+            // A block with an empty field looks broken, so it shows the original words until they are translated.
+            return !string.IsNullOrWhiteSpace(target) ? target : _depth > 0 ? source : null;
+        }
+
         _used++;
         return translated;
     }
@@ -273,8 +280,10 @@ public sealed class TranslationMap
     /// <summary>The texts this language shows, changed in place. Other languages, segments and the structure stay as they are.</summary>
     private void RewriteBlocks(JsonObject blocks, Place place)
     {
-        foreach ((JsonObject block, ComponentIntelligenceEntry? type, Place blockPlace, _) in Blocks(blocks, place))
+        foreach ((JsonObject block, ComponentIntelligenceEntry? type, Place blockPlace, bool settings) in Blocks(blocks, place))
         {
+            if (settings)
+                continue;
             foreach (JsonObject entry in (block["values"] as JsonArray ?? []).OfType<JsonObject>())
             {
                 if (entry["segment"] is null && IsSharedOr(_source, entry))
@@ -309,7 +318,7 @@ public sealed class TranslationMap
                 // The schema decides, because values stored before an element type got language variants have no culture.
                 if (entry["culture"] is not null || Varies(type, alias))
                     entry["culture"] = _target;
-                if (!Replace(entry, beforeValue, type, blockPlace, ownLanguage: true))
+                if (!settings && !Replace(entry, beforeValue, type, blockPlace, ownLanguage: true))
                     values.Remove(entry);
             }
         }
@@ -328,19 +337,22 @@ public sealed class TranslationMap
     /// <summary>Blocks shared by all languages: the target language gets its own values next to the original ones.</summary>
     private void SharedBlocks(JsonObject blocks, Place place)
     {
+        string property = place.Id.Split('/')[0] + "/";
+        bool accepted = _translations.Keys.Any(id => id.StartsWith(property, StringComparison.Ordinal));
         foreach ((JsonObject block, ComponentIntelligenceEntry? type, Place blockPlace, bool settings) in Blocks(blocks, place))
         {
             if (block["values"] is not JsonArray values)
                 continue;
             int texts = _texts.Count;
-            int used = _used;
+            var changes = new List<Action>();
             foreach (JsonObject entry in values.OfType<JsonObject>().ToArray())
             {
                 if (entry["segment"] is not null)
                     continue;
                 if (entry["culture"] is null)
                 {
-                    Replace(entry, entry["value"], type, blockPlace, ownLanguage: false);
+                    if (!settings)
+                        Replace(entry, entry["value"], type, blockPlace, ownLanguage: false);
                     continue;
                 }
 
@@ -351,16 +363,21 @@ public sealed class TranslationMap
                     TextOf(v["alias"]) == alias && v["segment"] is null && Is(v["culture"], _target));
                 var added = (JsonObject)entry.DeepClone();
                 added["culture"] = _target;
-                if (!Replace(added, own?["value"], type, blockPlace, ownLanguage: true))
+                if (!settings && !Replace(added, own?["value"], type, blockPlace, ownLanguage: true))
                     continue;
                 if (own is null)
-                    values.Add(added);
+                    changes.Add(() => values.Add(added));
                 else
-                    own["value"] = added["value"]?.DeepClone();
+                    changes.Add(() => own["value"] = added["value"]?.DeepClone());
             }
 
-            // A block appears in a language only when it is exposed. One without any accepted text stays hidden.
-            if (!settings && (_texts.Count == texts || _used > used))
+            // A block appears in a language only when it is exposed. Once one text of the grid is accepted all blocks
+            // appear, because a page without some of its blocks is another design. Without any the page stays as it was.
+            if (_texts.Count > texts && !accepted)
+                continue;
+            foreach (Action change in changes)
+                change();
+            if (!settings)
                 Expose(blocks, block);
         }
     }
@@ -389,7 +406,9 @@ public sealed class TranslationMap
 
         // Values of nested editors are stored as an object or as its text, depending on the editor and version.
         string source = Stored(stored)!;
+        _depth++;
         string? changed = Value(type, source, Stored(existing), block.Field(alias, type.Name), ownLanguage);
+        _depth--;
         if (changed is null)
             return false;
         if (changed != source)
@@ -399,12 +418,24 @@ public sealed class TranslationMap
 
     private object? Copy(object source, object? target, ComponentPropertyIntelligence type, Place place)
     {
-        if (!IsBlank(target))
+        if (!IsBlank(target) && (_depth == 0 || IsOwnChoice(type, source, target)))
             return target;
         if (type.Kind is not (PropertyEditorKind.ShortText or PropertyEditorKind.LongText or PropertyEditorKind.Boolean or PropertyEditorKind.Numeric or PropertyEditorKind.DateTime))
             Skip(place, TranslationSkipReasons.Copied);
         return source;
     }
+
+    /// <summary>
+    /// Whether the value a block already has in the other language stays: a picture, a link or something a person wrote.
+    /// Everything else in a block decides how it looks, and that follows the original.
+    /// </summary>
+    private static bool IsOwnChoice(ComponentPropertyIntelligence type, object source, object? target) => type.Kind switch
+    {
+        PropertyEditorKind.MediaPicker or PropertyEditorKind.ContentPicker or PropertyEditorKind.MultiUrlPicker => true,
+        PropertyEditorKind.ShortText or PropertyEditorKind.LongText => source is not string text || !IsCode(type.Alias, text),
+        PropertyEditorKind.Unknown or PropertyEditorKind.Unsupported => target is string words && Words().IsMatch(words),
+        _ => false,
+    };
 
     private string? Unreadable(string source, string? target, Place place, bool ownLanguage)
     {
@@ -451,11 +482,29 @@ public sealed class TranslationMap
     private bool IsCopy(ComponentPropertyIntelligence type, string text) =>
         type.PropertyEditorAlias != Editors.EmailAddress
         && (type.Use == BlockFieldFiller.Ai || !PageContentFieldPlanner.IsTechnical(type.Alias))
+        && (type.Use == BlockFieldFiller.Ai || !IsCode(type.Alias, text))
         && TextTemplate.HasLetters(text)
 
         // Better words for a picture need someone who sees it, and a fixed pattern leaves no room for other words.
         && !(_rewrite && (PageContentFieldPlanner.IsAltTextAlias(type.Alias) || !string.IsNullOrWhiteSpace(type.ValidationRegExp)))
         && (text.Any(char.IsWhiteSpace) || !(text.Contains("://", StringComparison.Ordinal) || text.Contains('@') || text[0] is '/' or '#'));
+
+    /// <summary>A choice that is typed as text, such as <c>split-left</c>, a date or the size of a picture.</summary>
+    private static bool IsCode(string alias, string text) =>
+        !text.Any(char.IsWhiteSpace) && (DesignAliases().IsMatch(alias) || (Codes().IsMatch(text) && !WordAliases().IsMatch(alias)));
+
+    [GeneratedRegex("^([a-z0-9]+([-_][a-z0-9]+)+|[0-9]{4}-[0-9]{2}-[0-9]{2}T.*)$")]
+    private static partial Regex Codes();
+
+    [GeneratedRegex("([Ll]ayout|[Vv]ariant|[Aa]lignment|[Pp]osition|[Tt]heme|[Rr]atio|[Ww]idth|[Hh]eight|[Ss]ize|[Cc]oordinates|^internalName)$")]
+    private static partial Regex DesignAliases();
+
+    // "e-mail" on a button is a word, "split-left" in a field called "look" is not.
+    [GeneratedRegex("title|label|text|head|name|caption|question|answer|badge|description|message", RegexOptions.IgnoreCase)]
+    private static partial Regex WordAliases();
+
+    [GeneratedRegex(@"\p{L}\s+\p{L}")]
+    private static partial Regex Words();
 
     private static bool IsBlank(object? value) => value is null || (value is string text && string.IsNullOrWhiteSpace(text));
 

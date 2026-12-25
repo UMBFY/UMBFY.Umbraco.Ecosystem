@@ -43,6 +43,10 @@ text of pictures, and fields that must match a pattern. When a page shares a tex
 - `Requests/ContentRequestService` only chooses the pages. Permission, language, consent, content and cost rules stay in
   the services that owned them already (`GenerationWorkspaceService`, `GenerationJobService`, `TranslationService`), and the
   job checks them again when it runs.
+- A translation changes one page in one language. Blocks keep the areas, the settings and the choices of the original; only
+  words are translated. A text that is not accepted keeps the earlier translation, or shows the words of the original.
+  Umbraco lists a page in a menu only when it exists in that language, so a menu is shorter until all its pages are
+  translated.
 - Better text for a whole page is a translation into the same language: job type `page-text`, prompt `page-text-v1`. It
   uses the same reader and writer of stored blocks (`Translation/TranslationMap`), so a text that is found can be put back
   and the structure, other languages and links cannot change. Only the server can start it, through a content request.

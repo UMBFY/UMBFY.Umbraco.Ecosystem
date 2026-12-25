@@ -1,4 +1,4 @@
-import { css, customElement, html, nothing, state } from "@umbraco-cms/backoffice/external/lit";
+import { css, customElement, html, nothing, property, state, type PropertyValues } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { UMB_ENTITY_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/workspace";
@@ -24,6 +24,10 @@ const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
 /** Document workspace view: read-only health and SEO assessment of the content being edited. */
 @customElement("umbfy-content-studio-workspace")
 export class ContentStudioWorkspaceElement extends UmbLitElement {
+  /** The language to check; empty for a page without languages. */
+  @property({ attribute: false })
+  culture = "";
+
   @state()
   private _loading = true;
 
@@ -54,6 +58,11 @@ export class ContentStudioWorkspaceElement extends UmbLitElement {
         void this.#load();
       });
     });
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    // The first load waits for the key of the page; later ones follow the language.
+    if (changed.has("culture") && this.#unique !== null) void this.#load();
   }
 
   override disconnectedCallback(): void {
@@ -91,7 +100,7 @@ export class ContentStudioWorkspaceElement extends UmbLitElement {
       this._assessment = await fetchContentHealthItem(
         () => this.#authConfig(),
         this.#unique,
-        { assessmentScope: this._scope },
+        { assessmentScope: this._scope, culture: this.culture || undefined },
         abort.signal,
       );
     } catch (error) {
