@@ -46,6 +46,17 @@ public sealed class BusinessDiscoveryJobExecutorTests
         Assert.Null(await harness.Discovery.GetByJobIdAsync(harness.Job.Id));
     }
 
+    [Fact]
+    public async Task Execute_SaysSo_WhenThereIsNothingNew()
+    {
+        var harness = await Harness.CreateAsync("""{"suggestions":[]}""");
+        GenerationJobExecutionResult result = await harness.Executor.ExecuteAsync(harness.Job);
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.NothingNew), result.FailureMessageScrubbed);
+        Assert.Null(await harness.Discovery.GetByJobIdAsync(harness.Job.Id));
+    }
+
     private static string ValidOutput() =>
         JsonSerializer.Serialize(new
         {

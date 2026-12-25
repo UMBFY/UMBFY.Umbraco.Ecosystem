@@ -96,9 +96,13 @@ public static class BusinessDiscoveryOutputValidator
                 {
                     results.Add(suggestion);
                 }
+                else if (Combine(results[earlier], suggestion) is { } combined)
+                {
+                    results[earlier] = combined;
+                }
                 else
                 {
-                    // Two answers for one field: neither is more right than the other.
+                    // Two different answers for one field: neither is more right than the other.
                     results.RemoveAt(earlier);
                     contradicted.Add(suggestion.FieldPath);
                     firstDropped ??= $"Duplicate fieldPath '{suggestion.FieldPath}'.";
@@ -109,6 +113,37 @@ public static class BusinessDiscoveryOutputValidator
                 ? Fail(firstDropped)
                 : new BusinessDiscoveryValidationResult { Accepted = true, Suggestions = results };
         }
+    }
+
+    /// <summary>
+    /// Services often send a list as one suggestion per line. Those belong together. The result is only as certain as its
+    /// least certain line. Null when the two contradict each other.
+    /// </summary>
+    private static BusinessDiscoveryValidatedSuggestion? Combine(
+        BusinessDiscoveryValidatedSuggestion first,
+        BusinessDiscoveryValidatedSuggestion second)
+    {
+        if (first.ProposedValue.Length == 0 || second.ProposedValue.Length == 0)
+            return null;
+        if (!BusinessDiscoveryFieldCatalog.TryGet(first.FieldPath, out BusinessDiscoveryFieldDefinition? field) || !field.AllowsAppend)
+            return null;
+
+        BusinessDiscoveryValidatedSuggestion weakest =
+            string.Equals(first.EvidenceClass, BusinessDiscoveryEvidenceClass.SourceSupported, StringComparison.Ordinal) ? second : first;
+        const StringSplitOptions Split = StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries;
+        return new BusinessDiscoveryValidatedSuggestion
+        {
+            FieldPath = first.FieldPath,
+            OperationType = BusinessDiscoveryOperationTypes.Append,
+            ProposedValue = string.Join(
+                '\n',
+                first.ProposedValue.Split('\n', Split).Union(second.ProposedValue.Split('\n', Split), StringComparer.Ordinal)),
+            EvidenceClass = weakest.EvidenceClass,
+            Reason = weakest.Reason,
+            SourceIds = first.SourceIds.Union(second.SourceIds).Take(ContentStudioPersistenceConstants.MaxDiscoveryEvidenceIds).ToArray(),
+            ItemIds = first.ItemIds.Union(second.ItemIds).Take(ContentStudioPersistenceConstants.MaxDiscoveryEvidenceIds).ToArray(),
+            ValidationStatus = weakest.ValidationStatus,
+        };
     }
 
     private static (BusinessDiscoveryValidatedSuggestion? Suggestion, string? Dropped) Check(

@@ -22,6 +22,7 @@ public static class BusinessDiscoveryFailureCodes
     public const string ConsentCategoryMissing = "consent_category_missing";
     public const string ProviderFailed = "provider_failed";
     public const string ValidationFailed = "validation_failed";
+    public const string NothingNew = "nothing_new";
     public const string JobContextInvalid = "job_context_invalid";
     public const string GenerationJobMissing = "generation_job_missing";
     public const string Cancelled = "cancelled";
@@ -46,6 +47,7 @@ public static class BusinessDiscoveryFailureCodes
         ConsentCategoryMissing => "This AI connection may not receive facts about your business yet.",
         ProviderFailed => "The AI service did not answer. Try again, or choose another AI connection.",
         ValidationFailed => "AI gave an answer that could not be used. Try again, or choose another model.",
+        NothingNew => "AI found nothing new. The profile already has these answers, or the pages say too little about the business.",
         JobContextInvalid => "The job could not be read. Please start again.",
         GenerationJobMissing => "The job behind these suggestions does not exist any more. Ask AI again.",
         Cancelled => "Stopped.",

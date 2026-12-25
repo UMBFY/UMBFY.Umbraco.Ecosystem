@@ -280,6 +280,9 @@ public sealed class BusinessDiscoveryJobExecutor
                 });
             }
 
+            if (itemRows.Count == 0)
+                return Fail(GenerationJobFailureKinds.ValidationFailed, BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.NothingNew));
+
             job.ProposalId = proposalId;
             job.ActualTokens = inputTokens + outputTokens;
             job.UsageEstimated = usageEstimated;

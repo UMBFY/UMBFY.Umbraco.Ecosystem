@@ -50,6 +50,18 @@ public sealed class BusinessDiscoveryInstructionsTests
     }
 
     [Fact]
+    public void A_list_that_comes_line_by_line_is_put_together()
+    {
+        BusinessDiscoveryValidationResult result = Validate(
+            ("business.offerings.products", "Bread"), ("business.offerings.products", "Cakes"), ("business.offerings.products", "Bread"));
+
+        BusinessDiscoveryValidatedSuggestion products = Assert.Single(result.Suggestions!);
+        Assert.Equal("Bread\nCakes", products.ProposedValue);
+        Assert.Equal(BusinessDiscoveryOperationTypes.Append, products.OperationType);
+        Assert.Equal(BusinessDiscoveryValidationStatus.NeedsReview, products.ValidationStatus);
+    }
+
+    [Fact]
     public void An_answer_with_only_unusable_suggestions_is_refused() =>
         Assert.False(Validate(("made.up", "x")).Accepted);
 
