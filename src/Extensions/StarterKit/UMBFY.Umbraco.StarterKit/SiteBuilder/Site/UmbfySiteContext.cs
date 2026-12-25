@@ -808,8 +808,12 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
     {
         string requestOrigin = request is null ? string.Empty : request.Scheme + "://" + request.Host.Value;
         string? canonical = SafeUrl(page, UrlMode.Absolute) is { } absolute ? settings.Domains.Absolute(absolute, requestOrigin) : null;
-        string? metaTitle = PublishedValues.Text(page, SiteBuilderAliases.MetaTitle);
-        string title = metaTitle ?? (PublishedContentCompat.SameAs(page, root) ? siteName : NavigationLabel(page) + " | " + siteName);
+        string title = PageTitle(
+            PublishedValues.Text(page, SiteBuilderAliases.MetaTitle),
+            PublishedContentCompat.DisplayName(page),
+            NavigationLabel(page),
+            siteName,
+            PublishedContentCompat.SameAs(page, root));
         string? image = _blocks.Media.Image(page, SiteBuilderAliases.SocialImage)?.Url
                         ?? _blocks.Media.Image(page, SiteBuilderAliases.ArticleImage)?.Url
                         ?? _blocks.Media.Image(root, SiteBuilderAliases.SocialImage)?.Url;
@@ -860,6 +864,22 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         }
 
         return links.Count < 2 ? [] : links;
+    }
+
+    /// <summary>
+    /// The browser and search title. A title an editor wrote is used as it is. One that only repeats the page name says
+    /// nothing about the site, so it gets the site name like a page without a title.
+    /// </summary>
+    internal static string PageTitle(string? metaTitle, string pageName, string navigationLabel, string siteName, bool isHome)
+    {
+        string? title = metaTitle?.Trim();
+        bool isName = string.Equals(title, pageName.Trim(), StringComparison.OrdinalIgnoreCase);
+        if (!string.IsNullOrEmpty(title) && !isName)
+        {
+            return title;
+        }
+
+        return isHome ? siteName : (isName ? title : navigationLabel) + " | " + siteName;
     }
 
     internal static string NavigationLabel(IPublishedContent content) =>
