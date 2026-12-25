@@ -6,7 +6,7 @@ import type {
   BusinessDiscoverySuggestionView,
 } from "../../api/content-studio-business-discovery.api.js";
 import { profileField } from "../business/business-profile-steps.js";
-import { chosenFromStart, notFound, openSuggestions, readableValue, storedValue } from "./suggestion-values.js";
+import { chosenFromStart, couldNotAdd, notFound, openSuggestions, readableValue, storedValue } from "./suggestion-values.js";
 
 /**
  * What AI suggests for the business profile: a card per field with the text of today, the new text that can be changed,
@@ -79,7 +79,7 @@ export class ContentStudioProfileSuggestionsElement extends UmbLitElement {
     if (!proposal) return nothing;
     const groups = openSuggestions(proposal.suggestions);
     const missing = notFound(proposal.suggestions);
-    const failed = proposal.suggestions.filter((s) => s.reviewStatus === "Failed" || s.reviewStatus === "Conflict");
+    const failed = couldNotAdd(proposal.suggestions);
     // A text box that was emptied has nothing to add.
     const count = this.#open.filter((s) => this._chosen.has(s.id) && this._texts[s.id]?.trim() !== "").length;
     const complete = count === this.#open.filter((s) => this._chosen.has(s.id)).length;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BusinessDiscoverySuggestionView } from "../../api/content-studio-business-discovery.api.js";
-import { chosenFromStart, notFound, openSuggestions, readableValue, storedValue } from "./suggestion-values.js";
+import { chosenFromStart, couldNotAdd, notFound, openSuggestions, readableValue, storedValue } from "./suggestion-values.js";
 
 const suggestion = (part: Partial<BusinessDiscoverySuggestionView>): BusinessDiscoverySuggestionView => ({
   id: part.fieldPath ?? "id",
@@ -50,6 +50,12 @@ describe("which suggestions are offered", () => {
       ["company", ["business.company.companyName", "business.company.description"]],
       ["tone", ["brand.voice.toneOfVoice"]],
     ]);
+  });
+
+  it("has nothing left when all are added or removed, and keeps what went wrong apart", () => {
+    const decided = ["Applied", "Rejected", "Conflict", "Failed"].map((reviewStatus) => suggestion({ reviewStatus }));
+    expect(openSuggestions(decided)).toEqual([]);
+    expect(couldNotAdd(decided).map((s) => s.reviewStatus)).toEqual(["Conflict", "Failed"]);
   });
 
   it("names what AI did not find", () => {

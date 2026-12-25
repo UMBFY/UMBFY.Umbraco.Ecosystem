@@ -73,6 +73,11 @@ export function openSuggestions(suggestions: readonly BusinessDiscoverySuggestio
   }).filter((group) => group.suggestions.length);
 }
 
+/** Chosen, but not in the profile: the field was changed in the meantime, or saving went wrong. */
+export function couldNotAdd(suggestions: readonly BusinessDiscoverySuggestionView[]): BusinessDiscoverySuggestionView[] {
+  return suggestions.filter((s) => s.reviewStatus === "Failed" || s.reviewStatus === "Conflict");
+}
+
 /** Fields AI found nothing about, so a person knows what is left to write. */
 export function notFound(suggestions: readonly BusinessDiscoverySuggestionView[]): string[] {
   return suggestions.filter((s) => OPEN.has(s.reviewStatus) && !s.proposedValue?.trim()).map((s) => s.fieldPath);

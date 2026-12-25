@@ -31,6 +31,7 @@ import { requestAuth } from "../requests/content-requests.shared.js";
 import { discoveryScopeLabel } from "./discovery-display.helpers.js";
 import type { BiDiscoveryNotifyDetail } from "./discovery-types.js";
 import { addSuggestions } from "./suggestion-actions.js";
+import { couldNotAdd, openSuggestions } from "./suggestion-values.js";
 import "./content-studio-profile-suggestions.element.js";
 
 const EVERY_WEBSITE = "00000000-0000-0000-0000-000000000000";
@@ -155,10 +156,14 @@ export class ContentStudioBiDiscoveryElement extends UmbLitElement {
     if (!this.canReview) return;
     const query = { siteRootKey: this.siteRootKey, take: 10 };
     const page = await fetchBusinessDiscoveryProposals(this.profileId, query, this.#auth, signal);
-    const waiting = page.items.find((p) => isReviewableDiscoveryProposalState(p.state));
-    if (!waiting || signal.aborted) return;
-    const proposal = await fetchBusinessDiscoveryProposal(this.profileId, waiting.id, this.#auth, signal);
-    if (!signal.aborted && proposal.canDecide) this._proposal = proposal;
+    for (const waiting of page.items.filter((p) => isReviewableDiscoveryProposalState(p.state))) {
+      if (signal.aborted) return;
+      const proposal = await fetchBusinessDiscoveryProposal(this.profileId, waiting.id, this.#auth, signal);
+      if (signal.aborted) return;
+      if (!proposal.canDecide || !openSuggestions(proposal.suggestions).length) continue;
+      this._proposal = proposal;
+      return;
+    }
   }
 
   get #useful(): KnowledgeSourceView[] {
@@ -279,7 +284,8 @@ export class ContentStudioBiDiscoveryElement extends UmbLitElement {
     this._adding = true;
     try {
       const result = await addSuggestions(proposal, decisions, add ? this.profileRevision : undefined, this.#auth);
-      this._proposal = result.canDecide ? result : undefined;
+      // What could not be added stays in view. Without that, and with nothing left to choose, the start returns.
+      this._proposal = openSuggestions(result.suggestions).length || couldNotAdd(result.suggestions).length ? result : undefined;
       this._added = add;
       if (add) this.dispatchEvent(new CustomEvent("umbfy-bi-discovery-applied"));
     } catch (error) {
@@ -313,6 +319,9 @@ export class ContentStudioBiDiscoveryElement extends UmbLitElement {
             @profile-suggestions-add=${(e: CustomEvent) => void this.#decide(e.detail.decisions, true)}
             @profile-suggestions-dismiss=${(e: CustomEvent) => void this.#decide(e.detail.decisions, false)}
           ></umbfy-content-studio-profile-suggestions>`
+        : nothing}
+      ${this._proposal && openSuggestions(this._proposal.suggestions).length
+        ? nothing
         : this.canRun
           ? this.#renderStart()
           : html`<uui-box headline=${this.#term("bpStepAi")}><p>${this.#term("bpAiNothingWaiting")}</p></uui-box>`}`;
