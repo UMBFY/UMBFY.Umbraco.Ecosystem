@@ -20,14 +20,13 @@ import {
 import {
   assignBusinessProfileSite,
   createBusinessProfile,
-  emptyBrandDocument,
-  emptyBusinessDocument,
   fetchBusinessProfiles,
   fetchKnowledgeSources,
   profileCompleteness,
   updateBusinessProfile,
   type BusinessProfileView,
 } from "../../api/content-studio-business-profiles.api.js";
+import { startingDocuments } from "../business/business-profile-steps.js";
 import {
   fetchAiConsents,
   fetchAiKeyRingHealth,
@@ -488,7 +487,9 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
 
     let displayName = "";
     try {
-      const value = await umbOpenModal(this, CONTENT_STUDIO_BUSINESS_PROFILE_CREATE_MODAL, { data: {} });
+      const value = await umbOpenModal(this, CONTENT_STUDIO_BUSINESS_PROFILE_CREATE_MODAL, {
+        data: { displayName: this._snapshot.selectedWebsite?.name },
+      });
       displayName = value?.displayName?.trim() ?? "";
     } catch {
       return;
@@ -515,8 +516,7 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
         {
           displayName,
           status: "Draft",
-          business: emptyBusinessDocument(),
-          brand: emptyBrandDocument(),
+          ...startingDocuments(displayName),
         },
         () => this.#authConfig(),
       );

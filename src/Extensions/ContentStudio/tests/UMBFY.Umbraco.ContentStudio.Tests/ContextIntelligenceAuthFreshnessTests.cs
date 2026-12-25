@@ -239,7 +239,7 @@ public sealed class ContextIntelligenceAuthFreshnessTests
             biAuth);
         ApplyPreflightView preflight = await applyService.PreflightAsync(proposal.Id, proposal.Revision, new FakeUser());
         Assert.False(preflight.CanApply);
-        Assert.Contains("generation job is no longer available", preflight.BlockingReason ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.GenerationJobMissing), preflight.BlockingReason ?? string.Empty, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -605,7 +605,7 @@ public sealed class ContextIntelligenceAuthFreshnessTests
 
         ApplyPreflightView preflight = await applyService.PreflightAsync(proposal.Id, proposal.Revision, editor);
         Assert.False(preflight.CanApply);
-        Assert.Contains("Browse permission", preflight.BlockingReason ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.BrowseDenied), preflight.BlockingReason ?? string.Empty, StringComparison.OrdinalIgnoreCase);
     }
 
     private static async Task<(

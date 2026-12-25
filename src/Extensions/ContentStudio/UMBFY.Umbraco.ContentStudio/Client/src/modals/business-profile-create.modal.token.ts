@@ -2,7 +2,7 @@ import { UmbModalToken } from "@umbraco-cms/backoffice/modal";
 import { CONTENT_STUDIO_BUSINESS_PROFILE_CREATE_MODAL_ALIAS } from "../constants.js";
 
 export type BusinessProfileCreateModalData = {
-  /** Optional prefilled display name. */
+  /** Name to start with, such as the name of the website. */
   displayName?: string;
 };
 

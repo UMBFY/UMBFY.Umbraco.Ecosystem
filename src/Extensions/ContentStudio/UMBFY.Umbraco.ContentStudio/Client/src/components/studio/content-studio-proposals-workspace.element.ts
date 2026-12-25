@@ -3,14 +3,10 @@ import { css, customElement, html, nothing, state } from "@umbraco-cms/backoffic
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { UMB_MODAL_MANAGER_CONTEXT } from "@umbraco-cms/backoffice/modal";
-import { umbOpenModal, UMB_CONFIRM_MODAL } from "@umbraco-cms/backoffice/modal";
 import {
-  applyAcceptedBusinessDiscovery,
-  applyBusinessDiscoveryDecisions,
   fetchBusinessDiscoveryProposal,
   fetchBusinessDiscoveryProposals,
-  reconcileBusinessDiscoveryApply,
-  isBulkAcceptEligibleSuggestion,
+  type BusinessDiscoveryItemDecision,
   type BusinessDiscoveryProposalSummaryView,
   type BusinessDiscoveryProposalView,
 } from "../../api/content-studio-business-discovery.api.js";
@@ -42,9 +38,9 @@ import {
 } from "../../context/content-studio-studio.context.js";
 import { CONTENT_STUDIO_PROPOSAL_REVIEW_MODAL } from "../../modals/proposal-review.modal.token.js";
 import { discoveryProposalStateLabel } from "../discovery/discovery-display.helpers.js";
-import type { DiscoveryLocalDecision } from "../discovery/discovery-types.js";
-import "../discovery/content-studio-bi-discovery-review.element.js";
-import "../discovery/content-studio-bi-discovery-apply-result.element.js";
+import { addSuggestions } from "../discovery/suggestion-actions.js";
+import "../discovery/content-studio-profile-suggestions.element.js";
+import { sourceDisplayLabel } from "../knowledge/knowledge-display.helpers.js";
 import {
   contentProposalStateTermKey,
   filterContentProposalsBySearch,
@@ -154,10 +150,7 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
   private _discoveryProposal?: BusinessDiscoveryProposalView;
 
   @state()
-  private _discoveryLocalDecisions: Record<string, DiscoveryLocalDecision> = {};
-
-  @state()
-  private _discoveryApplyResult?: BusinessDiscoveryProposalView;
+  private _discoveryAdded = false;
 
   @state()
   private _discoverySources: KnowledgeSourceView[] = [];
@@ -202,8 +195,7 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
     this._discoveryPage = undefined;
     this._contentNames = new Map();
     this._discoveryProposal = undefined;
-    this._discoveryLocalDecisions = {};
-    this._discoveryApplyResult = undefined;
+    this._discoveryAdded = false;
     this._discoverySources = [];
     this._documentLabels = {};
   }
@@ -429,8 +421,7 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
     this._kind = kind;
     this._error = undefined;
     this._discoveryProposal = undefined;
-    this._discoveryLocalDecisions = {};
-    this._discoveryApplyResult = undefined;
+    this._discoveryAdded = false;
     this._contentSkip = 0;
     this._discoverySkip = 0;
     this._loading = true;
@@ -479,8 +470,7 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
         return;
       }
       this._discoveryProposal = proposal;
-      this._discoveryLocalDecisions = {};
-      if (proposal.state === "Applied") this._discoveryApplyResult = proposal;
+      this._discoveryAdded = false;
     } catch (e) {
       if (!req.isCurrent()) return;
       this.#handleDiscoveryError(e);
@@ -510,170 +500,30 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
     this._error = requestErrorKind(e);
   }
 
-  async #confirm(headline: string, content: string, confirmLabel: string, color: "danger" | "warning" = "danger") {
-    try {
-      await umbOpenModal(this, UMB_CONFIRM_MODAL, { data: { headline, content, confirmLabel, color } });
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  async #saveDiscoveryDecisions(): Promise<void> {
+  /** Stores the choices, and adds the chosen suggestions to the business profile in the same step. */
+  async #decideDiscovery(decisions: BusinessDiscoveryItemDecision[], add: boolean): Promise<void> {
     const proposal = this._discoveryProposal;
     if (!proposal?.canDecide || this._busy) return;
     const identity = this.#captureDiscoveryMutationScope(proposal);
     if (!identity) return;
-    const decisions = Object.entries(this._discoveryLocalDecisions).map(([itemId, d]) => ({
-      itemId,
-      decision: d.decision,
-      editedValue: d.decision === "edit" ? d.editedValue : undefined,
-    }));
-    if (!decisions.length) return;
     const req = this.#gate.begin(this.#studio?.createScopeSignal());
     const busyToken = ++this.#busyOwner;
     this._busy = true;
     try {
       if (!this.#discoveryMutationStillValid(req, identity)) return;
-      const updated = await applyBusinessDiscoveryDecisions(
-        identity.profileId,
-        identity.proposalId,
-        { expectedRevision: identity.proposalRevision, decisions },
+      const updated = await addSuggestions(
+        proposal,
+        decisions,
+        add ? identity.profileRevision : undefined,
         () => this.#authConfig(),
         req.signal,
       );
       if (!this.#discoveryMutationStillValid(req, identity)) return;
       if (updated.siteRootKey !== identity.siteRootKey) return;
-      this._discoveryProposal = updated;
-      this._discoveryLocalDecisions = {};
-      await this.#loadDiscovery();
-    } catch (e) {
-      if (!req.isCurrent()) return;
-      this.#handleDiscoveryError(e);
-    } finally {
-      if (this.#busyOwner === busyToken) this._busy = false;
-    }
-  }
-
-  #bulkAcceptDiscovery(): void {
-    const proposal = this._discoveryProposal;
-    if (!proposal) return;
-    const next = { ...this._discoveryLocalDecisions };
-    for (const s of proposal.suggestions) {
-      if (isBulkAcceptEligibleSuggestion(s) && !next[s.id]) {
-        next[s.id] = { decision: "accept" };
-      }
-    }
-    this._discoveryLocalDecisions = next;
-  }
-
-  async #applyDiscoveryAccepted(): Promise<void> {
-    const proposal = this._discoveryProposal;
-    if (!proposal?.canDecide || this._busy) return;
-    const identity = this.#captureDiscoveryMutationScope(proposal);
-    if (!identity) return;
-    const ok = await this.#confirm(
-      this.localize.term("contentStudio_biDiscoveryApplyTitle"),
-      this.localize.term("contentStudio_biDiscoveryApplyBody"),
-      this.localize.term("contentStudio_biDiscoveryApplyAccepted"),
-      "warning",
-    );
-    if (!ok) return;
-    const req = this.#gate.begin(this.#studio?.createScopeSignal());
-    const busyToken = ++this.#busyOwner;
-    this._busy = true;
-    try {
-      // Re-validate after confirmation — Studio website/culture/profile must not have drifted.
-      if (!this.#discoveryMutationStillValid(req, identity)) return;
-      const applied = await applyAcceptedBusinessDiscovery(
-        identity.profileId,
-        identity.proposalId,
-        {
-          expectedRevision: identity.proposalRevision,
-          expectedProfileRevision: identity.profileRevision,
-        },
-        () => this.#authConfig(),
-        req.signal,
-      );
-      if (!this.#discoveryMutationStillValid(req, identity)) return;
-      if (applied.siteRootKey !== identity.siteRootKey) return;
-      this._discoveryProposal = applied;
-      this._discoveryApplyResult = applied;
-      await this.#loadDiscovery();
-    } catch (e) {
-      if (!req.isCurrent()) return;
-      this.#handleDiscoveryError(e);
-    } finally {
-      if (this.#busyOwner === busyToken) this._busy = false;
-    }
-  }
-
-  #onDiscoveryChildEvent(e: Event): void {
-    const type = e.type;
-    const detail = (e as CustomEvent).detail as Record<string, unknown> | undefined;
-    switch (type) {
-      case "umbfy-bi-discovery-load-proposal":
-        void this.#openDiscoveryProposal(String(detail?.proposalId ?? ""));
-        break;
-      case "umbfy-bi-discovery-decision":
-        if (detail?.itemId && detail?.decision) {
-          const itemId = String(detail.itemId);
-          const decision = String(detail.decision) as DiscoveryLocalDecision["decision"];
-          const existing = this._discoveryLocalDecisions[itemId];
-          this._discoveryLocalDecisions = {
-            ...this._discoveryLocalDecisions,
-            [itemId]: {
-              decision,
-              editedValue: decision === "edit" ? existing?.editedValue : undefined,
-            },
-          };
-        }
-        break;
-      case "umbfy-bi-discovery-edit-value":
-        if (detail?.itemId) {
-          const itemId = String(detail.itemId);
-          this._discoveryLocalDecisions = {
-            ...this._discoveryLocalDecisions,
-            [itemId]: { decision: "edit", editedValue: String(detail.value ?? "") },
-          };
-        }
-        break;
-      case "umbfy-bi-discovery-bulk-accept":
-        this.#bulkAcceptDiscovery();
-        break;
-      case "umbfy-bi-discovery-save-decisions":
-        void this.#saveDiscoveryDecisions();
-        break;
-      case "umbfy-bi-discovery-apply":
-        void this.#applyDiscoveryAccepted();
-        break;
-      case "umbfy-bi-discovery-reconcile":
-        void this.#reconcileDiscoveryApply();
-        break;
-    }
-  }
-
-  async #reconcileDiscoveryApply(): Promise<void> {
-    const proposal = this._discoveryProposal ?? this._discoveryApplyResult;
-    if (!proposal || this._busy) return;
-    const identity = this.#captureDiscoveryMutationScope(proposal);
-    if (!identity) return;
-    const req = this.#gate.begin(this.#studio?.createScopeSignal());
-    const busyToken = ++this.#busyOwner;
-    this._busy = true;
-    try {
-      if (!this.#discoveryMutationStillValid(req, identity)) return;
-      const reconciled = await reconcileBusinessDiscoveryApply(
-        identity.profileId,
-        identity.proposalId,
-        identity.proposalRevision,
-        () => this.#authConfig(),
-        req.signal,
-      );
-      if (!this.#discoveryMutationStillValid(req, identity)) return;
-      if (reconciled.siteRootKey !== identity.siteRootKey) return;
-      this._discoveryProposal = reconciled;
-      this._discoveryApplyResult = reconciled;
+      this._discoveryProposal = updated.canDecide ? updated : undefined;
+      this._discoveryAdded = add;
+      // The profile has a new version now, which the next suggestions need.
+      if (add) void this.#studio?.refresh();
       await this.#loadDiscovery();
     } catch (e) {
       if (!req.isCurrent()) return;
@@ -901,15 +751,7 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
     const page = this._discoveryPage;
 
     return html`
-      <div
-        @umbfy-bi-discovery-load-proposal=${this.#onDiscoveryChildEvent}
-        @umbfy-bi-discovery-decision=${this.#onDiscoveryChildEvent}
-        @umbfy-bi-discovery-edit-value=${this.#onDiscoveryChildEvent}
-        @umbfy-bi-discovery-bulk-accept=${this.#onDiscoveryChildEvent}
-        @umbfy-bi-discovery-save-decisions=${this.#onDiscoveryChildEvent}
-        @umbfy-bi-discovery-apply=${this.#onDiscoveryChildEvent}
-        @umbfy-bi-discovery-reconcile=${this.#onDiscoveryChildEvent}
-      >
+      <div>
         <div class="filters">
           <label>
             <span>${this.localize.term("contentStudio_proposalState")}</span>
@@ -977,20 +819,23 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
               `}
         </uui-box>
 
+        ${this._discoveryAdded
+          ? html`<uui-box><p role="status">${this.localize.term("contentStudio_bpAiAdded")}</p></uui-box>`
+          : nothing}
         ${this._discoveryProposal
           ? html`
-              <umbfy-content-studio-bi-discovery-review
-                .proposals=${[]}
+              <umbfy-content-studio-profile-suggestions
                 .proposal=${this._discoveryProposal}
-                .sources=${this._discoverySources}
-                .documentLabels=${this._documentLabels}
-                .localDecisions=${this._discoveryLocalDecisions}
-                .canDecide=${!!this._discoveryProposal.canDecide}
+                .sourceNames=${Object.fromEntries(
+                  this._discoverySources.map((source) => [
+                    source.id,
+                    sourceDisplayLabel((t) => this.localize.term(t), this._documentLabels, source),
+                  ]),
+                )}
                 .busy=${this._busy}
-              ></umbfy-content-studio-bi-discovery-review>
-              <umbfy-content-studio-bi-discovery-apply-result
-                .proposal=${this._discoveryApplyResult}
-              ></umbfy-content-studio-bi-discovery-apply-result>
+                @profile-suggestions-add=${(e: CustomEvent) => void this.#decideDiscovery(e.detail.decisions, true)}
+                @profile-suggestions-dismiss=${(e: CustomEvent) => void this.#decideDiscovery(e.detail.decisions, false)}
+              ></umbfy-content-studio-profile-suggestions>
             `
           : nothing}
       </div>

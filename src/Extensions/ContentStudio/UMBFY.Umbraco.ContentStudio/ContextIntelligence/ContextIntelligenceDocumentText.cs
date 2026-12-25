@@ -63,6 +63,8 @@ public static class ContextIntelligenceDocumentText
             lines.Add($"Industries served: {string.Join(", ", business.Audiences.IndustriesServed)}");
         if (business.Markets.Countries.Count > 0)
             lines.Add($"Markets: {string.Join(", ", business.Markets.Countries)}");
+        if (business.Markets.Regions.Count > 0)
+            lines.Add($"Regions: {string.Join(", ", business.Markets.Regions)}");
         if (business.Positioning.Differentiators.Count > 0)
             lines.Add($"Differentiators: {string.Join(", ", business.Positioning.Differentiators)}");
         if (business.Positioning.BusinessObjectives.Count > 0)
@@ -96,6 +98,7 @@ public static class ContextIntelligenceDocumentText
             lines.Add($"CTA guidance: {string.Join(", ", brand.Guidelines.CallsToAction)}");
         if (!string.IsNullOrWhiteSpace(brand.Guidelines.SeoGuidelines))
             lines.Add($"SEO: {brand.Guidelines.SeoGuidelines}");
+        AppendNamedItems(lines, "Writing for specific audiences", brand.Guidelines.AudienceWritingGuidelines);
         if (brand.Guidelines.ExampleApprovedContent.Count > 0)
         {
             lines.Add("Example approved content:");

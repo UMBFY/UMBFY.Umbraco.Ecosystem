@@ -6,8 +6,10 @@ namespace UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 
 public static class BusinessDiscoveryJsonSchemaBuilder
 {
-    public static string Build()
+    /// <param name="fieldPaths">The fields that may be answered. The service can then not make up a field.</param>
+    public static string Build(IReadOnlyCollection<string> fieldPaths)
     {
+        ArgumentNullException.ThrowIfNull(fieldPaths);
         string json = new JsonObject
         {
             ["$schema"] = "https://json-schema.org/draft/2020-12/schema",
@@ -20,7 +22,7 @@ public static class BusinessDiscoveryJsonSchemaBuilder
                 {
                     ["type"] = "array",
                     ["maxItems"] = ContentStudioPersistenceConstants.MaxBusinessDiscoveryItems,
-                    ["items"] = SuggestionSchema(),
+                    ["items"] = SuggestionSchema(fieldPaths),
                 },
             },
         }.ToJsonString();
@@ -29,7 +31,7 @@ public static class BusinessDiscoveryJsonSchemaBuilder
         return json;
     }
 
-    private static JsonObject SuggestionSchema() =>
+    private static JsonObject SuggestionSchema(IReadOnlyCollection<string> fieldPaths) =>
         new()
         {
             ["type"] = "object",
@@ -47,7 +49,7 @@ public static class BusinessDiscoveryJsonSchemaBuilder
                 ["fieldPath"] = new JsonObject
                 {
                     ["type"] = "string",
-                    ["maxLength"] = ContentStudioPersistenceConstants.MaxDiscoveryFieldPathLength,
+                    ["enum"] = new JsonArray(fieldPaths.Order(StringComparer.Ordinal).Select(path => (JsonNode)path).ToArray()),
                 },
                 ["operationType"] = new JsonObject
                 {

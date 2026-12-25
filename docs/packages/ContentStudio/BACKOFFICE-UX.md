@@ -36,6 +36,11 @@ Consent, key storage checks, review before saving and "never publish" are not sh
 Older documents call Pages "Content Explorer", Blocks "Component Explorer" and Review "Proposals". The addresses and
 aliases did not change.
 
+Business & Brand is one form, described once in `components/business/business-profile-steps.ts`: a field has a label, one
+sentence on what it is for, an example and a place. A test fails when a stored answer has no place in the form or a text is
+missing. What the form says about answers AI does not get rests on `ContextIntelligenceDocumentTextTests`; change both together.
+AI suggestions show in the same order and words (`content-studio-profile-suggestions`), on the profile and in Review.
+
 In the page editor there is one Content Studio tab: Requests, Write now, Check this page. See
 [CONTENT-REQUESTS.md](CONTENT-REQUESTS.md).
 

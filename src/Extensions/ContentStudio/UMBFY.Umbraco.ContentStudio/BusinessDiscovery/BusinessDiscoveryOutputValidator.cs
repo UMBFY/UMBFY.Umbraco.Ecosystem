@@ -74,123 +74,159 @@ public static class BusinessDiscoveryOutputValidator
             if (suggestions.GetArrayLength() > ContentStudioPersistenceConstants.MaxBusinessDiscoveryItems)
                 return Fail("Too many suggestions.");
 
-            var seenPaths = new HashSet<string>(StringComparer.Ordinal);
+            // One wrong suggestion says nothing about the others: leave it out and keep the rest.
+            // Nothing that breaks a rule ever gets through; when nothing is left, the whole answer is refused.
+            string? firstDropped = null;
             var results = new List<BusinessDiscoveryValidatedSuggestion>();
-
+            var contradicted = new HashSet<string>(StringComparer.Ordinal);
             foreach (JsonElement element in suggestions.EnumerateArray())
             {
-                if (element.ValueKind != JsonValueKind.Object)
-                    return Fail("Each suggestion must be an object.");
-
-                string fieldPath = GetString(element, "fieldPath");
-                if (fieldPath.Length == 0 || fieldPath.Length > ContentStudioPersistenceConstants.MaxDiscoveryFieldPathLength)
-                    return Fail("Invalid fieldPath.");
-                if (!allowedFieldPaths.Contains(fieldPath))
-                    return Fail($"fieldPath '{fieldPath}' is outside the requested scopes.");
-                if (!seenPaths.Add(fieldPath))
-                    return Fail($"Duplicate fieldPath '{fieldPath}'.");
-
-                string operationType = GetString(element, "operationType");
-                if (!BusinessDiscoveryOperationTypes.All.Contains(operationType))
-                    return Fail($"Invalid operationType on '{fieldPath}'.");
-
-                if (!BusinessDiscoveryFieldCatalog.TryGet(fieldPath, out BusinessDiscoveryFieldDefinition? def))
-                    return Fail($"Unknown catalog entry for '{fieldPath}'.");
-                if (operationType == BusinessDiscoveryOperationTypes.Append && !def.AllowsAppend)
-                    return Fail($"fieldPath '{fieldPath}' does not support append.");
-
-                string evidenceClass = GetString(element, "evidenceClass");
-                if (!BusinessDiscoveryEvidenceClass.All.Contains(evidenceClass))
-                    return Fail($"Invalid evidenceClass on '{fieldPath}'.");
-
-                string proposedValue = GetString(element, "proposedValue");
-                string reason = GetString(element, "reason");
-                if (reason.Length > ContentStudioPersistenceConstants.MaxDiscoveryReasonLength)
-                    return Fail($"reason too long on '{fieldPath}'.");
-                if (ConfidencePercent.IsMatch(reason) || ConfidencePercent.IsMatch(proposedValue))
-                    return Fail("Confidence percentages are not allowed.");
-
-                IReadOnlyList<Guid> sourceIds = ParseGuids(element, "knowledgeSourceIds");
-                IReadOnlyList<Guid> itemIds = ParseGuids(element, "knowledgeItemIds");
-                if (sourceIds.Count > ContentStudioPersistenceConstants.MaxDiscoveryEvidenceIds
-                    || itemIds.Count > ContentStudioPersistenceConstants.MaxDiscoveryEvidenceIds)
+                (BusinessDiscoveryValidatedSuggestion? suggestion, string? dropped) = Check(
+                    element, allowedFieldPaths, transmittedSourceIds, transmittedItemIds, itemToSourceMap, missingInformationScopeRequested);
+                if (suggestion is null)
                 {
-                    return Fail("Too many evidence ids on a suggestion.");
+                    firstDropped ??= dropped;
+                    continue;
                 }
 
-                foreach (Guid id in sourceIds)
+                int earlier = results.FindIndex(r => string.Equals(r.FieldPath, suggestion.FieldPath, StringComparison.Ordinal));
+                if (contradicted.Contains(suggestion.FieldPath))
+                    continue;
+                if (earlier < 0)
                 {
-                    if (!transmittedSourceIds.Contains(id))
-                        return Fail("Suggestion references knowledge that was not included in the transmitted context.");
+                    results.Add(suggestion);
                 }
-
-                foreach (Guid id in itemIds)
+                else
                 {
-                    if (!transmittedItemIds.Contains(id))
-                        return Fail("Suggestion references knowledge that was not included in the transmitted context.");
-                    if (!itemToSourceMap.TryGetValue(id, out Guid mappedSource))
-                        return Fail("Suggestion references a knowledge item without a transmitted source mapping.");
-                    if (sourceIds.Count > 0 && !sourceIds.Contains(mappedSource))
-                        return Fail("Suggestion cites a knowledge item whose source was not cited.");
+                    // Two answers for one field: neither is more right than the other.
+                    results.RemoveAt(earlier);
+                    contradicted.Add(suggestion.FieldPath);
+                    firstDropped ??= $"Duplicate fieldPath '{suggestion.FieldPath}'.";
                 }
-
-                if (string.Equals(evidenceClass, BusinessDiscoveryEvidenceClass.MissingInformation, StringComparison.Ordinal))
-                {
-                    if (!missingInformationScopeRequested && operationType != BusinessDiscoveryOperationTypes.ClearMissing)
-                        return Fail("MissingInformation outside missing-information scope.");
-                    if (operationType != BusinessDiscoveryOperationTypes.ClearMissing && proposedValue.Length > 0)
-                        return Fail("MissingInformation must have an empty proposedValue.");
-                }
-                else if (operationType == BusinessDiscoveryOperationTypes.ClearMissing)
-                {
-                    if (proposedValue.Length > 0)
-                        return Fail("clear-missing must have an empty proposedValue.");
-                }
-                else if (string.Equals(evidenceClass, BusinessDiscoveryEvidenceClass.SourceSupported, StringComparison.Ordinal))
-                {
-                    if (sourceIds.Count == 0 && itemIds.Count == 0)
-                        return Fail("SourceSupported requires evidence ids.");
-
-                    if (IsContactField(fieldPath))
-                    {
-                        if (fieldPath.EndsWith(".email", StringComparison.Ordinal)
-                            && proposedValue.Length > 0
-                            && !EmailRegex.IsMatch(proposedValue))
-                        {
-                            return Fail($"Invalid email on '{fieldPath}'.");
-                        }
-
-                        if (fieldPath.EndsWith(".websiteUrl", StringComparison.Ordinal)
-                            && proposedValue.Length > 0
-                            && !UrlRegex.IsMatch(proposedValue))
-                        {
-                            return Fail($"Invalid website URL on '{fieldPath}'.");
-                        }
-                    }
-                }
-
-                string validationStatus = BusinessDiscoveryValidationStatus.Valid;
-                if (string.Equals(evidenceClass, BusinessDiscoveryEvidenceClass.Inferred, StringComparison.Ordinal)
-                    || string.Equals(evidenceClass, BusinessDiscoveryEvidenceClass.ConflictingEvidence, StringComparison.Ordinal))
-                {
-                    validationStatus = BusinessDiscoveryValidationStatus.NeedsReview;
-                }
-
-                results.Add(new BusinessDiscoveryValidatedSuggestion
-                {
-                    FieldPath = fieldPath,
-                    OperationType = operationType,
-                    ProposedValue = proposedValue,
-                    EvidenceClass = evidenceClass,
-                    Reason = reason,
-                    SourceIds = sourceIds,
-                    ItemIds = itemIds,
-                    ValidationStatus = validationStatus,
-                });
             }
 
-            return new BusinessDiscoveryValidationResult { Accepted = true, Suggestions = results };
+            return results.Count == 0 && firstDropped is not null
+                ? Fail(firstDropped)
+                : new BusinessDiscoveryValidationResult { Accepted = true, Suggestions = results };
         }
+    }
+
+    private static (BusinessDiscoveryValidatedSuggestion? Suggestion, string? Dropped) Check(
+        JsonElement element,
+        IReadOnlySet<string> allowedFieldPaths,
+        IReadOnlySet<Guid> transmittedSourceIds,
+        IReadOnlySet<Guid> transmittedItemIds,
+        IReadOnlyDictionary<Guid, Guid> itemToSourceMap,
+        bool missingInformationScopeRequested)
+    {
+        static (BusinessDiscoveryValidatedSuggestion?, string?) Drop(string reason) => (null, reason);
+
+        if (element.ValueKind != JsonValueKind.Object)
+            return Drop("Each suggestion must be an object.");
+
+        string fieldPath = GetString(element, "fieldPath");
+        if (fieldPath.Length == 0 || fieldPath.Length > ContentStudioPersistenceConstants.MaxDiscoveryFieldPathLength)
+            return Drop("Invalid fieldPath.");
+        if (!allowedFieldPaths.Contains(fieldPath))
+            return Drop($"fieldPath '{fieldPath}' is outside the requested scopes.");
+
+        string operationType = GetString(element, "operationType");
+        if (!BusinessDiscoveryOperationTypes.All.Contains(operationType))
+            return Drop($"Invalid operationType on '{fieldPath}'.");
+
+        if (!BusinessDiscoveryFieldCatalog.TryGet(fieldPath, out BusinessDiscoveryFieldDefinition? def))
+            return Drop($"Unknown catalog entry for '{fieldPath}'.");
+        if (operationType == BusinessDiscoveryOperationTypes.Append && !def.AllowsAppend)
+            return Drop($"fieldPath '{fieldPath}' does not support append.");
+
+        string evidenceClass = GetString(element, "evidenceClass");
+        if (!BusinessDiscoveryEvidenceClass.All.Contains(evidenceClass))
+            return Drop($"Invalid evidenceClass on '{fieldPath}'.");
+
+        string proposedValue = GetString(element, "proposedValue");
+        string reason = GetString(element, "reason");
+        if (reason.Length > ContentStudioPersistenceConstants.MaxDiscoveryReasonLength)
+            return Drop($"reason too long on '{fieldPath}'.");
+        if (ConfidencePercent.IsMatch(reason) || ConfidencePercent.IsMatch(proposedValue))
+            return Drop("Confidence percentages are not allowed.");
+
+        IReadOnlyList<Guid> sourceIds = ParseGuids(element, "knowledgeSourceIds");
+        IReadOnlyList<Guid> itemIds = ParseGuids(element, "knowledgeItemIds");
+        if (sourceIds.Count > ContentStudioPersistenceConstants.MaxDiscoveryEvidenceIds
+            || itemIds.Count > ContentStudioPersistenceConstants.MaxDiscoveryEvidenceIds)
+        {
+            return Drop("Too many evidence ids on a suggestion.");
+        }
+
+        foreach (Guid id in sourceIds)
+        {
+            if (!transmittedSourceIds.Contains(id))
+                return Drop("Suggestion references knowledge that was not included in the transmitted context.");
+        }
+
+        foreach (Guid id in itemIds)
+        {
+            if (!transmittedItemIds.Contains(id))
+                return Drop("Suggestion references knowledge that was not included in the transmitted context.");
+            if (!itemToSourceMap.TryGetValue(id, out Guid mappedSource))
+                return Drop("Suggestion references a knowledge item without a transmitted source mapping.");
+            if (sourceIds.Count > 0 && !sourceIds.Contains(mappedSource))
+                return Drop("Suggestion cites a knowledge item whose source was not cited.");
+        }
+
+        if (string.Equals(evidenceClass, BusinessDiscoveryEvidenceClass.MissingInformation, StringComparison.Ordinal))
+        {
+            if (!missingInformationScopeRequested && operationType != BusinessDiscoveryOperationTypes.ClearMissing)
+                return Drop("MissingInformation outside missing-information scope.");
+            if (operationType != BusinessDiscoveryOperationTypes.ClearMissing && proposedValue.Length > 0)
+                return Drop("MissingInformation must have an empty proposedValue.");
+        }
+        else if (operationType == BusinessDiscoveryOperationTypes.ClearMissing)
+        {
+            if (proposedValue.Length > 0)
+                return Drop("clear-missing must have an empty proposedValue.");
+        }
+        else if (string.Equals(evidenceClass, BusinessDiscoveryEvidenceClass.SourceSupported, StringComparison.Ordinal))
+        {
+            if (sourceIds.Count == 0 && itemIds.Count == 0)
+                return Drop("SourceSupported requires evidence ids.");
+
+            if (IsContactField(fieldPath))
+            {
+                if (fieldPath.EndsWith(".email", StringComparison.Ordinal)
+                    && proposedValue.Length > 0
+                    && !EmailRegex.IsMatch(proposedValue))
+                {
+                    return Drop($"Invalid email on '{fieldPath}'.");
+                }
+
+                if (fieldPath.EndsWith(".websiteUrl", StringComparison.Ordinal)
+                    && proposedValue.Length > 0
+                    && !UrlRegex.IsMatch(proposedValue))
+                {
+                    return Drop($"Invalid website URL on '{fieldPath}'.");
+                }
+            }
+        }
+
+        string validationStatus = BusinessDiscoveryValidationStatus.Valid;
+        if (string.Equals(evidenceClass, BusinessDiscoveryEvidenceClass.Inferred, StringComparison.Ordinal)
+            || string.Equals(evidenceClass, BusinessDiscoveryEvidenceClass.ConflictingEvidence, StringComparison.Ordinal))
+        {
+            validationStatus = BusinessDiscoveryValidationStatus.NeedsReview;
+        }
+
+        return (new BusinessDiscoveryValidatedSuggestion
+        {
+            FieldPath = fieldPath,
+            OperationType = operationType,
+            ProposedValue = proposedValue,
+            EvidenceClass = evidenceClass,
+            Reason = reason,
+            SourceIds = sourceIds,
+            ItemIds = itemIds,
+            ValidationStatus = validationStatus,
+        }, null);
     }
 
     private static bool IsContactField(string fieldPath) =>

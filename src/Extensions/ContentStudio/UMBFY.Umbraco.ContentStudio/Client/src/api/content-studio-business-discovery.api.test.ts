@@ -8,7 +8,6 @@ import {
   fetchBusinessDiscoveryProposal,
   fetchBusinessDiscoveryProposals,
   fetchBusinessDiscoveryScopes,
-  isBulkAcceptEligibleSuggestion,
   isReviewableDiscoveryProposalState,
   isTerminalDiscoveryJobState,
   pollBusinessDiscoveryJobUntilTerminal,
@@ -243,24 +242,10 @@ describe("content-studio-business-discovery.api", () => {
     ).rejects.toMatchObject({ status: 403 } satisfies Partial<ContentStudioRequestError>);
   });
 
-  it("classifies reviewable states and bulk-accept eligibility", () => {
+  it("classifies reviewable states", () => {
     expect(isReviewableDiscoveryProposalState("ReadyForReview")).toBe(true);
     expect(isReviewableDiscoveryProposalState("Applied")).toBe(false);
     expect(isTerminalDiscoveryJobState("Failed")).toBe(true);
-    expect(
-      isBulkAcceptEligibleSuggestion({
-        evidenceClass: "SourceSupported",
-        validationStatus: "valid",
-        reviewStatus: "Pending",
-      }),
-    ).toBe(true);
-    expect(
-      isBulkAcceptEligibleSuggestion({
-        evidenceClass: "Inferred",
-        validationStatus: "valid",
-        reviewStatus: "Pending",
-      }),
-    ).toBe(false);
   });
 
   it("builds proposal query strings consistently", () => {

@@ -3,6 +3,16 @@
 ## Unreleased
 
 ### Next
+- **Changed:** Business & Brand is new. Every question says what it is for and shows an example, the seven answers that matter
+  most are listed first, and everything is saved with one button. The page says whether AI uses the profile, on which websites,
+  and which answers AI never gets (contact details, legal name, logos, colours, fonts and notes).
+- **Changed:** a new profile asks for one name and starts with the name of the website.
+- **Changed:** "Fill in with AI" is one button. AI reads the website and suggests answers, you tick what is right, and the ticked
+  answers are in the profile at once. It asks for permission to send texts first when that is missing; before, the box for that
+  permission did nothing and the job failed.
+- **Fixed:** AI was not told which answers a profile has, and one wrong suggestion threw all others away. AI now gets the list of
+  questions with what belongs in each, answers in the right language, and a suggestion that breaks a rule is left out on its own.
+- **Fixed:** cities and regions, and the way to write for one group of customers, now reach AI. They were stored but not used.
 - **Fixed:** accepting a text could empty other fields of the same page. Fields that point to another page, such as the header,
   footer, theme and site settings of the Starter Kit, lost their value, so the logo and the design disappeared. Only the
   accepted text is written now; every other value stays exactly as it was stored. Pages that were already changed must be
