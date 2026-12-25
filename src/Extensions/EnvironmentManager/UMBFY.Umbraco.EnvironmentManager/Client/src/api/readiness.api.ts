@@ -64,4 +64,4 @@ export function byActionPriority(a: ReadinessCheckDto, b: ReadinessCheckDto): nu
   return weight(a) - weight(b);
 }
 
-export const READINESS_DOCS_ROOT = "https://docs.umbfy.com/environment-manager/";
+export const READINESS_DOCS_ROOT = "https://www.umbfy.com";

@@ -47,11 +47,10 @@ public sealed class PackageContentValidationTests
         Assert.Contains("<PackageLicenseExpression>MIT</PackageLicenseExpression>", xml, StringComparison.Ordinal);
         Assert.Contains("<PackageIcon>icon.png</PackageIcon>", xml, StringComparison.Ordinal);
         Assert.Contains("<PackageReadmeFile>README.md</PackageReadmeFile>", xml, StringComparison.Ordinal);
-        Assert.Contains("<RepositoryUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem</RepositoryUrl>", xml, StringComparison.Ordinal);
-        Assert.Contains("<RepositoryType>git</RepositoryType>", xml, StringComparison.Ordinal);
+        Assert.Contains("<PackageProjectUrl>https://www.umbfy.com</PackageProjectUrl>", xml, StringComparison.Ordinal);
+        Assert.DoesNotContain("github", xml, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("<AssemblyVersion>1.1.0.0</AssemblyVersion>", xml, StringComparison.Ordinal);
         Assert.Contains("<FileVersion>1.1.0.0</FileVersion>", xml, StringComparison.Ordinal);
-        Assert.Contains("PublishRepositoryUrl", xml, StringComparison.Ordinal);
         Assert.Contains("umbraco-marketplace", xml, StringComparison.Ordinal);
     }
 

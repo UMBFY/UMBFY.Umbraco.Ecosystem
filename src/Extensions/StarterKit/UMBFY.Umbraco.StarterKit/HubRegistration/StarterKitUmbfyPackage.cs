@@ -19,7 +19,7 @@ public sealed class StarterKitUmbfyPackage : IUmbfyPackage
     public string? Icon => null;
 
     public string? DocumentationUrl =>
-        "https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/docs/packages/StarterKit";
+        "https://www.umbfy.com";
 
     public UmbfyPackageStatus Status => UmbfyPackageStatus.Active;
 

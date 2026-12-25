@@ -180,3 +180,19 @@ This is a **proposal in code, not an approval**. Before it is merged or publishe
   Content Studio only reading, checking and reviewing work without a plan. Work with AI needs at least the free plan and a
   connected account, so the text should say that;
 - earlier versions of this source, which carried MIT. Those grants stay valid.
+
+## Package links and freemium labelling — 2026-12-25
+
+At the owner's direction:
+
+- Every package links to **https://www.umbfy.com**: `PackageProjectUrl`, and every URL in the Marketplace listings
+  (author, contributors, issue tracker, documentation). The Hub registrations' documentation links and the Hub logo
+  link use it too. GitHub-hosted Marketplace screenshots and avatar images were removed; they can return once they
+  are hosted on www.umbfy.com.
+- No GitHub URL is written into a package: no `RepositoryUrl`, `PublishRepositoryUrl=false`, Source Link off. Sources
+  are embedded in the symbol package (`EmbedAllSources`), so debugging still works.
+- The packed READMEs are kept as written (the owner's choice); they still contain GitHub links.
+- The four paid packages (StarterKit, ContentGuard, EnvironmentManager, ContentStudio) say they are **freemium**:
+  the `freemium` tag and a sentence in the NuGet description and the Marketplace listing, with `LicenseTypes`
+  `["Free", "Subscription"]` (the Marketplace schema has no Freemium value). They keep the commercial licence file.
+- `PackageLinkTests` (architecture tests) pin all of this.

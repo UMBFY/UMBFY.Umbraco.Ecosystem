@@ -15,12 +15,9 @@
     <Title>UMBFY Shared for Umbraco</Title>
     <Description>Shared abstractions, licensing entitlements SDK, and package-registry contracts for independently installable UMBFY Umbraco packages. Package-specific logic does not belong here.</Description>
     <PackageTags>umbraco;umbraco-cms;umbfy;shared;licensing;entitlements;package-registry</PackageTags>
-    <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Shared</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem</RepositoryUrl>
-    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://www.umbfy.com</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageOutputPath>$(RepoRoot)artifacts/packages/Shared/</PackageOutputPath>
-    <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>

@@ -9,7 +9,7 @@
     <Title>Content Studio AI Compatible Provider for Umbraco</Title>
     <Description>Connects UMBFY Content Studio to any AI service or self-hosted model server with a Chat Completions compatible API. Contains no credential storage.</Description>
     <PackageTags>umbraco;umbfy;content-studio;ai;byok;local-ai;umbraco-v17;umbraco-v18</PackageTags>
-    <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/ContentStudio/UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible</PackageProjectUrl>
+    <PackageProjectUrl>https://www.umbfy.com</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageReleaseNotes>See CHANGELOG.md</PackageReleaseNotes>
     <PackageOutputPath>$(RepoRoot)artifacts/packages/ContentStudio.AI.OpenAICompatible/</PackageOutputPath>
