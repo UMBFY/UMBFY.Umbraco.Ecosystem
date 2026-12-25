@@ -26,6 +26,10 @@ Installing any UMBFY package installs the **UMBFY Hub**: the UMBFY backoffice se
   Do not add `ReferenceOutputAssembly="false"`: that drops Hub from the nuspec.
 - `scripts/Pack-Extension.ps1` rewrites the packed minimum versions to the public ranges in `scripts/common.ps1`
   (`$UmbfySharedDependencyRange`, `$UmbfyHubDependencyRange`, mirrored in `Directory.Build.targets`).
+  A package that uses newer contracts gets its own minimum there (`…ByPackage`). Set it in the same change that starts to use
+  them: NuGet installs the lowest version a package accepts.
+- Shared keeps `AssemblyVersion` at the lowest Shared that any package accepts, whatever its package version is. .NET does not
+  load an assembly older than the one a package was built against, so a higher number stops the site from starting.
 - Package code uses Shared contracts only (`IUmbfyLicenseContext`, `IUmbfyLicenseRefresher`, `AddUmbfyPackage<T>`).
   `tests/UMBFY.Umbraco.Architecture.Tests` fails when a package references a Hub type, or when a package `.csproj`
   stops declaring the Hub dependency.

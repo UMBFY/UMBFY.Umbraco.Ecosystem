@@ -91,8 +91,8 @@ try {
                 if (-not $hubDependency) {
                     $failures.Add('UMBFY.Umbraco.Hub dependency missing from nuspec')
                 }
-                elseif ($hubDependency.version -ne $UmbfyHubDependencyRange) {
-                    $failures.Add("UMBFY.Umbraco.Hub version is '$($hubDependency.version)', expected $UmbfyHubDependencyRange")
+                elseif ($hubDependency.version -ne (Get-UmbfyHubDependencyRange $Name)) {
+                    $failures.Add("UMBFY.Umbraco.Hub version is '$($hubDependency.version)', expected $(Get-UmbfyHubDependencyRange $Name)")
                 }
             }
 

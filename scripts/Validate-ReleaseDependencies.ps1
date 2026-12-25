@@ -120,6 +120,9 @@ try {
         if ($required -eq 'UMBFY.Umbraco.Shared' -and $packageId.StartsWith('UMBFY.Umbraco.', [System.StringComparison]::Ordinal)) {
             $expected = Get-UmbfySharedDependencyRange $packageId.Substring('UMBFY.Umbraco.'.Length)
         }
+        if ($required -eq 'UMBFY.Umbraco.Hub' -and $packageId.StartsWith('UMBFY.Umbraco.', [System.StringComparison]::Ordinal)) {
+            $expected = Get-UmbfyHubDependencyRange $packageId.Substring('UMBFY.Umbraco.'.Length)
+        }
         if ($expected -and $hit.version -ne $expected) {
             $failures.Add("$required version is '$($hit.version)', expected $expected")
         }
