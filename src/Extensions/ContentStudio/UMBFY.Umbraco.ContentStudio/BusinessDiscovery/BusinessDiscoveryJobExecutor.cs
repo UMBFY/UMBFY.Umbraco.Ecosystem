@@ -248,6 +248,11 @@ public sealed class BusinessDiscoveryJobExecutor
             int order = 0;
             foreach (BusinessDiscoveryValidatedSuggestion suggestion in validation.Suggestions)
             {
+                string proposedValue = BusinessDiscoveryFieldPathApplier.WhatIsNew(
+                    business, brand, suggestion.FieldPath, suggestion.OperationType, suggestion.ProposedValue);
+                if (proposedValue.Length == 0 && suggestion.ProposedValue.Length > 0)
+                    continue;
+
                 BusinessDiscoveryFieldCatalog.TryGet(suggestion.FieldPath, out BusinessDiscoveryFieldDefinition? def);
                 BusinessDiscoveryFieldPathApplier.TryGetCurrentValue(
                     business,
@@ -263,7 +268,7 @@ public sealed class BusinessDiscoveryJobExecutor
                     DocumentKind = def?.DocumentKind ?? string.Empty,
                     OperationType = suggestion.OperationType,
                     CurrentValue = currentValue,
-                    ProposedValue = suggestion.ProposedValue,
+                    ProposedValue = proposedValue,
                     SourceIdsJson = JsonSerializer.Serialize(suggestion.SourceIds),
                     ItemIdsJson = JsonSerializer.Serialize(suggestion.ItemIds),
                     EvidenceClass = suggestion.EvidenceClass,

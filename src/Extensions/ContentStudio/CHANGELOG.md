@@ -12,6 +12,7 @@
   permission did nothing and the job failed.
 - **Fixed:** AI was not told which answers a profile has, and one wrong suggestion threw all others away. AI now gets the list of
   questions with what belongs in each, answers in the right language, and a suggestion that breaks a rule is left out on its own.
+  What the profile already says is not suggested again.
 - **Fixed:** cities and regions, and the way to write for one group of customers, now reach AI. They were stored but not used.
 - **Fixed:** accepting a text could empty other fields of the same page. Fields that point to another page, such as the header,
   footer, theme and site settings of the Starter Kit, lost their value, so the logo and the design disappeared. Only the

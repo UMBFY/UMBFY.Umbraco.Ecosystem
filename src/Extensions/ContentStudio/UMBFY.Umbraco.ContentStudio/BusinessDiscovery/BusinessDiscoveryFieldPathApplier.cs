@@ -93,6 +93,29 @@ public static class BusinessDiscoveryFieldPathApplier
         return string.Equals(Normalize(expectedValue), Normalize(serialized), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The part of a suggested value the profile does not have yet: the new lines of a list, or the whole text of a
+    /// single value. Empty when the profile already says all of it, so nobody is asked to accept what is there.
+    /// </summary>
+    public static string WhatIsNew(
+        BusinessDocument business,
+        BrandDocument brand,
+        string fieldPath,
+        string operationType,
+        string proposedValue)
+    {
+        if (string.Equals(operationType, BusinessDiscoveryOperationTypes.ClearMissing, StringComparison.Ordinal))
+            return proposedValue;
+
+        bool isList = BusinessDiscoveryFieldCatalog.TryGet(fieldPath, out BusinessDiscoveryFieldDefinition? field) && field.AllowsAppend;
+        if (!isList)
+            return TryVerifyMutationApplied(business, brand, fieldPath, operationType, proposedValue) ? string.Empty : proposedValue;
+
+        return string.Join('\n', proposedValue
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(line => !TryVerifyMutationApplied(business, brand, fieldPath, BusinessDiscoveryOperationTypes.Append, line)));
+    }
+
     private static bool IsCleared(object? current) =>
         current switch
         {

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
+using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
 using Xunit;
 
 namespace UMBFY.Umbraco.ContentStudio.Tests;
@@ -51,6 +52,20 @@ public sealed class BusinessDiscoveryInstructionsTests
     [Fact]
     public void An_answer_with_only_unusable_suggestions_is_refused() =>
         Assert.False(Validate(("made.up", "x")).Accepted);
+
+    [Theory]
+    [InlineData("business.company.industry", "set", "Bakery", "")]
+    [InlineData("business.company.industry", "set", "Café", "Café")]
+    [InlineData("business.offerings.services", "append", "Catering\n{\"name\":\"Courses\"}", "{\"name\":\"Courses\"}")]
+    [InlineData("business.offerings.services", "append", "Catering", "")]
+    public void Only_what_the_profile_does_not_say_yet_is_suggested(string path, string operation, string proposed, string expected)
+    {
+        var business = new BusinessDocument();
+        business.Company.Industry = "Bakery";
+        business.Offerings.Services.Add(new NamedBusinessItem { Name = "Catering" });
+
+        Assert.Equal(expected, BusinessDiscoveryFieldPathApplier.WhatIsNew(business, new BrandDocument(), path, operation, proposed));
+    }
 
     private static BusinessDiscoveryValidationResult Validate(params (string Path, string Value)[] suggestions) =>
         BusinessDiscoveryOutputValidator.Validate(
