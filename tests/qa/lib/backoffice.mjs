@@ -14,6 +14,8 @@ export const credentials = () => {
   return { user, password };
 };
 
+const isSignIn = (request) => request.method() === "POST" && new URL(request.url()).pathname.endsWith("/login");
+
 /**
  * Signs in and returns a caller for the Management API. The token is read from the backoffice's own
  * requests, so the suites never mint one of their own and never hold a password beyond the sign-in form.
@@ -32,11 +34,18 @@ export async function signIn(page) {
   await page.goto(`${origin}/umbraco/login`, { waitUntil: "domcontentloaded" });
   await page.locator("#username-input input, input[name=username], input[type=email]").first().fill(user);
   const secret = page.locator("#password-input input, input[name=password], input[type=password]").first();
-  await secret.fill(password);
-  await page.keyboard.press("Enter");
-  // The form has the value now, and a failure here writes a page snapshot into the run's artifacts: clear the
-  // field first so no artifact can carry the password.
-  await secret.fill("").catch(() => {});
+  try {
+    await secret.fill(password);
+    // Umbraco's form listens for Enter only after its script has found the form, and an earlier Enter is lost.
+    await expect(async () => {
+      const sent = page.waitForRequest(isSignIn, { timeout: 2_000 });
+      await Promise.all([sent, secret.press("Enter")]);
+    }).toPass({ timeout: 60_000 });
+  } finally {
+    // A failure writes a page snapshot into the run's artifacts: clear the field so none can carry the password.
+    await secret.fill("").catch(() => {});
+  }
+
   await page.waitForURL(/\/umbraco\/section\//, { timeout: 60_000 });
   await expect.poll(() => authorization, { timeout: 60_000, message: "no Management API token was issued" })
     .not.toBe("");
