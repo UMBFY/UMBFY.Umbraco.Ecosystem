@@ -17,16 +17,13 @@
     <PackageLicenseFile>LICENSE-COMMERCIAL.txt</PackageLicenseFile>
     <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
     <Title>UMBFY Environment Manager</Title>
-    <Description>UMBFY Environment Manager for comparing, planning, approving, promoting, verifying, recovering, and bootstrapping Umbraco environments across single-node and multi-node installations. Includes commercial entitlement enforcement via the shared UMBFY licensing SDK.</Description>
-    <PackageTags>umbraco;umbraco-cms;umbraco-marketplace;umbfy;environment-manager;environments;comparison;promotion;umbraco-v17;umbraco-v18</PackageTags>
-    <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/EnvironmentManager</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem</RepositoryUrl>
-    <RepositoryType>git</RepositoryType>
+    <Description>UMBFY Environment Manager for comparing, planning, approving, promoting, verifying, recovering, and bootstrapping Umbraco environments across single-node and multi-node installations. Includes commercial entitlement enforcement via the shared UMBFY licensing SDK. Freemium: the basic features are free on any number of sites; paid plans are at https://www.umbfy.com.</Description>
+    <PackageTags>umbraco;umbraco-cms;umbraco-marketplace;umbfy;environment-manager;environments;comparison;promotion;umbraco-v17;umbraco-v18;freemium</PackageTags>
+    <PackageProjectUrl>https://www.umbfy.com</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageReleaseNotes>See CHANGELOG.md</PackageReleaseNotes>
     <PackageIcon>icon.png</PackageIcon>
     <PackageOutputPath>$(RepoRoot)artifacts/packages/EnvironmentManager/</PackageOutputPath>
-    <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>

@@ -3,16 +3,15 @@
   "AuthorDetails": {
     "Name": "UMBFY",
     "Description": "UMBFY Umbraco packages. Authors: krishparmar, UMBFY.",
-    "Url": "https://github.com/UMBFY",
-    "ImageUrl": "https://avatars.githubusercontent.com/u/300522069?s=400&u=e12e4016a227b795de68cd3dcf731657e97d2c55&v=4",
+    "Url": "https://www.umbfy.com",
     "SyncContributorsFromRepository": false
   },
   "Category": "Developer Tools",
   "LicenseTypes": [
     "Free"
   ],
-  "IssueTrackerUrl": "https://github.com/UMBFY/UMBFY-Packages/issues",
-  "DocumentationUrl": "https://docs.umbfy.com/",
+  "IssueTrackerUrl": "https://www.umbfy.com",
+  "DocumentationUrl": "https://www.umbfy.com",
   "PackageType": "Package",
   "Title": "UMBFY Hub for Umbraco",
   "Description": "Shared backoffice home for UMBFY Umbraco packages with automatic package discovery and ecosystem overview.",

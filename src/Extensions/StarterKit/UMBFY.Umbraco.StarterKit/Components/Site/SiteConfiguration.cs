@@ -40,7 +40,6 @@ public sealed record SiteConfiguration(
             Footer: FooterConfiguration.CreateDefault(),
             SocialLinks:
             [
-                new SocialLinkItem("github", new UmbfyLinkInput("GitHub", Url: "https://github.com/UMBFY", Target: "_blank"), "GitHub"),
                 new SocialLinkItem("linkedin", new UmbfyLinkInput("LinkedIn", Url: "https://www.linkedin.com/", Target: "_blank"), "LinkedIn"),
             ],
             DefaultCta: null,

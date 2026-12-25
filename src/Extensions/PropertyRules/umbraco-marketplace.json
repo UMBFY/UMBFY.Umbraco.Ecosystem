@@ -3,17 +3,16 @@
   "AuthorDetails": {
     "Name": "UMBFY",
     "Description": "UMBFY Umbraco packages. Authors: krishparmar, UMBFY.",
-    "Url": "https://github.com/UMBFY",
-    "ImageUrl": "https://avatars.githubusercontent.com/u/300522069?s=200&v=4",
+    "Url": "https://www.umbfy.com",
     "SyncContributorsFromRepository": false,
     "Contributors": [
       {
         "Name": "krishparmar",
-        "Url": "https://www.nuget.org/profiles/krishparmar"
+        "Url": "https://www.umbfy.com"
       },
       {
         "Name": "UMBFY",
-        "Url": "https://github.com/UMBFY"
+        "Url": "https://www.umbfy.com"
       }
     ]
   },
@@ -21,8 +20,8 @@
   "LicenseTypes": [
     "Free"
   ],
-  "IssueTrackerUrl": "https://github.com/UMBFY/UMBFY-Packages/issues",
-  "DocumentationUrl": "https://docs.umbfy.com/property-rules/",
+  "IssueTrackerUrl": "https://www.umbfy.com",
+  "DocumentationUrl": "https://www.umbfy.com",
   "PackageType": "Package",
   "Title": "UMBFY Property Rules",
   "Description": "Show, hide, disable, make read-only or conditionally require any Document Type or Element Type property, based on the value of other properties. No code. The editor reacts as you type, and the conditional mandatory is enforced again on the server at publish, so a hidden property can never block publishing. Works in Block List, Block Grid, nested blocks, block settings and culture variants. Free and standalone for Umbraco CMS 17 and 18: no account, no licence key, no external service.",

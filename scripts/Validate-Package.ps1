@@ -59,7 +59,12 @@ try {
         if ([string]::IsNullOrWhiteSpace($meta.authors) -or $meta.authors -notmatch 'UMBFY') { $failures.Add('Authors must include UMBFY') }
         # Collaboration brand author is UMBFY only; other packages still require krishparmar + UMBFY.
         if ($Name -ne 'Collaboration' -and $meta.authors -notmatch 'krishparmar') { $failures.Add('Authors must include krishparmar') }
-        if (-not $meta.repository.url) { $failures.Add('Repository URL missing') }
+        # Packages link to www.umbfy.com only and carry no repository link (docs/publishing/LICENCE-DECISION.md).
+        if (-not ($meta.PSObject.Properties.Name -contains 'projectUrl') -or $meta.projectUrl -notmatch '^https://www\.umbfy\.com/?$') {
+            $failures.Add('Project URL must be https://www.umbfy.com')
+        }
+        if ($meta.PSObject.Properties.Name -contains 'repository') { $failures.Add('Repository element must not be published') }
+        if ((Get-Content $nuspec.FullName -Raw) -match 'github\.com') { $failures.Add('The .nuspec must not link to GitHub') }
         if (-not $meta.license -and -not $meta.licenseUrl) { $failures.Add('License missing') }
         if (-not $meta.readme) { $failures.Add('README missing from package metadata') }
         if ($Name -ne 'Shared' -and -not $isLibrary -and -not $meta.icon) { $failures.Add('Package icon missing from nuspec metadata') }

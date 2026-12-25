@@ -3,17 +3,16 @@
   "AuthorDetails": {
     "Name": "UMBFY",
     "Description": "UMBFY Umbraco packages. Authors: krishparmar, UMBFY.",
-    "Url": "https://github.com/UMBFY",
-    "ImageUrl": "https://avatars.githubusercontent.com/u/300522069?s=200&v=4",
+    "Url": "https://www.umbfy.com",
     "SyncContributorsFromRepository": false,
     "Contributors": [
       {
         "Name": "krishparmar",
-        "Url": "https://www.nuget.org/profiles/krishparmar"
+        "Url": "https://www.umbfy.com"
       },
       {
         "Name": "UMBFY",
-        "Url": "https://github.com/UMBFY"
+        "Url": "https://www.umbfy.com"
       }
     ]
   },
@@ -22,11 +21,11 @@
     "Free",
     "Subscription"
   ],
-  "IssueTrackerUrl": "https://github.com/UMBFY/UMBFY-Packages/issues",
-  "DocumentationUrl": "https://docs.umbfy.com/environment-manager/",
+  "IssueTrackerUrl": "https://www.umbfy.com",
+  "DocumentationUrl": "https://www.umbfy.com",
   "PackageType": "Package",
   "Title": "UMBFY Environment Manager",
-  "Description": "UMBFY Environment Manager compares, plans, approves, promotes, verifies, and recovers Umbraco schema across Local, Dev, Staging, and Production. Free edition covers dashboard, diagnostics, snapshots, compare, and basic drift without Hub. Professional, Agency, and Enterprise editions unlock promotion, bootstrap, verification, recovery, multi-environment governance, and advanced controls via RS256 signed licenses. Supports Umbraco CMS 17 and 18. Does not sync content/media or deploy application binaries.",
+  "Description": "UMBFY Environment Manager compares, plans, approves, promotes, verifies, and recovers Umbraco schema across Local, Dev, Staging, and Production. Free edition covers dashboard, diagnostics, snapshots, compare, and basic drift without Hub. Professional, Agency, and Enterprise editions unlock promotion, bootstrap, verification, recovery, multi-environment governance, and advanced controls via RS256 signed licenses. Supports Umbraco CMS 17 and 18. Does not sync content/media or deploy application binaries. Freemium: the basic features are free on any number of sites; paid plans are at https://www.umbfy.com.",
   "Tags": [
     "umbraco",
     "umbraco-cms",
@@ -47,7 +46,8 @@
     "schema",
     "licensing",
     "multi-environment",
-    "load-balancing"
+    "load-balancing",
+    "freemium"
   ],
   "VersionDependencyMode": "SemVer",
   "PackagesByAuthor": [
@@ -57,51 +57,39 @@
   ],
   "Screenshots": [
     {
-      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/env-14/commercial-packaging/src/Extensions/EnvironmentManager/marketplace/screenshots/01-dashboard.png",
       "Caption": "Environment Manager dashboard"
     },
     {
-      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/env-14/commercial-packaging/src/Extensions/EnvironmentManager/marketplace/screenshots/02-topology.png",
       "Caption": "Environment topology"
     },
     {
-      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/env-14/commercial-packaging/src/Extensions/EnvironmentManager/marketplace/screenshots/03-setup-wizard.png",
       "Caption": "Setup wizard"
     },
     {
-      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/env-14/commercial-packaging/src/Extensions/EnvironmentManager/marketplace/screenshots/04-connection-diagnostics.png",
       "Caption": "Connection diagnostics"
     },
     {
-      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/env-14/commercial-packaging/src/Extensions/EnvironmentManager/marketplace/screenshots/05-schema-comparison.png",
       "Caption": "Schema comparison"
     },
     {
-      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/env-14/commercial-packaging/src/Extensions/EnvironmentManager/marketplace/screenshots/06-dependency-impact.png",
       "Caption": "Dependency and impact analysis"
     },
     {
-      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/env-14/commercial-packaging/src/Extensions/EnvironmentManager/marketplace/screenshots/07-promotion-plan.png",
       "Caption": "Promotion plan"
     },
     {
-      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/env-14/commercial-packaging/src/Extensions/EnvironmentManager/marketplace/screenshots/08-approval-workflow.png",
       "Caption": "Approval workflow"
     },
     {
-      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/env-14/commercial-packaging/src/Extensions/EnvironmentManager/marketplace/screenshots/09-live-transfer.png",
       "Caption": "Live transfer progress"
     },
     {
-      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/env-14/commercial-packaging/src/Extensions/EnvironmentManager/marketplace/screenshots/11-recovery-workflow.png",
       "Caption": "Recovery workflow"
     },
     {
-      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/env-14/commercial-packaging/src/Extensions/EnvironmentManager/marketplace/screenshots/12-cluster-health.png",
       "Caption": "Cluster health"
     },
     {
-      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/env-14/commercial-packaging/src/Extensions/EnvironmentManager/marketplace/screenshots/13-licensing.png",
       "Caption": "Licensing"
     }
   ]

@@ -42,10 +42,8 @@ public sealed class ReleasePrepTests
         Assert.Contains("Umbraco 17 and 18", listing.GetProperty("Description").GetString()!, StringComparison.Ordinal);
 
         // A listing nobody can file a bug against is worse than no listing.
-        Assert.StartsWith(
-            "https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/issues",
-            listing.GetProperty("IssueTrackerUrl").GetString(),
-            StringComparison.Ordinal);
+        Assert.Equal("https://www.umbfy.com", listing.GetProperty("IssueTrackerUrl").GetString());
+        Assert.Equal("https://www.umbfy.com", listing.GetProperty("DocumentationUrl").GetString());
     }
 
     [Fact]

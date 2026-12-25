@@ -15,7 +15,7 @@ public sealed class ContentStudioUmbfyPackage : IUmbfyPackage
 
     public string? Icon => null;
 
-    public string? DocumentationUrl => "https://docs.umbfy.com/";
+    public string? DocumentationUrl => "https://www.umbfy.com";
 
     public UmbfyPackageStatus Status => UmbfyPackageStatus.Active;
 

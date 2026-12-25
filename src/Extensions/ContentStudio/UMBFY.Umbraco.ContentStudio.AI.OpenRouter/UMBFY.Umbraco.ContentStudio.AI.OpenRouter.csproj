@@ -9,7 +9,7 @@
     <Title>Content Studio OpenRouter Provider for Umbraco</Title>
     <Description>Connects UMBFY Content Studio to OpenRouter with your own key: one connection for many AI models, free and paid. Contains no credential storage.</Description>
     <PackageTags>umbraco;umbfy;content-studio;ai;byok;openrouter;umbraco-v17;umbraco-v18</PackageTags>
-    <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/ContentStudio/UMBFY.Umbraco.ContentStudio.AI.OpenRouter</PackageProjectUrl>
+    <PackageProjectUrl>https://www.umbfy.com</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageReleaseNotes>See CHANGELOG.md</PackageReleaseNotes>
     <PackageOutputPath>$(RepoRoot)artifacts/packages/ContentStudio.AI.OpenRouter/</PackageOutputPath>

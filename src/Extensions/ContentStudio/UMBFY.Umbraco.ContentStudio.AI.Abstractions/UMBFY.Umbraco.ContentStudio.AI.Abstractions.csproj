@@ -9,7 +9,7 @@
     <Title>Content Studio AI Abstractions for Umbraco</Title>
     <Description>Portable AI provider contracts for UMBFY Content Studio. Independently installable provider packages implement these interfaces; Content Studio core discovers them via DI. Contains no vendor SDKs, credentials or Umbraco content APIs.</Description>
     <PackageTags>umbraco;umbfy;content-studio;ai;abstractions;byok</PackageTags>
-    <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/ContentStudio/UMBFY.Umbraco.ContentStudio.AI.Abstractions</PackageProjectUrl>
+    <PackageProjectUrl>https://www.umbfy.com</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageReleaseNotes>See CHANGELOG.md</PackageReleaseNotes>
     <PackageOutputPath>$(RepoRoot)artifacts/packages/ContentStudio.AI.Abstractions/</PackageOutputPath>

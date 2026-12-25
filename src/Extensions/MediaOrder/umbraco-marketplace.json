@@ -3,17 +3,16 @@
   "AuthorDetails": {
     "Name": "UMBFY",
     "Description": "UMBFY Umbraco packages. Authors: krishparmar, UMBFY.",
-    "Url": "https://github.com/UMBFY",
-    "ImageUrl": "https://avatars.githubusercontent.com/u/300522069?s=200&v=4",
+    "Url": "https://www.umbfy.com",
     "SyncContributorsFromRepository": false,
     "Contributors": [
       {
         "Name": "krishparmar",
-        "Url": "https://www.nuget.org/profiles/krishparmar"
+        "Url": "https://www.umbfy.com"
       },
       {
         "Name": "UMBFY",
-        "Url": "https://github.com/UMBFY"
+        "Url": "https://www.umbfy.com"
       }
     ]
   },
@@ -21,8 +20,8 @@
   "LicenseTypes": [
     "Free"
   ],
-  "IssueTrackerUrl": "https://github.com/UMBFY/UMBFY-Packages/issues",
-  "DocumentationUrl": "https://docs.umbfy.com/media-order/",
+  "IssueTrackerUrl": "https://www.umbfy.com",
+  "DocumentationUrl": "https://www.umbfy.com",
   "PackageType": "Package",
   "Title": "Media Order for Umbraco",
   "Description": "Adds newest-first ordering and Name, Upload Date, and File Size sorting to the Umbraco Media Library.",

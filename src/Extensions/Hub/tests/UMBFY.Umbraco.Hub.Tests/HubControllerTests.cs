@@ -85,7 +85,7 @@ public sealed class HubControllerTests
         Assert.Equal("Content Guard", package.Name);
         Assert.Contains("Documentation", package.Capabilities);
         Assert.Contains("Configuration", package.Capabilities);
-        Assert.Equal("https://docs.umbfy.com/content-guard/", package.DocumentationUrl);
+        Assert.Equal("https://www.umbfy.com/", package.DocumentationUrl); // the Hub normalises a bare host with a slash
 
         Assert.IsType<NotFoundResult>(await controller.GetPackage("UMBFY.Umbraco.Missing", CancellationToken.None));
         Assert.IsType<NotFoundResult>(await controller.GetPackage("../secret", CancellationToken.None));
