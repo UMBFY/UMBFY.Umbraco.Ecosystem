@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Entities;
+using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.OperationStatus;
 
@@ -28,15 +29,18 @@ public sealed class StarterKitSchemaFolderInstaller : IStarterKitSchemaFolderIns
     private readonly IContentTypeContainerService _contentTypeFolders;
     private readonly IDataTypeContainerService _dataTypeFolders;
     private readonly ILogger<StarterKitSchemaFolderInstaller> _logger;
+    private readonly ICoreScopeProvider _scopes;
 
     public StarterKitSchemaFolderInstaller(
         IContentTypeContainerService contentTypeFolders,
         IDataTypeContainerService dataTypeFolders,
-        ILogger<StarterKitSchemaFolderInstaller> logger)
+        ILogger<StarterKitSchemaFolderInstaller> logger,
+        ICoreScopeProvider scopes)
     {
         _contentTypeFolders = contentTypeFolders;
         _dataTypeFolders = dataTypeFolders;
         _logger = logger;
+        _scopes = scopes;
     }
 
     public async Task EnsureFoldersAsync(
@@ -72,7 +76,7 @@ public sealed class StarterKitSchemaFolderInstaller : IStarterKitSchemaFolderIns
     public Task<int> ResolveDataTypeFolderIdAsync(Guid folderKey, CancellationToken cancellationToken = default)
         => ResolveIdAsync(_dataTypeFolders, folderKey, cancellationToken);
 
-    private static async Task EnsureTreeAsync<TEntity>(
+    private async Task EnsureTreeAsync<TEntity>(
         string prefix,
         IReadOnlyList<(Guid Key, string Name, Guid? ParentKey)> folders,
         IEntityTypeContainerService<TEntity> service,
@@ -93,8 +97,7 @@ public sealed class StarterKitSchemaFolderInstaller : IStarterKitSchemaFolderIns
             }
 
             Attempt<EntityContainer?, EntityContainerOperationStatus> attempt =
-                await service.CreateAsync(key, name, parentKey, Constants.Security.SuperUserKey)
-                    .ConfigureAwait(false);
+                await CreateLockedAsync(service, key, name, parentKey).ConfigureAwait(false);
 
             if (!attempt.Success || attempt.Result is null)
             {
@@ -115,6 +118,25 @@ public sealed class StarterKitSchemaFolderInstaller : IStarterKitSchemaFolderIns
 
             created.Add(prefix + name);
         }
+    }
+
+    /// <summary>
+    /// Takes the write lock before Umbraco reads: Umbraco's folder save takes none, and on SQLite any other commit
+    /// between its reads and its insert makes it retry for minutes (RELEASE-GATES §26).
+    /// </summary>
+    private async Task<Attempt<EntityContainer?, EntityContainerOperationStatus>> CreateLockedAsync<TEntity>(
+        IEntityTypeContainerService<TEntity> service,
+        Guid key,
+        string name,
+        Guid? parentKey)
+        where TEntity : ITreeEntity
+    {
+        using ICoreScope scope = _scopes.CreateCoreScope();
+        scope.WriteLock(Constants.Locks.ContentTypes);
+        Attempt<EntityContainer?, EntityContainerOperationStatus> result =
+            await service.CreateAsync(key, name, parentKey, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        scope.Complete();
+        return result;
     }
 
     private async Task<int> ResolveIdAsync<TEntity>(

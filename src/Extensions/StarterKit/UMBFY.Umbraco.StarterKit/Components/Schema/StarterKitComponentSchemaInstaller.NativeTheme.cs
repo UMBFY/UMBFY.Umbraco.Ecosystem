@@ -598,7 +598,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 | RemoveEmptyTabs(theme)
                 | RenameFontLibrary(theme)))
         {
-            await _contentTypes.UpdateAsync(theme, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await UpdateTypeAsync(theme).ConfigureAwait(false);
         }
     }
 
@@ -711,7 +711,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
         if (changed)
         {
-            await _contentTypes.UpdateAsync(theme, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await UpdateTypeAsync(theme).ConfigureAwait(false);
         }
     }
 
@@ -994,7 +994,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             // 0.105: the move left the snapshot's old "Design" tab behind, empty, as the theme's first tab.
             if (RemoveEmptyTabs(theme))
             {
-                await _contentTypes.UpdateAsync(theme, Constants.Security.SuperUserKey).ConfigureAwait(false);
+                await UpdateTypeAsync(theme).ConfigureAwait(false);
             }
 
             return;
@@ -1018,7 +1018,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         }
 
         RemoveEmptyTabs(theme);
-        await _contentTypes.UpdateAsync(theme, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        await UpdateTypeAsync(theme).ConfigureAwait(false);
     }
 
     /// <summary>

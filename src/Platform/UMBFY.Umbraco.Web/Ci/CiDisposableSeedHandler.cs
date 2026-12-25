@@ -8,6 +8,7 @@ using UMBFY.Umbraco.MediaOrder;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Configuration;
 using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Serialization;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.OperationStatus;
@@ -47,6 +48,7 @@ public sealed class CiDisposableSeedHandler
     private readonly IContentService _content;
     private readonly IShortStringHelper _shortStringHelper;
     private readonly IConfigurationEditorJsonSerializer _serializer;
+    private readonly ICoreScopeProvider _scopes;
 
     public CiDisposableSeedHandler(
         IRuntimeState runtime,
@@ -57,7 +59,8 @@ public sealed class CiDisposableSeedHandler
         ITemplateService templates,
         IContentService content,
         IShortStringHelper shortStringHelper,
-        IConfigurationEditorJsonSerializer serializer)
+        IConfigurationEditorJsonSerializer serializer,
+        ICoreScopeProvider scopes)
     {
         _runtime = runtime;
         _umbracoVersion = umbracoVersion;
@@ -68,6 +71,21 @@ public sealed class CiDisposableSeedHandler
         _content = content;
         _shortStringHelper = shortStringHelper;
         _serializer = serializer;
+        _scopes = scopes;
+    }
+
+    /// <summary>
+    /// Packages create their tables while this runs. Umbraco reads before it writes here, and SQLite never lets a
+    /// transaction that has read become the writer once somebody else has written: Umbraco then retries for minutes.
+    /// So the lock comes first. Each item commits on its own.
+    /// </summary>
+    private async Task<T> LockedAsync<T>(Func<Task<T>> create)
+    {
+        using ICoreScope scope = _scopes.CreateCoreScope();
+        scope.EagerWriteLock(Constants.Locks.KeyValues);
+        T result = await create().ConfigureAwait(false);
+        scope.Complete();
+        return result;
     }
 
     public async Task SeedForHostAsync(CancellationToken cancellationToken)
@@ -128,7 +146,7 @@ public sealed class CiDisposableSeedHandler
                 : template.EditorUiAlias,
         };
         Attempt<IDataType, DataTypeOperationStatus> created =
-            await _dataTypes.CreateAsync(dataType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await LockedAsync(() => _dataTypes.CreateAsync(dataType, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!created.Success || created.Result is null)
         {
             throw new InvalidOperationException($"CI text data type create failed: {created.Status}");
@@ -176,12 +194,12 @@ public sealed class CiDisposableSeedHandler
             </html>
             """;
 
-        Attempt<ITemplate, TemplateOperationStatus> created = await _templates.CreateAsync(
+        Attempt<ITemplate, TemplateOperationStatus> created = await LockedAsync(() => _templates.CreateAsync(
                 "CI Page",
                 TemplateAlias,
                 markup,
                 Constants.Security.SuperUserKey,
-                TemplateKey)
+                TemplateKey))
             .ConfigureAwait(false);
         if (!created.Success || created.Result is null)
         {
@@ -219,7 +237,7 @@ public sealed class CiDisposableSeedHandler
         ];
 
         Attempt<ContentTypeOperationStatus> created =
-            await _contentTypes.CreateAsync(documentType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await LockedAsync(() => _contentTypes.CreateAsync(documentType, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!created.Success)
         {
             throw new InvalidOperationException($"CI document type create failed: {created.Result}");
@@ -245,16 +263,17 @@ public sealed class CiDisposableSeedHandler
     {
         cancellationToken.ThrowIfCancellationRequested();
         IContent? existing = _content.GetById(key);
-        if (existing is not null)
+        if (existing is { Published: true })
         {
             return existing;
         }
 
         // Content create/save/publish still take the legacy int user id. Guid overloads are not on IContentService in Umbraco 18.
 #pragma warning disable CS0618
-        IContent content = parent is null
+        // An earlier attempt can have saved the page and then lost the database before it was published.
+        IContent content = existing ?? (parent is null
             ? _content.Create(name, parentId, DocumentTypeAlias, Constants.Security.SuperUserId)
-            : _content.Create(name, parent, DocumentTypeAlias, Constants.Security.SuperUserId);
+            : _content.Create(name, parent, DocumentTypeAlias, Constants.Security.SuperUserId));
         content.Key = key;
         ITemplate? template = await _templates.GetAsync(TemplateAlias).ConfigureAwait(false);
         if (template is not null)
@@ -264,13 +283,14 @@ public sealed class CiDisposableSeedHandler
 
         content.SetValue("title", title);
         content.SetValue("summary", summary);
-        OperationResult saved = _content.Save(content, Constants.Security.SuperUserId);
+        OperationResult saved = await LockedAsync(() => Task.FromResult(_content.Save(content, Constants.Security.SuperUserId))).ConfigureAwait(false);
         if (!saved.Success)
         {
             throw new InvalidOperationException($"CI content save failed for '{name}': {saved.Result}");
         }
 
-        PublishResult published = _content.Publish(content, [], Constants.Security.SuperUserId);
+        PublishResult published = await LockedAsync(() => Task.FromResult(_content.Publish(content, [], Constants.Security.SuperUserId)))
+            .ConfigureAwait(false);
 #pragma warning restore CS0618
         if (!published.Success)
         {

@@ -13,6 +13,9 @@
 
 ### Fixed
 
+- **The first start could hang on SQLite (RELEASE-GATES §26).** Creating the schema folders, the block and page types
+  and the form texts, and removing retired types, read before they wrote and took no lock. Any other write at that moment stopped the
+  installation, and the site kept answering 503. They now take Umbraco's write lock first, like the data types.
 - **Creating a website could hang for minutes on SQLite (RELEASE-GATES §26).**
   - Cause: the starter site import and the Component Showcase saved everything in one transaction. After it commits, Umbraco updates the relations of every saved item in a second transaction that reads first and writes later, without a lock. For a whole site that took seconds. On SQLite (WAL), any other commit landing in that time makes the write fail with `SQLITE_BUSY_SNAPSHOT` on every retry, and Umbraco retries it for minutes. Umbraco's own server heartbeat or a package's background job was enough.
   - Fix: each save and publish now commits on its own, so each relations update covers one item and takes milliseconds.

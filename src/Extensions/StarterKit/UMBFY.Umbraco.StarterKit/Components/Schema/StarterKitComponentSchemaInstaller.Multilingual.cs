@@ -107,7 +107,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
     {
         cancellationToken.ThrowIfCancellationRequested();
         Attempt<ContentTypeOperationStatus> result =
-            await _contentTypes.UpdateAsync(type, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await UpdateTypeAsync(type).ConfigureAwait(false);
         if (!result.Success)
         {
             throw new InvalidOperationException(

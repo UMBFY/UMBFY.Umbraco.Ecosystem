@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.StarterKit.Core;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.OperationStatus;
 using Umbraco.Cms.Core.Strings;
@@ -51,6 +52,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
     private readonly ILogger<StarterKitComponentSchemaInstaller> _logger;
     private readonly IDictionaryItemService? _dictionary;
     private readonly ILanguageService? _languages;
+    private readonly ICoreScopeProvider? _scopes;
 
     public StarterKitComponentSchemaInstaller(
         IContentTypeService contentTypes,
@@ -64,7 +66,8 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         IOptions<StarterKitOptions> options,
         ILogger<StarterKitComponentSchemaInstaller> logger,
         IDictionaryItemService? dictionary = null,
-        ILanguageService? languages = null)
+        ILanguageService? languages = null,
+        ICoreScopeProvider? scopes = null)
     {
         _contentTypes = contentTypes;
         _shortStringHelper = shortStringHelper;
@@ -78,6 +81,23 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         _logger = logger;
         _dictionary = dictionary;
         _languages = languages;
+        _scopes = scopes;
+    }
+
+    private Task<Attempt<ContentTypeOperationStatus>> CreateTypeAsync(IContentType type) =>
+        LockedAsync(Constants.Locks.ContentTypes, () => _contentTypes.CreateAsync(type, Constants.Security.SuperUserKey));
+
+    private Task<Attempt<ContentTypeOperationStatus>> UpdateTypeAsync(IContentType type) =>
+        LockedAsync(Constants.Locks.ContentTypes, () => _contentTypes.UpdateAsync(type, Constants.Security.SuperUserKey));
+
+    /// <summary>Takes the write lock before Umbraco reads, so SQLite cannot refuse the write (RELEASE-GATES §26).</summary>
+    private async Task<T> LockedAsync<T>(int lockId, Func<Task<T>> change)
+    {
+        using ICoreScope? scope = _scopes?.CreateCoreScope();
+        scope?.WriteLock(lockId);
+        T result = await change().ConfigureAwait(false);
+        scope?.Complete();
+        return result;
     }
 
     public async Task<ComponentSchemaInstallationResult> EnsureInstalledAsync(
@@ -1585,7 +1605,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         try
         {
             Attempt<ContentTypeOperationStatus> result =
-                await _contentTypes.CreateAsync(element, Constants.Security.SuperUserKey).ConfigureAwait(false);
+                await CreateTypeAsync(element).ConfigureAwait(false);
             if (!result.Success)
             {
                 IContentType? raced = ResolveExistingContentType(key, alias);
@@ -1793,7 +1813,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         }
 
         Attempt<ContentTypeOperationStatus> update =
-            await _contentTypes.UpdateAsync(existing, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await UpdateTypeAsync(existing).ConfigureAwait(false);
         if (!update.Success)
         {
             _logger.LogWarning(
