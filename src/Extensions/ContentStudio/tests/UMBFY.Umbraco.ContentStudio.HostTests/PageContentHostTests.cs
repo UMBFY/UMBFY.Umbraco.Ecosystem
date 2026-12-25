@@ -80,6 +80,7 @@ public sealed class PageContentHostTests(ContentStudioHost host)
         {
             // Only this document type has a field mapped to a role, so only it gets a heading of its own.
             Assert.Equal("Text for pageHeading", page.GetValue<string>("title", ContentStudioHost.Danish));
+            Assert.Equal("Text for seoTitle", page.GetValue<string>("metaTitle", ContentStudioHost.Danish));
             Assert.Contains("sections", created.IncompleteFields);
         }
 
@@ -522,6 +523,23 @@ public sealed class PageContentHostTests(ContentStudioHost host)
             host.Admin);
 
         Assert.Equal(host.PlainHero.Alias, Assert.Single(Render(created.CreatedDocumentKey!.Value, null)).Content.ContentType.Alias);
+    }
+
+    [Fact]
+    public async Task PageWithoutASearchTitle_GetsItsNameAsOne()
+    {
+        host.Ai.BreakSection = null;
+        PagePlanView plan = await ApprovedPlanAsync(host.VariantPageType);
+        PageContentView written = await WriteAsync(plan);
+        PageContentView created = await host.Get<IPageContentService>().CreateDraftAsync(
+            written.ProposalId,
+            new PageContentCreateDraftRequest { ExpectedRevision = written.ProposalRevision, AcceptedSectionIds = ["s1"] },
+            host.Admin);
+
+        IContent page = host.Get<IContentService>().GetById(created.CreatedDocumentKey!.Value)!;
+
+        // Umbraco numbers pages with the same name; the number does not belong in the title.
+        Assert.Equal("Services", page.GetValue<string>("metaTitle", ContentStudioHost.Danish));
     }
 
     [Fact]

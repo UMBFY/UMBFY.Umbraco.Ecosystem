@@ -9,6 +9,7 @@ using UMBFY.Umbraco.ContentStudio.Apply;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
 using UMBFY.Umbraco.ContentStudio.Discovery.Models;
+using UMBFY.Umbraco.ContentStudio.Health.Models;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.Licensing;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
@@ -601,18 +602,28 @@ public sealed class PageContentService : IPageContentService
             links: links);
         var values = new List<ContentStudioPropertyValue>();
 
+        ComponentIntelligenceEntry type = catalogue.DocumentTypes.First(d => d.Key == plan.TargetDocumentTypeKey);
+        IReadOnlyList<PageContentField> fields = await PageContentPageFields
+            .ResolveAsync(_mappings, type, plan.SiteRootKey, plan.Culture, cancellationToken)
+            .ConfigureAwait(false);
         if (accepted.TryGetValue(PageContentSection.PageFieldsId, out PageContentSection? page))
         {
-            ComponentIntelligenceEntry type = catalogue.DocumentTypes.First(d => d.Key == plan.TargetDocumentTypeKey);
-            IReadOnlyList<PageContentField> fields = await PageContentPageFields
-                .ResolveAsync(_mappings, type, plan.SiteRootKey, plan.Culture, cancellationToken)
-                .ConfigureAwait(false);
             foreach (PageContentValue value in page.Values)
             {
                 PageContentField field = fields.FirstOrDefault(f => f.Key == value.Key)
                     ?? throw new PagePlanningConcurrencyException($"The mapping for '{value.Name}' changed. Write the page again.");
                 values.Add(new ContentStudioPropertyValue(field.Alias, field.VariesByCulture, compiler.EditorValue(field, value)));
             }
+        }
+
+        // Without a search title of its own, a page is found by its name.
+        if (fields.FirstOrDefault(f => f.Role == SemanticRole.SeoTitle) is { Kind: PropertyEditorKind.ShortText } title
+            && string.IsNullOrWhiteSpace(page?.Values.FirstOrDefault(v => v.Key == title.Key)?.Text)
+            && PageName(plan) is var name
+            && name.Length <= title.MaxChars)
+        {
+            values.RemoveAll(v => v.Alias == title.Alias);
+            values.Add(new ContentStudioPropertyValue(title.Alias, title.VariesByCulture, name));
         }
 
         foreach (IGrouping<Guid, PagePlanSection> group in plan.Sections.GroupBy(s => TargetProperty(plan, s, scoped)))

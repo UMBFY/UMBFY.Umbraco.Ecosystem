@@ -129,6 +129,32 @@ public sealed class TranslationHostTests(ContentStudioHost host)
     }
 
     [Fact]
+    public async Task EmptySearchTitle_GetsTheTranslatedPageName_AndAWrittenOneStays()
+    {
+        IContentService content = host.Get<IContentService>();
+        IContent page = CreatePage(shared: false);
+        TranslationView danish = await TranslateAsync(page, ContentStudioHost.Danish);
+        await ApplyAsync(danish);
+        IContent saved = content.GetById(page.Id)!;
+        Assert.Equal(saved.GetCultureName(ContentStudioHost.Danish), saved.GetValue<string>("metaTitle", ContentStudioHost.Danish));
+        Assert.Null(saved.GetValue<string>("metaTitle", ContentStudioHost.English));
+
+        saved.SetValue("metaTitle", "Min titel", ContentStudioHost.German);
+        Assert.True(content.Save(saved).Success);
+        await ApplyAsync(await TranslateAsync(page, ContentStudioHost.German));
+        Assert.Equal("Min titel", content.GetById(page.Id)!.GetValue<string>("metaTitle", ContentStudioHost.German));
+    }
+
+    [Fact]
+    public async Task EmptySearchTitle_StaysEmpty_WhenThePageNameIsNotTranslated()
+    {
+        IContent page = CreatePage(shared: false);
+        TranslationView made = await TranslateAsync(page, ContentStudioHost.Danish);
+        await ApplyAsync(made, [.. made.Texts.Select(t => t.Id).Where(id => id != "$name")]);
+        Assert.Null(host.Get<IContentService>().GetById(page.Id)!.GetValue<string>("metaTitle", ContentStudioHost.Danish));
+    }
+
+    [Fact]
     public async Task ChangedOriginal_IsOutdated_AndOnlyThatTextIsTranslatedAgain()
     {
         IContent page = CreatePage(shared: false);

@@ -16,6 +16,8 @@
 - **Removed:** the tabs "Content Studio" and "Business Intelligence" on the start screen of Content, and "Content Mapping" and
   "Content Studio AI" on that of Settings. They only forwarded to the Content Studio section. People without that section saw
   an old dashboard there: give their user group the Content Studio section. The tab in the page editor stays for everyone.
+- **Changed:** a page without a search title gets its page name as search title: when AI creates a page and no search title was
+  written or accepted, and in a translation when the original has none. Search titles that a person wrote stay as they are.
 - **Changed:** pages stand in the middle of a wide screen.
 - **Fixed:** a profile could hold only one own text per language as knowledge; a second one ended in an error. Adding the same
   page twice now says so.
