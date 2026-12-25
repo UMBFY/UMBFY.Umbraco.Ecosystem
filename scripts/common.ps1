@@ -17,12 +17,22 @@ $UmbfyHubDependencyRange = '[1.0.0,2.0.0)'
 # Packages that use contracts newer than the common floor. Only they wait for the newer Shared to be published.
 $UmbfySharedDependencyRangeByPackage = @{
     'Hub' = '[1.2.0,2.0.0)' # IUmbfyAllowanceClient
+    'StarterKit' = '[1.2.0,2.0.0)' # counts websites and pages
+}
+$UmbfyHubDependencyRangeByPackage = @{
+    'StarterKit' = '[1.1.0,2.0.0)' # an older Hub does not know the plan's limits, so they would not apply
 }
 
 function Get-UmbfySharedDependencyRange {
     param([Parameter(Mandatory)][string]$Name)
     if ($UmbfySharedDependencyRangeByPackage.ContainsKey($Name)) { return $UmbfySharedDependencyRangeByPackage[$Name] }
     return $UmbfySharedDependencyRange
+}
+
+function Get-UmbfyHubDependencyRange {
+    param([Parameter(Mandatory)][string]$Name)
+    if ($UmbfyHubDependencyRangeByPackage.ContainsKey($Name)) { return $UmbfyHubDependencyRangeByPackage[$Name] }
+    return $UmbfyHubDependencyRange
 }
 
 function Test-IsHubPackage {
