@@ -32,7 +32,7 @@ docs.umbfy.com is a separate step in [UMBFY-Packages](https://github.com/UMBFY/U
 
 ## Planned packages (not published)
 
-- **ContentStudio** (`UMBFY.Umbraco.ContentStudio`) — [architecture, backoffice wireframes, delivery and QA plan](ContentStudio/README.md). Independent Umbraco 17/18 package; **design only**, no source package, NuGet release or Marketplace listing yet. See [ADR-0018](../architecture/adr/0018-content-generation-schema-driven-byok.md) (Proposed).
+- **ContentStudio** (`UMBFY.Umbraco.ContentStudio`) — [architecture, backoffice wireframes, delivery and QA plan](ContentStudio/README.md). Independent Umbraco 17/18 package; M0 foundation only ([source](../../src/Extensions/ContentStudio/README.md): Hub registration and a status dashboard), no NuGet release or Marketplace listing yet. See [ADR-0018](../architecture/adr/0018-content-generation-schema-driven-byok.md) (Proposed).
 
 ## Packages
 

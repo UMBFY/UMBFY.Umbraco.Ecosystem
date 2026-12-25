@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>UMBFY.Umbraco.ContentStudio.AI.OpenAI</RootNamespace>
+    <AssemblyName>UMBFY.Umbraco.ContentStudio.AI.OpenAI</AssemblyName>
+    <IsPackable>true</IsPackable>
+    <Version>0.1.1</Version>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageId>UMBFY.Umbraco.ContentStudio.AI.OpenAI</PackageId>
+    <Title>Content Studio AI OpenAI Provider for Umbraco</Title>
+    <Description>Independently installable OpenAI provider for UMBFY Content Studio. Registers against AI.Abstractions and uses the core Data Protection connection manager and AiEgress HTTP pipeline. Contains no credential storage.</Description>
+    <PackageTags>umbraco;umbfy;content-studio;ai;openai;byok;umbraco-v17;umbraco-v18</PackageTags>
+    <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/ContentStudio/UMBFY.Umbraco.ContentStudio.AI.OpenAI</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReleaseNotes>See CHANGELOG.md</PackageReleaseNotes>
+    <PackageOutputPath>$(RepoRoot)artifacts/packages/ContentStudio.AI.OpenAI/</PackageOutputPath>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Umbraco.Cms.Core" />
+    <PackageReference Include="Microsoft.Extensions.Http" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\UMBFY.Umbraco.ContentStudio.AI.Abstractions\UMBFY.Umbraco.ContentStudio.AI.Abstractions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Include="CHANGELOG.md" Pack="true" PackagePath="\" />
+    <None Include="$(RepoRoot)LICENSE" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="UMBFY.Umbraco.ContentStudio.AI.OpenAI.Tests" />
+  </ItemGroup>
+</Project>

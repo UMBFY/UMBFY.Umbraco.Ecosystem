@@ -114,8 +114,8 @@ UMBFY_UPDATE_GENERATED=1 dotnet test \
 neutral theme, layout, forms, hero, text section and site map — so a site with no licence still
 renders. The sellable 35 group as Blocks (25), Modules (2), Looks (4) and Starter kits (4).
 
-**Only the Starter Kit ships a catalogue.** Plans for Hub, MediaOrder, Collaboration, ContentGuard
-or Environment Manager have no generated key list to pick from.
+**Content Studio ships one too** (6 keys, 1 core); see [its licensing page](../packages/ContentStudio/LICENSING.md). Plans for
+Hub, MediaOrder, Collaboration, ContentGuard or Environment Manager have no generated key list to pick from.
 
 ## 4. The entitlement reaches a site
 

@@ -7,7 +7,8 @@ param(
     [string[]]$Sources = @('https://api.nuget.org/v3/index.json'),
 
     [Parameter()]
-    [string[]]$RequiredPackageIds = @('UMBFY.Umbraco.Shared', 'UMBFY.Umbraco.Hub'),
+    # By default what common.ps1 says that the package depends on.
+    [string[]]$RequiredPackageIds = @(),
 
     [Parameter()]
     [string[]]$ForbiddenPackageIds = @()
@@ -16,12 +17,6 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot 'common.ps1')
-
-# Every extension depends on Shared and Hub; Hub depends on Shared only; Shared depends on neither.
-$expectedRanges = @{
-    'UMBFY.Umbraco.Shared' = $UmbfySharedDependencyRange
-    'UMBFY.Umbraco.Hub'    = $UmbfyHubDependencyRange
-}
 
 # A package id existing on a feed says nothing about whether the version this package needs is there.
 # Parse the declared NuGet range and ask whether any published stable version actually falls inside it,
@@ -84,6 +79,8 @@ try {
     $dependencies = @($spec.package.metadata.dependencies.group.dependency)
 
     $failures = [System.Collections.Generic.List[string]]::new()
+    $expectedRanges = if ($packageId -like 'UMBFY.Umbraco.*') { Get-UmbfyRequiredDependency $packageId.Substring('UMBFY.Umbraco.'.Length) } else { @{} }
+    if ($RequiredPackageIds.Count -eq 0) { $RequiredPackageIds = @($expectedRanges.Keys) }
 
     foreach ($forbidden in $ForbiddenPackageIds) {
         if ($packageId -eq $forbidden) { continue }
@@ -106,9 +103,7 @@ try {
         if ($isStandalone) { break }
         if ($packageId -eq $required) { continue }
         $hit = $dependencies | Where-Object { $_.id -eq $required } | Select-Object -First 1
-        # Shared needs nothing; Hub needs Shared only.
-        if ($packageId -eq 'UMBFY.Umbraco.Shared') { continue }
-        if ($packageId -eq 'UMBFY.Umbraco.Hub' -and $required -eq 'UMBFY.Umbraco.Hub') { continue }
+        if ($packageId -like 'UMBFY.Umbraco.*' -and -not $expectedRanges.Contains($required)) { continue }
         if (-not $hit) {
             if ($packageId -like 'UMBFY.Umbraco.*') {
                 $failures.Add("Required dependency '$required' missing from $packageId")

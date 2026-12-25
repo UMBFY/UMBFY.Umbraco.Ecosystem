@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>UMBFY.Umbraco.ContentStudio.AI.OpenRouter</RootNamespace>
+    <AssemblyName>UMBFY.Umbraco.ContentStudio.AI.OpenRouter</AssemblyName>
+    <IsPackable>true</IsPackable>
+    <Version>0.1.0</Version>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageId>UMBFY.Umbraco.ContentStudio.AI.OpenRouter</PackageId>
+    <Title>Content Studio OpenRouter Provider for Umbraco</Title>
+    <Description>Connects UMBFY Content Studio to OpenRouter with your own key: one connection for many AI models, free and paid. Contains no credential storage.</Description>
+    <PackageTags>umbraco;umbfy;content-studio;ai;byok;openrouter;umbraco-v17;umbraco-v18</PackageTags>
+    <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/ContentStudio/UMBFY.Umbraco.ContentStudio.AI.OpenRouter</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReleaseNotes>See CHANGELOG.md</PackageReleaseNotes>
+    <PackageOutputPath>$(RepoRoot)artifacts/packages/ContentStudio.AI.OpenRouter/</PackageOutputPath>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Umbraco.Cms.Core" />
+    <PackageReference Include="Microsoft.Extensions.Http" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\UMBFY.Umbraco.ContentStudio.AI.Abstractions\UMBFY.Umbraco.ContentStudio.AI.Abstractions.csproj" />
+  </ItemGroup>
+
+  <!-- Provider packages do not depend on each other, so the internal protocol code is compiled into both. -->
+  <ItemGroup>
+    <Compile Include="..\UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible\ChatCompletions\*.cs" LinkBase="ChatCompletions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Include="CHANGELOG.md" Pack="true" PackagePath="\" />
+    <None Include="$(RepoRoot)LICENSE" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="UMBFY.Umbraco.ContentStudio.AI.OpenRouter.Tests" />
+  </ItemGroup>
+</Project>

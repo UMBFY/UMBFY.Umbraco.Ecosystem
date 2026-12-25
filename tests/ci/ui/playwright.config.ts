@@ -40,5 +40,10 @@ export default defineConfig({
       dependencies: ["chromium-frontend"],
       use: { browserName: "chromium" },
     },
+    {
+      name: "chromium-content-studio",
+      testMatch: /content-studio.*\.spec\.ts/,
+      use: { browserName: "chromium" },
+    },
   ],
 });

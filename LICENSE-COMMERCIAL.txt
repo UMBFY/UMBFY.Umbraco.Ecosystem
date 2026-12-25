@@ -12,6 +12,7 @@ This licence governs the following packages ("the Software"):
   - UMBFY.Umbraco.StarterKit
   - UMBFY.Umbraco.ContentGuard
   - UMBFY.Umbraco.EnvironmentManager
+  - UMBFY.Umbraco.ContentStudio
 
 Other UMBFY packages, including UMBFY.Umbraco.Shared, UMBFY.Umbraco.Hub, UMBFY.Umbraco.Collaboration,
 UMBFY.Umbraco.MediaOrder and UMBFY.Umbraco.PropertyRules, are published under the MIT Licence and are not

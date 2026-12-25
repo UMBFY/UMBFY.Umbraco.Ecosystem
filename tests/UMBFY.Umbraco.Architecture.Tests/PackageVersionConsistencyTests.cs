@@ -22,6 +22,7 @@ public sealed class PackageVersionConsistencyTests
         "MediaOrder",
         "StarterKit",
         "EnvironmentManager",
+        "ContentStudio",
     ];
 
     [Theory]

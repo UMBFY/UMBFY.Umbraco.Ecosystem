@@ -1,0 +1,38 @@
+[
+  {
+    "key": "content-studio.text",
+    "name": "Better text and SEO for existing pages, and field mapping",
+    "group": "Basics",
+    "core": true
+  },
+  {
+    "key": "content-studio.pages",
+    "name": "Whole pages with Block Grid",
+    "group": "Pages",
+    "core": false
+  },
+  {
+    "key": "content-studio.translation",
+    "name": "Translation",
+    "group": "Pages",
+    "core": false
+  },
+  {
+    "key": "content-studio.pictures",
+    "name": "Pictures made by AI",
+    "group": "Pages",
+    "core": false
+  },
+  {
+    "key": "content-studio.brand-voice",
+    "name": "Business profile and brand voice",
+    "group": "Quality",
+    "core": false
+  },
+  {
+    "key": "content-studio.routing",
+    "name": "AI model for each task, with fallback",
+    "group": "AI",
+    "core": false
+  }
+]

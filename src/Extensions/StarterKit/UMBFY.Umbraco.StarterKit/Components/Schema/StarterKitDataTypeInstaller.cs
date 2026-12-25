@@ -146,7 +146,7 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
     }
 
     /// <inheritdoc cref="CreateLockedAsync"/>
-    private async Task<Attempt<IDataType, DataTypeOperationStatus>> UpdateLockedAsync(IDataType dataType, Guid userKey)
+    internal async Task<Attempt<IDataType, DataTypeOperationStatus>> UpdateLockedAsync(IDataType dataType, Guid userKey)
     {
         using ICoreScope scope = _scopes.CreateCoreScope();
         scope.WriteLock(Constants.Locks.ContentTypes);

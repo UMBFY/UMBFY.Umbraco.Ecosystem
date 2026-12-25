@@ -1,0 +1,13 @@
+{
+  "$schema": "https://marketplace.umbraco.com/umbraco-marketplace-schema.json",
+  "AuthorDetails": { "Name": "UMBFY" },
+  "Category": "Editor Tools",
+  "LicenseTypes": ["Free", "Subscription"],
+  "PackageType": "Package",
+  "Title": "Content Studio for Umbraco",
+  "Description": "Create, improve and translate pages with the AI service you choose, on Umbraco 17 and 18. It uses your own document types and Block Grid blocks, checks content and SEO, and saves drafts only after your review.",
+  "Tags": ["umbraco", "umbraco-marketplace", "content", "seo", "backoffice", "editor-tools"],
+  "VersionDependencyMode": "SemVer",
+  "IssueTrackerUrl": "https://github.com/UMBFY/UMBFY-Packages/issues",
+  "DocumentationUrl": "https://docs.umbfy.com/"
+}

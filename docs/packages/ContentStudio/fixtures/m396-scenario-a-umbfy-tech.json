@@ -1,0 +1,57 @@
+{
+  "scenario": "A",
+  "displayName": "UMBFY Digital (pilot Scenario A)",
+  "notes": "Synthetic pilot facts only. Never invent customers, certifications, revenue, or project statistics.",
+  "pages": ["Homepage", "About Us", "Services", "Umbraco Development", "Contact"],
+  "business": {
+    "schemaVersion": "content-studio-business-document-v1",
+    "company": {
+      "companyName": "UMBFY",
+      "industry": "Technology",
+      "categories": ["Digital services", "Umbraco CMS"],
+      "description": "Synthetic pilot profile for UMBFY technology and digital services.",
+      "mission": "Help teams plan and deliver Umbraco experiences with clear editorial workflows.",
+      "contact": {
+        "websiteUrl": "https://umbfy-pilot.test",
+        "email": "pilot@umbfy-pilot.test"
+      }
+    },
+    "offerings": {
+      "services": [
+        {
+          "name": "Umbraco Development",
+          "description": "Implementation and editorial-ready content delivery for Umbraco sites."
+        }
+      ],
+      "expertise": ["Umbraco", "Content modeling", "SEO fields"]
+    },
+    "claims": {
+      "verifiedFacts": [
+        {
+          "text": "UMBFY Content Studio is an Umbraco package under active pilot validation.",
+          "notes": "Synthetic pilot fact"
+        }
+      ],
+      "prohibitedClaims": [
+        {
+          "text": "Do not invent customer logos, certifications, revenue, or rankings.",
+          "notes": "Pilot guardrail"
+        }
+      ]
+    }
+  },
+  "brand": {
+    "schemaVersion": "content-studio-brand-document-v1",
+    "identity": {
+      "brandName": "UMBFY",
+      "tagline": "Umbraco packages for teams that ship"
+    },
+    "voice": {
+      "personality": ["practical", "clear"],
+      "toneOfVoice": "Clear, practical, confident without hype",
+      "writingStyle": "Prefer concrete verbs. Avoid generic AI filler and unsupported claims.",
+      "preferredTerminology": ["Umbraco", "Content Studio", "proposal", "draft"],
+      "restrictedTerminology": ["guaranteed ranking", "#1 agency", "proprietary AI magic"]
+    }
+  }
+}
