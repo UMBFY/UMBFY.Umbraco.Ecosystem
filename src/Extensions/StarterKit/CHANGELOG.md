@@ -13,6 +13,10 @@
 
 ### Fixed
 
+- **"database is locked" when a website is created on SQLite (RELEASE-GATES §26, root cause).**
+  - Cause: after each save, Umbraco updates the item's automatic relations in a transaction of its own that reads, then deletes, and takes no lock. Umbraco opens SQLite transactions as deferred, and SQLite cannot make a transaction that has read into a writer once another connection has committed since (`SQLITE_BUSY_SNAPSHOT`, reported as "database is locked"). Umbraco's distributed background-job runner commits to `umbracoDistributedJob` every five seconds on every site, so any save could fail, and a website with the Component Showcase (forty-odd saves) often did. It failed Starter Kit QA's first step in CI.
+  - Fix: on SQLite the Starter Kit wraps that Umbraco handler so its transaction starts as the writer (a write that matches no row, as Content Studio's job store does). A writer waits for the lock instead of failing. Same handler, same notifications, same phase; on other databases nothing changes. A startup warning names the handler if a future Umbraco renames it, and a test pins it on Umbraco 17 and 18.
+  - Starter Kit QA no longer retries the showcase install on "database is locked"; a lock there is now a regression.
 - **The first start could hang on SQLite (RELEASE-GATES §26).** Creating the schema folders, the block and page types
   and the form texts, and removing retired types, read before they wrote and took no lock. Any other write at that moment stopped the
   installation, and the site kept answering 503. They now take Umbraco's write lock first, like the data types.
