@@ -73,6 +73,31 @@ public sealed class PackageVersionConsistencyTests
         }
     }
 
+    /// <summary>
+    /// A package that accepts Shared 1.1.0 gets 1.1.0 from NuGet. If it was built against a higher assembly version,
+    /// .NET refuses to load Shared and the site does not start. The file version still shows the real release.
+    /// </summary>
+    [Fact]
+    public void SharedAssemblyVersion_IsNotNewerThanTheOldestSharedThatPackagesAccept()
+    {
+        string csproj = File.ReadAllText(Path.Combine(RepoRoot(), "src", "Shared", "UMBFY.Umbraco.Shared", "UMBFY.Umbraco.Shared.csproj"));
+        string scripts = File.ReadAllText(Path.Combine(RepoRoot(), "scripts", "common.ps1"));
+        Version Read(string text, string pattern)
+        {
+            Match m = Regex.Match(text, pattern);
+            Assert.True(m.Success, $"Not found: {pattern}");
+            return Version.Parse(m.Groups[1].Value);
+        }
+
+        Version oldest = Read(scripts, @"\$UmbfySharedDependencyRange = '\[([\d.]+),");
+        Version assembly = Read(csproj, "<AssemblyVersion>([^<]+)</AssemblyVersion>");
+        Version file = Read(csproj, "<FileVersion>([^<]+)</FileVersion>");
+        Version package = Read(csproj, "<Version>([\\d.]+)");
+
+        Assert.True(assembly <= new Version(oldest.Major, oldest.Minor, oldest.Build, 0), $"Shared {assembly} does not load where {oldest} is installed.");
+        Assert.Equal(new Version(package.Major, package.Minor, package.Build, 0), file);
+    }
+
     public static TheoryData<string> PackageNames()
     {
         var data = new TheoryData<string>();

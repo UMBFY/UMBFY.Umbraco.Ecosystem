@@ -4,7 +4,9 @@
     <AssemblyName>UMBFY.Umbraco.Shared</AssemblyName>
     <IsPackable>true</IsPackable>
     <Version>1.2.0</Version>
-    <AssemblyVersion>1.2.0.0</AssemblyVersion>
+    <!-- Stays at the oldest Shared that packages accept (UmbfySharedDependencyRange in scripts/common.ps1). NuGet installs
+         that one when nothing asks for more, and .NET does not load an assembly older than the one built against. -->
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
     <FileVersion>1.2.0.0</FileVersion>
     <InformationalVersion>$(Version)</InformationalVersion>
     <PackageId>UMBFY.Umbraco.Shared</PackageId>
