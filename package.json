@@ -31,6 +31,7 @@
   "devDependencies": {
     "@umbraco-cms/backoffice": "17.6.2",
     "@eslint/js": "^9.34.0",
+    "@fontsource-variable/inter": "^5.2.5",
     "eslint": "^9.34.0",
     "typescript": "^5.9.2",
     "typescript-eslint": "^8.41.0",

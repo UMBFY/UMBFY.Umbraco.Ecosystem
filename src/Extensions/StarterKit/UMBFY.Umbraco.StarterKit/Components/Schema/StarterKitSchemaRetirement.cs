@@ -9,6 +9,8 @@ using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.OperationStatus;
 using Umbraco.Cms.Infrastructure.Scoping;
+using ICoreScope = Umbraco.Cms.Core.Scoping.ICoreScope;
+using ICoreScopeProvider = Umbraco.Cms.Core.Scoping.ICoreScopeProvider;
 
 namespace UMBFY.Umbraco.StarterKit.Components.Schema;
 
@@ -165,17 +167,30 @@ public sealed class StarterKitSchemaRetirement : IStarterKitSchemaRetirement
     private readonly IDataTypeService _dataTypes;
     private readonly IStarterKitSchemaUsageProbe _usage;
     private readonly ILogger<StarterKitSchemaRetirement> _logger;
+    private readonly ICoreScopeProvider? _scopes;
 
     public StarterKitSchemaRetirement(
         IContentTypeService contentTypes,
         IDataTypeService dataTypes,
         IStarterKitSchemaUsageProbe usage,
-        ILogger<StarterKitSchemaRetirement> logger)
+        ILogger<StarterKitSchemaRetirement> logger,
+        ICoreScopeProvider? scopes = null)
     {
         _contentTypes = contentTypes;
         _dataTypes = dataTypes;
         _usage = usage;
         _logger = logger;
+        _scopes = scopes;
+    }
+
+    /// <summary>Takes the write lock before Umbraco reads, so SQLite cannot refuse the write (RELEASE-GATES §26).</summary>
+    private async Task<T> LockedAsync<T>(Func<Task<T>> change)
+    {
+        using ICoreScope? scope = _scopes?.CreateCoreScope();
+        scope?.WriteLock(Constants.Locks.ContentTypes);
+        T result = await change().ConfigureAwait(false);
+        scope?.Complete();
+        return result;
     }
 
     public async Task RetireAsync(List<string> changed, List<string> diagnostics, CancellationToken cancellationToken = default)
@@ -215,7 +230,7 @@ public sealed class StarterKitSchemaRetirement : IStarterKitSchemaRetirement
 
         string? name = dataType.Name;
         Attempt<IDataType?, DataTypeOperationStatus> delete =
-            await _dataTypes.DeleteAsync(key, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await LockedAsync(() => _dataTypes.DeleteAsync(key, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!delete.Success)
         {
             diagnostics.Add($"retire-failed:{name}:{delete.Status}");
@@ -234,7 +249,7 @@ public sealed class StarterKitSchemaRetirement : IStarterKitSchemaRetirement
             {
                 renamed.Name = name;
                 Attempt<IDataType, DataTypeOperationStatus> update =
-                    await _dataTypes.UpdateAsync(renamed, Constants.Security.SuperUserKey).ConfigureAwait(false);
+                    await LockedAsync(() => _dataTypes.UpdateAsync(renamed, Constants.Security.SuperUserKey)).ConfigureAwait(false);
                 if (update.Success)
                 {
                     changed.Add(name + ":renamed");
@@ -263,7 +278,7 @@ public sealed class StarterKitSchemaRetirement : IStarterKitSchemaRetirement
         }
 
         ContentTypeOperationStatus delete =
-            await _contentTypes.DeleteAsync(key, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await LockedAsync(() => _contentTypes.DeleteAsync(key, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (delete == ContentTypeOperationStatus.Success)
         {
             changed.Add(type.Alias + ":retired");
@@ -296,7 +311,7 @@ public sealed class StarterKitSchemaRetirement : IStarterKitSchemaRetirement
 
         type.RemovePropertyType(property.Alias);
         Attempt<ContentTypeOperationStatus> update =
-            await _contentTypes.UpdateAsync(type, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await LockedAsync(() => _contentTypes.UpdateAsync(type, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (update.Success)
         {
             changed.Add($"{type.Alias}.{property.Alias}:retired");

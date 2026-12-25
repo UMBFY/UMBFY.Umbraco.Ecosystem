@@ -32,6 +32,28 @@ public sealed class StarterKitDataTypeSaveTests
         Assert.Equal(["CreateCoreScope", "WriteLock", "UpdateAsync", "Complete", "Dispose"], calls);
     }
 
+    [Fact]
+    public async Task FolderCreation_TakesTheWriteLock_BeforeUmbracoReadsAnything()
+    {
+        var calls = new List<string>();
+        Attempt<EntityContainer?, EntityContainerOperationStatus> saved =
+            Attempt.SucceedWithStatus<EntityContainer?, EntityContainerOperationStatus>(
+                EntityContainerOperationStatus.Success, new EntityContainer(Constants.ObjectTypes.DataType));
+        var installer = new StarterKitSchemaFolderInstaller(
+            Recorder.Create<IContentTypeContainerService>(calls, Task.FromResult(saved)),
+            Recorder.Create<IDataTypeContainerService>(calls, Task.FromResult(saved)),
+            NullLogger<StarterKitSchemaFolderInstaller>.Instance,
+            Recorder.Create<ICoreScopeProvider>(calls, Recorder.Create<ICoreScope>(calls)));
+        List<string> created = [];
+
+        await installer.EnsureFoldersAsync(created, [], []);
+
+        Assert.NotEmpty(created);
+        Assert.Equal(created.Count * 6, calls.Count);
+        Assert.All(calls.Chunk(6), folder => Assert.Equal(
+            ["GetAsync", "CreateCoreScope", "WriteLock", "CreateAsync", "Complete", "Dispose"], folder));
+    }
+
     /// <summary>Stands in for an Umbraco service, notes each call, and returns the given result where it fits.</summary>
     private class Recorder : DispatchProxy
     {
@@ -54,6 +76,11 @@ public sealed class StarterKitDataTypeSaveTests
             if (method.ReturnType.IsInstanceOfType(_result))
             {
                 return _result;
+            }
+
+            if (method.ReturnType == typeof(Task<EntityContainer?>))
+            {
+                return Task.FromResult<EntityContainer?>(null); // the folder does not exist yet
             }
 
             return method.ReturnType == typeof(bool) ? false : null;

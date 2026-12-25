@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { backofficeOrigin, signIn, siteUnderTest } from "../lib/backoffice.mjs";
+import { openBackoffice, signIn, siteUnderTest } from "../lib/backoffice.mjs";
 
 /**
  * V1 issue #267 — first-run setup and Help.
@@ -10,14 +10,11 @@ import { backofficeOrigin, signIn, siteUnderTest } from "../lib/backoffice.mjs";
  * stale checklist fails rather than passing on markup alone.
  */
 test.describe("First-run setup and Help (#267)", () => {
-  const dashboard = (pathname) =>
-    `${backofficeOrigin()}/umbraco/section/content/dashboard/${pathname}`;
-
   /** Opens a dashboard and fails on any script error it raises on the way up. */
   async function openDashboard(page, pathname, tag) {
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await page.goto(dashboard(pathname), { waitUntil: "domcontentloaded" });
+    await openBackoffice(page, `section/content/dashboard/${pathname}`);
     const element = page.locator(tag);
     await expect(element, `${pathname} did not render`).toBeVisible({ timeout: 45_000 });
     // Umbraco's own startup noise is not this package's; anything else is.
@@ -133,10 +130,7 @@ test.describe("First-run setup and Help (#267)", () => {
 
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await page.goto(
-      `${backofficeOrigin()}/umbraco/section/content/workspace/document/edit/${step.targetKey}`,
-      { waitUntil: "domcontentloaded" },
-    );
+    await openBackoffice(page, `section/content/workspace/document/edit/${step.targetKey}`);
 
     // Umbraco renders the document's own workspace, so the editor sees the node the step named.
     await expect(page.locator("umb-document-workspace-editor, umb-workspace-editor").first())

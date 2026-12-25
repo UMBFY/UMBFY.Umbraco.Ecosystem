@@ -41,8 +41,8 @@ the host the application listens on:
 `00-setup` removes the Component Showcase from the website under test and installs it again, so the run
 tests the generator's current output rather than whatever an earlier run left behind. That deletes content,
 so it is guarded: a website **this run created** is its own to empty, and any other website is refused
-unless `UMBFY_QA_ALLOW_SITE` names that exact website. On a clean host the pipeline creates "QA Pipeline"
-for itself and needs nothing. On a development host that already carries a website, name it:
+unless `UMBFY_QA_ALLOW_SITE` names that exact website. On a clean host the pipeline creates "QA Blank"
+(the Blank starter site in its own look, which is what the visual baselines show) for itself and needs nothing. On a development host that already carries a website, name it:
 
 ```bash
 UMBFY_QA_ALLOW_SITE='QA Blank' npm run qa:starter-kit
@@ -130,6 +130,10 @@ names them `<page>-<project>-<platform>.png`, because the same page rasterises d
 on Windows and comparing across them would fail on font rendering alone. Only the Linux set is committed so
 far, so on another platform — the Windows runner included — `15-visual-regression` reports each page as
 BLOCKED, with the command that creates its baseline, rather than failing on an absence or inventing one.
+
+The Blank starter site uses the visitor's system font, which is another font on every machine. For the pictures
+the suite sets the theme's font tokens to Inter, from the `@fontsource-variable/inter` development dependency.
+Without that, lines wrap elsewhere and every page gets another height.
 
 A changed screenshot fails the run. A baseline is written only when a person passes `--update-snapshots`
 after looking at the diff, and commits it. CI writes none at all, not even a missing one: a baseline created

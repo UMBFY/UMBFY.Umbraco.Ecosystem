@@ -1,4 +1,5 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
@@ -16,6 +17,31 @@ import { record } from "../lib/acceptance.mjs";
  */
 const baselines = join(dirname(fileURLToPath(import.meta.url)), "..", "baselines", "15-visual-regression.spec.mjs-snapshots");
 const baselineFor = (name, project) => join(baselines, `${name}-${project}-${process.platform}.png`);
+
+/**
+ * The Blank starter site uses the visitor's own system font, and that is another font on every machine: lines
+ * wrap elsewhere and the page gets another height. For the pictures, the system font is always Inter. Only the
+ * theme's own font tokens are changed, so a component that stops using them still shows in the picture.
+ */
+const pinSystemFont = async (page) => {
+  const file = createRequire(import.meta.url).resolve("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2");
+  const pinned = await page.evaluate(async (data) => {
+    const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
+    document.fonts.add(await new FontFace("QA System Font", bytes, { weight: "100 900" }).load());
+    for (const element of document.querySelectorAll("[data-umbfy-theme], [data-umbfy-color-scheme]")) {
+      const theme = getComputedStyle(element);
+      for (const role of ["body", "display", "heading", "sans"]) {
+        for (const token of [`--umbfy-font-family-${role}`, `--font-family-${role}`]) {
+          const stack = theme.getPropertyValue(token).trim();
+          if (stack.startsWith("system-ui")) element.style.setProperty(token, `"QA System Font", ${stack}`);
+        }
+      }
+    }
+    return getComputedStyle(document.body).fontFamily;
+  }, readFileSync(file).toString("base64"));
+  expect(pinned, "The font of the visual baselines").toContain("QA System Font");
+};
+
 const pages = [
   ["home", "/"],
   ["showcase-index", SHOWCASE],
@@ -40,6 +66,7 @@ test.describe("Visual regression", () => {
       expect(status, path).toBe(200);
       // Fonts and lazily loaded images settle before the shot, or the diff is noise rather than a change.
       await page.waitForLoadState("networkidle");
+      await pinSystemFont(page);
       await page.evaluate(() => document.fonts?.ready);
       // Playwright already puts the project name in the file, so the page name is enough here.
       await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true });

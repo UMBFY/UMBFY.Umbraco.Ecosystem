@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { signIn, backofficeOrigin } from "../lib/backoffice.mjs";
+import { signIn, openBackoffice } from "../lib/backoffice.mjs";
 
 /**
  * The backoffice half: the package's dashboards must load inside Umbraco, its property editors must all be
@@ -22,7 +22,7 @@ test.describe("Backoffice", () => {
     await signIn(page);
 
     for (const [pathname, tag] of dashboards) {
-      await page.goto(`${backofficeOrigin()}/umbraco/section/content/dashboard/${pathname}`, { waitUntil: "domcontentloaded" });
+      await openBackoffice(page, `section/content/dashboard/${pathname}`);
       // The dashboard is a custom element: it has rendered once it puts something on the page.
       await expect(page.locator(tag).first(), `${pathname} did not render ${tag}`).toBeAttached({ timeout: 45_000 });
       // Attached is not rendered: the element must also put something on the screen.

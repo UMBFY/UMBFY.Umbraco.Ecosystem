@@ -1005,3 +1005,19 @@ running on it, most likely a transaction left open on a second connection.
 `Hosting:Debug=false` is Umbraco's normal production setting, so a production site on SQLite can likely hang
 the same way when a website is created with the showcase. Not yet checked: SQL Server, Umbraco 17, and a
 website created without the showcase. The CI host is not switched to Debug, which would hide the defect.
+
+## 26. SQLite "database is locked" when a website is created — root cause fixed 2026-12-25
+
+**Cause, measured.** On an idle disposable host, `PRAGMA data_version` changed every 5 s, and the only table that
+changed was `umbracoDistributedJob`: Umbraco's distributed background-job runner. Umbraco's `ContentRelationsUpdate`
+(run after every save) reads, then deletes, in a deferred transaction with no lock, so a commit by that runner in
+between fails the save with `SQLITE_BUSY_SNAPSHOT` ("database is locked"); retrying in the same transaction cannot
+succeed. Before the fix, on a fresh Umbraco 18 host with the QA setup (`00-setup`, website "QA Blank" plus the
+Component Showcase): one run passed after a lock error in the log, the next failed with
+`The site could not be created: … SQLite Error 5: 'database is locked'`, the error CI showed on #538.
+
+**Fix.** `SqliteWriterFirstRelations` (Starter Kit) wraps that handler so its transaction starts as the writer on SQLite.
+
+**Evidence, local, Umbraco 18, five fresh hosts in a row, CI connection string (`Default Timeout=5`):** setup passed
+5 of 5 in 61–81 s each, with 0 "database is locked" entries in Umbraco's log and no retries (the test no longer
+retries). Unit tests pin the wrapped handler on Umbraco 17 and 18. CI confirmation: PENDING.
