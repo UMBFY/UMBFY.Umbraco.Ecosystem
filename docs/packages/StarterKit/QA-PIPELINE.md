@@ -131,6 +131,10 @@ on Windows and comparing across them would fail on font rendering alone. Only th
 far, so on another platform — the Windows runner included — `15-visual-regression` reports each page as
 BLOCKED, with the command that creates its baseline, rather than failing on an absence or inventing one.
 
+The Blank starter site uses the visitor's system font, which is another font on every machine. For the pictures
+the suite sets the theme's font tokens to Inter, from the `@fontsource-variable/inter` development dependency.
+Without that, lines wrap elsewhere and every page gets another height.
+
 A changed screenshot fails the run. A baseline is written only when a person passes `--update-snapshots`
 after looking at the diff, and commits it. CI writes none at all, not even a missing one: a baseline created
 by the run it is meant to check proves nothing. To add the Windows set, run the pipeline on that machine
