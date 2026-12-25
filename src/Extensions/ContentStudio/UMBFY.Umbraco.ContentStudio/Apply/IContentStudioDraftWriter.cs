@@ -4,7 +4,7 @@ namespace UMBFY.Umbraco.ContentStudio.Apply;
 
 /// <summary>
 /// Narrow draft-only content write surface. Production uses <see cref="UmbracoContentStudioDraftWriter"/> backed by
-/// <c>IContentEditingService.UpdateAsync</c>. Unit tests may substitute a fake. Never publishes.
+/// <c>IContentService</c>. Unit tests may substitute a fake. Never publishes.
 /// </summary>
 public interface IContentStudioDraftWriter
 {

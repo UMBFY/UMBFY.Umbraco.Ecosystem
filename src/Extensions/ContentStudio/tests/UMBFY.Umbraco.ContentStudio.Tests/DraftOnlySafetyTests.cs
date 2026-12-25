@@ -86,13 +86,14 @@ public sealed class DraftOnlySafetyTests
     }
 
     [Fact]
-    public void DraftWriter_CallsOnlyUpdateAsyncSurface()
+    public void DraftWriter_OnlySavesDrafts_AndNeverReplacesTheWholePage()
     {
-        string path = FindSource("UmbracoContentStudioDraftWriter.cs")!;
-        string source = StripComments(File.ReadAllText(path));
-        Assert.Contains("UpdateAsync", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("UpdateAndPublishAsync", source, StringComparison.Ordinal);
-        Assert.Contains("IContentEditingService", source, StringComparison.Ordinal);
+        string source = StripComments(File.ReadAllText(FindSource("UmbracoContentStudioDraftWriter.cs")!));
+        Assert.Contains("_content.Save(", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Publish", source, StringComparison.Ordinal);
+
+        // The editing service clears or converts every field that the change does not mention.
+        Assert.DoesNotContain("IContentEditingService", source, StringComparison.Ordinal);
     }
 
     private static string StripComments(string source)

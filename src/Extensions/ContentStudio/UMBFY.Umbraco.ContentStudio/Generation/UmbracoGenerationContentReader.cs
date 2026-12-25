@@ -80,6 +80,7 @@ public sealed class UmbracoGenerationContentReader : IGenerationContentReader
         {
             ContentKey = content.Key,
             ContentTypeKey = typeKey,
+            Name = (cultureOrNull is null ? null : content.GetCultureName(cultureOrNull)) ?? content.Name,
             ContentTypeAlias = alias,
             ContentVersionId = content.VersionId.ToString(),
             UpdateUtc = content.UpdateDate,

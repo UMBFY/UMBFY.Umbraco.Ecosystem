@@ -16,6 +16,9 @@ public sealed class GenerationContentSnapshot
 {
     public required Guid ContentKey { get; init; }
     public required Guid ContentTypeKey { get; init; }
+
+    /// <summary>The page's name, for people. Never sent to AI from here.</summary>
+    public string? Name { get; init; }
     public required string ContentTypeAlias { get; init; }
     public required string ContentVersionId { get; init; }
     public DateTime? UpdateUtc { get; init; }

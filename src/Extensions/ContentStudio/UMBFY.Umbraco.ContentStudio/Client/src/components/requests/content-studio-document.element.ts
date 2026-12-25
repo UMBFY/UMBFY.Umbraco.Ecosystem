@@ -21,6 +21,10 @@ export class ContentStudioDocumentElement extends UmbLitElement {
   @state()
   private _contentKey = "";
 
+  /** The language that is open in the editor; changes without this element being made again. */
+  @state()
+  private _culture = openCulture(location.pathname);
+
   @state()
   private _tab: DocumentTab = documentTabFromHash(location.hash);
 
@@ -35,20 +39,25 @@ export class ContentStudioDocumentElement extends UmbLitElement {
   override connectedCallback() {
     super.connectedCallback();
     window.addEventListener("hashchange", this.#onHash);
+    window.addEventListener("changestate", this.#onPath);
+    this.#onPath();
   }
 
   override disconnectedCallback() {
     window.removeEventListener("hashchange", this.#onHash);
+    window.removeEventListener("changestate", this.#onPath);
     super.disconnectedCallback();
   }
 
   #onHash = () => (this._tab = documentTabFromHash(location.hash));
 
+  #onPath = () => (this._culture = openCulture(location.pathname));
+
   async #ask() {
     const modals = await this.getContext(UMB_MODAL_MANAGER_CONTEXT);
     await modals
       ?.open(this, CONTENT_STUDIO_REQUEST_MODAL, {
-        data: { contentKey: this._contentKey, culture: openCulture(location.pathname) },
+        data: { contentKey: this._contentKey, culture: this._culture },
       })
       .onSubmit()
       .catch(() => undefined);
@@ -84,9 +93,9 @@ export class ContentStudioDocumentElement extends UmbLitElement {
         )}
       </uui-tab-group>
       ${this._tab === "write"
-        ? html`<umbfy-content-studio-ai-studio></umbfy-content-studio-ai-studio>`
+        ? html`<umbfy-content-studio-ai-studio .culture=${this._culture}></umbfy-content-studio-ai-studio>`
         : this._tab === "check"
-          ? html`<umbfy-content-studio-workspace></umbfy-content-studio-workspace>`
+          ? html`<umbfy-content-studio-workspace .culture=${this._culture}></umbfy-content-studio-workspace>`
           : html`<div class="page">${this.#renderRequests()}</div>`}`;
   }
 

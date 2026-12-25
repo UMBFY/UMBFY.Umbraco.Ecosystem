@@ -5,6 +5,8 @@ export type ContentRequestModalData = {
   contentKey: string;
   /** The language that is open in the editor. */
   culture?: string;
+  /** What to improve, when that is already known. */
+  operation?: string;
 };
 
 export const CONTENT_STUDIO_REQUEST_MODAL = new UmbModalToken<ContentRequestModalData, undefined>(

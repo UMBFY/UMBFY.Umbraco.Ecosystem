@@ -34,10 +34,6 @@ export class ContentStudioApplyConfirmModalElement extends UmbModalBaseElement<
                 </dd>
               </div>
               <div class="fact">
-                <dt>${this.localize.term("contentStudio_applyDocument")}</dt>
-                <dd><code>${data.contentKey}</code></dd>
-              </div>
-              <div class="fact">
                 <dt>${this.localize.term("contentStudio_applyCulture")}</dt>
                 <dd>${data.culture || this.localize.term("contentStudio_aiPreflightInvariant")}</dd>
               </div>

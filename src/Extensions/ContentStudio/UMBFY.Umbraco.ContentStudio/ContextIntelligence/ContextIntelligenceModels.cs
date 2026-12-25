@@ -74,7 +74,11 @@ public sealed class ContextIntelligenceSelection
     public bool ApprovedFactsTransmitted { get; init; }
     public bool AudienceHintTransmitted { get; init; }
     public IReadOnlyList<Guid> TransmittedManualSourceIds { get; init; } = [];
+    public IReadOnlyList<ContextIntelligenceKnowledgeSource> Sources { get; init; } = [];
 }
+
+/// <summary>A page or note AI may read, named the way people know it. The name is null when it has none.</summary>
+public sealed record ContextIntelligenceKnowledgeSource(Guid Id, string? Name, string Culture);
 
 public sealed class ContextIntelligenceSelectedKnowledge
 {
@@ -105,6 +109,9 @@ public sealed class ContextIntelligencePreflightView
     public IReadOnlyList<ContextIntelligenceSelectedKnowledge> TransmittedKnowledge { get; init; } = [];
     public IReadOnlyList<ContextIntelligenceSelectedKnowledge> AvailableKnowledge { get; init; } = [];
     public required IReadOnlyList<ContextIntelligenceExcludedSource> ExcludedSources { get; init; }
+
+    /// <summary>What a person can leave out of this request.</summary>
+    public IReadOnlyList<ContextIntelligenceKnowledgeSource> KnowledgeSources { get; init; } = [];
     public IReadOnlyList<string> Warnings { get; init; } = [];
     public required string GenerationObjective { get; init; }
     public string? ProviderId { get; init; }

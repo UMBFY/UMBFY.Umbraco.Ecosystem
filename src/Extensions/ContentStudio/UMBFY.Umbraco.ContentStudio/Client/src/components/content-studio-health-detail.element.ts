@@ -1,19 +1,32 @@
 import { css, customElement, html, nothing, property } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
+import { UMB_MODAL_MANAGER_CONTEXT } from "@umbraco-cms/backoffice/modal";
 import {
   failedFindings,
-  formatCoverage,
   formatScore,
   type ContentHealthAssessment,
+  type ContentHealthCategoryScore,
   type ContentHealthFinding,
 } from "../api/content-studio-health.api.js";
-import { CATEGORY_TERMS, PRIORITY_TERMS, SEVERITY_TERMS, STATUS_TERMS, priorityColor, severityColor } from "./health-terms.js";
+import { CONTENT_STUDIO_REQUEST_MODAL } from "../modals/content-request.modal.token.js";
+import {
+  CATEGORY_TERMS,
+  LEVEL_TERMS,
+  RULES,
+  SEVERITY_TERMS,
+  STATUS_TERMS,
+  ruleTerm,
+  ruleValues,
+  scoreLevel,
+  severityColor,
+  type RulePart,
+} from "./health-terms.js";
 
 const NOT_ASSESSED_STATUSES = new Set(["unknown", "permissionRestricted", "evaluationError"]);
 
 /**
- * Read-only presentation of one page's health assessment: scores, coverage, failed rules with remediation, and
- * the rules that could not be assessed. Shared by the dashboard and the document workspace view.
+ * What the check of one page found: the score, what to improve and how, and what is fine already. Shared by the
+ * dashboard and the page editor.
  */
 @customElement("umbfy-content-studio-health-detail")
 export class ContentStudioHealthDetailElement extends UmbLitElement {
@@ -25,115 +38,143 @@ export class ContentStudioHealthDetailElement extends UmbLitElement {
     return key ? this.localize.term(key) : id;
   }
 
+  /** The text for this rule in plain language, or the server's own for a rule this version does not know. */
+  #text(f: ContentHealthFinding, part: RulePart, fallback: string): string {
+    const rule = RULES[f.ruleId];
+    return rule ? this.localize.term(ruleTerm(rule, part), ...ruleValues(f.evidenceSummary)) : fallback;
+  }
+
+  async #writeWithAi(operation: string) {
+    const a = this.assessment;
+    if (!a) return;
+    const modals = await this.getContext(UMB_MODAL_MANAGER_CONTEXT);
+    await modals
+      ?.open(this, CONTENT_STUDIO_REQUEST_MODAL, {
+        data: { contentKey: a.contentKey, culture: a.culture ?? undefined, operation },
+      })
+      .onSubmit()
+      .catch(() => undefined);
+  }
+
   override render() {
     const a = this.assessment;
     if (!a) return nothing;
 
     const failed = failedFindings(a.findings);
+    const passed = a.findings.filter((f) => f.status === "pass");
     const notAssessed = a.findings.filter((f) => NOT_ASSESSED_STATUSES.has(f.status));
     // Server-side scope notices (for example "no published version") explain why there is no score.
     const scopeNotices = a.findings.filter((f) => f.ruleId.startsWith("scope."));
-    const passed = a.categoryScores.reduce((sum, c) => sum + c.passedRules, 0);
-    const notApplicable = a.categoryScores.reduce((sum, c) => sum + c.notApplicableRules, 0);
-    const score = formatScore(a.overallScore);
 
     return html`
-      <div class="summary">
-        <div class="metric">
-          ${score === undefined
-            ? html`<span class="metric-value muted">${this.localize.term("contentStudio_healthNoScore")}</span>`
-            : html`<span class="metric-value">${score}<small>/100</small></span>`}
-          <span class="metric-label">${this.localize.term("contentStudio_healthPageScore")}</span>
-          ${a.insufficientEvidence
-            ? html`<uui-tag look="secondary" color="warning"
-                >${this.localize.term("contentStudio_healthInsufficient")}</uui-tag
-              >`
-            : nothing}
-        </div>
-        <div class="metric">
-          <span class="metric-value">${formatCoverage(a.coverageRatio)}</span>
-          <span class="metric-label">${this.localize.term("contentStudio_healthCoverage")}</span>
-        </div>
-        <div class="metric">
-          <uui-tag look="primary" color=${priorityColor(a.priority)}
-            >${this.#term(PRIORITY_TERMS, a.priority)}</uui-tag
-          >
-          <span class="metric-label">${this.localize.term("contentStudio_healthColPriority")}</span>
-        </div>
-      </div>
-
-      ${a.insufficientEvidence
-        ? html`<p class="meta" role="status">${this.localize.term("contentStudio_healthInsufficientHelp")}</p>`
-        : nothing}
+      ${this.#renderScore(a, failed.length)}
       ${scopeNotices.map(
-        (f) => html`<p class="meta" role="status"><strong>${f.title}.</strong> ${f.explanation} ${f.remediation}</p>`,
+        (f) => html`<p class="muted" role="status"><strong>${f.title}.</strong> ${f.explanation} ${f.remediation}</p>`,
       )}
-
       ${a.categoryScores.length
-        ? html`<h4>${this.localize.term("contentStudio_healthCategoryScores")}</h4>
-            <ul class="categories">
-              ${a.categoryScores.map((c) => {
-                const catScore = formatScore(c.score);
-                return html`<li>
-                  <span>${this.#term(CATEGORY_TERMS, c.category)}</span>
-                  <strong>${catScore ?? this.localize.term("contentStudio_healthNoScore")}</strong>
-                  <span class="meta-inline">${formatCoverage(c.coverageRatio)}</span>
-                </li>`;
-              })}
+        ? html`<ul class="categories">
+            ${a.categoryScores.map((c) => this.#renderCategory(c))}
+          </ul>`
+        : nothing}
+      ${failed.length
+        ? html`<h4>${this.localize.term("contentStudio_healthToImprove")}</h4>
+            <ul class="findings">
+              ${failed.map((f) => this.#renderFinding(f))}
             </ul>`
         : nothing}
-
-      <p class="meta">
-        ${this.localize.term(
-          "contentStudio_healthCounts",
-          String(passed),
-          String(notApplicable),
-          String(notAssessed.length),
-        )}
-      </p>
-
-      ${failed.length === 0
-        ? html`<p class="ok" role="status">${this.localize.term("contentStudio_healthNoFindings")}</p>`
-        : html`<ul class="findings">
-            ${failed.map((f) => this.#renderFinding(f))}
-          </ul>`}
-
-      ${notAssessed.length
-        ? html`<details class="not-assessed">
-            <summary>${this.localize.term("contentStudio_healthNotAssessed")} (${notAssessed.length})</summary>
-            <p class="meta">${this.localize.term("contentStudio_healthNotAssessedHelp")}</p>
-            <ul class="findings">
-              ${notAssessed.map((f) => this.#renderFinding(f, true))}
+      ${passed.length
+        ? html`<details>
+            <summary>${this.localize.term("contentStudio_healthPassed", String(passed.length))}</summary>
+            <ul class="names">
+              ${passed.map(
+                (f) => html`<li><uui-icon name="icon-check"></uui-icon> ${this.#text(f, "Name", f.title)}</li>`,
+              )}
             </ul>
           </details>`
         : nothing}
-
-      <p class="meta">
-        ${this.localize.term("contentStudio_healthPolicy")}: <code>${a.scoringPolicyVersion}</code> ·
-        ${this.localize.term("contentStudio_healthAssessedAt")}: ${new Date(a.assessedUtc).toLocaleString()}
+      ${notAssessed.length
+        ? html`<details>
+            <summary>${this.localize.term("contentStudio_healthNotAssessed", String(notAssessed.length))}</summary>
+            <p class="muted">${this.localize.term("contentStudio_healthNotAssessedHelp")}</p>
+            <ul class="names">
+              ${notAssessed.map(
+                (f) => html`<li>${this.#text(f, "Name", f.title)} <span class="muted">· ${this.#term(STATUS_TERMS, f.status)}</span></li>`,
+              )}
+            </ul>
+          </details>`
+        : nothing}
+      <p class="muted small">
+        ${this.localize.term(
+          "contentStudio_healthAssessedAt",
+          this.localize.date(a.assessedUtc, { dateStyle: "medium", timeStyle: "short" }),
+        )}
       </p>
     `;
   }
 
-  #renderFinding(f: ContentHealthFinding, showStatus = false) {
-    return html`<li class="finding">
-      <div class="finding-head">
-        <uui-tag look="primary" color=${severityColor(f.severity)}>${this.#term(SEVERITY_TERMS, f.severity)}</uui-tag>
-        <uui-tag look="secondary">${this.#term(CATEGORY_TERMS, f.category)}</uui-tag>
-        ${showStatus ? html`<uui-tag look="secondary" color="warning">${this.#term(STATUS_TERMS, f.status)}</uui-tag>` : nothing}
-        <strong>${f.title}</strong>
+  #renderScore(a: ContentHealthAssessment, problems: number) {
+    const score = formatScore(a.overallScore);
+    const level = scoreLevel(a.overallScore);
+    return html`<div class="score" data-level=${level} data-testid="cs-health-score">
+      <div class="ring" style=${`--score: ${score ?? 0}`} role="img"
+        aria-label=${score ? this.localize.term("contentStudio_healthScoreOf", score) : this.localize.term(LEVEL_TERMS.none)}>
+        <span>${score ?? "–"}</span>
       </div>
-      <p>${f.explanation}</p>
-      ${f.propertyAlias
-        ? html`<p class="meta">${this.localize.term("contentStudio_healthProperty")}: <code>${f.propertyAlias}</code></p>`
-        : nothing}
-      ${f.evidenceSummary
-        ? html`<p class="meta">${this.localize.term("contentStudio_healthEvidence")}: ${f.evidenceSummary}</p>`
-        : nothing}
-      ${f.remediation
-        ? html`<p class="remediation">
-            <strong>${this.localize.term("contentStudio_healthRemediation")}:</strong> ${f.remediation}
-          </p>`
+      <div>
+        <strong class="verdict">${this.localize.term(LEVEL_TERMS[level])}</strong>
+        <p>
+          ${a.insufficientEvidence
+            ? this.localize.term("contentStudio_healthInsufficientHelp")
+            : problems === 0
+              ? this.localize.term("contentStudio_healthNoFindings")
+              : problems === 1
+                ? this.localize.term("contentStudio_healthOneProblem")
+                : this.localize.term("contentStudio_healthProblems", String(problems))}
+        </p>
+      </div>
+    </div>`;
+  }
+
+  #renderCategory(c: ContentHealthCategoryScore) {
+    const score = formatScore(c.score);
+    const checked = c.passedRules + c.failedRules;
+    return html`<li data-level=${scoreLevel(c.score)}>
+      <span class="category-name">${this.#term(CATEGORY_TERMS, c.category)}</span>
+      <span class="category-score">${score ?? this.localize.term("contentStudio_healthNoScore")}</span>
+      <span class="bar" aria-hidden="true"><span style=${`width: ${score ?? 0}%`}></span></span>
+      <span class="muted small">
+        ${checked
+          ? this.localize.term("contentStudio_healthChecksFine", String(c.passedRules), String(checked))
+          : this.localize.term("contentStudio_healthNothingToCheck")}
+      </span>
+    </li>`;
+  }
+
+  #renderFinding(f: ContentHealthFinding) {
+    const ai = RULES[f.ruleId]?.ai;
+    const fields = f.fieldNames ?? [];
+    return html`<li class="finding" data-severity=${f.severity} data-testid="cs-health-finding">
+      <div class="finding-text">
+        <div class="finding-head">
+          <strong>${this.#text(f, "Problem", f.title)}</strong>
+          <uui-tag look="secondary" color=${severityColor(f.severity)}>${this.#term(SEVERITY_TERMS, f.severity)}</uui-tag>
+        </div>
+        <p class="muted">${this.#text(f, "Why", f.explanation)}</p>
+        <p>${this.#text(f, "Fix", f.remediation)}</p>
+        ${fields.length
+          ? html`<p class="small">
+              <span class="muted">${this.localize.term(fields.length === 1 ? "contentStudio_healthField" : "contentStudio_healthFields")}</span>
+              ${fields.join(", ")}
+            </p>`
+          : nothing}
+      </div>
+      ${ai
+        ? html`<uui-button
+            look="outline"
+            data-testid="cs-health-ai"
+            label=${this.localize.term("contentStudio_healthWriteWithAi")}
+            @click=${() => void this.#writeWithAi(ai)}
+          ></uui-button>`
         : nothing}
     </li>`;
   }
@@ -144,102 +185,180 @@ export class ContentStudioHealthDetailElement extends UmbLitElement {
         display: block;
       }
 
-      .summary {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--uui-size-layout-1);
-        margin-bottom: var(--uui-size-space-4);
+      [data-level="good"] {
+        --level: var(--uui-color-positive);
+      }
+      [data-level="fair"] {
+        --level: var(--uui-color-warning);
+      }
+      [data-level="poor"] {
+        --level: var(--uui-color-danger);
+      }
+      [data-level="none"] {
+        --level: var(--uui-color-border-emphasis);
       }
 
-      .metric {
-        display: flex;
-        flex-direction: column;
-        gap: var(--uui-size-space-1);
-        align-items: flex-start;
+      p,
+      ul {
+        margin: 0;
+        padding: 0;
       }
 
-      .metric-value {
-        font-size: var(--uui-type-h3-size);
-        font-weight: 600;
+      ul {
+        list-style: none;
       }
 
-      .metric-value small {
+      .muted {
+        color: var(--uui-color-text-alt);
+      }
+
+      .small {
         font-size: var(--uui-type-small-size);
-        font-weight: 400;
-        color: var(--uui-color-text-alt);
       }
 
-      .muted,
-      .metric-label,
-      .meta,
-      .meta-inline {
-        color: var(--uui-color-text-alt);
+      .score {
+        display: flex;
+        align-items: center;
+        gap: var(--uui-size-space-5);
       }
 
-      .meta {
-        margin: var(--uui-size-space-3) 0 0;
+      .ring {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 5.5rem;
+        height: 5.5rem;
+        border-radius: 50%;
+        background: conic-gradient(var(--level) calc(var(--score) * 1%), var(--uui-color-surface-alt) 0);
       }
 
-      h4 {
-        margin: var(--uui-size-space-4) 0 var(--uui-size-space-2);
+      .ring span {
+        display: grid;
+        place-items: center;
+        width: 4.25rem;
+        height: 4.25rem;
+        border-radius: 50%;
+        background: var(--uui-color-surface);
+        font-size: 1.6rem;
+        font-weight: 700;
+      }
+
+      .verdict {
+        font-size: var(--uui-type-h4-size);
       }
 
       .categories {
-        list-style: none;
-        margin: 0;
-        padding: 0;
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-        gap: var(--uui-size-space-2);
+        grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+        gap: var(--uui-size-space-4);
+        margin-top: var(--uui-size-space-5);
       }
 
       .categories li {
-        display: flex;
-        gap: var(--uui-size-space-3);
+        display: grid;
+        grid-template-columns: 1fr auto;
         align-items: baseline;
-        justify-content: space-between;
+        gap: var(--uui-size-space-2) var(--uui-size-space-3);
+        padding: var(--uui-size-space-4);
+        border: 1px solid var(--uui-color-border);
+        border-radius: var(--uui-border-radius);
+      }
+
+      .category-name {
+        font-weight: 600;
+      }
+
+      .category-score {
+        font-weight: 700;
+      }
+
+      .bar,
+      .categories .small {
+        grid-column: 1 / -1;
+      }
+
+      .bar {
+        height: 6px;
+        overflow: hidden;
+        border-radius: 3px;
+        background: var(--uui-color-surface-alt);
+      }
+
+      .bar span {
+        display: block;
+        height: 100%;
+        background: var(--level);
+      }
+
+      h4 {
+        margin: var(--uui-size-space-6) 0 var(--uui-size-space-3);
       }
 
       .findings {
-        list-style: none;
-        margin: var(--uui-size-space-4) 0 0;
-        padding: 0;
         display: flex;
         flex-direction: column;
-        gap: var(--uui-size-space-4);
+        gap: var(--uui-size-space-3);
       }
 
       .finding {
-        border-left: 3px solid var(--uui-color-border-emphasis);
-        padding-left: var(--uui-size-space-4);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--uui-size-space-4);
+        padding: var(--uui-size-space-4) var(--uui-size-space-5);
+        border: 1px solid var(--uui-color-border);
+        border-left: 4px solid var(--uui-color-border-emphasis);
+        border-radius: var(--uui-border-radius);
+      }
+
+      .finding[data-severity="critical"] {
+        border-left-color: var(--uui-color-danger);
+      }
+
+      .finding[data-severity="warning"] {
+        border-left-color: var(--uui-color-warning);
+      }
+
+      .finding-text {
+        flex: 1 1 22rem;
+        display: flex;
+        flex-direction: column;
+        gap: var(--uui-size-space-1);
+        max-width: 48rem;
       }
 
       .finding-head {
         display: flex;
         flex-wrap: wrap;
-        gap: var(--uui-size-space-2);
         align-items: center;
+        gap: var(--uui-size-space-3);
       }
 
-      .finding p {
-        margin: var(--uui-size-space-2) 0 0;
+      details {
+        margin-top: var(--uui-size-space-5);
       }
 
-      .remediation {
-        color: var(--uui-color-text);
+      summary {
+        cursor: pointer;
+        font-weight: 600;
       }
 
-      .ok {
+      details > p,
+      .names {
+        margin-top: var(--uui-size-space-3);
+      }
+
+      .names li {
+        padding: var(--uui-size-space-1) 0;
+      }
+
+      .names uui-icon {
         color: var(--uui-color-positive-standalone);
       }
 
-      .not-assessed {
-        margin-top: var(--uui-size-space-4);
-      }
-
-      .not-assessed summary {
-        cursor: pointer;
-        font-weight: 600;
+      details + p {
+        margin-top: var(--uui-size-space-5);
       }
     `,
   ];

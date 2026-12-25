@@ -5,7 +5,7 @@
 
 ## What BookkeepingIncomplete means
 
-After `IContentEditingService.UpdateAsync` (draft) succeeds, package bookkeeping may still fail:
+After `IContentService.Save` (draft) succeeds, package bookkeeping may still fail:
 
 | Path | When | Package state | Content |
 | --- | --- | --- | --- |

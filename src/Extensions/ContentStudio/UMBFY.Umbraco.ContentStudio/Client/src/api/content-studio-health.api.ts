@@ -43,6 +43,8 @@ export interface ContentHealthFinding {
   explanation: string;
   remediation: string;
   propertyAlias?: string | null;
+  /** The fields this is about, by the names editors see. */
+  fieldNames?: string[];
   blockPath?: string | null;
   evidenceSummary?: string | null;
   scoreWeight?: number | null;

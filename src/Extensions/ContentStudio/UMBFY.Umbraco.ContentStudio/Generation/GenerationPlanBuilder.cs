@@ -157,6 +157,7 @@ public sealed class GenerationPlanBuilder : IGenerationPlanBuilder
                 MaxChars = ResolveMaxChars(role, property),
                 ValidationRegExp = property.ValidationRegExp,
                 CurrentValue = current,
+                Name = property.Name,
             });
         }
 

@@ -1,4 +1,4 @@
-import { css, customElement, html, nothing, state } from "@umbraco-cms/backoffice/external/lit";
+import { css, customElement, html, nothing, property, state, type PropertyValues } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { UMB_ENTITY_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/workspace";
@@ -34,7 +34,9 @@ import { CONTENT_STUDIO_AI_PREFLIGHT_MODAL } from "../modals/ai-preflight.modal.
 import { CONTENT_STUDIO_PROPOSAL_REVIEW_MODAL } from "../modals/proposal-review.modal.token.js";
 import { contentStudioSelectStyles, selectOptions } from "../ui/select.js";
 import { defaultModel, modelName, modelsFor } from "./studio/ai-model-choice.js";
+import { semanticRoleLabel } from "./studio/semantic-role-labels.js";
 import "./studio/content-studio-ai-model-select.element.js";
+import "./studio/content-studio-knowledge-choice.element.js";
 
 const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
   unauthorized: "contentStudio_statusUnauthorized",
@@ -86,7 +88,11 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
   @state() private _documentName = "";
   @state() private _culture = "";
 
+  /** The language to write in; empty for a page without languages. */
+  @property({ attribute: false }) culture = "";
+
   #unique: string | undefined | null = null;
+  #statusShown = false;
   #abort?: AbortController;
   #pollAbort?: AbortController;
 
@@ -101,6 +107,15 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
         void this.#load();
       });
     });
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    // The outcome stands below a long form, so bring it into view when it first appears.
+    const status = this.renderRoot.querySelector("#cs-ai-job");
+    if (status && !this.#statusShown) status.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    this.#statusShown = !!status;
+    // The first load waits for the key of the page; later ones follow the language.
+    if (changed.has("culture") && this.#unique !== null) void this.#load();
   }
 
   override disconnectedCallback(): void {
@@ -140,12 +155,13 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
       const inventory = await fetchContentStudioInventoryItem(
         () => this.#authConfig(),
         this.#unique,
-        undefined,
+        this.culture || undefined,
         abort.signal,
       );
       this._siteRootKey = inventory.siteRootKey || EMPTY_GUID;
       this._documentName = inventory.name;
-      this._culture = inventory.culture ?? "";
+      this._culture = this.culture;
+      this._selectedRoles = [];
 
       const [readiness, choices] = await Promise.all([
         fetchGenerationReadiness(
@@ -250,12 +266,6 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
 
   #selectedItems(): GenerationPlanPreviewItem[] {
     return (this._plan?.items ?? []).filter((i) => this._selectedRoles.includes(i.role));
-  }
-
-  #knowledgeSourcesForExclusion(): string[] {
-    const pool =
-      this._contextPreflight?.availableKnowledge ?? this._contextPreflight?.selectedKnowledge ?? [];
-    return [...new Set(pool.map((k) => k.sourceId).filter(Boolean))];
   }
 
   #truncatePreview(value: string, max = 160): string {
@@ -370,13 +380,13 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
         data: {
           documentName: this._documentName,
           culture: this._culture,
-          propertyLabels: selected.map((i) => `${i.role} (${i.propertyAlias})`),
+          propertyLabels: selected.map((i) => i.label || i.propertyAlias),
           connectionHost: model.host,
           connectionName: model.connectionName,
           modelId: model.modelId,
           continuesWith: estimate.continuesWith,
           businessProfileName: this._contextPreflight?.businessProfileDisplayName ?? undefined,
-          generationObjective: this._operation,
+          generationObjective: this.localize.term(OPERATION_OPTIONS.find((o) => o.value === this._operation)?.term ?? ""),
           dataCategories: categories,
           estimatedUsage: estimate.estimatedUsage + (this._contextPreflight?.estimatedTokens ?? 0),
           requiresConfirmation: estimate.requiresConfirmation,
@@ -493,9 +503,7 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
   #renderReadiness() {
     const readiness = this._readiness;
     if (!readiness) return nothing;
-    if (readiness.ready) {
-      return html`<p class="ok" role="status">${this.localize.term("contentStudio_aiStudioReady")}</p>`;
-    }
+    if (readiness.ready) return nothing;
     return html`
       <uui-box headline=${this.localize.term("contentStudio_aiStudioReadiness")}>
         <ul class="issues">
@@ -558,7 +566,6 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
             <div class="prop-card-main">
               <div class="prop-card-title">
                 <span class="prop-label">${item.label}</span>
-                <span class="role">${item.role}</span>
               </div>
               <p class="preview">${this.#truncatePreview(item.currentValuePreview || "")}</p>
               ${item.maxChars
@@ -580,11 +587,6 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
                 @change=${(e: Event) =>
                   this.#toggleRole(item.role, (e.target as HTMLInputElement).checked)}
               ></uui-toggle>
-              <uui-tag look="secondary" color=${included ? "positive" : "default"}
-                >${included
-                  ? this.localize.term("contentStudio_aiStudioInclude")
-                  : this.localize.term("contentStudio_aiStudioSkip")}</uui-tag
-              >
             </div>
           </div>`;
         })}
@@ -624,41 +626,19 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
             ? html`<p>
                 <strong>${this.localize.term("contentStudio_aiStudioBusinessProfile")}:</strong>
                 ${this._contextPreflight.businessProfileDisplayName}
-                ${this._contextPreflight.businessProfileStatus
+                ${this._contextPreflight.businessProfileStatus && this._contextPreflight.businessProfileStatus !== "Active"
                   ? html` (${this._contextPreflight.businessProfileStatus})`
                   : nothing}
               </p>`
             : nothing}
-          ${this.#knowledgeSourcesForExclusion().length
-            ? html`<div>
-                <p><strong>${this.localize.term("contentStudio_aiStudioKnowledgeExclusions")}</strong></p>
-                ${this.#knowledgeSourcesForExclusion().map(
-                  (sourceId) => html`<uui-checkbox
-                    .checked=${this._excludedKnowledgeSourceIds.includes(sourceId)}
-                    @change=${(e: Event) => {
-                      const checked = (e.target as HTMLInputElement).checked;
-                      this._excludedKnowledgeSourceIds = checked
-                        ? [...new Set([...this._excludedKnowledgeSourceIds, sourceId])]
-                        : this._excludedKnowledgeSourceIds.filter((id) => id !== sourceId);
-                      void this.#refreshBusinessContextAvailability();
-                    }}
-                    >${sourceId}</uui-checkbox
-                  >`,
-                )}
-              </div>`
-            : nothing}
-          ${this._includeBusinessContext && this._contextPreflight
-            ? html`<p>
-                ${this.localize.term("contentStudio_aiStudioKnowledgeItems")}:
-                ${String(
-                  (this._contextPreflight.transmittedKnowledge ?? this._contextPreflight.selectedKnowledge).length,
-                )}
-                /
-                ${String(
-                  (this._contextPreflight.availableKnowledge ?? this._contextPreflight.selectedKnowledge).length,
-                )}
-              </p>`
-            : nothing}
+          <umbfy-content-studio-knowledge-choice
+            .sources=${this._contextPreflight?.knowledgeSources ?? []}
+            .excluded=${this._excludedKnowledgeSourceIds}
+            @umbfy-knowledge-change=${(e: CustomEvent<string[]>) => {
+              this._excludedKnowledgeSourceIds = e.detail;
+              void this.#refreshBusinessContextAvailability();
+            }}
+          ></umbfy-content-studio-knowledge-choice>
           ${(this._contextPreflight?.warnings ?? []).map((w) => html`<p class="unsupported">${w}</p>`)}
           ${this._contextPreflight?.blockers?.length
             ? html`<p class="unsupported" role="alert">
@@ -670,14 +650,17 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
         <uui-box headline=${this.localize.term("contentStudio_aiStudioProperties")}>
           ${this.#renderPropertyPicker()}
           ${(this._plan?.unsupported ?? []).length
-            ? html`<div class="unsupported" role="status">
-                <strong>${this.localize.term("contentStudio_aiStudioUnsupported")}</strong>
-                <ul>
-                  ${(this._plan?.unsupported ?? []).map(
-                    (u) => html`<li>${u.role}: ${u.reason}</li>`,
-                  )}
-                </ul>
-              </div>`
+            ? html`<details class="unsupported">
+                <summary>
+                  ${this.localize.term("contentStudio_aiStudioUnsupported", String(this._plan?.unsupported.length ?? 0))}
+                </summary>
+                <p>${this.localize.term("contentStudio_aiStudioUnsupportedHelp")}</p>
+                <p>
+                  ${(this._plan?.unsupported ?? [])
+                    .map((u) => semanticRoleLabel((key) => this.localize.term(key), u.role))
+                    .join(", ")}
+                </p>
+              </details>`
             : nothing}
         </uui-box>
 
@@ -737,13 +720,12 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
     if (!job) return nothing;
     const cancellable = isCancellableJobState(job.state, job.cancelRequested);
     return html`
-      <uui-box headline=${this.localize.term("contentStudio_aiStudioJobStatus")}>
+      <uui-box id="cs-ai-job" headline=${this.localize.term("contentStudio_aiStudioJobStatus")}>
         <div class="job" aria-live="polite">
           <div class="job-state">
             <uui-tag look="secondary" color=${this.#jobStateColor(job.state)}
               >${this.#jobStateLabel(job.state)}</uui-tag
             >
-            ${job.failureKind ? html`<span class="meta">${job.failureKind}</span>` : nothing}
           </div>
           ${job.failureMessage ? html`<p class="failure" role="status">${job.failureMessage}</p>` : nothing}
           <div class="job-actions">
@@ -801,11 +783,6 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
         margin: var(--uui-size-space-2) 0 0;
         color: var(--uui-color-text-alt);
         max-width: 48rem;
-      }
-
-      .ok {
-        margin: 0;
-        color: var(--uui-color-positive-standalone);
       }
 
       .composer {
@@ -913,12 +890,6 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
         align-items: flex-end;
         gap: var(--uui-size-space-2);
       }
-
-      .role {
-        color: var(--uui-color-text-alt);
-        font-size: var(--uui-type-small-size);
-      }
-
       .preview {
         margin: 0;
         color: var(--uui-color-text-alt);
@@ -935,9 +906,16 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
         font-size: var(--uui-type-small-size);
       }
 
-      .unsupported ul {
+      .unsupported summary {
+        cursor: pointer;
+      }
+
+      .unsupported p {
         margin: var(--uui-size-space-2) 0 0;
-        padding-left: var(--uui-size-space-5);
+      }
+
+      .prop-card uui-tag {
+        width: fit-content;
       }
 
       .char-count {

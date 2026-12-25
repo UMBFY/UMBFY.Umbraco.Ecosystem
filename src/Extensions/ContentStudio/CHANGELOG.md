@@ -3,6 +3,20 @@
 ## Unreleased
 
 ### Next
+- **Fixed:** accepting a text could empty other fields of the same page. Fields that point to another page, such as the header,
+  footer, theme and site settings of the Starter Kit, lost their value, so the logo and the design disappeared. Only the
+  accepted text is written now; every other value stays exactly as it was stored. Pages that were already changed must be
+  repaired by hand: choose the header, footer and settings again, or go back to an earlier version in Umbraco.
+- **Fixed:** a translated block keeps the layout, the settings and the choices of the original block. A text you do not accept
+  no longer removes its block: the block shows the words of the original language.
+- **Fixed:** a design choice that is stored as text, such as a colour or a CSS class, is not sent to AI for translation.
+- **Changed:** when a page is translated again, drop-down lists, numbers and switches inside blocks follow the original. Own
+  pictures, links and own texts of the translation stay.
+- **Fixed:** "Write now" and "Check this page" use the language that is open in the editor. On a page with languages they
+  reported empty fields.
+- **Changed:** "Check this page" says in plain words what is wrong, why it matters and what to do, with a button to let AI
+  write a missing search text. The most important point is on top.
+- **Changed:** the list of pages AI may read shows their names, can be searched, and is closed at first.
 - **Added:** plans. A website on a live address needs a plan to start work with AI; the free one is enough, after connecting the
   site in the UMBFY Hub. Local test sites need none. Features and numbers come from the plan, never from the package, and forms
   show how many new and translated pages are left. See `docs/packages/ContentStudio/LICENSING.md`.

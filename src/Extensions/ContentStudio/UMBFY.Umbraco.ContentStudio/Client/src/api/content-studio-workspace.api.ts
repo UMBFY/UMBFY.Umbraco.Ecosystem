@@ -165,6 +165,8 @@ export interface ContextIntelligencePreflightView {
   transmittedKnowledge?: { sourceId: string; itemId: string; semanticRole: string; contentFingerprint: string }[];
   availableKnowledge?: { sourceId: string; itemId: string; semanticRole: string; contentFingerprint: string }[];
   excludedSources: { id: string; reason: string }[];
+  /** The pages and notes that can be left out of this request. */
+  knowledgeSources?: { id: string; name?: string | null; culture: string }[];
   generationObjective: string;
   providerId?: string | null;
   modelId?: string | null;

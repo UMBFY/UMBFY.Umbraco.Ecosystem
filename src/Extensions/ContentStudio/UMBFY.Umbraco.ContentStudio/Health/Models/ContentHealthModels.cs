@@ -164,6 +164,9 @@ public sealed class ContentHealthFinding
 
     public string? PropertyAlias { get; init; }
 
+    /// <summary>The fields this is about, by the names editors see.</summary>
+    public IReadOnlyList<string> FieldNames { get; set; } = [];
+
     public string? BlockPath { get; init; }
 
     public string? EvidenceSummary { get; init; }

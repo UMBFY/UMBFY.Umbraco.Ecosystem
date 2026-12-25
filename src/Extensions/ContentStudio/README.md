@@ -175,10 +175,10 @@ Apply / revert API (Content section; draft only — never publish):
 - `POST …/ai/apply/{applyId}/revert/preflight`
 - `POST …/ai/apply/{applyId}/revert`
 
-Backoffice surfaces (0.3.9): document workspace **AI Studio**, proposal review with **Apply to draft** + conflict-aware
+Backoffice surfaces (0.3.9): document workspace **AI Studio**, proposal review with **Save to draft** + conflict-aware
 **Revert**, confirmation modal, unsaved-workspace guard, dashboard **Proposals** and **AI history** tabs.
 
-Apply/revert saves drafts only through `IContentEditingService.UpdateAsync`. Jobs still never publish. Production
+Apply/revert changes only the accepted properties and saves the draft through `IContentService.Save`. Jobs still never publish. Production
 registers the schema-driven generation executor (0.3.6). Core never references the OpenAI package.
 
 **For provider package authors:** make outbound calls through the core egress client so every policy above applies:

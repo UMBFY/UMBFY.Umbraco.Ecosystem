@@ -588,6 +588,53 @@ public sealed class ContextIntelligenceHardeningTests
         Assert.DoesNotContain("approved business facts", harness.Provider.LastStructuredRequest!.Instructions, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task KnowledgeSource_ShowsTheNameOfItsPage_OnlyToSomeoneWhoMaySeeThePage(bool allowed)
+    {
+        (ContextIntelligenceJobContext context, InMemoryBusinessProfileStore profiles, InMemoryKnowledgeExtractionStore knowledge, _) =
+            await SeedTransmittedKnowledgeAsync();
+        KnowledgeSourceDto source = (await profiles.ListKnowledgeSourcesAsync(context.ProfileId)).Single();
+        source.ContentKey = Guid.NewGuid();
+        source.DisplayLabel = string.Empty;
+        await profiles.UpdateKnowledgeSourceAsync(source, source.Revision, Audit(context.ProfileId, BusinessAuditAction.KnowledgeRegister));
+        var access = new FakeAccessService();
+        if (!allowed)
+            access.DeniedSites.Add(source.ContentKey);
+        var roots = new FakeWebsiteRootValidator();
+        roots.ValidRoots.Add(context.SiteRootKey);
+        var page = new GenerationContentSnapshot
+        {
+            ContentKey = source.ContentKey,
+            ContentTypeKey = Guid.NewGuid(),
+            ContentTypeAlias = "page",
+            ContentVersionId = "1",
+            UpdateUtc = DateTime.UtcNow,
+            IsExcluded = false,
+            Name = "Our prices",
+            PropertyValues = new Dictionary<string, string?>(),
+        };
+
+        ContextIntelligenceBundle bundle = await ContextIntelligenceAssemblerFactory
+            .Create(profiles, knowledge, access, roots, contentReader: new StubGenerationContentReaderForJobs(page))
+            .AssembleAsync(
+                new ContextIntelligenceRequest
+                {
+                    SiteRootKey = context.SiteRootKey,
+                    ContentTypeKey = Guid.NewGuid(),
+                    Culture = "en-US",
+                    SchemaFingerprint = "fp",
+                    SemanticMappingFingerprint = "map",
+                    MappingRevision = 1,
+                    RequestedRoles = [SemanticRole.PageHeading],
+                },
+                includeBusinessContext: true,
+                new FakeUser());
+
+        Assert.Equal(allowed ? "Our prices" : null, Assert.Single(bundle.Selection.Sources).Name);
+    }
+
     [Fact]
     public async Task KnowledgeSelector_ExcludesSource_OnWrongSiteRoot()
     {

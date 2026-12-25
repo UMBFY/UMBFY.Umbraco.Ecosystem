@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
@@ -12,6 +13,7 @@ using Umbraco.Cms.Core.PropertyEditors;
 using Umbraco.Cms.Core.Serialization;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Strings;
+using Umbraco.Cms.Infrastructure.Search;
 using Xunit;
 
 using UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
@@ -111,6 +113,16 @@ public sealed class ContentStudioHost : IAsyncLifetime
         builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(_root, "keys")));
         builder.Services.AddSingleton<IContentStudioAiProvider>(Ai);
         builder.CreateUmbracoBuilder().AddBackOffice().AddWebsite().AddComposers().Build();
+
+        // Search indexing starts a minute after the site. It reads the list of types again and again, and on SQLite it can
+        // put a list from before a save back into the cache: a type that a test has just created is then not found.
+        // Tests that search fill the index themselves.
+        builder.Services.AddUnique(DispatchProxy.Create<IUmbracoIndexingHandler, NoIndexing>());
+        ServiceDescriptor[] rebuilds =
+            [.. builder.Services.Where(s => !s.IsKeyedService && s.ImplementationType?.Name.StartsWith("RebuildOnStart", StringComparison.Ordinal) == true)];
+        Assert.NotEmpty(rebuilds);
+        foreach (ServiceDescriptor rebuild in rebuilds)
+            builder.Services.Remove(rebuild);
 
         _app = builder.Build();
         await _app.BootUmbracoAsync();
@@ -388,5 +400,11 @@ public sealed class ContentStudioHost : IAsyncLifetime
         var attempt = await Get<IContentTypeService>().CreateAsync(type, Admin.Key);
         Assert.True(attempt.Success, $"{alias}: {attempt.Result}");
         return Get<IContentTypeService>().Get(type.Key)!;
+    }
+
+    /// <summary>Answers that indexing is off.</summary>
+    public class NoIndexing : DispatchProxy
+    {
+        protected override object? Invoke(MethodInfo? method, object?[]? args) => method!.ReturnType == typeof(bool) ? false : null;
     }
 }
