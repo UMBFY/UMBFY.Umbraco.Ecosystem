@@ -41,8 +41,8 @@ the host the application listens on:
 `00-setup` removes the Component Showcase from the website under test and installs it again, so the run
 tests the generator's current output rather than whatever an earlier run left behind. That deletes content,
 so it is guarded: a website **this run created** is its own to empty, and any other website is refused
-unless `UMBFY_QA_ALLOW_SITE` names that exact website. On a clean host the pipeline creates "QA Pipeline"
-for itself and needs nothing. On a development host that already carries a website, name it:
+unless `UMBFY_QA_ALLOW_SITE` names that exact website. On a clean host the pipeline creates "QA Blank"
+(the Blank starter site in its own look, which is what the visual baselines show) for itself and needs nothing. On a development host that already carries a website, name it:
 
 ```bash
 UMBFY_QA_ALLOW_SITE='QA Blank' npm run qa:starter-kit

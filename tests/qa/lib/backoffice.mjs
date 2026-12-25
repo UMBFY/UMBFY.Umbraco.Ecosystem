@@ -62,6 +62,15 @@ export async function signIn(page) {
   return { api, origin };
 }
 
+/**
+ * Opens a backoffice page once the current one has finished loading. Navigating away earlier cancels requests that
+ * are still running, and WebKit and Firefox log each of those as an error the package did not make.
+ */
+export async function openBackoffice(page, path) {
+  await page.waitForLoadState("networkidle", { timeout: 45_000 });
+  await page.goto(`${backofficeOrigin()}/umbraco/${path}`, { waitUntil: "domcontentloaded" });
+}
+
 /** The website the front-end suites run against, and the Starter Kit nodes under it. */
 export async function siteUnderTest(api) {
   const status = await api("umbfy/starter-kit/getting-started");
@@ -73,8 +82,12 @@ export async function siteUnderTest(api) {
   return site;
 }
 
-/** The name this pipeline gives the website it creates for itself. */
-export const QA_SITE_NAME = "QA Pipeline";
+/**
+ * The website this pipeline creates for itself: the Blank starter site in the look it ships with. The visual
+ * baselines were taken of exactly this website, and its name is on every page, so changing either changes them all.
+ */
+export const QA_SITE_NAME = "QA Blank";
+const QA_KIT = "blank";
 
 /**
  * The website the whole run works on, created if the host has none. A clean CI host starts with an empty
@@ -89,15 +102,14 @@ export async function ensureSiteUnderTest(api) {
   if (existing) return { ...existing, createdByThisRun: false };
 
   const catalog = await api("umbfy/starter-kit/starter-sites");
-  const kit = catalog.body?.kits?.[0] ?? catalog.body?.items?.[0];
-  const theme = kit?.themes?.[0] ?? catalog.body?.themes?.[0];
-  if (!kit) throw new Error("the host offers no starter site to create");
+  const kit = (catalog.body?.kits ?? catalog.body?.items ?? []).find((k) => (k.id ?? k.kitId) === QA_KIT);
+  if (!kit?.defaultThemeId) throw new Error(`the host does not offer the "${QA_KIT}" starter site with a theme`);
 
   const created = await api("umbfy/starter-kit/starter-sites", {
     method: "POST",
     data: {
       kitId: kit.id ?? kit.kitId,
-      themeId: theme?.id ?? theme ?? "",
+      themeId: kit.defaultThemeId,
       siteName: QA_SITE_NAME,
       includeComponentShowcase: true,
     },
