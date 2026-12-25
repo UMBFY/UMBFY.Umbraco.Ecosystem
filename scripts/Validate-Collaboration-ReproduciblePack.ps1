@@ -60,9 +60,7 @@ function Get-PackageFingerprint {
             $meta.title,
             $meta.projectUrl,
             $meta.license.InnerText,
-            $meta.tags,
-            $meta.repository.url,
-            $meta.repository.type
+            $meta.tags
         ) -join '|'
 
         # Reject machine-specific paths in entry names / nuspec.

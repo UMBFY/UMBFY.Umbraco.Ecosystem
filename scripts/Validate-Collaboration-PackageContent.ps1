@@ -102,9 +102,8 @@ try {
         if (-not $meta.icon) { $failures.Add('PackageIcon missing') }
         if (-not $meta.readme) { $failures.Add('PackageReadmeFile missing') }
         if (-not $meta.license -and -not $meta.licenseUrl) { $failures.Add('License missing') }
-        if (-not $meta.repository -or -not $meta.repository.url) { $failures.Add('RepositoryUrl missing') }
-        if ($meta.repository -and $meta.repository.type -ne 'git') { $failures.Add("RepositoryType is '$($meta.repository.type)'") }
-        if (-not $meta.projectUrl) { $failures.Add('PackageProjectUrl missing') }
+        if ($meta.PSObject.Properties.Name -contains 'repository') { $failures.Add('Repository element must not be published') }
+        if (-not ($meta.PSObject.Properties.Name -contains 'projectUrl') -or $meta.projectUrl -notmatch '^https://www\.umbfy\.com/?$') { $failures.Add('PackageProjectUrl must be https://www.umbfy.com') }
         if ($meta.tags -notmatch 'umbraco-marketplace') { $failures.Add('PackageTags missing umbraco-marketplace') }
         if ([string]::IsNullOrWhiteSpace($meta.copyright) -or $meta.copyright -notmatch 'UMBFY') { $failures.Add('Copyright missing UMBFY') }
         if ([string]::IsNullOrWhiteSpace($meta.description)) { $failures.Add('Description missing') }
