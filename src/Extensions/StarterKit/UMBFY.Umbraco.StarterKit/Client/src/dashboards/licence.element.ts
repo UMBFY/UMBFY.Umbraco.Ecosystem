@@ -11,6 +11,7 @@ import {
   type InstalledLicence,
   type LicensingStatus,
   type PortalSubscription,
+  describeLimit,
 } from "../api/licensing.api.js";
 import "./licence-issuer.element.js";
 
@@ -158,6 +159,7 @@ export class UmbfyLicenceElement extends UmbLitElement {
       </div>
       <dl>
         ${sub.validUntil ? html`<dt>Valid until</dt><dd>${new Date(sub.validUntil).toLocaleDateString()}</dd>` : nothing}
+        ${(sub.limits ?? []).map((limit) => html`<dt>${limit.name}</dt><dd>${describeLimit(limit)}</dd>`)}
         ${sub.manageSubscriptionUrl
           ? html`<dt>Manage</dt><dd><a href=${sub.manageSubscriptionUrl} target="_blank" rel="noopener">Plans and billing in the UMBFY portal</a></dd>`
           : nothing}

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added
+
+- **Free plans with limits.** The portal's free plan (billing type Free) works for the Starter Kit: its features are
+  ticked in Admin like any plan, and two limits per website can be set on it, counted by the UMBFY portal:
+  `starter-kit.websites` (Create a website and Clone) and `starter-kit.pages` (new Page and Article pages, also by
+  copying). A limit applies only when the subscription lists it and no licence key is installed; plans without a
+  limit send nothing. The Licence tab shows each limit and what is used. Needs Shared 1.2.0 and Hub 1.1.0.
+  See LICENSING.md › Free plans and their limits.
+
 ### Fixed
 
 - **Creating a website could hang for minutes on SQLite (RELEASE-GATES §26).**

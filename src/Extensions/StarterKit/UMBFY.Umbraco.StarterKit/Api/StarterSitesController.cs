@@ -36,6 +36,7 @@ public sealed class StarterSitesController : ManagementApiControllerBase
     private readonly IStarterKitSchemaUpgrader _upgrader;
     private readonly StarterKitProvisioningGate _gate;
     private readonly Licensing.IUmbfyLicensing _licensing;
+    private readonly Licensing.IStarterKitAllowances _allowances;
 
     public StarterSitesController(
         IStarterSiteCatalog catalog,
@@ -47,9 +48,11 @@ public sealed class StarterSitesController : ManagementApiControllerBase
         ISiteProvisioningService provisioning,
         IStarterKitSchemaUpgrader upgrader,
         StarterKitProvisioningGate gate,
-        Licensing.IUmbfyLicensing licensing)
+        Licensing.IUmbfyLicensing licensing,
+        Licensing.IStarterKitAllowances allowances)
     {
         _licensing = licensing;
+        _allowances = allowances;
         _upgrader = upgrader;
         _gate = gate;
         _provisioning = provisioning;
@@ -141,10 +144,31 @@ public sealed class StarterSitesController : ManagementApiControllerBase
             return BadRequest(new StarterSiteImportResponse { Success = false, Error = locked });
         }
 
-        int userId = _security.BackOfficeSecurity?.CurrentUser?.Id ?? -1; // -1 = the Umbraco super user
-        StarterSiteImportResult result = await _importer
-            .ImportAsync(new StarterSiteImportRequest(model.KitId, model.ThemeId, model.SiteName, model.Hostname), userId, cancellationToken)
+        // A plan that limits websites (a free plan) is counted by the UMBFY portal; its pages are part of the website.
+        Licensing.StarterKitAllowanceReservation website = await _allowances
+            .ReserveAsync(Licensing.StarterKitAllowanceKeys.Websites, [Guid.NewGuid().ToString("D")], cancellationToken)
             .ConfigureAwait(false);
+        if (!website.Allowed)
+        {
+            return BadRequest(new StarterSiteImportResponse { Success = false, Error = website.Error });
+        }
+
+        using IDisposable websitePages = _allowances.SuppressPages();
+        int userId = _security.BackOfficeSecurity?.CurrentUser?.Id ?? -1; // -1 = the Umbraco super user
+        StarterSiteImportResult result;
+        try
+        {
+            result = await _importer
+                .ImportAsync(new StarterSiteImportRequest(model.KitId, model.ThemeId, model.SiteName, model.Hostname), userId, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch
+        {
+            await _allowances.CompleteAsync(website, succeeded: false, CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+
+        await _allowances.CompleteAsync(website, result.Success, CancellationToken.None).ConfigureAwait(false);
         string? editorGroup = null;
         List<string> warnings = [.. result.Warnings];
         if (result.Success && model.CreateEditorGroup && result.HomeKey is { } homeKey)
@@ -205,6 +229,7 @@ public sealed class StarterSitesController : ManagementApiControllerBase
     public async Task<IActionResult> InstallShowcase(Guid homeKey, CancellationToken cancellationToken)
     {
         int userId = _security.BackOfficeSecurity?.CurrentUser?.Id ?? -1;
+        using IDisposable demoPages = _allowances.SuppressPages(); // demonstration pages do not count as the site's pages
         ShowcaseInstallResult result = await _showcase.InstallAsync(homeKey, userId, cancellationToken).ConfigureAwait(false);
         return result.Success ? Ok(result) : BadRequest(result);
     }
@@ -241,13 +266,33 @@ public sealed class StarterSitesController : ManagementApiControllerBase
     [ProducesResponseType(typeof(SiteCloneResponse), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Clone([FromBody] SiteCloneRequestModel model, CancellationToken cancellationToken)
     {
-        int userId = _security.BackOfficeSecurity?.CurrentUser?.Id ?? -1;
-        SiteProvisioningResult result = await _provisioning.CloneAsync(
-                new SiteCloneRequest(model.SourceHomeKey, model.SiteName, model.Hostnames, model.PrimaryDomain, model.StagingDomains, model.CreateEditorGroup),
-                userId,
-                CurrentUserKey(_security),
-                cancellationToken)
+        Licensing.StarterKitAllowanceReservation website = await _allowances
+            .ReserveAsync(Licensing.StarterKitAllowanceKeys.Websites, [Guid.NewGuid().ToString("D")], cancellationToken)
             .ConfigureAwait(false);
+        if (!website.Allowed)
+        {
+            return BadRequest(new SiteCloneResponse { Success = false, Error = website.Error });
+        }
+
+        using IDisposable websitePages = _allowances.SuppressPages();
+        int userId = _security.BackOfficeSecurity?.CurrentUser?.Id ?? -1;
+        SiteProvisioningResult result;
+        try
+        {
+            result = await _provisioning.CloneAsync(
+                    new SiteCloneRequest(model.SourceHomeKey, model.SiteName, model.Hostnames, model.PrimaryDomain, model.StagingDomains, model.CreateEditorGroup),
+                    userId,
+                    CurrentUserKey(_security),
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch
+        {
+            await _allowances.CompleteAsync(website, succeeded: false, CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+
+        await _allowances.CompleteAsync(website, result.Success, CancellationToken.None).ConfigureAwait(false);
         SiteCloneResponse response = new()
         {
             Success = result.Success,
