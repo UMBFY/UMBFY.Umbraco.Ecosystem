@@ -26,19 +26,9 @@ test("the website carries a freshly generated Component Showcase", async ({ page
     { timeout: 120_000, message: "the showcase was never reported as removed" },
   ).toBe(false);
 
-  let installed = await api(`umbfy/starter-kit/starter-sites/${site.homeKey}/showcase`, { method: "POST" });
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    const locked = installed.body?.success === false && /database is locked/i.test(installed.body?.error ?? "");
-    if (!locked) {
-      break;
-    }
-
-    // The writer is still behind the removal. Back off and install again: the installer is additive and
-    // identifies the pages it already made, so a second attempt finishes the set rather than duplicating it.
-    test.info().annotations.push({ type: "retried", description: `install attempt ${attempt} found the database locked` });
-    await page.waitForTimeout(30_000 * attempt);
-    installed = await api(`umbfy/starter-kit/starter-sites/${site.homeKey}/showcase`, { method: "POST" });
-  }
+  // No retry on "database is locked": the Starter Kit makes Umbraco's relations update start as the writer on SQLite
+  // (SqliteWriterFirstRelations), so a lock here is a regression to see, not one to wait out.
+  const installed = await api(`umbfy/starter-kit/starter-sites/${site.homeKey}/showcase`, { method: "POST" });
   expect(installed.ok, JSON.stringify(installed.body)).toBe(true);
   expect(installed.body.success, JSON.stringify(installed.body)).not.toBe(false);
   expect(installed.body.warnings, "an install that warns is an install that dropped content").toEqual([]);
