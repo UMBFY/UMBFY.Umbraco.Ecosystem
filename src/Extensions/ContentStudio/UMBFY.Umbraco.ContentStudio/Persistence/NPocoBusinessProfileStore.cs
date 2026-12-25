@@ -1,4 +1,5 @@
 using NPoco;
+using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 using Umbraco.Cms.Infrastructure.Scoping;
 
@@ -369,6 +370,7 @@ WHERE id = @5 AND revision = @6",
             $"SELECT * FROM {Knowledge} WHERE profileId = @0 ORDER BY updatedUtc DESC",
             profileId);
         scope.Complete();
+        rows.ForEach(WithoutOwnKey);
         return Task.FromResult<IReadOnlyList<KnowledgeSourceDto>>(rows);
     }
 
@@ -378,6 +380,8 @@ WHERE id = @5 AND revision = @6",
         using IScope scope = _scopeProvider.CreateWriteScope();
         KnowledgeSourceDto? row = scope.Database.SingleOrDefaultById<KnowledgeSourceDto>(id);
         scope.Complete();
+        if (row is not null)
+            WithoutOwnKey(row);
         return Task.FromResult(row);
     }
 
@@ -390,10 +394,33 @@ WHERE id = @5 AND revision = @6",
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
         using IScope scope = _scopeProvider.CreateWriteScope();
-        scope.Database.Insert(dto);
+        dto.ContentKey = StoredContentKey(dto);
+        try
+        {
+            scope.Database.Insert(dto);
+        }
+        finally
+        {
+            WithoutOwnKey(dto);
+        }
+
         scope.Database.Insert(audit);
         scope.Complete();
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// The unique index is profile, kind, page and language. A text has no page, so it is stored under its own id;
+    /// otherwise a profile could hold one text per language. Rows from before keep the empty key.
+    /// </summary>
+    private static Guid StoredContentKey(KnowledgeSourceDto dto) =>
+        dto.SourceKind == KnowledgeSourceKind.Manual ? dto.Id : dto.ContentKey;
+
+    /// <summary>Everywhere outside this store a text has no page.</summary>
+    private static void WithoutOwnKey(KnowledgeSourceDto dto)
+    {
+        if (dto.SourceKind == KnowledgeSourceKind.Manual)
+            dto.ContentKey = Guid.Empty;
     }
 
     public Task<bool> UpdateKnowledgeSourceAsync(
@@ -413,7 +440,7 @@ SET sourceKind = @0, contentKey = @1, siteRootKey = @2, culture = @3, displayLab
     status = @11, revision = @12, updatedUtc = @13, updatedBy = @14
 WHERE id = @15 AND revision = @16",
             dto.SourceKind,
-            dto.ContentKey,
+            StoredContentKey(dto),
             dto.SiteRootKey,
             dto.Culture,
             (object?)dto.DisplayLabel ?? DBNull.Value,

@@ -11,6 +11,13 @@ function termsUsedIn(relative: string): string[] {
   return [...source.matchAll(/contentStudio_(\w+)/g)].map((match) => match[1]);
 }
 
+/** Screens that write only the short name: `#term("bpSave")`, or a list of fields with `label: "bpSeo"`. */
+function shortTermsUsedIn(folder: string): string[] {
+  return readdirSync(join(src, folder))
+    .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
+    .flatMap((name) => [...readFileSync(join(src, folder, name), "utf8").matchAll(/"(b[ip][A-Z]\w+)"/g)].map((match) => match[1]));
+}
+
 describe("Content Studio English localization", () => {
   it("has a non-empty value for every key", () => {
     for (const [key, value] of Object.entries(en.contentStudio)) {
@@ -18,9 +25,8 @@ describe("Content Studio English localization", () => {
     }
   });
 
-  it("defines every term the dashboard and manifests use", () => {
+  it("defines every term the screens and manifests use", () => {
     const used = [
-      ...termsUsedIn("components/content-studio-dashboard.element.ts"),
       ...termsUsedIn("components/content-studio-workspace.element.ts"),
       ...termsUsedIn("components/content-studio-health-detail.element.ts"),
       ...termsUsedIn("components/content-studio-mappings-settings.element.ts"),
@@ -39,6 +45,9 @@ describe("Content Studio English localization", () => {
       ...termsUsedIn("modals/apply-confirm.modal.element.ts"),
       ...termsUsedIn("modals/business-profile-create.modal.element.ts"),
       ...termsUsedIn("components/content-studio-business-intelligence.element.ts"),
+      ...shortTermsUsedIn("components"),
+      ...shortTermsUsedIn("components/business"),
+      ...shortTermsUsedIn("components/discovery"),
       ...termsUsedIn("components/content-studio-bi-knowledge.element.ts"),
       ...termsUsedIn("components/discovery/content-studio-bi-discovery.element.ts"),
       ...readdirSync(join(src, "components/knowledge"))
@@ -58,7 +67,6 @@ describe("Content Studio English localization", () => {
       ...termsUsedIn("ui/umbfy-content-studio-section-main-views.element.ts"),
       ...termsUsedIn("components/studio/content-studio-studio-overview.element.ts"),
       ...termsUsedIn("components/studio/content-studio-onboarding.element.ts"),
-      ...termsUsedIn("components/studio/content-studio-legacy-redirect.element.ts"),
       ...termsUsedIn("components/studio/content-studio-knowledge-workspace.element.ts"),
       ...termsUsedIn("components/studio/content-studio-settings-workspace.element.ts"),
       ...termsUsedIn("components/studio/content-studio-content-explorer.element.ts"),

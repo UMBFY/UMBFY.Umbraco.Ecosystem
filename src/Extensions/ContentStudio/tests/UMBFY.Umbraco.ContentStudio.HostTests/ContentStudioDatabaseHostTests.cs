@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using NPoco;
+using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 using Umbraco.Cms.Core.Migrations;
@@ -81,6 +82,40 @@ public sealed class ContentStudioDatabaseHostTests(ContentStudioHost host)
         Assert.All(after.Database.Fetch<AiOAuthTransactionDto>(), t => Assert.True(t.RequireIdToken));
         Assert.All(after.Database.Fetch<AiCredentialDto>(), c => Assert.Equal((0, Guid.Empty), (c.OAuthTokenRevision, c.RefreshLeaseOwner)));
         Assert.All(after.Database.Fetch<BusinessDiscoveryApplyDto>(), a => Assert.True(a.LeaseExpiresUtc < DateTime.UtcNow));
+    }
+
+    [Fact]
+    public async Task AProfile_HoldsSeveralTexts_AndATextNeverPointsToAPage()
+    {
+        BusinessProfileDto profile = NewRow<BusinessProfileDto>();
+        profile.DisplayName = "Two texts";
+        Guid profileId = profile.Id;
+        using (IScope scope = host.Get<IScopeProvider>().CreateScope(autoComplete: true))
+        {
+            scope.Database.Insert(profile);
+        }
+
+        IBusinessProfileStore store = host.Get<IBusinessProfileStore>();
+        for (int i = 0; i < 2; i++)
+        {
+            KnowledgeSourceDto text = NewRow<KnowledgeSourceDto>();
+            text.ProfileId = profileId;
+            text.SourceKind = KnowledgeSourceKind.Manual;
+            text.ContentKey = Guid.Empty;
+            text.Culture = "en-US";
+            text.Revision = 1;
+            await store.InsertKnowledgeSourceAsync(text, NewRow<BusinessAuditDto>());
+            Assert.Equal(Guid.Empty, text.ContentKey);
+
+            text.ManualText = $"Text {i}";
+            text.Revision = 2;
+            Assert.True(await store.UpdateKnowledgeSourceAsync(text, 1, NewRow<BusinessAuditDto>()));
+            Assert.Equal(Guid.Empty, (await store.GetKnowledgeSourceAsync(text.Id))!.ContentKey);
+        }
+
+        IReadOnlyList<KnowledgeSourceDto> texts = await store.ListKnowledgeSourcesAsync(profileId);
+        Assert.Equal(["Text 0", "Text 1"], texts.Select(t => t.ManualText).Order());
+        Assert.All(texts, t => Assert.Equal(Guid.Empty, t.ContentKey));
     }
 
     [Fact]

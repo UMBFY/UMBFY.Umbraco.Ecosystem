@@ -21,7 +21,7 @@ export class ContentStudioBiKnowledgeSourceDetailElement extends UmbLitElement {
 
   override render() {
     if (this.detailLoading) {
-      return html`<uui-box headline=${this.localize.term("contentStudio_biKnowledgeEvidence")}>
+      return html`<uui-box>
         <div class="status" role="status"><uui-loader-circle aria-hidden="true"></uui-loader-circle></div>
       </uui-box>`;
     }
@@ -30,7 +30,7 @@ export class ContentStudioBiKnowledgeSourceDetailElement extends UmbLitElement {
     const source = detail.source;
     const inaccessible = source.contentAccessible === false;
     return html`
-      <uui-box headline=${this.localize.term("contentStudio_biKnowledgeEvidence")}>
+      <uui-box>
         <p>
           <strong>${this.#sourceLabel(source)}</strong>
           · ${this.#statusLabel(source.status)}
@@ -40,7 +40,9 @@ export class ContentStudioBiKnowledgeSourceDetailElement extends UmbLitElement {
           ? html`<p class="warn" role="status">${this.localize.term("contentStudio_biContentInaccessible")}</p>`
           : html`<p class="meta">
               ${this.localize.term("contentStudio_biKnowledgeCoverageItems")}: ${detail.itemCount}
-              ${source.extractedUtc ? html` · ${source.extractedUtc}` : nothing}
+              ${source.extractedUtc
+                ? html` · ${this.localize.date(source.extractedUtc, { dateStyle: "medium", timeStyle: "short" })}`
+                : nothing}
             </p>`}
         ${source.lastError && !inaccessible ? html`<p class="warn">${source.lastError}</p>` : nothing}
         ${!inaccessible && detail.sampleItems.length

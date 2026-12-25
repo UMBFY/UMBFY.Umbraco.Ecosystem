@@ -15,7 +15,7 @@ Product architecture, backoffice UX, delivery plan and QA plan live in
 | `UMBFY.Umbraco.ContentStudio/Health/` | Content health engine: `Rules/` (rule catalog), `Semantics/` (semantic property resolver), `Scoring/` (provisional policy and calculator), `Models/`, assessment service |
 | `UMBFY.Umbraco.ContentStudio/Api/` | Status, overview, schema, inventory and health management API endpoints |
 | `UMBFY.Umbraco.ContentStudio/HubRegistration`, `HubDiagnostics` | Shared Hub contracts |
-| `UMBFY.Umbraco.ContentStudio/Client/` | Lit/TypeScript/Vite dashboard (Overview / All content / Health & SEO / Schema) and the document workspace view |
+| `UMBFY.Umbraco.ContentStudio/Client/` | Lit/TypeScript/Vite: the Content Studio section and the tab in the page editor |
 | `tests/UMBFY.Umbraco.ContentStudio.Tests` | Registration, DI, Hub, authorization, classifier, access scope, scoring, semantic mapping, health rules |
 | `tests/UMBFY.Umbraco.ContentStudio.Umbraco17.Tests` | Umbraco 17 API compatibility checks |
 
@@ -57,7 +57,7 @@ dotnet test src/Extensions/ContentStudio/tests/UMBFY.Umbraco.ContentStudio.HostT
 - Health endpoints are read-only and derive from the same permission scope as the inventory. Health responses carry
   rule ids, aliases and remediation text, not property values. Results are computed per request and not cached across
   users.
-- Dashboard UI: `Client/src/components/content-studio-dashboard.element.ts` (Health & SEO tab and overview summary),
+- Dashboard UI: `Client/src/components/studio/content-studio-health-workspace.element.ts` (Health & SEO),
   `content-studio-health-detail.element.ts` (shared per-page findings view) and `content-studio-workspace.element.ts`
   ("Check this page" in the Content Studio tab of a document).
 

@@ -3,6 +3,7 @@ using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
 using UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
 using UMBFY.Umbraco.ContentStudio.Discovery.Models;
+using UMBFY.Umbraco.ContentStudio.Health.Models;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
@@ -19,6 +20,9 @@ internal sealed record TranslationGroup(string SourceCulture, IReadOnlyList<Tran
 internal sealed record TranslationSnapshot(TranslationPage Page, string SchemaFingerprint, IReadOnlyDictionary<string, string> States, TranslationMap Map)
 {
     public required IReadOnlyList<TranslationText> Texts { get; init; }
+
+    /// <summary>The page's field for the search title, if it has one that can be written.</summary>
+    public string? SearchTitleAlias { get; init; }
 
     /// <summary>Missing and outdated texts, or every text when existing ones are to be replaced.</summary>
     public IReadOnlyList<TranslationText> ToTranslate(bool replace) =>
@@ -146,7 +150,26 @@ public sealed class TranslationSource
             map)
         {
             Texts = texts,
+            SearchTitleAlias = mapped.Mappings.FirstOrDefault(m => m.Role == SemanticRole.SeoTitle && m.IsWriteEligible)?.PropertyAlias,
         };
+    }
+
+    /// <summary>
+    /// The page name as search title, for a page whose original has no search title to translate. A title that a person
+    /// wrote for the target language stays; one that is the old page name follows the new one.
+    /// </summary>
+    internal static StoredWrite? SearchTitle(TranslationSnapshot page, string? name)
+    {
+        StoredProperty? title = page.Page.Properties.FirstOrDefault(p => p.Type.Alias == page.SearchTitleAlias);
+        string? existing = title?.Target?.ToString();
+        return title is { Varies: true, Type.Kind: PropertyEditorKind.ShortText }
+            && !string.IsNullOrWhiteSpace(name)
+            && string.IsNullOrWhiteSpace(title.Source?.ToString())
+            && (string.IsNullOrWhiteSpace(existing) || existing == page.Page.TargetName)
+            && existing != name
+            && !(title.Type.Constraints?.MaxChars is int max and > 0 && name.Length > max)
+                ? new StoredWrite(title.Type.Alias, Shared: false, name)
+                : null;
     }
 
     /// <summary>Names from the brand profile that stay the same in every language.</summary>

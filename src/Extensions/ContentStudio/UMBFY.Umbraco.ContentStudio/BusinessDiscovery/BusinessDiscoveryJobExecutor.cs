@@ -100,12 +100,15 @@ public sealed class BusinessDiscoveryJobExecutor
             context.Scopes,
             context.IncludeCurrentDocuments);
 
-        string instructions = BusinessDiscoveryPromptTemplates.BuildInstructions(context.Scopes);
-        IReadOnlyList<AiUntrustedSegment> segments =
-            BusinessDiscoveryPromptTemplates.BuildEvidenceSegments(contextBundle.EvidenceBlocks);
-        string jsonSchema = BusinessDiscoveryJsonSchemaBuilder.Build();
         IReadOnlySet<string> allowedPaths = BusinessDiscoveryFieldCatalog.FieldPathsForScopes(context.Scopes);
         bool missingScope = context.Scopes.Contains(BusinessDiscoveryScopes.MissingInformation, StringComparer.Ordinal);
+        string? culture = string.Equals(job.Culture, ContentStudioPersistenceConstants.AllCulturesSentinel, StringComparison.Ordinal)
+            ? null
+            : job.Culture;
+        string instructions = BusinessDiscoveryPromptTemplates.BuildInstructions(allowedPaths, culture, missingScope);
+        IReadOnlyList<AiUntrustedSegment> segments =
+            BusinessDiscoveryPromptTemplates.BuildEvidenceSegments(contextBundle.EvidenceBlocks);
+        string jsonSchema = BusinessDiscoveryJsonSchemaBuilder.Build(allowedPaths);
 
         int inputTokens = 0;
         int outputTokens = 0;
@@ -245,6 +248,11 @@ public sealed class BusinessDiscoveryJobExecutor
             int order = 0;
             foreach (BusinessDiscoveryValidatedSuggestion suggestion in validation.Suggestions)
             {
+                string proposedValue = BusinessDiscoveryFieldPathApplier.WhatIsNew(
+                    business, brand, suggestion.FieldPath, suggestion.OperationType, suggestion.ProposedValue);
+                if (proposedValue.Length == 0 && suggestion.ProposedValue.Length > 0)
+                    continue;
+
                 BusinessDiscoveryFieldCatalog.TryGet(suggestion.FieldPath, out BusinessDiscoveryFieldDefinition? def);
                 BusinessDiscoveryFieldPathApplier.TryGetCurrentValue(
                     business,
@@ -260,7 +268,7 @@ public sealed class BusinessDiscoveryJobExecutor
                     DocumentKind = def?.DocumentKind ?? string.Empty,
                     OperationType = suggestion.OperationType,
                     CurrentValue = currentValue,
-                    ProposedValue = suggestion.ProposedValue,
+                    ProposedValue = proposedValue,
                     SourceIdsJson = JsonSerializer.Serialize(suggestion.SourceIds),
                     ItemIdsJson = JsonSerializer.Serialize(suggestion.ItemIds),
                     EvidenceClass = suggestion.EvidenceClass,
@@ -271,6 +279,9 @@ public sealed class BusinessDiscoveryJobExecutor
                     SortOrder = order++,
                 });
             }
+
+            if (itemRows.Count == 0)
+                return Fail(GenerationJobFailureKinds.ValidationFailed, BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.NothingNew));
 
             job.ProposalId = proposalId;
             job.ActualTokens = inputTokens + outputTokens;

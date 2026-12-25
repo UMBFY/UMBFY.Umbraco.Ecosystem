@@ -13,17 +13,14 @@ import {
   CONTENT_STUDIO_AI_CONSENT_PATH,
   CONTENT_STUDIO_AI_JOBS_PATH,
   CONTENT_STUDIO_AI_PROPOSALS_PATH,
-  CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
   CONTENT_STUDIO_REQUEST_ENTITY_ACTION_ALIAS,
   CONTENT_STUDIO_REQUEST_MODAL_ALIAS,
   CONTENT_STUDIO_REQUESTS_HEADER_APP_ALIAS,
   CONTENT_STUDIO_REQUESTS_MODAL_ALIAS,
   CONTENT_STUDIO_AI_WORKSPACE_PATH,
   CONTENT_STUDIO_APPLY_CONFIRM_MODAL_ALIAS,
-  CONTENT_STUDIO_BUSINESS_INTELLIGENCE_DASHBOARD_ALIAS,
   CONTENT_STUDIO_BUSINESS_PROFILE_CREATE_MODAL_ALIAS,
   CONTENT_STUDIO_BUSINESS_PROFILES_PATH,
-  CONTENT_STUDIO_DASHBOARD_ALIAS,
   CONTENT_STUDIO_DOCUMENT_TYPE_WORKSPACE_VIEW_ALIAS,
   CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
   CONTENT_STUDIO_HEALTH_PATH,
@@ -33,7 +30,6 @@ import {
   CONTENT_STUDIO_NAV_ITEMS,
   CONTENT_STUDIO_PROPOSAL_REVIEW_MODAL_ALIAS,
   CONTENT_STUDIO_SECTION_ALIAS,
-  CONTENT_STUDIO_SETTINGS_DASHBOARD_ALIAS,
   CONTENT_STUDIO_VIEW_OVERVIEW_ALIAS,
 } from "./constants.js";
 
@@ -78,10 +74,6 @@ describe("Content Studio manifests", () => {
       expect.arrayContaining([
         CONTENT_STUDIO_LOCALIZATION_ALIAS,
         CONTENT_STUDIO_SECTION_ALIAS,
-        CONTENT_STUDIO_DASHBOARD_ALIAS,
-        CONTENT_STUDIO_SETTINGS_DASHBOARD_ALIAS,
-        CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
-        CONTENT_STUDIO_BUSINESS_INTELLIGENCE_DASHBOARD_ALIAS,
         CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
         CONTENT_STUDIO_REQUEST_ENTITY_ACTION_ALIAS,
         CONTENT_STUDIO_REQUESTS_HEADER_APP_ALIAS,
@@ -104,32 +96,8 @@ describe("Content Studio manifests", () => {
     }
   });
 
-  it("keeps legacy Content/Settings dashboards as permission-aware migration bridges", () => {
-    const dashboard = bundleManifests.find((m) => m.alias === CONTENT_STUDIO_DASHBOARD_ALIAS);
-    expect(dashboard?.type).toBe("dashboard");
-    expect(dashboard?.conditions).toEqual([{ alias: "Umb.Condition.SectionAlias", match: "Umb.Section.Content" }]);
-    expect(String(dashboard?.element)).toContain("legacy-redirect");
-
-    const mappings = bundleManifests.find((m) => m.alias === CONTENT_STUDIO_SETTINGS_DASHBOARD_ALIAS);
-    expect(mappings?.conditions).toEqual([{ alias: "Umb.Condition.SectionAlias", match: "Umb.Section.Settings" }]);
-    expect(String(mappings?.element)).toContain("legacy-redirect");
-
-    const providers = bundleManifests.find((m) => m.alias === CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS);
-    expect(providers?.conditions).toEqual([{ alias: "Umb.Condition.SectionAlias", match: "Umb.Section.Settings" }]);
-
-    const bi = bundleManifests.find((m) => m.alias === CONTENT_STUDIO_BUSINESS_INTELLIGENCE_DASHBOARD_ALIAS);
-    expect(bi?.conditions).toEqual([{ alias: "Umb.Condition.SectionAlias", match: "Umb.Section.Content" }]);
-  });
-
-  it("legacy bridge checks Studio section access before redirecting", () => {
-    const source = readFileSync(
-      join(root, "src/components/studio/content-studio-legacy-redirect.element.ts"),
-      "utf8",
-    );
-    expect(source).toContain("UMB_CURRENT_USER_CONTEXT");
-    expect(source).toContain("allowedSections");
-    expect(source).toContain("CONTENT_STUDIO_SECTION_ALIAS");
-    expect(source).toContain("cs-legacy-compat");
+  it("adds no tabs to the start screens of Content and Settings, everything is in its own section", () => {
+    expect(bundleManifests.filter((m) => m.type === "dashboard")).toEqual([]);
   });
 
   it("adds one Content Studio tab to the page editor and one to the document type editor", () => {
@@ -162,8 +130,6 @@ describe("Content Studio manifests", () => {
       "src/ui/umbfy-content-studio-section-main-views.element.ts",
       "src/components/studio/content-studio-studio-overview.element.ts",
       "src/components/studio/content-studio-view-host.element.ts",
-      "src/components/studio/content-studio-legacy-redirect.element.ts",
-      "src/components/content-studio-dashboard.element.ts",
       "src/components/content-studio-mappings-settings.element.ts",
       "src/components/content-studio-workspace.element.ts",
       "src/components/content-studio-ai-studio.element.ts",

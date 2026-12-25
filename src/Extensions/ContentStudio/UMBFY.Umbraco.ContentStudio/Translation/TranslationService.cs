@@ -273,7 +273,13 @@ public sealed class TranslationService : ITranslationService
         string? name = stored.Context.Improvement is not null ? null
             : accepted.TryGetValue(TranslationMap.PageNameId, out TranslationText? translatedName) ? translatedName.Translation
             : page.Page.TargetName ?? page.Page.SourceName!;
-        if (!_content.SaveDraft(proposal.ContentKey, stored.Context.TargetCulture, name, page.Map.Writes, user))
+
+        // A name in the original language is no title for this one, so only a translated name is used.
+        StoredWrite? title = stored.Context.Improvement is null && (accepted.ContainsKey(TranslationMap.PageNameId) || page.Page.TargetName is not null)
+            ? TranslationSource.SearchTitle(page, name)
+            : null;
+        if (!_content.SaveDraft(
+                proposal.ContentKey, stored.Context.TargetCulture, name, title is null ? page.Map.Writes : [.. page.Map.Writes, title], user))
             throw new PagePlanningValidationException("Umbraco did not save the page.");
 
         foreach (ProposalItemDto item in stored.Items.Where(i => i.ItemState == ProposalItemStates.Accepted))

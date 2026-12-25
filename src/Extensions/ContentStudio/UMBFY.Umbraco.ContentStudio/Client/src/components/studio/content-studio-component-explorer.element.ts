@@ -24,6 +24,8 @@ import {
 import { DestinationRequestGate } from "./studio-destination.shared.js";
 import { contentStudioPageStyles, pageHeader } from "../../ui/page.js";
 import { contentStudioSelectStyles } from "../../ui/select.js";
+import { PURPOSE_TERMS } from "../block-settings.helpers.js";
+import "../../ui/content-studio-sidebar.element.js";
 import "../content-studio-block-settings.element.js";
 
 const READINESS: Record<string, { term: string; color: "positive" | "warning" | "danger" | "default" }> = {
@@ -132,10 +134,6 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
         this._catalogue = catalogue;
         this._scoped = undefined;
         this.#resetInvalidSelections(catalogue);
-        if (!this._selectedKey) {
-          const first = this.#entriesFromCatalogue(catalogue)[0];
-          this._selectedKey = first?.key;
-        }
         if (!this._documentTypeKey && catalogue.documentTypes[0]) {
           this._documentTypeKey = catalogue.documentTypes[0].key;
         }
@@ -206,9 +204,7 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
           scoped = refreshedScoped;
         }
 
-        if (!this._selectedKey || !scoped.allowedComponents.some((c) => c.key === this._selectedKey)) {
-          this._selectedKey = scoped.allowedComponents[0]?.key;
-        }
+        if (!scoped.allowedComponents.some((c) => c.key === this._selectedKey)) this._selectedKey = undefined;
       }
     } catch (error) {
       if (!req.isCurrent()) return;
@@ -256,12 +252,13 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
       (e) =>
         e.name.toLowerCase().includes(q) ||
         e.alias.toLowerCase().includes(q) ||
-        e.purpose.displayName.toLowerCase().includes(q),
+        e.purpose.displayName.toLowerCase().includes(q) ||
+        this.#purposeName(e).toLowerCase().includes(q),
     );
   }
 
   #selected(): ComponentIntelligenceEntry | undefined {
-    return this.#entries().find((e) => e.key === this._selectedKey) ?? this.#entries()[0];
+    return this._selectedKey ? this.#entries().find((e) => e.key === this._selectedKey) : undefined;
   }
 
   #compositionProperties() {
@@ -313,6 +310,11 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
     return html`<uui-tag look="secondary" color=${known?.color ?? "default"}
       >${this.localize.term(known?.term ?? "contentStudio_statusUnknown")}</uui-tag
     >`;
+  }
+
+  #purposeName(entry: ComponentIntelligenceEntry): string {
+    const term = PURPOSE_TERMS.find(([id]) => id === entry.purpose.purposeId)?.[1];
+    return term ? this.localize.term(term) : entry.purpose.displayName;
   }
 
   #state(entry: ComponentIntelligenceEntry) {
@@ -447,30 +449,34 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
       <p class="muted" role="status">
         ${this.localize.term("contentStudio_blocksSummary", String(entries.length), count("ready"), count("partial"))}
       </p>
-      <div class="layout">
-        <div class="list" data-testid="cs-component-explorer-list">
-          ${entries.length === 0
-            ? html`<p class="empty" data-testid="cs-component-explorer-empty">${this.localize.term("contentStudio_blocksEmpty")}</p>`
-            : entries.map(
-                (entry) => html`
-                  <button
-                    type="button"
-                    class="row ${selected?.key === entry.key ? "active" : ""}"
-                    aria-pressed=${selected?.key === entry.key ? "true" : "false"}
-                    @click=${() => (this._selectedKey = entry.key)}
-                    data-testid="cs-component-row"
-                    data-alias=${entry.alias}
-                  >
+      <div class="list" data-testid="cs-component-explorer-list">
+        ${entries.length === 0
+          ? html`<p class="empty" data-testid="cs-component-explorer-empty">${this.localize.term("contentStudio_blocksEmpty")}</p>`
+          : entries.map(
+              (entry) => html`
+                <button
+                  type="button"
+                  class="row"
+                  aria-haspopup="dialog"
+                  @click=${() => (this._selectedKey = entry.key)}
+                  data-testid="cs-component-row"
+                  data-alias=${entry.alias}
+                >
+                  <span class="about">
                     <strong>${entry.name}</strong>
-                    ${this.#state(entry)}
-                  </button>
-                `,
-              )}
-        </div>
-        <uui-box data-testid="cs-component-explorer-detail">
-          ${selected ? this.#renderDetail(selected) : html`<p class="empty">${this.localize.term("contentStudio_blocksChoose")}</p>`}
-        </uui-box>
+                    <span class="muted">${this.localize.term("contentStudio_blocksGoodFor", this.#purposeName(entry))}</span>
+                  </span>
+                  ${this.#state(entry)}
+                  <uui-icon name="icon-navigation-right" aria-hidden="true"></uui-icon>
+                </button>
+              `,
+            )}
       </div>
+      ${selected
+        ? html`<umbfy-content-studio-sidebar .headline=${selected.name} @sidebar-close=${() => (this._selectedKey = undefined)}>
+            <uui-box data-testid="cs-component-explorer-detail">${this.#renderDetail(selected)}</uui-box>
+          </umbfy-content-studio-sidebar>`
+        : nothing}
     `;
   }
 
@@ -489,12 +495,9 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
       ["contentStudio_blocksCheckPlacement", readiness?.placementCompatibility],
     ];
     return html`
-      <div class="title">
-        <h2>${entry.name}</h2>
-        ${this.#state(entry)}
-      </div>
+      ${this.#state(entry)}
       ${entry.aiMayUse === false ? html`<p>${this.localize.term("contentStudio_blocksSwitchedOffHint")}</p>` : nothing}
-      ${settings ? nothing : html`<p>${this.localize.term("contentStudio_blocksGoodFor", entry.purpose.displayName)}</p>`}
+      ${settings ? nothing : html`<p>${this.localize.term("contentStudio_blocksGoodFor", this.#purposeName(entry))}</p>`}
       ${notes.length
         ? html`<ul>
             ${notes.map((note) => html`<li>${note}</li>`)}
@@ -626,24 +629,9 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
         align-self: start;
       }
 
-      .layout {
-        display: grid;
-        grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
-        align-items: start;
-        gap: var(--uui-size-space-5);
-      }
-
-      @media (max-width: 1100px) {
-        .layout {
-          grid-template-columns: minmax(0, 1fr);
-        }
-      }
-
       .list {
         display: grid;
         gap: var(--uui-size-space-2);
-        max-height: 70vh;
-        overflow: auto;
       }
 
       .row {
@@ -661,31 +649,27 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
         cursor: pointer;
       }
 
-      .row.active {
+      .row:hover {
         border-color: var(--uui-color-interactive);
-        box-shadow: inset 0 0 0 1px var(--uui-color-interactive);
       }
 
       .row:focus-visible {
         outline: 2px solid var(--uui-color-focus);
       }
 
-      .title {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--uui-size-space-3);
+      .about {
+        flex: 1;
+        min-width: 0;
       }
 
-      h2,
+      .about .muted {
+        display: block;
+        font-size: var(--uui-type-small-size);
+      }
+
       h3,
       h4 {
         margin: var(--uui-size-space-5) 0 var(--uui-size-space-2);
-      }
-
-      h2 {
-        margin: 0;
-        font-size: var(--uui-type-h4-size);
       }
 
       h3,

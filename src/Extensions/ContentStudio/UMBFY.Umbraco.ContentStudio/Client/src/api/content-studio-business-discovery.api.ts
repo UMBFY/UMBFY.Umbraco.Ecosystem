@@ -175,17 +175,6 @@ export function isPendingDiscoverySuggestion(suggestion: Pick<BusinessDiscoveryS
   return suggestion.reviewStatus === "Pending";
 }
 
-/** Source-backed suggestions with server validation may be bulk-accepted. */
-export function isBulkAcceptEligibleSuggestion(
-  suggestion: Pick<BusinessDiscoverySuggestionView, "evidenceClass" | "validationStatus" | "reviewStatus">,
-): boolean {
-  return (
-    isPendingDiscoverySuggestion(suggestion) &&
-    suggestion.validationStatus === "valid" &&
-    suggestion.evidenceClass === "SourceSupported"
-  );
-}
-
 export function buildBusinessDiscoveryProposalQuery(query: BusinessDiscoveryProposalQuery = {}): string {
   return appendQuery("", {
     state: query.state,

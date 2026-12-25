@@ -1,5 +1,8 @@
 # Dashboard migration plan (M3.10.1)
 
+> **Done.** The four redirecting tabs in Content and Settings and the old dashboard are removed. Access is the Content Studio
+> section only.
+
 ## Status
 
 | Surface | M3.10.1 behavior | Later |

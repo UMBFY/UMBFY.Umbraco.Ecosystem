@@ -6,8 +6,6 @@ export const CONTENT_STUDIO_SECTION_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Sect
 export const CONTENT_STUDIO_SECTION_PATH = "/umbraco/section/content-studio";
 export const CONTENT_STUDIO_AI_CONNECTORS_HREF = `${CONTENT_STUDIO_SECTION_PATH}/view/ai-connectors`;
 
-export const CONTENT_STUDIO_DASHBOARD_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Dashboard`;
-
 export const CONTENT_STUDIO_LOCALIZATION_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Localization.En`;
 
 export const CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.WorkspaceView.Document`;
@@ -19,16 +17,6 @@ export const CONTENT_STUDIO_REQUESTS_HEADER_APP_ALIAS = `${CONTENT_STUDIO_ALIAS_
 export const CONTENT_STUDIO_DOCUMENT_WORKSPACE_ALIAS = "Umb.Workspace.Document";
 export const CONTENT_STUDIO_DOCUMENT_TYPE_WORKSPACE_VIEW_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.WorkspaceView.DocumentType`;
 export const CONTENT_STUDIO_DOCUMENT_TYPE_WORKSPACE_ALIAS = "Umb.Workspace.DocumentType";
-
-export const CONTENT_SECTION_ALIAS = "Umb.Section.Content";
-
-export const SETTINGS_SECTION_ALIAS = "Umb.Section.Settings";
-
-export const CONTENT_STUDIO_SETTINGS_DASHBOARD_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Dashboard.Settings.Mappings`;
-
-export const CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Dashboard.AiProviders`;
-
-export const CONTENT_STUDIO_BUSINESS_INTELLIGENCE_DASHBOARD_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Dashboard.BusinessIntelligence`;
 
 /** Studio section views (grouped navigation). */
 export const CONTENT_STUDIO_VIEW_OVERVIEW_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.Overview`;

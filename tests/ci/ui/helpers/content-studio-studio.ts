@@ -103,9 +103,3 @@ export async function toggleTheme(page: Page, mode: "light" | "dark"): Promise<v
     root.style.colorScheme = desired;
   }, mode);
 }
-
-export async function openLegacyContentStudioDashboard(page: Page): Promise<void> {
-  await page.goto("/umbraco/section/content/dashboard/content-studio");
-  // Legacy dashboard should redirect into Studio (bridge still registered).
-  await page.waitForURL(/\/section\/content-studio\//, { timeout: 60_000 }).catch(() => undefined);
-}

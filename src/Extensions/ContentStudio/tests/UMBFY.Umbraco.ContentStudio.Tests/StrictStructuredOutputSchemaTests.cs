@@ -138,8 +138,9 @@ public sealed class StrictStructuredOutputSchemaTests
     [Fact]
     public void BusinessDiscoverySchema_PassesStrictContract()
     {
-        string schema = BusinessDiscoveryJsonSchemaBuilder.Build();
+        string schema = BusinessDiscoveryJsonSchemaBuilder.Build(["business.company.companyName", "brand.voice.toneOfVoice"]);
         Assert.True(StrictStructuredOutputSchema.Validate(schema).Accepted);
+        Assert.Contains("""["brand.voice.toneOfVoice","business.company.companyName"]""", schema, StringComparison.Ordinal);
     }
 
     [Fact]

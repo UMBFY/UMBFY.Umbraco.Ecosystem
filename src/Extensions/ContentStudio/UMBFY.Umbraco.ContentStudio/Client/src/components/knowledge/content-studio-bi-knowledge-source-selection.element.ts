@@ -1,4 +1,4 @@
-import { customElement, html, nothing, property } from "@umbraco-cms/backoffice/external/lit";
+import { css, customElement, html, nothing, property } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import type { KnowledgeSourceView } from "../../api/content-studio-business-profiles.api.js";
 import type { ContentStudioEntityLabel } from "../../api/content-studio-entity-labels.js";
@@ -10,7 +10,8 @@ import {
 import { knowledgeStatusLabel, labelDocument, sourceDisplayLabel } from "./knowledge-display.helpers.js";
 import { knowledgeSharedStyles } from "./knowledge-shared.styles.js";
 import type { KnowledgeFormState } from "./knowledge-types.js";
-import { contentStudioSelectStyles } from "../../ui/select.js";
+import { contentStudioSelectStyles, selectOptions } from "../../ui/select.js";
+import "../../ui/content-studio-sidebar.element.js";
 
 @customElement("umbfy-content-studio-bi-knowledge-source-selection")
 export class ContentStudioBiKnowledgeSourceSelectionElement extends UmbLitElement {
@@ -20,6 +21,8 @@ export class ContentStudioBiKnowledgeSourceSelectionElement extends UmbLitElemen
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) jobPolling = false;
   @property({ type: Boolean }) knowledgeFormOpen = false;
+  /** Why the form could not be saved. The page shows its messages behind the sidebar, where nobody sees them. */
+  @property() formProblem = "";
   @property({ attribute: false }) knowledgeForm!: KnowledgeFormState;
   @property({ type: Boolean }) documentPickerAvailable = false;
   @property({ attribute: false }) languages: ContentStudioLanguage[] = [];
@@ -163,133 +166,110 @@ export class ContentStudioBiKnowledgeSourceSelectionElement extends UmbLitElemen
 
   #renderKnowledgeForm() {
     const form = this.knowledgeForm;
-    const ro = this.readonly;
+    const page = form.sourceKind === "ContentNode";
+    const change = (patch: Partial<KnowledgeFormState>) => this.#fire("umbfy-bi-knowledge-form-change", { patch });
+    const typed = (e: Event) => (e.target as HTMLInputElement).value;
     return html`
-      <section class="knowledge-form">
-        <uui-form-layout-item>
-          <uui-label slot="label">${this.localize.term("contentStudio_biFieldKind")}</uui-label>
-          <uui-input
-            label=${this.localize.term("contentStudio_biFieldKind")}
-            .value=${form.sourceKind}
-            readonly
-          ></uui-input>
-        </uui-form-layout-item>
-        <uui-form-layout-item>
-          <uui-label slot="label">${this.localize.term("contentStudio_biAssignments")}</uui-label>
-          <div class="row">
-            ${this.documentPickerAvailable && !ro
-              ? html`<uui-button look="secondary" @click=${() => this.#fire("umbfy-bi-knowledge-pick-form-site")}
-                  >${this.localize.term("contentStudio_biPickWebsite")}</uui-button
-                >`
-              : html`<uui-input
-                  class="grow"
-                  label=${this.localize.term("contentStudio_biSiteRootKey")}
-                  .value=${form.siteRootKey}
-                  ?readonly=${ro}
-                  @input=${(e: Event) =>
-                    this.#fire("umbfy-bi-knowledge-form-change", {
-                      patch: { siteRootKey: (e.target as HTMLInputElement).value },
-                    })}
-                ></uui-input>`}
+      <umbfy-content-studio-sidebar
+        .headline=${this.localize.term(page ? "contentStudio_biRegisterContent" : "contentStudio_biRegisterManual")}
+        @sidebar-close=${() => this.#fire("umbfy-bi-knowledge-discard-form")}
+      >
+        <uui-box>
+          <p class="meta">${this.localize.term(page ? "contentStudio_biFormPageIntro" : "contentStudio_biFormTextIntro")}</p>
+          ${this.formProblem ? html`<p class="warn" role="alert">${this.formProblem}</p>` : nothing}
+          <div class="form">
+            ${page
+              ? this.#renderPick("contentStudio_biFormPage", "contentStudio_biFormPageHelp", "contentStudio_biPickContent", form.contentKey, "umbfy-bi-knowledge-pick-form-content")
+              : html`<label>
+                  <strong>${this.localize.term("contentStudio_biFormText")}</strong>
+                  <span class="meta">${this.localize.term("contentStudio_biFormTextHelp")}</span>
+                  <uui-textarea
+                    label=${this.localize.term("contentStudio_biFormText")}
+                    placeholder=${this.localize.term("contentStudio_biFormTextExample")}
+                    rows="8"
+                    auto-height
+                    .value=${form.manualText}
+                    ?readonly=${this.readonly}
+                    @input=${(e: Event) => change({ manualText: typed(e) })}
+                  ></uui-textarea>
+                </label>`}
+            <label>
+              <strong>${this.localize.term("contentStudio_biFormLabel")}</strong>
+              <span class="meta">${this.localize.term("contentStudio_biFormLabelHelp")}</span>
+              <uui-input
+                label=${this.localize.term("contentStudio_biFormLabel")}
+                placeholder=${this.localize.term("contentStudio_biFormLabelExample")}
+                .value=${form.displayLabel}
+                ?readonly=${this.readonly}
+                @input=${(e: Event) => change({ displayLabel: typed(e) })}
+              ></uui-input>
+            </label>
+            ${/* Website and language are the ones chosen on top of the screen. */ this.distinguishSharedScope
+              ? nothing
+              : this.#renderPick("contentStudio_biFormWebsite", "contentStudio_biFormWebsiteHelp", "contentStudio_biPickWebsite", form.siteRootKey, "umbfy-bi-knowledge-pick-form-site")}
+            ${!this.distinguishSharedScope && this.languages.length > 1
+              ? html`<label>
+                  <strong>${this.localize.term("contentStudio_biLanguage")}</strong>
+                  <span class="meta">${this.localize.term("contentStudio_biFormLanguageHelp")}</span>
+                  <select ?disabled=${this.readonly} @change=${(e: Event) => change({ culture: typed(e) })}>
+                    ${selectOptions([
+                      { name: this.localize.term("contentStudio_biFormAllLanguages"), value: "", selected: !form.culture },
+                      ...this.languages.map((l) => ({ name: l.name, value: l.isoCode, selected: l.isoCode === form.culture })),
+                    ])}
+                  </select>
+                </label>`
+              : nothing}
           </div>
-          ${form.siteRootKey
-            ? html`<span class="meta"
-                >${this.localize.term("contentStudio_biSelectedEntity")}: ${this.#label(form.siteRootKey)}</span
-              >`
-            : nothing}
-        </uui-form-layout-item>
-        <uui-form-layout-item>
-          <uui-label slot="label">${this.localize.term("contentStudio_biLanguage")}</uui-label>
-          ${this.languages.length
-            ? html`<select
-                ?disabled=${ro}
-                @change=${(e: Event) =>
-                  this.#fire("umbfy-bi-knowledge-form-change", {
-                    patch: { culture: (e.target as HTMLSelectElement).value },
-                  })}
-              >
-                <option value="" .selected=${form.culture === ""}></option>
-                ${this.languages.map(
-                  (lang) => html`<option value=${lang.isoCode} .selected=${lang.isoCode === form.culture}>
-                    ${lang.name} (${lang.isoCode})
-                  </option>`,
-                )}
-              </select>`
-            : html`<uui-input
-                label=${this.localize.term("contentStudio_biLanguage")}
-                .value=${form.culture}
-                ?readonly=${ro}
-                @input=${(e: Event) =>
-                  this.#fire("umbfy-bi-knowledge-form-change", {
-                    patch: { culture: (e.target as HTMLInputElement).value },
-                  })}
-              ></uui-input>`}
-        </uui-form-layout-item>
-        <uui-form-layout-item>
-          <uui-label slot="label">${this.localize.term("contentStudio_biFieldLabel")}</uui-label>
-          <uui-input
-            label=${this.localize.term("contentStudio_biFieldLabel")}
-            .value=${form.displayLabel}
-            ?readonly=${ro}
-            @input=${(e: Event) =>
-              this.#fire("umbfy-bi-knowledge-form-change", {
-                patch: { displayLabel: (e.target as HTMLInputElement).value },
-              })}
-          ></uui-input>
-        </uui-form-layout-item>
-        ${form.sourceKind === "ContentNode"
-          ? html`<uui-form-layout-item>
-              <uui-label slot="label">${this.localize.term("contentStudio_biRegisterContent")}</uui-label>
-              <div class="row">
-                ${this.documentPickerAvailable && !ro
-                  ? html`<uui-button look="secondary" @click=${() => this.#fire("umbfy-bi-knowledge-pick-form-content")}
-                      >${this.localize.term("contentStudio_biPickContent")}</uui-button
-                    >`
-                  : html`<uui-input
-                      class="grow"
-                      label=${this.localize.term("contentStudio_biRegisterContent")}
-                      .value=${form.contentKey}
-                      ?readonly=${ro}
-                      @input=${(e: Event) =>
-                        this.#fire("umbfy-bi-knowledge-form-change", {
-                          patch: { contentKey: (e.target as HTMLInputElement).value },
-                        })}
-                    ></uui-input>`}
-              </div>
-              ${form.contentKey
-                ? html`<span class="meta"
-                    >${this.localize.term("contentStudio_biSelectedEntity")}:
-                    ${this.#label(form.contentKey)}</span
-                  >`
-                : nothing}
-            </uui-form-layout-item>`
-          : html`<uui-form-layout-item>
-              <uui-label slot="label">${this.localize.term("contentStudio_biRegisterManual")}</uui-label>
-              <uui-textarea
-                label=${this.localize.term("contentStudio_biRegisterManual")}
-                .value=${form.manualText}
-                ?readonly=${ro}
-                @input=${(e: Event) =>
-                  this.#fire("umbfy-bi-knowledge-form-change", {
-                    patch: { manualText: (e.target as HTMLTextAreaElement).value },
-                  })}
-              ></uui-textarea>
-            </uui-form-layout-item>`}
-        ${this.canManage && !ro
-          ? html`<div class="actions">
-              <uui-button look="primary" .disabled=${this.busy} @click=${() => this.#fire("umbfy-bi-knowledge-save")}
-                >${this.localize.term("contentStudio_biSaveKnowledge")}</uui-button
-              >
-              <uui-button look="secondary" @click=${() => this.#fire("umbfy-bi-knowledge-discard-form")}
-                >${this.localize.term("contentStudio_biDiscard")}</uui-button
-              >
-            </div>`
+        </uui-box>
+        ${this.canManage && !this.readonly
+          ? html`<uui-button
+              slot="actions"
+              look="primary"
+              color="positive"
+              label=${this.localize.term("contentStudio_biSaveKnowledge")}
+              ?disabled=${this.busy || !(page ? form.contentKey : form.manualText.trim())}
+              @click=${() => this.#fire("umbfy-bi-knowledge-save")}
+            ></uui-button>`
           : nothing}
-      </section>
+      </umbfy-content-studio-sidebar>
     `;
   }
 
-  static override styles = [contentStudioSelectStyles, knowledgeSharedStyles];
+  #renderPick(label: string, help: string, button: string, key: string, event: string) {
+    return html`<div>
+      <strong>${this.localize.term(label)}</strong>
+      <span class="meta">${this.localize.term(help)}</span>
+      <div class="row">
+        ${key ? html`<span>${this.#label(key)}</span>` : nothing}
+        ${this.documentPickerAvailable && !this.readonly
+          ? html`<uui-button look="secondary" label=${this.localize.term(button)} @click=${() => this.#fire(event)}></uui-button>`
+          : nothing}
+      </div>
+    </div>`;
+  }
+
+  static override styles = [
+    contentStudioSelectStyles,
+    knowledgeSharedStyles,
+    css`
+      .form,
+      .form > * {
+        display: flex;
+        flex-direction: column;
+        gap: var(--uui-size-space-1);
+      }
+
+      .form {
+        gap: var(--uui-size-space-5);
+        margin-top: var(--uui-size-space-5);
+      }
+
+      .form uui-input,
+      .form uui-textarea {
+        width: 100%;
+      }
+    `,
+  ];
 }
 
 export default ContentStudioBiKnowledgeSourceSelectionElement;

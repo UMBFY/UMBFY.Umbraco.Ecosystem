@@ -50,6 +50,7 @@ import {
 import "./knowledge/content-studio-bi-knowledge-extraction-panel.element.js";
 import "./knowledge/content-studio-bi-knowledge-source-selection.element.js";
 import "./knowledge/content-studio-bi-knowledge-inventory.element.js";
+import "../ui/content-studio-sidebar.element.js";
 import "./knowledge/content-studio-bi-knowledge-source-detail.element.js";
 import { knowledgeSharedStyles } from "./knowledge/knowledge-shared.styles.js";
 
@@ -92,6 +93,7 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
 
   @state() private _knowledgeForm: KnowledgeFormState = { ...EMPTY_KNOWLEDGE_FORM };
   @state() private _knowledgeFormOpen = false;
+  @state() private _formProblem = "";
   @state() private _editingKnowledgeId?: string;
   @state() private _editingKnowledgeRevision?: number;
 
@@ -222,6 +224,9 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
   }
 
   #notify(detail: BiKnowledgeNotifyDetail): void {
+    if (this._knowledgeFormOpen && detail.kind !== "message") {
+      this._formProblem = detail.text ?? this.localize.term("contentStudio_biFailed");
+    }
     this.dispatchEvent(
       new CustomEvent<BiKnowledgeNotifyDetail>("umbfy-bi-knowledge-notify", { detail, bubbles: true, composed: true }),
     );
@@ -684,6 +689,14 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
     }
   }
 
+  /** The list below showed only what was read from this source; without the sidebar it shows everything again. */
+  #closeSourceDetail(): void {
+    this._detail = undefined;
+    this._detailLoading = false;
+    this._inventorySourceId = "";
+    void this.#loadInventory(this.#gate.begin().signal);
+  }
+
   async #deleteExtracted(source: KnowledgeSourceView, deleteSource: boolean): Promise<void> {
     if (!this.canManage || this.readonly || this._busy) return;
     const ok = await this.#confirm(
@@ -745,6 +758,7 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
       siteRootKey: site,
       culture,
     };
+    this._formProblem = "";
     this._knowledgeFormOpen = true;
   }
 
@@ -765,6 +779,7 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
       displayLabel: source.displayLabel ?? "",
       manualText: source.manualText ?? "",
     };
+    this._formProblem = "";
     this._knowledgeFormOpen = true;
   }
 
@@ -801,6 +816,7 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
     }
 
     this._busy = true;
+    this._formProblem = "";
     try {
       if (this._editingKnowledgeId) {
         await updateKnowledgeSource(this._editingKnowledgeId, payload, () => this.#authConfig());
@@ -1073,6 +1089,7 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
           .busy=${this._busy}
           .jobPolling=${this._jobPolling}
           .knowledgeFormOpen=${this._knowledgeFormOpen}
+          .formProblem=${this._formProblem}
           .knowledgeForm=${this._knowledgeForm}
           .documentPickerAvailable=${this.documentPickerAvailable}
           .languages=${this.languages}
@@ -1088,11 +1105,18 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
           .documentLabels=${this._documentLabels}
         ></umbfy-content-studio-bi-knowledge-inventory>
 
-        <umbfy-content-studio-bi-knowledge-source-detail
-          .detailLoading=${this._detailLoading}
-          .detail=${this._detail}
-          .documentLabels=${this._documentLabels}
-        ></umbfy-content-studio-bi-knowledge-source-detail>
+        ${this._detailLoading || this._detail
+          ? html`<umbfy-content-studio-sidebar
+              .headline=${this.localize.term("contentStudio_biKnowledgeEvidence")}
+              @sidebar-close=${() => this.#closeSourceDetail()}
+            >
+              <umbfy-content-studio-bi-knowledge-source-detail
+                .detailLoading=${this._detailLoading}
+                .detail=${this._detail}
+                .documentLabels=${this._documentLabels}
+              ></umbfy-content-studio-bi-knowledge-source-detail>
+            </umbfy-content-studio-sidebar>`
+          : nothing}
       </div>
     `;
   }

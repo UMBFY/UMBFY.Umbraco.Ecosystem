@@ -264,8 +264,8 @@ public sealed class ContentStudioHost : IAsyncLifetime
         });
 
         PageType = await TypeAsync("infoPage", element: false, varies: false, ("sections", PlainGrid, false));
-        VariantPageType = await TypeAsync("infoPageMultilingual", element: false, varies: true, ("title", text, true), ("sections", Grid, false));
-        SharedGridPageType = await TypeAsync("infoPageShared", element: false, varies: true, ("title", text, true), ("sections", Grid, false));
+        VariantPageType = await TypeAsync("infoPageMultilingual", element: false, varies: true, ("title", text, true), ("metaTitle", text, false), ("sections", Grid, false));
+        SharedGridPageType = await TypeAsync("infoPageShared", element: false, varies: true, ("title", text, true), ("metaTitle", text, false), ("sections", Grid, false));
         SharedGridPageType.PropertyTypes.Single(p => p.Alias == "sections").Variations = ContentVariation.Nothing;
         await Get<IContentTypeService>().UpdateAsync(SharedGridPageType, Admin.Key);
         IContentType home = await TypeAsync("siteHome", element: false, varies: false, []);

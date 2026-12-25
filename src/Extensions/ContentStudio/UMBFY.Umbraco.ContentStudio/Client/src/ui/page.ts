@@ -23,6 +23,7 @@ export const contentStudioPageStyles = css`
     flex-direction: column;
     gap: var(--uui-size-space-5);
     max-width: 80rem;
+    margin-inline: auto;
     padding: var(--uui-size-space-6);
   }
 
