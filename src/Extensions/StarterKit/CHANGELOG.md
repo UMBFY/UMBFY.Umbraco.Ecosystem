@@ -19,6 +19,10 @@
 
 ### Fixed
 
+- **Fresh-site provisioning could fail after creating a document type.** Concurrent background readers could repopulate
+  Umbraco’s content-type caches before the schema write committed. The installer now invalidates the composition and
+  document-type caches after a successful write and performs a bounded, identity-checked reload if necessary.
+
 - **"database is locked" when a website is created on SQLite (RELEASE-GATES §26, root cause).**
   - Cause: after each save, Umbraco updates the item's automatic relations in a transaction of its own that reads, then deletes, and takes no lock. Umbraco opens SQLite transactions as deferred, and SQLite cannot make a transaction that has read into a writer once another connection has committed since (`SQLITE_BUSY_SNAPSHOT`, reported as "database is locked"). Umbraco's distributed background-job runner commits to `umbracoDistributedJob` every five seconds on every site, so any save could fail, and a website with the Component Showcase (forty-odd saves) often did. It failed Starter Kit QA's first step in CI.
   - Fix: on SQLite the Starter Kit wraps that Umbraco handler so its transaction starts as the writer (a write that matches no row, as Content Studio's job store does). A writer waits for the lock instead of failing. Same handler, same notifications, same phase; on other databases nothing changes. A startup warning names the handler if a future Umbraco renames it, and a test pins it on Umbraco 17 and 18.

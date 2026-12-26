@@ -3,7 +3,9 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.StarterKit.Core;
 using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Cache;
 using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Persistence.Repositories;
 using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.OperationStatus;
@@ -53,6 +55,8 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
     private readonly IDictionaryItemService? _dictionary;
     private readonly ILanguageService? _languages;
     private readonly ICoreScopeProvider? _scopes;
+    private readonly IContentTypeCommonRepository? _commonContentTypes;
+    private readonly AppCaches? _appCaches;
 
     public StarterKitComponentSchemaInstaller(
         IContentTypeService contentTypes,
@@ -67,7 +71,9 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         ILogger<StarterKitComponentSchemaInstaller> logger,
         IDictionaryItemService? dictionary = null,
         ILanguageService? languages = null,
-        ICoreScopeProvider? scopes = null)
+        ICoreScopeProvider? scopes = null,
+        IContentTypeCommonRepository? commonContentTypes = null,
+        AppCaches? appCaches = null)
     {
         _contentTypes = contentTypes;
         _shortStringHelper = shortStringHelper;
@@ -82,13 +88,64 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         _dictionary = dictionary;
         _languages = languages;
         _scopes = scopes;
+        _commonContentTypes = commonContentTypes;
+        _appCaches = appCaches;
     }
 
-    private Task<Attempt<ContentTypeOperationStatus>> CreateTypeAsync(IContentType type) =>
-        LockedAsync(Constants.Locks.ContentTypes, () => _contentTypes.CreateAsync(type, Constants.Security.SuperUserKey));
+    internal Task<Attempt<ContentTypeOperationStatus>> CreateTypeAsync(IContentType type) =>
+        SaveContentTypeAsync(() => _contentTypes.CreateAsync(type, Constants.Security.SuperUserKey));
 
     private Task<Attempt<ContentTypeOperationStatus>> UpdateTypeAsync(IContentType type) =>
-        LockedAsync(Constants.Locks.ContentTypes, () => _contentTypes.UpdateAsync(type, Constants.Security.SuperUserKey));
+        SaveContentTypeAsync(() => _contentTypes.UpdateAsync(type, Constants.Security.SuperUserKey));
+
+    private async Task<Attempt<ContentTypeOperationStatus>> SaveContentTypeAsync(
+        Func<Task<Attempt<ContentTypeOperationStatus>>> change)
+    {
+        Attempt<ContentTypeOperationStatus> result = await LockedAsync(Constants.Locks.ContentTypes, change)
+            .ConfigureAwait(false);
+        if (result.Success)
+        {
+            // Umbraco clears these caches during the save, before the outer writer scope commits. A background
+            // reader (e.g. Examine on a fresh host) can refill them from the pre-commit snapshot. Clear the
+            // shared composition dataset first, then the document type dataset, after the writer scope is disposed.
+            InvalidateContentTypeCaches();
+        }
+
+        return result;
+    }
+
+    private void InvalidateContentTypeCaches()
+    {
+        _commonContentTypes?.ClearCache();
+        _appCaches?.IsolatedCaches.ClearCache<IContentType>();
+    }
+
+    internal async Task<IContentType> ReloadCreatedContentTypeAsync(
+        Guid key,
+        string alias,
+        CancellationToken cancellationToken)
+    {
+        // A reader that was already loading when the post-commit invalidation ran may still finish with stale
+        // data. Recover a bounded number of times; never save again or accept a different schema identity.
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            IContentType? type = _contentTypes.Get(key) ?? _contentTypes.Get(alias);
+            if (type?.Key == key)
+            {
+                return type;
+            }
+
+            if (attempt < 2)
+            {
+                _logger.LogDebug("Content type '{Alias}' is not visible after its save; refreshing the local caches.", alias);
+                await Task.Delay(TimeSpan.FromMilliseconds(50 * (attempt + 1)), cancellationToken).ConfigureAwait(false);
+                InvalidateContentTypeCaches();
+            }
+        }
+
+        throw new InvalidOperationException($"'{alias}' created but could not be reloaded.");
+    }
 
     /// <summary>Takes the write lock before Umbraco reads, so SQLite cannot refuse the write (RELEASE-GATES §26).</summary>
     private async Task<T> LockedAsync<T>(int lockId, Func<Task<T>> change)
@@ -1631,9 +1688,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
             }
 
             created.Add(alias);
-            return _contentTypes.Get(key)
-                ?? _contentTypes.Get(alias)
-                ?? throw new InvalidOperationException($"'{alias}' created but could not be reloaded.");
+            return await ReloadCreatedContentTypeAsync(key, alias, cancellationToken).ConfigureAwait(false);
         }
         catch (DuplicateNameException ex)
         {
