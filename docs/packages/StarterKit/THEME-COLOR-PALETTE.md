@@ -52,9 +52,10 @@ Theme resolution matches the website (saved values, so a theme picked but not ye
 
 ## Section surface colours
 
-In Theme → Sections, the Base Content Section and named styles use the same theme swatches, a custom HEX
-picker and an eleven-step scale (50–950, with 500 representing the original colour). Gradient start and end
-use the same control. Empty keeps inheritance. A theme shade remains linked to its selected scheme, while a
+In Theme → Sections, the Base Content Section and named styles reuse the compact Heading colour control:
+click the swatch to open the native colour picker, type a custom HEX value, or choose a theme swatch.
+An eleven-step scale (50–950, with 500 representing the original colour) updates from the selected base.
+Gradient start and end use the same control. Clear restores inheritance. A theme shade remains linked to its selected scheme, while a
 custom shade retains its literal base. Explicit text colours still override the automatically derived foreground.
 
 Native dropdown values retain their existing shape: a scheme id such as `brand`, a HEX value such as

@@ -1,6 +1,6 @@
 # Dynamic section colours — live backoffice QA
 
-These screenshots were captured from a running Umbraco 18.4.0 Starter Kit test site using SQLite, not from mockups.
+These screenshots were captured from a running Umbraco 18.4.0 Starter Kit test site using SQLite, not from mockups. Section backgrounds and gradient stops now share Heading colour’s compact native colour swatch, editable HEX value, Clear button and small theme swatches. Eleven numbered shades are generated for the chosen base.
 
 ## Named custom section
 
@@ -22,7 +22,7 @@ The existing theme palette is still available, including generated shades of a l
 
 ## Gradient
 
-Both gradient stops support colour shades; the preview reflects the selected stops.
+Both gradient stops use the same Heading-style control and support independently selected shades; the live preview reflects the selected stops.
 
 ![Gradient colour shades](starter-kit-gradient-shades.png)
 
@@ -30,5 +30,6 @@ Both gradient stops support colour shades; the preview reflects the selected sto
 
 - A custom section value survived a save, validation, publish and reload on the test site.
 - Invalid HEX input did not overwrite the last valid selection.
+- The section picker and Heading colour use the same row and swatch implementation, covered by a frontend regression test.
 - Existing theme-linked choices remained available.
 - The public test page returned HTTP 200; the test page's existing blocks did not reference the new section styles, so these captures establish backoffice and persistence behavior, not a rendered front-end section comparison.

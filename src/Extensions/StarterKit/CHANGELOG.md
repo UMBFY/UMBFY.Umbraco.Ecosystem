@@ -37,6 +37,10 @@
 
 ## 0.106.2
 
+### Changed
+
+- **Heading-style section colour picker.** Section backgrounds and gradient stops now reuse Heading colour's compact editable swatch, HEX field, Clear action and small colour swatches, with eleven dynamically generated shade choices.
+
 ### Fixed
 
 - **Dynamic section colours publish successfully.** The section-colour data type keeps its key and single

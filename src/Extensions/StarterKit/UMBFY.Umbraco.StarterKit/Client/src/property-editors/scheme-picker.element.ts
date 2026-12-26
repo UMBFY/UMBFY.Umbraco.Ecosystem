@@ -2,7 +2,8 @@ import { css, html, nothing, customElement, property, state } from "@umbraco-cms
 import type { UmbPropertyEditorConfigCollection } from "@umbraco-cms/backoffice/property-editor";
 import { UmbfyDesignPickerBase } from "./design-picker.element.js";
 import { dropdownFlexibleValue, readDropdownLabel } from "../shared/dropdown-flexible.js";
-import { optionGrid, swatchPicker } from "../shared/visual-controls.js";
+import { optionGrid } from "../shared/visual-controls.js";
+import { colourDots, colourFieldStyles, colourValueRow } from "../shared/colour-field.js";
 import { sectionHex, sectionShadeSwatches, sectionShadeValue, sectionSurfaceSelection } from "../shared/section-surface-colours.js";
 import type { DesignSourceKind } from "../shared/design-options.js";
 
@@ -42,6 +43,7 @@ export class UmbfySkSchemePickerElement extends UmbfyDesignPickerBase {
   #editHex(raw: string): void {
     if (this.readonly) return;
     const trimmed = raw.trim();
+    if (!trimmed) { this.#selectSurface(null); return; }
     const hex = sectionHex(trimmed.startsWith("#") ? trimmed : "#" + trimmed);
     if (hex) {
       this.#selectSurface(hex);
@@ -63,16 +65,26 @@ export class UmbfySkSchemePickerElement extends UmbfyDesignPickerBase {
     const active = shades.find((shade) => shade.value === current);
     return html`
       <fieldset class="section-colours" ?disabled=${this.readonly}>
-        ${swatchPicker({
+        ${colourValueRow({
+          value: this._hexDraft ?? background ?? "",
+          shown: background,
           label: "Base colour",
-          value: base,
-          inherit: { label: "Inherit", detail: "Follows the theme or base" },
-          groups: [{ title: "Theme colours", kind: "scheme", swatches: schemes.map((scheme) => ({
-            value: scheme.id, label: scheme.name, background: scheme.background, foreground: scheme.foreground,
-          })) }],
-          custom: true,
-          onChange: (value) => this.#selectSurface(value),
+          readonly: this.readonly,
+          placeholder: "Inherit from theme or enter HEX",
+          invalid: this._hexError,
+          clearable: Boolean(base || this._hexDraft),
+          commitOnEnter: true,
+          onPick: (value) => this.#selectSurface(sectionHex(value) ?? null),
+          onText: (event) => this.#editHex((event.target as HTMLInputElement).value),
+          onClear: () => this.#selectSurface(null),
         })}
+        ${this._hexError ? html`<p class="note" role="alert">Enter a HEX colour such as #2563EB or #ABC. The previous colour is unchanged.</p>` : nothing}
+        ${schemes.length ? html`<div class="suggestions">
+          <span class="caption">Theme colours</span>
+          ${colourDots(schemes.map((scheme) => ({
+            value: scheme.id, colour: scheme.background, label: scheme.name,
+          })), base, (value) => this.#selectSurface(value), this.readonly, "Theme colours")}
+        </div>` : nothing}
         ${schemes.length === 0 ? html`
           <p class="vc-help" role="status">Theme colour previews are not available. You can still enter a custom colour or choose a scheme by name.</p>
           ${this._items.length ? optionGrid({
@@ -82,28 +94,13 @@ export class UmbfySkSchemePickerElement extends UmbfyDesignPickerBase {
             onChange: (value) => this.#selectSurface(value),
           }) : nothing}
         ` : nothing}
-        <label class="hex-label">
-          <span class="vc-label">Custom colour (HEX)</span>
-          <input class="vc-search" type="text" maxlength="7" placeholder="#2563EB"
-            .value=${this._hexDraft ?? hex ?? ""}
-            aria-invalid=${this._hexError ? "true" : "false"}
-            @change=${(event: Event) => this.#editHex((event.target as HTMLInputElement).value)}
-            @keydown=${(event: KeyboardEvent) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                this.#editHex((event.target as HTMLInputElement).value);
-              }
-            }} />
-        </label>
-        ${this._hexError ? html`<span class="vc-help" role="alert">Enter a HEX colour such as #2563EB or #ABC. The previous colour is unchanged.</span>` : nothing}
         ${shades.length ? html`
-          <div class="shade-scale">${swatchPicker({
-            label: "Shades",
-            help: "500 is the base colour. Choose a lighter or darker shade.",
-            groups: [{ kind: "colour", swatches: shades }],
-            value: current,
-            onChange: (value) => this.#selectSurface(value),
-          })}</div>
+          <div class="suggestions">
+            <span class="caption">Shades · 500 is the base colour</span>
+            ${colourDots(shades.map((shade) => ({
+              value: shade.value, colour: shade.background, label: shade.label, description: shade.description,
+            })), current, (value) => this.#selectSurface(value), this.readonly, "Shades", true)}
+          </div>
           <p class="vc-help">Selected: <strong>${active?.background ?? background}</strong> ·
             ${hex ? "Custom colour is fixed" : "Follows theme colour changes"}</p>
         ` : base && schemes.length && !hex ? html`<p class="vc-help" role="status">This theme no longer defines the selected colour. Choose another colour or inherit; the saved value is kept until then.</p>` : nothing}
@@ -113,13 +110,11 @@ export class UmbfySkSchemePickerElement extends UmbfyDesignPickerBase {
 
   static override styles = [
     ...UmbfyDesignPickerBase.styles,
+    colourFieldStyles,
     css`
-      .section-colours { min-width: 0; border: 0; margin: 0; padding: 0; display: grid; gap: 12px; }
-      .hex-label { display: flex; flex-direction: column; gap: 4px; max-width: 240px; }
-      .hex-label input[aria-invalid="true"] { border-color: var(--uui-color-danger); }
-      .section-colours p { margin: 0; }
-      .shade-scale .vc-swatches { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
-      .shade-scale .vc-swatch { padding: 5px 2px; }
+      .section-colours { min-width: 0; border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+      .section-colours p, .section-colours .suggestions { margin: 0; }
+
     `,
   ];
 

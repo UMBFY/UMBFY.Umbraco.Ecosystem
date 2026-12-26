@@ -1,10 +1,11 @@
-import { css, html, nothing, customElement, property, state } from "@umbraco-cms/backoffice/external/lit";
+import { html, nothing, customElement, property, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
 import type { UmbPropertyEditorConfigCollection } from "@umbraco-cms/backoffice/property-editor";
 import { consumeDesignPalette } from "../shared/design-palette.js";
 import type { DesignPalette } from "../api/design.api.js";
 import { controlStyles } from "../shared/visual-controls.js";
+import { colourDots, colourFieldStyles, colourValueRow } from "../shared/colour-field.js";
 import { observeDocumentDraft } from "../shared/theme-draft.js";
 import { paletteSwatches, readPaletteValue } from "../shared/palette-library.js";
 import { THEME_COLOUR_FIELDS, themeSwatches, type Swatch } from "../shared/theme-swatches.js";
@@ -133,28 +134,13 @@ export class UmbfySkThemeColorElement extends UmbLitElement {
     const shown = this.#shown;
     const unknown = this._value.length > 0 && !shown;
     return html`
-      <div class="row">
-        <label class="swatch ${shown ? "" : "empty"}" style=${shown ? `--c:${shown}` : ""}>
-          <input
-            type="color"
-            .value=${shown ?? "#ffffff"}
-            ?disabled=${this.readonly}
-            @input=${(e: Event) => this.#commit(expand((e.target as HTMLInputElement).value))} />
-        </label>
-        <input
-          class="hex"
-          type="text"
-          spellcheck="false"
-          placeholder=${this.#wordsAllowed ? "#1e3a5f, or white / warm / cool / tinted" : "Derived from the theme"}
-          .value=${this._value}
-          ?disabled=${this.readonly}
-          @change=${(e: Event) => this.#typed(e)} />
-        ${this._value.length
-          ? html`<button type="button" class="clear" ?disabled=${this.readonly} @click=${() => this.#commit("")}>
-              Clear
-            </button>`
-          : nothing}
-      </div>
+      ${colourValueRow({
+        value: this._value, shown, readonly: this.readonly,
+        placeholder: this.#wordsAllowed ? "#1e3a5f, or white / warm / cool / tinted" : "Derived from the theme",
+        onPick: (value) => this.#commit(expand(value)),
+        onText: (event) => this.#typed(event),
+        onClear: () => this.#commit(""),
+      })}
       ${unknown
         ? html`<p class="note">This value is kept as it is: the backoffice does not recognise it as a colour.</p>`
         : nothing}
@@ -177,18 +163,9 @@ export class UmbfySkThemeColorElement extends UmbLitElement {
   }
 
   #dots(swatches: Swatch[]) {
-    return html`<div class="dots">
-      ${swatches.map(
-        (s) => html`<button
-          type="button"
-          class="pick ${expand(this._value) === s.value ? "on" : ""}"
-          title=${`${s.label} · ${s.value}`}
-          aria-label=${`${s.label} ${s.value}`}
-          ?disabled=${this.readonly}
-          style="--c:${s.value}"
-          @click=${() => this.#commit(s.value)}></button>`,
-      )}
-    </div>`;
+    return colourDots(swatches.map((swatch) => ({
+      value: swatch.value, colour: swatch.value, label: swatch.label,
+    })), expand(this._value), (value) => this.#commit(value), this.readonly);
   }
 
   #renderSuggestions() {
@@ -228,137 +205,7 @@ export class UmbfySkThemeColorElement extends UmbLitElement {
 
   static override styles = [
     controlStyles,
-    css`
-      :host {
-        display: block;
-      }
-      .row {
-        display: flex;
-        align-items: center;
-        gap: var(--uui-size-space-3, 9px);
-      }
-      .swatch {
-        position: relative;
-        width: 38px;
-        height: 38px;
-        border-radius: 6px;
-        border: 1px solid var(--uui-color-border, #d8d7d9);
-        background: var(--c, transparent);
-        cursor: pointer;
-        flex: 0 0 auto;
-      }
-      .swatch.empty {
-        background-image: linear-gradient(45deg, #e9e9eb 25%, transparent 25%),
-          linear-gradient(-45deg, #e9e9eb 25%, transparent 25%),
-          linear-gradient(45deg, transparent 75%, #e9e9eb 75%),
-          linear-gradient(-45deg, transparent 75%, #e9e9eb 75%);
-        background-size: 10px 10px;
-        background-position: 0 0, 0 5px, 5px -5px, -5px 0;
-      }
-      .swatch input {
-        position: absolute;
-        inset: 0;
-        opacity: 0;
-        width: 100%;
-        height: 100%;
-        cursor: pointer;
-      }
-      .hex {
-        flex: 1 1 auto;
-        min-width: 0;
-        max-width: 22rem;
-        height: 38px;
-        padding: 0 var(--uui-size-space-3, 9px);
-        border: 1px solid var(--uui-color-border, #d8d7d9);
-        border-radius: 4px;
-        font: inherit;
-        font-variant-numeric: tabular-nums;
-      }
-      .hex:focus-visible,
-      .swatch:focus-within {
-        outline: 2px solid var(--uui-color-focus, #3879ff);
-        outline-offset: 1px;
-      }
-      .clear {
-        height: 38px;
-        padding: 0 var(--uui-size-space-3, 9px);
-        border: 1px solid var(--uui-color-border, #d8d7d9);
-        border-radius: 4px;
-        background: var(--uui-color-surface, #fff);
-        cursor: pointer;
-      }
-      .note {
-        margin: var(--uui-size-space-2, 6px) 0 0;
-        color: var(--uui-color-text-alt, #68676b);
-        font-size: var(--uui-type-small-size, 12px);
-      }
-      .chips {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--uui-size-space-2, 6px);
-        margin-top: var(--uui-size-space-3, 9px);
-      }
-      .chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 4px 10px;
-        border: 1px solid var(--uui-color-border, #d8d7d9);
-        border-radius: 999px;
-        background: var(--uui-color-surface, #fff);
-        cursor: pointer;
-        font: inherit;
-      }
-      .chip.on {
-        border-color: var(--uui-color-selected, #3544b1);
-        box-shadow: inset 0 0 0 1px var(--uui-color-selected, #3544b1);
-      }
-      .dot {
-        width: 12px;
-        height: 12px;
-        border-radius: 50%;
-        border: 1px solid var(--uui-color-border, #d8d7d9);
-        background: var(--c);
-      }
-      .suggestions {
-        margin-top: var(--uui-size-space-3, 9px);
-      }
-      .caption {
-        display: block;
-        color: var(--uui-color-text-alt, #68676b);
-        font-size: var(--uui-type-small-size, 12px);
-        margin-bottom: var(--uui-size-space-2, 6px);
-      }
-      .dots {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--uui-size-space-2, 6px);
-      }
-      .pick {
-        width: 26px;
-        height: 26px;
-        padding: 0;
-        border-radius: 6px;
-        border: 1px solid var(--uui-color-border, #d8d7d9);
-        background: var(--c);
-        cursor: pointer;
-      }
-      .pick.on {
-        box-shadow: 0 0 0 2px var(--uui-color-selected, #3544b1);
-      }
-      .pick:focus-visible,
-      .chip:focus-visible,
-      .clear:focus-visible {
-        outline: 2px solid var(--uui-color-focus, #3879ff);
-        outline-offset: 2px;
-      }
-      :host([readonly]) .swatch,
-      :host([readonly]) .pick,
-      :host([readonly]) .chip {
-        cursor: default;
-        opacity: 0.7;
-      }
-    `,
+    colourFieldStyles,
   ];
 }
 
