@@ -5,7 +5,7 @@
     <RootNamespace>UMBFY.Umbraco.StarterKit</RootNamespace>
     <AssemblyName>UMBFY.Umbraco.StarterKit</AssemblyName>
     <IsPackable>true</IsPackable>
-    <Version>0.106.0</Version>
+    <Version>0.106.2</Version>
     <PackageId>UMBFY.Umbraco.StarterKit</PackageId>
     <!-- Commercial: this package's own code decides whether a paid feature runs, so it is not MIT. -->
     <PackageLicenseFile>LICENSE-COMMERCIAL.txt</PackageLicenseFile>
@@ -27,6 +27,12 @@
     <ClientEntryJs>$(ClientOutDir)\umbfy-starter-kit.js</ClientEntryJs>
     <SkipClientBuild Condition="'$(SkipClientBuild)' == ''">false</SkipClientBuild>
   </PropertyGroup>
+
+  <!-- Compile the same Umbraco-specific guard into each independently installed extension.
+       The Shared contracts assembly remains Umbraco-free; there is no runtime sibling dependency. -->
+  <ItemGroup>
+    <Compile Include="$(RepoRoot)src/Shared/Umbraco/SqliteWriterFirstRelations.cs" Link="Persistence/SqliteWriterFirstRelations.cs" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Umbraco.Cms.Core" />

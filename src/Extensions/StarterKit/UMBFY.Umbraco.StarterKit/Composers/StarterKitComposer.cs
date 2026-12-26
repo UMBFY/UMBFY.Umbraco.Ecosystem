@@ -21,7 +21,7 @@ using UMBFY.Umbraco.StarterKit.Components.Rendering;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.Components.Site;
 using UMBFY.Umbraco.StarterKit.Core;
-using UMBFY.Umbraco.StarterKit.Core.Persistence;
+using UMBFY.Umbraco.Internal.Persistence;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
 using UMBFY.Umbraco.StarterKit.HubRegistration;
 using UMBFY.Umbraco.StarterKit.Instagram;
@@ -61,8 +61,7 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddUmbfyPackage<StarterKitUmbfyPackage>();
 
         // On SQLite, Umbraco's relations update after a save can fail with "database is locked"; see the type.
-        builder.Services.AddSingleton(new SqliteWriterFirstRelationsStatus(SqliteWriterFirstRelations.Wrap(builder.Services)));
-        builder.AddNotificationHandler<UmbracoApplicationStartingNotification, SqliteWriterFirstRelationsStatus.Reporter>();
+        SqliteWriterFirstRelations.Register(builder.Services);
         builder.Services.AddMemoryCache();
         builder.Services.AddSingleton<DesignTokenValidator>();
         builder.Services.AddSingleton<AppearanceResolver>();

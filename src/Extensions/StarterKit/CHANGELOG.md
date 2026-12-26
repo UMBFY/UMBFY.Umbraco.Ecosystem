@@ -35,6 +35,28 @@
   - Schema: the Starter Kit's data type saves take Umbraco's content-type write lock before they read. Umbraco's data type save takes no lock, and it hung the same way when the schema was installed during website creation.
   - Verified on a Production-mode SQLite host (Umbraco 18): 6 of 6 website creations succeeded in 40–45 s. Before the fix, about 5 of 6 hung.
 
+## 0.106.2
+
+### Changed
+
+- **Heading-style section colour picker.** Section backgrounds and gradient stops now reuse Heading colour's compact editable swatch, HEX field, Clear action and small colour swatches, with eleven dynamically generated shade choices.
+
+### Fixed
+
+- **Dynamic section colours publish successfully.** The section-colour data type keeps its key and single
+  string-array storage but uses a dedicated editor schema that accepts valid colour references and HEX shades,
+  rather than the fixed dropdown membership validator. Existing section selections are preserved on upgrade;
+  other dropdowns continue to validate against their own configured option lists.
+
+## 0.106.1
+
+### Added
+
+- **Section background colours and shades.** Base and named sections now reuse the visual colour swatches for
+  a theme scheme or editable HEX colour, with eleven tints and shades, automatic foreground colours, and a
+  live preview. Theme-linked shades follow changes to the theme; literal custom bases remain fixed. Gradient
+  endpoints use the same picker. Existing section scheme selections and data type keys remain unchanged.
+
 ## 0.106.0
 
 ### Added

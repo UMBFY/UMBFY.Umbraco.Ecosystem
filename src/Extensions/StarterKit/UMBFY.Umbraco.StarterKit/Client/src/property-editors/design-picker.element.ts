@@ -37,7 +37,7 @@ export abstract class UmbfyDesignPickerBase extends UmbLitElement {
   @state() protected _selected = "";
   @state() protected _items: string[] = [];
   @state() protected _source: DesignSourceKind = "buttons";
-  @state() private _palette?: DesignPalette;
+  @state() protected _palette?: DesignPalette;
   @state() private _loaded = false;
 
   /** The registry this picker reads when the data type names none. */
@@ -59,7 +59,7 @@ export abstract class UmbfyDesignPickerBase extends UmbLitElement {
     );
   }
 
-  #choose(id: string | null): void {
+  protected choose(id: string | null): void {
     if (this.readonly) return;
     this._selected = id ?? "";
     this.dispatchEvent(new UmbChangeEvent());
@@ -79,7 +79,7 @@ export abstract class UmbfyDesignPickerBase extends UmbLitElement {
         options: designOptions(this._source, this._palette, this._items),
         inherit: { label: "Default", detail: "Follows the theme" },
         layout: "tiles",
-        onChange: (id) => this.#choose(id),
+        onChange: (id) => this.choose(id),
       })}
       ${this._source === "sections"
         ? sectionPreview(

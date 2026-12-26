@@ -49,3 +49,20 @@ Theme resolution matches the website (saved values, so a theme picked but not ye
 3. the website's Theme node (Site Settings, or the settings the Home picks);
 4. the theme the website selects with the Theme selector (a built-in brand theme such as Studio);
 5. the default theme.
+
+## Section surface colours
+
+In Theme → Sections, the Base Content Section and named styles reuse the compact Heading colour control:
+click the swatch to open the native colour picker, type a custom HEX value, or choose a theme swatch.
+An eleven-step scale (50–950, with 500 representing the original colour) updates from the selected base.
+Gradient start and end use the same control. Clear restores inheritance. A theme shade remains linked to its selected scheme, while a
+custom shade retains its literal base. Explicit text colours still override the automatically derived foreground.
+
+Native dropdown values retain their existing shape: a scheme id such as `brand`, a HEX value such as
+`#2563EB`, or a reference such as `shade:brand:200` / `shade:#2563EB:200`. Only the derived schemes in use by
+sections are emitted to the theme stylesheet; they do not take up custom scheme slots or appear in other
+scheme pickers. Flat surfaces derive their readable foreground using the existing contrast engine; a gradient
+can span both light and dark areas, so always check readability across the gradient.
+
+The existing Section Style Colours data type is reconciled in place in the next schema stamp. No data type
+key, document property, or previously stored scheme id is changed.

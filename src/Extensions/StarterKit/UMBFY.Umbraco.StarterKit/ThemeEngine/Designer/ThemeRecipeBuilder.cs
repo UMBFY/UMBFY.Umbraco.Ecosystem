@@ -840,7 +840,13 @@ public static class ThemeRecipeBuilder
         }
 
         // SK-08.12: custom colour schemes (values + the class that applies them; built-ins come with every theme).
-        if (schemes?.Where(s => !s.BuiltIn).ToList() is { Count: > 0 } custom)
+        IReadOnlyList<ResolvedColorScheme> resolvedSchemes = schemes ?? [];
+        List<ResolvedColorScheme> custom =
+        [
+            .. resolvedSchemes.Where(s => !s.BuiltIn),
+            .. SectionSurfaceColours.For(r.Sections, resolvedSchemes),
+        ];
+        if (custom.Count > 0)
         {
             css.Append("[data-umbfy-theme=\"").Append(themeId).Append("\"]{").Append(ColorSchemes.Declarations(custom)).Append("}\n");
             foreach (ResolvedColorScheme scheme in custom)
