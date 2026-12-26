@@ -35,6 +35,15 @@
   - Schema: the Starter Kit's data type saves take Umbraco's content-type write lock before they read. Umbraco's data type save takes no lock, and it hung the same way when the schema was installed during website creation.
   - Verified on a Production-mode SQLite host (Umbraco 18): 6 of 6 website creations succeeded in 40–45 s. Before the fix, about 5 of 6 hung.
 
+## 0.106.1
+
+### Added
+
+- **Section background colours and shades.** Base and named sections now reuse the visual colour swatches for
+  a theme scheme or editable HEX colour, with eleven tints and shades, automatic foreground colours, and a
+  live preview. Theme-linked shades follow changes to the theme; literal custom bases remain fixed. Gradient
+  endpoints use the same picker. Existing section scheme selections and data type keys remain unchanged.
+
 ## 0.106.0
 
 ### Added

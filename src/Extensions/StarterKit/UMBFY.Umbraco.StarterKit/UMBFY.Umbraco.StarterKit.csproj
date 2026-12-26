@@ -5,7 +5,7 @@
     <RootNamespace>UMBFY.Umbraco.StarterKit</RootNamespace>
     <AssemblyName>UMBFY.Umbraco.StarterKit</AssemblyName>
     <IsPackable>true</IsPackable>
-    <Version>0.106.0</Version>
+    <Version>0.106.1</Version>
     <PackageId>UMBFY.Umbraco.StarterKit</PackageId>
     <!-- Commercial: this package's own code decides whether a paid feature runs, so it is not MIT. -->
     <PackageLicenseFile>LICENSE-COMMERCIAL.txt</PackageLicenseFile>

@@ -429,6 +429,12 @@ export const siteBuilderManifests: Array<UmbExtensionManifest> = [
             description: "buttons, sections, fonts or schemes. Empty: schemes.",
             propertyEditorUiAlias: "Umb.PropertyEditorUi.TextBox",
           },
+          {
+            alias: "visual",
+            label: "Visual mode",
+            description: "section-surface-colours enables custom colours and shades for section fields.",
+            propertyEditorUiAlias: "Umb.PropertyEditorUi.TextBox",
+          },
         ],
       },
     },

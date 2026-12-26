@@ -488,9 +488,9 @@ public static class ThemeRecipeProjection
         {
             Id = StyleRegistry.SectionDefaultId,
             Name = SectionStyleCatalog.DefaultName,
-            Scheme = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseScheme, prior.Scheme),
-            GradientFrom = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseGradientFrom, prior.GradientFrom),
-            GradientTo = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseGradientTo, prior.GradientTo),
+            Scheme = native.SectionSurface(SiteBuilder.SiteBuilderAliases.SectionBaseScheme, prior.Scheme),
+            GradientFrom = native.SectionSurface(SiteBuilder.SiteBuilderAliases.SectionBaseGradientFrom, prior.GradientFrom),
+            GradientTo = native.SectionSurface(SiteBuilder.SiteBuilderAliases.SectionBaseGradientTo, prior.GradientTo),
             GradientAngle = native.Integer(
                 SiteBuilder.SiteBuilderAliases.SectionBaseGradientAngle, prior.GradientAngle),
             GradientType = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseGradientType, prior.GradientType),
@@ -893,6 +893,27 @@ public static class ThemeRecipeProjection
         /// <summary>The stored text, <see langword="null"/> for an explicit clear, or <paramref name="prior"/>.</summary>
         public string? Text(string alias, string? prior) =>
             Read(alias, prior, out string? raw) ? raw!.Trim() : raw is null ? prior : null;
+
+        /// <summary>Section surface fields use the existing single-choice editor: accept both the scalar and
+        /// its one-item JSON array representation, including an empty array meaning inherit.</summary>
+        public string? SectionSurface(string alias, string? prior)
+        {
+            string? text = Text(alias, prior);
+            if (text is null || !text.StartsWith('['))
+            {
+                return text;
+            }
+
+            try
+            {
+                return JsonNode.Parse(text) is JsonArray { Count: 1 } array &&
+                    array[0] is JsonValue item && item.TryGetValue(out string? value) ? value : null;
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+        }
 
         /// <summary>
         /// The same, for a value the recipe declares non-nullable: an explicit clear returns

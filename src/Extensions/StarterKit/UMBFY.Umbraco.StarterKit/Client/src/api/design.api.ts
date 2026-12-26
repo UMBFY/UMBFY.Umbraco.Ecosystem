@@ -212,15 +212,20 @@ export function clearDesignPalettes(): void {
 }
 
 /** WCAG 2.x relative luminance contrast of two hex colours (for previews of explicit text colours). */
+export function relativeLuminance(hex: string): number {
+  const h = hex.replace("#", "");
+  const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h.slice(0, 6);
+  const [r, g, bl] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255).map((c) =>
+    c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4),
+  );
+  return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+}
+
+export function contrastRatioExact(a: string, b: string): number {
+  const [l1, l2] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
+  return (l1 + 0.05) / (l2 + 0.05);
+}
+
 export function contrastRatio(a: string, b: string): number {
-  const lum = (hex: string): number => {
-    const h = hex.replace("#", "");
-    const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h.slice(0, 6);
-    const [r, g, bl] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255).map((c) =>
-      c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4),
-    );
-    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
-  };
-  const [l1, l2] = [lum(a), lum(b)].sort((x, y) => y - x);
-  return Math.round(((l1 + 0.05) / (l2 + 0.05)) * 100) / 100;
+  return Math.round(contrastRatioExact(a, b) * 100) / 100;
 }
