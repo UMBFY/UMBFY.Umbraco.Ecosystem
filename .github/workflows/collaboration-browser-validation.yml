@@ -1,0 +1,47 @@
+name: Collaboration V2 browser validation
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'src/Extensions/Collaboration/**'
+      - 'tests/ci/ui/specs/collaboration-discussions.spec.ts'
+      - 'tests/ci/ui/collaboration.playwright.config.ts'
+      - 'scripts/ci/Invoke-CollaborationBrowserValidation.ps1'
+      - '.github/workflows/collaboration-browser-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  collaboration-browser:
+    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: ['17', '18']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Run Collaboration on disposable Umbraco host
+        shell: pwsh
+        run: ./scripts/ci/Invoke-CollaborationBrowserValidation.ps1 -Channel '${{ matrix.channel }}' -EvidenceDirectory (Join-Path $env:RUNNER_TEMP 'collaboration-evidence')
+      - name: Upload browser evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: collaboration-discussions-umbraco-${{ matrix.channel }}
+          path: ${{ runner.temp }}/collaboration-evidence/
+          if-no-files-found: warn
+          retention-days: 14
