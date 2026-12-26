@@ -147,7 +147,7 @@ export class DiscussionMessageHeaderElement extends UmbHeaderAppButtonElement {
                   <span class="row-copy"><strong>${group.latest.resourceName}</strong>
                     <span>${group.latest.eventType === "mention" ? "You were mentioned" : "New discussion reply"}</span>
                     <small>${new Date(group.latest.createdUtc).toLocaleString()}</small></span>
-                  ${group.unread ? html`<uui-badge color="danger">${group.unread}</uui-badge>` : nothing}
+                  ${group.unread ? html`<span class="row-unread" aria-label=${group.unread + " unread messages"}>${group.unread}</span>` : nothing}
                 </button>`)}
                 ${!groups.length && !this._loading && !this._error ? html`<div class="empty"><uui-icon name="icon-chat"></uui-icon><strong>You're all caught up.</strong><span>Discussion mentions and replies appear here.</span></div>` : nothing}
               </div>
@@ -176,6 +176,7 @@ export class DiscussionMessageHeaderElement extends UmbHeaderAppButtonElement {
         padding: 10px; display: flex; align-items: center; gap: 10px; text-align: left; cursor: pointer; }
       .message-row:hover, .message-row:focus-visible { background: var(--uui-color-surface-alt); }
       .avatar { background: var(--uui-color-surface-alt); border-radius: 50%; width: 38px; height: 38px; display: grid; place-items: center; flex: 0 0 auto; }
+      .row-unread { flex: 0 0 auto; min-width: 20px; height: 20px; border-radius: 10px; padding: 0 5px; display: grid; place-items: center; box-sizing: border-box; color: var(--uui-color-danger-contrast); background: var(--uui-color-danger); font-size: .75rem; font-weight: 600; }
       .row-copy { display: grid; flex: 1; min-width: 0; gap: 3px; }
       .row-copy strong { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
       small, .row-copy span, .empty span { color: var(--uui-color-text-alt); font-size: .82rem; }
