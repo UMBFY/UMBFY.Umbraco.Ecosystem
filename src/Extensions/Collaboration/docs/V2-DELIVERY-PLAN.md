@@ -149,7 +149,7 @@ idempotent, permission checked again at execution, contract compatibility.
 | --- | --- | --- |
 | COL2-00 | Audit, decisions, compatible schema/data/API/UI design, test plan | Proposed |
 | COL2-01 | Presence regressions, persistence/permission foundation | Discussion persistence and access implemented; regression/upgrade verification pending |
-| COL2-02 | Discussions, mentions and recipient inbox | Discussion journey validated; mention/inbox slice implemented, dual-channel browser and authorization acceptance pending |
+| COL2-02 | Discussions, mentions and recipient inbox | Discussion journey validated; mention/inbox tests passed on both channels, real two-editor U18 browser journey passed; U17 browser and release gates pending |
 | COL2-03 | Tasks, board, due-date notifications | Not started |
 | COL2-04 | Revision-bound review flow and workspace dashboard | Not started |
 | COL2-05 | Conflict reconciliation and culture awareness | Not started |

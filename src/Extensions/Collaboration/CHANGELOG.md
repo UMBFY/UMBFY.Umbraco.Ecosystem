@@ -8,7 +8,7 @@
 - Additive package migrations for collaboration threads and replies. Presence, heartbeats and navigation remain ephemeral; no change to native content save/publish.
 - Explicit mentions with permission-filtered editor search on new discussions and replies; durable per-recipient notification for mentions and replies to a thread owner, deduplicated per event and committed with the discussion.
 - Personal Collaboration inbox dashboards in Content and Media with permission-filtered all/unread views, unread count, read/unread, dismiss, pagination and discussion links. Only the authenticated recipient can access notifications, and access loss suppresses linked records.
-- Target package version `2.0.0-preview.1`. Discussions passed real-host browser validation on both channels; the inbox/mention journey is pending CI. Tasks, reviews, live inbox invalidation, culture-aware links, expiry and broader release gates remain pending.
+- Target package version `2.0.0-preview.1`. Discussions passed real-host browser validation on both channels; the inbox/mention journey passed local Umbraco 18 browser validation and targeted tests on both channels; full CI is pending. Tasks, reviews, live inbox invalidation, culture-aware links, expiry and broader release gates remain pending.
 
 
 ### Changed
