@@ -92,12 +92,12 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
     public async Task<IActionResult> ResolveThread(string kind, Guid resourceKey, Guid threadKey,
         [FromBody] DiscussionResolutionRequest request, CancellationToken cancellationToken = default)
     {
-        if (request.Version <= 0)
-            return BadRequest("Invalid version.");
+        if (request.Version <= 0 || request.Resolved is null)
+            return BadRequest("Invalid resolution or version.");
 
         return await WithResource(kind, resourceKey, cancellationToken, (resource, actor) =>
             Changed(store.ChangeThread(resource, threadKey, actor, request.Version,
-                request.Resolved ? DiscussionThreadChange.Resolve : DiscussionThreadChange.Reopen, string.Empty)))
+                request.Resolved == true ? DiscussionThreadChange.Resolve : DiscussionThreadChange.Reopen, string.Empty)))
             .ConfigureAwait(false);
     }
 
@@ -171,7 +171,7 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
 
 public sealed record DiscussionBodyRequest(string? Body);
 public sealed record DiscussionEditRequest(string? Body, int Version);
-public sealed record DiscussionResolutionRequest(bool Resolved, int Version);
+public sealed record DiscussionResolutionRequest(bool? Resolved, int Version);
 public sealed record DiscussionThreadResponse(Guid ThreadKey, string AuthorName, string Body, bool Resolved,
     bool Deleted, int Version, DateTime CreatedUtc, DateTime UpdatedUtc, bool IsAuthor);
 public sealed record DiscussionReplyResponse(Guid ReplyKey, string AuthorName, string Body, bool Deleted,

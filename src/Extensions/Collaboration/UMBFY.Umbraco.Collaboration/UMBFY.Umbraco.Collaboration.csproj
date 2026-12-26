@@ -6,8 +6,8 @@
     <AssemblyName>UMBFY.Umbraco.Collaboration</AssemblyName>
     <IsPackable>true</IsPackable>
     <Version>2.0.0-preview.1</Version>
-    <AssemblyVersion>1.1.0.0</AssemblyVersion>
-    <FileVersion>1.1.0.0</FileVersion>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <FileVersion>2.0.0.0</FileVersion>
     <InformationalVersion>$(Version)</InformationalVersion>
     <Company>UMBFY</Company>
     <Authors>UMBFY</Authors>

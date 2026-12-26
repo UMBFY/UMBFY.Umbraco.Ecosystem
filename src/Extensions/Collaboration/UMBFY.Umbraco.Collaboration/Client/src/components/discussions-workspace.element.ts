@@ -202,14 +202,14 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
     return (event.target as EventTarget & { value: string }).value;
   }
 
-  #editor(path: string, version: number) {
+  #editor(path: string) {
     if (this._edit?.path !== path) return nothing;
     return html`
       <uui-textarea label="Edit comment" .value=${this._edit.body} maxlength="4000"
         @input=${(event: Event) => { if (this._edit) this._edit = { ...this._edit, body: this.#bodyInput(event) }; }}></uui-textarea>
       <div class="actions">
         <uui-button look="primary" label="Save comment" ?disabled=${this._busy || !this._edit.body.trim()}
-          @click=${() => void this.#mutate(path, "PUT", { body: this._edit?.body, version },
+          @click=${() => void this.#mutate(path, "PUT", { body: this._edit?.body, version: this._edit?.version },
             () => { this._edit = undefined; })}>Save</uui-button>
         <uui-button label="Cancel edit" ?disabled=${this._busy} @click=${() => { this._edit = undefined; }}>Cancel</uui-button>
       </div>`;
@@ -223,11 +223,11 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
         <uui-button label="Remove comment" ?disabled=${this._busy}
           @click=${() => { this._remove = { path, version }; this._edit = undefined; }}>Remove</uui-button>
       </div>
-      ${this.#editor(path, version)}
+      ${this.#editor(path)}
       ${this._remove?.path === path ? html`<div class="confirm" role="group" aria-label="Confirm removal">
         <p>Remove this comment? Replies and the discussion history are retained.</p>
         <uui-button color="danger" look="primary" label="Confirm removal" ?disabled=${this._busy}
-          @click=${() => void this.#mutate(path + "?version=" + version, "DELETE", undefined,
+          @click=${() => void this.#mutate(path + "?version=" + this._remove?.version, "DELETE", undefined,
             () => { this._remove = undefined; })}>Remove</uui-button>
         <uui-button label="Cancel removal" ?disabled=${this._busy} @click=${() => { this._remove = undefined; }}>Cancel</uui-button>
       </div>` : nothing}`;
