@@ -1,0 +1,161 @@
+using NPoco;
+using Umbraco.Cms.Infrastructure.Scoping;
+
+namespace UMBFY.Umbraco.Collaboration.Teamwork.Persistence;
+
+/// <summary>Durable collaboration records, independent of the ephemeral presence/Redis stores.</summary>
+public sealed class NPocoDiscussionStore(IScopeProvider scopeProvider, TimeProvider timeProvider) : IDiscussionStore
+{
+    private const string Threads = DiscussionTables.Threads;
+    private const string Replies = DiscussionTables.Replies;
+
+    public DiscussionPage<DiscussionThread> ListThreads(DiscussionResource resource, bool? resolved, int skip, int take)
+    {
+        using IScope scope = scopeProvider.CreateScope();
+        Sql Where() => new Sql("WHERE resourceKey = @0 AND resourceType = @1", resource.Key, resource.Kind);
+        Sql Filter()
+        {
+            Sql where = Where();
+            return resolved.HasValue ? where.Append("AND isResolved = @0", resolved.Value) : where;
+        }
+
+        long total = scope.Database.ExecuteScalar<long>(new Sql($"SELECT COUNT(*) FROM {Threads}").Append(Filter()));
+        List<DiscussionThreadDto> rows = scope.Database.SkipTake<DiscussionThreadDto>(skip, take,
+            new Sql($"SELECT * FROM {Threads}").Append(Filter()).Append("ORDER BY updatedUtc DESC, threadKey ASC"));
+        scope.Complete();
+        return new(rows.Select(row => row.ToDomain()).ToArray(), total);
+    }
+
+    public DiscussionPage<DiscussionReply>? ListReplies(DiscussionResource resource, Guid threadKey, int skip, int take)
+    {
+        using IScope scope = scopeProvider.CreateScope();
+        Sql Where() => new Sql(
+            $"FROM {Replies} AS reply INNER JOIN {Threads} AS thread ON reply.threadKey = thread.threadKey " +
+            "WHERE thread.threadKey = @0 AND thread.resourceKey = @1 AND thread.resourceType = @2",
+            threadKey, resource.Key, resource.Kind);
+
+        bool exists = scope.Database.ExecuteScalar<int>(
+            $"SELECT COUNT(*) FROM {Threads} WHERE threadKey = @0 AND resourceKey = @1 AND resourceType = @2",
+            threadKey, resource.Key, resource.Kind) == 1;
+        if (!exists)
+        {
+            scope.Complete();
+            return null;
+        }
+
+        long total = scope.Database.ExecuteScalar<long>(new Sql("SELECT COUNT(*)").Append(Where()));
+        List<DiscussionReplyDto> rows = scope.Database.SkipTake<DiscussionReplyDto>(skip, take,
+            new Sql("SELECT reply.*").Append(Where()).Append("ORDER BY reply.createdUtc ASC, reply.replyKey ASC"));
+        scope.Complete();
+        return new(rows.Select(row => row.ToDomain()).ToArray(), total);
+    }
+
+    public DiscussionThread CreateThread(DiscussionResource resource, DiscussionActor actor, string body)
+    {
+        DateTime now = timeProvider.GetUtcNow().UtcDateTime;
+        DiscussionThreadDto row = new()
+        {
+            ThreadKey = Guid.NewGuid(),
+            ResourceKey = resource.Key,
+            ResourceType = resource.Kind,
+            AuthorKey = actor.Key,
+            AuthorName = CollaborationDisplayName.Sanitize(actor.DisplayName),
+            Body = body,
+            Version = 1,
+            CreatedUtc = now,
+            UpdatedUtc = now,
+        };
+        using IScope scope = scopeProvider.CreateScope();
+        scope.Database.Insert(row);
+        scope.Complete();
+        return row.ToDomain();
+    }
+
+    public DiscussionReply? AddReply(DiscussionResource resource, Guid threadKey, DiscussionActor actor, string body)
+    {
+        DateTime now = timeProvider.GetUtcNow().UtcDateTime;
+        using IScope scope = scopeProvider.CreateScope();
+        // Start with a conditional write (no read-to-write upgrade on SQLite). The row lock also
+        // serializes reply insertion with resolving/deleting the thread on a second node.
+        int affected = scope.Database.Execute(
+            $"UPDATE {Threads} SET version = version + 1, updatedUtc = @0 " +
+            "WHERE threadKey = @1 AND resourceKey = @2 AND resourceType = @3 AND isResolved = @4 AND isDeleted = @4",
+            now, threadKey, resource.Key, resource.Kind, false);
+        if (affected != 1)
+        {
+            scope.Complete();
+            return null;
+        }
+
+        DiscussionReplyDto row = new()
+        {
+            ReplyKey = Guid.NewGuid(),
+            ThreadKey = threadKey,
+            AuthorKey = actor.Key,
+            AuthorName = CollaborationDisplayName.Sanitize(actor.DisplayName),
+            Body = body,
+            Version = 1,
+            CreatedUtc = now,
+            UpdatedUtc = now,
+        };
+        scope.Database.Insert(row);
+        scope.Complete();
+        return row.ToDomain();
+    }
+
+    public bool ChangeThread(DiscussionResource resource, Guid threadKey, DiscussionActor actor, int version,
+        DiscussionThreadChange change, string body)
+    {
+        DateTime now = timeProvider.GetUtcNow().UtcDateTime;
+        using IScope scope = scopeProvider.CreateScope();
+        // Creator ownership, resource identity, and optimistic version are part of the same write.
+        string predicate = " WHERE threadKey = @2 AND resourceKey = @3 AND resourceType = @4 " +
+            "AND authorKey = @5 AND version = @6 AND isDeleted = @7";
+        int affected = change switch
+        {
+            DiscussionThreadChange.Edit => scope.Database.Execute(
+                $"UPDATE {Threads} SET body = @0, updatedUtc = @1, version = version + 1" + predicate + " AND isResolved = @7",
+                body, now, threadKey, resource.Key, resource.Kind, actor.Key, version, false),
+            DiscussionThreadChange.Resolve or DiscussionThreadChange.Reopen => scope.Database.Execute(
+                $"UPDATE {Threads} SET isResolved = @0, updatedUtc = @1, version = version + 1" + predicate,
+                change == DiscussionThreadChange.Resolve, now, threadKey, resource.Key, resource.Kind, actor.Key, version, false),
+            DiscussionThreadChange.Delete => scope.Database.Execute(
+                $"UPDATE {Threads} SET body = @0, updatedUtc = @1, version = version + 1, isDeleted = @8, isResolved = @8" + predicate,
+                string.Empty, now, threadKey, resource.Key, resource.Kind, actor.Key, version, false, true),
+            _ => 0,
+        };
+        scope.Complete();
+        return affected == 1;
+    }
+
+    public bool ChangeReply(DiscussionResource resource, Guid threadKey, Guid replyKey, DiscussionActor actor, int version,
+        string body, bool delete)
+    {
+        DateTime now = timeProvider.GetUtcNow().UtcDateTime;
+        using IScope scope = scopeProvider.CreateScope();
+        // Lock and scope the parent before touching the reply. If the reply CAS fails, do not
+        // complete the scope: the parent version change must also roll back.
+        string parentSql = $"UPDATE {Threads} SET version = version + 1, updatedUtc = @0 WHERE threadKey = @1 " +
+            "AND resourceKey = @2 AND resourceType = @3";
+        // Authors can remove their own text even after resolution; edits still require an open thread.
+        int parent = delete
+            ? scope.Database.Execute(parentSql, now, threadKey, resource.Key, resource.Kind)
+            : scope.Database.Execute(parentSql + " AND isResolved = @4 AND isDeleted = @4",
+                now, threadKey, resource.Key, resource.Kind, false);
+        if (parent != 1)
+        {
+            scope.Complete();
+            return false;
+        }
+
+        int affected = scope.Database.Execute(
+            $"UPDATE {Replies} SET body = @0, updatedUtc = @1, isDeleted = @2, version = version + 1 " +
+            "WHERE replyKey = @3 AND threadKey = @4 AND authorKey = @5 AND version = @6 AND isDeleted = @7",
+            delete ? string.Empty : body, now, delete, replyKey, threadKey, actor.Key, version, false);
+        if (affected != 1)
+            return false;
+
+        scope.Complete();
+        return true;
+    }
+}

@@ -1,0 +1,76 @@
+using UMBFY.Umbraco.Collaboration.Resources;
+
+namespace UMBFY.Umbraco.Collaboration.Teamwork;
+
+/// <summary>Only persisted document and media workspaces may anchor a discussion.</summary>
+public sealed record DiscussionResource(string Kind, Guid Key)
+{
+    public static DiscussionResource? Create(string? kind, Guid key) =>
+        key == Guid.Empty ? null : kind switch
+        {
+            "content" => new("content", key),
+            "media" => new("media", key),
+            _ => null,
+        };
+
+    public CollaborationResource ToCollaborationResource() => new(
+        Kind == "content" ? CollaborationResourceType.Content : CollaborationResourceType.Media,
+        Key.ToString("D"));
+}
+
+public sealed record DiscussionActor(Guid Key, string DisplayName);
+
+public static class DiscussionRules
+{
+    public const int MaximumBodyLength = 4000;
+    public const int MaximumPageSize = 100;
+    public const int MaximumSkip = 100_000;
+
+    public static string? NormalizeBody(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body) || body.Length > MaximumBodyLength)
+            return null;
+
+        return body.Trim();
+    }
+
+    public static bool ValidPage(int skip, int take) =>
+        skip >= 0 && skip <= MaximumSkip && take > 0 && take <= MaximumPageSize;
+}
+
+public sealed record DiscussionThread(
+    Guid ThreadKey, Guid AuthorKey, string AuthorName, string Body, bool Resolved, bool Deleted,
+    int Version, DateTime CreatedUtc, DateTime UpdatedUtc);
+
+public sealed record DiscussionReply(
+    Guid ReplyKey, Guid AuthorKey, string AuthorName, string Body, bool Deleted,
+    int Version, DateTime CreatedUtc, DateTime UpdatedUtc);
+
+public sealed record DiscussionPage<T>(IReadOnlyList<T> Items, long Total);
+
+public enum DiscussionThreadChange
+{
+    Edit,
+    Resolve,
+    Reopen,
+    Delete,
+}
+
+/// <summary>Storage-only contract. Callers must perform native resource authorization before invoking it.</summary>
+public interface IDiscussionStore
+{
+    DiscussionPage<DiscussionThread> ListThreads(DiscussionResource resource, bool? resolved, int skip, int take);
+    DiscussionPage<DiscussionReply>? ListReplies(DiscussionResource resource, Guid threadKey, int skip, int take);
+    DiscussionThread CreateThread(DiscussionResource resource, DiscussionActor actor, string body);
+    DiscussionReply? AddReply(DiscussionResource resource, Guid threadKey, DiscussionActor actor, string body);
+    bool ChangeThread(DiscussionResource resource, Guid threadKey, DiscussionActor actor, int version,
+        DiscussionThreadChange change, string body);
+    bool ChangeReply(DiscussionResource resource, Guid threadKey, Guid replyKey, DiscussionActor actor, int version,
+        string body, bool delete);
+}
+
+/// <summary>Rechecked for each request, including reads, rather than inferred from presence.</summary>
+public interface IDiscussionResourceAccess
+{
+    Task<bool> CanAccessAsync(Guid actorKey, DiscussionResource resource, CancellationToken cancellationToken);
+}

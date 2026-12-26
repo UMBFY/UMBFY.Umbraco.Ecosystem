@@ -1,7 +1,7 @@
 # Collaboration V2 — implementation and acceptance plan
 
-Status: **Proposed / implementation pending owner decisions**. This document establishes the full target scope for
-`feature/collaboration-v2`, based on `develop` at `6a480501`. It does not certify any V2 runtime feature.
+Status: **In development — first discussion slice, validation pending**. This document establishes the full target scope for
+`feature/collaboration-v2`, based on `develop` at `6a480501`. No V2 runtime feature is release-certified yet. On 2026-12-26 the owner approved proceeding with additive schema and APIs, keeping existing V1 behavior.
 
 ## Delivery and compatibility
 
@@ -17,8 +17,8 @@ Status: **Proposed / implementation pending owner decisions**. This document est
 
 | Decision | Proposed safe default | Status |
 | --- | --- | --- |
-| COL-OD-01: durable collaboration schema | Additive package migrations in the customer's SQL Server/SQLite database for discussion, task, review and notification records; no persistence of heartbeat, navigation or keystroke data | Awaiting owner direction |
-| COL-OD-02: permissions and API contracts | Native Umbraco resource permissions on every operation; narrowly scoped additive actions for authorized team collaboration; no anonymous or unscoped access | Awaiting owner direction |
+| COL-OD-01: durable collaboration schema | Additive package migrations in the customer's SQL Server/SQLite database for discussion, task, review and notification records; no persistence of heartbeat, navigation or keystroke data | Approved for discussion tables; further tables follow the approved scope |
+| COL-OD-02: permissions and API contracts | Native Umbraco resource permissions on every operation; narrowly scoped additive actions for authorized team collaboration; no anonymous or unscoped access | Approved for scoped discussion operations |
 | COL-OD-03: activity history | Explicit opt-in, operational event metadata only; configurable bounded retention; disable by default | Awaiting owner direction |
 | COL-OD-04: edit reservation | Optional advisory reservations first; default off. Hard server-enforced locking requires separate owner approval and supported lifecycle proof | Awaiting owner direction |
 | COL-OD-05: licensing | Entire V2 remains free/MIT initially; do not introduce licence calls or entitlement gates without approval | Proposed |
@@ -40,6 +40,8 @@ Acceptance: both channels, independent tabs, two editors, same user, two nodes, 
 revocation, restricted start nodes, stale event ordering. Verify no resource names leak.
 
 ### COL-V2-02 — Content and media discussions
+
+**First slice (implemented in source, unverified):** persisted document/media-level threads and replies, filtering/paging, owner editing/removal and resolve/reopen, optimistic versions, workspace tabs, native access recheck. The text is rendered as text, not HTML. Mentions, property/block/culture anchors, inbox/live invalidation, retention configuration and real-host/SQL verification remain pending. Resource and comment keys are not public cross-package contracts.
 Persistent threads anchored to stable resource GUID and type; optional culture/segment, property GUID and block key.
 Begin with page/media threads, then property/block anchors supported by native workspaces. No guessed block serialization.
 Create/reply/edit own text, delete according to approved policy, resolve/reopen, mention authorized editors, page/filter
@@ -146,8 +148,8 @@ idempotent, permission checked again at execution, contract compatibility.
 | Milestone | Scope | Status |
 | --- | --- | --- |
 | COL2-00 | Audit, decisions, compatible schema/data/API/UI design, test plan | Proposed |
-| COL2-01 | Presence regressions, persistence/permission foundation | Not started |
-| COL2-02 | Discussions, mentions and recipient inbox | Not started |
+| COL2-01 | Presence regressions, persistence/permission foundation | Discussion persistence and access implemented; regression/upgrade verification pending |
+| COL2-02 | Discussions, mentions and recipient inbox | Initial workspace/API slice implemented; mentions and inbox pending |
 | COL2-03 | Tasks, board, due-date notifications | Not started |
 | COL2-04 | Revision-bound review flow and workspace dashboard | Not started |
 | COL2-05 | Conflict reconciliation and culture awareness | Not started |
@@ -164,5 +166,4 @@ idempotent, permission checked again at execution, contract compatibility.
   soak Redis and notification delivery. Confirm no performance regression in normal editing/save/publish.
 - Pack 2.0.0 and validate dependencies, static assets, licence, changelog, documentation and Marketplace metadata.
   Review schema and privacy model, all owner decisions, tests and CI before ready-for-review. Owner alone merges/releases.
-- At this planning commit no code, migration, contract, licence or runtime changes are made. No build or runtime
-  acceptance evidence is claimed. Local workspace has no checkout or .NET SDK; use a proper checkout/CI for implementation.
+- The first slice adds two additive tables, a resource-scoped authenticated HTTP API, workspace tabs and source tests. No build or runtime acceptance evidence is claimed. Local workspace has no checkout or .NET SDK; use a proper checkout/CI for verification. Do not merge until all accepted milestones and gates pass.
