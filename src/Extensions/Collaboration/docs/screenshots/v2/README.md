@@ -35,3 +35,21 @@ No credentials, tokens, host database, login screen, or logs are included.
 | Original author receives reply | [Reply inbox](umbraco-18-reply-inbox.png) |
 
 The local host's existing header logo did not render; the native workspace and inbox functionality passed. No claim of SQL Server, clean NuGet installation, media or culture-variant navigation, or Redis/multi-node testing is made by these captures.
+
+## Header messages and discussion catalog — Umbraco 18.4.0 (26 December 2026)
+
+- Source commit: `a46a8041134437c3b4403b290cb25377868291c2`.
+- Real disposable project-reference validation host, rebuilt Collaboration DLL/client, clean SQLite database and synthetic editor accounts. Chromium, 1440 × 900.
+- Both Playwright journeys passed (33.9 seconds); persistence and resolution, mention/reply inbox, header unread count, inline reply, recipient notification peek, global catalog filters, and fully visible native sidebar.
+- Targeted backend discussion tests passed on Umbraco 17 and 18 (14 per channel); client typecheck/lint/build and 66 frontend tests passed.
+
+| State | Screenshot |
+| --- | --- |
+| New message in header | [Header messages](umbraco-18-message-header.png) |
+| Inline chat conversation | [Chat](umbraco-18-chat-conversation.png) |
+| New message notification | [Notification peek](umbraco-18-incoming-message-peek.png) |
+| Global discussion list | [Catalog](umbraco-18-discussion-catalog.png) |
+| Native discussion sidebar | [Activity sidebar](umbraco-18-discussion-activity-sidebar.png) |
+| Native status buttons in workspace | [Discussion filters](umbraco-18-discussion-filters.png) |
+
+The local host's existing header logo did not render. These captures do not establish clean NuGet install, media/culture variants, SQL Server, Redis/multi-node or U17 browser acceptance for this new slice. Field notes/requests and review/approval workflows remain future work. No credentials, logs or database included.
