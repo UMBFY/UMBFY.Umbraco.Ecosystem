@@ -155,6 +155,8 @@ public sealed class DiscussionSecurityTests
             return null;
         }
 
+        public IReadOnlyList<Guid> ListThreadParticipants(DiscussionResource resource, Guid threadKey) => [];
+
         public DiscussionThread? FindThread(DiscussionResource resource, Guid threadKey)
         {
             Calls++;

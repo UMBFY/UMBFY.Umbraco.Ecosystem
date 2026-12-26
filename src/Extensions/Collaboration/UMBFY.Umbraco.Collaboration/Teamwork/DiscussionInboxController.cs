@@ -9,7 +9,8 @@ namespace UMBFY.Umbraco.Collaboration.Teamwork;
 [Authorize(Policy = "BackOfficeAccess")]
 [Route("umbraco/management/api/v1/umbfy/collaboration/inbox")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class DiscussionInboxController(IDiscussionInboxStore store, IDiscussionResourceAccess access, ICollaborationResourceDisplayNameLookup? names = null) : ControllerBase
+public sealed class DiscussionInboxController(IDiscussionInboxStore store, IDiscussionResourceAccess access, ICollaborationResourceDisplayNameLookup? names = null,
+    IDiscussionInboxInvalidation? invalidation = null) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] Guid? after = null, [FromQuery] bool unreadOnly = false,
@@ -100,7 +101,11 @@ public sealed class DiscussionInboxController(IDiscussionInboxStore store, IDisc
             return NotFound();
 
         cancellationToken.ThrowIfCancellationRequested();
-        return store.Change(recipient, key, request.Action) ? NoContent() : NotFound();
+        if (!store.Change(recipient, key, request.Action))
+            return NotFound();
+        if (invalidation is not null)
+            await invalidation.NotifyAsync([recipient]).ConfigureAwait(false);
+        return NoContent();
     }
 
     private Guid? Recipient() =>

@@ -5,6 +5,37 @@ export const HEADER_APP_WEIGHT = 850;
 
 export const manifests: Array<UmbExtensionManifest> = [
   {
+    type: "headerApp",
+    alias: "UMBFY.Collaboration.Messages.HeaderApp",
+    name: "Collaboration messages",
+    element: () => import("./components/discussion-message-header.element.js"),
+    weight: 845,
+  },
+  {
+    type: "dashboard",
+    alias: "UMBFY.Collaboration.Discussions.Catalog",
+    name: "Collaboration discussions",
+    weight: 16,
+    element: () => import("./components/discussion-catalog.element.js"),
+    meta: { label: "Discussions", pathname: "collaboration-discussions" },
+    conditions: [{ alias: "Umb.Condition.SectionAlias", match: "Umb.Section.Content" }],
+  },
+  {
+    type: "dashboard",
+    alias: "UMBFY.Collaboration.Discussions.MediaCatalog",
+    name: "Collaboration discussions (Media)",
+    weight: 16,
+    element: () => import("./components/discussion-catalog.element.js"),
+    meta: { label: "Discussions", pathname: "collaboration-discussions" },
+    conditions: [{ alias: "Umb.Condition.SectionAlias", match: "Umb.Section.Media" }],
+  },
+  {
+    type: "modal",
+    alias: "UMBFY.Collaboration.DiscussionDetails",
+    name: "Discussion details",
+    element: () => import("./components/discussion-catalog-modal.element.js"),
+  },
+  {
     type: "dashboard",
     alias: "UMBFY.Collaboration.Inbox.Content",
     name: "Collaboration Inbox (Content)",

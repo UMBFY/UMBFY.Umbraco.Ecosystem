@@ -51,7 +51,7 @@ test("Collaboration discussions persist across a reload", async ({ page }, testI
   await view.locator('uui-button[label="Resolve discussion"]').click();
   expect((await resolve).status()).toBe(204);
   await expect(view.getByText("No discussions match this filter.")).toBeVisible();
-  await view.locator("select").selectOption("resolved");
+  await view.locator('uui-button[label="Show resolved discussions"]').click();
   await view.locator("button.thread").filter({ hasText: body }).click();
   await expect(view.getByText(reply, { exact: true })).toBeVisible();
   await expect(view.locator('uui-button[label="Reopen discussion"]')).toBeVisible();
@@ -101,6 +101,14 @@ test("Collaboration mentions and replies reach the correct inbox", async ({ page
     await expect(inbox.getByText("You were mentioned", { exact: true })).toBeVisible();
     await expect(inbox.getByText(seed.articleName + " · Content")).toBeVisible();
     await capture(editor, testInfo, "recipient-inbox");
+    const messageHeader = editor.locator("umbfy-discussion-messages-header");
+    await expect(messageHeader.locator('uui-button[label="Collaboration messages (1 unread)"]')).toBeVisible();
+    await messageHeader.locator('uui-button[label="Collaboration messages (1 unread)"]').click();
+    await expect(messageHeader.getByText("You were mentioned", { exact: true })).toBeVisible();
+    await expect.poll(async () => (await messageHeader.locator("uui-popover-container").boundingBox())?.x ?? 0)
+      .toBeGreaterThan(700);
+    await capture(editor, testInfo, "message-header");
+    await messageHeader.locator('uui-button[label="Close messages"]').click();
     await inbox.locator('uui-button[label="Mark read"]').click();
     await expect(inbox.locator('uui-button[label="Mark unread"]')).toBeVisible();
     await editor.reload();
@@ -118,13 +126,43 @@ test("Collaboration mentions and replies reach the correct inbox", async ({ page
 
     await page.goto("/umbraco/section/content/dashboard/collaboration-inbox");
     const adminInbox = page.locator("umbfy-collaboration-inbox");
-    await expect(adminInbox.getByText("New reply to your discussion", { exact: true })).toBeVisible();
+    await expect(adminInbox.getByText("New discussion reply", { exact: true })).toBeVisible();
+    const adminHeader = page.locator("umbfy-discussion-messages-header");
+    await expect(adminHeader.locator('uui-button[label="Collaboration messages (1 unread)"]')).toBeVisible();
+    await adminHeader.locator('uui-button[label="Collaboration messages (1 unread)"]').click();
+    await adminHeader.locator("button.message-row").filter({ hasText: seed.articleName }).click();
+    const chat = adminHeader.locator("umbfy-discussion-conversation");
+    await expect(chat.getByText("The article has been validated.", { exact: true })).toBeVisible();
+    await capture(page, testInfo, "chat-conversation");
+    await chat.locator('uui-textarea[label="Message reply"] textarea').fill("Thank you for checking the article.");
+    await chat.locator('uui-button[label="Send message"]').click();
+    await expect(chat.getByText("Thank you for checking the article.", { exact: true })).toBeVisible();
+    // The admin reply should notify the editor who participated, even though the admin owns the thread.
+    await adminHeader.locator('uui-button[label="Close messages"]').click();
+    const editorHeader = editor.locator("umbfy-discussion-messages-header");
+    await expect(editorHeader.locator('uui-button[label="Collaboration messages (2 unread)"]')).toBeVisible({ timeout: 45_000 });
+    await expect(editor.getByText("New collaboration message", { exact: true })).toBeVisible({ timeout: 10_000 });
+    await capture(editor, testInfo, "incoming-message-peek");
     await expect(adminInbox.getByText("You were mentioned", { exact: true })).toHaveCount(0);
     await capture(page, testInfo, "reply-inbox");
     await adminInbox.locator('uui-button[label="Dismiss notification"]').click();
     await expect(adminInbox.getByText("You're all caught up.")).toBeVisible();
     await page.reload();
     await expect(adminInbox.getByText("You're all caught up.")).toBeVisible();
+
+    await page.goto("/umbraco/section/content/dashboard/collaboration-discussions");
+    const catalog = page.locator("umbfy-collaboration-discussion-catalog");
+    await expect(catalog.getByText("Open", { exact: true }).last()).toBeVisible();
+    await expect(catalog.locator("button.title").filter({ hasText: message })).toBeVisible();
+    await capture(page, testInfo, "discussion-catalog");
+    await catalog.locator("button.title").filter({ hasText: message }).click();
+    const sidebar = page.locator("umbfy-discussion-catalog-modal");
+    await expect(sidebar).toBeVisible();
+    await expect(sidebar.getByText("Discussion started", { exact: true })).toBeVisible();
+    await expect(sidebar.getByText("Thank you for checking the article.", { exact: true })).toBeVisible();
+    await expect(sidebar.locator('uui-button[label="Close discussion"]')).toBeInViewport({ ratio: 1 });
+    await capture(page, testInfo, "discussion-activity-sidebar");
+    await sidebar.locator('uui-button[label="Close discussion"]').click();
   } finally {
     await editorContext.close();
   }

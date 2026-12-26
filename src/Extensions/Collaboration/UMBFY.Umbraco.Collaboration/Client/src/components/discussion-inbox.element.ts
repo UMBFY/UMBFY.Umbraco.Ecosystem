@@ -103,7 +103,7 @@ export class DiscussionInboxElement extends UmbLitElement {
   override render() {
     return html`
       <uui-box headline="Collaboration inbox">
-        <p>Replies to your discussions and mentions appear here. Only you can see your notifications.</p>
+        <p>Discussion replies and mentions appear here. Only you can see your notifications.</p>
         <div class="actions">
           <uui-button look=${this._unread ? "secondary" : "primary"} label="All notifications" ?disabled=${this._busy}
             @click=${() => { this._unread = false; void this.#load(); }}>All</uui-button>
@@ -118,7 +118,7 @@ export class DiscussionInboxElement extends UmbLitElement {
         ${this._items.map(item => html`
           <article class="notification">
             <div>
-              <strong>${item.eventType === "mention" ? "You were mentioned" : "New reply to your discussion"}</strong>
+              <strong>${item.eventType === "mention" ? "You were mentioned" : "New discussion reply"}</strong>
               ${!item.read ? html`<uui-tag color="positive">Unread</uui-tag>` : ""}
               <p>${item.resourceName} · ${item.resourceKind === "content" ? "Content" : "Media"}</p>
               <small>${new Date(item.createdUtc).toLocaleString()}</small>

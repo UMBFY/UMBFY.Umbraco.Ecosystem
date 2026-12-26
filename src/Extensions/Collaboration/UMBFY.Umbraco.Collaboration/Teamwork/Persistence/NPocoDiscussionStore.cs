@@ -4,10 +4,26 @@ using Umbraco.Cms.Infrastructure.Scoping;
 namespace UMBFY.Umbraco.Collaboration.Teamwork.Persistence;
 
 /// <summary>Durable collaboration records, independent of the ephemeral presence/Redis stores.</summary>
-public sealed class NPocoDiscussionStore(IScopeProvider scopeProvider, TimeProvider timeProvider) : IDiscussionStore
+public sealed class NPocoDiscussionStore(IScopeProvider scopeProvider, TimeProvider timeProvider) : IDiscussionStore, IDiscussionCatalogStore
 {
     private const string Threads = DiscussionTables.Threads;
     private const string Replies = DiscussionTables.Replies;
+
+    public IReadOnlyList<DiscussionCatalogCandidate> ListCandidates(string? kind, string? status, int skip, int take)
+    {
+        using IScope scope = scopeProvider.CreateScope();
+        Sql query = new Sql($"SELECT * FROM {Threads} WHERE 1 = 1");
+        if (kind is not null)
+            query.Append("AND resourceType = @0", kind);
+        if (status == "removed")
+            query.Append("AND isDeleted = @0", true);
+        else if (status is "open" or "resolved")
+            query.Append("AND isDeleted = @0 AND isResolved = @1", false, status == "resolved");
+        List<DiscussionThreadDto> rows = scope.Database.SkipTake<DiscussionThreadDto>(skip, take,
+            query.Append("ORDER BY updatedUtc DESC, threadKey ASC"));
+        scope.Complete();
+        return rows.Select(row => new DiscussionCatalogCandidate(new(row.ResourceType, row.ResourceKey), row.ToDomain())).ToArray();
+    }
 
     public DiscussionPage<DiscussionThread> ListThreads(DiscussionResource resource, bool? resolved, int skip, int take)
     {
@@ -58,6 +74,22 @@ public sealed class NPocoDiscussionStore(IScopeProvider scopeProvider, TimeProvi
             threadKey, resource.Key, resource.Kind);
         scope.Complete();
         return row?.ToDomain();
+    }
+
+    public IReadOnlyList<Guid> ListThreadParticipants(DiscussionResource resource, Guid threadKey)
+    {
+        using IScope scope = scopeProvider.CreateScope();
+        // Existing commenters and explicitly mentioned recipients only. Bound the fan-out;
+        // the controller separately checks the thread owner and every candidate's access.
+        Sql query = new Sql(
+            $"SELECT participant.userKey FROM (SELECT r.authorKey AS userKey FROM {Replies} r INNER JOIN {Threads} t ON r.threadKey = t.threadKey " +
+            "WHERE t.threadKey = @0 AND t.resourceKey = @1 AND t.resourceType = @2 AND r.isDeleted = @3 " +
+            $"UNION SELECT n.recipientKey AS userKey FROM {DiscussionTables.Notifications} n INNER JOIN {Threads} t ON n.threadKey = t.threadKey " +
+            "WHERE t.threadKey = @0 AND t.resourceKey = @1 AND t.resourceType = @2 AND n.eventType = @4) participant ORDER BY participant.userKey",
+            threadKey, resource.Key, resource.Kind, false, "mention");
+        List<Guid> result = scope.Database.SkipTake<Guid>(0, 50, query);
+        scope.Complete();
+        return result;
     }
 
     public DiscussionThread CreateThread(DiscussionResource resource, DiscussionActor actor, string body,

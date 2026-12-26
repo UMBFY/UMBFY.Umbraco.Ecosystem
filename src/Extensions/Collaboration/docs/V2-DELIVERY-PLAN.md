@@ -44,6 +44,13 @@ revocation, restricted start nodes, stale event ordering. Verify no resource nam
 **First slice (browser validated on Umbraco 17/18):** persisted document/media-level threads and replies, filtering/paging, owner editing/removal and resolve/reopen, optimistic versions, workspace tabs, native access recheck. The text is rendered as text, not HTML. The next slice adds permission-filtered editor mentions, transactional mention/reply events and a personal inbox. Property/block/culture anchors, live invalidation, retention configuration, SQL Server/upgrade testing and full V2 release validation remain pending. Resource and comment keys are not public cross-package contracts.
 Persistent threads anchored to stable resource GUID and type; optional culture/segment, property GUID and block key.
 Begin with page/media threads, then property/block anchors supported by native workspaces. No guessed block serialization.
+Owner UX direction: a global list of accessible discussions with native sidebar activity timeline (actor, date, type,
+current status), and a chat-style header app with unread badge, inline reply and recipient-only notification peek.
+Use the same inbox for review/approval requests and assigned tasks when those workflows exist.
+Property-level next slice: native property action "Add note / request change", icon/menu using the supported extension slot,
+stable persisted property GUID plus culture/segment tied to the resource; show field name and status in discussion detail,
+allow mention/assign and navigate back to that field. No DOM injection, guessing aliases or native save/publish changes.
+Validate missing/renamed properties, variants, permissions, and orphaned anchors before releasing.
 Create/reply/edit own text, delete according to approved policy, resolve/reopen, mention authorized editors, page/filter
 open/resolved threads, navigate to accessible resources. Plain-text comments; no raw HTML. An orphaned anchor is explained,
 not silently retargeted. Rename/move preserves the stable anchor. Use optimistic versions and bounded message lengths;

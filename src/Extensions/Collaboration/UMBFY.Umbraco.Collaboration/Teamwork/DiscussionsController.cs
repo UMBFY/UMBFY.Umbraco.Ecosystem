@@ -14,7 +14,8 @@ namespace UMBFY.Umbraco.Collaboration.Teamwork;
 [Route("umbraco/management/api/v1/umbfy/collaboration/discussions/{kind}/{resourceKey:guid}")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [RequestSizeLimit(32768)]
-public sealed class DiscussionsController(IDiscussionStore store, IDiscussionResourceAccess access, IDiscussionMentionDirectory? directory = null) : ControllerBase
+public sealed class DiscussionsController(IDiscussionStore store, IDiscussionResourceAccess access, IDiscussionMentionDirectory? directory = null,
+    IDiscussionInboxInvalidation? invalidation = null) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> List(string kind, Guid resourceKey, [FromQuery] bool? resolved = null,
@@ -42,9 +43,13 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
         return await WithResourceAsync(kind, resourceKey, cancellationToken, async (resource, actor) =>
         {
             IReadOnlyList<DiscussionNotificationRecipient>? recipients = await ResolveRecipients(
-                resource, actor.Key, request.MentionedUserKeys, null, cancellationToken).ConfigureAwait(false);
-            return recipients is null ? BadRequest("A selected mention is no longer available.")
-                : Ok(Map(store.CreateThread(resource, actor, body, recipients), actor.Key));
+                resource, actor.Key, request.MentionedUserKeys, [], cancellationToken).ConfigureAwait(false);
+            if (recipients is null)
+                return BadRequest("A selected mention is no longer available.");
+            DiscussionThread thread = store.CreateThread(resource, actor, body, recipients);
+            if (invalidation is not null)
+                await invalidation.NotifyAsync(recipients.Select(recipient => recipient.Key)).ConfigureAwait(false);
+            return Ok(Map(thread, actor.Key));
         }).ConfigureAwait(false);
     }
 
@@ -98,11 +103,16 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
             if (thread is null || thread.Deleted || thread.Resolved)
                 return Conflict("Discussion is unavailable or resolved. Refresh and try again.");
             IReadOnlyList<DiscussionNotificationRecipient>? recipients = await ResolveRecipients(
-                resource, actor.Key, request.MentionedUserKeys, thread.AuthorKey, cancellationToken).ConfigureAwait(false);
+                resource, actor.Key, request.MentionedUserKeys,
+                store.ListThreadParticipants(resource, threadKey).Prepend(thread.AuthorKey).Distinct().ToArray(), cancellationToken).ConfigureAwait(false);
             if (recipients is null)
                 return BadRequest("A selected mention is no longer available.");
             DiscussionReply? reply = store.AddReply(resource, threadKey, actor, body, recipients);
-            return reply is null ? Conflict("Discussion is unavailable or resolved. Refresh and try again.") : Ok(Map(reply, actor.Key));
+            if (reply is null)
+                return Conflict("Discussion is unavailable or resolved. Refresh and try again.");
+            if (invalidation is not null)
+                await invalidation.NotifyAsync(recipients.Select(recipient => recipient.Key)).ConfigureAwait(false);
+            return Ok(Map(reply, actor.Key));
         }).ConfigureAwait(false);
     }
 
@@ -195,7 +205,7 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
         keys is null || (keys.Count <= DiscussionRules.MaximumMentions && keys.All(key => key != Guid.Empty));
 
     private async Task<IReadOnlyList<DiscussionNotificationRecipient>?> ResolveRecipients(DiscussionResource resource,
-        Guid sender, IReadOnlyList<Guid>? mentions, Guid? threadAuthor, CancellationToken cancellationToken)
+        Guid sender, IReadOnlyList<Guid>? mentions, IReadOnlyList<Guid> participants, CancellationToken cancellationToken)
     {
         List<DiscussionNotificationRecipient> recipients = [];
         foreach (Guid key in (mentions ?? []).Distinct().Where(key => key != sender))
@@ -205,9 +215,11 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
             recipients.Add(new(key, "mention"));
         }
 
-        if (threadAuthor is Guid author && author != sender &&
-            await access.CanAccessAsync(author, resource, cancellationToken).ConfigureAwait(false))
-            recipients.Add(new(author, "reply"));
+        foreach (Guid participant in participants.Where(key => key != Guid.Empty && key != sender && !recipients.Any(item => item.Key == key)))
+        {
+            if (await access.CanAccessAsync(participant, resource, cancellationToken).ConfigureAwait(false))
+                recipients.Add(new(participant, "reply"));
+        }
 
         return DiscussionNotificationRules.Deduplicate(sender, recipients);
     }

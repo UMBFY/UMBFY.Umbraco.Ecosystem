@@ -49,6 +49,13 @@ public sealed record DiscussionReply(
 
 public sealed record DiscussionPage<T>(IReadOnlyList<T> Items, long Total);
 
+public sealed record DiscussionCatalogCandidate(DiscussionResource Resource, DiscussionThread Thread);
+
+public interface IDiscussionCatalogStore
+{
+    IReadOnlyList<DiscussionCatalogCandidate> ListCandidates(string? kind, string? status, int skip, int take);
+}
+
 public enum DiscussionThreadChange
 {
     Edit,
@@ -63,6 +70,7 @@ public interface IDiscussionStore
     DiscussionPage<DiscussionThread> ListThreads(DiscussionResource resource, bool? resolved, int skip, int take);
     DiscussionPage<DiscussionReply>? ListReplies(DiscussionResource resource, Guid threadKey, int skip, int take);
     DiscussionThread? FindThread(DiscussionResource resource, Guid threadKey);
+    IReadOnlyList<Guid> ListThreadParticipants(DiscussionResource resource, Guid threadKey);
     DiscussionThread CreateThread(DiscussionResource resource, DiscussionActor actor, string body, IReadOnlyList<DiscussionNotificationRecipient>? recipients = null);
     DiscussionReply? AddReply(DiscussionResource resource, Guid threadKey, DiscussionActor actor, string body, IReadOnlyList<DiscussionNotificationRecipient>? recipients = null);
     bool ChangeThread(DiscussionResource resource, Guid threadKey, DiscussionActor actor, int version,

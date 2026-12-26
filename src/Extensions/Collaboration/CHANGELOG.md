@@ -4,11 +4,15 @@
 
 ### Added (V2 development preview)
 
+- Global Collaboration messages header app with unread badge, native new-message peek, grouped conversations and inline replies. Recipient-only, metadata-free SignalR invalidation is backed by periodic authorized refreshes.
+- Permission-filtered Discussions dashboard listing content/media, author, status and last activity; native sidebar for discussion/reply timeline, reply composer and current status. Replaced the workspace HTML dropdown with native status buttons.
+- Reply events now include existing permitted participants (thread owner, up to 50 previous commenters or mentioned editors), with sender exclusion and mention precedence.
+
 - Persistent document and media Discussions workspace views: start a discussion, read paged threads, reply, edit/remove your own text and resolve/reopen your own discussion. Native resource access is checked on every request. Optimistic versions prevent stale edits; removal clears the text but retains replies and the discussion marker.
 - Additive package migrations for collaboration threads and replies. Presence, heartbeats and navigation remain ephemeral; no change to native content save/publish.
 - Explicit mentions with permission-filtered editor search on new discussions and replies; durable per-recipient notification for mentions and replies to a thread owner, deduplicated per event and committed with the discussion.
 - Personal Collaboration inbox dashboards in Content and Media with permission-filtered all/unread views, unread count, read/unread, dismiss, pagination and discussion links. Only the authenticated recipient can access notifications, and access loss suppresses linked records.
-- Target package version `2.0.0-preview.1`. Discussions passed real-host browser validation on both channels; the inbox/mention journey passed local Umbraco 18 browser validation and targeted tests on both channels; full CI is pending. Tasks, reviews, live inbox invalidation, culture-aware links, expiry and broader release gates remain pending.
+- Target package version `2.0.0-preview.1`. Discussions passed real-host browser validation on both channels; the inbox/mention journey passed local Umbraco 18 browser validation and targeted tests on both channels; full CI is pending. Tasks, reviews, property-specific anchors, culture-aware links, expiry and broader release gates remain pending.
 
 
 ### Changed

@@ -332,12 +332,12 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
         <uui-box headline="Discussions">
           <p>Discuss this item with editors who have access. Comments do not change or publish content.</p>
           <div class="actions">
-            <label>Show
-              <select .value=${this._filter} ?disabled=${this._busy}
-                @change=${(event: Event) => this.#setFilter(this.#bodyInput(event))}>
-                <option value="open">Open</option><option value="resolved">Resolved</option><option value="all">All</option>
-              </select>
-            </label>
+            <div class="filters" role="group" aria-label="Discussion status">
+              ${["open", "resolved", "all"].map(value => html`
+                <uui-button compact look=${this._filter === value ? "primary" : "secondary"}
+                  aria-pressed=${this._filter === value} label=${"Show " + value + " discussions"} ?disabled=${this._busy}
+                  @click=${() => this.#setFilter(value)}>${value === "open" ? "Open" : value === "resolved" ? "Resolved" : "All"}</uui-button>`)}
+            </div>
             <uui-button label="Refresh discussions" ?disabled=${this._busy || this._loading}
               @click=${() => { void this.#loadThreads().then(() => this.#loadReplies()); }}>Refresh</uui-button>
           </div>
@@ -372,6 +372,7 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
   static override styles = css`
     :host { display: block; padding: var(--uui-size-layout-1); }
     .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: var(--uui-size-space-4); }
+    .filters { display: flex; gap: 5px; flex-wrap: wrap; }
     .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--uui-size-space-2); margin: var(--uui-size-space-3) 0; }
     .thread { display: grid; width: 100%; gap: 4px; text-align: left; padding: 12px; color: inherit;
       background: var(--uui-color-surface); border: 1px solid var(--uui-color-border); border-radius: 4px; margin: 6px 0; cursor: pointer; }
