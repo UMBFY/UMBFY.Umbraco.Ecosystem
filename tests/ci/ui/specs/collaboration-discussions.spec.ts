@@ -6,11 +6,16 @@ test("Collaboration discussions persist across a reload", async ({ page }, testI
   const seed = await readSeed();
   expect(seed.packages.find(p => p.id === "UMBFY.Umbraco.Collaboration")?.version)
     .toMatch(/^2\.0\.0-preview\.1/);
+  const manifest = await page.request.get("/App_Plugins/UMBFY.Collaboration/umbraco-package.json");
+  expect(manifest.status(), "published Collaboration manifest must be served").toBe(200);
+  expect((await manifest.json()).version).toBe("2.0.0-preview.1");
+  const entrypoint = await page.request.get("/App_Plugins/UMBFY.Collaboration/umbfy-collaboration.js");
+  expect(entrypoint.status(), "published Collaboration bundle must be served").toBe(200);
   await login(page);
   await openDocument(page, seed.articleKey);
-  const openDiscussions = () => page.goto(
-    `/umbraco/section/content/workspace/document/edit/${seed.articleKey}/invariant/view/collaboration-discussions`);
-  await openDiscussions();
+  const tab = page.getByRole("tab", { name: "Discussions", exact: true });
+  await expect(tab, "native Discussions workspace tab must be registered").toBeVisible();
+  await tab.click();
 
   const view = page.locator("umbfy-collaboration-discussions");
   await expect(view).toBeVisible();

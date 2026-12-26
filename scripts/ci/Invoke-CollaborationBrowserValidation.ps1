@@ -15,6 +15,8 @@ $secret = $null
 try {
     $started = & (Join-Path $PSScriptRoot 'Start-DisposableUmbracoHost.ps1') -Channel $Channel -EvidenceDirectory $evidence
     $workspace = [string]$started.workspace
+    $plugin = Join-Path ([string]$started.publishDir) "wwwroot/App_Plugins/UMBFY.Collaboration/umbraco-package.json"
+    if (-not (Test-Path -LiteralPath $plugin)) { throw "Published host is missing the Collaboration frontend manifest." }
     Get-Content -LiteralPath (Join-Path $workspace 'credential.env') | ForEach-Object {
         $pair = $_.Split('=', 2)
         Set-Item -Path "Env:$($pair[0])" -Value $pair[1]
