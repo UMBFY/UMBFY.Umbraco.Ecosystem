@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added (V2 preview — unverified)
+
+- Persistent document and media Discussions workspace views: start a discussion, read paged threads, reply, edit/remove your own text and resolve/reopen your own discussion. Native resource access is checked on every request. Optimistic versions prevent stale edits; removal clears the text but retains replies and the discussion marker.
+- Additive package migrations for collaboration threads and replies. Presence, heartbeats and navigation remain ephemeral; no change to native content save/publish.
+- Target package version `2.0.0-preview.1`. This initial slice is pending dual-channel build, real-host and database migration validation; mentions, inbox, tasks, reviews and other V2 milestones remain pending.
+
+
 ### Changed
 
 - **Installs the UMBFY Hub:** the package now depends on `UMBFY.Umbraco.Hub` (`[1.0.0,2.0.0)`), so the UMBFY section, "Connect UMBFY Account", licences and update checks come with it. Nothing contacts the UMBFY portal until the site is connected.

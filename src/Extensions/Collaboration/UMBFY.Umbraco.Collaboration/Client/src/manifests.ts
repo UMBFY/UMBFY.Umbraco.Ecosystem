@@ -1,7 +1,27 @@
+import { UMB_WORKSPACE_CONDITION_ALIAS } from "@umbraco-cms/backoffice/workspace";
+
 export const HEADER_APP_ALIAS = "UMBFY.Collaboration.HeaderApp";
 export const HEADER_APP_WEIGHT = 850;
 
 export const manifests: Array<UmbExtensionManifest> = [
+  {
+    type: "workspaceView",
+    alias: "UMBFY.Collaboration.Discussions.Document",
+    name: "Collaboration Discussions (Content)",
+    element: () => import("./components/discussions-workspace.element.js"),
+    weight: 40,
+    meta: { label: "Discussions", pathname: "collaboration-discussions", icon: "icon-chat" },
+    conditions: [{ alias: UMB_WORKSPACE_CONDITION_ALIAS, match: "Umb.Workspace.Document" }],
+  },
+  {
+    type: "workspaceView",
+    alias: "UMBFY.Collaboration.Discussions.Media",
+    name: "Collaboration Discussions (Media)",
+    element: () => import("./components/discussions-workspace.element.js"),
+    weight: 40,
+    meta: { label: "Discussions", pathname: "collaboration-discussions", icon: "icon-chat" },
+    conditions: [{ alias: "Umb.Condition.WorkspaceAlias", match: "Umb.Workspace.Media" }],
+  },
   {
     type: "headerApp",
     alias: HEADER_APP_ALIAS,

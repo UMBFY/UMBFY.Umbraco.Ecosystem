@@ -11,6 +11,8 @@ using UMBFY.Umbraco.Collaboration.HubRegistration;
 using UMBFY.Umbraco.Collaboration.Presence;
 using UMBFY.Umbraco.Collaboration.Realtime;
 using UMBFY.Umbraco.Collaboration.Services;
+using UMBFY.Umbraco.Collaboration.Teamwork;
+using UMBFY.Umbraco.Collaboration.Teamwork.Persistence;
 using UMBFY.Umbraco.Shared.Configuration;
 using UMBFY.Umbraco.Shared.DependencyInjection;
 using Umbraco.Cms.Core.Composing;
@@ -80,6 +82,8 @@ public sealed class CollaborationComposer : IComposer
         builder.Services.AddSingleton<ICollaborationResourceAuthorizationService, UmbracoCollaborationResourceAuthorizationService>();
         builder.Services.AddSingleton<ICollaborationResourceResolver, CollaborationResourceResolver>();
         builder.Services.AddSingleton<ICollaborationSessionService, CollaborationSessionService>();
+        builder.Services.AddSingleton<IDiscussionResourceAccess, UmbracoDiscussionResourceAccess>();
+        builder.Services.AddSingleton<IDiscussionStore, NPocoDiscussionStore>();
         CollaborationDistributedRegistration.AddCollaborationPresenceStore(builder.Services, builder.Config);
         builder.Services.AddSingleton<IPresenceService, PresenceService>();
         builder.Services.AddSingleton<IResourcePresenceService, ResourcePresenceService>();

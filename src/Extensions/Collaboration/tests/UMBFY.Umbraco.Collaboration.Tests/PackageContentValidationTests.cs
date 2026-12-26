@@ -49,8 +49,13 @@ public sealed class PackageContentValidationTests
         Assert.Contains("<PackageReadmeFile>README.md</PackageReadmeFile>", xml, StringComparison.Ordinal);
         Assert.Contains("<PackageProjectUrl>https://www.umbfy.com</PackageProjectUrl>", xml, StringComparison.Ordinal);
         Assert.DoesNotContain("github", xml, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("<AssemblyVersion>1.1.0.0</AssemblyVersion>", xml, StringComparison.Ordinal);
-        Assert.Contains("<FileVersion>1.1.0.0</FileVersion>", xml, StringComparison.Ordinal);
+        // Preview releases use their numeric package version for assemblies; validate every release,
+        // rather than pinning this test to an earlier package version.
+        XDocument project = XDocument.Parse(xml);
+        string version = project.Descendants("Version").Single().Value;
+        string expectedAssemblyVersion = version.Split('-')[0] + ".0";
+        Assert.Equal(expectedAssemblyVersion, project.Descendants("AssemblyVersion").Single().Value);
+        Assert.Equal(expectedAssemblyVersion, project.Descendants("FileVersion").Single().Value);
         Assert.Contains("umbraco-marketplace", xml, StringComparison.Ordinal);
     }
 

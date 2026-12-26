@@ -32,6 +32,10 @@ Full install guide: https://docs.umbfy.com/collaboration/installation/
 - Conflict prevention for concurrent edits
 - Optional Redis-backed distribution for multi-node / load-balanced hosts
 
+## V2 development preview
+
+The first V2 slice adds a **Discussions** workspace tab for persisted content and media, with native resource-scoped access. Editors can start discussions, reply and manage their own comments; discussion text is stored in the site's database, separately from ephemeral presence. Removing a comment clears its text while preserving the thread/reply context. No automatic content edits or publishing. The feature is in development and is not release-certified; see [V2 delivery plan](docs/V2-DELIVERY-PLAN.md) for remaining scope and validation gates.
+
 ## Configuration
 
 ### Single-node / local development (default)

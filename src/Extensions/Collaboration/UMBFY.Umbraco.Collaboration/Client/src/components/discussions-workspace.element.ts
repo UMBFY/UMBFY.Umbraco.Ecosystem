@@ -1,0 +1,342 @@
+
+import { css, html, nothing, customElement, state } from "@umbraco-cms/backoffice/external/lit";
+import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
+import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
+import { UMB_ENTITY_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/workspace";
+import {
+  requestDiscussion, resourcePath, DiscussionApiError,
+  type DiscussionPage, type DiscussionReply, type DiscussionThread, type ResourceKind,
+} from "../services/discussions-api.js";
+import { CollaborationResourceContextService } from "../services/collaboration-resource-context.service.js";
+
+const PAGE_SIZE = 25;
+
+@customElement("umbfy-collaboration-discussions")
+export class CollaborationDiscussionsElement extends UmbLitElement {
+  @state() private _resource?: { kind: ResourceKind; key: string };
+  @state() private _threads?: DiscussionPage<DiscussionThread>;
+  @state() private _replies?: DiscussionPage<DiscussionReply>;
+  @state() private _selected?: string;
+  @state() private _filter = "open";
+  @state() private _skip = 0;
+  @state() private _replySkip = 0;
+  @state() private _loading = false;
+  @state() private _replyLoading = false;
+  @state() private _busy = false;
+  @state() private _error = "";
+  @state() private _newBody = "";
+  @state() private _replyBody = "";
+  @state() private _edit?: { path: string; version: number; body: string };
+  @state() private _remove?: { path: string; version: number };
+
+  #generation = 0;
+  #listRequest?: AbortController;
+  #replyRequest?: AbortController;
+
+  constructor() {
+    super();
+    this.consumeContext(UMB_ENTITY_WORKSPACE_CONTEXT, (entity) => {
+      if (!entity) {
+        this.#setResource(undefined);
+        return;
+      }
+      this.observe(entity.unique, (unique) => {
+        const claim = CollaborationResourceContextService.toClaim(entity.getEntityType(), unique);
+        this.#setResource(claim ? { kind: claim.resourceType, key: claim.resourceId } : undefined);
+      });
+    });
+  }
+
+  override disconnectedCallback(): void {
+    ++this.#generation;
+    this.#listRequest?.abort();
+    this.#replyRequest?.abort();
+    super.disconnectedCallback();
+  }
+
+  #setResource(resource: { kind: ResourceKind; key: string } | undefined): void {
+    if (resource?.kind === this._resource?.kind && resource?.key === this._resource?.key) return;
+    ++this.#generation;
+    this.#listRequest?.abort();
+    this.#replyRequest?.abort();
+    this._resource = resource;
+    this._threads = undefined;
+    this._replies = undefined;
+    this._selected = undefined;
+    this._skip = 0;
+    this._replySkip = 0;
+    this._newBody = "";
+    this._replyBody = "";
+    this._edit = undefined;
+    this._remove = undefined;
+    this._error = "";
+    this._busy = false;
+    this._loading = false;
+    this._replyLoading = false;
+    void this.#loadThreads();
+  }
+
+  async #request<T>(path: string, method: "GET" | "POST" | "PUT" | "DELETE" = "GET",
+    body?: unknown, signal?: AbortSignal): Promise<T> {
+    const auth = await this.getContext(UMB_AUTH_CONTEXT);
+    if (!auth) throw new DiscussionApiError(401);
+    return requestDiscussion<T>(await auth.getOpenApiConfiguration(), path, method, body, signal);
+  }
+
+  #errorMessage(error: unknown): string {
+    if (error instanceof DiscussionApiError && error.status === 404)
+      return "Discussions are unavailable for this item. Save it first or check your access.";
+    if (error instanceof DiscussionApiError && error.status === 409)
+      return "This discussion changed or the action is not allowed. Refresh before trying again.";
+    if (error instanceof DiscussionApiError && (error.status === 401 || error.status === 403))
+      return "You do not have access to these discussions.";
+    return "Could not load or save the discussion. Please try again.";
+  }
+
+  async #loadThreads(): Promise<void> {
+    const resource = this._resource;
+    if (!resource) return;
+    const generation = this.#generation;
+    this.#listRequest?.abort();
+    const request = new AbortController();
+    this.#listRequest = request;
+    this._loading = true;
+    this._error = "";
+    const query = new URLSearchParams({ skip: String(this._skip), take: String(PAGE_SIZE) });
+    if (this._filter !== "all") query.set("resolved", String(this._filter === "resolved"));
+    try {
+      const data = await this.#request<DiscussionPage<DiscussionThread>>(
+        resourcePath(resource.kind, resource.key) + "?" + query.toString(), "GET", undefined, request.signal);
+      if (generation !== this.#generation || request.signal.aborted) return;
+      this._threads = data;
+      if (this._selected && !data.items.some((thread) => thread.threadKey === this._selected)) {
+        this._selected = undefined;
+        this._replies = undefined;
+        this.#replyRequest?.abort();
+        this._replyLoading = false;
+      }
+    } catch (error) {
+      if (generation === this.#generation && !request.signal.aborted) {
+        this._threads = undefined;
+        this._replies = undefined;
+        this._selected = undefined;
+        this._error = this.#errorMessage(error);
+      }
+    } finally {
+      if (generation === this.#generation && !request.signal.aborted) this._loading = false;
+    }
+  }
+
+  async #loadReplies(): Promise<void> {
+    const resource = this._resource;
+    const selected = this._selected;
+    if (!resource || !selected) return;
+    const generation = this.#generation;
+    this.#replyRequest?.abort();
+    const request = new AbortController();
+    this.#replyRequest = request;
+    this._replyLoading = true;
+    const query = new URLSearchParams({ skip: String(this._replySkip), take: String(PAGE_SIZE) });
+    try {
+      const data = await this.#request<DiscussionPage<DiscussionReply>>(
+        resourcePath(resource.kind, resource.key) + "/" + selected + "/replies?" + query.toString(),
+        "GET", undefined, request.signal);
+      if (generation === this.#generation && selected === this._selected && !request.signal.aborted)
+        this._replies = data;
+    } catch (error) {
+      if (generation === this.#generation && selected === this._selected && !request.signal.aborted) {
+        this._replies = undefined;
+        this._error = this.#errorMessage(error);
+      }
+    } finally {
+      if (generation === this.#generation && selected === this._selected && !request.signal.aborted)
+        this._replyLoading = false;
+    }
+  }
+
+  #setFilter(value: string): void {
+    this._filter = value;
+    this._skip = 0;
+    this._selected = undefined;
+    this._replies = undefined;
+    this._replyBody = "";
+    this._edit = undefined;
+    this._remove = undefined;
+    this.#replyRequest?.abort();
+    this._replyLoading = false;
+    void this.#loadThreads();
+  }
+
+  #selectThread(thread: DiscussionThread): void {
+    if (this._busy) return;
+    this._selected = thread.threadKey;
+    this._replySkip = 0;
+    this._replyBody = "";
+    this._replies = undefined;
+    this._edit = undefined;
+    this._remove = undefined;
+    void this.#loadReplies();
+  }
+
+  async #mutate(path: string, method: "POST" | "PUT" | "DELETE", body?: unknown,
+    onSuccess?: () => void): Promise<void> {
+    const resource = this._resource;
+    if (!resource || this._busy) return;
+    const generation = this.#generation;
+    this._busy = true;
+    this._error = "";
+    try {
+      await this.#request<unknown>(resourcePath(resource.kind, resource.key) + path, method, body);
+      if (generation !== this.#generation) return;
+      onSuccess?.();
+      await this.#loadThreads();
+      if (generation === this.#generation && this._selected) await this.#loadReplies();
+    } catch (error) {
+      if (generation === this.#generation) this._error = this.#errorMessage(error);
+    } finally {
+      if (generation === this.#generation) this._busy = false;
+    }
+  }
+
+  #bodyInput(event: Event): string {
+    return (event.target as EventTarget & { value: string }).value;
+  }
+
+  #editor(path: string) {
+    if (this._edit?.path !== path) return nothing;
+    return html`
+      <uui-textarea label="Edit comment" .value=${this._edit.body} maxlength="4000"
+        @input=${(event: Event) => { if (this._edit) this._edit = { ...this._edit, body: this.#bodyInput(event) }; }}></uui-textarea>
+      <div class="actions">
+        <uui-button look="primary" label="Save comment" ?disabled=${this._busy || !this._edit.body.trim()}
+          @click=${() => void this.#mutate(path, "PUT", { body: this._edit?.body, version: this._edit?.version },
+            () => { this._edit = undefined; })}>Save</uui-button>
+        <uui-button label="Cancel edit" ?disabled=${this._busy} @click=${() => { this._edit = undefined; }}>Cancel</uui-button>
+      </div>`;
+  }
+
+  #authorActions(path: string, body: string, version: number, editable: boolean) {
+    return html`
+      <div class="actions">
+        ${editable ? html`<uui-button label="Edit comment" ?disabled=${this._busy}
+          @click=${() => { this._edit = { path, body, version }; this._remove = undefined; }}>Edit</uui-button>` : nothing}
+        <uui-button label="Remove comment" ?disabled=${this._busy}
+          @click=${() => { this._remove = { path, version }; this._edit = undefined; }}>Remove</uui-button>
+      </div>
+      ${this.#editor(path)}
+      ${this._remove?.path === path ? html`<div class="confirm" role="group" aria-label="Confirm removal">
+        <p>Remove this comment? Replies and the discussion history are retained.</p>
+        <uui-button color="danger" look="primary" label="Confirm removal" ?disabled=${this._busy}
+          @click=${() => void this.#mutate(path + "?version=" + this._remove?.version, "DELETE", undefined,
+            () => { this._remove = undefined; })}>Remove</uui-button>
+        <uui-button label="Cancel removal" ?disabled=${this._busy} @click=${() => { this._remove = undefined; }}>Cancel</uui-button>
+      </div>` : nothing}`;
+  }
+
+  #pager(total: number, skip: number, callback: (skip: number) => void) {
+    return html`<nav aria-label="Discussion pagination" class="actions">
+      <uui-button label="Previous page" ?disabled=${skip === 0 || this._busy}
+        @click=${() => callback(Math.max(0, skip - PAGE_SIZE))}>Previous</uui-button>
+      <span>${total === 0 ? "0" : (skip + 1) + "–" + Math.min(skip + PAGE_SIZE, total)} of ${total}</span>
+      <uui-button label="Next page" ?disabled=${skip + PAGE_SIZE >= total || this._busy}
+        @click=${() => callback(skip + PAGE_SIZE)}>Next</uui-button>
+    </nav>`;
+  }
+
+  #renderThread(thread: DiscussionThread) {
+    const path = "/" + thread.threadKey;
+    return html`
+      <uui-box headline=${thread.deleted ? "Removed discussion" : thread.resolved ? "Resolved discussion" : "Open discussion"}>
+        <p class="caption">${thread.authorName} · ${new Date(thread.createdUtc).toLocaleString()}</p>
+        <p class="comment">${thread.deleted ? "This comment was removed." : thread.body}</p>
+        ${thread.isAuthor && !thread.deleted ? html`
+          <uui-button label=${thread.resolved ? "Reopen discussion" : "Resolve discussion"} ?disabled=${this._busy}
+            @click=${() => void this.#mutate(path + "/resolution", "PUT", {
+              version: thread.version, resolved: !thread.resolved,
+            })}>${thread.resolved ? "Reopen" : "Resolve"}</uui-button>
+          ${this.#authorActions(path, thread.body, thread.version, !thread.resolved)}
+        ` : nothing}
+        <h3>Replies</h3>
+        ${this._replyLoading ? html`<uui-loader></uui-loader>` : nothing}
+        ${this._replies?.items.map((reply) => html`
+          <div class="reply">
+            <p class="caption">${reply.authorName} · ${new Date(reply.createdUtc).toLocaleString()}</p>
+            <p class="comment">${reply.deleted ? "This reply was removed." : reply.body}</p>
+            ${reply.isAuthor && !reply.deleted
+              ? this.#authorActions(path + "/replies/" + reply.replyKey, reply.body, reply.version, !thread.resolved && !thread.deleted) : nothing}
+          </div>`) ?? nothing}
+        ${this._replies?.total === 0 ? html`<p>No replies yet.</p>` : nothing}
+        ${this._replies && this._replies.total > PAGE_SIZE
+          ? this.#pager(this._replies.total, this._replySkip, (skip) => {
+            this._replySkip = skip; void this.#loadReplies();
+          }) : nothing}
+        ${!thread.resolved && !thread.deleted ? html`
+          <uui-textarea label="Write a reply" .value=${this._replyBody} maxlength="4000"
+            @input=${(event: Event) => { this._replyBody = this.#bodyInput(event); }}></uui-textarea>
+          <uui-button look="primary" label="Post reply" ?disabled=${this._busy || !this._replyBody.trim()}
+            @click=${() => void this.#mutate(path + "/replies", "POST", { body: this._replyBody },
+              () => { this._replyBody = ""; })}>Reply</uui-button>
+        ` : nothing}
+      </uui-box>`;
+  }
+
+  override render() {
+    const selected = this._threads?.items.find((thread) => thread.threadKey === this._selected);
+    if (!this._resource) return html`<uui-box headline="Discussions">Save this item before starting a discussion.</uui-box>`;
+    return html`
+      <div class="layout">
+        <uui-box headline="Discussions">
+          <p>Discuss this item with editors who have access. Comments do not change or publish content.</p>
+          <div class="actions">
+            <label>Show
+              <select .value=${this._filter} ?disabled=${this._busy}
+                @change=${(event: Event) => this.#setFilter(this.#bodyInput(event))}>
+                <option value="open">Open</option><option value="resolved">Resolved</option><option value="all">All</option>
+              </select>
+            </label>
+            <uui-button label="Refresh discussions" ?disabled=${this._busy || this._loading}
+              @click=${() => { void this.#loadThreads().then(() => this.#loadReplies()); }}>Refresh</uui-button>
+          </div>
+          <div role="status" aria-live="polite">${this._error}</div>
+          ${this._loading ? html`<uui-loader></uui-loader>` : nothing}
+          ${this._threads?.items.map((thread) => html`
+            <button type="button" class="thread" aria-pressed=${this._selected === thread.threadKey}
+              ?disabled=${this._busy} @click=${() => this.#selectThread(thread)}>
+              <strong>${thread.authorName}</strong>
+              <span>${thread.deleted ? "Removed comment" : thread.body}</span>
+              <small>${thread.resolved ? "Resolved" : "Open"} · ${new Date(thread.updatedUtc).toLocaleString()}</small>
+            </button>`) ?? nothing}
+          ${this._threads?.total === 0 ? html`<p>No discussions match this filter.</p>` : nothing}
+          ${this._threads && this._threads.total > PAGE_SIZE ? this.#pager(this._threads.total, this._skip, (skip) => {
+            this._skip = skip; this._selected = undefined; this._replies = undefined; this.#replyRequest?.abort();
+            this._replyLoading = false; void this.#loadThreads();
+          }) : nothing}
+          <h3>New discussion</h3>
+          <uui-textarea label="Start a discussion" .value=${this._newBody} maxlength="4000"
+            @input=${(event: Event) => { this._newBody = this.#bodyInput(event); }}></uui-textarea>
+          <uui-button look="primary" label="Post discussion" ?disabled=${this._busy || !this._newBody.trim() || !this._threads}
+            @click=${() => void this.#mutate("", "POST", { body: this._newBody },
+              () => { this._newBody = ""; this._filter = "open"; this._skip = 0; })}>Start discussion</uui-button>
+        </uui-box>
+        ${selected ? this.#renderThread(selected) : html`<uui-box headline="Discussion details">Select a discussion to see its replies.</uui-box>`}
+      </div>`;
+  }
+
+  static override styles = css`
+    :host { display: block; padding: var(--uui-size-layout-1); }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: var(--uui-size-space-4); }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--uui-size-space-2); margin: var(--uui-size-space-3) 0; }
+    .thread { display: grid; width: 100%; gap: 4px; text-align: left; padding: 12px; color: inherit;
+      background: var(--uui-color-surface); border: 1px solid var(--uui-color-border); border-radius: 4px; margin: 6px 0; cursor: pointer; }
+    .thread[aria-pressed="true"] { border-color: var(--uui-color-focus); background: var(--uui-color-surface-alt); }
+    .thread span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .caption, small { color: var(--uui-color-text-alt); font-size: 0.85rem; }
+    .comment { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .reply, .confirm { padding: 12px 0; border-top: 1px solid var(--uui-color-border); }
+    uui-textarea { display: block; width: 100%; margin: 8px 0; }
+    @media (max-width: 800px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+  `;
+}
+
+export default CollaborationDiscussionsElement;
+export { CollaborationDiscussionsElement as element };
