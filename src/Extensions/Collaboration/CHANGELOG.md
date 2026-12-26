@@ -2,11 +2,13 @@
 
 ## Unreleased
 
-### Added (V2 preview — unverified)
+### Added (V2 development preview)
 
 - Persistent document and media Discussions workspace views: start a discussion, read paged threads, reply, edit/remove your own text and resolve/reopen your own discussion. Native resource access is checked on every request. Optimistic versions prevent stale edits; removal clears the text but retains replies and the discussion marker.
 - Additive package migrations for collaboration threads and replies. Presence, heartbeats and navigation remain ephemeral; no change to native content save/publish.
-- Target package version `2.0.0-preview.1`. This initial slice is pending dual-channel build, real-host and database migration validation; mentions, inbox, tasks, reviews and other V2 milestones remain pending.
+- Explicit mentions with permission-filtered editor search on new discussions and replies; durable per-recipient notification for mentions and replies to a thread owner, deduplicated per event and committed with the discussion.
+- Personal Collaboration inbox dashboards in Content and Media with permission-filtered all/unread views, unread count, read/unread, dismiss, pagination and discussion links. Only the authenticated recipient can access notifications, and access loss suppresses linked records.
+- Target package version `2.0.0-preview.1`. Discussions passed real-host browser validation on both channels; the inbox/mention journey is pending CI. Tasks, reviews, live inbox invalidation, culture-aware links, expiry and broader release gates remain pending.
 
 
 ### Changed

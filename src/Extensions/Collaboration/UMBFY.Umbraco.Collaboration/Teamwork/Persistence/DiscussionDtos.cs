@@ -7,6 +7,7 @@ internal static class DiscussionTables
 {
     public const string Threads = "umbfyCollaborationThreads";
     public const string Replies = "umbfyCollaborationComments";
+    public const string Notifications = "umbfyCollaborationNotifications";
 }
 
 [TableName(DiscussionTables.Threads)]
@@ -89,4 +90,50 @@ public sealed class DiscussionReplyDto
 
     public DiscussionReply ToDomain() => new(ReplyKey, AuthorKey, AuthorName, Body, Deleted, Version,
         DateTime.SpecifyKind(CreatedUtc, DateTimeKind.Utc), DateTime.SpecifyKind(UpdatedUtc, DateTimeKind.Utc));
+}
+
+[TableName(DiscussionTables.Notifications)]
+[PrimaryKey("id", AutoIncrement = true)]
+[ExplicitColumns]
+public sealed class DiscussionNotificationDto
+{
+    [Column("id")]
+    [PrimaryKeyColumn(AutoIncrement = true, Name = "PK_umbfyCollaborationNotifications")]
+    public long Id { get; set; }
+
+    [Column("notificationKey")]
+    [Index(IndexTypes.UniqueNonClustered, Name = "IX_umbfyCollaborationNotifications_key")]
+    public Guid NotificationKey { get; set; }
+
+    [Column("recipientKey")]
+    [Index(IndexTypes.NonClustered, Name = "IX_umbfyCollaborationNotifications_inbox", ForColumns = "recipientKey,isDismissed,id")]
+    public Guid RecipientKey { get; set; }
+
+    [Column("eventKey")]
+    [Index(IndexTypes.UniqueNonClustered, Name = "IX_umbfyCollaborationNotifications_event", ForColumns = "recipientKey,eventKey")]
+    public Guid EventKey { get; set; }
+
+    [Column("threadKey")]
+    public Guid ThreadKey { get; set; }
+
+    [Column("resourceKey")]
+    public Guid ResourceKey { get; set; }
+
+    [Column("resourceType"), Length(16)]
+    public string ResourceType { get; set; } = string.Empty;
+
+    [Column("eventType"), Length(16)]
+    public string EventType { get; set; } = string.Empty;
+
+    [Column("createdUtc")]
+    public DateTime CreatedUtc { get; set; }
+
+    [Column("isRead")]
+    public bool Read { get; set; }
+
+    [Column("isDismissed")]
+    public bool Dismissed { get; set; }
+
+    public DiscussionInboxItem ToDomain() => new(Id, NotificationKey, new(ResourceType, ResourceKey),
+        ThreadKey, EventType, DateTime.SpecifyKind(CreatedUtc, DateTimeKind.Utc), Read);
 }

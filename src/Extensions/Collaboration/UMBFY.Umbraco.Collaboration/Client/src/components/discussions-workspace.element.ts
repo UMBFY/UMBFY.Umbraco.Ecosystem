@@ -9,6 +9,9 @@ import {
 } from "../services/discussions-api.js";
 import { CollaborationResourceContextService } from "../services/collaboration-resource-context.service.js";
 
+import "./discussion-mention-picker.element.js";
+import type { DiscussionMention } from "./discussion-mention-picker.element.js";
+
 const PAGE_SIZE = 25;
 
 @customElement("umbfy-collaboration-discussions")
@@ -26,6 +29,8 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
   @state() private _error = "";
   @state() private _newBody = "";
   @state() private _replyBody = "";
+  @state() private _newMentions: DiscussionMention[] = [];
+  @state() private _replyMentions: DiscussionMention[] = [];
   @state() private _edit?: { path: string; version: number; body: string };
   @state() private _remove?: { path: string; version: number };
 
@@ -67,13 +72,35 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
     this._replySkip = 0;
     this._newBody = "";
     this._replyBody = "";
+    this._newMentions = [];
+    this._replyMentions = [];
     this._edit = undefined;
     this._remove = undefined;
     this._error = "";
     this._busy = false;
     this._loading = false;
     this._replyLoading = false;
-    void this.#loadThreads();
+    void this.#openInitialDiscussion();
+  }
+
+  async #openInitialDiscussion(): Promise<void> {
+    const resource = this._resource;
+    const generation = this.#generation;
+    const key = new URLSearchParams(location.hash.slice(1)).get("discussion");
+    if (resource && key && /^[0-9a-f-]{36}$/i.test(key)) {
+      this._filter = "all";
+      await this.#loadThreads();
+      if (generation !== this.#generation || !this._threads) return;
+      try {
+        const thread = await this.#request<DiscussionThread>(resourcePath(resource.kind, resource.key) + "/" + key);
+        if (generation !== this.#generation || !this._threads) return;
+        if (!this._threads.items.some(item => item.threadKey === key))
+          this._threads = { ...this._threads, items: [thread, ...this._threads.items] };
+        this.#selectThread(thread);
+      } catch {
+        if (generation === this.#generation) this._error = "The linked discussion is no longer available.";
+      }
+    } else { await this.#loadThreads(); }
   }
 
   async #request<T>(path: string, method: "GET" | "POST" | "PUT" | "DELETE" = "GET",
@@ -86,6 +113,8 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
   #errorMessage(error: unknown): string {
     if (error instanceof DiscussionApiError && error.status === 404)
       return "Discussions are unavailable for this item. Save it first or check your access.";
+    if (error instanceof DiscussionApiError && error.status === 400)
+      return "The comment is too long or a selected editor is no longer available.";
     if (error instanceof DiscussionApiError && error.status === 409)
       return "This discussion changed or the action is not allowed. Refresh before trying again.";
     if (error instanceof DiscussionApiError && (error.status === 401 || error.status === 403))
@@ -160,6 +189,7 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
     this._selected = undefined;
     this._replies = undefined;
     this._replyBody = "";
+    this._replyMentions = [];
     this._edit = undefined;
     this._remove = undefined;
     this.#replyRequest?.abort();
@@ -172,6 +202,7 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
     this._selected = thread.threadKey;
     this._replySkip = 0;
     this._replyBody = "";
+    this._replyMentions = [];
     this._replies = undefined;
     this._edit = undefined;
     this._remove = undefined;
@@ -196,6 +227,16 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
     } finally {
       if (generation === this.#generation) this._busy = false;
     }
+  }
+
+  #mentionsChanged(event: CustomEvent<DiscussionMention[]>, reply: boolean): void {
+    if (reply) this._replyMentions = event.detail;
+    else this._newMentions = event.detail;
+  }
+
+  #postBody(body: string, mentions: DiscussionMention[]) {
+    return { body: body + mentions.map(item => " @" + item.displayName).join(""),
+      mentionedUserKeys: mentions.map(item => item.key) };
   }
 
   #bodyInput(event: Event): string {
@@ -273,9 +314,12 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
         ${!thread.resolved && !thread.deleted ? html`
           <uui-textarea label="Write a reply" .value=${this._replyBody} maxlength="4000"
             @input=${(event: Event) => { this._replyBody = this.#bodyInput(event); }}></uui-textarea>
-          <uui-button look="primary" label="Post reply" ?disabled=${this._busy || !this._replyBody.trim()}
-            @click=${() => void this.#mutate(path + "/replies", "POST", { body: this._replyBody },
-              () => { this._replyBody = ""; })}>Reply</uui-button>
+          <umbfy-discussion-mention-picker .path=${resourcePath(this._resource!.kind, this._resource!.key)}
+            .selected=${this._replyMentions} ?disabled=${this._busy}
+            @mentions-change=${(event: CustomEvent<DiscussionMention[]>) => this.#mentionsChanged(event, true)}></umbfy-discussion-mention-picker>
+          <uui-button look="primary" label="Post reply" ?disabled=${this._busy || !this._replyBody.trim() || this.#postBody(this._replyBody, this._replyMentions).body.length > 4000}
+            @click=${() => void this.#mutate(path + "/replies", "POST", this.#postBody(this._replyBody, this._replyMentions),
+              () => { this._replyBody = ""; this._replyMentions = []; })}>Reply</uui-button>
         ` : nothing}
       </uui-box>`;
   }
@@ -314,9 +358,12 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
           <h3>New discussion</h3>
           <uui-textarea label="Start a discussion" .value=${this._newBody} maxlength="4000"
             @input=${(event: Event) => { this._newBody = this.#bodyInput(event); }}></uui-textarea>
-          <uui-button look="primary" label="Post discussion" ?disabled=${this._busy || !this._newBody.trim() || !this._threads}
-            @click=${() => void this.#mutate("", "POST", { body: this._newBody },
-              () => { this._newBody = ""; this._filter = "open"; this._skip = 0; })}>Start discussion</uui-button>
+          <umbfy-discussion-mention-picker .path=${resourcePath(this._resource.kind, this._resource.key)}
+            .selected=${this._newMentions} ?disabled=${this._busy}
+            @mentions-change=${(event: CustomEvent<DiscussionMention[]>) => this.#mentionsChanged(event, false)}></umbfy-discussion-mention-picker>
+          <uui-button look="primary" label="Post discussion" ?disabled=${this._busy || !this._newBody.trim() || !this._threads || this.#postBody(this._newBody, this._newMentions).body.length > 4000}
+            @click=${() => void this.#mutate("", "POST", this.#postBody(this._newBody, this._newMentions),
+              () => { this._newBody = ""; this._newMentions = []; this._filter = "open"; this._skip = 0; })}>Start discussion</uui-button>
         </uui-box>
         ${selected ? this.#renderThread(selected) : html`<uui-box headline="Discussion details">Select a discussion to see its replies.</uui-box>`}
       </div>`;

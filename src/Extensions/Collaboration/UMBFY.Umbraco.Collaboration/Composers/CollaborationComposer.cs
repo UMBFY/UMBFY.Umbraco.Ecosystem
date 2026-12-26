@@ -84,6 +84,8 @@ public sealed class CollaborationComposer : IComposer
         builder.Services.AddSingleton<ICollaborationSessionService, CollaborationSessionService>();
         builder.Services.AddSingleton<IDiscussionResourceAccess, UmbracoDiscussionResourceAccess>();
         builder.Services.AddSingleton<IDiscussionStore, NPocoDiscussionStore>();
+        builder.Services.AddSingleton<IDiscussionInboxStore, NPocoDiscussionInboxStore>();
+        builder.Services.AddSingleton<IDiscussionMentionDirectory, UmbracoDiscussionMentionDirectory>();
         CollaborationDistributedRegistration.AddCollaborationPresenceStore(builder.Services, builder.Config);
         builder.Services.AddSingleton<IPresenceService, PresenceService>();
         builder.Services.AddSingleton<IResourcePresenceService, ResourcePresenceService>();

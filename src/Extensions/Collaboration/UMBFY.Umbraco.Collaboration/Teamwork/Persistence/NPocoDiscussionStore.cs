@@ -50,7 +50,18 @@ public sealed class NPocoDiscussionStore(IScopeProvider scopeProvider, TimeProvi
         return new(rows.Select(row => row.ToDomain()).ToArray(), total);
     }
 
-    public DiscussionThread CreateThread(DiscussionResource resource, DiscussionActor actor, string body)
+    public DiscussionThread? FindThread(DiscussionResource resource, Guid threadKey)
+    {
+        using IScope scope = scopeProvider.CreateScope();
+        DiscussionThreadDto? row = scope.Database.FirstOrDefault<DiscussionThreadDto>(
+            $"SELECT * FROM {Threads} WHERE threadKey = @0 AND resourceKey = @1 AND resourceType = @2",
+            threadKey, resource.Key, resource.Kind);
+        scope.Complete();
+        return row?.ToDomain();
+    }
+
+    public DiscussionThread CreateThread(DiscussionResource resource, DiscussionActor actor, string body,
+        IReadOnlyList<DiscussionNotificationRecipient>? recipients = null)
     {
         DateTime now = timeProvider.GetUtcNow().UtcDateTime;
         DiscussionThreadDto row = new()
@@ -67,11 +78,13 @@ public sealed class NPocoDiscussionStore(IScopeProvider scopeProvider, TimeProvi
         };
         using IScope scope = scopeProvider.CreateScope();
         scope.Database.Insert(row);
+        InsertNotifications(scope, resource, actor.Key, row.ThreadKey, row.ThreadKey, now, recipients);
         scope.Complete();
         return row.ToDomain();
     }
 
-    public DiscussionReply? AddReply(DiscussionResource resource, Guid threadKey, DiscussionActor actor, string body)
+    public DiscussionReply? AddReply(DiscussionResource resource, Guid threadKey, DiscussionActor actor, string body,
+        IReadOnlyList<DiscussionNotificationRecipient>? recipients = null)
     {
         DateTime now = timeProvider.GetUtcNow().UtcDateTime;
         using IScope scope = scopeProvider.CreateScope();
@@ -99,8 +112,23 @@ public sealed class NPocoDiscussionStore(IScopeProvider scopeProvider, TimeProvi
             UpdatedUtc = now,
         };
         scope.Database.Insert(row);
+        InsertNotifications(scope, resource, actor.Key, threadKey, row.ReplyKey, now, recipients);
         scope.Complete();
         return row.ToDomain();
+    }
+
+    private static void InsertNotifications(IScope scope, DiscussionResource resource, Guid actorKey,
+        Guid threadKey, Guid eventKey, DateTime now, IReadOnlyList<DiscussionNotificationRecipient>? recipients)
+    {
+        foreach (DiscussionNotificationRecipient recipient in DiscussionNotificationRules.Deduplicate(actorKey, recipients ?? []))
+        {
+            scope.Database.Insert(new DiscussionNotificationDto
+            {
+                NotificationKey = Guid.NewGuid(), RecipientKey = recipient.Key, EventKey = eventKey,
+                ThreadKey = threadKey, ResourceKey = resource.Key, ResourceType = resource.Kind,
+                EventType = recipient.EventType, CreatedUtc = now,
+            });
+        }
     }
 
     public bool ChangeThread(DiscussionResource resource, Guid threadKey, DiscussionActor actor, int version,

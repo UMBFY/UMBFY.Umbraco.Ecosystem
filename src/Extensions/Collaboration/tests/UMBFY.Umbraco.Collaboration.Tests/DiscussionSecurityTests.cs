@@ -82,6 +82,19 @@ public sealed class DiscussionSecurityTests
     }
 
     [Fact]
+    public async Task Mentions_are_bounded_and_sender_is_excluded()
+    {
+        Guid sender = Guid.NewGuid(), other = Guid.NewGuid();
+        TestStore store = new();
+        DiscussionsController controller = Controller(store, new TestAccess(true), sender);
+        Assert.IsType<BadRequestObjectResult>(await controller.Create("content", Guid.NewGuid(),
+            new("hello", Enumerable.Range(0, 11).Select(_ => Guid.NewGuid()).ToArray())));
+        Assert.Equal(0, store.Calls);
+        Assert.IsType<OkObjectResult>(await controller.Create("content", Guid.NewGuid(), new("hello", [sender, other, other])));
+        Assert.Equal(new DiscussionNotificationRecipient(other, "mention"), Assert.Single(store.Recipients));
+    }
+
+    [Fact]
     public async Task Stale_or_unauthorized_updates_are_conflicts_and_invalid_input_never_writes()
     {
         TestStore store = new();
@@ -128,6 +141,7 @@ public sealed class DiscussionSecurityTests
         public int Calls { get; private set; }
         public DiscussionActor? Actor { get; private set; }
         public DiscussionResource? Resource { get; private set; }
+        public IReadOnlyList<DiscussionNotificationRecipient> Recipients { get; private set; } = [];
 
         public DiscussionPage<DiscussionThread> ListThreads(DiscussionResource resource, bool? resolved, int skip, int take)
         {
@@ -141,15 +155,22 @@ public sealed class DiscussionSecurityTests
             return null;
         }
 
-        public DiscussionThread CreateThread(DiscussionResource resource, DiscussionActor actor, string body)
+        public DiscussionThread? FindThread(DiscussionResource resource, Guid threadKey)
+        {
+            Calls++;
+            return null;
+        }
+
+        public DiscussionThread CreateThread(DiscussionResource resource, DiscussionActor actor, string body, IReadOnlyList<DiscussionNotificationRecipient>? recipients = null)
         {
             Calls++;
             Actor = actor;
             Resource = resource;
+            Recipients = recipients ?? [];
             return new(Guid.NewGuid(), actor.Key, actor.DisplayName, body, false, false, 1, DateTime.UtcNow, DateTime.UtcNow);
         }
 
-        public DiscussionReply? AddReply(DiscussionResource resource, Guid threadKey, DiscussionActor actor, string body)
+        public DiscussionReply? AddReply(DiscussionResource resource, Guid threadKey, DiscussionActor actor, string body, IReadOnlyList<DiscussionNotificationRecipient>? recipients = null)
         {
             Calls++;
             return null;

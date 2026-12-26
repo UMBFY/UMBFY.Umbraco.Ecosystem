@@ -22,6 +22,7 @@ public sealed record DiscussionActor(Guid Key, string DisplayName);
 
 public static class DiscussionRules
 {
+    public const int MaximumMentions = 10;
     public const int MaximumBodyLength = 4000;
     public const int MaximumPageSize = 100;
     public const int MaximumSkip = 100_000;
@@ -61,8 +62,9 @@ public interface IDiscussionStore
 {
     DiscussionPage<DiscussionThread> ListThreads(DiscussionResource resource, bool? resolved, int skip, int take);
     DiscussionPage<DiscussionReply>? ListReplies(DiscussionResource resource, Guid threadKey, int skip, int take);
-    DiscussionThread CreateThread(DiscussionResource resource, DiscussionActor actor, string body);
-    DiscussionReply? AddReply(DiscussionResource resource, Guid threadKey, DiscussionActor actor, string body);
+    DiscussionThread? FindThread(DiscussionResource resource, Guid threadKey);
+    DiscussionThread CreateThread(DiscussionResource resource, DiscussionActor actor, string body, IReadOnlyList<DiscussionNotificationRecipient>? recipients = null);
+    DiscussionReply? AddReply(DiscussionResource resource, Guid threadKey, DiscussionActor actor, string body, IReadOnlyList<DiscussionNotificationRecipient>? recipients = null);
     bool ChangeThread(DiscussionResource resource, Guid threadKey, DiscussionActor actor, int version,
         DiscussionThreadChange change, string body);
     bool ChangeReply(DiscussionResource resource, Guid threadKey, Guid replyKey, DiscussionActor actor, int version,

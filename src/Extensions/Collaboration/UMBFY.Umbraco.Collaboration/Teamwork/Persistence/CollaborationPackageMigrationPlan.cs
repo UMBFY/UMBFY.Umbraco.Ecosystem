@@ -11,7 +11,8 @@ public sealed class CollaborationPackageMigrationPlan : PackageMigrationPlan
     }
 
     protected override void DefinePlan() =>
-        From(string.Empty).To<CreateDiscussionTables>("collaboration-v2-discussions");
+        From(string.Empty).To<CreateDiscussionTables>("collaboration-v2-discussions")
+            .To<CreateDiscussionNotificationTable>("collaboration-v2-inbox");
 }
 
 public sealed class CreateDiscussionTables(IMigrationContext context) : AsyncMigrationBase(context)
@@ -23,6 +24,17 @@ public sealed class CreateDiscussionTables(IMigrationContext context) : AsyncMig
 
         if (!TableExists(DiscussionTables.Replies))
             Create.Table<DiscussionReplyDto>().Do();
+
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class CreateDiscussionNotificationTable(IMigrationContext context) : AsyncMigrationBase(context)
+{
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(DiscussionTables.Notifications))
+            Create.Table<DiscussionNotificationDto>().Do();
 
         return Task.CompletedTask;
     }

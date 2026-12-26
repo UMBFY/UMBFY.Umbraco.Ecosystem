@@ -1,6 +1,6 @@
 # Collaboration V2 — implementation and acceptance plan
 
-Status: **In development — first discussion slice, validation pending**. This document establishes the full target scope for
+Status: **In development — discussions and notification inbox, release validation pending**. This document establishes the full target scope for
 `feature/collaboration-v2`, based on `develop` at `6a480501`. No V2 runtime feature is release-certified yet. On 2026-12-26 the owner approved proceeding with additive schema and APIs, keeping existing V1 behavior.
 
 ## Delivery and compatibility
@@ -41,7 +41,7 @@ revocation, restricted start nodes, stale event ordering. Verify no resource nam
 
 ### COL-V2-02 — Content and media discussions
 
-**First slice (implemented in source, unverified):** persisted document/media-level threads and replies, filtering/paging, owner editing/removal and resolve/reopen, optimistic versions, workspace tabs, native access recheck. The text is rendered as text, not HTML. Mentions, property/block/culture anchors, inbox/live invalidation, retention configuration and real-host/SQL verification remain pending. Resource and comment keys are not public cross-package contracts.
+**First slice (browser validated on Umbraco 17/18):** persisted document/media-level threads and replies, filtering/paging, owner editing/removal and resolve/reopen, optimistic versions, workspace tabs, native access recheck. The text is rendered as text, not HTML. The next slice adds permission-filtered editor mentions, transactional mention/reply events and a personal inbox. Property/block/culture anchors, live invalidation, retention configuration, SQL Server/upgrade testing and full V2 release validation remain pending. Resource and comment keys are not public cross-package contracts.
 Persistent threads anchored to stable resource GUID and type; optional culture/segment, property GUID and block key.
 Begin with page/media threads, then property/block anchors supported by native workspaces. No guessed block serialization.
 Create/reply/edit own text, delete according to approved policy, resolve/reopen, mention authorized editors, page/filter
@@ -149,7 +149,7 @@ idempotent, permission checked again at execution, contract compatibility.
 | --- | --- | --- |
 | COL2-00 | Audit, decisions, compatible schema/data/API/UI design, test plan | Proposed |
 | COL2-01 | Presence regressions, persistence/permission foundation | Discussion persistence and access implemented; regression/upgrade verification pending |
-| COL2-02 | Discussions, mentions and recipient inbox | Initial workspace/API slice implemented; mentions and inbox pending |
+| COL2-02 | Discussions, mentions and recipient inbox | Discussion journey validated; mention/inbox slice implemented, dual-channel browser and authorization acceptance pending |
 | COL2-03 | Tasks, board, due-date notifications | Not started |
 | COL2-04 | Revision-bound review flow and workspace dashboard | Not started |
 | COL2-05 | Conflict reconciliation and culture awareness | Not started |
@@ -166,4 +166,4 @@ idempotent, permission checked again at execution, contract compatibility.
   soak Redis and notification delivery. Confirm no performance regression in normal editing/save/publish.
 - Pack 2.0.0 and validate dependencies, static assets, licence, changelog, documentation and Marketplace metadata.
   Review schema and privacy model, all owner decisions, tests and CI before ready-for-review. Owner alone merges/releases.
-- The first slice adds two additive tables, a resource-scoped authenticated HTTP API, workspace tabs and source tests. No build or runtime acceptance evidence is claimed. Local workspace has no checkout or .NET SDK; use a proper checkout/CI for verification. Do not merge until all accepted milestones and gates pass.
+- The first slice has real browser evidence for both Umbraco channels (see [screenshots](screenshots/v2/README.md)). The next adds a third additive table for notifications, resource-filtered editor lookup, and recipient-scoped list/count/read/unread/dismiss APIs. Notification metadata contains no discussion text or email. Mentions are explicit selections on new discussions and replies (up to 10); search returns up to 20 permitted names from a bounded set. Reply/mention overlap emits one event per recipient. The database guarantees uniqueness per committed event and recipient, not idempotency of repeated HTTP discussion-create requests. Inbox refresh is explicit; live invalidation, expiry/retention, culture-aware navigation and broader load/SQL Server/upgrade coverage remain release work. Do not merge until all accepted milestones and gates pass.

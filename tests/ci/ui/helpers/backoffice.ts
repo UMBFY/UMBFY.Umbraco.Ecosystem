@@ -33,9 +33,9 @@ export function clearRememberedBearer(page: Page): void {
   bearerByPage.delete(page);
 }
 
-export async function login(page: Page): Promise<void> {
-  const email = process.env.UMBFY_CI_ADMIN_EMAIL;
-  const password = process.env.UMBFY_CI_ADMIN_PASSWORD;
+export async function login(page: Page, credentials?: { email: string; password: string }): Promise<void> {
+  const email = credentials?.email ?? process.env.UMBFY_CI_ADMIN_EMAIL;
+  const password = credentials?.password ?? process.env.UMBFY_CI_ADMIN_PASSWORD;
   if (!email || !password) {
     throw new Error("Disposable backoffice credentials are not in the process environment.");
   }

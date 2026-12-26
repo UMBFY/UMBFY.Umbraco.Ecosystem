@@ -14,7 +14,7 @@ namespace UMBFY.Umbraco.Collaboration.Teamwork;
 [Route("umbraco/management/api/v1/umbfy/collaboration/discussions/{kind}/{resourceKey:guid}")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [RequestSizeLimit(32768)]
-public sealed class DiscussionsController(IDiscussionStore store, IDiscussionResourceAccess access) : ControllerBase
+public sealed class DiscussionsController(IDiscussionStore store, IDiscussionResourceAccess access, IDiscussionMentionDirectory? directory = null) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> List(string kind, Guid resourceKey, [FromQuery] bool? resolved = null,
@@ -36,11 +36,35 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
         CancellationToken cancellationToken = default)
     {
         string? body = DiscussionRules.NormalizeBody(request.Body);
-        if (body is null)
-            return BadRequest("Enter a comment of at most 4000 characters.");
+        if (body is null || !ValidMentions(request.MentionedUserKeys))
+            return BadRequest("Enter a comment of at most 4000 characters and at most 10 mentions.");
 
-        return await WithResource(kind, resourceKey, cancellationToken, (resource, actor) =>
-            Ok(Map(store.CreateThread(resource, actor, body), actor.Key))).ConfigureAwait(false);
+        return await WithResourceAsync(kind, resourceKey, cancellationToken, async (resource, actor) =>
+        {
+            IReadOnlyList<DiscussionNotificationRecipient>? recipients = await ResolveRecipients(
+                resource, actor.Key, request.MentionedUserKeys, null, cancellationToken).ConfigureAwait(false);
+            return recipients is null ? BadRequest("A selected mention is no longer available.")
+                : Ok(Map(store.CreateThread(resource, actor, body, recipients), actor.Key));
+        }).ConfigureAwait(false);
+    }
+
+    [HttpGet("{threadKey:guid}")]
+    public Task<IActionResult> Find(string kind, Guid resourceKey, Guid threadKey, CancellationToken cancellationToken = default) =>
+        WithResource(kind, resourceKey, cancellationToken, (resource, actor) =>
+        {
+            DiscussionThread? thread = store.FindThread(resource, threadKey);
+            return thread is null ? NotFound() : Ok(Map(thread, actor.Key));
+        });
+
+    [HttpGet("mentions")]
+    public Task<IActionResult> Mentions(string kind, Guid resourceKey, [FromQuery] string? search,
+        CancellationToken cancellationToken = default)
+    {
+        string query = search?.Trim() ?? string.Empty;
+        if (query.Length is < 2 or > 80)
+            return Task.FromResult<IActionResult>(BadRequest("Enter 2–80 characters."));
+        return WithResourceAsync(kind, resourceKey, cancellationToken, async (resource, actor) =>
+            Ok(directory is null ? Array.Empty<DiscussionMention>() : await directory.SearchAsync(actor.Key, resource, query, cancellationToken).ConfigureAwait(false)));
     }
 
     [HttpGet("{threadKey:guid}/replies")]
@@ -65,12 +89,19 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
         [FromBody] DiscussionBodyRequest request, CancellationToken cancellationToken = default)
     {
         string? body = DiscussionRules.NormalizeBody(request.Body);
-        if (body is null)
-            return BadRequest("Enter a reply of at most 4000 characters.");
+        if (body is null || !ValidMentions(request.MentionedUserKeys))
+            return BadRequest("Enter a reply of at most 4000 characters and at most 10 mentions.");
 
-        return await WithResource(kind, resourceKey, cancellationToken, (resource, actor) =>
+        return await WithResourceAsync(kind, resourceKey, cancellationToken, async (resource, actor) =>
         {
-            DiscussionReply? reply = store.AddReply(resource, threadKey, actor, body);
+            DiscussionThread? thread = store.FindThread(resource, threadKey);
+            if (thread is null || thread.Deleted || thread.Resolved)
+                return Conflict("Discussion is unavailable or resolved. Refresh and try again.");
+            IReadOnlyList<DiscussionNotificationRecipient>? recipients = await ResolveRecipients(
+                resource, actor.Key, request.MentionedUserKeys, thread.AuthorKey, cancellationToken).ConfigureAwait(false);
+            if (recipients is null)
+                return BadRequest("A selected mention is no longer available.");
+            DiscussionReply? reply = store.AddReply(resource, threadKey, actor, body, recipients);
             return reply is null ? Conflict("Discussion is unavailable or resolved. Refresh and try again.") : Ok(Map(reply, actor.Key));
         }).ConfigureAwait(false);
     }
@@ -138,8 +169,12 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
             .ConfigureAwait(false);
     }
 
-    private async Task<IActionResult> WithResource(string kind, Guid resourceKey, CancellationToken cancellationToken,
-        Func<DiscussionResource, DiscussionActor, IActionResult> action)
+    private Task<IActionResult> WithResource(string kind, Guid resourceKey, CancellationToken cancellationToken,
+        Func<DiscussionResource, DiscussionActor, IActionResult> action) =>
+        WithResourceAsync(kind, resourceKey, cancellationToken, (resource, actor) => Task.FromResult(action(resource, actor)));
+
+    private async Task<IActionResult> WithResourceAsync(string kind, Guid resourceKey, CancellationToken cancellationToken,
+        Func<DiscussionResource, DiscussionActor, Task<IActionResult>> action)
     {
         // Identity, including authorship, is never accepted from the request body.
         if (User.Identity is not { IsAuthenticated: true } identity ||
@@ -153,7 +188,28 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
         cancellationToken.ThrowIfCancellationRequested();
         string name = CollaborationDisplayName.Sanitize(
             User.FindFirstValue(ClaimTypes.GivenName) ?? User.FindFirstValue(ClaimTypes.Name));
-        return action(resource, new DiscussionActor(actorKey, name));
+        return await action(resource, new DiscussionActor(actorKey, name)).ConfigureAwait(false);
+    }
+
+    private static bool ValidMentions(IReadOnlyList<Guid>? keys) =>
+        keys is null || (keys.Count <= DiscussionRules.MaximumMentions && keys.All(key => key != Guid.Empty));
+
+    private async Task<IReadOnlyList<DiscussionNotificationRecipient>?> ResolveRecipients(DiscussionResource resource,
+        Guid sender, IReadOnlyList<Guid>? mentions, Guid? threadAuthor, CancellationToken cancellationToken)
+    {
+        List<DiscussionNotificationRecipient> recipients = [];
+        foreach (Guid key in (mentions ?? []).Distinct().Where(key => key != sender))
+        {
+            if (!await access.CanAccessAsync(key, resource, cancellationToken).ConfigureAwait(false))
+                return null;
+            recipients.Add(new(key, "mention"));
+        }
+
+        if (threadAuthor is Guid author && author != sender &&
+            await access.CanAccessAsync(author, resource, cancellationToken).ConfigureAwait(false))
+            recipients.Add(new(author, "reply"));
+
+        return DiscussionNotificationRules.Deduplicate(sender, recipients);
     }
 
     private IActionResult Changed(bool changed) =>
@@ -169,7 +225,7 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
         reply.Version, reply.CreatedUtc, reply.UpdatedUtc, reply.AuthorKey == viewer && !reply.Deleted);
 }
 
-public sealed record DiscussionBodyRequest(string? Body);
+public sealed record DiscussionBodyRequest(string? Body, IReadOnlyList<Guid>? MentionedUserKeys = null);
 public sealed record DiscussionEditRequest(string? Body, int Version);
 public sealed record DiscussionResolutionRequest(bool? Resolved, int Version);
 public sealed record DiscussionThreadResponse(Guid ThreadKey, string AuthorName, string Body, bool Resolved,
