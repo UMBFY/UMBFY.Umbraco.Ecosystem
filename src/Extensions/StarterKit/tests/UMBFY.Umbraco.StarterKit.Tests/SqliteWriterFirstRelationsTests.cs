@@ -62,9 +62,9 @@ public sealed class SqliteWriterFirstRelationsTests
         SqliteWriterFirstRelations.Register(services);
         SqliteWriterFirstRelations.Register(services);
 
-        Assert.Single(services.Where(d => d.ServiceType == typeof(SqliteWriterFirstRelationsStatus)));
-        Assert.Single(services.Where(d => d.ServiceType == typeof(INotificationHandler<UmbracoApplicationStartingNotification>)));
-        Assert.Single(services.Where(d => d.ServiceType == typeof(INotificationHandler<ContentSavedNotification>)));
+        Assert.Single(services, d => d.ServiceType == typeof(SqliteWriterFirstRelationsStatus));
+        Assert.Single(services, d => d.ServiceType == typeof(INotificationHandler<UmbracoApplicationStartingNotification>));
+        Assert.Single(services, d => d.ServiceType == typeof(INotificationHandler<ContentSavedNotification>));
         Assert.DoesNotContain(services, d => d.ImplementationType == handler);
     }
 
