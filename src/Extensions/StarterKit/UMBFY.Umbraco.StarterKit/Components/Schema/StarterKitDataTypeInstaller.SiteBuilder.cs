@@ -89,7 +89,10 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitSiteBuilder
         CancellationToken cancellationToken = default,
         string? visual = null)
     {
-        IDataType dataType = await EnsureDropdownCoreAsync(key, name, folderKey, items, editorUiAlias, reconcile, created, skipped, cancellationToken)
+        string schemaAlias = visual == "section-surface-colours"
+            ? PropertyEditors.SectionSurfaceColourEditor.EditorAlias
+            : Constants.PropertyEditors.Aliases.DropDownListFlexible;
+        IDataType dataType = await EnsureDropdownCoreAsync(key, name, folderKey, items, editorUiAlias, reconcile, created, skipped, cancellationToken, schemaAlias)
             .ConfigureAwait(false);
 
         // 0.76: which pictures the Visual Choice editor draws. Not part of the typed drop-down configuration, so it is
@@ -112,7 +115,8 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitSiteBuilder
         bool reconcile,
         List<string> created,
         List<string> skipped,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string schemaAlias)
     {
         var configuration = new DropDownFlexibleConfiguration { Multiple = false, Items = items.ToList() };
         string uiAlias = editorUiAlias ?? StarterKitDataTypeCatalog.DropdownUiAlias;
@@ -123,7 +127,7 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitSiteBuilder
             return await CreateDataTypeAsync(
                     key,
                     name,
-                    Constants.PropertyEditors.Aliases.DropDownListFlexible,
+                    schemaAlias,
                     uiAlias,
                     folderKey,
                     configuration,
@@ -140,6 +144,19 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitSiteBuilder
         }
 
         bool changed = false;
+        if (schemaAlias == PropertyEditors.SectionSurfaceColourEditor.EditorAlias &&
+            !string.Equals(existing.EditorAlias, schemaAlias, StringComparison.Ordinal))
+        {
+            if (!_propertyEditors.TryGet(schemaAlias, out IDataEditor? editor) || editor is null)
+            {
+                throw new InvalidOperationException($"Property editor '{schemaAlias}' is unavailable.");
+            }
+
+            existing.Editor = editor;
+            existing.ConfigurationData = editor.GetConfigurationEditor().FromConfigurationObject(configuration, _serializer);
+            changed = true;
+        }
+
         DropDownFlexibleConfiguration? current = existing.ConfigurationObject as DropDownFlexibleConfiguration;
         if (current is null || !current.Items.SequenceEqual(items, StringComparer.Ordinal))
         {

@@ -35,6 +35,15 @@
   - Schema: the Starter Kit's data type saves take Umbraco's content-type write lock before they read. Umbraco's data type save takes no lock, and it hung the same way when the schema was installed during website creation.
   - Verified on a Production-mode SQLite host (Umbraco 18): 6 of 6 website creations succeeded in 40–45 s. Before the fix, about 5 of 6 hung.
 
+## 0.106.2
+
+### Fixed
+
+- **Dynamic section colours publish successfully.** The section-colour data type keeps its key and single
+  string-array storage but uses a dedicated editor schema that accepts valid colour references and HEX shades,
+  rather than the fixed dropdown membership validator. Existing section selections are preserved on upgrade;
+  other dropdowns continue to validate against their own configured option lists.
+
 ## 0.106.1
 
 ### Added

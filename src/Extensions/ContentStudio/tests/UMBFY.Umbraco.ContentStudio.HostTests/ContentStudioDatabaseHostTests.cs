@@ -3,7 +3,10 @@ using NPoco;
 using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
+using UMBFY.Umbraco.Internal.Persistence;
+using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Migrations;
+using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Infrastructure.Migrations;
 using Umbraco.Cms.Infrastructure.Persistence;
 using Umbraco.Cms.Infrastructure.Scoping;
@@ -35,6 +38,14 @@ public sealed class ContentStudioDatabaseHostTests(ContentStudioHost host)
         Assert.Equal(host.UsesSqlServer, scope.Database.DatabaseType != DatabaseType.SQLite);
         string[] tables = [.. scope.SqlContext.SqlSyntax.GetTablesInSchema(scope.Database)];
         Assert.All(AddedLater, t => Assert.Contains(TableOf(t.Dto), tables));
+    }
+
+    [Fact]
+    public void ContentSaves_UseTheWriterFirstRelationsHandler()
+    {
+        var handler = Assert.Single(host.Services.GetServices<INotificationHandler<ContentSavedNotification>>()
+            .OfType<SqliteWriterFirstNotificationHandler<ContentSavedNotification>>());
+        Assert.Equal(SqliteWriterFirstRelations.UmbracoHandlerTypeName, handler.Inner.GetType().FullName);
     }
 
     [Fact]

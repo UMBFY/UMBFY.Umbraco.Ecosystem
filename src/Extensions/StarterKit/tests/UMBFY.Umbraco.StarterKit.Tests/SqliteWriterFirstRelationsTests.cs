@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using System.Reflection;
-using UMBFY.Umbraco.StarterKit.Core.Persistence;
+using UMBFY.Umbraco.Internal.Persistence;
 using Umbraco.Cms.Core.Cache;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Notifications;
@@ -50,6 +50,22 @@ public sealed class SqliteWriterFirstRelationsTests
 
         // Wrapping twice (two packages, or a composer that runs again) wraps nothing more.
         Assert.Equal(0, SqliteWriterFirstRelations.Wrap(services));
+    }
+
+    [Fact]
+    public void RegisterInstallsTheGuardAndReporterOnlyOnce()
+    {
+        Type handler = typeof(IScopeProvider).Assembly.GetType(SqliteWriterFirstRelations.UmbracoHandlerTypeName)!;
+        ServiceCollection services = new();
+        ((ICollection<ServiceDescriptor>)services).Add(new ServiceDescriptor(typeof(INotificationHandler<ContentSavedNotification>), handler, ServiceLifetime.Transient));
+
+        SqliteWriterFirstRelations.Register(services);
+        SqliteWriterFirstRelations.Register(services);
+
+        Assert.Single(services.Where(d => d.ServiceType == typeof(SqliteWriterFirstRelationsStatus)));
+        Assert.Single(services.Where(d => d.ServiceType == typeof(INotificationHandler<UmbracoApplicationStartingNotification>)));
+        Assert.Single(services.Where(d => d.ServiceType == typeof(INotificationHandler<ContentSavedNotification>)));
+        Assert.DoesNotContain(services, d => d.ImplementationType == handler);
     }
 
     [Fact]

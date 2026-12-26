@@ -108,4 +108,28 @@ public sealed class SectionSurfaceColourTests
         Assert.Contains("umbfy-scheme--brand", SectionStyleCatalog.ClassesFor(legacy));
         Assert.Equal(baseStyle.Scheme, SectionStyleCatalog.Inherit(baseStyle, inherited).Scheme);
     }
+
+    [Theory]
+    [InlineData("brand", true)]
+    [InlineData("#0D9488", true)]
+    [InlineData("shade:#0D9488:300", true)]
+    [InlineData("shade:brand:700", true)]
+    [InlineData("shade:brand:123", false)]
+    [InlineData("url(https://example.com)", false)]
+    [InlineData("#GGGGGG", false)]
+    public void Dynamic_editor_validates_colours_instead_of_a_fixed_option_list(string value, bool valid)
+    {
+        var validator = new UMBFY.Umbraco.StarterKit.PropertyEditors.SectionSurfaceColourValidator();
+        Assert.Equal(valid, !validator.Validate(new[] { value }, null, null, null!).Any());
+        Assert.Equal(valid, !validator.Validate(System.Text.Json.JsonSerializer.Serialize(new[] { value }), null, null, null!).Any());
+    }
+
+    [Fact]
+    public void Dynamic_editor_accepts_inheritance_but_not_multiple_values()
+    {
+        var validator = new UMBFY.Umbraco.StarterKit.PropertyEditors.SectionSurfaceColourValidator();
+        Assert.Empty(validator.Validate(null, null, null, null!));
+        Assert.Empty(validator.Validate(Array.Empty<string>(), null, null, null!));
+        Assert.Single(validator.Validate(new[] { "brand", "#ffffff" }, null, null, null!));
+    }
 }

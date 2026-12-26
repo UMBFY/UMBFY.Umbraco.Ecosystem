@@ -1,5 +1,5 @@
 import { PE_ANALYTICS_PROVIDER_PICKER, PE_BREADCRUMB_PLACEMENT_PICKER, PE_BREADCRUMB_STYLE_PICKER, PE_PAGE_BANNER_STYLE_PICKER, PE_CHOICE, PE_COLUMNS_PICKER, PE_ANGLE_DIAL, PE_COLOUR_PALETTE, PE_FONT_SET,
-  PE_STYLE_LIBRARY, PE_COMPONENT_DESIGNER, PE_DESIGN_SNAPSHOT, PE_THEME_PRESET_PICKER, PE_DROPDOWN_CHIP_PICKER, PE_FOOTER_DESIGNER, PE_LAYOUT_PREVIEW, PE_PAGE_LAYOUT_PICKER, PE_HEADER_DESIGNER, PE_ICON_PICKER, PE_MENU_DESIGNER, PE_NEWSLETTER_TARGET, PE_THEME_DESIGNER, PE_VARIANT_PICKER, PE_VISUAL_CHOICE, PE_STYLE_ID_PICKER, PE_DEFAULT_ON_TOGGLE, PE_FONT_PICKER, PE_THEME_COLOR, PE_SCHEME_PICKER } from "../constants.js";
+  PE_STYLE_LIBRARY, PE_COMPONENT_DESIGNER, PE_DESIGN_SNAPSHOT, PE_THEME_PRESET_PICKER, PE_DROPDOWN_CHIP_PICKER, PE_FOOTER_DESIGNER, PE_LAYOUT_PREVIEW, PE_PAGE_LAYOUT_PICKER, PE_HEADER_DESIGNER, PE_ICON_PICKER, PE_MENU_DESIGNER, PE_NEWSLETTER_TARGET, PE_THEME_DESIGNER, PE_VARIANT_PICKER, PE_VISUAL_CHOICE, PE_STYLE_ID_PICKER, PE_DEFAULT_ON_TOGGLE, PE_FONT_PICKER, PE_THEME_COLOR, PE_SCHEME_PICKER, PE_SECTION_SURFACE_PICKER } from "../constants.js";
 
 /**
  * Site Builder editors. Unlike the styling editors (Umbraco.Plain.Json), these run on built-in
@@ -421,6 +421,35 @@ export const siteBuilderManifests: Array<UmbExtensionManifest> = [
       icon: "icon-colorpicker",
       group: "Pickers",
       propertyEditorSchemaAlias: "Umbraco.DropDown.Flexible",
+      settings: {
+        properties: [
+          {
+            alias: "source",
+            label: "Options from",
+            description: "buttons, sections, fonts or schemes. Empty: schemes.",
+            propertyEditorUiAlias: "Umb.PropertyEditorUi.TextBox",
+          },
+          {
+            alias: "visual",
+            label: "Visual mode",
+            description: "section-surface-colours enables custom colours and shades for section fields.",
+            propertyEditorUiAlias: "Umb.PropertyEditorUi.TextBox",
+          },
+        ],
+      },
+    },
+  },
+  {
+    type: "propertyEditorUi",
+    alias: PE_SECTION_SURFACE_PICKER,
+    name: "UMBFY Section Surface Colours",
+    elementName: "umbfy-sk-scheme-picker",
+    element: () => import("./scheme-picker.element.js"),
+    meta: {
+      label: "Section surface colours",
+      icon: "icon-colorpicker",
+      group: "Pickers",
+      propertyEditorSchemaAlias: "Umbfy.StarterKit.SectionSurfaceColour",
       settings: {
         properties: [
           {

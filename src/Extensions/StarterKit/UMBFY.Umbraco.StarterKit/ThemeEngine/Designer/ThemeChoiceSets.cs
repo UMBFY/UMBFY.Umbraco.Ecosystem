@@ -170,7 +170,7 @@ public static class ThemeChoiceSets
             ["none", "soft", "medium", "strong"],
             "section-shadow"),
         new("section-style-scheme", "UMBFY - Section Style Colours", Key("29"), [.. ColorSchemes.BuiltIn.Select(s => s.Id)],
-            EditorUi: PropertyEditors.PropertyEditorCatalog.SchemePicker) { EditorMode = "section-surface-colours" },
+            EditorUi: PropertyEditors.PropertyEditorCatalog.SectionSurfacePicker) { EditorMode = "section-surface-colours" },
         new(
             "section-style-gap",
             "UMBFY - Section Style Inner Spacing",
