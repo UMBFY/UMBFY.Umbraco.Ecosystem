@@ -10,7 +10,9 @@ Policy version: `env-manager-entitlements-v1`
 3. **Hub unavailable never grants paid access.**
 4. **Previously activated valid signed licenses work offline until expiry.**
 5. **License credentials ≠ Environment API credentials.**
-6. **Site counting uses logical environments**, not application nodes.
+6. **Development hosts** (`localhost`, `*.localhost`, `*.local`, `*.test`) **need no licence** while the target is one too.
+   Deploying, bootstrapping or recovering any other target needs a licence.
+7. **Site counting uses logical environments**, not application nodes.
 
 ## Entitlement matrix
 

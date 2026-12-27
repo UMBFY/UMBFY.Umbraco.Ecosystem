@@ -70,6 +70,14 @@ public sealed class EnvironmentManagerEntitlementService : IUmbfyEntitlementServ
                 "Development host: no licence needed.");
         }
 
+        return await EvaluateLicenceAsync(cap, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>What the licence itself grants for a paid capability, wherever this site runs.</summary>
+    internal async Task<EntitlementDecision> EvaluateLicenceAsync(string cap, CancellationToken cancellationToken)
+    {
+        const string packageId = EnvironmentManagerConstants.PackageId;
+
         // Prefer locally activated signed license (offline-capable).
         string? envelope = await _store.GetEnvelopeAsync(cancellationToken).ConfigureAwait(false);
         if (!string.IsNullOrWhiteSpace(envelope))

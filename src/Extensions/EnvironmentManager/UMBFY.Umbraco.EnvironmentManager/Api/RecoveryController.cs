@@ -26,13 +26,13 @@ public sealed class RecoveryController : ManagementApiControllerBase
 {
     private readonly IEnvironmentRecoveryService _recovery;
     private readonly IPromotionRecoveryGate _gate;
-    private readonly IUmbfyEntitlementService _entitlements;
+    private readonly IEnvironmentManagerTargetEntitlements _entitlements;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
 
     public RecoveryController(
         IEnvironmentRecoveryService recovery,
         IPromotionRecoveryGate gate,
-        IUmbfyEntitlementService entitlements,
+        IEnvironmentManagerTargetEntitlements entitlements,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor)
     {
         _recovery = recovery;
@@ -240,8 +240,14 @@ public sealed class RecoveryController : ManagementApiControllerBase
             return denied;
         }
 
-        EntitlementDecision entitlement = await EntitlementResponses
-            .EvaluateSafeAsync(_entitlements, EnvironmentManagerCapabilities.RecoveryExecute, cancellationToken)
+        RecoveryPlan? plan = await _recovery.GetPlanAsync(planId, cancellationToken).ConfigureAwait(false);
+        if (plan is null)
+        {
+            return BadRequest(new { errorCode = "RecoveryDenied", message = $"Recovery plan '{planId}' was not found." });
+        }
+
+        EntitlementDecision entitlement = await _entitlements
+            .EvaluateAsync(EnvironmentManagerCapabilities.RecoveryExecute, plan.TargetEnvironmentId, cancellationToken)
             .ConfigureAwait(false);
         IActionResult? entitlementDenied = EntitlementResponses.DenyIfNotAllowed(entitlement);
         if (entitlementDenied is not null)

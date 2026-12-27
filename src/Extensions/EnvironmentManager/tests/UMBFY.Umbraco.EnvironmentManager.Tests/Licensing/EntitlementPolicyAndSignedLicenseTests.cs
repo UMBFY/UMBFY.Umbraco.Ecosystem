@@ -2,6 +2,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
+using UMBFY.Umbraco.EnvironmentManager.Contracts;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Environments;
 using UMBFY.Umbraco.EnvironmentManager.Licensing;
 using UMBFY.Umbraco.Shared.Licensing;
 using UMBFY.Umbraco.Shared.Licensing.Entitlements;
@@ -311,7 +313,103 @@ public sealed class EntitlementPolicyAndSignedLicenseTests
             development).GetStatusAsync();
         Assert.Equal(free ? "Development" : "Free", status.Edition);
         Assert.Equal(free, status.RestrictedCapabilities.Count == 0);
-        Assert.Equal(free, status.Warnings.Count == 0);
+        Assert.Contains(free ? "Everything is free here" : "Free edition", Assert.Single(status.Warnings));
+    }
+
+    [Theory]
+    // From localhost: free only while the target is a development site as well.
+    [InlineData("localhost", "https://localhost:44322/", false, true)]
+    [InlineData("localhost", "https://shop.test/", false, true)]
+    [InlineData("localhost", "", false, true)] // no address: this site itself
+    [InlineData("localhost", "https://shop.example/", false, false)]
+    [InlineData("localhost", "https://staging.shop.example/", false, false)]
+    [InlineData("localhost", "https://localhost.shop.example/", false, false)]
+    [InlineData("localhost", "https://10.0.0.5/", false, false)]
+    [InlineData("localhost", null, false, false)] // not registered
+    [InlineData("localhost", "https://shop.example/", true, true)]
+    // From a live site the licence decides, whatever the target.
+    [InlineData("shop.example", "https://localhost/", false, false)]
+    [InlineData("shop.example", "https://localhost/", true, true)]
+    public async Task Changing_A_Live_Target_Needs_A_License(string browser, string? target, bool licensed, bool allowed)
+    {
+        string? envelope = licensed
+            ? SignLicense(
+                EnvironmentManagerEntitlementPolicy.EditionProfessional,
+                EnvironmentManagerEntitlementPolicy.CapabilitiesForEdition(
+                    EnvironmentManagerEntitlementPolicy.EditionProfessional).ToArray()).Envelope
+            : null;
+        EnvironmentManagerTargetEntitlements sut = CreateTargetEntitlements(browser, target, envelope);
+        foreach (string capability in new[]
+                 {
+                     EnvironmentManagerCapabilities.PromotionExecute,
+                     EnvironmentManagerCapabilities.BootstrapExecute,
+                     EnvironmentManagerCapabilities.RecoveryExecute,
+                 })
+        {
+            EntitlementDecision d = await sut.EvaluateAsync(capability, TargetId);
+            Assert.Equal(allowed, d.Allowed);
+            if (!allowed && browser == "localhost")
+            {
+                Assert.Equal(EnvironmentManagerTargetEntitlements.LiveTargetReason, d.Reason);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task An_Unreadable_Target_Is_Not_Free()
+    {
+        EnvironmentManagerTargetEntitlements sut = CreateTargetEntitlements("localhost", "throw", null);
+        Assert.False((await sut.EvaluateAsync(EnvironmentManagerCapabilities.PromotionExecute, TargetId)).Allowed);
+    }
+
+    private static readonly Guid TargetId = Guid.NewGuid();
+
+    private static EnvironmentManagerTargetEntitlements CreateTargetEntitlements(
+        string browser, string? target, string? envelope)
+    {
+        var hosting = System.Reflection.DispatchProxy
+            .Create<global::Umbraco.Cms.Core.Hosting.IHostingEnvironment, HostingProxy>();
+        var http = new Microsoft.AspNetCore.Http.HttpContextAccessor
+        {
+            HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext
+            {
+                Request = { Host = new Microsoft.AspNetCore.Http.HostString(browser) },
+            },
+        };
+        var registry = System.Reflection.DispatchProxy.Create<IEnvironmentRegistry, RegistryProxy>();
+        ((RegistryProxy)(object)registry).Target = target;
+        return new EnvironmentManagerTargetEntitlements(
+            CreateService(
+                UmbfyLicenseInfo.Unlicensed(EnvironmentManagerConstants.PackageId),
+                new MemoryLicenseStore(envelope),
+                new EnvironmentManagerDevelopmentHost(http, hosting)),
+            registry);
+    }
+
+    public class RegistryProxy : System.Reflection.DispatchProxy
+    {
+        public string? Target { get; set; }
+
+        protected override object? Invoke(System.Reflection.MethodInfo? targetMethod, object?[]? args)
+        {
+            Assert.Equal(nameof(IEnvironmentRegistry.GetByIdAsync), targetMethod?.Name);
+            Assert.Equal(TargetId, args![0]);
+            if (Target == "throw")
+            {
+                throw new InvalidOperationException("database");
+            }
+
+            return Task.FromResult(Target is null
+                ? null
+                : new ManagedEnvironment(
+                    TargetId,
+                    "Target",
+                    EnvironmentType.Production,
+                    Target.Length == 0 ? null : new Uri(Target),
+                    true,
+                    DateTimeOffset.UnixEpoch,
+                    DateTimeOffset.UnixEpoch));
+        }
     }
 
     public class HostingProxy : System.Reflection.DispatchProxy

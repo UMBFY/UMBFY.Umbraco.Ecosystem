@@ -4,7 +4,7 @@ using IHostingEnvironment = Umbraco.Cms.Core.Hosting.IHostingEnvironment;
 
 namespace UMBFY.Umbraco.EnvironmentManager.Licensing;
 
-/// <summary>Development hosts (localhost, loopback, *.localhost, *.local, *.test) have every feature with no licence (ADR-0009).</summary>
+/// <summary>Development hosts (localhost, loopback, *.localhost, *.local, *.test) have every feature with no licence (ADR-0009). Changing a live target still needs one, see <see cref="EnvironmentManagerTargetEntitlements"/>.</summary>
 public sealed class EnvironmentManagerDevelopmentHost
 {
     /// <summary>What the licence status shows instead of an edition.</summary>

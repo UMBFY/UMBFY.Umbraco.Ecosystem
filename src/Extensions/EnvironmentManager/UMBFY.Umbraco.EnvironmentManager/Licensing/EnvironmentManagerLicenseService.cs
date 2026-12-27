@@ -161,9 +161,11 @@ public sealed class EnvironmentManagerLicenseService : IEnvironmentManagerLicens
             warnings.Add("Stored signed license failed validation: " + signedError);
         }
 
-        if (payload is null && !hub.IsUsable && !development)
+        if (payload is null && !hub.IsUsable)
         {
-            warnings.Add("Running in Free edition. Paid operations require a valid signed license.");
+            warnings.Add(development
+                ? "Everything is free here. Deploying to a site that is not on localhost or *.test needs a paid licence."
+                : "Running in Free edition. Paid operations require a valid signed license.");
         }
 
         if (hub.State == UmbfyLicenseState.Unavailable && payload is not null)
