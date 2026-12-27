@@ -185,11 +185,13 @@ public sealed class ContactFormSubmissionHandler
             input.Consent,
             FormSubmissionStatus.Pending);
 
+        bool stored = false;
         if (options.StoreSubmissions)
         {
             try
             {
                 await _store.SaveAsync(submission, http.RequestAborted).ConfigureAwait(false);
+                stored = true;
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
@@ -198,7 +200,7 @@ public sealed class ContactFormSubmissionHandler
         }
 
         string status = await DeliverAsync(submission, block, site, options).ConfigureAwait(false);
-        if (options.StoreSubmissions)
+        if (stored)
         {
             try
             {
@@ -212,9 +214,9 @@ public sealed class ContactFormSubmissionHandler
 
         await AlsoSubscribeAsync(http, form, page, block, blockKey, site, input).ConfigureAwait(false);
 
-        if (!options.StoreSubmissions && status != FormSubmissionStatus.Sent)
+        if (!stored && status != FormSubmissionStatus.Sent)
         {
-            // Nowhere to keep the lead: tell the visitor rather than silently dropping it.
+            // The enquiry is neither stored nor sent: tell the visitor rather than silently dropping it.
             return Fail(wantsJson, returnUrl, StatusCodes.Status503ServiceUnavailable, texts[FormTexts.EmailUs]);
         }
 

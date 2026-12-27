@@ -13,10 +13,10 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 public interface IEnquiryAccess
 {
     /// <summary>
-    /// The pages of <paramref name="pages"/> the user may open, or null when nothing needs filtering. A page that was
-    /// deleted or is in the recycle bin counts as not open: only users with the whole content tree see its enquiries.
+    /// The paths of the user's start nodes, or null when nothing needs filtering. A page that was deleted or is in the
+    /// recycle bin is below none of them: only users with the whole content tree see its enquiries.
     /// </summary>
-    Task<IReadOnlyCollection<Guid>?> VisiblePagesAsync(IUser? user, Func<Task<IReadOnlyCollection<Guid>>> pages);
+    IReadOnlyCollection<string>? VisiblePaths(IUser? user);
 }
 
 public sealed class EnquiryAccess : IEnquiryAccess
@@ -30,25 +30,11 @@ public sealed class EnquiryAccess : IEnquiryAccess
         _caches = caches;
     }
 
-    public async Task<IReadOnlyCollection<Guid>?> VisiblePagesAsync(IUser? user, Func<Task<IReadOnlyCollection<Guid>>> pages)
+    public IReadOnlyCollection<string>? VisiblePaths(IUser? user)
     {
         int[] starts = user?.CalculateContentStartNodeIds(_entities, _caches) ?? [];
-        if (starts.Contains(Constants.System.Root))
-        {
-            return null;
-        }
-
-        string[] startPaths = starts
-            .Select(id => _entities.Get(id, UmbracoObjectTypes.Document)?.Path)
-            .OfType<string>()
-            .ToArray();
-        Guid[] keys = startPaths.Length == 0 ? [] : [.. await pages().ConfigureAwait(false)];
-        // GetAll without keys means every document, so an empty list must not reach it.
-        return keys.Length == 0
-            ? []
-            : [.. _entities.GetAll(UmbracoObjectTypes.Document, keys).Where(e => IsWithin(e.Path, startPaths)).Select(e => e.Key)];
+        return starts.Contains(Constants.System.Root)
+            ? null
+            : [.. starts.Select(id => _entities.Get(id, UmbracoObjectTypes.Document)?.Path).OfType<string>()];
     }
-
-    internal static bool IsWithin(string path, IEnumerable<string> startPaths) =>
-        startPaths.Any(start => path == start || path.StartsWith(start + ",", StringComparison.Ordinal));
 }

@@ -56,13 +56,10 @@ public interface INewsletterSignupStore
     /// <summary>Failed signups younger than <paramref name="since"/> with fewer than <paramref name="maxAttempts"/> attempts.</summary>
     Task<IReadOnlyList<NewsletterSignup>> ListRetryableAsync(int maxAttempts, DateTime since, int take, CancellationToken cancellationToken = default);
 
-    /// <summary>Newest first; <paramref name="pages"/> limits the list to those pages (null: all).</summary>
-    Task<IReadOnlyList<NewsletterSignup>> ListAsync(int skip, int take, IReadOnlyCollection<Guid>? pages = null, CancellationToken cancellationToken = default);
+    /// <summary>Newest first; <paramref name="within"/> limits the list to pages at or below those node paths (null: all).</summary>
+    Task<IReadOnlyList<NewsletterSignup>> ListAsync(int skip, int take, IReadOnlyCollection<string>? within = null, CancellationToken cancellationToken = default);
 
-    Task<int> CountAsync(IReadOnlyCollection<Guid>? pages = null, CancellationToken cancellationToken = default);
-
-    /// <summary>The pages something was sent from, the most recently used first (at most <see cref="EnquiryPages.Max"/>).</summary>
-    Task<IReadOnlyCollection<Guid>> PagesAsync(CancellationToken cancellationToken = default);
+    Task<int> CountAsync(IReadOnlyCollection<string>? within = null, CancellationToken cancellationToken = default);
 }
 
 public sealed class NPocoNewsletterSignupStore : INewsletterSignupStore
@@ -109,10 +106,10 @@ public sealed class NPocoNewsletterSignupStore : INewsletterSignupStore
         return Task.FromResult<IReadOnlyList<NewsletterSignup>>(rows.Select(r => r.ToModel()).ToArray());
     }
 
-    public Task<IReadOnlyList<NewsletterSignup>> ListAsync(int skip, int take, IReadOnlyCollection<Guid>? pages = null, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<NewsletterSignup>> ListAsync(int skip, int take, IReadOnlyCollection<string>? within = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (pages is { Count: 0 })
+        if (within is { Count: 0 })
         {
             return Task.FromResult<IReadOnlyList<NewsletterSignup>>([]);
         }
@@ -121,33 +118,23 @@ public sealed class NPocoNewsletterSignupStore : INewsletterSignupStore
         List<NewsletterSignupDto> rows = scope.Database.SkipTake<NewsletterSignupDto>(
             Math.Max(0, skip),
             Math.Clamp(take, 1, 200),
-            $"SELECT * FROM {NewsletterSignupDto.TableName}{EnquiryPages.Where(pages)} ORDER BY createdUtc DESC",
-            EnquiryPages.Args(pages));
+            $"SELECT * FROM {NewsletterSignupDto.TableName}{EnquiryPages.Where(within)} ORDER BY createdUtc DESC, id DESC",
+            EnquiryPages.Args(within));
         return Task.FromResult<IReadOnlyList<NewsletterSignup>>(rows.Select(r => r.ToModel()).ToArray());
     }
 
-    public Task<int> CountAsync(IReadOnlyCollection<Guid>? pages = null, CancellationToken cancellationToken = default)
+    public Task<int> CountAsync(IReadOnlyCollection<string>? within = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (pages is { Count: 0 })
+        if (within is { Count: 0 })
         {
             return Task.FromResult(0);
         }
 
         using IScope scope = _scopes.CreateScope(autoComplete: true);
         return Task.FromResult(scope.Database.ExecuteScalar<int>(
-            $"SELECT COUNT(*) FROM {NewsletterSignupDto.TableName}{EnquiryPages.Where(pages)}",
-            EnquiryPages.Args(pages)));
-    }
-
-    public Task<IReadOnlyCollection<Guid>> PagesAsync(CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopes.CreateScope(autoComplete: true);
-        return Task.FromResult<IReadOnlyCollection<Guid>>(scope.Database
-            .Fetch<Guid>($"SELECT pageKey FROM {NewsletterSignupDto.TableName} GROUP BY pageKey ORDER BY MAX(createdUtc) DESC")
-            .Take(EnquiryPages.Max)
-            .ToArray());
+            $"SELECT COUNT(*) FROM {NewsletterSignupDto.TableName}{EnquiryPages.Where(within)}",
+            EnquiryPages.Args(within)));
     }
 }
 

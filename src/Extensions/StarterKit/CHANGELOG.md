@@ -4,6 +4,11 @@
 
 ### Fixed
 
+- **An enquiry is never lost without a word.** When a contact form message can be neither stored nor sent by email, the
+  visitor is asked to use email. They saw "Thanks" before.
+- **Editors of one website see all its enquiries and signups**, however many other websites and pages receive them. Above
+  2,000 pages the older ones could be missing.
+- Enquiries that arrive at the same moment no longer repeat or go missing between two pages of the list or in the export.
 - **A new website next to Content Guard is complete.** Content Guard refuses to publish something that links to an
   unpublished page, and the settings, header and footer were published before the pages they link to: the website
   started without them. The pages now come first.

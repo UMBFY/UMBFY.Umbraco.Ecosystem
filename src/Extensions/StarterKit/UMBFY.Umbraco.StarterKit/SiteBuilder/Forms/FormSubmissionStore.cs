@@ -30,13 +30,10 @@ public interface IFormSubmissionStore
 
     Task UpdateDeliveryStatusAsync(Guid key, string status, CancellationToken cancellationToken = default);
 
-    /// <summary>Newest first; <paramref name="pages"/> limits the list to those pages (null: all).</summary>
-    Task<IReadOnlyList<FormSubmission>> ListAsync(int skip, int take, IReadOnlyCollection<Guid>? pages = null, CancellationToken cancellationToken = default);
+    /// <summary>Newest first; <paramref name="within"/> limits the list to pages at or below those node paths (null: all).</summary>
+    Task<IReadOnlyList<FormSubmission>> ListAsync(int skip, int take, IReadOnlyCollection<string>? within = null, CancellationToken cancellationToken = default);
 
-    Task<int> CountAsync(IReadOnlyCollection<Guid>? pages = null, CancellationToken cancellationToken = default);
-
-    /// <summary>The pages something was sent from, the most recently used first (at most <see cref="EnquiryPages.Max"/>).</summary>
-    Task<IReadOnlyCollection<Guid>> PagesAsync(CancellationToken cancellationToken = default);
+    Task<int> CountAsync(IReadOnlyCollection<string>? within = null, CancellationToken cancellationToken = default);
 
     Task<bool> DeleteAsync(Guid key, CancellationToken cancellationToken = default);
 }
@@ -82,15 +79,19 @@ public static class FormSubmissionCsv
     }
 }
 
-/// <summary>The page filter shared by the enquiry and signup lists.</summary>
+/// <summary>
+/// The filter shared by the enquiry and signup lists: only what was sent from documents at or below these paths. The
+/// database compares the paths, so the number of pages and websites does not matter.
+/// </summary>
 internal static class EnquiryPages
 {
-    /// <summary>SQL Server takes at most 2100 parameters in a query.</summary>
-    public const int Max = 2000;
+    public static string Where(IReadOnlyCollection<string>? within) => within is null
+        ? string.Empty
+        : " WHERE pageKey IN (SELECT uniqueId FROM umbracoNode WHERE " +
+          string.Join(" OR ", within.Select((_, i) => $"path = @{i * 2} OR path LIKE @{(i * 2) + 1}")) + ")";
 
-    public static string Where(IReadOnlyCollection<Guid>? pages) => pages is null ? string.Empty : " WHERE pageKey IN (@pages)";
-
-    public static object[] Args(IReadOnlyCollection<Guid>? pages) => pages is null ? [] : [new { pages }];
+    public static object[] Args(IReadOnlyCollection<string>? within) =>
+        within is null ? [] : [.. within.SelectMany(path => new object[] { path, path + ",%" })];
 }
 
 /// <summary>NPoco store (SQLite + SQL Server) using Umbraco scopes.</summary>
@@ -121,10 +122,10 @@ public sealed class NPocoFormSubmissionStore : IFormSubmissionStore
         return Task.CompletedTask;
     }
 
-    public Task<IReadOnlyList<FormSubmission>> ListAsync(int skip, int take, IReadOnlyCollection<Guid>? pages = null, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<FormSubmission>> ListAsync(int skip, int take, IReadOnlyCollection<string>? within = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (pages is { Count: 0 })
+        if (within is { Count: 0 })
         {
             return Task.FromResult<IReadOnlyList<FormSubmission>>([]);
         }
@@ -133,33 +134,23 @@ public sealed class NPocoFormSubmissionStore : IFormSubmissionStore
         List<FormSubmissionDto> rows = scope.Database.SkipTake<FormSubmissionDto>(
             Math.Max(0, skip),
             Math.Clamp(take, 1, 200),
-            $"SELECT * FROM {FormSubmissionDto.TableName}{EnquiryPages.Where(pages)} ORDER BY createdUtc DESC",
-            EnquiryPages.Args(pages));
+            $"SELECT * FROM {FormSubmissionDto.TableName}{EnquiryPages.Where(within)} ORDER BY createdUtc DESC, id DESC",
+            EnquiryPages.Args(within));
         return Task.FromResult<IReadOnlyList<FormSubmission>>(rows.Select(r => r.ToModel()).ToArray());
     }
 
-    public Task<int> CountAsync(IReadOnlyCollection<Guid>? pages = null, CancellationToken cancellationToken = default)
+    public Task<int> CountAsync(IReadOnlyCollection<string>? within = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (pages is { Count: 0 })
+        if (within is { Count: 0 })
         {
             return Task.FromResult(0);
         }
 
         using IScope scope = _scopes.CreateScope(autoComplete: true);
         return Task.FromResult(scope.Database.ExecuteScalar<int>(
-            $"SELECT COUNT(*) FROM {FormSubmissionDto.TableName}{EnquiryPages.Where(pages)}",
-            EnquiryPages.Args(pages)));
-    }
-
-    public Task<IReadOnlyCollection<Guid>> PagesAsync(CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopes.CreateScope(autoComplete: true);
-        return Task.FromResult<IReadOnlyCollection<Guid>>(scope.Database
-            .Fetch<Guid>($"SELECT pageKey FROM {FormSubmissionDto.TableName} GROUP BY pageKey ORDER BY MAX(createdUtc) DESC")
-            .Take(EnquiryPages.Max)
-            .ToArray());
+            $"SELECT COUNT(*) FROM {FormSubmissionDto.TableName}{EnquiryPages.Where(within)}",
+            EnquiryPages.Args(within)));
     }
 
     public Task<bool> DeleteAsync(Guid key, CancellationToken cancellationToken = default)
