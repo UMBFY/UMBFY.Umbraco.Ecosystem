@@ -10,6 +10,7 @@ using UMBFY.Umbraco.StarterKit.SiteBuilder.Menus;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Extensions;
 
@@ -248,7 +249,7 @@ public sealed class HeaderBuilderBlockMapper : IUmbfyBlockMapper
             {
                 HeaderMenu menu = menuForItem!;
                 string designClasses = menu.Design is { } design ? string.Concat(design.CssClasses().Select(css => " " + css)) : string.Empty;
-                string label = primary ? "Primary" : menu.Name ?? "Secondary";
+                string label = primary ? VisitorTexts.Current[FormTexts.PrimaryNavigation] : menu.Name ?? VisitorTexts.Current[FormTexts.SecondaryNavigation];
                 string desktop = _foundation.RenderNavigation(menu.Navigation, primary ? "umbfy-primary-nav" : null, label, designClasses);
                 if (primary)
                 {
@@ -362,7 +363,7 @@ public sealed class HeaderBuilderBlockMapper : IUmbfyBlockMapper
                     return null;
                 }
 
-                string placeholder = PublishedValues.Text(c, "placeholder") ?? "Search";
+                string placeholder = PublishedValues.Text(c, "placeholder") ?? VisitorTexts.Current[FormTexts.Search];
                 string style = HeaderBuilderChoices.Pick(HeaderBuilderChoices.SearchStyles, PublishedValues.Text(c, "style"));
                 HeaderSearchRenderModel model = new(frame, resultsUrl, placeholder, style, "umbfy-search-" + context.InstanceId);
                 if (inDrawer)
@@ -537,14 +538,14 @@ public static class HeaderBuilderMarkup
         {
             sb.Append("<div id=\"umbfy-mobile-nav\" class=\"umbfy-mobile-nav\" hidden data-umbfy-mobile-nav>");
             sb.Append(design.MobileLayout == "dropdown"
-                ? "<div class=\"umbfy-mobile-nav__panel\" role=\"region\" aria-label=\"Mobile navigation\">"
-                : "<div class=\"umbfy-mobile-nav__panel\" role=\"dialog\" aria-modal=\"true\" aria-label=\"Mobile navigation\">");
+                ? "<div class=\"umbfy-mobile-nav__panel\" role=\"region\" aria-label=\"" + VisitorTexts.Html(FormTexts.MobileNavigation) + "\">"
+                : "<div class=\"umbfy-mobile-nav__panel\" role=\"dialog\" aria-modal=\"true\" aria-label=\"" + VisitorTexts.Html(FormTexts.MobileNavigation) + "\">");
             foreach (string part in state.Drawer)
             {
                 sb.Append(part);
             }
 
-            sb.Append("<button type=\"button\" class=\"umbfy-mobile-nav__close\" data-umbfy-nav-close>Close</button>");
+            sb.Append("<button type=\"button\" class=\"umbfy-mobile-nav__close\" data-umbfy-nav-close>").Append(VisitorTexts.Html(FormTexts.Close)).Append("</button>");
             sb.Append("</div></div>");
         }
 
@@ -592,7 +593,7 @@ public static class HeaderBuilderMarkup
         if (model.Primary)
         {
             sb.Append("<button type=\"button\" class=\"umbfy-header__menu-toggle\" aria-expanded=\"false\" aria-controls=\"umbfy-mobile-nav\" data-umbfy-nav-toggle>")
-                .Append("<span class=\"umbfy-visually-hidden\">Open menu</span><span aria-hidden=\"true\">☰</span></button>");
+                .Append("<span class=\"umbfy-visually-hidden\">").Append(VisitorTexts.Html(FormTexts.MenuOpen)).Append("</span><span aria-hidden=\"true\">☰</span></button>");
         }
 
         return sb.Append("</div>").ToString();
@@ -672,12 +673,12 @@ public static class HeaderBuilderMarkup
     {
         string form =
             "<form class=\"umbfy-header-search__form\" role=\"search\" method=\"get\" action=\"" + E(model.ResultsUrl) + "\">" +
-            "<label class=\"umbfy-visually-hidden\" for=\"" + E(model.InputId) + "\">Search</label>" +
+            "<label class=\"umbfy-visually-hidden\" for=\"" + E(model.InputId) + "\">" + VisitorTexts.Html(FormTexts.Search) + "</label>" +
             "<input id=\"" + E(model.InputId) + "\" class=\"umbfy-header-search__input\" type=\"search\" name=\"q\" maxlength=\"100\" placeholder=\"" + E(model.Placeholder) + "\" autocomplete=\"off\">" +
-            "<button class=\"umbfy-header-search__submit\" type=\"submit\"><span data-icon=\"search\" aria-hidden=\"true\"></span><span class=\"umbfy-visually-hidden\">Search</span></button>" +
+            "<button class=\"umbfy-header-search__submit\" type=\"submit\"><span data-icon=\"search\" aria-hidden=\"true\"></span><span class=\"umbfy-visually-hidden\">" + VisitorTexts.Html(FormTexts.Search) + "</span></button>" +
             "</form>";
         return model.Style == "button"
-            ? "<details class=\"" + E(model.Frame.CssClasses) + " umbfy-header-search--button\"><summary class=\"umbfy-header-search__toggle\"><span data-icon=\"search\" aria-hidden=\"true\"></span><span class=\"umbfy-visually-hidden\">Search</span></summary>" + form + "</details>"
+            ? "<details class=\"" + E(model.Frame.CssClasses) + " umbfy-header-search--button\"><summary class=\"umbfy-header-search__toggle\"><span data-icon=\"search\" aria-hidden=\"true\"></span><span class=\"umbfy-visually-hidden\">" + VisitorTexts.Html(FormTexts.Search) + "</span></summary>" + form + "</details>"
             : "<div class=\"" + E(model.Frame.CssClasses) + " umbfy-header-search--box\">" + form + "</div>";
     }
 
@@ -699,11 +700,11 @@ public static class HeaderBuilderMarkup
         if (model.Style == "menu")
         {
             HeaderLanguage current = model.Languages.FirstOrDefault(l => l.Current) ?? model.Languages[0];
-            return "<details class=\"" + E(model.Frame.CssClasses) + " umbfy-header-languages--menu\"><summary aria-label=\"Language: " + E(current.Label) + "\">" +
+            return "<details class=\"" + E(model.Frame.CssClasses) + " umbfy-header-languages--menu\"><summary aria-label=\"" + VisitorTexts.Html(FormTexts.Language) + ": " + E(current.Label) + "\">" +
                    "<span data-icon=\"globe\" aria-hidden=\"true\"></span>" + E(current.Label) + "</summary>" + list + "</details>";
         }
 
-        return "<nav class=\"" + E(model.Frame.CssClasses) + " umbfy-header-languages--inline\" aria-label=\"Language\">" + list + "</nav>";
+        return "<nav class=\"" + E(model.Frame.CssClasses) + " umbfy-header-languages--inline\" aria-label=\"" + VisitorTexts.Html(FormTexts.Language) + "\">" + list + "</nav>";
     }
 
     private static void Zone(StringBuilder sb, string zone, string html) =>

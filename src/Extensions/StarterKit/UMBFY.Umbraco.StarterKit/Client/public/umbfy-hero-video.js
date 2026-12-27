@@ -10,6 +10,8 @@
  * Without JavaScript the player shows as the browser loads it.
  */
 (() => {
+  // The website's own translations (Translation › Umbfy.Forms); without them the English texts below are used.
+  const texts = JSON.parse(document.getElementById("umbfy-texts")?.textContent || "{}");
   const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   const YOUTUBE = ["https://www.youtube-nocookie.com", "https://www.youtube.com"];
   const VIMEO = "https://player.vimeo.com";
@@ -110,12 +112,12 @@
       if (provider === "youtube") youtube(paused ? "pauseVideo" : "playVideo");
       if (provider === "vimeo") vimeo(paused ? "pause" : "play");
       if (pause) {
-        const text = paused ? "Play video" : "Pause video";
+        const text = paused ? (texts.playVideo ?? "Play video") : (texts.pauseVideo ?? "Pause video");
         pause.setAttribute("aria-pressed", paused ? "true" : "false");
         pause.setAttribute("aria-label", text);
         pause.setAttribute("title", text);
         const label = pause.querySelector("[data-umbfy-hero-pause-label]");
-        if (label) label.textContent = paused ? "Play" : "Pause";
+        if (label) label.textContent = paused ? (texts.play ?? "Play") : (texts.pause ?? "Pause");
         pause.classList.toggle("umbfy-hero__pause--paused", paused);
       }
     };
@@ -132,12 +134,12 @@
         vimeo("setMuted", !unmuted);
       }
       if (sound) {
-        const text = unmuted ? "Mute video" : "Unmute video";
+        const text = unmuted ? (texts.muteVideo ?? "Mute video") : (texts.unmuteVideo ?? "Unmute video");
         sound.setAttribute("aria-pressed", unmuted ? "true" : "false");
         sound.setAttribute("aria-label", text);
         sound.setAttribute("title", text);
         const label = sound.querySelector("[data-umbfy-hero-sound-label]");
-        if (label) label.textContent = unmuted ? "Mute" : "Unmute";
+        if (label) label.textContent = unmuted ? (texts.mute ?? "Mute") : (texts.unmute ?? "Unmute");
         sound.classList.toggle("umbfy-hero__sound--on", unmuted);
       }
     };

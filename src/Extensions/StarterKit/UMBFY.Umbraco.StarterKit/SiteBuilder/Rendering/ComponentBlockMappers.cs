@@ -10,6 +10,7 @@ using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.StarterKit.Core;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Extensions;
 
@@ -446,8 +447,8 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     HeadingLevel: headingLevel,
                     Buttons: _services.ButtonGroup(c),
                     Billing: new PricingBilling(
-                        PublishedValues.Text(c, "monthlyLabel") ?? "Monthly",
-                        PublishedValues.Text(c, "yearlyLabel") ?? "Yearly",
+                        PublishedValues.Text(c, "monthlyLabel") ?? VisitorTexts.Current[FormTexts.Monthly],
+                        PublishedValues.Text(c, "yearlyLabel") ?? VisitorTexts.Current[FormTexts.Yearly],
                         PublishedValues.Text(c, "yearlyNote"),
                         PublishedValues.Bool(c, "startOnYearly"))),
                 content => content.Plans.Count > 0,
@@ -573,10 +574,10 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                         eyebrow,
                         PublishedValues.Text(c, "description"),
                         PublishedValues.Text(c, "expiredMessage"),
-                        PublishedValues.Text(c, "daysLabel") ?? "Days",
-                        PublishedValues.Text(c, "hoursLabel") ?? "Hours",
-                        PublishedValues.Text(c, "minutesLabel") ?? "Minutes",
-                        PublishedValues.Text(c, "secondsLabel") ?? "Seconds",
+                        PublishedValues.Text(c, "daysLabel") ?? VisitorTexts.Current[FormTexts.CountdownDays],
+                        PublishedValues.Text(c, "hoursLabel") ?? VisitorTexts.Current[FormTexts.CountdownHours],
+                        PublishedValues.Text(c, "minutesLabel") ?? VisitorTexts.Current[FormTexts.CountdownMinutes],
+                        PublishedValues.Text(c, "secondsLabel") ?? VisitorTexts.Current[FormTexts.CountdownSeconds],
                         HeadingLevel: headingLevel,
                         Buttons: _services.ButtonGroup(c),
                         Units: CountdownLayout.Units(PublishedValues.Text(c, "units")),
@@ -619,7 +620,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     return new EmbedContent(
                         heading.Text,
                         source,
-                        PublishedValues.Text(c, "frameTitle") ?? (heading.Text.Length > 0 ? heading.Text : "Embedded content from " + source.Host),
+                        PublishedValues.Text(c, "frameTitle") ?? (heading.Text.Length > 0 ? heading.Text : VisitorTexts.Current.Format(FormTexts.EmbedFrom, source.Host)),
                         eyebrow,
                         PublishedValues.Text(c, "description"),
                         EmbedLayout.Size(PublishedValues.Text(context.Settings, "embedSize")),
@@ -646,7 +647,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     return new HtmlEmbedContent(
                         heading.Text,
                         blocked is null ? html : null,
-                        PublishedValues.Text(c, "frameTitle") ?? (heading.Text.Length > 0 ? heading.Text : "Embedded widget"),
+                        PublishedValues.Text(c, "frameTitle") ?? (heading.Text.Length > 0 ? heading.Text : VisitorTexts.Current[FormTexts.EmbedWidget]),
                         HtmlEmbedLayout.Hosts(html),
                         eyebrow,
                         PublishedValues.Text(c, "description"),

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Extensions;
 
@@ -87,8 +88,8 @@ public sealed class SearchResultsBlockMapper : IUmbfyBlockMapper
         HeadingValue heading = HeadingValue.Read(c, "heading");
         SearchResultsRenderModel model = new(
             heading.Text,
-            PublishedValues.Text(c, "placeholder") ?? "Search this website",
-            PublishedValues.Text(c, "noResultsText") ?? "No pages match your search.",
+            PublishedValues.Text(c, "placeholder") ?? VisitorTexts.Current[FormTexts.SearchPlaceholder],
+            PublishedValues.Text(c, "noResultsText") ?? VisitorTexts.Current[FormTexts.SearchNoResults],
             actionUrl,
             result.Query,
             items,
@@ -134,19 +135,19 @@ public static class SearchResultsMarkup
         }
 
         sb.Append("<form class=\"umbfy-search-results__form\" role=\"search\" method=\"get\" action=\"").Append(E(model.ActionUrl)).Append("\">")
-            .Append("<label class=\"umbfy-visually-hidden\" for=\"").Append(input).Append("\">Search</label>")
+            .Append("<label class=\"umbfy-visually-hidden\" for=\"").Append(input).Append("\">").Append(VisitorTexts.Html(FormTexts.Search)).Append("</label>")
             .Append("<input id=\"").Append(input).Append("\" class=\"umbfy-search-results__input\" type=\"search\" name=\"q\" maxlength=\"")
             .Append(ExamineSiteSearch.MaxQueryLength).Append("\" value=\"").Append(E(model.Query)).Append("\" placeholder=\"").Append(E(model.Placeholder))
             .Append("\" aria-describedby=\"").Append(status).Append("\">")
-            .Append("<button class=\"umbfy-btn umbfy-btn--primary\" type=\"submit\">Search</button></form>");
+            .Append("<button class=\"umbfy-btn umbfy-btn--primary\" type=\"submit\">").Append(VisitorTexts.Html(FormTexts.Search)).Append("</button></form>");
 
         sb.Append("<p class=\"umbfy-search-results__status\" id=\"").Append(status).Append("\" role=\"status\">");
         if (model.Query.Length > 0)
         {
             sb.Append(model.Total == 0
                 ? E(model.NoResultsText)
-                : model.Total + (model.Total == 1 ? " result" : " results") + " for “" + E(model.Query) + "”" +
-                  (model.PageCount > 1 ? " (page " + model.Page + " of " + model.PageCount + ")" : string.Empty));
+                : VisitorTexts.Html(model.Total == 1 ? FormTexts.SearchResult : FormTexts.SearchResults, model.Total, model.Query) +
+                  (model.PageCount > 1 ? " (" + VisitorTexts.Html(FormTexts.SearchPage, model.Page, model.PageCount) + ")" : string.Empty));
         }
 
         sb.Append("</p>");
@@ -170,15 +171,15 @@ public static class SearchResultsMarkup
 
         if (model.PreviousUrl is not null || model.NextUrl is not null)
         {
-            sb.Append("<nav class=\"umbfy-search-results__pages\" aria-label=\"Search results pages\">");
+            sb.Append("<nav class=\"umbfy-search-results__pages\" aria-label=\"").Append(VisitorTexts.Html(FormTexts.SearchPages)).Append("\">");
             if (model.PreviousUrl is not null)
             {
-                sb.Append("<a rel=\"prev\" href=\"").Append(E(model.PreviousUrl)).Append("\">Previous</a>");
+                sb.Append("<a rel=\"prev\" href=\"").Append(E(model.PreviousUrl)).Append("\">").Append(VisitorTexts.Html(FormTexts.Previous)).Append("</a>");
             }
 
             if (model.NextUrl is not null)
             {
-                sb.Append("<a rel=\"next\" href=\"").Append(E(model.NextUrl)).Append("\">Next</a>");
+                sb.Append("<a rel=\"next\" href=\"").Append(E(model.NextUrl)).Append("\">").Append(VisitorTexts.Html(FormTexts.Next)).Append("</a>");
             }
 
             sb.Append("</nav>");

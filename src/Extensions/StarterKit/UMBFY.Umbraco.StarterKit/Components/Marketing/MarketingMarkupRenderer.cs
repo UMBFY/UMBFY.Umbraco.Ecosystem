@@ -4,6 +4,7 @@ using System.Text;
 using UMBFY.Umbraco.StarterKit.Components.Buttons;
 using UMBFY.Umbraco.StarterKit.Components.Links;
 using UMBFY.Umbraco.StarterKit.Components.Rendering;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 
 namespace UMBFY.Umbraco.StarterKit.Components.Marketing;
 
@@ -265,7 +266,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
     {
         string? poster = c.PosterUrl ?? c.MediaUrl;
         string title = !string.IsNullOrWhiteSpace(c.MediaAlt) ? c.MediaAlt!
-            : !string.IsNullOrWhiteSpace(c.Heading) ? c.Heading : "Video";
+            : !string.IsNullOrWhiteSpace(c.Heading) ? c.Heading : VisitorTexts.Current[FormTexts.Video];
         sb.Append("<div class=\"umbfy-content-media__media");
         if (c.HasVideo)
         {
@@ -440,7 +441,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         }
 
         sb.Append("<ul class=\"umbfy-testimonials__list umbfy-testimonials__list--").Append(variant).Append('"')
-            .Append(CarouselAttributes(model, "Testimonials")).Append('>');
+            .Append(CarouselAttributes(model, FormTexts.Testimonials)).Append('>');
         foreach (TestimonialItem item in c.Items)
         {
             AppendTestimonial(sb, item, variant);
@@ -450,8 +451,8 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         if (carousel)
         {
             sb.Append("<div class=\"umbfy-carousel__controls\" hidden>")
-                .Append("<button type=\"button\" class=\"umbfy-carousel__button\" data-umbfy-carousel-prev aria-label=\"Previous testimonials\"><span aria-hidden=\"true\">&#8249;</span></button>")
-                .Append("<button type=\"button\" class=\"umbfy-carousel__button\" data-umbfy-carousel-next aria-label=\"Next testimonials\"><span aria-hidden=\"true\">&#8250;</span></button>")
+                .Append("<button type=\"button\" class=\"umbfy-carousel__button\" data-umbfy-carousel-prev aria-label=\"").Append(VisitorTexts.Html(FormTexts.PreviousItems, VisitorTexts.Current[FormTexts.Testimonials])).Append("\"><span aria-hidden=\"true\">&#8249;</span></button>")
+                .Append("<button type=\"button\" class=\"umbfy-carousel__button\" data-umbfy-carousel-next aria-label=\"").Append(VisitorTexts.Html(FormTexts.NextItems, VisitorTexts.Current[FormTexts.Testimonials])).Append("\"><span aria-hidden=\"true\">&#8250;</span></button>")
                 .Append("</div></div>");
         }
 
@@ -496,7 +497,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         if (item.Rating is int rating && rating > 0)
         {
             rating = Math.Min(rating, 5);
-            sb.Append("<p class=\"umbfy-testimonial__rating\" role=\"img\" aria-label=\"Rated ").Append(rating).Append(" out of 5\">")
+            sb.Append("<p class=\"umbfy-testimonial__rating\" role=\"img\" aria-label=\"").Append(VisitorTexts.Html(FormTexts.Rating, rating)).Append("\">")
                 .Append(new string('★', rating)).Append("<span aria-hidden=\"true\" class=\"umbfy-testimonial__rating-empty\">")
                 .Append(new string('★', 5 - rating)).Append("</span></p>");
         }
@@ -651,7 +652,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         {
             sb.Append("<div class=\"umbfy-logo-cloud__marquee\" style=\"--umbfy-marquee-duration:")
                 .Append(LogoCloudLayout.LoopSeconds(c.Items.Count).ToString(CultureInfo.InvariantCulture)).Append("s\">")
-                .Append("<label class=\"umbfy-logo-cloud__pause\"><input type=\"checkbox\" class=\"umbfy-logo-cloud__pause-input\"><span>Pause</span></label>")
+                .Append("<label class=\"umbfy-logo-cloud__pause\"><input type=\"checkbox\" class=\"umbfy-logo-cloud__pause-input\"><span>").Append(VisitorTexts.Html(FormTexts.Pause)).Append("</span></label>")
                 .Append("<div class=\"umbfy-logo-cloud__track\">");
             AppendLogoList(sb, c, variant, copy: false);
             AppendLogoList(sb, c, variant, copy: true);
@@ -674,7 +675,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             // The inline row scrolls sideways on a phone, so it needs a tab stop of its own: a region that scrolls
             // and cannot be reached by keyboard strands its content (WCAG 2.1.1). The marquee copy is hidden from
             // assistive technology and never gets one.
-            sb.Append(" tabindex=\"0\" aria-label=\"Logos (scroll sideways)\"");
+            sb.Append(" tabindex=\"0\" aria-label=\"").Append(VisitorTexts.Html(FormTexts.ScrollSideways, VisitorTexts.Current[FormTexts.Logos])).Append("\"");
         }
 
         sb.Append('>');
@@ -761,7 +762,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
     private static void AppendBillingSwitch<T>(StringBuilder sb, MarketingRenderModel<T> model, PricingBilling billing)
     {
         string name = "umbfy-billing-" + InstanceToken(model);
-        sb.Append("<fieldset class=\"umbfy-pricing__billing\"><legend class=\"umbfy-visually-hidden\">Billing period</legend>");
+        sb.Append("<fieldset class=\"umbfy-pricing__billing\"><legend class=\"umbfy-visually-hidden\">").Append(VisitorTexts.Html(FormTexts.BillingPeriod)).Append("</legend>");
         foreach ((string value, string label, bool chosen) in new[]
                  {
                      ("monthly", billing.MonthlyLabel, !billing.StartOnYearly),
@@ -821,7 +822,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
                 sb.Append("<li data-included=\"").Append(feature.Included ? "true" : "false").Append("\">");
                 if (!feature.Included)
                 {
-                    sb.Append("<span class=\"umbfy-visually-hidden\">Not included: </span>");
+                    sb.Append("<span class=\"umbfy-visually-hidden\">").Append(VisitorTexts.Html(FormTexts.NotIncluded)).Append(": </span>");
                 }
 
                 sb.Append(E(feature.Text)).Append("</li>");
@@ -879,7 +880,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
     private void AppendPricingTable(StringBuilder sb, PricingTableContent c)
     {
         IReadOnlyList<PricingComparison.Row> rows = PricingComparison.Rows(c.Plans);
-        string label = string.IsNullOrWhiteSpace(c.Heading) ? "Compare plans" : c.Heading;
+        string label = string.IsNullOrWhiteSpace(c.Heading) ? VisitorTexts.Current[FormTexts.ComparePlans] : c.Heading;
         sb.Append("<div class=\"umbfy-pricing__compare\" role=\"region\" aria-label=\"").Append(E(label))
             .Append("\" tabindex=\"0\"><table class=\"umbfy-pricing__table\"><thead><tr><td class=\"umbfy-pricing__corner\"></td>");
         foreach (PricingPlan plan in c.Plans)
@@ -921,7 +922,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
                     {
                         sb.Append("<span class=\"umbfy-pricing__mark umbfy-pricing__mark--").Append(cell.Included ? "yes" : "no")
                             .Append("\" aria-hidden=\"true\"></span><span class=\"umbfy-visually-hidden\">")
-                            .Append(cell.Included ? "Included" : "Not included").Append("</span>");
+                            .Append(VisitorTexts.Html(cell.Included ? FormTexts.Included : FormTexts.NotIncluded)).Append("</span>");
                     }
 
                     sb.Append("</td>");
@@ -964,7 +965,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             sb.Append(" data-umbfy-lightbox");
         }
 
-        sb.Append(CarouselAttributes(model, "Images")).Append('>');
+        sb.Append(CarouselAttributes(model, FormTexts.Images)).Append('>');
         for (int i = 0; i < c.Items.Count; i++)
         {
             GalleryItem item = c.Items[i];
@@ -987,7 +988,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
                 .Append("\" height=\"").Append(item.Height ?? 900).Append("\" />");
             if (c.EnableLightbox)
             {
-                sb.Append("<span class=\"umbfy-visually-hidden\"> (view larger)</span></a>");
+                sb.Append("<span class=\"umbfy-visually-hidden\"> (").Append(VisitorTexts.Html(FormTexts.ViewLarger)).Append(")</span></a>");
             }
 
             if (!string.IsNullOrWhiteSpace(item.Caption))
@@ -1002,8 +1003,8 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         if (carousel)
         {
             sb.Append("<div class=\"umbfy-carousel__controls\" hidden>")
-                .Append("<button type=\"button\" class=\"umbfy-carousel__button\" data-umbfy-carousel-prev aria-label=\"Previous images\"><span aria-hidden=\"true\">&#8249;</span></button>")
-                .Append("<button type=\"button\" class=\"umbfy-carousel__button\" data-umbfy-carousel-next aria-label=\"Next images\"><span aria-hidden=\"true\">&#8250;</span></button>")
+                .Append("<button type=\"button\" class=\"umbfy-carousel__button\" data-umbfy-carousel-prev aria-label=\"").Append(VisitorTexts.Html(FormTexts.PreviousItems, VisitorTexts.Current[FormTexts.Images])).Append("\"><span aria-hidden=\"true\">&#8249;</span></button>")
+                .Append("<button type=\"button\" class=\"umbfy-carousel__button\" data-umbfy-carousel-next aria-label=\"").Append(VisitorTexts.Html(FormTexts.NextItems, VisitorTexts.Current[FormTexts.Images])).Append("\"><span aria-hidden=\"true\">&#8250;</span></button>")
                 .Append("</div></div>");
         }
 
@@ -1047,7 +1048,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             sb.Append(" style=\"--umbfy-instagram-ratio:").Append(ratio).Append('"');
         }
 
-        sb.Append(CarouselAttributes(model, "Instagram posts")).Append('>');
+        sb.Append(CarouselAttributes(model, FormTexts.InstagramPosts)).Append('>');
         foreach (InstagramFeedTile tile in tiles)
         {
             if (!Instagram.InstagramUrlGuard.IsAllowedPermalink(tile.Permalink))
@@ -1056,8 +1057,8 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             }
 
             string label = string.IsNullOrWhiteSpace(tile.Caption)
-                ? "View on Instagram"
-                : "View on Instagram: " + TruncateCaption(tile.Caption!, 80);
+                ? VisitorTexts.Current[FormTexts.InstagramView]
+                : VisitorTexts.Current[FormTexts.InstagramView] + ": " + TruncateCaption(tile.Caption!, 80);
             sb.Append("<li class=\"umbfy-instagram__item");
             if (tile.IsReel)
             {
@@ -1099,8 +1100,8 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         if (carousel)
         {
             sb.Append("<div class=\"umbfy-carousel__controls\" hidden>")
-                .Append("<button type=\"button\" class=\"umbfy-carousel__button\" data-umbfy-carousel-prev aria-label=\"Previous Instagram posts\"><span aria-hidden=\"true\">&#8249;</span></button>")
-                .Append("<button type=\"button\" class=\"umbfy-carousel__button\" data-umbfy-carousel-next aria-label=\"Next Instagram posts\"><span aria-hidden=\"true\">&#8250;</span></button>")
+                .Append("<button type=\"button\" class=\"umbfy-carousel__button\" data-umbfy-carousel-prev aria-label=\"").Append(VisitorTexts.Html(FormTexts.PreviousItems, VisitorTexts.Current[FormTexts.InstagramPosts])).Append("\"><span aria-hidden=\"true\">&#8249;</span></button>")
+                .Append("<button type=\"button\" class=\"umbfy-carousel__button\" data-umbfy-carousel-next aria-label=\"").Append(VisitorTexts.Html(FormTexts.NextItems, VisitorTexts.Current[FormTexts.InstagramPosts])).Append("\"><span aria-hidden=\"true\">&#8250;</span></button>")
                 .Append("</div></div>");
         }
 
@@ -1441,9 +1442,9 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
     }
 
     /// <summary>A carousel scrolls sideways, so keyboard users must be able to focus it (WCAG 2.1.1).</summary>
-    private static string CarouselAttributes<T>(MarketingRenderModel<T> model, string label) =>
+    private static string CarouselAttributes<T>(MarketingRenderModel<T> model, string key) =>
         string.Equals(model.VariantId, "carousel", StringComparison.OrdinalIgnoreCase)
-            ? " tabindex=\"0\" aria-label=\"" + label + " (scroll sideways)\""
+            ? " tabindex=\"0\" aria-label=\"" + VisitorTexts.Html(FormTexts.ScrollSideways, VisitorTexts.Current[key]) + "\""
             : string.Empty;
 
     private static string PosterDocument(string embedUrl, string? posterUrl, string title)
@@ -1455,7 +1456,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             // The button is positioned so it paints above the (positioned) poster image (0.83: it was hidden under it).
             + "span{position:relative;width:72px;height:72px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font:32px/72px sans-serif;text-align:center}"
             + "a:focus-visible span,a:hover span{background:#000}</style>"
-            + "<a href=\"" + E(embedUrl + separator + "autoplay=1") + "\" aria-label=\"Play video: " + E(title) + "\">"
+            + "<a href=\"" + E(embedUrl + separator + "autoplay=1") + "\" aria-label=\"" + VisitorTexts.Html(FormTexts.PlayVideoTitle, title) + "\">"
             + (string.IsNullOrWhiteSpace(posterUrl) ? string.Empty : "<img src=\"" + E(posterUrl) + "\" alt=\"\">")
             + "<span aria-hidden=\"true\">&#9654;</span></a>";
     }
@@ -1824,7 +1825,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         MapTexts texts = c.Texts ?? new MapTexts();
         string name = MapLayout.ProviderName(provider);
         string place = c.LocationName ?? (string.IsNullOrWhiteSpace(heading) ? address : heading) ?? name;
-        string iframe = "<iframe class=\"umbfy-map__frame\" src=\"" + E(src) + "\" title=\"" + E("Map: " + place) + "\" loading=\"lazy\""
+        string iframe = "<iframe class=\"umbfy-map__frame\" src=\"" + E(src) + "\" title=\"" + VisitorTexts.Html(FormTexts.MapTitle, place) + "\" loading=\"lazy\""
             + " referrerpolicy=\"strict-origin-when-cross-origin\" sandbox=\"allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox\""
             + " allowfullscreen></iframe>";
         sb.Append("<div class=\"umbfy-map__canvas\" data-umbfy-map-provider=\"").Append(provider).Append("\">");
@@ -2085,7 +2086,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         }
         else
         {
-            sb.Append("<nav class=\"umbfy-site-map__nav\" aria-label=\"").Append(E(c.Heading.Length > 0 ? c.Heading : "Site map")).Append("\">");
+            sb.Append("<nav class=\"umbfy-site-map__nav\" aria-label=\"").Append(E(c.Heading.Length > 0 ? c.Heading : VisitorTexts.Current[FormTexts.SiteMap])).Append("\">");
             AppendSiteMapList(sb, c.Pages, 1, c.ShowDescriptions);
             sb.Append("</nav>");
         }
@@ -2222,7 +2223,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
 
         sb.Append('>');
         // The end moment for screen readers (and for anyone reading the markup); visitors see the timer.
-        sb.Append("<p class=\"umbfy-visually-hidden\">Ends <time datetime=\"")
+        sb.Append("<p class=\"umbfy-visually-hidden\">").Append(VisitorTexts.Html(FormTexts.CountdownEnds)).Append(" <time datetime=\"")
             .Append(c.TargetUtc.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)).Append("\">")
             .Append(E(c.TargetUtc.ToString("f", CultureInfo.CurrentCulture))).Append(" UTC</time></p>");
         if (message)
@@ -2305,7 +2306,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         AppendButtons(sb, c.Buttons);
         return Close(sb, model);
 
-        static string DayLabel(string day, int index) => day.Length > 0 ? day : "Day " + (index + 1).ToString(CultureInfo.InvariantCulture);
+        static string DayLabel(string day, int index) => day.Length > 0 ? day : VisitorTexts.Current.Format(FormTexts.DayNumber, index + 1);
     }
 
     /// <summary>
@@ -2324,7 +2325,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         }
 
         sb.Append("<ul class=\"umbfy-case-study__list umbfy-case-study__list--").Append(variant).Append("\" style=\"--umbfy-cols:").Append(c.Columns).Append('"')
-            .Append(CarouselAttributes(model, "Case studies")).Append('>');
+            .Append(CarouselAttributes(model, FormTexts.CaseStudies)).Append('>');
         foreach (CaseStudyItem item in c.Items)
         {
             CardAppearance? look = item.Appearance;
@@ -2385,8 +2386,8 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         if (carousel)
         {
             sb.Append("<div class=\"umbfy-carousel__controls\" hidden>")
-                .Append("<button type=\"button\" class=\"umbfy-carousel__button\" data-umbfy-carousel-prev aria-label=\"Previous case studies\"><span aria-hidden=\"true\">&#8249;</span></button>")
-                .Append("<button type=\"button\" class=\"umbfy-carousel__button\" data-umbfy-carousel-next aria-label=\"Next case studies\"><span aria-hidden=\"true\">&#8250;</span></button>")
+                .Append("<button type=\"button\" class=\"umbfy-carousel__button\" data-umbfy-carousel-prev aria-label=\"").Append(VisitorTexts.Html(FormTexts.PreviousItems, VisitorTexts.Current[FormTexts.CaseStudies])).Append("\"><span aria-hidden=\"true\">&#8249;</span></button>")
+                .Append("<button type=\"button\" class=\"umbfy-carousel__button\" data-umbfy-carousel-next aria-label=\"").Append(VisitorTexts.Html(FormTexts.NextItems, VisitorTexts.Current[FormTexts.CaseStudies])).Append("\"><span aria-hidden=\"true\">&#8250;</span></button>")
                 .Append("</div></div>");
         }
 

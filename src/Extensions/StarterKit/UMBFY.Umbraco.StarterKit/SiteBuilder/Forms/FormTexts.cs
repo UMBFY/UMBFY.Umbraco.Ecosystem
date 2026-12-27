@@ -4,8 +4,8 @@ using Umbraco.Cms.Core.Dictionary;
 namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 
 /// <summary>
-/// Visitor-facing texts of the Contact Form and Newsletter Signup (0.90): labels, validation messages and status
-/// messages. Each has an Umbraco Dictionary key (Translation section, <c>Umbfy.Forms.*</c>) so a site can translate
+/// Visitor-facing texts the Starter Kit writes itself: form labels and messages (0.90), the cookie banner, menus, search
+/// and the words around blocks. Each has an Umbraco Dictionary key (Translation section, <c>Umbfy.Forms.*</c>) so a site can translate
 /// it per language; an empty or missing translation falls back to the English default.
 /// </summary>
 public sealed class FormTexts
@@ -84,6 +84,85 @@ public sealed class FormTexts
     public const string CookieSave = Prefix + "CookieSave";
     public const string CookieSettings = Prefix + "CookieSettings";
 
+    // Website chrome: menus, search, footer.
+    public const string SkipToContent = Prefix + "SkipToContent";
+    public const string MenuOpen = Prefix + "MenuOpen";
+    public const string MenuClose = Prefix + "MenuClose";
+    public const string Menu = Prefix + "Menu";
+    public const string Close = Prefix + "Close";
+    public const string MobileNavigation = Prefix + "MobileNavigation";
+    public const string PrimaryNavigation = Prefix + "PrimaryNavigation";
+    public const string SecondaryNavigation = Prefix + "SecondaryNavigation";
+    public const string Submenu = Prefix + "Submenu";
+    public const string Language = Prefix + "Language";
+    public const string Breadcrumb = Prefix + "Breadcrumb";
+    public const string SocialLinks = Prefix + "SocialLinks";
+    public const string QuickLinks = Prefix + "QuickLinks";
+    public const string Legal = Prefix + "Legal";
+    public const string Footer = Prefix + "Footer";
+    public const string Call = Prefix + "Call";
+    public const string CallNumber = Prefix + "CallNumber";
+    public const string BackToTop = Prefix + "BackToTop";
+    public const string Actions = Prefix + "Actions";
+    public const string Search = Prefix + "Search";
+    public const string SearchPlaceholder = Prefix + "SearchPlaceholder";
+    public const string SearchNoResults = Prefix + "SearchNoResults";
+    public const string SearchResult = Prefix + "SearchResult";
+    public const string SearchResults = Prefix + "SearchResults";
+    public const string SearchPage = Prefix + "SearchPage";
+    public const string SearchPages = Prefix + "SearchPages";
+    public const string Previous = Prefix + "Previous";
+    public const string Next = Prefix + "Next";
+
+    // Video, pictures and carousels.
+    public const string Video = Prefix + "Video";
+    public const string BackgroundVideo = Prefix + "BackgroundVideo";
+    public const string PlayVideo = Prefix + "PlayVideo";
+    public const string PauseVideo = Prefix + "PauseVideo";
+    public const string MuteVideo = Prefix + "MuteVideo";
+    public const string UnmuteVideo = Prefix + "UnmuteVideo";
+    public const string Play = Prefix + "Play";
+    public const string Pause = Prefix + "Pause";
+    public const string Mute = Prefix + "Mute";
+    public const string Unmute = Prefix + "Unmute";
+    public const string PlayVideoTitle = Prefix + "PlayVideoTitle";
+    public const string PlayBackground = Prefix + "PlayBackground";
+    public const string PauseBackground = Prefix + "PauseBackground";
+    public const string ImageViewer = Prefix + "ImageViewer";
+    public const string PreviousImage = Prefix + "PreviousImage";
+    public const string NextImage = Prefix + "NextImage";
+    public const string ViewLarger = Prefix + "ViewLarger";
+    public const string PreviousItems = Prefix + "PreviousItems";
+    public const string NextItems = Prefix + "NextItems";
+    public const string ScrollSideways = Prefix + "ScrollSideways";
+    public const string Testimonials = Prefix + "Testimonials";
+    public const string Images = Prefix + "Images";
+    public const string Logos = Prefix + "Logos";
+    public const string CaseStudies = Prefix + "CaseStudies";
+    public const string InstagramPosts = Prefix + "InstagramPosts";
+    public const string InstagramView = Prefix + "InstagramView";
+
+    // Other blocks and articles.
+    public const string Rating = Prefix + "Rating";
+    public const string BillingPeriod = Prefix + "BillingPeriod";
+    public const string Monthly = Prefix + "Monthly";
+    public const string Yearly = Prefix + "Yearly";
+    public const string ComparePlans = Prefix + "ComparePlans";
+    public const string Included = Prefix + "Included";
+    public const string NotIncluded = Prefix + "NotIncluded";
+    public const string MapTitle = Prefix + "MapTitle";
+    public const string SiteMap = Prefix + "SiteMap";
+    public const string CountdownEnds = Prefix + "CountdownEnds";
+    public const string CountdownDays = Prefix + "CountdownDays";
+    public const string CountdownHours = Prefix + "CountdownHours";
+    public const string CountdownMinutes = Prefix + "CountdownMinutes";
+    public const string CountdownSeconds = Prefix + "CountdownSeconds";
+    public const string DayNumber = Prefix + "DayNumber";
+    public const string EmbedFrom = Prefix + "EmbedFrom";
+    public const string EmbedWidget = Prefix + "EmbedWidget";
+    public const string ReadingTime = Prefix + "ReadingTime";
+    public const string BackTo = Prefix + "BackTo";
+
     /// <summary>Every key with its English default (also the value seeded into the Dictionary on install).</summary>
     public static readonly IReadOnlyDictionary<string, string> Defaults = new Dictionary<string, string>(StringComparer.Ordinal)
     {
@@ -147,6 +226,79 @@ public sealed class FormTexts
         [CookieCustomise] = "Customise",
         [CookieSave] = "Save choices",
         [CookieSettings] = "Cookie settings",
+        [SkipToContent] = "Skip to content",
+        [MenuOpen] = "Open menu",
+        [MenuClose] = "Close menu",
+        [Menu] = "Menu",
+        [Close] = "Close",
+        [MobileNavigation] = "Mobile navigation",
+        [PrimaryNavigation] = "Primary",
+        [SecondaryNavigation] = "Secondary",
+        [Submenu] = "{0} submenu",
+        [Language] = "Language",
+        [Breadcrumb] = "Breadcrumb",
+        [SocialLinks] = "Social links",
+        [QuickLinks] = "Quick links",
+        [Legal] = "Legal",
+        [Footer] = "Footer",
+        [Call] = "Call",
+        [CallNumber] = "Call {0}",
+        [BackToTop] = "Back to top",
+        [Actions] = "Actions",
+        [Search] = "Search",
+        [SearchPlaceholder] = "Search this website",
+        [SearchNoResults] = "No pages match your search.",
+        [SearchResult] = "{0} result for “{1}”",
+        [SearchResults] = "{0} results for “{1}”",
+        [SearchPage] = "page {0} of {1}",
+        [SearchPages] = "Search results pages",
+        [Previous] = "Previous",
+        [Next] = "Next",
+        [Video] = "Video",
+        [BackgroundVideo] = "Background video",
+        [PlayVideo] = "Play video",
+        [PauseVideo] = "Pause video",
+        [MuteVideo] = "Mute video",
+        [UnmuteVideo] = "Unmute video",
+        [Play] = "Play",
+        [Pause] = "Pause",
+        [Mute] = "Mute",
+        [Unmute] = "Unmute",
+        [PlayVideoTitle] = "Play video: {0}",
+        [PlayBackground] = "Play background video",
+        [PauseBackground] = "Pause background video",
+        [ImageViewer] = "Image viewer",
+        [PreviousImage] = "Previous image",
+        [NextImage] = "Next image",
+        [ViewLarger] = "view larger",
+        [PreviousItems] = "Previous: {0}",
+        [NextItems] = "Next: {0}",
+        [ScrollSideways] = "{0} (scroll sideways)",
+        [Testimonials] = "Testimonials",
+        [Images] = "Images",
+        [Logos] = "Logos",
+        [CaseStudies] = "Case studies",
+        [InstagramPosts] = "Instagram posts",
+        [InstagramView] = "View on Instagram",
+        [Rating] = "Rated {0} out of 5",
+        [BillingPeriod] = "Billing period",
+        [Monthly] = "Monthly",
+        [Yearly] = "Yearly",
+        [ComparePlans] = "Compare plans",
+        [Included] = "Included",
+        [NotIncluded] = "Not included",
+        [MapTitle] = "Map: {0}",
+        [SiteMap] = "Site map",
+        [CountdownEnds] = "Ends",
+        [CountdownDays] = "Days",
+        [CountdownHours] = "Hours",
+        [CountdownMinutes] = "Minutes",
+        [CountdownSeconds] = "Seconds",
+        [DayNumber] = "Day {0}",
+        [EmbedFrom] = "Embedded content from {0}",
+        [EmbedWidget] = "Embedded widget",
+        [ReadingTime] = "{0} min read",
+        [BackTo] = "Back to {0}",
     };
 
     /// <summary>The English texts (tests, and sites without translations).</summary>
@@ -161,6 +313,22 @@ public sealed class FormTexts
         _values.TryGetValue(key, out string? value) && !string.IsNullOrWhiteSpace(value)
             ? value
             : Defaults.TryGetValue(key, out string? fallback) ? fallback : key;
+
+    /// <summary>
+    /// The text with its placeholders ({0}, {1}) filled in. A translation with a broken placeholder must not take the
+    /// page down, so it falls back to the English default.
+    /// </summary>
+    public string Format(string key, params object?[] values)
+    {
+        try
+        {
+            return string.Format(CultureInfo.CurrentCulture, this[key], values);
+        }
+        catch (FormatException)
+        {
+            return Defaults.TryGetValue(key, out string? fallback) ? string.Format(CultureInfo.CurrentCulture, fallback, values) : this[key];
+        }
+    }
 
     /// <summary>
     /// The site's own text for a key, or null when it is not translated or reads the same as the English default

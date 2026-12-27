@@ -142,6 +142,7 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
     private readonly Themes.IUmbfyThemeAssets? _designedThemes;
     private readonly Themes.ThemePreviewStore? _previews;
     private readonly Design.IActiveSectionStyles? _sections;
+    private readonly Forms.IUmbfyFormTexts? _texts;
 
     public UmbfySiteContextFactory(
         IBuiltInThemes builtIn,
@@ -158,8 +159,10 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         ILogger<UmbfySiteContextFactory> logger,
         Themes.IUmbfyThemeAssets? designedThemes = null,
         Themes.ThemePreviewStore? previews = null,
-        Design.IActiveSectionStyles? sections = null)
+        Design.IActiveSectionStyles? sections = null,
+        Forms.IUmbfyFormTexts? texts = null)
     {
+        _texts = texts;
         _designedThemes = designedThemes;
         _previews = previews;
         _sections = sections;
@@ -195,6 +198,7 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         UmbfyRenderContext render = new(theme, page, string.IsNullOrEmpty(language) ? null : language, isPreview, rtl)
         {
             AsksConsent = UmbfyConsentSettingsFactory.ShowsBanner(values),
+            Texts = _texts?.For() ?? Forms.FormTexts.Default,
         };
 
         BrandIdentity brand = BuildBrand(values, root, siteName, theme);

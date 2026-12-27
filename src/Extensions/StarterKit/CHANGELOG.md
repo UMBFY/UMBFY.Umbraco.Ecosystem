@@ -11,6 +11,11 @@
   limit send nothing. The Licence tab shows each limit and what is used. Needs Shared 1.2.0 and Hub 1.1.0.
   See LICENSING.md › Free plans and their limits.
 
+- **Every word the Starter Kit writes itself can be translated.** Menus, search, carousels, video controls, the picture
+  viewer, "Back to top", "min read", pricing and countdown labels used to be English on every website. They are now
+  dictionary items next to the form texts (Translation › Umbfy.Forms), also for the scripts and for screen readers.
+  Carousel buttons now read "Previous: Images" instead of "Previous images". A copied `Layout.cshtml` or `Article.cshtml`
+  keeps its own words; take the `site.Render.Texts[…]` lines from the packaged view.
 - **The cookie banner speaks the page's language.** All its texts, and the "Cookie settings" link, are dictionary items
   (`Umbfy.Forms.Cookie…`). A **Cookie Banner Text** on the website still wins; leave it empty on multilingual websites.
 
