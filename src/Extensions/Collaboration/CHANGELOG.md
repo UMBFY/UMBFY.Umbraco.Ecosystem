@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Presence heartbeats that arrive in a burst (queued behind a server or network stall) are acknowledged without reprocessing instead of throwing `HubException: Collaboration request rate exceeded.` and logging errors.
+
 ### Added (V2 development preview)
 
 - **Task deadline highlights:** active overdue tasks are red, while due-today and upcoming (next three calendar days) tasks are amber with explicit relative-date labels. The list, board, Inbox, header Messages/Changes, the content/media workspace and task activity sidebar reuse the same browser-local deadline presentation. Completed and cancelled tasks remain neutral; long-lived views refresh at calendar rollover. No changes to reminder emission or permissions.
