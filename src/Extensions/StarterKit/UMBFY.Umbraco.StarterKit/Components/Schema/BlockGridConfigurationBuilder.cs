@@ -12,7 +12,8 @@ internal sealed record GridBlock(
     bool AllowAtRoot,
     bool AllowInAreas,
     IReadOnlyList<GridArea> Areas,
-    string EditorSize = "medium");
+    string EditorSize = "medium",
+    string? Thumbnail = null);
 
 /// <summary>An area of a layout block; an empty <see cref="Allowed"/> list allows every block.</summary>
 internal sealed record GridArea(Guid Key, string Alias, int ColumnSpan, string CreateLabel, IReadOnlyCollection<Guid> Allowed);
@@ -104,6 +105,8 @@ internal static class BlockGridConfigurationBuilder
             ["editorSize"] = block.EditorSize,
             ["forceHideContentEditorInOverlay"] = false,
         };
+
+        BlockThumbnails.Apply(node, block.Thumbnail, stored);
 
         if (block.SettingsKey is Guid settings)
         {
