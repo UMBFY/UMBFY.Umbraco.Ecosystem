@@ -26,6 +26,54 @@ public sealed class NativeThemeValueSemanticsTests
         return ThemeRecipeProjection.Project(values, previous);
     }
 
+    // ------------------------------------------------------------------ dropdown picks
+
+    /// <summary>
+    /// The backoffice stores a dropdown pick as a one-item array (<c>["square"]</c>). Before this, every choice field
+    /// picked in the Theme designer (Button corners, Corners, Shadows, Density…) was dropped and the theme kept its
+    /// old value, so "square buttons" still rendered rounded. Every value of every choice field must read the same
+    /// whether it is stored bare or as the backoffice stores it.
+    /// </summary>
+    [Fact]
+    public void Every_choice_field_reads_a_backoffice_pick_like_its_bare_value()
+    {
+        ThemeRecipe previous = Rich();
+        int checkedValues = 0;
+        foreach (NativeThemeProperty property in NativeThemeProperties.All.Where(p => p.Kind == NativeThemeValueKind.Choice))
+        {
+            foreach (string value in property.Allowed)
+            {
+                Dictionary<string, string?> bare = Migrated(previous);
+                bare[property.Alias] = value;
+                Dictionary<string, string?> picked = Migrated(previous);
+                picked[property.Alias] = "[\"" + value + "\"]";
+
+                Assert.True(
+                    ThemeRecipeProjection.Project(bare, previous).ToJson() == ThemeRecipeProjection.Project(picked, previous).ToJson(),
+                    $"{property.Alias} = [\"{value}\"] did not read as {value}.");
+                checkedValues++;
+            }
+        }
+
+        Assert.True(checkedValues > 50, $"only {checkedValues} choice values were checked");
+    }
+
+    [Fact]
+    public void Button_corners_picked_in_the_backoffice_reach_the_theme()
+    {
+        ThemeRecipe previous = Rich();
+        Dictionary<string, string?> values = Migrated(previous);
+        values["shapeButtons"] = "rounded";
+        previous = ThemeRecipeProjection.Project(values, previous);
+        Assert.Equal("rounded", previous.Shape.Buttons);
+        values["shapeButtons"] = "[\"square\"]";
+
+        Assert.Equal("square", ThemeRecipeProjection.Project(values, previous).Shape.Buttons);
+
+        values["shapeButtons"] = "[]";
+        Assert.Equal(new ThemeRecipe().Shape.Buttons, ThemeRecipeProjection.Project(values, previous).Shape.Buttons);
+    }
+
     // ------------------------------------------------------------------ the reported defect
 
     [Theory]

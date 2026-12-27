@@ -17,6 +17,14 @@ public interface IActiveSectionStyles
     void Set(RecipeSections? sections);
 
     /// <summary>
+    /// Whether the block being mapped is a band of the page: a block at the top of the page's own content, not
+    /// one inside another block's area and not a header or footer row. The renderer sets it just before each
+    /// block is mapped. Only a band that leaves Section style on "Theme default" is given the theme's Base
+    /// Content Section, so the base reaches every band without framing the blocks inside it a second time.
+    /// </summary>
+    bool ContentBand { get; set; }
+
+    /// <summary>
     /// Classes for a stored style id: the style's own class plus its colour scheme, or nothing when the id is
     /// empty, is the Base Content Section, or names a style this theme does not define.
     /// </summary>
@@ -30,6 +38,8 @@ public sealed class ActiveSectionStyles : IActiveSectionStyles
 
     public void Set(RecipeSections? sections) => Sections = sections;
 
+    public bool ContentBand { get; set; }
+
     public IReadOnlyList<string> ClassesFor(string? styleId)
     {
         string? id = styleId?.Trim();
@@ -40,9 +50,10 @@ public sealed class ActiveSectionStyles : IActiveSectionStyles
 
         // A style the theme no longer defines (renamed theme, a page moved between themes) styles nothing:
         // the block keeps the base band rather than render an undefined class.
-        // The Base Content Section is editable from the Sections tab (V1 issue #433), so picking it applies its
-        // own rules like any other style — but only once the theme has edited it. An untouched base is still the
-        // band every block already renders as: no class, no CSS.
+        // The Base Content Section is editable from the Sections tab (V1 issue #433). It applies its own rules,
+        // like any other style, to a block that picks it and to every band left on "Theme default", but only once
+        // the theme has edited it. An untouched base is still the band every block already renders as: no class,
+        // no CSS.
         if (SectionStyleCatalog.IsDefault(id) && !SectionStyleCatalog.DeclaresBase(Sections))
         {
             return [];

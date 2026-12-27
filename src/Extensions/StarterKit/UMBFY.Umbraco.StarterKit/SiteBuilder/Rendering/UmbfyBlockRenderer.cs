@@ -46,18 +46,25 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
     private readonly ICompositeViewEngine _viewEngine;
     private readonly ILogger<UmbfyBlockRenderer> _logger;
     private readonly Licensing.IUmbfyRequestEntitlements? _entitlements;
+    private readonly Design.IActiveSectionStyles? _sections;
 
     public UmbfyBlockRenderer(
         IUmbfyBlockMapperRegistry mappers,
         ICompositeViewEngine viewEngine,
         ILogger<UmbfyBlockRenderer> logger,
-        Licensing.IUmbfyRequestEntitlements? entitlements = null)
+        Licensing.IUmbfyRequestEntitlements? entitlements = null,
+        Design.IActiveSectionStyles? sections = null)
     {
         _mappers = mappers;
         _viewEngine = viewEngine;
         _logger = logger;
         _entitlements = entitlements;
+        _sections = sections;
     }
+
+    /// <summary>A page band: a top-level block of the page's own content, not a header or footer row.</summary>
+    private static bool IsBand(UmbfyRenderContext context, int depth) =>
+        depth == 0 && context.Header is null && context.Footer is null;
 
     public async Task<IHtmlContent> RenderGridAsync(IHtmlHelper html, IEnumerable<BlockGridItem>? items, UmbfyRenderContext context)
     {
@@ -82,7 +89,8 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
                     item.Settings,
                     item.ContentKey,
                     new Dictionary<string, string>(),
-                    context)
+                    context,
+                    IsBand(context, 0))
                 .ConfigureAwait(false));
         }
 
@@ -139,7 +147,8 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
             }
         }
 
-        return await RenderBlockAsync(html, item.Content, item.Settings, item.ContentKey, areas, context).ConfigureAwait(false);
+        return await RenderBlockAsync(html, item.Content, item.Settings, item.ContentKey, areas, context, IsBand(context, depth))
+            .ConfigureAwait(false);
     }
 
     private async Task<string> RenderBlockAsync(
@@ -148,7 +157,8 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
         IPublishedElement? settings,
         Guid key,
         IReadOnlyDictionary<string, string> areas,
-        UmbfyRenderContext context)
+        UmbfyRenderContext context,
+        bool band = false)
     {
         if (content is null)
         {
@@ -185,12 +195,25 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
         UmbfyBlockView? view;
         try
         {
+            // Set just before the block is mapped: its areas have been rendered already, and mapping is synchronous.
+            if (_sections is not null)
+            {
+                _sections.ContentBand = band;
+            }
+
             view = mapper.Map(new UmbfyBlockContext(content, settings, key, context, areas));
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _logger.LogError(ex, "UMBFY block {Alias} ({Key}) failed to map", alias, key);
             return PreviewNote(context, $"The “{content.ContentType.Alias}” block could not be rendered. Check its content and try again.");
+        }
+        finally
+        {
+            if (_sections is not null)
+            {
+                _sections.ContentBand = false;
+            }
         }
 
         if (view is null)

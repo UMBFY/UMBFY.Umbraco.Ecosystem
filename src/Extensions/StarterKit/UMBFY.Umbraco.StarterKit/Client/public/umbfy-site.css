@@ -426,11 +426,22 @@ body.umbfy-site {
    last). Outline buttons show the theme's outline border colour again; the other variants keep a border that
    matches their background. */
 .umbfy-btn.umbfy-btn--outline { border-color: var(--umbfy-button-outline-border, currentColor); }
-.umbfy-btn--small { padding: .45em 1em; font-size: .875rem; }
-@media (max-width: 39.99rem) { .umbfy-btn--full-mobile { width: 100%; } }
-.umbfy-btn--large { padding: .9em 1.8em; font-size: 1.1rem; }
-.umbfy-btn--shape-pill { border-radius: var(--umbfy-radius-pill, 999px); }
-.umbfy-btn--shape-square { border-radius: 0; }
+/* A size, shape or phone width chosen on the button itself (or by its block) beats the button's style: two
+   classes, as the theme's style rules are, and this file loads after the theme. Left empty, the button carries
+   no such class (shape "theme", no "sized"), so its style and the theme decide. */
+.umbfy-btn.umbfy-btn--small { padding: .45em 1em; font-size: .875rem; }
+.umbfy-btn.umbfy-btn--sized.umbfy-btn--medium { padding: .7em 1.4em; font-size: 1rem; }
+.umbfy-btn.umbfy-btn--large { padding: .9em 1.8em; font-size: 1.1rem; }
+@media (max-width: 39.99rem) {
+  .umbfy-btn.umbfy-btn--full-mobile { width: 100%; }
+  /* A group fills its row on phones, so a button that is full width there (the button's own choice, or its style's
+     Mobile width) is as wide as the section, not as wide as the other buttons. Buttons that are not keep their
+     size and alignment: the group's justify-content still places them. */
+  .umbfy-btn-group { align-self: stretch; justify-self: stretch; }
+}
+.umbfy-btn.umbfy-btn--shape-pill { border-radius: var(--umbfy-radius-pill, 999px); }
+.umbfy-btn.umbfy-btn--shape-square { border-radius: 0; }
+.umbfy-btn.umbfy-btn--shape-rounded { border-radius: var(--umbfy-radius-medium, .5rem); }
 .umbfy-btn__icon { --umbfy-icon-size: 1.1em; }
 .umbfy-btn-group { display: flex; flex-wrap: wrap; gap: var(--umbfy-space-3, .75rem); margin-top: var(--umbfy-space-6, 1.5rem); }
 .umbfy-btn-group--nowrap { flex-wrap: nowrap; }

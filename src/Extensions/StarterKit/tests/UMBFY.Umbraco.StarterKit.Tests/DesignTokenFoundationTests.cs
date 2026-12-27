@@ -204,6 +204,22 @@ public sealed class DesignTokenFoundationTests
     }
 
     [Fact]
+    public void HeadingLineHeight_ReachesEveryHeadingLevel()
+    {
+        // Each level carries its own line height, which the heading tags read before the theme-wide one, so the
+        // Advanced choice has to move the levels themselves or nothing on the page changes.
+        static string Css(string? choice) => Compiler.Compile(ThemeRecipeBuilder.Build(
+            new ThemeRecipe { Type = new RecipeType { HeadingLineHeight = choice } }, "umbfy.design.test", "Test").Effective).Css;
+
+        string normal = Css(null);
+        Assert.Contains("--umbfy-type-h2-line-height: 1.22", normal, StringComparison.Ordinal);
+        Assert.Contains("--umbfy-type-h2-line-height: 1.22", Css("normal"), StringComparison.Ordinal);
+        Assert.Contains("--umbfy-type-h2-line-height: 1.12", Css("tight"), StringComparison.Ordinal);
+        Assert.Contains("--umbfy-type-h2-line-height: 1.37", Css("relaxed"), StringComparison.Ordinal);
+        Assert.Contains("--umbfy-type-h6-line-height: 1.29", Css("tight"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Motion_SetsDurationsAndEasing_AndCollapsesForReducedMotion()
     {
         ThemeBuildResult build = ThemeRecipeBuilder.Build(

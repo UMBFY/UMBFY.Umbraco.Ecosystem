@@ -59,7 +59,7 @@ public static class ThemeRecipeProjection
     {
         ArgumentNullException.ThrowIfNull(values);
 
-        NativeValues native = new(values);
+        NativeValues native = new(UnwrapChoices(values));
         ThemeRecipe prior = previous ?? new ThemeRecipe();
 
         // A property the recipe declares non-nullable has a package default; clearing it returns to that
@@ -868,6 +868,50 @@ public static class ThemeRecipeProjection
 
         return string.IsNullOrWhiteSpace(text) ? null : text.Trim();
     }
+
+    /// <summary>
+    /// A dropdown (the Visual Choice editor on <c>Umbraco.DropDown.Flexible</c>) stores its pick as a one-item JSON
+    /// array (<c>["square"]</c>), while an install, a backfill or an import writes the bare value. Every scalar
+    /// field is read as the bare value, so a pick made in the backoffice reaches the theme; an empty array is an
+    /// explicit clear. Collections, media files and free text are left exactly as stored.
+    /// </summary>
+    internal static IReadOnlyDictionary<string, string?> UnwrapChoices(IReadOnlyDictionary<string, string?> values)
+    {
+        Dictionary<string, string?>? unwrapped = null;
+        foreach ((string alias, string? stored) in values)
+        {
+            if (stored is null || !stored.TrimStart().StartsWith('[') || !IsScalar(alias))
+            {
+                continue;
+            }
+
+            string? scalar;
+            try
+            {
+                scalar = JsonNode.Parse(stored) switch
+                {
+                    JsonArray { Count: 0 } => string.Empty,
+                    JsonArray { Count: 1 } a when a[0] is JsonValue item && item.TryGetValue(out string? only) => only,
+                    _ => stored,
+                };
+            }
+            catch (JsonException)
+            {
+                continue;
+            }
+
+            unwrapped ??= new Dictionary<string, string?>(values, StringComparer.Ordinal);
+            unwrapped[alias] = scalar;
+        }
+
+        return unwrapped ?? values;
+    }
+
+    private static bool IsScalar(string alias) =>
+        NativeThemeProperties.All.FirstOrDefault(p => p.Alias == alias)?.Kind is not (null
+            or NativeThemeValueKind.Text
+            or NativeThemeValueKind.Collection
+            or NativeThemeValueKind.MediaFiles);
 
     /// <summary>
     /// Resolves one native property against the recipe already stored, with the value semantics documented on
