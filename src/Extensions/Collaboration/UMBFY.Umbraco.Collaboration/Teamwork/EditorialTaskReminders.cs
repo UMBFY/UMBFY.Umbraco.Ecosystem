@@ -80,7 +80,7 @@ public sealed class EditorialTaskReminderProcessor(IEditorialTaskReminderStore s
 
             // Authorization uses today's user/resource/culture permissions, never a historical assignment.
             if (!await access.CanAccessAsync(task.AssigneeKey, row.Resource, cancellationToken).ConfigureAwait(false) ||
-                !await PropertyDiscussionProjection.CanReadAsync(properties, task.AssigneeKey, row.Thread, cancellationToken).ConfigureAwait(false))
+                !await PropertyDiscussionProjection.CanReadAsync(properties, task.AssigneeKey, row.Resource, row.Thread, cancellationToken).ConfigureAwait(false))
                 continue;
             cancellationToken.ThrowIfCancellationRequested();
             if (store.TryEmit(row, task.AssigneeKey, eventType, eventKey))

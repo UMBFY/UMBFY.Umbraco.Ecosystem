@@ -20,11 +20,12 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
     [HttpGet]
     public async Task<IActionResult> List(string kind, Guid resourceKey, [FromQuery] bool? resolved = null,
         [FromQuery] int skip = 0, [FromQuery] int take = 25, CancellationToken cancellationToken = default,
-        [FromQuery] string? propertyAlias = null, [FromQuery] string? culture = null)
+        [FromQuery] string? propertyAlias = null, [FromQuery] string? culture = null, [FromQuery] string? resourceCulture = null)
     {
         if (!DiscussionRules.ValidPage(skip, take) || (propertyAlias is null && culture is not null) ||
-            propertyAlias?.Length > 256 || culture?.Length > 80)
-            return BadRequest("Invalid paging or field.");
+            propertyAlias?.Length > 256 || culture?.Length > 80 || !DiscussionRules.ValidCulture(resourceCulture) ||
+            (resourceCulture is not null && propertyAlias is not null))
+            return BadRequest("Invalid paging, field or language.");
 
         return await WithResourceAsync(kind, resourceKey, cancellationToken, async (resource, actor) =>
         {
@@ -34,11 +35,19 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
             if (propertyAlias is not null && field is null)
                 return NotFound();
 
+            string? selected = null;
+            if (resourceCulture is not null)
+            {
+                DiscussionResourceLanguages? available = properties is null ? null :
+                    await properties.ResourceLanguagesAsync(actor.Key, resource, cancellationToken).ConfigureAwait(false);
+                if (available is null || !available.TryResolve(resourceCulture, out selected)) return NotFound();
+            }
+
             // Filter before counting/paging: a variant-restricted editor cannot infer hidden discussions.
             int offset = 0;
             long total = 0;
             List<DiscussionThreadResponse> items = [];
-            Dictionary<string, bool> languagePermissions = new(StringComparer.OrdinalIgnoreCase);
+            Dictionary<(bool WholeItem, string? Culture), bool> languagePermissions = [];
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -46,16 +55,18 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
                 foreach (DiscussionThread thread in page.Items)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (thread.Property is { Culture: string language })
+                    // Shared fields and legacy item-wide threads remain visible in every selected workspace.
+                    if (selected is not null && thread.EffectiveCulture is string language &&
+                        !string.Equals(language, selected, StringComparison.OrdinalIgnoreCase)) continue;
+                    // Cache authorization for the resource and persisted culture during this request.
+                    if (thread.Property is not null && thread.ResourceCulture is not null) continue;
+                    var permissionKey = (thread.Property is null, thread.EffectiveCulture);
+                    if (!languagePermissions.TryGetValue(permissionKey, out bool allowed))
                     {
-                        if (!languagePermissions.TryGetValue(language, out bool allowed))
-                        {
-                            allowed = properties is not null && await properties.CanReadAsync(actor.Key, language, cancellationToken).ConfigureAwait(false);
-                            languagePermissions[language] = allowed;
-                        }
-                        if (!allowed) continue;
+                        allowed = await PropertyDiscussionProjection.CanReadAsync(properties, actor.Key, resource, thread, cancellationToken).ConfigureAwait(false);
+                        languagePermissions[permissionKey] = allowed;
                     }
-                    if (thread.Property is not null && properties is null) continue;
+                    if (!allowed) continue;
                     if (total++ >= skip && items.Count < take)
                         items.Add(await MapAsync(resource, thread, actor, cancellationToken).ConfigureAwait(false));
                 }
@@ -65,6 +76,15 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
             }
         }).ConfigureAwait(false);
     }
+
+    [HttpGet("languages")]
+    public Task<IActionResult> Languages(string kind, Guid resourceKey, CancellationToken cancellationToken = default) =>
+        WithResourceAsync(kind, resourceKey, cancellationToken, async (resource, actor) =>
+        {
+            DiscussionResourceLanguages? available = properties is null ? null :
+                await properties.ResourceLanguagesAsync(actor.Key, resource, cancellationToken).ConfigureAwait(false);
+            return available is null ? NotFound() : Ok(available);
+        });
 
     [HttpGet("property")]
     public Task<IActionResult> Property(string kind, Guid resourceKey, [FromQuery] string alias,
@@ -86,12 +106,14 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
     {
         string? body = DiscussionRules.NormalizeBody(request.Body);
         if (body is null || !ValidMentions(request.MentionedUserKeys) ||
-            (request.Property is not null && !PropertyDiscussionRules.ValidInput(request.Property)))
+            !DiscussionRules.ValidCulture(request.ResourceCulture) ||
+            (request.Property is not null && (!PropertyDiscussionRules.ValidInput(request.Property) || request.ResourceCulture is not null)))
             return BadRequest("Enter a valid comment, field and at most 10 mentions.");
 
         return await WithResourceAsync(kind, resourceKey, cancellationToken, async (resource, actor) =>
         {
             PropertyDiscussion? anchor = null;
+            string? resourceCulture = null;
             if (request.Property is { } input)
             {
                 PropertyDiscussionTarget? field = properties is null ? null : await properties.ResolveAsync(
@@ -113,13 +135,22 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
                     assignee?.Key, assignee?.DisplayName, input.RequestType == "change-request" ? "open" : null);
             }
 
+            else
+            {
+                DiscussionResourceLanguages? available = properties is null ? null :
+                    await properties.ResourceLanguagesAsync(actor.Key, resource, cancellationToken).ConfigureAwait(false);
+                if (available is null) return NotFound();
+                if (!available.TryResolve(request.ResourceCulture, out resourceCulture))
+                    return BadRequest("Choose an available saved language, or leave language empty for invariant items.");
+            }
+
             IReadOnlyList<DiscussionNotificationRecipient>? recipients = await ResolveRecipients(
-                resource, actor.Key, request.MentionedUserKeys, [], cancellationToken, anchor?.Culture).ConfigureAwait(false);
+                resource, actor.Key, request.MentionedUserKeys, [], cancellationToken, anchor is null ? resourceCulture : anchor.Culture).ConfigureAwait(false);
             if (recipients is null)
                 return BadRequest("A selected mention is no longer available.");
             if (anchor?.AssigneeKey is Guid assigned)
                 recipients = DiscussionNotificationRules.Deduplicate(actor.Key, recipients.Append(new(assigned, "assignment")));
-            DiscussionThread thread = store.CreateThread(resource, actor, body, recipients, anchor);
+            DiscussionThread thread = store.CreateThread(resource, actor, body, recipients, anchor, resourceCulture);
             if (invalidation is not null)
                 await invalidation.NotifyAsync(recipients.Select(recipient => recipient.Key)).ConfigureAwait(false);
             return Ok(await MapAsync(resource, thread, actor, cancellationToken).ConfigureAwait(false));
@@ -132,20 +163,22 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
     {
         string? body = DiscussionRules.NormalizeBody(request.Body);
         if (body is null || !EditorialTaskRules.ValidDetails(request.Title, request.Priority, request.DueDate) ||
-            request.AssigneeKey is not Guid key || key == Guid.Empty)
+            request.AssigneeKey is not Guid key || key == Guid.Empty || !DiscussionRules.ValidCulture(request.ResourceCulture))
             return Task.FromResult<IActionResult>(BadRequest("Enter a title, description, priority and assignee."));
         return WithResourceAsync(kind, resourceKey, cancellationToken, async (resource, actor) =>
         {
             if (tasks is null || properties is null) return NotFound();
-            // Resource tasks are intentionally resource-wide, not culture-specific. Field requests
-            // use the property action and inherit its existing language permission boundary.
-            if (!await CanReceiveAsync(key, resource, null, cancellationToken).ConfigureAwait(false) ||
+            DiscussionResourceLanguages? available = await properties.ResourceLanguagesAsync(actor.Key, resource, cancellationToken).ConfigureAwait(false);
+            if (available is null) return NotFound();
+            if (!available.TryResolve(request.ResourceCulture, out string? resourceCulture))
+                return BadRequest("Choose an available saved language, or leave language empty for invariant items.");
+            if (!await CanReceiveAsync(key, resource, resourceCulture, cancellationToken).ConfigureAwait(false) ||
                 await properties.FindAssigneeAsync(key, cancellationToken).ConfigureAwait(false) is not { } assignee)
                 return BadRequest("Select an available editor with access to this resource.");
             EditorialTask task = new(assignee.Key, assignee.DisplayName, "open",
                 request.Title!.Trim(), request.Priority!, request.DueDate);
             IReadOnlyList<DiscussionNotificationRecipient> recipients = DiscussionNotificationRules.Deduplicate(actor.Key, [new(key, "assignment")]);
-            DiscussionThread thread = tasks.CreateTask(resource, actor, body, task, recipients);
+            DiscussionThread thread = tasks.CreateTask(resource, actor, body, task, recipients, resourceCulture);
             if (invalidation is not null) await invalidation.NotifyAsync(recipients.Select(r => r.Key)).ConfigureAwait(false);
             return Ok(await MapAsync(resource, thread, actor, cancellationToken).ConfigureAwait(false));
         });
@@ -165,17 +198,17 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
                 return Changed(false);
             Guid key = request.AssigneeKey ?? existing.AssigneeKey;
             if ((thread.Property is not null && key == thread.AuthorKey) ||
-                !await CanReceiveAsync(key, resource, thread.Property?.Culture, cancellationToken).ConfigureAwait(false) ||
+                !await CanReceiveAsync(key, resource, thread.EffectiveCulture, cancellationToken).ConfigureAwait(false) ||
                 await properties.FindAssigneeAsync(key, cancellationToken).ConfigureAwait(false) is not { } assignee)
                 return BadRequest("Select an available editor with access to this resource.");
             bool reassigned = key != existing.AssigneeKey;
             EditorialTask task = new(key, assignee.DisplayName, reassigned ? "open" : existing.State,
                 request.Title!.Trim(), request.Priority!, request.DueDate);
             List<DiscussionNotificationRecipient> recipients = [new(key, reassigned ? "assignment" : "request-update")];
-            if (reassigned && await CanReceiveAsync(existing.AssigneeKey, resource, thread.Property?.Culture, cancellationToken).ConfigureAwait(false))
+            if (reassigned && await CanReceiveAsync(existing.AssigneeKey, resource, thread.EffectiveCulture, cancellationToken).ConfigureAwait(false))
                 recipients.Add(new(existing.AssigneeKey, "request-update"));
             // An administrator changed it for the creator, who should know when still around.
-            if (thread.AuthorKey != actor.Key && await CanReceiveAsync(thread.AuthorKey, resource, thread.Property?.Culture, cancellationToken).ConfigureAwait(false))
+            if (thread.AuthorKey != actor.Key && await CanReceiveAsync(thread.AuthorKey, resource, thread.EffectiveCulture, cancellationToken).ConfigureAwait(false))
                 recipients.Add(new(thread.AuthorKey, "request-update"));
             var deduped = DiscussionNotificationRules.Deduplicate(actor.Key, recipients);
             bool changed = tasks.UpdateTask(resource, threadKey, actor, request.Version, task, reassigned, deduped);
@@ -195,12 +228,13 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
     [HttpGet("mentions")]
     public Task<IActionResult> Mentions(string kind, Guid resourceKey, [FromQuery] string? search,
         CancellationToken cancellationToken = default, [FromQuery] string? propertyAlias = null,
-        [FromQuery] string? culture = null, [FromQuery] Guid? threadKey = null)
+        [FromQuery] string? culture = null, [FromQuery] Guid? threadKey = null, [FromQuery] string? resourceCulture = null)
     {
         string query = search?.Trim() ?? string.Empty;
         if (query.Length is < 2 or > 80 || propertyAlias?.Length > 256 || culture?.Length > 80 ||
-            (culture is not null && propertyAlias is null))
-            return Task.FromResult<IActionResult>(BadRequest("Enter 2–80 characters."));
+            (culture is not null && propertyAlias is null) || !DiscussionRules.ValidCulture(resourceCulture) ||
+            (resourceCulture is not null && (threadKey.HasValue || propertyAlias is not null)))
+            return Task.FromResult<IActionResult>(BadRequest("Enter 2–80 characters and a valid scope."));
         return WithResourceAsync(kind, resourceKey, cancellationToken, async (resource, actor) =>
         {
             string? fieldCulture = null;
@@ -208,7 +242,7 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
             {
                 DiscussionThread? thread = await ReadThreadAsync(resource, threadKey.Value, actor.Key, cancellationToken).ConfigureAwait(false);
                 if (thread is null) return NotFound();
-                fieldCulture = thread.Property?.Culture;
+                fieldCulture = thread.EffectiveCulture;
             }
             else if (propertyAlias is not null)
             {
@@ -216,6 +250,14 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
                     await properties.ResolveAsync(actor.Key, resource, propertyAlias, culture, cancellationToken).ConfigureAwait(false);
                 if (field is null) return NotFound();
                 fieldCulture = field.Culture;
+            }
+            else
+            {
+                DiscussionResourceLanguages? available = properties is null ? null :
+                    await properties.ResourceLanguagesAsync(actor.Key, resource, cancellationToken).ConfigureAwait(false);
+                if (available is null) return NotFound();
+                if (!available.TryResolve(resourceCulture, out fieldCulture))
+                    return BadRequest("Choose an available saved language first.");
             }
 
             IReadOnlyList<DiscussionMention> candidates = directory is null ? [] :
@@ -264,7 +306,7 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
                 return Conflict("Discussion is unavailable or resolved. Refresh and try again.");
             IReadOnlyList<DiscussionNotificationRecipient>? recipients = await ResolveRecipients(
                 resource, actor.Key, request.MentionedUserKeys,
-                store.ListThreadParticipants(resource, threadKey).Prepend(thread.AuthorKey).Concat(EditorialTaskRules.For(thread)?.AssigneeKey is Guid assignee ? [assignee] : Array.Empty<Guid>()).Distinct().ToArray(), cancellationToken, thread.Property?.Culture).ConfigureAwait(false);
+                store.ListThreadParticipants(resource, threadKey).Prepend(thread.AuthorKey).Concat(EditorialTaskRules.For(thread)?.AssigneeKey is Guid assignee ? [assignee] : Array.Empty<Guid>()).Distinct().ToArray(), cancellationToken, thread.EffectiveCulture).ConfigureAwait(false);
             if (recipients is null)
                 return BadRequest("A selected mention is no longer available.");
             DiscussionReply? reply = store.AddReply(resource, threadKey, actor, body, recipients);
@@ -362,7 +404,7 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
         List<DiscussionNotificationRecipient> recipients = [];
         foreach (Guid key in new[] { thread.AuthorKey, EditorialTaskRules.For(thread)?.AssigneeKey ?? Guid.Empty }.Distinct())
         {
-            if (key != actor.Key && key != Guid.Empty && await CanReceiveAsync(key, resource, thread.Property?.Culture, cancellationToken).ConfigureAwait(false))
+            if (key != actor.Key && key != Guid.Empty && await CanReceiveAsync(key, resource, thread.EffectiveCulture, cancellationToken).ConfigureAwait(false))
                 recipients.Add(new(key, "request-update"));
         }
         bool changed = store.ChangeRequestStatus(resource, thread.ThreadKey, actor, version, thread.Status, status, recipients);
@@ -375,8 +417,7 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
         CancellationToken cancellationToken)
     {
         DiscussionThread? thread = store.FindThread(resource, threadKey);
-        if (thread?.Property is { } field && (properties is null ||
-            !await properties.CanReadAsync(actor, field.Culture, cancellationToken).ConfigureAwait(false)))
+        if (thread is not null && !await PropertyDiscussionProjection.CanReadAsync(properties, actor, resource, thread, cancellationToken).ConfigureAwait(false))
             return null;
         return thread;
     }
@@ -448,7 +489,7 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
                 PropertyDiscussionRules.Actions(thread, viewer.Key, viewer.ManagesTasks)) : null;
         return new(thread.ThreadKey, thread.AuthorName, thread.Deleted ? string.Empty : thread.Body,
             thread.Resolved, thread.Deleted, thread.Version, thread.CreatedUtc, thread.UpdatedUtc,
-            thread.AuthorKey == viewer.Key && !thread.Deleted, view, EditorialTaskRules.View(thread, viewer.Key, viewer.ManagesTasks));
+            thread.AuthorKey == viewer.Key && !thread.Deleted, view, EditorialTaskRules.View(thread, viewer.Key, viewer.ManagesTasks), thread.ResourceCulture);
     }
 
     private static DiscussionReplyResponse Map(DiscussionReply reply, Guid viewer) => new(
@@ -456,11 +497,11 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
         reply.Version, reply.CreatedUtc, reply.UpdatedUtc, reply.AuthorKey == viewer && !reply.Deleted && reply.ActivityType is null, reply.ActivityType);
 }
 
-public sealed record EditorialTaskCreate(string? Title, string? Body, string? Priority, string? DueDate, Guid? AssigneeKey);
-public sealed record DiscussionBodyRequest(string? Body, IReadOnlyList<Guid>? MentionedUserKeys = null, PropertyDiscussionInput? Property = null);
+public sealed record EditorialTaskCreate(string? Title, string? Body, string? Priority, string? DueDate, Guid? AssigneeKey, string? ResourceCulture = null);
+public sealed record DiscussionBodyRequest(string? Body, IReadOnlyList<Guid>? MentionedUserKeys = null, PropertyDiscussionInput? Property = null, string? ResourceCulture = null);
 public sealed record DiscussionEditRequest(string? Body, int Version);
 public sealed record DiscussionResolutionRequest(bool? Resolved, int Version);
 public sealed record DiscussionThreadResponse(Guid ThreadKey, string AuthorName, string Body, bool Resolved,
-    bool Deleted, int Version, DateTime CreatedUtc, DateTime UpdatedUtc, bool IsAuthor, PropertyDiscussionView? Property = null, EditorialTaskView? Task = null);
+    bool Deleted, int Version, DateTime CreatedUtc, DateTime UpdatedUtc, bool IsAuthor, PropertyDiscussionView? Property = null, EditorialTaskView? Task = null, string? ResourceCulture = null);
 public sealed record DiscussionReplyResponse(Guid ReplyKey, string AuthorName, string Body, bool Deleted,
     int Version, DateTime CreatedUtc, DateTime UpdatedUtc, bool IsAuthor, string? ActivityType = null);

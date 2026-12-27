@@ -14,7 +14,8 @@ public sealed class CollaborationPackageMigrationPlan : PackageMigrationPlan
         From(string.Empty).To<CreateDiscussionTables>("collaboration-v2-discussions")
             .To<CreateDiscussionNotificationTable>("collaboration-v2-inbox")
             .To<AddPropertyDiscussionColumns>("collaboration-v2-property-discussions")
-            .To<AddEditorialTaskColumns>("collaboration-v2-editorial-tasks");
+            .To<AddEditorialTaskColumns>("collaboration-v2-editorial-tasks")
+            .To<AddResourceCultureColumn>("collaboration-v2-resource-culture");
 }
 
 public sealed class CreateDiscussionTables(IMigrationContext context) : AsyncMigrationBase(context)
@@ -69,6 +70,17 @@ public sealed class AddEditorialTaskColumns(IMigrationContext context) : AsyncMi
         foreach (string column in new[] { "taskTitle", "taskPriority", "taskDueDate" })
             if (!ColumnExists(DiscussionTables.Threads, column))
                 AddColumn<DiscussionThreadDto>(DiscussionTables.Threads, column);
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>Existing item-wide threads remain unchanged; only new variant records store a culture.</summary>
+public sealed class AddResourceCultureColumn(IMigrationContext context) : AsyncMigrationBase(context)
+{
+    protected override Task MigrateAsync()
+    {
+        if (!ColumnExists(DiscussionTables.Threads, "resourceCulture"))
+            AddColumn<DiscussionThreadDto>(DiscussionTables.Threads, "resourceCulture");
         return Task.CompletedTask;
     }
 }

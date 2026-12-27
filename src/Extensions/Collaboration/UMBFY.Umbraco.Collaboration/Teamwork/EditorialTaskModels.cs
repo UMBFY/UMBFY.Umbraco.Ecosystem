@@ -37,7 +37,7 @@ public static class EditorialTaskRules
 public interface IEditorialTaskStore
 {
     DiscussionThread CreateTask(DiscussionResource resource, DiscussionActor actor, string body,
-        EditorialTask task, IReadOnlyList<DiscussionNotificationRecipient> recipients);
+        EditorialTask task, IReadOnlyList<DiscussionNotificationRecipient> recipients, string? resourceCulture = null);
     bool UpdateTask(DiscussionResource resource, Guid threadKey, DiscussionActor actor, int version,
         EditorialTask task, bool reassigned, IReadOnlyList<DiscussionNotificationRecipient> recipients);
     IReadOnlyList<DiscussionCatalogCandidate> ListTasks(Guid actor, string scope, string? status, string? search,

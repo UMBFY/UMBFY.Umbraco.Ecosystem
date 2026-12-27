@@ -24,6 +24,19 @@ public sealed record DiscussionResource(string Kind, Guid Key)
 /// </summary>
 public sealed record DiscussionActor(Guid Key, string DisplayName, bool ManagesTasks = false);
 
+/// <summary>Saved, native-language-authorized document variants. Invariant items have no culture.</summary>
+public sealed record DiscussionResourceLanguages(bool IsVariant, IReadOnlyList<string> Cultures)
+{
+    public bool TryResolve(string? selected, out string? canonical)
+    {
+        canonical = IsVariant && selected is not null
+            ? Cultures.FirstOrDefault(c => string.Equals(c, selected, StringComparison.OrdinalIgnoreCase))
+            : null;
+        return IsVariant ? canonical is not null : selected is null;
+    }
+}
+
+
 public static class DiscussionRules
 {
     public const int MaximumMentions = 10;
@@ -39,14 +52,18 @@ public static class DiscussionRules
         return body.Trim();
     }
 
+    public static bool ValidCulture(string? culture) =>
+        culture is null || (culture.Length is > 0 and <= 80 && !string.IsNullOrWhiteSpace(culture));
+
     public static bool ValidPage(int skip, int take) =>
         skip >= 0 && skip <= MaximumSkip && take > 0 && take <= MaximumPageSize;
 }
 
 public sealed record DiscussionThread(
     Guid ThreadKey, Guid AuthorKey, string AuthorName, string Body, bool Resolved, bool Deleted,
-    int Version, DateTime CreatedUtc, DateTime UpdatedUtc, PropertyDiscussion? Property = null, EditorialTask? Task = null)
+    int Version, DateTime CreatedUtc, DateTime UpdatedUtc, PropertyDiscussion? Property = null, EditorialTask? Task = null, string? ResourceCulture = null)
 {
+    public string? EffectiveCulture => Property is null ? ResourceCulture : Property.Culture;
     public string Status => Deleted ? "removed" : EditorialTaskRules.For(this)?.State == "cancelled" ? "cancelled" : Resolved ? "resolved" : EditorialTaskRules.For(this)?.State ?? Property?.RequestState ?? "open";
 }
 
@@ -78,7 +95,7 @@ public interface IDiscussionStore
     DiscussionPage<DiscussionReply>? ListReplies(DiscussionResource resource, Guid threadKey, int skip, int take);
     DiscussionThread? FindThread(DiscussionResource resource, Guid threadKey);
     IReadOnlyList<Guid> ListThreadParticipants(DiscussionResource resource, Guid threadKey);
-    DiscussionThread CreateThread(DiscussionResource resource, DiscussionActor actor, string body, IReadOnlyList<DiscussionNotificationRecipient>? recipients = null, PropertyDiscussion? property = null);
+    DiscussionThread CreateThread(DiscussionResource resource, DiscussionActor actor, string body, IReadOnlyList<DiscussionNotificationRecipient>? recipients = null, PropertyDiscussion? property = null, string? resourceCulture = null);
     DiscussionReply? AddReply(DiscussionResource resource, Guid threadKey, DiscussionActor actor, string body, IReadOnlyList<DiscussionNotificationRecipient>? recipients = null);
     bool ChangeThread(DiscussionResource resource, Guid threadKey, DiscussionActor actor, int version,
         DiscussionThreadChange change, string body);

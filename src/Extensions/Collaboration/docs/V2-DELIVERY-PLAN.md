@@ -71,8 +71,9 @@ with resource-level assigned discussions, detail updates/reassignment/cancellati
 requests participating automatically. Reassignment resets the lifecycle to open. Task list/board are grouped into the
 single Collaboration dashboard in each Content/Media section with native Inbox, Discussions and Tasks navigation tabs, retained view deep links and legacy Inbox redirects, with native create/edit task sidebars and a native content/media picker for dashboard task creation; list pages and board counts are bounded to the displayed page. States are mapped from
 Open/In progress/Awaiting review/Resolved/Cancelled to To do/In progress/In review/Completed/Cancelled. This preserves
-existing field request semantics and notification delivery. Revision-bound approval, variant-aware resource-wide tasks,
-automatic deadline notifications use the existing durable inbox; full production acceptance is still pending.
+existing field request semantics and notification delivery. Automatic deadline notifications use the existing durable
+inbox. Variant-specific whole-page tasks/discussions are the next implementation slice below; revision-bound approval
+and full production acceptance are still pending.
 Task fields: stable key, title, description, resource anchor, creator, authorized assignee, optional due date, priority,
 status, timestamps, optimistic version. Statuses ToDo/InProgress/InReview/Completed/Cancelled. Define permitted transitions
 and actors explicitly; assignment must not convey access to the resource. My Tasks, Assigned by Me, overdue and completed
@@ -80,6 +81,57 @@ filters, search/pagination; list and keyboard-operable board. Notifications afte
 
 Acceptance: create/assign/reassign/status transitions, due dates in local timezone, version conflicts, disabled recipients,
 permission revocation, cross-node updates, failed transaction, retry without duplicate notifications.
+
+### Whole-page language scope — next approved implementation slice
+
+Owner direction (27 December 2026): new discussions and editorial tasks on culture-variant documents belong to a
+single saved language variant. Keep the flow simple; formal release and approval workflow remains a separate future
+package, with an optional Collaboration integration. A task's existing submit-for-review / request-changes / resolve
+actions continue to operate within the same language scope.
+
+**Editor flow**
+
+- In a document workspace, use the active saved language as the default when creating a discussion or task. Make
+  the language visible before submission. If the layout has multiple available languages, let the editor explicitly
+  select a different permitted saved language; do not silently create a discussion in the wrong variant.
+- In the global task sidebar, select a resource first. Show a language selector for culture-variant documents, with
+  only saved variants that the editor can access. Select the sole accessible variant automatically; with multiple,
+  require a choice. Changing resource or language clears the selected assignee/mentions and reloads eligible editors.
+- Create one independent record per chosen language, not one record copied into every language. Invariant documents and
+  media retain the entire-item flow and do not show unnecessary selectors. Field requests continue to use stable saved
+  property identity and property culture (including shared/invariant fields).
+- Show language on list/board, Inbox, header, workspace and activity sidebar. Discussion workspace navigation must open
+  the persisted language, independent of the current UI language. Filter the workspace to the selected language, with
+  legacy item-wide and shared-field discussions explicitly distinguishable. Global views can show all permitted languages.
+- Do not make language editable after creation: corrections use the appropriate variant rather than silently moving
+  history. Preserve all assignee, due-date, priority, status and optimistic-version behavior.
+
+**Contract and safety**
+
+- Use an additive nullable whole-resource culture column and request/response field separate from property culture.
+  Existing records remain entire-item and are never backfilled or inferred from an assignee's preferences.
+- Server resolves a canonical saved culture against the selected content and native language permissions after native
+  resource authorization. Reject missing/unsupported cultures for new variant-document items, and reject a language
+  for invariant content/media or a competing whole-page culture on a field request. Never use the browser selection
+  as an authorization decision.
+- Recheck the effective persisted culture for list/count/paging, detail, replies, author actions, task reassignment,
+  transitions, mention/assignee lookup, inbox read/unread counts and reminder delivery. Filter before counts or pagination
+  to avoid leaking inaccessible language records. Do not grant access through assignment or notification. An unavailable
+  saved variant must not silently retarget another culture.
+- No native content writes, publish interception, shared contracts or licence changes. Formal approvals and named
+  content release versions remain parked until Collaboration V2 is complete.
+
+**Acceptance before merge**
+
+- Real English and Arabic (or another pair of configured languages) content variants on Umbraco 17 and 18; an invariant
+  document and media item. Use distinct editors with different native language access.
+- Create independent English and Arabic discussions/tasks on the same document, test task lifecycle and notification
+  routing, verify correct language links from dashboard/header/inbox, and verify field/shared/legacy scope unchanged.
+- Deny forged, omitted, unavailable and unauthorized culture selections and cross-language thread-key requests,
+  mentions, assignment/reassignment, replies, transitions, unread counts and reminders. Verify permission revocation,
+  no leakage across paging, and persistence across restart and additive database upgrade.
+- Build, unit/security tests, browser validation and screenshots on both supported channels. Keep this milestone open
+  until the actual backend/UI and acceptance evidence are complete.
 
 ### COL-V2-04 — Lightweight review
 Request review against a specific resource revision and culture/segment. Reviewer may approve or request changes with
@@ -180,7 +232,7 @@ idempotent, permission checked again at execution, contract compatibility.
 | COL2-02 | Discussions, mentions and recipient inbox | Discussion journey validated; mention/inbox tests passed on both channels, real two-editor U18 browser journey passed; U17 browser and release gates pending |
 | COL2-03 | Tasks, board, due-date notifications | Tasks, board and automatic due reminders implemented; production acceptance pending |
 | COL2-04 | Revision-bound review flow and workspace dashboard | Field request review status implemented; revision-bound approval workflow pending |
-| COL2-05 | Conflict reconciliation and culture awareness | Not started |
+| COL2-05 | Conflict reconciliation and culture awareness | Whole-page language scope implemented; dual-channel verification pending; conflict reconciliation remains |
 | COL2-06 | Advisory reservations, optional activity, integration contracts | Not started |
 | COL2-07 | Cross-package/upgrade/load/QA, docs, release candidate | Not started |
 
@@ -194,4 +246,14 @@ idempotent, permission checked again at execution, contract compatibility.
   soak Redis and notification delivery. Confirm no performance regression in normal editing/save/publish.
 - Pack 2.0.0 and validate dependencies, static assets, licence, changelog, documentation and Marketplace metadata.
   Review schema and privacy model, all owner decisions, tests and CI before ready-for-review. Owner alone merges/releases.
-- The first slice has real browser evidence for both Umbraco channels (see [screenshots](screenshots/v2/README.md)). The next adds a third additive table for notifications, resource-filtered editor lookup, and recipient-scoped list/count/read/unread/dismiss APIs. Notification metadata contains no discussion text or email. Mentions are explicit selections on new discussions and replies (up to 10); search returns up to 20 permitted names from a bounded set. Reply/mention overlap emits one event per recipient. The database guarantees uniqueness per committed event and recipient, not idempotency of repeated HTTP discussion-create requests. The header inbox uses recipient-scoped live invalidation with a visible-tab polling fallback; expiry/retention, culture-aware navigation and broader load/SQL Server/upgrade coverage remain release work. Do not merge until all accepted milestones and gates pass.
+- The first slice has real browser evidence for both Umbraco channels (see [screenshots](screenshots/v2/README.md)). The next adds a third additive table for notifications, resource-filtered editor lookup, and recipient-scoped list/count/read/unread/dismiss APIs. Notification metadata contains no discussion text or email. Mentions are explicit selections on new discussions and replies (up to 10); search returns up to 20 permitted names from a bounded set. Reply/mention overlap emits one event per recipient. The database guarantees uniqueness per committed event and recipient, not idempotency of repeated HTTP discussion-create requests. The header inbox uses recipient-scoped live invalidation with a visible-tab polling fallback; expiry/retention and broader load/SQL Server/upgrade coverage remain release work. Existing field anchors now have consistent scope labels and variant-first navigation; the language-aware focus matcher does not target a different culture or segment. The subsequent language-aware slice adds one persisted culture per new variant-page discussion or task (existing records remain item-wide), permission-filtered choices and assignments, and scoped review actions and notifications. A dedicated multilingual Playwright fixture and regression tests are included; dual-channel results remain pending. See the [scope screenshot evidence](screenshots/v2/umbraco-17-discussion-scope-tasks.png) from the preceding scope-label commit. Do not merge until all accepted milestones and gates pass.
+
+### Scope-label browser evidence (preceding commit)
+
+Captured by the successful [Collaboration browser run 52118137048](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/52118137048) at commit `7a2e84c639b2ce04e19785edeaa28bbbc973cf38`. These screenshots validate the preceding labels and navigation, not the new multilingual page creation flow.
+
+| View | U17 | U18 |
+| --- | --- | --- |
+| Field discussion | [Screenshot](screenshots/v2/umbraco-17-discussion-scope-field.png) | [Screenshot](screenshots/v2/umbraco-18-discussion-scope-field.png) |
+| Header | [Screenshot](screenshots/v2/umbraco-17-discussion-scope-header.png) | [Screenshot](screenshots/v2/umbraco-18-discussion-scope-header.png) |
+| Tasks | [Screenshot](screenshots/v2/umbraco-17-discussion-scope-tasks.png) | [Screenshot](screenshots/v2/umbraco-18-discussion-scope-tasks.png) |

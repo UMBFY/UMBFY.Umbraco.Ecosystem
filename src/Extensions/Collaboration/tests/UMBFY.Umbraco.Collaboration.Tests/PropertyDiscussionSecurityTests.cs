@@ -114,8 +114,14 @@ internal sealed class TestPropertyAccess : IDiscussionPropertyAccess
 {
     public Guid Key { get; } = Guid.NewGuid();
     public HashSet<Guid> Denied { get; } = [];
+    public string[]? VariantCultures { get; set; }
+    public HashSet<(Guid Actor, string Culture)> DeniedCultures { get; } = [];
     public Task<bool> CanReadAsync(Guid actor, string? culture, CancellationToken cancellationToken) =>
-        Task.FromResult(culture is null || !Denied.Contains(actor));
+        Task.FromResult(culture is null || (!Denied.Contains(actor) && !DeniedCultures.Contains((actor, culture))));
+    public Task<DiscussionResourceLanguages?> ResourceLanguagesAsync(Guid actor, DiscussionResource resource, CancellationToken cancellationToken) =>
+        Task.FromResult<DiscussionResourceLanguages?>(resource.Kind != "content" || VariantCultures is null
+            ? new(false, [])
+            : new(true, VariantCultures.Where(c => !Denied.Contains(actor) && !DeniedCultures.Contains((actor, c))).ToArray()));
     public Task<PropertyDiscussionTarget?> ResolveAsync(Guid actor, DiscussionResource resource, string alias,
         string? culture, CancellationToken cancellationToken) =>
         Task.FromResult<PropertyDiscussionTarget?>(alias == "title" && !Denied.Contains(actor) &&
@@ -150,19 +156,19 @@ internal sealed class TestDiscussionStore : IDiscussionStore, IDiscussionCatalog
     public IReadOnlyList<Guid> ListThreadParticipants(DiscussionResource resource, Guid threadKey) => [];
 
     public DiscussionThread CreateThread(DiscussionResource resource, DiscussionActor actor, string body,
-        IReadOnlyList<DiscussionNotificationRecipient>? recipients = null, PropertyDiscussion? property = null)
+        IReadOnlyList<DiscussionNotificationRecipient>? recipients = null, PropertyDiscussion? property = null, string? resourceCulture = null)
     {
-        DiscussionThread thread = new(Guid.NewGuid(), actor.Key, actor.DisplayName, body, false, false, 1, DateTime.UtcNow, DateTime.UtcNow, property);
+        DiscussionThread thread = new(Guid.NewGuid(), actor.Key, actor.DisplayName, body, false, false, 1, DateTime.UtcNow, DateTime.UtcNow, property, ResourceCulture: resourceCulture);
         Threads.Add(new(resource, thread));
         Recipients = recipients ?? [];
         return thread;
     }
 
     public DiscussionThread CreateTask(DiscussionResource resource, DiscussionActor actor, string body,
-        EditorialTask task, IReadOnlyList<DiscussionNotificationRecipient> recipients)
+        EditorialTask task, IReadOnlyList<DiscussionNotificationRecipient> recipients, string? resourceCulture = null)
     {
         DiscussionThread thread = new(Guid.NewGuid(), actor.Key, actor.DisplayName, body, false, false, 1,
-            DateTime.UtcNow, DateTime.UtcNow, Task: task);
+            DateTime.UtcNow, DateTime.UtcNow, Task: task, ResourceCulture: resourceCulture);
         Threads.Add(new(resource, thread));
         Recipients = recipients;
         return thread;

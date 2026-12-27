@@ -43,7 +43,7 @@ public sealed class DiscussionDatabaseHostTests(CollaborationHost host)
         using (IScope scope = host.Get<IScopeProvider>().CreateScope())
         {
             foreach (string column in new[] { "propertyKey", "propertyName", "propertyCulture", "requestType", "assigneeKey",
-                "assigneeName", "requestState", "taskTitle", "taskPriority", "taskDueDate" })
+                "assigneeName", "requestState", "taskTitle", "taskPriority", "taskDueDate", "resourceCulture" })
                 scope.Database.Execute($"ALTER TABLE {Threads} DROP COLUMN {column}");
             scope.Database.Execute($"ALTER TABLE {Replies} DROP COLUMN activityType");
             scope.Database.Execute($"DROP TABLE {Notifications}");
@@ -61,9 +61,12 @@ public sealed class DiscussionDatabaseHostTests(CollaborationHost host)
         Assert.Equal("Written before the upgrade", after.Body);
         Assert.Null(after.Property);
         Assert.Null(after.Task);
+        Assert.Null(after.ResourceCulture);
         Assert.Equal("Old reply", Assert.Single(Store.ListReplies(_page, before.ThreadKey, 0, 25)!.Items).Body);
         // The new columns and the new table take rows.
         CreateTask("After the upgrade");
+        DiscussionThread arabic = Store.CreateThread(_page, _author, "Arabic", resourceCulture: "ar-SA");
+        Assert.Equal("ar-SA", Store.FindThread(_page, arabic.ThreadKey)!.ResourceCulture);
         Assert.Single(Inbox.List(_assignee.Key, long.MaxValue, true, 25));
     }
 

@@ -100,6 +100,26 @@ public sealed class EditorialTaskReminderTests
     }
 
     [Fact]
+    public async Task Whole_page_variant_reminders_require_current_saved_language_access()
+    {
+        var english = Candidate("2026-12-28");
+        var arabic = Candidate("2026-12-28");
+        english = english with { Thread = english.Thread with { ResourceCulture = "en-GB" } };
+        arabic = arabic with { Thread = arabic.Thread with { ResourceCulture = "ar-SA" } };
+        Store store = new([english, arabic]);
+        TestPropertyAccess properties = new() { VariantCultures = ["en-GB", "ar-SA"] };
+        properties.DeniedCultures.Add((_assignee, "ar-SA"));
+        var processor = new EditorialTaskReminderProcessor(store, new Access(null), properties, new Invalidation());
+        await processor.ProcessPageAsync(Today, 1, null, default);
+        Assert.Equal(english.Thread.ThreadKey, Assert.Single(store.Emitted).Thread);
+        // Removing the saved variant is not permission to retarget to another culture.
+        properties.DeniedCultures.Clear();
+        properties.VariantCultures = ["en-GB"];
+        await processor.ProcessPageAsync(Today, 1, null, default);
+        Assert.Single(store.Emitted);
+    }
+
+    [Fact]
     public async Task Full_page_returns_cursor_so_later_tasks_are_not_starved()
     {
         var rows = Enumerable.Range(0, EditorialTaskReminderProcessor.BatchSize + 1)
