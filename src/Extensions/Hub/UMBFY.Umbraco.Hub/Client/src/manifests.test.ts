@@ -22,6 +22,13 @@ describe("UMBFY Hub manifests", () => {
     }
   });
 
+  it("shows the header app only to users who may open the UMBFY section", () => {
+    const header = manifests.find((manifest) => manifest.type === "headerApp");
+    expect(header?.alias).toBe("UMBFY.Hub.HeaderApp");
+    const condition = (header?.conditions ?? [])[0] as { alias?: string; match?: string } | undefined;
+    expect(condition).toEqual({ alias: "Umb.Condition.SectionUserPermission", match: UMBFY_HUB_SECTION_ALIAS });
+  });
+
   it("keeps About inside Settings rather than as its own view", () => {
     expect(manifests.some((manifest) => manifest.alias === "UMBFY.Hub.SectionView.About")).toBe(false);
   });

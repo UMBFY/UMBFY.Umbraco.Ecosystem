@@ -1,5 +1,6 @@
 import { css, html, nothing, customElement, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
+import { UMBFY_HUB_OPEN_PACKAGE_EVENT } from "../header/header-app.model.js";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import {
   fetchHubConfigurationList,
@@ -57,13 +58,21 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    window.addEventListener(UMBFY_HUB_OPEN_PACKAGE_EVENT, this.#onOpenPackage);
     void this.#load();
   }
 
   override disconnectedCallback(): void {
+    window.removeEventListener(UMBFY_HUB_OPEN_PACKAGE_EVENT, this.#onOpenPackage);
     this.#abort?.abort();
     super.disconnectedCallback();
   }
+
+  /** The header app's link to a package, when the dashboard is already open. */
+  #onOpenPackage = (event: Event): void => {
+    const packageId = (event as CustomEvent<{ packageId?: string }>).detail?.packageId;
+    if (packageId && this._packages.some((p) => p.id === packageId)) this._selectedId = packageId;
+  };
 
   async #config(): Promise<HubAuthConfigProvider> {
     if (this.#getConfig) return this.#getConfig;
@@ -90,6 +99,9 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
       this._summary = summary;
       this._configurable = new Set(configuration.items.filter((i) => i.canConfigure).map((i) => i.packageId));
       this._usage = await fetchHubUsageStatistics(getConfig, signal).catch(() => undefined);
+      // `?package=` is how the header app links to one package.
+      const wanted = new URLSearchParams(window.location.search).get("package");
+      if (wanted && this._packages.some((p) => p.id === wanted)) this._selectedId = wanted;
     } catch (error) {
       if ((error as Error).name === "AbortError") return;
       this._error = true;
