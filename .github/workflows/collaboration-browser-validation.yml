@@ -37,6 +37,9 @@ jobs:
       # RCL static-web-asset discovery needs generated wwwroot files before project evaluation.
       - run: npm run build
       - name: Run Collaboration on disposable Umbraco host
+        env:
+          UMBFY__Collaboration__TaskReminders__IntervalSeconds: "5"
+          UMBFY__Collaboration__TaskReminders__TimeZoneId: "UTC"
         shell: pwsh
         run: ./scripts/ci/Invoke-CollaborationBrowserValidation.ps1 -Channel '${{ matrix.channel }}' -EvidenceDirectory (Join-Path $env:RUNNER_TEMP 'collaboration-evidence')
       - name: Upload browser evidence

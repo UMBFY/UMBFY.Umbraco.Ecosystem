@@ -502,3 +502,116 @@ test("Collaboration dashboard navigates Inbox, Discussions and Tasks in both sec
     await expect(page).toHaveURL(new RegExp(dashboard + "#inbox$"));
   }
 });
+
+test("Editorial task reminders reach the assignee once per deadline and stage", async ({ page, browser }, testInfo) => {
+  const seed = await readSeed();
+  await login(page);
+  const headers = { Authorization: "Bearer " + readRememberedBearer(page) };
+  const email = "ci-reminders-" + randomUUID().slice(0, 8) + "@umbfy.test";
+  const password = "Ci!9a" + randomUUID();
+  const created = await page.request.post("/umbraco/management/api/v1/user", {
+    headers, data: { email, userName: email, name: "CI Reminder Editor",
+      userGroupIds: [{ id: "44dc260e-b4d4-4dd9-9081-eec5598f1641" }] },
+  });
+  expect(created.ok()).toBe(true);
+  const assigneeKey = created.headers()["umb-generated-resource"];
+  expect(assigneeKey).toBeTruthy();
+  expect((await page.request.post("/umbraco/management/api/v1/user/" + assigneeKey + "/change-password", {
+    headers, data: { newPassword: password },
+  })).ok()).toBe(true);
+
+  const editorContext = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL });
+  try {
+    const editor = await editorContext.newPage();
+    await login(editor, { email, password });
+    await editor.goto("/umbraco/section/content/dashboard/collaboration-discussions#inbox");
+    const inbox = editor.locator("umbfy-collaboration-inbox");
+    await expect(inbox.getByText("You're all caught up.")).toBeVisible();
+    const editorHeaders = { Authorization: "Bearer " + readRememberedBearer(editor) };
+    const endpoint = "/umbraco/management/api/v1/umbfy/collaboration/discussions/content/" + seed.articleKey;
+    const inboxEndpoint = "/umbraco/management/api/v1/umbfy/collaboration/inbox";
+    const date = (offset: number) => {
+      const value = new Date();
+      value.setUTCDate(value.getUTCDate() + offset);
+      return value.toISOString().slice(0, 10);
+    };
+    async function task(title: string, dueDate: string) {
+      const response = await page.request.post(endpoint + "/tasks", {
+        headers, data: { title, body: "Review the current article.", priority: "normal", dueDate, assigneeKey },
+      });
+      expect(response.ok()).toBe(true);
+      return await response.json() as { threadKey: string; version: number };
+    }
+    const upcoming = await task("Review article heading", date(1));
+    const late = await task("Check overdue introduction", date(-1));
+    const future = await task("Plan future content update", date(15));
+    type Notification = { key: string; threadKey: string; eventType: string; read: boolean };
+    async function reminders() {
+      const response = await editor.request.get(inboxEndpoint, { headers: editorHeaders });
+      expect(response.ok()).toBe(true);
+      const items = (await response.json()).items as Notification[];
+      return items.filter(item => ["task-due", "task-overdue"].includes(item.eventType));
+    }
+    await expect.poll(async () => (await reminders()).map(item => item.eventType).sort(), { timeout: 90_000 })
+      .toEqual(["task-due", "task-overdue"]);
+    const initial = await reminders();
+    expect(initial.find(item => item.eventType === "task-due")?.threadKey).toBe(upcoming.threadKey);
+    expect(initial.find(item => item.eventType === "task-overdue")?.threadKey).toBe(late.threadKey);
+    expect(initial.some(item => item.threadKey === future.threadKey)).toBe(false);
+    const creatorInbox = await page.request.get(inboxEndpoint, { headers });
+    expect(creatorInbox.ok()).toBe(true);
+    expect(((await creatorInbox.json()).items as Notification[]).some(item =>
+      initial.some(reminder => reminder.key === item.key))).toBe(false);
+
+    await inbox.locator('uui-button[label="Refresh inbox"]').click();
+    const upcomingRow = inbox.locator("article.notification").filter({ hasText: "Task due soon" });
+    const overdueRow = inbox.locator("article.notification").filter({ hasText: "Task overdue" });
+    await expect(upcomingRow.getByText("Review article heading", { exact: true })).toBeVisible();
+    await expect(overdueRow.getByText("Check overdue introduction", { exact: true })).toBeVisible();
+    // Wait for the recipient-only live reminder peek, then let notifications close before capturing the dashboard.
+    const reminderPeek = editor.getByText("Open Collaboration in the header to review your assigned tasks.", { exact: true });
+    await expect(reminderPeek.first()).toBeVisible({ timeout: 45_000 });
+    await capture(editor, testInfo, "task-reminders-peek");
+    await expect(reminderPeek).toHaveCount(0, { timeout: 20_000 });
+    await expect(editor.getByText("New collaboration message", { exact: true })).toHaveCount(0, { timeout: 20_000 });
+    await capture(editor, testInfo, "task-reminders-inbox");
+
+    const header = editor.locator("umbfy-collaboration-header-app");
+    await header.locator("uui-button.header-trigger").click();
+    await expect(header.locator("button.message-row").filter({ hasText: "Task overdue" })).toBeVisible();
+    await expect(header.locator("button.message-row").filter({ hasText: "Task due soon" })).toBeVisible();
+    await capture(editor, testInfo, "task-reminders-header");
+    await header.locator('uui-button[label="Close collaboration"]').click();
+
+    // Read/dismiss must not re-queue an event. Changing a due date hides old reminders;
+    // a new due date has a new key. The reminder itself must not increment the task version.
+    await upcomingRow.locator('uui-button[label="Mark read"]').click();
+    await expect(upcomingRow.locator('uui-button[label="Mark unread"]')).toBeVisible();
+    await overdueRow.locator('uui-button[label="Dismiss notification"]').click();
+    await expect(overdueRow).toHaveCount(0);
+    const oldUpcoming = initial.find(item => item.threadKey === upcoming.threadKey)!;
+    const rescheduled = await page.request.put(endpoint + "/" + upcoming.threadKey + "/task", {
+      headers, data: { title: "Review article heading", priority: "normal", dueDate: date(15), assigneeKey, version: upcoming.version },
+    });
+    expect(rescheduled.status()).toBe(204);
+    const futureDue = await page.request.put(endpoint + "/" + future.threadKey + "/task", {
+      headers, data: { title: "Plan future content update", priority: "normal", dueDate: date(0), assigneeKey, version: future.version },
+    });
+    expect(futureDue.status()).toBe(204);
+    await expect.poll(async () => (await reminders()).map(item => item.threadKey), { timeout: 90_000 }).toEqual([future.threadKey]);
+    expect((await editor.request.put(inboxEndpoint + "/" + oldUpcoming.key, {
+      headers: editorHeaders, data: { action: "read" },
+    })).status()).toBe(404);
+
+    // A new sweep has processed the future task; the dismissed overdue event did not duplicate.
+    const next = (await reminders())[0];
+    expect(next.eventType).toBe("task-due");
+    const resolved = await page.request.put(endpoint + "/" + future.threadKey + "/request-status", {
+      headers, data: { version: future.version + 1, status: "resolved" },
+    });
+    expect(resolved.status()).toBe(204);
+    expect(await reminders()).toEqual([]);
+  } finally {
+    await editorContext.close();
+  }
+});

@@ -10,7 +10,8 @@ public sealed class NPocoDiscussionInboxStore(IScopeProvider scopeProvider) : ID
         $"SELECT n.* FROM {Table} n INNER JOIN {DiscussionTables.Threads} t ON n.threadKey = t.threadKey " +
         $"LEFT JOIN {DiscussionTables.Replies} r ON n.eventKey = r.replyKey AND r.threadKey = t.threadKey " +
         "WHERE n.recipientKey = @0 AND n.isDismissed = @1 AND t.isDeleted = @1 " +
-        "AND (n.eventKey = t.threadKey OR (r.replyKey IS NOT NULL AND r.isDeleted = @1))", recipient, false);
+        "AND (n.eventKey = t.threadKey OR (r.replyKey IS NOT NULL AND r.isDeleted = @1) " +
+        "OR (n.eventType IN (@2, @3) AND n.recipientKey = t.assigneeKey AND t.isResolved = @1))", recipient, false, EditorialTaskReminderRules.DueSoon, EditorialTaskReminderRules.Overdue);
 
     public long? FindCursor(Guid recipient, Guid key)
     {

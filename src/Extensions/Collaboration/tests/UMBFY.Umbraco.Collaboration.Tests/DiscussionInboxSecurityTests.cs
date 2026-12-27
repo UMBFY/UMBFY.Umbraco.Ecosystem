@@ -118,6 +118,38 @@ public sealed class DiscussionInboxSecurityTests
         Assert.Equal(0, store.Changes);
     }
 
+    [Fact]
+    public async Task Obsolete_task_reminders_are_hidden_from_list_count_and_mutation()
+    {
+        Guid recipient = Guid.NewGuid(), threadKey = Guid.NewGuid();
+        DiscussionResource resource = new("content", Guid.NewGuid());
+        DiscussionThread thread = new(threadKey, Guid.NewGuid(), "Creator", "Task", false, false, 1,
+            DateTime.UtcNow, DateTime.UtcNow, Task: new(recipient, "Editor", "open", "Task", "normal", "2026-12-28"));
+        Guid key = EditorialTaskReminderRules.EventKey(thread, recipient, EditorialTaskReminderRules.DueSoon)!.Value;
+        DiscussionInboxItem item = new(1, key, resource, threadKey, EditorialTaskReminderRules.DueSoon, DateTime.UtcNow, false);
+        var store = new Store(recipient, [item]);
+        var threads = new TestDiscussionStore();
+        threads.Threads.Add(new(resource, thread));
+        DiscussionInboxController controller = new(store, new Access(null), threads)
+        { ControllerContext = PropertyDiscussionSecurityTests.Principal(recipient) };
+        Assert.Single(Assert.IsType<DiscussionInboxPage>(Assert.IsType<OkObjectResult>(await controller.List()).Value).Items);
+
+        foreach (var changed in new[]
+        {
+            thread with { Task = thread.Task! with { DueDate = "2026-12-29" } },
+            thread with { Task = thread.Task! with { AssigneeKey = Guid.NewGuid() } },
+            thread with { Resolved = true },
+            thread with { Deleted = true },
+        })
+        {
+            threads.Threads[0] = new(resource, changed);
+            Assert.Empty(Assert.IsType<DiscussionInboxPage>(Assert.IsType<OkObjectResult>(await controller.List()).Value).Items);
+            Assert.Equal(0, Assert.IsType<DiscussionUnreadCount>(Assert.IsType<OkObjectResult>(await controller.UnreadCount()).Value).Count);
+            Assert.IsType<NotFoundResult>(await controller.Change(key, new("read")));
+        }
+        Assert.Equal(0, store.Changes);
+    }
+
     private sealed class Access(DiscussionResource? denied) : IDiscussionResourceAccess
     {
         public DiscussionResource? Denied { get; set; } = denied;

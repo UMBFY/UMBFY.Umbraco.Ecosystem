@@ -164,3 +164,18 @@ Replaces the pill-shaped dashboard view switch with a full-width native Umbraco 
 | Media section | [Media navigation](umbraco-18-dashboard-navigation-media.png) |
 
 The pre-existing validation host header logo did not render. The Discussions screenshot preserves visible keyboard focus. No credentials, logs or database are included.
+
+## Automatic task deadline reminders — local Umbraco 18.4.0 evidence (27 December 2026)
+
+The existing Collaboration Inbox and header Messages view now display upcoming and overdue notifications for the current assignee. The live recipient-only peek distinguishes deadline reminders from ordinary messages. The task title and due date appear in the inbox.
+
+- Actual Chromium, 1440 × 900, disposable project-reference host with a copy of the synthetic SQLite database. Final focused two-editor Playwright journey passed (31.7 seconds; 34.1 seconds total). Verified authorized recipient, both deadline stages, live notification peek, inbox and header, no premature future reminder, read/dismiss, new deadline, stale reminder suppression, and completion without reminder-induced task version changes. The test-only host scans every five seconds; normal default is 60 seconds.
+- Typecheck, lint, 79 frontend tests, build and 41 targeted backend tests per channel passed. Local verify hygiene and package architecture checks (6/6) passed. Umbraco 18 broader package tests (162/173) and integration tests (15/18) were incomplete due to unavailable Redis; the overall verification timed out. SQL Server, true multi-node and the new-head Umbraco 17 browser run remain release gates.
+
+| View | Real browser screenshot |
+| --- | --- |
+| Upcoming and overdue reminders | [Inbox](umbraco-18-task-reminders-inbox.png) |
+| Grouped deadline conversations | [Header Messages](umbraco-18-task-reminders-header.png) |
+| Live deadline notification | [Reminder peek](umbraco-18-task-reminders-peek.png) |
+
+The pre-existing validation-host logo did not render. No credentials, logs or database are included.

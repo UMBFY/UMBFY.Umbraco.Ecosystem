@@ -13,7 +13,7 @@ export interface DiscussionTarget {
 }
 export interface InboxItem extends DiscussionTarget {
   key: string;
-  eventType: "mention" | "reply" | "assignment" | "request-update";
+  eventType: "mention" | "reply" | "assignment" | "request-update" | "task-due" | "task-overdue";
   createdUtc: string;
   read: boolean;
 }
@@ -59,6 +59,8 @@ export function newUnreadEvents(previous: InboxItem[] | undefined, current: Inbo
 }
 
 export function inboxEventLabel(type: InboxItem["eventType"]): string {
+  if (type === "task-due") return "Task due soon";
+  if (type === "task-overdue") return "Task overdue";
   return type === "assignment" ? "Content change requested" : type === "request-update" ? "Change request updated" :
     type === "mention" ? "You were mentioned" : "New discussion reply";
 }

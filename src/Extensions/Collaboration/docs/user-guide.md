@@ -73,3 +73,10 @@ Open **Collaboration** in Content or Media. Use the **Inbox**, **Discussions** a
 5. Assignment and committed status/detail updates are available in Messages; active requests also appear in Changes independently of read status. Due dates are local calendar dates. Overdue is evaluated against the current user's local day. Automatic scheduled reminders are not implemented yet.
 
 Native resource and field-language access is rechecked. Losing access removes the task from lists and prevents opening or editing it. The author cannot grant content access by assigning a task.
+
+### Deadline reminders
+
+Tasks with a due date automatically receive an in-app reminder when approaching the deadline and another if overdue.
+The current assignee sees **Task due soon** or **Task overdue**, the task title and due date in Inbox; the header Messages app opens the same task conversation, and an online recipient receives a deadline notification peek.
+Mark reminders read/unread or dismiss them like other notifications. Dismissed reminders do not reappear for that same deadline and stage.
+Completing, cancelling, reassigning or rescheduling the task removes stale reminders from the inbox. Site administrators can configure the lead time, time zone and enablement in [Configuration](configuration.md).

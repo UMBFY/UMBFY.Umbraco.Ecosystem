@@ -29,15 +29,21 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
   #request?: AbortController;
   #unsubs: Array<() => void> = [];
   #timer?: number;
-  #peek?: () => void;
+  #peek?: (incoming: InboxItem[]) => void;
   #refreshAgain = false;
 
   constructor() {
     super();
     this.consumeContext(UMB_NOTIFICATION_CONTEXT, notifications => {
-      this.#peek = notifications ? () => notifications.peek("default", {
-        data: { headline: "New collaboration message", message: "Open Collaboration in the header to read and reply." },
-      }) : undefined;
+      this.#peek = notifications ? incoming => {
+        const reminders = incoming.filter(item => item.eventType === "task-due" || item.eventType === "task-overdue");
+        notifications.peek("default", {
+          data: reminders.length
+            ? { headline: reminders.length === 1 ? inboxEventLabel(reminders[0].eventType) : "Task deadline reminders",
+                message: "Open Collaboration in the header to review your assigned tasks." }
+            : { headline: "New collaboration message", message: "Open Collaboration in the header to read and reply." },
+        });
+      } : undefined;
     });
   }
 
@@ -117,7 +123,7 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
         this._items = page.items;
         this._count = count.count;
         this._error = "";
-        if (notify && incoming.length && !document.hidden) this.#peek?.();
+        if (notify && incoming.length && !document.hidden) this.#peek?.(incoming);
       } catch {
         if (request.signal.aborted) return;
         this._items = [];

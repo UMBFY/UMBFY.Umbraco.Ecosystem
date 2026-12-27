@@ -72,7 +72,7 @@ requests participating automatically. Reassignment resets the lifecycle to open.
 single Collaboration dashboard in each Content/Media section with native Inbox, Discussions and Tasks navigation tabs, retained view deep links and legacy Inbox redirects, with native create/edit task sidebars and a native content/media picker for dashboard task creation; list pages and board counts are bounded to the displayed page. States are mapped from
 Open/In progress/Awaiting review/Resolved/Cancelled to To do/In progress/In review/Completed/Cancelled. This preserves
 existing field request semantics and notification delivery. Revision-bound approval, variant-aware resource-wide tasks,
-automated due reminders and full production acceptance are still pending.
+automatic deadline notifications use the existing durable inbox; full production acceptance is still pending.
 Task fields: stable key, title, description, resource anchor, creator, authorized assignee, optional due date, priority,
 status, timestamps, optimistic version. Statuses ToDo/InProgress/InReview/Completed/Cancelled. Define permitted transitions
 and actors explicitly; assignment must not convey access to the resource. My Tasks, Assigned by Me, overdue and completed
@@ -118,6 +118,13 @@ presence or raw conflict payloads. Prefer scoped live invalidation backed by the
 
 Acceptance: retries, notification count accuracy, authorized user only, permissions rechecked on read, paging, expiry,
 restart, multiple nodes. Background reminders run once per due event.
+
+Reminder slice (owner approved 27 December 2026): upcoming and overdue notifications for the current authorized
+assignee, using existing notification table and deterministic task/assignee/date/stage identity. The site calendar
+zone, lead days and scan interval are configurable; no additional schema, external delivery or content mutation.
+The background sweep is bounded and resumes by thread key. A conditional parent-row write serializes duplicate
+emission and guards against stale task snapshots; inbox reads/counts/actions suppress completed, reassigned or
+rescheduled reminders. Per-user preferences, expiry/retention and SQL Server/distributed soak remain pending.
 
 ### COL-V2-08 — Team Workspace
 Native backoffice dashboard with My Tasks, Pending Reviews, Discussions and recent permitted events. Reuse Team Pulse
@@ -170,7 +177,7 @@ idempotent, permission checked again at execution, contract compatibility.
 | COL2-00 | Audit, decisions, compatible schema/data/API/UI design, test plan | Proposed |
 | COL2-01 | Presence regressions, persistence/permission foundation | Discussion persistence and access implemented; regression/upgrade verification pending |
 | COL2-02 | Discussions, mentions and recipient inbox | Discussion journey validated; mention/inbox tests passed on both channels, real two-editor U18 browser journey passed; U17 browser and release gates pending |
-| COL2-03 | Tasks, board, due-date notifications | First task slice implemented; automatic due reminders and production acceptance pending |
+| COL2-03 | Tasks, board, due-date notifications | Tasks, board and automatic due reminders implemented; production acceptance pending |
 | COL2-04 | Revision-bound review flow and workspace dashboard | Field request review status implemented; revision-bound approval workflow pending |
 | COL2-05 | Conflict reconciliation and culture awareness | Not started |
 | COL2-06 | Advisory reservations, optional activity, integration contracts | Not started |

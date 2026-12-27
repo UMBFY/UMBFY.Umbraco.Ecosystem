@@ -103,6 +103,8 @@ export class DiscussionInboxElement extends UmbLitElement {
             <div>
               <strong>${inboxEventLabel(item.eventType)}</strong>
               ${!item.read ? html`<uui-tag color="positive">Unread</uui-tag>` : ""}
+              ${item.task && (item.eventType === "task-due" || item.eventType === "task-overdue") ? html`
+                <p><strong>${item.task.title}</strong> · Due ${item.task.dueDate}</p>` : ""}
               <p>${item.resourceName} · ${item.resourceKind === "content" ? "Content" : "Media"}${item.property ? " · " + item.property.target.propertyName : ""}</p>
               ${item.property ? html`<uui-tag>${statusLabel(item.property.status)}</uui-tag>` : ""}
               <small>${new Date(item.createdUtc).toLocaleString()}</small>

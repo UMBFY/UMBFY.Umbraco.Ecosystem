@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { groupConversations, newUnreadEvents, type InboxItem } from "./discussion-inbox.model.js";
+import { groupConversations, newUnreadEvents, inboxEventLabel, type InboxItem } from "./discussion-inbox.model.js";
 
 const item = (key: string, threadKey: string, read = false, createdUtc = "2026-12-26T10:00:00Z"): InboxItem => ({
   key, threadKey, read, createdUtc, resourceKind: "content", resourceKey: "r", resourceName: "Article", eventType: "reply",
 });
 
 describe("discussion message presentation", () => {
+  it("distinguishes upcoming and overdue task notifications", () => {
+    expect(inboxEventLabel("task-due")).toBe("Task due soon");
+    expect(inboxEventLabel("task-overdue")).toBe("Task overdue");
+  });
   it("groups notifications by the discussion and counts only unread events", () => {
     const groups = groupConversations([item("1", "a"), item("2", "a", true), item("3", "b")]);
     expect(groups).toHaveLength(2);

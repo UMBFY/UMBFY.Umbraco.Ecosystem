@@ -124,7 +124,10 @@ public sealed class DiscussionInboxController(IDiscussionInboxStore store, IDisc
             thread = discussions.FindThread(item.Resource, item.ThreadKey);
             threads[item.ThreadKey] = thread;
         }
-        return thread is { Deleted: false } && await PropertyDiscussionProjection.CanReadAsync(properties, recipient, thread, cancellationToken).ConfigureAwait(false);
+        return thread is { Deleted: false } &&
+            (!EditorialTaskReminderRules.IsReminder(item.EventType) ||
+             EditorialTaskReminderRules.EventKey(thread, recipient, item.EventType) == item.Key) &&
+            await PropertyDiscussionProjection.CanReadAsync(properties, recipient, thread, cancellationToken).ConfigureAwait(false);
     }
 
     private Guid? Recipient() =>
