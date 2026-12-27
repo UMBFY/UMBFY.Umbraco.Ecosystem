@@ -1,6 +1,8 @@
 import { css, html, customElement, state, nothing } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
+import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
+import { DISCUSSION_CATALOG_MODAL } from "../services/discussion-catalog-modal.token.js";
 import { requestDiscussion } from "../services/discussions-api.js";
 
 import { discussionLink, inboxEventLabel, INBOX_PATH as PATH, type InboxItem, type InboxPage } from "../services/discussion-inbox.model.js";
@@ -85,6 +87,17 @@ export class DiscussionInboxElement extends UmbLitElement {
     }
   }
 
+  async #open(item: InboxItem): Promise<void> {
+    if (this._busy || !this.isConnected || !discussionLink(item)) return;
+    this._busy = true;
+    try { await umbOpenModal(this, DISCUSSION_CATALOG_MODAL, { data: item }); }
+    catch { /* Closing the sidebar is normal. */ }
+    finally {
+      this._busy = false;
+      if (this.isConnected) await this.#load();
+    }
+  }
+
   override render() {
     return html`
       <section aria-label="Personal inbox">
@@ -114,7 +127,8 @@ export class DiscussionInboxElement extends UmbLitElement {
               <small>${new Date(item.createdUtc).toLocaleString()}</small>
             </div>
             <div class="actions">
-              <uui-button look="primary" label="Open discussion" href=${discussionLink(item) ?? ""} ?disabled=${!discussionLink(item)}>Open discussion</uui-button>
+              <uui-button look="primary" label=${item.task ? "Open task" : "Open discussion"} ?disabled=${this._busy || !discussionLink(item)}
+                @click=${() => void this.#open(item)}>${item.task ? "Open task" : "Open discussion"}</uui-button>
               ${item.property && fieldLink(item.resourceKind, item.resourceKey, item.property.target) ? html`<uui-button label="Open property" href=${fieldLink(item.resourceKind, item.resourceKey, item.property.target)!}>Open property</uui-button>` : ""}
               <uui-button label=${item.read ? "Mark unread" : "Mark read"} ?disabled=${this._busy}
                 @click=${() => void this.#change(item, item.read ? "unread" : "read")}>${item.read ? "Mark unread" : "Mark read"}</uui-button>

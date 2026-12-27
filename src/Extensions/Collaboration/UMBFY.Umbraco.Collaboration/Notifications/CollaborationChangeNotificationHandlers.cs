@@ -48,7 +48,7 @@ public sealed class CollaborationContentSavedNotificationHandler
                         CollaborationChangeType.Saved,
                         content.Name,
                         actor,
-                        revision: UmbracoCollaborationResourceRevisionResolver.FromUmbracoVersionId(content.VersionId),
+                        revision: UmbracoCollaborationResourceRevisionResolver.FromUmbracoVersion(content.VersionId, content.UpdateDate),
                         cancellationToken: cancellationToken)
                     .ConfigureAwait(false);
             }
@@ -96,7 +96,7 @@ public sealed class CollaborationContentPublishedNotificationHandler
                         CollaborationChangeType.Published,
                         content.Name,
                         actor,
-                        revision: UmbracoCollaborationResourceRevisionResolver.FromUmbracoVersionId(content.VersionId),
+                        revision: UmbracoCollaborationResourceRevisionResolver.FromUmbracoVersion(content.VersionId, content.UpdateDate),
                         cancellationToken: cancellationToken)
                     .ConfigureAwait(false);
             }
@@ -144,7 +144,7 @@ public sealed class CollaborationMediaSavedNotificationHandler
                         CollaborationChangeType.Saved,
                         media.Name,
                         actor,
-                        revision: UmbracoCollaborationResourceRevisionResolver.FromUmbracoVersionId(media.VersionId),
+                        revision: UmbracoCollaborationResourceRevisionResolver.FromUmbracoVersion(media.VersionId, media.UpdateDate),
                         cancellationToken: cancellationToken)
                     .ConfigureAwait(false);
             }

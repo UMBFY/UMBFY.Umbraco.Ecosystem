@@ -258,8 +258,10 @@ export class CollaborationRealtimeClient {
    * conflict pushes as own-write races instead of "review latest".
    */
   #ownPersistGraceUntil = 0;
+  #ownPersistResourceKey?: string;
   #presenceHydrated = false;
   #reloadHandlers = new Set<() => Promise<boolean>>();
+  #reviewHandlers = new Set<() => Promise<boolean>>();
   #disposed = false;
   #heartbeatTimer?: ReturnType<typeof setInterval>;
   #users = new Map<string, PresenceUser>();
@@ -457,29 +459,29 @@ export class CollaborationRealtimeClient {
     return () => this.#reloadHandlers.delete(handler);
   }
 
-  async requestReloadLatest(options?: {
-    confirmDestructive?: boolean;
-  }): Promise<boolean> {
+  async requestReloadLatest(_options?: { confirmDestructive?: boolean }): Promise<boolean> {
+    // No workspace = no reload. Never acknowledge a fresh baseline without loading native data.
     for (const handler of this.#reloadHandlers) {
-      const handled = await handler();
-      if (handled) {
-        return true;
-      }
+      return handler();
     }
-
-    // No workspace adapter available — only re-resolve baseline awareness.
-    if (options?.confirmDestructive === false) {
-      return false;
-    }
-    await this.refreshBaseline();
-    return true;
+    return false;
   }
 
-  /**
-   * Mark a window after own save/publish clears dirty state (or when we can prove
-   * we are the only editor on the resource). Late ConflictRisk pushes settle quietly.
-   */
+  registerConflictReviewHandler(handler: () => Promise<boolean>): () => void {
+    this.#reviewHandlers.add(handler);
+    return () => this.#reviewHandlers.delete(handler);
+  }
+
+  async requestConflictReview(): Promise<boolean> {
+    for (const handler of this.#reviewHandlers) {
+      if (await handler()) return true;
+    }
+    return false;
+  }
+
+  /** Native persisted-data evidence from this workspace, never a user-level actor or presence guess. */
   markOwnPersistGrace(durationMs = 3000): void {
+    this.#ownPersistResourceKey = this.#currentResourceKey;
     this.#ownPersistGraceUntil = Date.now() + Math.max(0, durationMs);
   }
 
@@ -495,7 +497,7 @@ export class CollaborationRealtimeClient {
   }
 
   isInOwnPersistGrace(): boolean {
-    return Date.now() < this.#ownPersistGraceUntil;
+    return !!this.#currentResourceKey && this.#ownPersistResourceKey === this.#currentResourceKey && Date.now() < this.#ownPersistGraceUntil;
   }
 
   async refreshBaseline(): Promise<CollaborationConflictInfo | undefined> {
@@ -504,11 +506,14 @@ export class CollaborationRealtimeClient {
       return undefined;
     }
 
+    const resourceKey = this.#currentResourceKey;
+    const generation = this.#resourceClaimGeneration;
     try {
       const ack = await connection.invoke<{
         accepted?: boolean;
         state?: ConflictStateDto;
       }>("RefreshBaseline");
+      if (resourceKey !== this.#currentResourceKey || generation !== this.#resourceClaimGeneration) return undefined;
       if (ack?.state) {
         this.#applyConflictState(ack.state);
       }
@@ -524,11 +529,14 @@ export class CollaborationRealtimeClient {
       return this.#currentConflict;
     }
 
+    const resourceKey = this.#currentResourceKey;
+    const generation = this.#resourceClaimGeneration;
     try {
       const ack = await connection.invoke<{
         accepted?: boolean;
         state?: ConflictStateDto;
       }>("GetConflictState");
+      if (resourceKey !== this.#currentResourceKey || generation !== this.#resourceClaimGeneration) return undefined;
       if (ack?.state) {
         this.#applyConflictState(ack.state);
       }
@@ -547,6 +555,10 @@ export class CollaborationRealtimeClient {
   ): Promise<void> {
     const key = `${claim.resourceType}:${claim.resourceId}`;
     const generation = ++this.#resourceClaimGeneration;
+    if (key !== this.#currentResourceKey) {
+      this.#ownPersistGraceUntil = 0;
+      this.#ownPersistResourceKey = undefined;
+    }
     const connection = this.#connection;
     if (!connection || connection.state !== HubConnectionState.Connected) {
       // Remember intent so reconnect can restore resource presence.
@@ -596,6 +608,9 @@ export class CollaborationRealtimeClient {
   }
 
   async clearCurrentResource(): Promise<void> {
+    ++this.#resourceClaimGeneration;
+    this.#ownPersistGraceUntil = 0;
+    this.#ownPersistResourceKey = undefined;
     const connection = this.#connection;
     const hadResource = this.#currentResourceKey !== undefined;
     this.#currentResourceKey = undefined;
@@ -825,6 +840,7 @@ export class CollaborationRealtimeClient {
     this.#resourcePresenceListeners.clear();
     this.#teamPulseOpenListeners.clear();
     this.#reloadHandlers.clear();
+    this.#reviewHandlers.clear();
     await this.stop();
     this.#currentResourceKey = undefined;
     this.#currentResourceLabel = undefined;
@@ -857,6 +873,7 @@ export class CollaborationRealtimeClient {
     this.#resourcePresenceListeners.clear();
     this.#teamPulseOpenListeners.clear();
     this.#reloadHandlers.clear();
+    this.#reviewHandlers.clear();
     this.#users.clear();
     this.#locations.clear();
     this.#resourcePresenceIndex = createEmptyResourcePresenceIndex();
@@ -868,6 +885,7 @@ export class CollaborationRealtimeClient {
     this.#currentConflict = undefined;
     this.#conflictUiDismissed = false;
     this.#ownPersistGraceUntil = 0;
+    this.#ownPersistResourceKey = undefined;
     this.#presenceHydrated = false;
     this.#authenticatedUserKey = undefined;
     this.#lastActivityAt = Date.now();
@@ -1391,16 +1409,12 @@ export class CollaborationRealtimeClient {
       return;
     }
 
-    // Verified server actor matches this session — open own-persist grace so delayed
-    // ConflictRisk / RemoteChangeAvailable from our write settle without a reload prompt.
-    const self = this.#authenticatedUserKey;
-    if (
-      mapped.actorKind === "User" &&
-      self &&
-      mapped.actorKey &&
-      mapped.actorKey.toLowerCase() === self.toLowerCase()
-    ) {
-      this.markOwnPersistGrace();
+    // An authenticated actor is a user, not a tab. A same-account save in
+    // another tab must not mark this workspace as freshly persisted.
+    if (mapped.resourceKey === this.#currentResourceKey &&
+        (mapped.actorKind !== "User" || mapped.actorKey?.toLowerCase() !== this.#authenticatedUserKey?.toLowerCase())) {
+      this.#ownPersistGraceUntil = 0;
+      this.#ownPersistResourceKey = undefined;
     }
 
     for (const listener of this.#changeListeners) {

@@ -4,9 +4,15 @@
 
 ### Fixed
 
+- Conflict revision identity includes the persisted update date as well as the Umbraco version id so an in-place save of an existing draft can invalidate another editor’s baseline. Existing revision tokens remain opaque.
+
 - Presence heartbeats that arrive in a burst (queued behind a server or network stall) are acknowledged without reprocessing instead of throwing `HubException: Collaboration request rate exceeded.` and logging errors.
 
 ### Added (V2 development preview)
+
+- **Unified activity sidebar:** header Messages and Changes and the dashboard Inbox open the same native discussion/task details sidebar as the discussion catalog and task board. Reply, review and task actions remain available without leaving the current page. Opening a header message still marks its grouped notifications read; the sidebar rechecks access and refreshes on live inbox updates and while visible. The item workspace is now a list, with native New discussion, activity and task create/edit sidebars. Authors retain comment/reply edit and removal inside the activity sidebar. Full workspace links remain available from dashboard/header and property links retain the exact field target.
+
+- **Saved-change review:** a native Collaboration sidebar compares the original, unsaved and latest saved top-level property values on the current authorized page/media scope. Identifies overlapping, identical, remote-only and local-only changes. Supported text, number and boolean editors can be reviewed; complex, missing or segmented fields are manual-only. No automatic merge or save; copy local text or return to editing, with explicit confirmation before a dirty reload. Conflict warnings no longer disappear because another editor left or used the same account; a native persisted-data change, not clearing a dirty flag, establishes own-workspace persistence evidence. No schema or server contract changes.
 
 - **Consistent fonts:** the header popup, the item workspace and the field sidebar now use the backoffice font and text sizes everywhere. Message, change and discussion rows fell back to the browser's default font.
 

@@ -45,7 +45,8 @@ revocation, restricted start nodes, stale event ordering. Verify no resource nam
 Persistent threads anchored to stable resource GUID and type; optional culture/segment, property GUID and block key.
 Begin with page/media threads, then property/block anchors supported by native workspaces. No guessed block serialization.
 Owner UX direction: a global list of accessible discussions with native sidebar activity timeline (actor, date, type,
-current status), and a chat-style header app with unread badge, inline reply and recipient-only notification peek.
+current status), and a chat-style header app with unread badge, replies in the native activity sidebar and recipient-only notification peek.
+The Inbox and header Messages/Changes open the same activity sidebar as the catalog and task board, without navigating away. The item workspace lists discussions/tasks; New discussion, task creation, activity and edit actions use native sidebars. Authors retain optimistic edit/remove operations inside activity. The item workspace and property editor remain available through explicit links.
 Use the same inbox for review/approval requests and assigned tasks when those workflows exist.
 Property-level slice (owner approved additive migration on 27 December 2026): native field action using the supported
 property-action extension, all registered editor UI aliases, stable persisted property GUID and saved culture. Notes and
@@ -153,6 +154,14 @@ as collaboration history. Do not send property values over presence broadcasts.
 Acceptance: local-only, remote-only, same value, conflicting changes, revision changes during review, language variant,
 multiple tabs, unsupported editors, permission revoked, unsaved data preserved.
 
+Implementation slice: native read-only sidebar (original persisted, local draft, fresh native Management GET). Only
+the selected saved authorized language plus invariant fields is projected; unknown and unsupported editors are
+manual-only. Explicit reload is not presented as review itself; no native reload, refresh, or save occurs on opening.
+Revalidate resource, workspace, language and latest revision around the read. Do not infer own persistence from
+presence, same-account actor, or undo. No automatic per-field apply in this slice: a later implementation must prove
+revision-conditional native workspace apply and safe preservation of unrelated dirt, including block editors, before
+introducing writes.
+
 ### COL-V2-06 — Optional reservations
 Advisory reservations initially (explicit owner approval required). Resource/culture scope, unique ownership lease,
 bounded expiry, renewal and administrator release, native authorization, deterministic concurrency across nodes. Explain
@@ -232,7 +241,7 @@ idempotent, permission checked again at execution, contract compatibility.
 | COL2-02 | Discussions, mentions and recipient inbox | Discussion journey validated; mention/inbox tests passed on both channels, real two-editor U18 browser journey passed; U17 browser and release gates pending |
 | COL2-03 | Tasks, board, due-date notifications | Tasks, board and automatic due reminders implemented; production acceptance pending |
 | COL2-04 | Revision-bound review flow and workspace dashboard | Field request review status implemented; revision-bound approval workflow pending |
-| COL2-05 | Conflict reconciliation and culture awareness | Whole-page language scope implemented; dual-channel verification pending; conflict reconciliation remains |
+| COL2-05 | Conflict reconciliation and culture awareness | Whole-page language scope passed both channels and merged (#560). Read-only three-way conflict review and native reload safeguards implemented; dual-channel verification pending. Per-field apply and complex merge remain. |
 | COL2-06 | Advisory reservations, optional activity, integration contracts | Not started |
 | COL2-07 | Cross-package/upgrade/load/QA, docs, release candidate | Not started |
 
@@ -246,7 +255,7 @@ idempotent, permission checked again at execution, contract compatibility.
   soak Redis and notification delivery. Confirm no performance regression in normal editing/save/publish.
 - Pack 2.0.0 and validate dependencies, static assets, licence, changelog, documentation and Marketplace metadata.
   Review schema and privacy model, all owner decisions, tests and CI before ready-for-review. Owner alone merges/releases.
-- The first slice has real browser evidence for both Umbraco channels (see [screenshots](screenshots/v2/README.md)). The next adds a third additive table for notifications, resource-filtered editor lookup, and recipient-scoped list/count/read/unread/dismiss APIs. Notification metadata contains no discussion text or email. Mentions are explicit selections on new discussions and replies (up to 10); search returns up to 20 permitted names from a bounded set. Reply/mention overlap emits one event per recipient. The database guarantees uniqueness per committed event and recipient, not idempotency of repeated HTTP discussion-create requests. The header inbox uses recipient-scoped live invalidation with a visible-tab polling fallback; expiry/retention and broader load/SQL Server/upgrade coverage remain release work. Existing field anchors now have consistent scope labels and variant-first navigation; the language-aware focus matcher does not target a different culture or segment. The subsequent language-aware slice adds one persisted culture per new variant-page discussion or task (existing records remain item-wide), permission-filtered choices and assignments, and scoped review actions and notifications. A dedicated multilingual Playwright fixture and regression tests are included; dual-channel results remain pending. See the [scope screenshot evidence](screenshots/v2/umbraco-17-discussion-scope-tasks.png) from the preceding scope-label commit. Do not merge until all accepted milestones and gates pass.
+- The first slice has real browser evidence for both Umbraco channels (see [screenshots](screenshots/v2/README.md)). The next adds a third additive table for notifications, resource-filtered editor lookup, and recipient-scoped list/count/read/unread/dismiss APIs. Notification metadata contains no discussion text or email. Mentions are explicit selections on new discussions and replies (up to 10); search returns up to 20 permitted names from a bounded set. Reply/mention overlap emits one event per recipient. The database guarantees uniqueness per committed event and recipient, not idempotency of repeated HTTP discussion-create requests. The header inbox uses recipient-scoped live invalidation with a visible-tab polling fallback; expiry/retention and broader load/SQL Server/upgrade coverage remain release work. Existing field anchors now have consistent scope labels and variant-first navigation; the language-aware focus matcher does not target a different culture or segment. The subsequent language-aware slice adds one persisted culture per new variant-page discussion or task (existing records remain item-wide), permission-filtered choices and assignments, and scoped review actions and notifications. The dedicated multilingual fixture and regression tests passed CI and browser validation on both U17 and U18 in PR #560. See the [scope screenshot evidence](screenshots/v2/umbraco-17-discussion-scope-tasks.png) from the preceding scope-label commit. Do not merge until all accepted milestones and gates pass.
 
 ### Scope-label browser evidence (preceding commit)
 

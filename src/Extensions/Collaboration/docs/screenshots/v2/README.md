@@ -198,3 +198,44 @@ Active tasks now use a shared deadline presentation: red for overdue, stronger a
 | Content workspace | [Deadline workspace](umbraco-18-task-deadline-workspace.png) |
 
 The existing validation-host header logo did not render. No credentials, logs or host database are included.
+
+## Multilingual page collaboration — dual-channel CI (27 December 2026)
+
+The previous scope slice in PR #560 was merged after CI, Starter Kit QA and both Collaboration browser jobs passed.
+The following six actual 1440 × 900 Chromium screenshots were extracted from [the successful browser run 52120437137](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/52120437137), head commit `64ab323062e6e71ce5486d2871be1464682bfe95`. They show one independently selected Arabic page scope, task assignment and the authorized Arabic editor's activity. These validate multilingual collaboration, not the new conflict-review feature.
+
+| View | Umbraco 17 | Umbraco 18 |
+| --- | --- | --- |
+| Language-specific workspace | [Screenshot](umbraco-17-language-workspace.png) | [Screenshot](umbraco-18-language-workspace.png) |
+| Task language and assignee | [Screenshot](umbraco-17-language-task-sidebar.png) | [Screenshot](umbraco-18-language-task-sidebar.png) |
+| Arabic editor activity | [Screenshot](umbraco-17-language-assignee-activity.png) | [Screenshot](umbraco-18-language-assignee-activity.png) |
+
+
+## Unified sidebar routing — PR #568 interim browser evidence
+
+Actual Chromium 1440 × 900 captures from [run 52153271885](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/52153271885), tested head `6f8479a2400cf4c5af577cbd83c1a7ab365c0790`. The assignee picker and task scenarios passed on both channels. The full run was **not green**: mention and conflict-review assertions failed. Only fully visible authentic captures are retained here; these precede the new workspace sidebar changes. The next run must validate and capture the new discussion create/edit/workspace and conflict review.
+
+| State | Screenshot |
+| --- | --- |
+| Existing assignee picker (U17) | [Screenshot](pr568-umbraco-17-assignee-picker.png) |
+| Existing assignee picker (U18) | [Screenshot](pr568-umbraco-18-assignee-picker.png) |
+| Inbox task details (U18) | [Screenshot](pr568-umbraco-18-inbox-task-sidebar.png) |
+| Header task details (U18) | [Screenshot](pr568-umbraco-18-header-task-sidebar.png) |
+
+No credentials, tokens or logs are included.
+
+
+## Workspace discussion and task sidebars — dual-channel browser evidence
+
+The new screenshots below come from actual Chromium 1440 × 900 captures of [run 52156594131](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/52156594131), tested commit `2617935c1b6d1b1ebfed7c033ce58f79e3d9aedf`. All eight discussion, task, header, field, dashboard, reminder, deadline and multilingual scenarios passed on **both** Umbraco channels. The separate conflict review scenario failed to receive its conflict-risk update; these screenshots establish the sidebar journeys only, not overall merge readiness. Finite UI animations were disabled during screenshots so the sidebars and footer actions are fully visible.
+
+| State | Umbraco 17 | Umbraco 18 |
+| --- | --- | --- |
+| Create discussion | [Screenshot](pr568-workspace-umbraco-17-discussion-create-sidebar.png) | [Screenshot](pr568-workspace-umbraco-18-discussion-create-sidebar.png) |
+| View discussion and reply | [Screenshot](pr568-workspace-umbraco-17-discussion-and-reply.png) | [Screenshot](pr568-workspace-umbraco-18-discussion-and-reply.png) |
+| Edit discussion comment | [Screenshot](pr568-workspace-umbraco-17-discussion-edit-sidebar.png) | [Screenshot](pr568-workspace-umbraco-18-discussion-edit-sidebar.png) |
+| View discussion from Inbox | [Screenshot](pr568-workspace-umbraco-17-inbox-discussion-sidebar.png) | [Screenshot](pr568-workspace-umbraco-18-inbox-discussion-sidebar.png) |
+| Create task | [Screenshot](pr568-workspace-umbraco-17-task-create-sidebar.png) | [Screenshot](pr568-workspace-umbraco-18-task-create-sidebar.png) |
+| Edit task | [Screenshot](pr568-workspace-umbraco-17-task-edit-sidebar.png) | [Screenshot](pr568-workspace-umbraco-18-task-edit-sidebar.png) |
+| View overdue task in item workspace | [Screenshot](pr568-workspace-umbraco-17-task-deadline-workspace.png) | [Screenshot](pr568-workspace-umbraco-18-task-deadline-workspace.png) |
+| View task from header | [Screenshot](pr568-workspace-umbraco-17-header-task-sidebar.png) | [Screenshot](pr568-workspace-umbraco-18-header-task-sidebar.png) |

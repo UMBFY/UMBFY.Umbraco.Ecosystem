@@ -22,7 +22,7 @@ If someone else saves a change to the resource you have open, Collaboration can 
 
 Open the single Collaboration icon in the backoffice header. A red badge shows unread messages (not the number of online users). Use the connected Messages, Changes and Team buttons to switch views.
 
-- **Messages:** mentions, replies and request notifications, with All / Unread filters and inline replies.
+- **Messages:** mentions, replies and request notifications, with All / Unread filters and replies in the native activity sidebar.
 - **Changes:** active field change requests you assigned or received, even after their notifications have been read. Open a request to update its status or navigate to its property.
 - **Team:** live Team Pulse, with online users and current-resource collaborators prioritized.
 
@@ -64,6 +64,10 @@ Editors do not configure Redis. Ask your administrator to enable distributed mod
 
 Open **Collaboration** in Content or Media. Use the **Inbox**, **Discussions** and **Tasks** navigation tabs to switch within the same dashboard. Inbox shows your notifications; Discussions lists accessible threads; Tasks shows assignments and the task board. The selected view is retained on refresh. Older Collaboration inbox bookmarks redirect automatically.
 
+## Discussion activity (V2 preview)
+
+Open the Collaboration workspace on a saved content or media item. Use **New discussion** to open the sidebar, choose the saved language if applicable, enter a message and optionally mention an editor. The workspace remains a clean filtered list. Selecting any discussion or task opens its activity sidebar; replies, permitted status changes and authors’ comment edits/removals happen there. Close the sidebar to return to the list. Inbox, Discussions, Tasks and the header use the same activity view. A direct discussion link opens the corresponding activity sidebar.
+
 ## Editorial tasks (V2 preview)
 
 1. Open a saved content/media item and select **Collaboration → New task**. Enter title, description, priority and optional due date. On multilingual documents, choose the saved language (the workspace defaults to its current variant). For invariant content or media, there is no language selector. A new discussion or task applies only to the selected language; create another separately for another language. Then select **Add assignee**: the sidebar lists the users who can open the item in that language, with their user groups. Select one and choose **Choose**, or search by name first.
@@ -91,3 +95,9 @@ The list, board, Inbox, header Messages/Changes, the content/media workspace and
 Completed or cancelled tasks, those without a date, and deadlines more than three days away remain neutral.
 The display uses the editor’s local calendar (like the overdue filter); the configurable site-wide notification
 schedule is separate and has not changed. The display refreshes when an open view crosses into a new calendar day.
+
+### Reviewing saved changes
+
+When another editor saves a currently open item, Collaboration highlights the **Changes** tab in the header. Select **Review changes** to open a sidebar: the original saved field, your draft and the latest saved field are shown together when supported. Both-edited fields appear first; shared fields and the selected permitted language are included. A complex editor, segment, missing field or oversized value is marked for manual review rather than interpreted or overwritten. The panel does not compare every native metadata change, block or language.
+
+Use **Copy your text** when you need to preserve a supported text edit, then **Return to editing** to manually reconcile in the original field. **Reload saved version** is optional and requires explicit confirmation if the workspace is dirty. Opening, refreshing or closing the sidebar does not save or discard anything. If the item, language, revision, or workspace changes during review, refresh the comparison. Native save and publish remain available; this is advisory, not a lock or automatic merge.

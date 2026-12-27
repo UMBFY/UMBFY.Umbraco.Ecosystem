@@ -11,6 +11,8 @@ export interface DiscussionTarget {
   property?: PropertyDiscussionView | null;
   resourceCulture?: string | null;
   task?: EditorialTask | null;
+  /** The activity is already opened from the affected workspace. */
+  workspace?: boolean;
 }
 export interface InboxItem extends DiscussionTarget {
   key: string;

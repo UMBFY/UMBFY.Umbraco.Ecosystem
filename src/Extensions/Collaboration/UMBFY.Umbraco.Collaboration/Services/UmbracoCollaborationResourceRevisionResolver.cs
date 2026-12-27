@@ -9,7 +9,7 @@ using Umbraco.Cms.Core.Services;
 namespace UMBFY.Umbraco.Collaboration.Services;
 
 /// <summary>
-/// Maps Umbraco content/media VersionId to opaque Collaboration revision tokens.
+/// Maps Umbraco content/media version and persisted update date to opaque Collaboration revision tokens.
 /// </summary>
 public sealed class UmbracoCollaborationResourceRevisionResolver : ICollaborationResourceRevisionResolver
 {
@@ -43,32 +43,38 @@ public sealed class UmbracoCollaborationResourceRevisionResolver : ICollaboratio
 
         try
         {
-            int? versionId = resource.Type switch
+            ResourceRevision? revision = resource.Type switch
             {
-                CollaborationResourceType.Content => _contentService.GetById(key)?.VersionId,
-                CollaborationResourceType.Media => _mediaService.GetById(key)?.VersionId,
+                CollaborationResourceType.Content => _contentService.GetById(key) is { } content
+                    ? FromUmbracoVersion(content.VersionId, content.UpdateDate) : null,
+                CollaborationResourceType.Media => _mediaService.GetById(key) is { } media
+                    ? FromUmbracoVersion(media.VersionId, media.UpdateDate) : null,
                 _ => null,
             };
 
-            if (versionId is null or <= 0)
-            {
-                return Task.FromResult<ResourceRevision?>(null);
-            }
-
-            return Task.FromResult(ResourceRevision.TryCreate(
-                versionId.Value.ToString(CultureInfo.InvariantCulture)));
+            return Task.FromResult(revision);
         }
         catch (Exception ex)
         {
             _logger.LogWarning(
                 ex,
-                "UMBFY Collaboration could not resolve VersionId for {ResourceKey}.",
+                "UMBFY Collaboration could not resolve the persisted revision for {ResourceKey}.",
                 resource.Key);
             return Task.FromResult<ResourceRevision?>(null);
         }
     }
 
-    /// <summary>Maps a known Umbraco version id from a post-success notification entity.</summary>
+    /// <summary>
+    /// Umbraco can save an existing draft/version in place. Include its persisted
+    /// update date so another save of the same VersionId does not appear unchanged.
+    /// Tokens remain bounded and opaque; no content values are included.
+    /// </summary>
+    public static ResourceRevision? FromUmbracoVersion(int versionId, DateTime updateDate)
+        => versionId > 0 && updateDate != default
+            ? ResourceRevision.TryCreate(FormattableString.Invariant($"{versionId}:{updateDate.Ticks}"))
+            : null;
+
+    /// <summary>Legacy mapping for callers that only have a version id.</summary>
     public static ResourceRevision? FromUmbracoVersionId(int versionId) =>
         versionId > 0
             ? ResourceRevision.TryCreate(versionId.ToString(CultureInfo.InvariantCulture))

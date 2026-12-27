@@ -6,6 +6,7 @@ import {
   state,
 } from "@umbraco-cms/backoffice/external/lit";
 import { UmbHeaderAppButtonElement } from "@umbraco-cms/backoffice/components";
+import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
 import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { CollaborationConflictGuard } from "../services/collaboration-conflict.service.js";
 import { CollaborationEditingContextService } from "../services/collaboration-editing-context.service.js";
@@ -142,16 +143,8 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
   }
 
   get #viewModel(): TeamPulseViewModel {
-    const suppressOwnWritePrompt =
-      collaborationRealtimeClient.isInOwnPersistGrace() ||
-      collaborationRealtimeClient.isSoloEditorOnCurrentResource();
-    const conflictForUi =
-      suppressOwnWritePrompt &&
-      (this._conflict?.state === "ConflictRisk" ||
-        this._conflict?.state === "RemoteChangeAvailable")
-        ? undefined
-        : this._conflict;
-
+    // Presence cannot prove that another tab or a departed editor did not save.
+    const conflictForUi = this._conflict;
     return buildTeamPulseViewModel({
       users: this._users,
       locations: this._locations,
@@ -218,7 +211,6 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
     this._focusCollaborators = [];
     collaborationRealtimeClient.clearTeamPulseFocus();
     const panel = this.shadowRoot?.querySelector("umbfy-collaboration-discussion-panel");
-    if (this._tab === "messages" && this._unread) panel?.showList();
     void panel?.refresh();
   };
 
@@ -232,7 +224,11 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
   };
 
   #reviewLatest = async (): Promise<void> => {
-    await collaborationRealtimeClient.requestReloadLatest();
+    this.#close();
+    if (!await collaborationRealtimeClient.requestConflictReview()) {
+      const notifications = await this.getContext(UMB_NOTIFICATION_CONTEXT);
+      notifications?.peek("warning", { data: { headline: "Collaboration", message: "Open the affected content or media item to review its saved changes." } });
+    }
   };
 
   render() {
@@ -284,6 +280,7 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
                 aria-label=${this._tab === "changes" ? "Changes" : "Messages"}
                 .tab=${this._tab}
                 ?hidden=${this._tab === "team"}
+                @collaboration-open-discussion=${this.#close}
                 @collaboration-unread-count=${(event: CustomEvent<number | undefined>) => { this._unread = event.detail; }}
               ></umbfy-collaboration-discussion-panel>
               ${this._tab === "team" ? this.#renderTeamPulse(model) : nothing}
@@ -319,7 +316,7 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
                     <div class="conflict-copy">
                       ${model.conflict?.state === "ConflictRisk"
                         ? "Your unsaved changes are still here."
-                        : "Reload when you are ready to see the latest version."}
+                        : "Compare the latest saved changes before reloading."}
                     </div>
                   </div>
                 </div>
@@ -331,7 +328,7 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
                       : "default"}
                     label="Review latest"
                     @click=${this.#reviewLatest}
-                    >Review latest</uui-button
+                    >Review changes</uui-button
                   >
                   <uui-button look="secondary" label="Dismiss" @click=${this.#dismissConflict}
                     >Dismiss</uui-button
