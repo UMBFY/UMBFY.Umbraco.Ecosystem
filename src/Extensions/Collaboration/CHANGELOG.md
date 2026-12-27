@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Conflict revision identity includes the persisted update date as well as the Umbraco version id so an in-place save of an existing draft can invalidate another editor’s baseline. Existing revision tokens remain opaque.
+
 - Presence heartbeats that arrive in a burst (queued behind a server or network stall) are acknowledged without reprocessing instead of throwing `HubException: Collaboration request rate exceeded.` and logging errors.
 
 ### Added (V2 development preview)

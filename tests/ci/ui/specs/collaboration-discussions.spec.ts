@@ -955,6 +955,10 @@ test("Conflict review compares another editor's saved changes without discarding
     const values = document.values.map((v: { alias: string; value: unknown }) => v.alias === "summary" ? { ...v, value: latest } : v);
     const saved = await other.request.put(endpoint, { headers, data: { template: document.template, values, variants: document.variants } });
     expect(saved.ok()).toBe(true);
+    // A 2xx from native save alone is insufficient: verify the changed property was persisted.
+    const persisted = await other.request.get(endpoint, { headers });
+    expect(persisted.ok()).toBe(true);
+    expect((await persisted.json()).values.find((v: { alias: string }) => v.alias === "summary")?.value).toBe(latest);
     await expect(trigger).toHaveAttribute("label", /conflict risk/i, { timeout: 30_000 });
     await otherContext.close(); // The warning must survive the remote editor leaving.
     await expect(trigger).toHaveAttribute("label", /conflict risk/i);
