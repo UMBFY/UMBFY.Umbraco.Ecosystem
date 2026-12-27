@@ -1,3 +1,4 @@
+import { DISCUSSION_CREATE_MODAL_ALIAS } from "./services/discussion-create-modal.token.js";
 import { CONFLICT_REVIEW_MODAL_ALIAS } from "./services/conflict-review-modal.token.js";
 import { EDITORIAL_TASK_MODAL_ALIAS } from "./services/editorial-task-modal.token.js";
 import { ASSIGNEE_PICKER_MODAL_ALIAS } from "./services/assignee-picker-modal.token.js";
@@ -7,6 +8,8 @@ export const HEADER_APP_ALIAS = "UMBFY.Collaboration.HeaderApp";
 export const HEADER_APP_WEIGHT = 850;
 
 export const manifests: Array<UmbExtensionManifest> = [
+  { type: "modal", alias: DISCUSSION_CREATE_MODAL_ALIAS, name: "New discussion",
+    element: () => import("./components/discussion-create-modal.element.js") },
   { type: "modal", alias: CONFLICT_REVIEW_MODAL_ALIAS, name: "Review saved changes",
     element: () => import("./components/conflict-review-modal.element.js") },
   {

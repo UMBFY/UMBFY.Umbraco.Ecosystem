@@ -23,6 +23,8 @@ export class DiscussionConversationElement extends UmbLitElement {
   @state() private _busy = false;
   @state() private _loading = false;
   @state() private _error = "";
+  @state() private _edit?: { path: string; version: number; body: string };
+  @state() private _remove?: { path: string; version: number };
   #request?: AbortController;
   #deadlineClock = new TaskDeadlineClock(this);
   #generation = 0;
@@ -51,6 +53,8 @@ export class DiscussionConversationElement extends UmbLitElement {
       this._body = "";
       this._mentions = [];
       this._busy = false;
+      this._edit = undefined;
+      this._remove = undefined;
       void this.refresh();
     }
   }
@@ -70,7 +74,7 @@ export class DiscussionConversationElement extends UmbLitElement {
     return this.target ? resourcePath(this.target.resourceKind, this.target.resourceKey) + "/" + this.target.threadKey : undefined;
   }
 
-  async #api<T>(path: string, method: "GET" | "POST" | "PUT" = "GET", body?: unknown, signal?: AbortSignal): Promise<T> {
+  async #api<T>(path: string, method: "GET" | "POST" | "PUT" | "DELETE" = "GET", body?: unknown, signal?: AbortSignal): Promise<T> {
     const auth = await this.getContext(UMB_AUTH_CONTEXT);
     if (!auth) throw new Error("Not authenticated");
     return requestDiscussion<T>(await auth.getOpenApiConfiguration(), path, method, body, signal);
@@ -180,7 +184,7 @@ export class DiscussionConversationElement extends UmbLitElement {
     const generation = this.#generation;
     try {
       await umbOpenModal(this, EDITORIAL_TASK_MODAL, { data: {
-        resource: { kind: target.resourceKind, key: target.resourceKey, name: target.resourceName },
+        resource: { kind: target.resourceKind, key: target.resourceKey, name: target.resourceName || undefined },
         task: thread.task, version: thread.version, threadKey: thread.threadKey,
         existingScope: discussionScopeLabel(thread.property?.target, thread.resourceCulture),
       } });
@@ -194,12 +198,57 @@ export class DiscussionConversationElement extends UmbLitElement {
     this.dispatchEvent(new CustomEvent("discussion-navigate", { bubbles: true, composed: true }));
   };
 
+  async #changeComment(path: string, version: number, body?: string): Promise<void> {
+    if (this._busy || (body !== undefined && (!body.trim() || body.length > 4000))) return;
+    const generation = this.#generation;
+    this._busy = true;
+    this._error = "";
+    try {
+      if (body === undefined) await this.#api(path + "?version=" + version, "DELETE");
+      else await this.#api(path, "PUT", { version, body });
+      if (generation !== this.#generation) return;
+      this._edit = undefined;
+      this._remove = undefined;
+      await this.refresh();
+      this.dispatchEvent(new CustomEvent("discussion-updated", { bubbles: true, composed: true }));
+    } catch {
+      if (generation === this.#generation) {
+        await this.refresh();
+        this._error = "The comment changed or the action is no longer allowed. Refresh and try again.";
+        this._edit = undefined;
+        this._remove = undefined;
+      }
+    } finally { if (generation === this.#generation) this._busy = false; }
+  }
+
+  #authorActions(item: DiscussionThread | DiscussionReply) {
+    const root = this.#path;
+    if (!root || !item.isAuthor || item.deleted || !this._thread || ("replyKey" in item && item.activityType && item.activityType !== "reply")) return nothing;
+    const path = "replyKey" in item ? root + "/replies/" + item.replyKey : root;
+    return html`<div class="actions">
+      ${!this._thread.resolved && !this._thread.deleted ? html`<uui-button label="Edit comment" ?disabled=${this._busy}
+        @click=${() => { this._edit = { path, version: item.version, body: item.body }; this._remove = undefined; }}>Edit</uui-button>` : nothing}
+      <uui-button label="Remove comment" ?disabled=${this._busy}
+        @click=${() => { this._remove = { path, version: item.version }; this._edit = undefined; }}>Remove</uui-button>
+    </div>
+    ${this._edit?.path === path ? html`<uui-textarea label="Edit comment" maxlength="4000" .value=${this._edit.body}
+      @input=${(event: Event) => { if (this._edit) this._edit = { ...this._edit, body: (event.target as HTMLInputElement).value }; }}></uui-textarea>
+      <div class="actions"><uui-button look="primary" label="Save comment" ?disabled=${this._busy || !this._edit.body.trim() || this._edit.body.length > 4000}
+        @click=${() => { const edit = this._edit; if (edit) void this.#changeComment(edit.path, edit.version, edit.body); }}>Save</uui-button>
+        <uui-button label="Cancel edit" ?disabled=${this._busy} @click=${() => { this._edit = undefined; }}>Cancel</uui-button></div>` : nothing}
+    ${this._remove?.path === path ? html`<div role="group" aria-label="Confirm removal"><p>Remove this comment? Replies and the discussion history are retained.</p>
+      <uui-button look="primary" color="danger" label="Confirm removal" ?disabled=${this._busy}
+        @click=${() => { const remove = this._remove; if (remove) void this.#changeComment(remove.path, remove.version); }}>Remove</uui-button>
+      <uui-button label="Cancel removal" ?disabled=${this._busy} @click=${() => { this._remove = undefined; }}>Cancel</uui-button></div>` : nothing}`;
+  }
+
   #message(item: DiscussionThread | DiscussionReply, type: string) {
     return html`<article class="entry ${item.isAuthor ? "own" : ""}">
       <div class="meta"><strong>${item.authorName}</strong><span>${type}</span></div>
       <p class="bubble">${item.deleted ? "This message was removed." : item.body}</p>
       <div class="meta"><time datetime=${item.createdUtc}>${new Date(item.createdUtc).toLocaleString()}</time>
         ${item.deleted ? html`<uui-tag>Removed</uui-tag>` : item.updatedUtc !== item.createdUtc && "replyKey" in item ? html`<span>Edited</span>` : nothing}</div>
+      ${this.#authorActions(item)}
     </article>`;
   }
 
@@ -213,7 +262,7 @@ export class DiscussionConversationElement extends UmbLitElement {
     return html`
       <section class="conversation" aria-label="Discussion activity">
         <div class="top">
-          <div><strong>${thread ? this.target.resourceName : "Discussion activity"}</strong>
+          <div><strong>${thread && this.target.resourceName ? this.target.resourceName : "Discussion activity"}</strong>
             <p class="caption">${field ? field.propertyName + " · " + requestTypeLabel(property!.requestType) : (this.target.resourceKind === "content" ? "Content" : "Media") + (task ? " task" : " discussion")}</p>
             ${thread ? html`<p class="caption" data-discussion-scope>${discussionScopeLabel(field, thread?.resourceCulture)}${property?.assigneeName ? " · Assigned to " + property.assigneeName : ""}</p>
               ${field?.orphaned ? html`<uui-tag color="warning">Original field unavailable</uui-tag>` : nothing}` : nothing}</div>
@@ -233,11 +282,12 @@ export class DiscussionConversationElement extends UmbLitElement {
           <div class="timeline">
             ${this.#message(thread, property ? requestTypeLabel(property.requestType) : "Discussion started")}
             ${this._skip > 0 ? html`<uui-button label="Earlier replies" ?disabled=${this._loading} @click=${() => void this.refresh(true)}>Earlier replies</uui-button>` : nothing}
+            ${!this._replies.length && !this._loading ? html`<p class="caption">No replies yet.</p>` : nothing}
             ${this._replies.map(reply => this.#message(reply, reply.activityType === "request-status" ? "Status change" : reply.activityType === "task-update" ? "Task update" : "Reply"))}
           </div>
           <div class="actions footer">
             ${fieldHref ? html`<uui-button look="secondary" label="Open property" href=${fieldHref} @click=${this.#navigate}><uui-icon name="icon-edit"></uui-icon> Open property</uui-button>` : nothing}
-            ${discussionLink({ ...this.target, property, resourceCulture: thread.resourceCulture }) ? html`<uui-button label="Open full discussion" href=${discussionLink({ ...this.target, property, resourceCulture: thread.resourceCulture })!} @click=${this.#navigate}>Open workspace</uui-button>` : nothing}
+            ${!this.target.workspace && discussionLink({ ...this.target, property, resourceCulture: thread.resourceCulture }) ? html`<uui-button label="Open full discussion" href=${discussionLink({ ...this.target, property, resourceCulture: thread.resourceCulture })!} @click=${this.#navigate}>Open workspace</uui-button>` : nothing}
             ${(task?.availableActions ?? property?.availableActions)?.map(action => html`<uui-button look="secondary" label=${actionLabel(action)} ?disabled=${this._busy}
               @click=${() => void this.#transition(action)}>${action === "in-progress" && (task?.status ?? property?.status) === "awaiting-review" ? "Request further changes" : actionLabel(action)}</uui-button>`)}
             ${thread.isAuthor && !thread.deleted && !task && property?.requestType !== "change-request" ? html`<uui-button label=${thread.resolved ? "Reopen discussion" : "Resolve discussion"}

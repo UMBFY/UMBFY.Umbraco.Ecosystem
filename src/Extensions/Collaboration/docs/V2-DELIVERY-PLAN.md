@@ -46,7 +46,7 @@ Persistent threads anchored to stable resource GUID and type; optional culture/s
 Begin with page/media threads, then property/block anchors supported by native workspaces. No guessed block serialization.
 Owner UX direction: a global list of accessible discussions with native sidebar activity timeline (actor, date, type,
 current status), and a chat-style header app with unread badge, replies in the native activity sidebar and recipient-only notification peek.
-The Inbox and header Messages/Changes open the same activity sidebar as the catalog and task board, without navigating away. The full item workspace and property editor remain available through explicit links.
+The Inbox and header Messages/Changes open the same activity sidebar as the catalog and task board, without navigating away. The item workspace lists discussions/tasks; New discussion, task creation, activity and edit actions use native sidebars. Authors retain optimistic edit/remove operations inside activity. The item workspace and property editor remain available through explicit links.
 Use the same inbox for review/approval requests and assigned tasks when those workflows exist.
 Property-level slice (owner approved additive migration on 27 December 2026): native field action using the supported
 property-action extension, all registered editor UI aliases, stable persisted property GUID and saved culture. Notes and

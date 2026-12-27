@@ -22,7 +22,7 @@ If someone else saves a change to the resource you have open, Collaboration can 
 
 Open the single Collaboration icon in the backoffice header. A red badge shows unread messages (not the number of online users). Use the connected Messages, Changes and Team buttons to switch views.
 
-- **Messages:** mentions, replies and request notifications, with All / Unread filters and inline replies.
+- **Messages:** mentions, replies and request notifications, with All / Unread filters and replies in the native activity sidebar.
 - **Changes:** active field change requests you assigned or received, even after their notifications have been read. Open a request to update its status or navigate to its property.
 - **Team:** live Team Pulse, with online users and current-resource collaborators prioritized.
 
@@ -63,6 +63,10 @@ Editors do not configure Redis. Ask your administrator to enable distributed mod
 ## Collaboration dashboard (V2 preview)
 
 Open **Collaboration** in Content or Media. Use the **Inbox**, **Discussions** and **Tasks** navigation tabs to switch within the same dashboard. Inbox shows your notifications; Discussions lists accessible threads; Tasks shows assignments and the task board. The selected view is retained on refresh. Older Collaboration inbox bookmarks redirect automatically.
+
+## Discussion activity (V2 preview)
+
+Open the Collaboration workspace on a saved content or media item. Use **New discussion** to open the sidebar, choose the saved language if applicable, enter a message and optionally mention an editor. The workspace remains a clean filtered list. Selecting any discussion or task opens its activity sidebar; replies, permitted status changes and authors’ comment edits/removals happen there. Close the sidebar to return to the list. Inbox, Discussions, Tasks and the header use the same activity view. A direct discussion link opens the corresponding activity sidebar.
 
 ## Editorial tasks (V2 preview)
 

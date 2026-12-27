@@ -39,37 +39,57 @@ test("Collaboration discussions persist across a reload", async ({ page }, testI
 
   const body = "Please review the article introduction before publishing.";
   const reply = "Review completed. The introduction is ready.";
-  await view.locator('uui-textarea[label="Start a discussion"] textarea').fill(body);
-  const start = view.locator('uui-button[label="Post discussion"]');
+  await view.locator('uui-button[label="New discussion"]').click();
+  const create = page.locator("umbfy-discussion-create-modal");
+  await expect(create).toBeVisible();
+  await expect(view.locator("uui-textarea")).toHaveCount(0);
+  await create.locator('uui-textarea[label="Start a discussion"] textarea').fill(body);
+  const start = create.locator('uui-button[label="Post discussion"]');
   await expect(start).toBeEnabled();
+  await capture(page, testInfo, "discussion-create-sidebar");
   const discussionResponse = page.waitForResponse(r =>
     r.request().method() === "POST" && r.url().includes("/collaboration/discussions/content/"));
   await start.click();
   expect((await discussionResponse).ok(), "create discussion API response").toBe(true);
+  await expect(create).toHaveCount(0);
   await view.locator("button.thread").filter({ hasText: body }).click();
-  await expect(view.getByText("No replies yet.")).toBeVisible();
+  const details = page.locator("umbfy-discussion-catalog-modal");
+  await expect(details.getByText("No replies yet.")).toBeVisible();
+  await expect(details.getByText(body, { exact: true })).toBeVisible();
 
-  await view.locator('uui-textarea[label="Write a reply"] textarea').fill(reply);
+  await details.locator('uui-textarea[label="Message reply"] textarea').fill(reply);
   const replyResponse = page.waitForResponse(r =>
     r.request().method() === "POST" && r.url().includes("/collaboration/discussions/content/") && r.url().endsWith("/replies"));
-  await view.locator('uui-button[label="Post reply"]').click();
+  await details.locator('uui-button[label="Send message"]').click();
   expect((await replyResponse).ok(), "reply API response").toBe(true);
-  await expect(view.getByText(reply, { exact: true })).toBeVisible();
+  await expect(details.getByText(reply, { exact: true })).toBeVisible();
   await capture(page, testInfo, "discussion-and-reply");
+  const authored = details.locator("article.entry").filter({ hasText: body });
+  await authored.locator('uui-button[label="Edit comment"]').click();
+  await expect(authored.locator('uui-textarea[label="Edit comment"] textarea')).toBeVisible();
+  await authored.locator('uui-textarea[label="Edit comment"] textarea').fill(body + " Thank you.");
+  await capture(page, testInfo, "discussion-edit-sidebar");
+  await authored.locator('uui-button[label="Save comment"]').click();
+  await expect(details.getByText(body + " Thank you.", { exact: true })).toBeVisible();
+  await details.locator('uui-button[label="Close discussion"]').click();
+  await expect(details).toHaveCount(0);
 
   await page.reload();
   await view.locator("button.thread").filter({ hasText: body }).click();
-  await expect(view.getByText(reply, { exact: true })).toBeVisible();
+  await expect(details.getByText(reply, { exact: true })).toBeVisible();
   const resolve = page.waitForResponse(r =>
     r.request().method() === "PUT" && r.url().includes("/collaboration/discussions/content/") && r.url().endsWith("/resolution"));
-  await view.locator('uui-button[label="Resolve discussion"]').click();
+  await details.locator('uui-button[label="Resolve discussion"]').click();
   expect((await resolve).status()).toBe(204);
+  await expect(details.getByText("Resolved", { exact: true })).toBeVisible();
+  await details.locator('uui-button[label="Close discussion"]').click();
   await expect(view.getByText("No discussions match this filter.")).toBeVisible();
   await view.locator('uui-button[label="Show resolved discussions"]').click();
   await view.locator("button.thread").filter({ hasText: body }).click();
-  await expect(view.getByText(reply, { exact: true })).toBeVisible();
-  await expect(view.locator('uui-button[label="Reopen discussion"]')).toBeVisible();
+  await expect(details.getByText(reply, { exact: true })).toBeVisible();
+  await expect(details.locator('uui-button[label="Reopen discussion"]')).toBeVisible();
   await capture(page, testInfo, "resolved");
+
 });
 
 /** Native buttons fall back to the browser font unless they inherit it, so check all text, shadow roots included. */
@@ -120,8 +140,10 @@ test("Collaboration mentions and replies reach the correct inbox", async ({ page
   await page.getByRole("tab", { name: "Collaboration", exact: true }).click();
   const view = page.locator("umbfy-collaboration-discussions");
   const message = "Please validate the updated article.";
-  await view.locator('uui-textarea[label="Start a discussion"] textarea').fill(message);
-  const picker = view.locator("umbfy-discussion-mention-picker").last();
+  await view.locator('uui-button[label="New discussion"]').click();
+  const create = page.locator("umbfy-discussion-create-modal");
+  await create.locator('uui-textarea[label="Start a discussion"] textarea').fill(message);
+  const picker = create.locator("umbfy-discussion-mention-picker");
   await picker.locator("summary").click();
   await picker.locator('uui-input[label="Search editors by name"] input').fill("CI Collaboration Editor");
   await picker.locator('uui-button[label="Search editors"]').click();
@@ -129,8 +151,9 @@ test("Collaboration mentions and replies reach the correct inbox", async ({ page
   await expect(picker.locator('uui-button[label="Remove mention CI Collaboration Editor"]')).toBeVisible();
   await capture(page, testInfo, "mention-picker");
   const posted = page.waitForResponse(r => r.request().method() === "POST" && r.url().includes("/collaboration/discussions/content/"));
-  await view.locator('uui-button[label="Post discussion"]').click();
+  await create.locator('uui-button[label="Post discussion"]').click();
   expect((await posted).ok()).toBe(true);
+  await expect(create).toHaveCount(0);
 
   const editorContext = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL });
   try {
@@ -182,7 +205,7 @@ test("Collaboration mentions and replies reach the correct inbox", async ({ page
 
     await inbox.locator('uui-button[label="Open discussion"]').click();
     const editorDetails = editor.locator("umbfy-discussion-catalog-modal");
-    await expect(editorDetails.getByText(message, { exact: true })).toBeVisible();
+    await expect(editorDetails.getByText(message + " @CI Collaboration Editor", { exact: true })).toBeVisible();
     await expect(editor).toHaveURL(/dashboard\/collaboration-discussions#inbox$/);
     const replyInput = editorDetails.locator('uui-textarea[label="Message reply"] textarea');
     await replyInput.click();
@@ -779,7 +802,7 @@ test("Task deadlines highlight overdue, due today and upcoming work", async ({ p
   const thread = workspace.locator("button.thread").filter({ hasText: tasks[0].title });
   await expect(thread).toHaveAttribute("data-task-deadline", "overdue");
   await thread.click();
-  await expect(workspace.locator('.task-due-detail[data-task-deadline="overdue"]').getByText("Overdue", { exact: true })).toBeVisible();
+  await expect(sidebar.locator('.task-due-detail[data-task-deadline="overdue"]').getByText("Overdue", { exact: true })).toBeVisible();
   await capture(page, testInfo, "task-deadline-workspace");
 });
 
@@ -806,9 +829,13 @@ test("Multilingual Collaboration keeps whole-page discussions and editorial task
   await expect(selector).toHaveValue(englishCulture);
   type Thread = { threadKey: string; resourceCulture: string; version: number };
   async function start(body: string, culture: string): Promise<Thread> {
-    await view.locator('uui-textarea[label="Start a discussion"] textarea').fill(body);
+    await view.locator('uui-button[label="New discussion"]').click();
+    const create = page.locator("umbfy-discussion-create-modal");
+    await expect(create.locator('select[aria-label="New discussion language"]')).toHaveValue(culture);
+    await create.locator('uui-textarea[label="Start a discussion"] textarea').fill(body);
     const posted = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith(endpoint));
-    await view.locator('uui-button[label="Post discussion"]').click();
+    await create.locator('uui-button[label="Post discussion"]').click();
+    await expect(create).toHaveCount(0);
     const response = await posted;
     expect(response.ok()).toBe(true);
     const thread = await response.json() as Thread;
@@ -883,7 +910,7 @@ test("Multilingual Collaboration keeps whole-page discussions and editorial task
         await translator.goto("/umbraco/section/content/workspace/document/edit/" + key + "/" + allowed + "/view/collaboration-discussions#discussion=" + task.threadKey);
         const activity = translator.locator("umbfy-collaboration-discussions");
         await expect(activity.locator('select[aria-label="Discussion language"]')).toHaveValue(allowed);
-        await expect(activity.getByText("Check the translated introduction.", { exact: true })).toBeVisible();
+        await expect(translator.locator("umbfy-discussion-catalog-modal").getByText("Check the translated introduction.", { exact: true })).toBeVisible();
         await capture(translator, testInfo, "language-assignee-activity");
       }
     } finally { await context.close(); }
@@ -911,6 +938,13 @@ test("Conflict review compares another editor's saved changes without discarding
     const mine = "My unsaved article summary.";
     const latest = "Another editor saved this summary.";
     await summaryField(page).fill(mine);
+    await summaryField(page).press("Tab");
+    // Acknowledged remote presence, not a fixed delay, establishes that the server sees this draft.
+    const otherHeader = other.locator("umbfy-collaboration-header-app");
+    await otherHeader.locator("uui-button.header-trigger").click();
+    await otherHeader.locator('uui-button[data-view="team"]').click();
+    await expect(otherHeader.locator("li.row.unsaved").first()).toBeVisible({ timeout: 30_000 });
+    await otherHeader.locator('uui-button[label="Close collaboration"]').click();
 
     // Save with the other authenticated editor via the same native Management API the workspace uses.
     const endpoint = "/umbraco/management/api/v1/document/" + seed.articleKey;
