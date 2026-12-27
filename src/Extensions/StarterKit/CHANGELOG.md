@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Fixed
+
+- **A new website next to Content Guard is complete.** Content Guard refuses to publish something that links to an
+  unpublished page, and the settings, header and footer were published before the pages they link to: the website
+  started without them. The pages now come first.
+- **Creating or copying a website works behind a proxy with small header limits** (nginx). Umbraco repeated one message
+  per page in a response header of 12 KB and more.
+
 ### Removed
 
 - **Component Playground**, the tab in Content. Blocks are chosen in the page editor. The API behind it stays, because the

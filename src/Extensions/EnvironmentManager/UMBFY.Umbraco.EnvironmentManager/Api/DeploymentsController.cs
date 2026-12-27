@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using UMBFY.Umbraco.EnvironmentManager.Api.Models;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Execution;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Planning;
 using UMBFY.Umbraco.EnvironmentManager.Licensing;
 using UMBFY.Umbraco.Shared.Licensing.Entitlements;
 using Umbraco.Cms.Api.Management.Controllers;
@@ -25,17 +26,20 @@ namespace UMBFY.Umbraco.EnvironmentManager.Api;
 public sealed class DeploymentsController : ManagementApiControllerBase
 {
     private readonly IEnvironmentPromotionExecutionService _execution;
+    private readonly IEnvironmentPromotionPlanService _plans;
     private readonly IPromotionExecutionGate _executionGate;
-    private readonly IUmbfyEntitlementService _entitlements;
+    private readonly IEnvironmentManagerTargetEntitlements _entitlements;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
 
     public DeploymentsController(
         IEnvironmentPromotionExecutionService execution,
+        IEnvironmentPromotionPlanService plans,
         IPromotionExecutionGate executionGate,
-        IUmbfyEntitlementService entitlements,
+        IEnvironmentManagerTargetEntitlements entitlements,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor)
     {
         _execution = execution;
+        _plans = plans;
         _executionGate = executionGate;
         _entitlements = entitlements;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
@@ -66,8 +70,14 @@ public sealed class DeploymentsController : ManagementApiControllerBase
             return Forbid();
         }
 
-        EntitlementDecision entitlement = await EntitlementResponses
-            .EvaluateSafeAsync(_entitlements, EnvironmentManagerCapabilities.PromotionExecute, cancellationToken)
+        PromotionPlan? plan = await _plans.GetAsync(planId, cancellationToken).ConfigureAwait(false);
+        if (plan is null)
+        {
+            return BadRequest(new { errorCode = "ExecutionDenied", message = $"Plan '{planId}' was not found." });
+        }
+
+        EntitlementDecision entitlement = await _entitlements
+            .EvaluateAsync(EnvironmentManagerCapabilities.PromotionExecute, plan.TargetEnvironmentId, cancellationToken)
             .ConfigureAwait(false);
         IActionResult? entitlementDenied = EntitlementResponses.DenyIfNotAllowed(entitlement);
         if (entitlementDenied is not null)

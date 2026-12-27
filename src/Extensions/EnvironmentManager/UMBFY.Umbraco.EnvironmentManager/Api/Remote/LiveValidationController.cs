@@ -518,9 +518,19 @@ public sealed class LiveValidationController : ControllerBase
             return NotFound();
         }
 
-        return Ok(await _validation
-            .RunLicensingProofAsync(request?.SignedEnvelopeJson, cancellationToken)
-            .ConfigureAwait(false));
+        // The proof runs on localhost, where nothing needs a licence. Let it ask as a live site.
+        HostString host = Request.Host;
+        Request.Host = new HostString("licensing-proof.example");
+        try
+        {
+            return Ok(await _validation
+                .RunLicensingProofAsync(request?.SignedEnvelopeJson, cancellationToken)
+                .ConfigureAwait(false));
+        }
+        finally
+        {
+            Request.Host = host;
+        }
     }
 
     [HttpPost("proof/mutation-coverage")]

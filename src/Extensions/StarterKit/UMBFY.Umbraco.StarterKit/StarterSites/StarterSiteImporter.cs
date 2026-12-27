@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
 using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
@@ -215,6 +216,12 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
             createdHome = home;
             IContent settings = _websiteSettings.LinkedSettings(home) ?? LinkNewSettings(home, siteName, userId);
             createdSettings = settings;
+            if (!PublishedContentCompat.IsPublished(settings))
+            {
+                // Its folders are published before it is filled in and published again (step 5).
+                _content.Publish(settings, ["*"], userId);
+            }
+
             SettingsFolders folders = _websiteSettings.EnsureFolders(settings, userId, publish: false);
             settings.SetValue(SiteBuilderAliases.SiteName, siteName);
             settings.SetValue(SiteBuilderAliases.Theme, JsonSerializer.Serialize(
@@ -274,10 +281,22 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
             }
 
             _content.Save(settings, userId);
-            PublishResult settingsPublished = _content.Publish(settings, ["*"], userId);
-            if (!settingsPublished.Success)
+
+            // 5. Publish what is linked before what links to it: Content Guard refuses a page with a link to an
+            //    unpublished one. So the pages (parents before children), then the themes and menus, the headers
+            //    and footers that use them, and the settings that choose all of these.
+            List<IContent> published = [];
+            foreach ((BlueprintPage page, IContent content) in created)
             {
-                refs.Warnings.Add($"The site's settings were created but not published ({settingsPublished.Result}).");
+                PublishResult result = _content.Publish(content, ["*"], userId);
+                if (result.Success)
+                {
+                    published.Add(content);
+                }
+                else
+                {
+                    refs.Warnings.Add($"Page '{page.Name}' was created but not published ({result.Result}).");
+                }
             }
 
             foreach (IContent settingsFolder in new[] { folders.Navigation, folders.Designs })
@@ -293,7 +312,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
                 refs.Warnings.Add($"'{themeNode.Name}' was created in Global Configuration but not published.");
             }
 
-            foreach ((BlueprintSettingsNode node, IContent child) in settingsNodes)
+            foreach ((_, IContent child) in settingsNodes.OrderBy(n => n.Node.Type != BlueprintSettingsNode.MenuType))
             {
                 PublishResult result = _content.Publish(child, ["*"], userId);
                 if (!result.Success)
@@ -302,19 +321,10 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
                 }
             }
 
-            // 5. Publish parents before children.
-            List<IContent> published = [];
-            foreach ((BlueprintPage page, IContent content) in created)
+            PublishResult settingsPublished = _content.Publish(settings, ["*"], userId);
+            if (!settingsPublished.Success)
             {
-                PublishResult result = _content.Publish(content, ["*"], userId);
-                if (result.Success)
-                {
-                    published.Add(content);
-                }
-                else
-                {
-                    refs.Warnings.Add($"Page '{page.Name}' was created but not published ({result.Result}).");
-                }
+                refs.Warnings.Add($"The site's settings were created but not published ({settingsPublished.Result}).");
             }
 
             // Publishing through IContentService does not write the routing table that IDocumentUrlService owns, so

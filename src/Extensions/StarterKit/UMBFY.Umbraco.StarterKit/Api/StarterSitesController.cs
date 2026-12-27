@@ -24,6 +24,7 @@ namespace UMBFY.Umbraco.StarterKit.Api;
 [VersionedApiBackOfficeRoute("umbfy/starter-kit/starter-sites")]
 [ApiExplorerSettings(GroupName = "UMBFY Starter Kit")]
 [Authorize(Policy = AuthorizationPolicies.SectionAccessContent)]
+[WithoutEventMessages]
 public sealed class StarterSitesController : ManagementApiControllerBase
 {
     private readonly IStarterSiteCatalog _catalog;
