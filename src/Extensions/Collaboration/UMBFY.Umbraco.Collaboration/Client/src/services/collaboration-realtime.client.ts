@@ -246,6 +246,7 @@ export class CollaborationRealtimeClient {
   #locationListeners = new Set<PresenceLocationsListener>();
   #awarenessListeners = new Set<ResourceAwarenessListener>();
   #changeListeners = new Set<ChangeNotificationListener>();
+  #inboxListeners = new Set<() => void>();
   #conflictListeners = new Set<ConflictStateListener>();
   #resourcePresenceListeners = new Set<ResourcePresenceIndexListener>();
   #teamPulseOpenListeners = new Set<TeamPulseOpenListener>();
@@ -336,6 +337,11 @@ export class CollaborationRealtimeClient {
     this.#awarenessListeners.add(listener);
     listener(this.#currentResourceCollaborators);
     return () => this.#awarenessListeners.delete(listener);
+  }
+
+  onDiscussionInboxChanged(listener: () => void): () => void {
+    this.#inboxListeners.add(listener);
+    return () => this.#inboxListeners.delete(listener);
   }
 
   onChangeNotification(listener: ChangeNotificationListener): () => void {
@@ -999,6 +1005,9 @@ export class CollaborationRealtimeClient {
     });
     connection.on("ResourceAwarenessSnapshot", (snapshot: ResourceAwarenessSnapshotDto) => {
       this.#applyAwarenessSnapshot(snapshot);
+    });
+    connection.on("DiscussionInboxChanged", () => {
+      for (const listener of this.#inboxListeners) listener();
     });
     connection.on("ChangeNotificationReceived", (dto: ChangeNotificationDto) => {
       this.#applyChangeNotification(dto);

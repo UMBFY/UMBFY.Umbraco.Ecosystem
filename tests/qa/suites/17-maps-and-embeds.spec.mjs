@@ -48,18 +48,29 @@ test.describe("Maps and Safe Embed (#271, #272)", () => {
     }
   }
 
+  // Resolve the published URLs once per project in a separate authenticated context.
+  // Each actual front-end test then uses its own anonymous visitor page.
+  let urls;
+  test.beforeAll(async ({ browser }) => {
+    const context = await browser.newContext({ ignoreHTTPSErrors: true });
+    try {
+      const { api } = await signIn(await context.newPage());
+      const site = await siteUnderTest(api);
+      urls = await showcaseUrls(api, site.homeKey);
+    } finally {
+      await context.close();
+    }
+  });
+
   /** The showcase page carrying a component, by the name the registry gives it. */
-  async function pageFor(page, name) {
-    const { api } = await signIn(page);
-    const site = await siteUnderTest(api);
-    const urls = await showcaseUrls(api, site.homeKey);
+  function pageFor(name) {
     const path = urls.get(name.toLowerCase());
     expect(path, `the showcase has no page for "${name}"`).toBeTruthy();
     return path;
   }
 
   test("a map asks the provider for nothing until the visitor presses Show map @critical", async ({ page }) => {
-    const path = await pageFor(page, "Map & Location");
+    const path = pageFor("Map & Location");
     const attempts = await watchProviders(page);
 
     const { status, errors } = await open(page, path);
@@ -93,7 +104,7 @@ test.describe("Maps and Safe Embed (#271, #272)", () => {
   });
 
   test("every map frame is titled, lazy and referrer-safe", async ({ page }) => {
-    const path = await pageFor(page, "Map & Location");
+    const path = pageFor("Map & Location");
     await watchProviders(page);
     await open(page, path);
 
@@ -117,7 +128,7 @@ test.describe("Maps and Safe Embed (#271, #272)", () => {
   });
 
   test("a Safe Embed loads on request and names the host it comes from", async ({ page }) => {
-    const path = await pageFor(page, "Safe Embed");
+    const path = pageFor("Safe Embed");
     const { status, errors } = await open(page, path);
     expect(status).toBe(200);
     expect(errors).toEqual([]);
@@ -142,7 +153,7 @@ test.describe("Maps and Safe Embed (#271, #272)", () => {
   });
 
   test("an editor's own HTML cannot reach the website around it @critical", async ({ page }) => {
-    const path = await pageFor(page, "HTML Embed");
+    const path = pageFor("HTML Embed");
     const { status } = await open(page, path);
     expect(status).toBe(200);
 
@@ -167,10 +178,6 @@ test.describe("Maps and Safe Embed (#271, #272)", () => {
   });
 
   test("no block on these pages puts editor content into an executable script @critical", async ({ page }) => {
-    const { api } = await signIn(page);
-    const site = await siteUnderTest(api);
-    const urls = await showcaseUrls(api, site.homeKey);
-
     for (const name of ["map & location", "safe embed", "html embed"]) {
       const path = urls.get(name);
       if (!path) continue;

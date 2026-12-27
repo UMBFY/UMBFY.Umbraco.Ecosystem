@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+### Added (V2 development preview)
+
+- **Task deadline highlights:** active overdue tasks are red, while due-today and upcoming (next three calendar days) tasks are amber with explicit relative-date labels. The list, board, Inbox, header Messages/Changes, the content/media workspace and task activity sidebar reuse the same browser-local deadline presentation. Completed and cancelled tasks remain neutral; long-lived views refresh at calendar rollover. No changes to reminder emission or permissions.
+
+- **Automatic task reminders:** one upcoming and one overdue in-app event per task/assignee/deadline, using the existing recipient inbox, permissions and durable event-key index. Site-wide enablement, calendar time zone, lead days and scan interval are configurable; completed, reassigned or rescheduled reminders are hidden. No additional schema or native content writes.
+
+- **Unified Collaboration dashboard:** one native dashboard per Content/Media section with native Inbox, Discussions and Tasks navigation tabs above the content. The selected view survives a refresh; the existing inbox URL redirects to the Inbox view, and the header shortcuts open the appropriate navigation tab.
+
+- **Collaboration workspace and dashboard:** renamed the Discussions entry to Collaboration (existing internal aliases and URLs stay compatible). Task creation and metadata editing open a native sidebar with resource context, visible assignee search, grouped priority choices, optional due date and fixed Create/Cancel actions. The Tasks view also creates tasks globally using native content/media pickers.
+
+- Editorial task slice (`2.0.0-preview.2`): create an assigned task from a saved content/media Discussions workspace; existing assigned field requests are automatically tasks, not duplicated records. Title, priority, optional calendar due date, creator-only detail updates/reassignment, cancellation, optimistic versions, and immutable task update events.
+- Collaboration dashboard includes native Inbox / Discussions / Tasks navigation tabs, ownership/status/search/overdue filters, paged list and keyboard-operable board, and the existing activity sidebar. Changes in the header includes resource tasks and field requests after their notifications are read.
+- Additive nullable task metadata columns; existing discussion and inbox records remain unchanged. Resource tasks are resource-wide; property requests retain their existing culture permissions. Revision-bound approvals remain pending.
+
+- Unified Collaboration header: one icon, unread-message badge, native Messages / Changes / Team grouped buttons, persistent field requests and live Team Pulse. Conflict alerts and review actions remain visible across tabs; messages keep refreshing while Team is open.
+
+- Native field discussion actions on installed content/media property editor UIs. Notes and assigned change requests use a server-resolved stable property GUID and saved culture; the same discussion timeline, header notifications and catalog display the property context.
+- Field requests support Open, In progress, Awaiting review and Resolved, with creator/assignee roles, optimistic transitions, immutable status events and notifications on assignment/status updates. The header Changes tab keeps pending requests visible independently of notification read state.
+- Additive nullable field/request/activity metadata migration; existing page discussions remain unchanged. Variant permissions are rechecked before lists, unread counts, replies and mutations. Removed or incompatible properties retain an orphaned history marker.
+
+- Collaboration Messages tab with unread badge, native new-message peek, grouped conversations and inline replies. Recipient-only, metadata-free SignalR invalidation is backed by periodic authorized refreshes.
+- Permission-filtered Discussions dashboard listing content/media, author, status and last activity; native sidebar for discussion/reply timeline, reply composer and current status. Replaced the workspace HTML dropdown with native status buttons.
+- Reply events now include existing permitted participants (thread owner, up to 50 previous commenters or mentioned editors), with sender exclusion and mention precedence.
+
+- Persistent document and media Discussions workspace views: start a discussion, read paged threads, reply, edit/remove your own text and resolve/reopen your own discussion. Native resource access is checked on every request. Optimistic versions prevent stale edits; removal clears the text but retains replies and the discussion marker.
+- Additive package migrations for collaboration threads and replies. Presence, heartbeats and navigation remain ephemeral; no change to native content save/publish.
+- Explicit mentions with permission-filtered editor search on new discussions and replies; durable per-recipient notification for mentions and replies to a thread owner, deduplicated per event and committed with the discussion.
+- Personal Inbox view in the Collaboration dashboard in Content and Media with permission-filtered all/unread views, unread count, read/unread, dismiss, pagination and discussion links. Only the authenticated recipient can access notifications, and access loss suppresses linked records.
+- Target package version `2.0.0-preview.1`. Discussions passed real-host browser validation on both channels; the inbox/mention journey passed local Umbraco 18 browser validation and targeted tests on both channels; prior chat/catalog CI passed both channels. Background due reminders, revision-bound reviews/approvals, nested block/segment anchors, expiry and broader release gates remain pending.
+
+
 ### Changed
 
 - **Installs the UMBFY Hub:** the package now depends on `UMBFY.Umbraco.Hub` (`[1.0.0,2.0.0)`), so the UMBFY section, "Connect UMBFY Account", licences and update checks come with it. Nothing contacts the UMBFY portal until the site is connected.

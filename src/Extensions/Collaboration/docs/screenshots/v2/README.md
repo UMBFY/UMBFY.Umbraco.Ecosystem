@@ -1,0 +1,200 @@
+# Collaboration V2 – live browser evidence
+
+Real Playwright captures from the disposable validation host, not generated mockups. The host contains synthetic CI content only.
+
+- Tested commit: `463f286947be40323e096c2bc3c8d10e7dd79160`
+- Workflow: [Collaboration V2 browser validation, run 51926688282](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/51926688282)
+- Package: 2.0.0-preview.1
+- Browser: Chromium, 1440 × 900
+- Umbraco 17.9.0: [successful job](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/51926688282/job/160546174338), captured 2026-12-26 09:17 UTC
+- Umbraco 18.4.0: [successful job](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/51926688282/job/160546174569), captured 2026-12-26 09:18 UTC
+
+| State | Umbraco 17 | Umbraco 18 |
+| --- | --- | --- |
+| Empty discussion list | [Screenshot](umbraco-17-empty.png) | [Screenshot](umbraco-18-empty.png) |
+| Open discussion and reply | [Screenshot](umbraco-17-discussion-and-reply.png) | [Screenshot](umbraco-18-discussion-and-reply.png) |
+| Resolved discussion | [Screenshot](umbraco-17-resolved.png) | [Screenshot](umbraco-18-resolved.png) |
+
+Both tests assert the published manifest, bundle and native Discussions tab; an editor creates a thread and reply, reloads, verifies persistence, resolves the thread and finds it in the Resolved filter. These captures prove the document-workspace discussion journey on fresh SQLite project-reference hosts, not the media workspace, a clean NuGet install, SQL Server, permission matrix, load-balanced operation, or the rest of V2.
+
+Local checks on this branch: Collaboration client build and TypeScript check succeeded, 64 frontend tests passed, 22 package-version architecture checks passed, and 5 Collaboration package-content metadata checks passed after updating a stale V1 version assertion.
+
+No credentials, tokens, host database, login screen, or logs are included.
+
+## Mentions and personal inbox — local Umbraco 18.4.0 evidence (26 December 2026)
+
+- Source commit: `92c9ca471dd6c97e2998b4b4c3e4e2729e6056cf`
+- Validation host: rebuilt Collaboration assembly and client deployed to the previously published disposable project-reference host; new SQLite database and synthetic CI accounts. Full fresh publication and Umbraco 17 browser QA are delegated to the branch workflow.
+- Chromium 1440 × 900. Both Playwright journeys passed (40 seconds): discussions persisted across reload; an admin mentioned a second editor, the editor received only their notification, changed read state across reload, opened the linked discussion and replied, and the original author received and dismissed the reply notification.
+- SQLite inspection confirmed the additive notification table, recipient/event unique index and committed mention/reply rows. No user credentials, tokens, host database or logs are included.
+
+| State | Screenshot |
+| --- | --- |
+| Select a permitted editor for a mention | [Mention picker](umbraco-18-mention-picker.png) |
+| Recipient inbox with unread mention | [Recipient inbox](umbraco-18-recipient-inbox.png) |
+| Original author receives reply | [Reply inbox](umbraco-18-reply-inbox.png) |
+
+The local host's existing header logo did not render; the native workspace and inbox functionality passed. No claim of SQL Server, clean NuGet installation, media or culture-variant navigation, or Redis/multi-node testing is made by these captures.
+
+## Header messages and discussion catalog — Umbraco 18.4.0 (26 December 2026)
+
+- Source commit: `a46a8041134437c3b4403b290cb25377868291c2`.
+- Real disposable project-reference validation host, rebuilt Collaboration DLL/client, clean SQLite database and synthetic editor accounts. Chromium, 1440 × 900.
+- Both Playwright journeys passed (33.9 seconds); persistence and resolution, mention/reply inbox, header unread count, inline reply, recipient notification peek, global catalog filters, and fully visible native sidebar.
+- Targeted backend discussion tests passed on Umbraco 17 and 18 (14 per channel); client typecheck/lint/build and 66 frontend tests passed.
+
+| State | Screenshot |
+| --- | --- |
+| New message in header | [Header messages](umbraco-18-message-header.png) |
+| Inline chat conversation | [Chat](umbraco-18-chat-conversation.png) |
+| New message notification | [Notification peek](umbraco-18-incoming-message-peek.png) |
+| Global discussion list | [Catalog](umbraco-18-discussion-catalog.png) |
+| Native discussion sidebar | [Activity sidebar](umbraco-18-discussion-activity-sidebar.png) |
+| Native status buttons in workspace | [Discussion filters](umbraco-18-discussion-filters.png) |
+
+The local host's existing header logo did not render. These captures do not establish clean NuGet install, media/culture variants, SQL Server, Redis/multi-node or U17 browser acceptance for this new slice. Field notes/requests and review/approval workflows remain future work. No credentials, logs or database included.
+
+## Field-level notes and assigned requests — local Umbraco 18.4.0 evidence (27 December 2026)
+
+- Source: `6f5c3c768c66be91a8a968e2c5621beefdafff5f`; typed status activity mapping and regression assertions: `2daec45781004e373cff0b35b2d8525afea73616`.
+- First five screenshots: fresh SQLite disposable project-reference host, Chromium 1440 × 900, 1 browser test passed (1.4 minutes).
+- Last two screenshots: same host on an upgraded copy of the prior chat-validation SQLite database, rebuilt Collaboration assembly, 1 browser test passed (2.0 minutes). Both legacy discussion rows remained intact with null property anchors after migration; the new nullable activity column was present.
+- Backend: targeted discussion tests passed on Umbraco 17 and 18 (20 per channel); client typecheck/lint/build and 69 frontend tests passed. Browser assertions include exact property isolation, invalid field rejection, assigned recipient notifications, active requests after reading, start/submit/review/resolve, property navigation, typed status activity, persistence across reload.
+
+| State | Screenshot |
+| --- | --- |
+| Native field action | [Field action](umbraco-18-field-action.png) |
+| Field-specific notes | [Notes](umbraco-18-field-notes.png) |
+| Assign a change request | [Request form](umbraco-18-field-request-form.png) |
+| Recipient notification | [Notification](umbraco-18-assigned-field-notification.png) |
+| Pending requests after reading messages | [Requests](umbraco-18-pending-field-requests.png) |
+| Submitted for review | [Awaiting review](umbraco-18-field-awaiting-review.png) |
+| Resolved request and typed history | [Activity](umbraco-18-field-resolved-activity.png) |
+
+The first five captures precede the status-label mapping correction; that correction is visible in the final two captures. The pre-existing missing host header logo is unchanged. U17 browser and SQL Server, clean NuGet install, media/variant browser coverage, load and multi-node acceptance remain release gates. Full local verification was stopped because Redis was unavailable; targeted suites and architecture checks passed. Field requests are editorial feedback, not revision-bound publish approvals. No credentials, tokens, logs or database are included.
+
+## Unified Collaboration header — local Umbraco 18.4.0 evidence (27 December 2026)
+
+- Source commit: `efe1b90cafa6bbd4668c0bd825e2a1be72bd0509`. A single native header extension now contains Messages, Changes and Team tabs. The red icon badge counts unread messages only; the Team tab shows online users. Active field requests remain visible after reading notifications, and conflict alerts/review actions remain accessible across tabs.
+- Real Chromium, 1440 × 900, disposable project-reference host and synthetic data. Two full Playwright journeys passed (3.5 minutes) against a fresh SQLite host: one native header entry, tab switching, inline replies, live notifications while Team is selected, field request assignment, review, resolution and persistence. After that run, the tab badges were aligned inline (CSS/markup only), the final bundle was rebuilt and a separate visual-layout smoke test passed (59.1 seconds) on a copy of the synthetic database. It reopened the synthetic request, verified the three tabs, and checked that both counters fit on one line.
+- Client check, lint, build, 74 Vitest tests, and 20 targeted backend discussion tests per channel passed. Package architecture tests passed (6/6); local full verification was incomplete: Redis was not available (11 unit and 3 distributed integration failures), and the broader architecture build was cancelled at its timeout. CI is required for full dual-channel regression acceptance.
+
+| Tab | Real browser screenshot |
+| --- | --- |
+| Messages | [Unified Messages](umbraco-18-unified-header-messages.png) |
+| Changes | [Unified Changes](umbraco-18-unified-header-changes.png) |
+| Team | [Unified Team](umbraco-18-unified-header-team.png) |
+
+The pre-existing validation-host header logo did not render. No credentials, logs or host database are included.
+
+## Native grouped Collaboration view buttons — local Umbraco 18.4.0 evidence (27 December 2026)
+
+Replaces the previous header tabs with a native UUI button group: three equal-width, connected buttons, clear filled selected state, unread/online counts, and keyboard-accessible controls. The existing views and actions are unchanged.
+
+- Actual Chromium, 1440 × 900, disposable project-reference host using a copy of the synthetic SQLite database. The final focused Playwright smoke passed (25.1 seconds), verifying equal widths, readable selected fill, Enter-key switching, active requests, team presence and reopening the messages view.
+- Client typecheck, lint, 74 frontend tests and build passed; the final selected-state CSS correction was rebuilt and verified in the browser. Targeted backend discussion suites passed (20 per channel). Architecture tests passed (6/6); broader local verification remained incomplete because Redis was unavailable and the run timed out. Full CI on the new head is still required.
+
+| View | Real browser screenshot |
+| --- | --- |
+| Messages | [Grouped Messages](umbraco-18-group-buttons-messages.png) |
+| Changes | [Grouped Changes](umbraco-18-group-buttons-changes.png) |
+| Team | [Grouped Team](umbraco-18-group-buttons-team.png) |
+
+The pre-existing validation-host header logo did not render. No credentials, logs or database are included.
+
+## Editorial task management (initial inline UI) — local Umbraco 18.4.0 evidence (27 December 2026)
+
+- Version 2.0.0-preview.2, actual Chromium screen captures at 1440 × 900 in the disposable host. Upgraded a copy of the previous SQLite validation DB; all three prior discussion rows (including stable field anchors) were retained and the three nullable task columns added. The new two-editor task journey passed (41.3 seconds).
+- Created and assigned a resource task through the workspace. Verified assignee dashboard list, overdue date, keyboard-operable board cards, submitted review, creator metadata update and resolution. The task shares the discussion timeline and identity.
+- Actual screenshots:
+
+| State | Screenshot |
+| --- | --- |
+| Task creation workspace | [New task](umbraco-18-task-create.png) |
+| My Tasks list | [Task list](umbraco-18-task-list.png) |
+| Board | [Task board](umbraco-18-task-board.png) |
+| Review activity | [Task sidebar](umbraco-18-task-activity.png) |
+
+The pre-existing validation host logo is unavailable. The host uses synthetic CI data; no credentials, logs or database are included. Automated due-date reminders, full SQL Server/clean-install and Redis/multi-node validation remain pending.
+
+## Collaboration task sidebars — local Umbraco 18.4.0 evidence (27 December 2026)
+
+The public dashboard and content/media workspace labels are now **Collaboration**; the existing route and extension aliases remain compatible. New and Edit task use the native sidebar, with contextual resource, visible assignee search, connected priority buttons and fixed footer actions. The dashboard's New task also uses Umbraco's native document/media pickers.
+
+- Actual Chromium at 1440 × 900, disposable project-reference host, synthetic SQLite validation database. Final two-editor Playwright test passed (46.8 seconds; 48.7 seconds total). Verified required-field gating, workspace creation, assigned/overdue list and board, review, edit, resolution, native content picker search and selection, dashboard task submission and automatic list refresh. The media picker is implemented but not covered by this local browser test.
+- Typecheck, lint, build, 76 Vitest tests, and 27 targeted backend tests per channel passed; package architecture tests passed (6/6). Full local verify was incomplete (15/18 integration passed; 3 failed with Redis absent; run timed out). Full CI on both channels is still required.
+
+| State | Real browser screenshot |
+| --- | --- |
+| New task from the workspace | [Create task sidebar](umbraco-18-task-create-sidebar.png) |
+| Edit existing task | [Edit task sidebar](umbraco-18-task-edit-sidebar.png) |
+| New task from dashboard | [Dashboard task sidebar](umbraco-18-dashboard-task-sidebar.png) |
+| Refreshed tasks dashboard | [Collaboration dashboard](umbraco-18-collaboration-tasks-dashboard.png) |
+
+The existing validation-host header logo is unavailable. No credentials, logs, or database are included.
+
+## Unified Collaboration dashboard — local Umbraco 18.4.0 evidence (27 December 2026)
+
+The separate Inbox dashboard has been removed from both Content and Media. One Collaboration entry contains native grouped Inbox / Discussions / Tasks views, grouped All / Unread controls inside Inbox, and the existing task list/board and activity sidebars. Legacy Inbox bookmarks redirect to the same dashboard's Inbox view and header shortcuts target the appropriate group. The unqualified catalog URL still opens Discussions.
+
+- Actual Chromium, 1440 × 900, disposable project-reference host using a copy of the synthetic SQLite task-validation database. Final focused Playwright journey passed (24.0 seconds, 27.0 seconds total). Verified one native Collaboration tab and no duplicate Inbox tab per section, legacy URL redirects on both, keyboard switching, active button states, refresh retention, real task rows, header shortcuts and returning to Inbox.
+- Client typecheck, lint, build and 78 Vitest tests passed. Targeted backend tests passed (27 per channel); package architecture tests passed (6/6). Broader local verification was incomplete (15/18 integration tests passed, 3 failed with Redis unavailable; timed out). No schema or backend/API changes. Full new-head dual-channel CI is required; the previous-head dual-channel browser workflow passed.
+
+| View | Real browser screenshot |
+| --- | --- |
+| Inbox | [Unified Inbox](umbraco-18-unified-dashboard-inbox.png) |
+| Discussions | [Unified Discussions](umbraco-18-unified-dashboard-discussions.png) |
+| Tasks | [Unified Tasks](umbraco-18-unified-dashboard-tasks.png) |
+| Media section | [Media Collaboration](umbraco-18-unified-dashboard-media.png) |
+
+The pre-existing validation host header logo did not render. No credentials, logs or database are included.
+
+## Native Collaboration dashboard navigation — local Umbraco 18.4.0 evidence (27 December 2026)
+
+Replaces the pill-shaped dashboard view switch with a full-width native Umbraco tab strip. Inbox, Discussions and Tasks have a native active underline above the content card. Grouped controls within each view and the existing sidebar actions remain unchanged.
+
+- Actual Chromium, 1440 × 900, disposable project-reference host using synthetic SQLite data. Focused Playwright navigation journey passed (34.9 seconds; 39.3 seconds total), verifying one Collaboration dashboard in both Content and Media, native tabs, keyboard activation, reload retention, accessible tab panels, legacy Inbox bookmarks and header shortcuts.
+- Client typecheck, lint, 78 Vitest tests and build passed. Targeted backend discussion/task tests passed (27 per channel); Collaboration architecture tests passed (6/6). Broader local verification requires Redis, unavailable in this host; full dual-channel CI remains necessary.
+
+| View | Real browser screenshot |
+| --- | --- |
+| Inbox | [Inbox navigation](umbraco-18-dashboard-navigation-inbox.png) |
+| Discussions | [Discussions navigation](umbraco-18-dashboard-navigation-discussions.png) |
+| Tasks | [Tasks navigation](umbraco-18-dashboard-navigation-tasks.png) |
+| Media section | [Media navigation](umbraco-18-dashboard-navigation-media.png) |
+
+The pre-existing validation host header logo did not render. The Discussions screenshot preserves visible keyboard focus. No credentials, logs or database are included.
+
+## Automatic task deadline reminders — local Umbraco 18.4.0 evidence (27 December 2026)
+
+The existing Collaboration Inbox and header Messages view now display upcoming and overdue notifications for the current assignee. The live recipient-only peek distinguishes deadline reminders from ordinary messages. The task title and due date appear in the inbox.
+
+- Actual Chromium, 1440 × 900, disposable project-reference host with a copy of the synthetic SQLite database. Final focused two-editor Playwright journey passed (31.7 seconds; 34.1 seconds total). Verified authorized recipient, both deadline stages, live notification peek, inbox and header, no premature future reminder, read/dismiss, new deadline, stale reminder suppression, and completion without reminder-induced task version changes. The test-only host scans every five seconds; normal default is 60 seconds.
+- Typecheck, lint, 79 frontend tests, build and 41 targeted backend tests per channel passed. Local verify hygiene and package architecture checks (6/6) passed. Umbraco 18 broader package tests (162/173) and integration tests (15/18) were incomplete due to unavailable Redis; the overall verification timed out. SQL Server, true multi-node and the new-head Umbraco 17 browser run remain release gates.
+
+| View | Real browser screenshot |
+| --- | --- |
+| Upcoming and overdue reminders | [Inbox](umbraco-18-task-reminders-inbox.png) |
+| Grouped deadline conversations | [Header Messages](umbraco-18-task-reminders-header.png) |
+| Live deadline notification | [Reminder peek](umbraco-18-task-reminders-peek.png) |
+
+The pre-existing validation-host logo did not render. No credentials, logs or database are included.
+
+## Task deadline highlighting — local Umbraco 18.4.0 evidence (27 December 2026)
+
+Active tasks now use a shared deadline presentation: red for overdue, stronger amber for due today, and lighter amber for tomorrow or within the next three calendar days. Explicit text badges accompany the colors. Completed, cancelled, undated and later tasks retain the neutral presentation. The visual window follows the editor's local calendar and does not change the existing configurable server reminder schedule or notification permissions.
+
+- Actual Chromium, 1440 × 900, disposable project-reference host with synthetic SQLite data. Both focused Playwright journeys passed (42.4 seconds for reminder regression, 33.3 seconds for deadline presentation; 1.3 minutes total). Verified list, board, task sidebar, header Changes and Messages, Inbox and content workspace, including neutral future, undated and completed tasks.
+- Client typecheck, lint, build and all 87 Vitest tests passed. Targeted backend tests passed (41 per Umbraco 17 and 18 channel), hygiene and package architecture checks (6/6) passed. Broader local verification was incomplete (162/173 package unit and 15/18 integration tests on Umbraco 18, Redis unavailable; overall run timed out). Full new-head CI and Umbraco 17 browser acceptance remain required.
+
+| View | Real browser screenshot |
+| --- | --- |
+| Task list | [Deadline list](umbraco-18-task-deadline-list.png) |
+| Board | [Deadline board](umbraco-18-task-deadline-board.png) |
+| Task detail | [Deadline sidebar](umbraco-18-task-deadline-sidebar.png) |
+| Header Changes | [Deadline changes](umbraco-18-task-deadline-header-changes.png) |
+| Header Messages | [Deadline messages](umbraco-18-task-deadline-header-messages.png) |
+| Notification Inbox | [Deadline inbox](umbraco-18-task-deadline-inbox.png) |
+| Content workspace | [Deadline workspace](umbraco-18-task-deadline-workspace.png) |
+
+The existing validation-host header logo did not render. No credentials, logs or host database are included.

@@ -2,6 +2,58 @@ import { test, expect } from "@playwright/test";
 import { signIn, ensureSiteUnderTest, assertDisposable } from "../lib/backoffice.mjs";
 
 /**
+ * A deterministic delayed-navigation surrogate for the sign-in helper. It keeps the
+ * password as a boolean, never stores or logs it, and issues no network requests.
+ * The browser journey below still uses real authentication on the disposable host.
+ */
+function pendingLoginPage({ fail = false } = {}) {
+  let passwordPresent = false;
+  let requestListener;
+  let requestWaiter;
+  const origin = "http://fixture.umbfy.test";
+  const passwordField = {
+    first: () => passwordField,
+    fill: async (value) => { passwordPresent = Boolean(value); },
+    press: async () => {
+      const request = { method: () => "POST", url: () => origin + "/umbraco/login", headers: () => ({}) };
+      expect(passwordPresent).toBe(true);
+      if (requestWaiter.predicate(request)) requestWaiter.resolve(request);
+    },
+  };
+  const page = {
+    goto: async () => {},
+    on: (event, listener) => { if (event === "request") requestListener = listener; },
+    locator: (selector) => selector.includes("#password-input")
+      ? passwordField : { first: () => ({ fill: async () => {} }) },
+    waitForRequest: (predicate) => new Promise(resolve => { requestWaiter = { predicate, resolve }; }),
+    waitForURL: async (_url, options) => {
+      // The form is still mounted while the login request is in flight.
+      expect(passwordPresent, "password input cleared before authentication completed").toBe(true);
+      expect(options.waitUntil).toBe("domcontentloaded");
+      if (fail) throw new Error("Simulated login navigation failure");
+      passwordPresent = false; // Navigation removes the form.
+      requestListener({
+        url: () => origin + "/umbraco/management/api/v1/fixture",
+        headers: () => ({ authorization: "Bearer synthetic-fixture" }),
+      });
+    },
+  };
+  return { page, hasPassword: () => passwordPresent };
+}
+
+test("QA login helper preserves the form through authenticated navigation", async () => {
+  const fixture = pendingLoginPage();
+  await signIn(fixture.page);
+  expect(fixture.hasPassword()).toBe(false);
+});
+
+test("QA login helper clears the form before failure evidence", async () => {
+  const fixture = pendingLoginPage({ fail: true });
+  await expect(signIn(fixture.page)).rejects.toThrow("Simulated login navigation failure");
+  expect(fixture.hasPassword()).toBe(false);
+});
+
+/**
  * Puts the website into a known state once per run: the Component Showcase as the generator builds it now.
  * The installer is additive on purpose and never rewrites a page it made, so a run that only installed would
  * test whatever an earlier run left behind.

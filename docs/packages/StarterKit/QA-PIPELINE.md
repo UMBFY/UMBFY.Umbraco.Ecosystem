@@ -53,8 +53,11 @@ sit under, and any demonstration image still used elsewhere.
 
 Credentials come from the environment only. They are never written to a file in the repository, never
 printed, and the CI script scrubs the run's password from every artifact it uploads. The sign-in helper
-also clears the password field as soon as the form is submitted, so a failure there cannot write the
-password into Playwright's page snapshot.
+waits for authenticated navigation and Management API traffic before releasing the login form. If sign-in
+fails, it clears the remaining password field before Playwright captures evidence. The setup project checks
+both paths with a deterministic login surrogate, then authenticates against the real host as before.
+The Maps and Safe Embed suite discovers its published URLs in one authenticated context per project, so
+its rendering and sandbox assertions run as anonymous visitors without repeated sign-ins.
 
 On a development machine the website's host name has to resolve:
 

@@ -1,7 +1,64 @@
+import { EDITORIAL_TASK_MODAL_ALIAS } from "./services/editorial-task-modal.token.js";
+import { UMB_WORKSPACE_CONDITION_ALIAS } from "@umbraco-cms/backoffice/workspace";
+
 export const HEADER_APP_ALIAS = "UMBFY.Collaboration.HeaderApp";
 export const HEADER_APP_WEIGHT = 850;
 
 export const manifests: Array<UmbExtensionManifest> = [
+  {
+    type: "modal",
+    alias: EDITORIAL_TASK_MODAL_ALIAS,
+    name: "Editorial task",
+    element: () => import("./components/editorial-task-form.element.js"),
+  },
+  {
+    type: "modal",
+    alias: "UMBFY.Collaboration.PropertyDiscussionModal",
+    name: "Field discussions",
+    element: () => import("./components/property-discussion-modal.element.js"),
+  },
+  {
+    type: "dashboard",
+    alias: "UMBFY.Collaboration.Discussions.Catalog",
+    name: "Collaboration dashboard",
+    weight: 16,
+    element: () => import("./components/discussion-catalog.element.js"),
+    meta: { label: "Collaboration", pathname: "collaboration-discussions" },
+    conditions: [{ alias: "Umb.Condition.SectionAlias", match: "Umb.Section.Content" }],
+  },
+  {
+    type: "dashboard",
+    alias: "UMBFY.Collaboration.Discussions.MediaCatalog",
+    name: "Collaboration dashboard (Media)",
+    weight: 16,
+    element: () => import("./components/discussion-catalog.element.js"),
+    meta: { label: "Collaboration", pathname: "collaboration-discussions" },
+    conditions: [{ alias: "Umb.Condition.SectionAlias", match: "Umb.Section.Media" }],
+  },
+  {
+    type: "modal",
+    alias: "UMBFY.Collaboration.DiscussionDetails",
+    name: "Discussion details",
+    element: () => import("./components/discussion-catalog-modal.element.js"),
+  },
+  {
+    type: "workspaceView",
+    alias: "UMBFY.Collaboration.Discussions.Document",
+    name: "Collaboration Discussions (Content)",
+    element: () => import("./components/discussions-workspace.element.js"),
+    weight: 40,
+    meta: { label: "Collaboration", pathname: "collaboration-discussions", icon: "icon-chat" },
+    conditions: [{ alias: UMB_WORKSPACE_CONDITION_ALIAS, match: "Umb.Workspace.Document" }],
+  },
+  {
+    type: "workspaceView",
+    alias: "UMBFY.Collaboration.Discussions.Media",
+    name: "Collaboration Discussions (Media)",
+    element: () => import("./components/discussions-workspace.element.js"),
+    weight: 40,
+    meta: { label: "Collaboration", pathname: "collaboration-discussions", icon: "icon-chat" },
+    conditions: [{ alias: "Umb.Condition.WorkspaceAlias", match: "Umb.Workspace.Media" }],
+  },
   {
     type: "headerApp",
     alias: HEADER_APP_ALIAS,

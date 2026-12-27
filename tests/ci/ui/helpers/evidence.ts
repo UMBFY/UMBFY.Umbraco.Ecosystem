@@ -23,6 +23,7 @@ export interface SeedManifest {
   homeSummary: string;
   articleSummary: string;
   packages: Array<{ id: string; version: string }>;
+  collaborationEditors?: Record<string, { email: string; key: string }>;
 }
 
 export function evidenceRoot(): string {

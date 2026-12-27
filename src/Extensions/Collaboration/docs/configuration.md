@@ -22,6 +22,12 @@ Invalid presence/distributed values **fail fast** at options validation (no sile
         "ConnectionStringName": "UMBFY.Collaboration",
         "KeyPrefix": "umbfy:collaboration:"
       },
+      "TaskReminders": {
+        "Enabled": true,
+        "TimeZoneId": "UTC",
+        "LeadDays": 1,
+        "IntervalSeconds": 60
+      },
       "Privacy": {
         "ShowResourceNames": true,
         "ShowEditingState": true
@@ -47,6 +53,20 @@ Invalid presence/distributed values **fail fast** at options validation (no sile
 | `Distributed:InstanceName` | (KeyPrefix) | Optional SignalR/Redis instance label. |
 | `Privacy:ShowResourceNames` | `true` | Authorized display names only; never reveals inaccessible resources. |
 | `Privacy:ShowEditingState` | `true` | Viewing/Editing/Unsaved awareness. Online/Away presence remains. |
+| `TaskReminders:Enabled` | `true` | Enable automatic in-app deadline notifications for assigned tasks. |
+| `TaskReminders:TimeZoneId` | `UTC` | Site calendar time zone; use a time zone ID supported by the host (e.g. `Asia/Kolkata`). |
+| `TaskReminders:LeadDays` | 1 | Calendar days before a task is due, 0–30 inclusive. Zero means due day only. |
+| `TaskReminders:IntervalSeconds` | 60 | Scan cadence, 5–3600 seconds inclusive. |
+
+The task reminder service runs when Umbraco is ready and Collaboration/reminders are enabled. Invalid reminder ranges
+or time zones pause the service instead of preventing CMS startup. Configure the same zone and cadence on every node.
+The board displays the editor's browser-local overdue filter; reminders use the configured site calendar zone.
+The worker scans up to 500 candidates per interval and resumes later pages on the next interval. It emits at most
+one upcoming and one overdue event for each task/assignee/due-date combination; no daily repetition or email service.
+A rescheduled deadline generates a distinct reminder when eligible, and stale reminders no longer appear in the inbox.
+Previously emitted dates remain deduplicated, even when a task is reopened or restored to the same date.
+When a site is offline through the due date, the next sweep sends only the overdue event.
+This is a site-wide preference; individual reminder settings and notification retention are not yet implemented.
 
 ## Hub throttling
 
