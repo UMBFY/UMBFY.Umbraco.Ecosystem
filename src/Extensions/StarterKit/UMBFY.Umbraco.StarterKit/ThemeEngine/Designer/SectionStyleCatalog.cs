@@ -156,8 +156,8 @@ public sealed record RecipeSectionStyle
         string schemeRaw = (Scheme ?? string.Empty).Trim().ToLowerInvariant();
         string fromRaw = (GradientFrom ?? string.Empty).Trim().ToLowerInvariant();
         string toRaw = (GradientTo ?? string.Empty).Trim().ToLowerInvariant();
-        string? from = ColorSchemes.IsValidId(fromRaw) ? fromRaw : null;
-        string? to = ColorSchemes.IsValidId(toRaw) ? toRaw : null;
+        string? from = SectionSurfaceColours.Normalize(fromRaw);
+        string? to = SectionSurfaceColours.Normalize(toRaw);
         if (from is null || to is null)
         {
             from = null;
@@ -170,7 +170,7 @@ public sealed record RecipeSectionStyle
             Name = name.Length == 0
                 ? (id == StyleRegistry.SectionDefaultId ? SectionStyleCatalog.DefaultName : SectionStyleCatalog.UnnamedName)
                 : name[..Math.Min(name.Length, 40)],
-            Scheme = ColorSchemes.IsValidId(schemeRaw) ? schemeRaw : null,
+            Scheme = SectionSurfaceColours.Normalize(schemeRaw),
             GradientFrom = from,
             GradientTo = to,
             GradientAngle = GradientAngle is >= 0 and <= 360 ? GradientAngle : from is null ? null : 135,
@@ -390,21 +390,28 @@ public static class SectionStyleCatalog
             return value.StartsWith('#') ? value : null;
         }
 
-        string? background = Paint(style.Scheme, surface: true);
-        if (Paint(style.GradientFrom, surface: true) is { } from && Paint(style.GradientTo, surface: true) is { } to)
+        ResolvedColorScheme? Surface(string? value) => SectionSurfaceColours.Resolve(value, schemes ?? []);
+        ResolvedColorScheme? surface = Surface(style.Scheme);
+        ResolvedColorScheme? generated = SectionSurfaceColours.IsGenerated(style.Scheme) ? surface : null;
+        string? background = surface?.Background ?? Paint(style.Scheme, surface: true);
+        if (Surface(style.GradientFrom)?.Background is { } from && Surface(style.GradientTo)?.Background is { } to)
         {
             background = GradientCss.Build(style.GradientType, style.GradientAngle, from, to);
+            if (style.Scheme is null && SectionSurfaceColours.IsGenerated(style.GradientFrom))
+            {
+                generated = Surface(style.GradientFrom);
+            }
         }
 
         return new DesignStylePreview(
             background,
-            Paint(style.HeadingColor, surface: false),
-            Paint(style.TextColor, surface: false),
-            Paint(style.MutedColor, surface: false),
-            Paint(style.EyebrowColor, surface: false),
-            Paint(style.LinkColor, surface: false),
-            Paint(style.LinkHoverColor, surface: false),
-            Paint(style.BorderColor, surface: false),
+            Paint(style.HeadingColor, surface: false) ?? generated?.Foreground,
+            Paint(style.TextColor, surface: false) ?? generated?.Foreground,
+            Paint(style.MutedColor, surface: false) ?? generated?.Muted,
+            Paint(style.EyebrowColor, surface: false) ?? generated?.Foreground,
+            Paint(style.LinkColor, surface: false) ?? generated?.Link,
+            Paint(style.LinkHoverColor, surface: false) ?? generated?.Foreground,
+            Paint(style.BorderColor, surface: false) ?? generated?.Border,
             Paint(style.HighlightColor, surface: true),
             Paint(style.HighlightTextColor, surface: false));
     }
@@ -577,10 +584,19 @@ public static class SectionStyleCatalog
     /// </summary>
     public static IReadOnlyList<string> ClassesFor(RecipeSectionStyle style)
     {
-        if (style.Scheme is not { } scheme)
+        string? value = style.Scheme;
+        // A gradient with no explicit surface uses its generated first stop for the foreground roles.
+        if (value is null && style.GradientTo is not null && SectionSurfaceColours.IsGenerated(style.GradientFrom))
+        {
+            value = style.GradientFrom;
+        }
+
+        if (value is null)
         {
             return [ClassFor(style.Id), .. Ink(style)];
         }
+
+        string scheme = SectionSurfaceColours.SchemeId(value);
 
         // A scheme the theme defines itself also carries the marker the component stylesheet reads for
         // "this band is not one of the twelve built-ins" (eyebrow and stat colours, print rules).
@@ -613,12 +629,12 @@ public static class SectionStyleCatalog
                 .Append(GradientCss.Build(
                     s.GradientType,
                     s.GradientAngle,
-                    "var(" + ColorSchemes.Var(from, "bg") + ")",
-                    "var(" + ColorSchemes.Var(to, "bg") + ")"))
+                    "var(" + ColorSchemes.Var(SectionSurfaceColours.SchemeId(from), "bg") + ")",
+                    "var(" + ColorSchemes.Var(SectionSurfaceColours.SchemeId(to), "bg") + ")"))
                 .Append(';');
             if (s.Scheme is null)
             {
-                body.Append("color:var(").Append(ColorSchemes.Var(from, "fg")).Append(");");
+                body.Append("color:var(").Append(ColorSchemes.Var(SectionSurfaceColours.SchemeId(from), "fg")).Append(");");
             }
         }
 

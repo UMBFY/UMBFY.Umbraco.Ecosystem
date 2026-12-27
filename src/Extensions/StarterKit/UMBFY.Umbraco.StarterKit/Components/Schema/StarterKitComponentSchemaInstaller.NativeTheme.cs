@@ -179,7 +179,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     created,
                     skipped,
                     cancellationToken,
-                    visual: set.Visual)
+                    visual: set.EditorMode ?? set.Visual)
                 .ConfigureAwait(false);
         }
 
