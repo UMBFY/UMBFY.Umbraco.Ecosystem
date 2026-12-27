@@ -58,6 +58,8 @@ function New-ValidationEnv([string]$Identity, [string]$HttpUrl, [string]$HttpsUr
         'UMBFY__EnvironmentManager__Enabled'                          = 'true'
         'UMBFY__EnvironmentManager__LocalIdentity'                    = $Identity
         'UMBFY__EnvironmentManager__LocalEnvironmentType'             = 'Local'
+        # The proofs cover approval. By default a Local target is deployed to directly.
+        'UMBFY__EnvironmentManager__DeploymentRules__Local'           = 'Approval'
         'UMBFY__EnvironmentManager__RemoteApiKey'                     = $apiKey
         'UMBFY__EnvironmentManager__AllowInboundDeployments'          = 'true'
         'UMBFY__EnvironmentManager__AllowHttpForLocalhost'            = 'true'
