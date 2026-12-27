@@ -72,7 +72,10 @@ export function packageLicenceDetails(pkg: HubPackageDto): { plan?: string; stat
 }
 
 /** Everything that needs a person, most serious first. Empty when all is well. */
-export function attentionItems(packages: HubPackageDto[], summary?: HubSummaryDto): HubAttentionItem[] {
+/** The account facts the attention list needs: the dashboard passes its summary, the header app its notifications. */
+export type HubAttentionAccount = Pick<HubSummaryDto, "isConnected" | "isDevelopmentHost" | "portalBaseUrl">;
+
+export function attentionItems(packages: HubPackageDto[], summary?: HubAttentionAccount): HubAttentionItem[] {
   const items: HubAttentionItem[] = [];
   for (const pkg of packages) {
     if (pkg.status === "Error") {
@@ -86,7 +89,21 @@ export function attentionItems(packages: HubPackageDto[], summary?: HubSummaryDt
         id: `${pkg.id}:security`,
         tone: "danger",
         title: `${pkg.criticalUpdateAvailable ? "Critical" : "Security"} update for ${pkg.name}`,
-        detail: pkg.latestCompatibleVersion ? `Update ${pkg.version} → ${pkg.latestCompatibleVersion}.` : "Update as soon as possible.",
+        detail:
+          (pkg.latestCompatibleVersion ? `Update ${pkg.version} → ${pkg.latestCompatibleVersion}.` : "Update as soon as possible.") +
+          (pkg.breakingChange ? " It has breaking changes: manual steps are needed, see the release notes." : ""),
+        packageId: pkg.id,
+        action: "details",
+      });
+    } else if (pkg.updateStatus === "UpdateAvailable" && pkg.breakingChange) {
+      // A breaking upgrade is not a click: someone has to change templates, configuration or code. Say so in the
+      // title, so it is not read as one more routine update.
+      const notes = (pkg.releaseNotesSummary ?? pkg.updateReason ?? "").trim();
+      items.push({
+        id: `${pkg.id}:manual`,
+        tone: "warning",
+        title: `${pkg.name}${pkg.latestCompatibleVersion ? ` ${pkg.latestCompatibleVersion}` : ""}: manual changes required`,
+        detail: `${pkg.latestCompatibleVersion ? `${pkg.version} → ${pkg.latestCompatibleVersion} has` : "The next version has"} breaking changes. ${notes || "Read the release notes before you upgrade."}`,
         packageId: pkg.id,
         action: "details",
       });
@@ -95,7 +112,7 @@ export function attentionItems(packages: HubPackageDto[], summary?: HubSummaryDt
         id: `${pkg.id}:update`,
         tone: "warning",
         title: `Update available for ${pkg.name}`,
-        detail: pkg.latestCompatibleVersion ? `${pkg.version} → ${pkg.latestCompatibleVersion}${pkg.breakingChange ? " (breaking changes: read the release notes)" : ""}.` : "A newer version is available.",
+        detail: pkg.latestCompatibleVersion ? `${pkg.version} → ${pkg.latestCompatibleVersion}.` : "A newer version is available.",
         packageId: pkg.id,
         action: "details",
       });
@@ -121,7 +138,9 @@ export function attentionItems(packages: HubPackageDto[], summary?: HubSummaryDt
   }
 
   const order: Record<HubAttentionItem["tone"], number> = { danger: 0, warning: 1, default: 2 };
-  return items.sort((a, b) => order[a.tone] - order[b.tone]);
+  // Among warnings, an upgrade that needs someone to change things comes before routine ones.
+  const manual = (item: HubAttentionItem) => (item.id.endsWith(":manual") ? 0 : 1);
+  return items.sort((a, b) => order[a.tone] - order[b.tone] || manual(a) - manual(b));
 }
 
 /** The three headline tiles. */

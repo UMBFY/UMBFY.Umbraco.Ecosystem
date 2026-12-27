@@ -107,9 +107,40 @@ describe("attentionItems", () => {
     expect(attentionItems([pkg()], summary({ isConnected: false, portalBaseUrl: null }))).toEqual([]);
   });
 
-  it("flags breaking changes in the update detail", () => {
+  it("says a breaking upgrade needs manual changes", () => {
     const [item] = attentionItems([pkg({ updateStatus: "UpdateAvailable", latestCompatibleVersion: "2.0.0", breakingChange: true })], summary({ isConnected: true }));
     expect(item.detail).toContain("breaking");
+    expect(item.id).toBe("UMBFY.Umbraco.Sample:manual");
+    expect(item.title).toContain("manual changes required");
+  });
+
+  it("lists an upgrade that needs manual changes before routine warnings", () => {
+    const items = attentionItems(
+      [
+        pkg({ id: "a", name: "A", updateStatus: "UpdateAvailable", latestCompatibleVersion: "1.1.0" }),
+        pkg({ id: "b", name: "B", licenseStatus: "Expired" }),
+        pkg({ id: "c", name: "C", updateStatus: "UpdateAvailable", latestCompatibleVersion: "2.0.0", breakingChange: true }),
+      ],
+      summary({ isConnected: true }),
+    );
+    expect(items.map((i) => i.id)).toEqual(["c:manual", "a:update", "b:licence"]);
+  });
+
+  it("puts the release notes of a breaking upgrade in its detail", () => {
+    const [item] = attentionItems(
+      [pkg({ updateStatus: "UpdateAvailable", latestCompatibleVersion: "2.0.0", breakingChange: true, releaseNotesSummary: "Move your partial views to Views/Partials/UMBFY." })],
+      summary({ isConnected: true }),
+    );
+    expect(item.detail).toContain("Move your partial views");
+  });
+
+  it("keeps a security update first and still warns that it needs manual steps", () => {
+    const [item] = attentionItems(
+      [pkg({ updateStatus: "UpdateAvailable", latestCompatibleVersion: "2.0.0", securityUpdateAvailable: true, breakingChange: true })],
+      summary({ isConnected: true }),
+    );
+    expect(item.tone).toBe("danger");
+    expect(item.detail).toContain("manual steps");
   });
 });
 

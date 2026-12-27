@@ -6,7 +6,20 @@ const sectionCondition = {
   match: UMBFY_HUB_SECTION_ALIAS,
 };
 
+/** The UMBFY mark in the backoffice header: updates, manual upgrade steps, licences and package health. */
+export const UMBFY_HUB_HEADER_APP_ALIAS = "UMBFY.Hub.HeaderApp";
+
 export const manifests: Array<UmbExtensionManifest> = [
+  {
+    type: "headerApp",
+    alias: UMBFY_HUB_HEADER_APP_ALIAS,
+    name: "UMBFY Notifications",
+    element: () => import("./header/hub-header-app.element.js"),
+    // Left of Collaboration (850) and Umbraco's own apps: the help, the search and the user menu stay on the right.
+    weight: 900,
+    // Only users who may open the UMBFY section: the endpoint answers 401 to anyone else.
+    conditions: [{ alias: "Umb.Condition.SectionUserPermission", match: UMBFY_HUB_SECTION_ALIAS }],
+  },
   {
     type: "localization",
     alias: "UMBFY.Hub.Localization.En",

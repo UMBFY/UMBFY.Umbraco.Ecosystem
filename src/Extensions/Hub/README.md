@@ -20,6 +20,14 @@ UMBFY Hub discovers packages through the shared `IUmbfyPackage` registry. It nev
 
 Dates are shown as "Checked 5 minutes ago", never as raw timestamps. Packages without an icon get an initials tile.
 
+## The header app
+
+The UMBFY mark in the backoffice header shows how many things need a person: security and critical updates, upgrades
+that need manual changes (breaking releases), package problems and licence problems. Its popover lists them, each with
+a link into the UMBFY section. The same rules make the dashboard's "Needs attention" list (`attentionItems` in
+`Client/src/api/dashboard.ts`), so the two never disagree. Data comes from `umbfy/hub/notifications`, which reads only
+the Hub's caches. Only users with the UMBFY section see the button.
+
 ## Reports from sites that are not connected
 
 A site that never connects to UMBFY keeps its bug reports and suggestions on its own server. On **Support › Report

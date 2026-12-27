@@ -4,6 +4,19 @@
 
 Version 1.1.0. Needs `UMBFY.Umbraco.Shared` 1.2.0, so publish that first.
 
+### Added
+
+- **UMBFY in the backoffice header.** A round teal button with the UMBFY mark sits next to Umbraco's own header
+  buttons. Its badge counts what needs a person and has not been seen in this browser yet: security and critical
+  updates, packages reporting a problem, licences that expired, were suspended or are in their grace period, and
+  upgrades that **need manual changes** (a breaking release, with its release notes). The badge is red when
+  something is critical. Clicking it opens a popover that lists each item and links to it in the UMBFY section; the
+  dashboard opens on that package (`?package=<id>`). Opening the popover clears the badge, and a newer version of the
+  same update counts as new again. Users without the UMBFY section see no button.
+- `GET /umbraco/management/api/v1/umbfy/hub/notifications`: the header app's data. It answers from the Hub's caches
+  (the update evaluation and the licence context), and treats "connected" as "has credentials", so it never waits on
+  the portal. Only users with the UMBFY section may call it.
+
 ### Changed
 
 - **One UMBFY section with a side navigation**, like Settings: Dashboard, a group per package that can be folded, and

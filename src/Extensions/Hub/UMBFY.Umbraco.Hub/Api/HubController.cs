@@ -452,7 +452,7 @@ public sealed class HubController : ManagementApiControllerBase
         };
     }
 
-    private static string? NormalizePortalBaseUrl(string? configured)
+    internal static string? NormalizePortalBaseUrl(string? configured)
     {
         if (string.IsNullOrWhiteSpace(configured))
         {

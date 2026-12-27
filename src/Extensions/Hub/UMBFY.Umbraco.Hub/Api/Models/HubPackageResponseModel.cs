@@ -1,4 +1,5 @@
 using UMBFY.Umbraco.Shared.Ecosystem;
+using UMBFY.Umbraco.Shared.Licensing;
 using UMBFY.Umbraco.Shared.PackageRegistry;
 
 namespace UMBFY.Umbraco.Hub.Api.Models;
@@ -82,6 +83,65 @@ public sealed class HubPackageResponseModel
             UpdateStatusAvailable = updateStatusAvailable,
             UpdateLastCheckedUtc = updateLastCheckedUtc,
         };
+
+    /// <summary>
+    /// The same package, with the licence taken from the Hub's cached licence context instead of the portal. Used by
+    /// the header app, which loads with every backoffice session and so must never wait on the portal.
+    /// </summary>
+    public static HubPackageResponseModel FromCached(
+        UmbfyPackageInfo package,
+        UmbfyLicenseInfo? license,
+        UmbfyPackageUpdateEvaluationDto? update,
+        bool updateStatusAvailable,
+        DateTimeOffset? updateLastCheckedUtc)
+    {
+        HubPackageResponseModel model = From(package, null, update, updateStatusAvailable, updateLastCheckedUtc);
+        string? status = DescribeLicence(license?.State);
+        if (status is null || license is null)
+        {
+            return model;
+        }
+
+        return new HubPackageResponseModel
+        {
+            Id = model.Id,
+            Name = model.Name,
+            Description = model.Description,
+            Version = model.Version,
+            Icon = model.Icon,
+            DocumentationUrl = model.DocumentationUrl,
+            Status = model.Status,
+            Capabilities = model.Capabilities,
+            LicenseStatus = status,
+            LicensePlan = license.PlanName,
+            LicenseSites = license.SiteAllowance,
+            ManageSubscriptionUrl = license.ManageSubscriptionUrl,
+            UpdateStatus = model.UpdateStatus,
+            LatestCompatibleVersion = model.LatestCompatibleVersion,
+            UpdateReason = model.UpdateReason,
+            ReleaseNotesSummary = model.ReleaseNotesSummary,
+            SecurityUpdateAvailable = model.SecurityUpdateAvailable,
+            CriticalUpdateAvailable = model.CriticalUpdateAvailable,
+            BreakingChange = model.BreakingChange,
+            UpdateStatusAvailable = model.UpdateStatusAvailable,
+            UpdateLastCheckedUtc = model.UpdateLastCheckedUtc,
+        };
+    }
+
+    /// <summary>
+    /// The words the dashboard shows for a licence state. Unknown, Unlicensed and Unavailable give none: a free
+    /// package has no licence, and a portal that could not be reached is not the licence's fault.
+    /// </summary>
+    public static string? DescribeLicence(UmbfyLicenseState? state) => state switch
+    {
+        UmbfyLicenseState.Active => "Active",
+        UmbfyLicenseState.Trial => "Trial",
+        UmbfyLicenseState.Grace => "Grace period",
+        UmbfyLicenseState.Expired => "Expired",
+        UmbfyLicenseState.Suspended => "Suspended",
+        UmbfyLicenseState.Revoked => "Revoked",
+        _ => null,
+    };
 
     private static IReadOnlyList<string> ExpandCapabilities(UmbfyPackageCapabilities capabilities)
     {

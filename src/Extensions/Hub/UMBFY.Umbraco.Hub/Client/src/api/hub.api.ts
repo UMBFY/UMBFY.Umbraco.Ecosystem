@@ -443,6 +443,27 @@ export function fetchHubPackageDiagnostics(
   );
 }
 
+/** What the UMBFY header app lists. Built on the server from local caches only, so it never waits on the portal. */
+export interface HubNotificationsDto {
+  packages: HubPackageDto[];
+  isConnected: boolean;
+  isDevelopmentHost: boolean;
+  portalBaseUrl: string | null;
+  generatedUtc: string | null;
+}
+
+export async function fetchHubNotifications(getConfig: HubAuthConfigProvider, signal?: AbortSignal): Promise<HubNotificationsDto> {
+  const raw = await hubFetch<Record<string, unknown>>(getConfig, "notifications", { signal });
+  const packages = (raw.packages ?? raw.Packages ?? []) as Array<Record<string, unknown>>;
+  return {
+    packages: packages.map(normalizePackage),
+    isConnected: Boolean(raw.isConnected ?? raw.IsConnected ?? false),
+    isDevelopmentHost: Boolean(raw.isDevelopmentHost ?? raw.IsDevelopmentHost ?? false),
+    portalBaseUrl: (raw.portalBaseUrl ?? raw.PortalBaseUrl ?? null) as string | null,
+    generatedUtc: (raw.generatedUtc ?? raw.GeneratedUtc ?? null) as string | null,
+  };
+}
+
 /** ASP.NET Core default JSON uses camelCase; tolerate PascalCase in tests/mocks. */
 
 export function normalizeSummary(raw: Record<string, unknown>): HubSummaryDto {
