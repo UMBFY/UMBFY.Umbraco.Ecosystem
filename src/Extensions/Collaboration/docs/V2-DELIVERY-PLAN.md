@@ -71,8 +71,9 @@ with resource-level assigned discussions, creator-only detail updates/reassignme
 requests participating automatically. Reassignment resets the lifecycle to open. Task list/board are grouped into the
 single Collaboration dashboard in each Content/Media section with native Inbox, Discussions and Tasks navigation tabs, retained view deep links and legacy Inbox redirects, with native create/edit task sidebars and a native content/media picker for dashboard task creation; list pages and board counts are bounded to the displayed page. States are mapped from
 Open/In progress/Awaiting review/Resolved/Cancelled to To do/In progress/In review/Completed/Cancelled. This preserves
-existing field request semantics and notification delivery. Revision-bound approval, variant-aware resource-wide tasks,
-automatic deadline notifications use the existing durable inbox; full production acceptance is still pending.
+existing field request semantics and notification delivery. Automatic deadline notifications use the existing durable
+inbox. Variant-specific whole-page tasks/discussions are the next implementation slice below; revision-bound approval
+and full production acceptance are still pending.
 Task fields: stable key, title, description, resource anchor, creator, authorized assignee, optional due date, priority,
 status, timestamps, optimistic version. Statuses ToDo/InProgress/InReview/Completed/Cancelled. Define permitted transitions
 and actors explicitly; assignment must not convey access to the resource. My Tasks, Assigned by Me, overdue and completed
@@ -80,6 +81,57 @@ filters, search/pagination; list and keyboard-operable board. Notifications afte
 
 Acceptance: create/assign/reassign/status transitions, due dates in local timezone, version conflicts, disabled recipients,
 permission revocation, cross-node updates, failed transaction, retry without duplicate notifications.
+
+### Whole-page language scope — next approved implementation slice
+
+Owner direction (27 December 2026): new discussions and editorial tasks on culture-variant documents belong to a
+single saved language variant. Keep the flow simple; formal release and approval workflow remains a separate future
+package, with an optional Collaboration integration. A task's existing submit-for-review / request-changes / resolve
+actions continue to operate within the same language scope.
+
+**Editor flow**
+
+- In a document workspace, use the active saved language as the default when creating a discussion or task. Make
+  the language visible before submission. If the layout has multiple available languages, let the editor explicitly
+  select a different permitted saved language; do not silently create a discussion in the wrong variant.
+- In the global task sidebar, select a resource first. Show a language selector for culture-variant documents, with
+  only saved variants that the editor can access. Select the sole accessible variant automatically; with multiple,
+  require a choice. Changing resource or language clears the selected assignee/mentions and reloads eligible editors.
+- Create one independent record per chosen language, not one record copied into every language. Invariant documents and
+  media retain the entire-item flow and do not show unnecessary selectors. Field requests continue to use stable saved
+  property identity and property culture (including shared/invariant fields).
+- Show language on list/board, Inbox, header, workspace and activity sidebar. Discussion workspace navigation must open
+  the persisted language, independent of the current UI language. Filter the workspace to the selected language, with
+  legacy item-wide and shared-field discussions explicitly distinguishable. Global views can show all permitted languages.
+- Do not make language editable after creation: corrections use the appropriate variant rather than silently moving
+  history. Preserve all assignee, due-date, priority, status and optimistic-version behavior.
+
+**Contract and safety**
+
+- Use an additive nullable whole-resource culture column and request/response field separate from property culture.
+  Existing records remain entire-item and are never backfilled or inferred from an assignee's preferences.
+- Server resolves a canonical saved culture against the selected content and native language permissions after native
+  resource authorization. Reject missing/unsupported cultures for new variant-document items, and reject a language
+  for invariant content/media or a competing whole-page culture on a field request. Never use the browser selection
+  as an authorization decision.
+- Recheck the effective persisted culture for list/count/paging, detail, replies, author actions, task reassignment,
+  transitions, mention/assignee lookup, inbox read/unread counts and reminder delivery. Filter before counts or pagination
+  to avoid leaking inaccessible language records. Do not grant access through assignment or notification. An unavailable
+  saved variant must not silently retarget another culture.
+- No native content writes, publish interception, shared contracts or licence changes. Formal approvals and named
+  content release versions remain parked until Collaboration V2 is complete.
+
+**Acceptance before merge**
+
+- Real English and Arabic (or another pair of configured languages) content variants on Umbraco 17 and 18; an invariant
+  document and media item. Use distinct editors with different native language access.
+- Create independent English and Arabic discussions/tasks on the same document, test task lifecycle and notification
+  routing, verify correct language links from dashboard/header/inbox, and verify field/shared/legacy scope unchanged.
+- Deny forged, omitted, unavailable and unauthorized culture selections and cross-language thread-key requests,
+  mentions, assignment/reassignment, replies, transitions, unread counts and reminders. Verify permission revocation,
+  no leakage across paging, and persistence across restart and additive database upgrade.
+- Build, unit/security tests, browser validation and screenshots on both supported channels. Keep this milestone open
+  until the actual backend/UI and acceptance evidence are complete.
 
 ### COL-V2-04 — Lightweight review
 Request review against a specific resource revision and culture/segment. Reviewer may approve or request changes with
