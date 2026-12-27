@@ -16,7 +16,8 @@ Version 1.1.0. Needs `UMBFY.Umbraco.Shared` 1.2.0, so publish that first.
   choice (off by default), optional reply e-mail, no domain or credentials; `UMBFY:Hub:PublicReports` can turn it off.
   Goes to the platform's public endpoint `POST /api/v1/public/support-reports` and appears in Admin › Support.
 - **Backoffice branding (opt-in).** `UMBFY:Hub:Branding:Enabled = true` shows the UMBFY banner and logo on the login
-  screen and the UMBFY logo in the backoffice header, on Umbraco 17 and 18. It fills only the Umbraco
+  screen and the UMBFY logo in the backoffice header, on Umbraco 17 and 18. The logos are the current ones with
+  "Technology for Growth", as SVG. The install, upgrade and error screens show the white one at a fitting size. It fills only the Umbraco
   `Umbraco:CMS:Content` image settings a site has not set itself, so a client's own logo always wins. The login
   screen also gets the UMBFY look (no decorative curves, navy heading and button, white background) through Umbraco's
   `--umb-login-*` properties (a public login-page script, registered only while

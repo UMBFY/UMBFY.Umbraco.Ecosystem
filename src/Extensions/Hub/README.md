@@ -48,7 +48,8 @@ Hub `1.x` stays compatible with UMBFY packages `1.x` that use the Shared `IUmbfy
 
 ## Backoffice branding
 
-Puts the UMBFY logo on the Umbraco login screen (with the UMBFY banner) and in the backoffice header. Off by default,
+Puts the UMBFY logo on the Umbraco login screen (with the UMBFY banner), in the backoffice header and on the install,
+upgrade and error screens. Off by default,
 so installing a UMBFY package never rebrands a site on its own:
 
 ```json
@@ -64,6 +65,9 @@ Any value the site sets itself wins, so a client site can keep its own logo and 
 ```json
 "Umbraco": { "CMS": { "Content": { "BackOfficeLogo": "../media/client/logo-white.svg" } } }
 ```
+
+`BackOfficeLogoAlternative` is what the install, upgrade and error screens show, on a dark picture and at the image's
+own size: use a light logo of about 60 px high there.
 
 Umbraco resolves these paths relative to `/umbraco/` in the web root, hence the leading `../` for files elsewhere.
 The images ship in `/App_Plugins/UMBFY.Hub/assets/branding/`.

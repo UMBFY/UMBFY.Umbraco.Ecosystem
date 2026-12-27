@@ -63,8 +63,8 @@ All optional. Defaults are safe for production.
 }
 ```
 
-**`Branding.Enabled`** (default `false`) — puts the UMBFY logo and banner on the Umbraco **login screen** and in the
-backoffice header. Off by default so installing a package never rebrands a site on its own. It fills only the
+**`Branding.Enabled`** (default `false`) — puts the UMBFY logo and banner on the Umbraco **login screen**, and the logo in
+the backoffice header and on the install, upgrade and error screens. Off by default so installing a package never rebrands a site on its own. It fills only the
 `Umbraco:CMS:Content` image settings still at Umbraco's default, so a client's own logo always wins:
 
 ```json
