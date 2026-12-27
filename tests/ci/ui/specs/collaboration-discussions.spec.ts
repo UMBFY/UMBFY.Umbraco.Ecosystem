@@ -260,6 +260,7 @@ test("Field discussions and assigned content requests preserve the exact propert
     await header.locator('uui-button[label="Submit for review"]').click();
     await expect(header.getByText("Awaiting review", { exact: true })).toBeVisible();
     await expect(header.getByText("Update submitted for review.", { exact: true })).toBeVisible();
+    await expect(header.getByText("Status change", { exact: true })).toHaveCount(2);
     await capture(editor, testInfo, "field-awaiting-review");
     const link = await header.locator('uui-button[label="Open property"]').getAttribute("href");
     expect(link).toContain("collaborationField=summary");
@@ -276,6 +277,7 @@ test("Field discussions and assigned content requests preserve the exact propert
     await details.locator('uui-button[label="Resolve"]').click();
     await expect(details.getByText("Resolved", { exact: true })).toBeVisible();
     await expect(details.getByText("Request resolved.", { exact: true })).toBeVisible();
+    await expect(details.getByText("Status change", { exact: true })).toHaveCount(3);
     await capture(page, testInfo, "field-resolved-activity");
     await details.locator('uui-button[label="Close discussion"]').click();
     await page.reload();

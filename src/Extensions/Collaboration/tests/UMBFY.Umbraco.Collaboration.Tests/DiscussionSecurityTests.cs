@@ -165,7 +165,7 @@ public sealed class DiscussionSecurityTests
         public DiscussionThread? FindThread(DiscussionResource resource, Guid threadKey)
         {
             Calls++;
-            return ExistingThread?.Key == threadKey ? ExistingThread : null;
+            return ExistingThread?.ThreadKey == threadKey ? ExistingThread : null;
         }
 
         public DiscussionThread CreateThread(DiscussionResource resource, DiscussionActor actor, string body, IReadOnlyList<DiscussionNotificationRecipient>? recipients = null, PropertyDiscussion? property = null)

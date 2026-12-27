@@ -115,7 +115,7 @@ public sealed class DiscussionReplyDto
     public string? ActivityType { get; set; }
 
     public DiscussionReply ToDomain() => new(ReplyKey, AuthorKey, AuthorName, Body, Deleted, Version,
-        DateTime.SpecifyKind(CreatedUtc, DateTimeKind.Utc), DateTime.SpecifyKind(UpdatedUtc, DateTimeKind.Utc));
+        DateTime.SpecifyKind(CreatedUtc, DateTimeKind.Utc), DateTime.SpecifyKind(UpdatedUtc, DateTimeKind.Utc), ActivityType);
 }
 
 [TableName(DiscussionTables.Notifications)]
