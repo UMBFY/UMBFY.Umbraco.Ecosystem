@@ -443,3 +443,59 @@ test("Editorial tasks reuse discussions and support assignment, list and board v
     await editorContext.close();
   }
 });
+
+test("Collaboration dashboard groups Inbox, Discussions and Tasks in both sections", async ({ page }, testInfo) => {
+  await login(page);
+  const catalog = page.locator("umbfy-collaboration-discussion-catalog");
+  const group = catalog.getByRole("group", { name: "Collaboration dashboard view" });
+  for (const section of ["content", "media"]) {
+    const dashboard = "/umbraco/section/" + section + "/dashboard/collaboration-discussions";
+    // Previous inbox bookmarks must redirect to the same dashboard without a duplicate tab.
+    await page.goto("/umbraco/section/" + section + "/dashboard/collaboration-inbox");
+    await expect(page).toHaveURL(new RegExp(dashboard + "#inbox$"));
+    await expect(page.getByRole("tab", { name: "Collaboration", exact: true })).toHaveCount(1);
+    await expect(page.getByRole("tab", { name: "Collaboration inbox", exact: true })).toHaveCount(0);
+    await expect(group.locator("uui-button")).toHaveCount(3);
+    await expect(group.locator('uui-button[label="Inbox"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(catalog.locator("umbfy-collaboration-inbox")).toBeVisible();
+    await expect(catalog.locator("umbfy-editorial-task-board")).toHaveCount(0);
+    await expect(catalog.locator('uui-button[label="Refresh inbox"]')).toBeVisible();
+    await expect(catalog.locator("umbfy-collaboration-inbox uui-loader")).toHaveCount(0);
+    if (section === "content") await capture(page, testInfo, "unified-dashboard-inbox");
+
+    await group.getByRole("button", { name: "Discussions", exact: true }).press("Enter");
+    await expect(group.locator('uui-button[label="Discussions"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(catalog.locator('uui-button[label="Refresh discussion list"]')).toBeVisible();
+    await expect(catalog.locator("umbfy-collaboration-inbox")).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(dashboard + "#discussions$"));
+    await expect(catalog.locator("uui-loader-bar")).toHaveCount(0);
+    if (section === "content") await capture(page, testInfo, "unified-dashboard-discussions");
+
+    await group.getByRole("button", { name: "Tasks", exact: true }).click();
+    await expect(catalog.locator("umbfy-editorial-task-board")).toBeVisible();
+    await expect(group.locator('uui-button[label="Tasks"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(page).toHaveURL(new RegExp(dashboard + "#tasks$"));
+    await page.reload();
+    await expect(catalog.locator("umbfy-editorial-task-board")).toBeVisible();
+    await expect(group.locator('uui-button[label="Tasks"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(catalog.locator('uui-button[label="New editorial task"]')).toBeVisible();
+    const board = catalog.locator("umbfy-editorial-task-board");
+    await board.getByRole("button", { name: "Assigned by me", exact: true }).click();
+    await expect(board.locator('uui-button[label="Assigned by me"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(board.locator("uui-loader-bar")).toHaveCount(0);
+    if (section === "content") await capture(page, testInfo, "unified-dashboard-tasks");
+    else await capture(page, testInfo, "unified-dashboard-media");
+
+    const header = page.locator("umbfy-collaboration-header-app");
+    await header.locator("uui-button.header-trigger").click();
+    await header.locator('uui-button[data-view="changes"]').click();
+    await expect(header.locator('uui-button[label="Open task dashboard"]')).toHaveAttribute("href", dashboard + "#tasks");
+    await expect(header.locator('uui-button[label="Open collaboration dashboard"]')).toHaveAttribute("href", dashboard + "#discussions");
+    await header.locator('uui-button[data-view="messages"]').click();
+    const inboxLink = header.locator('uui-button[label="Open full collaboration inbox"]');
+    await expect(inboxLink).toHaveAttribute("href", dashboard + "#inbox");
+    await inboxLink.click();
+    await expect(catalog.locator("umbfy-collaboration-inbox")).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(dashboard + "#inbox$"));
+  }
+});

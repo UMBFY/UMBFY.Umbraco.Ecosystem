@@ -6,6 +6,8 @@ import { requestDiscussion } from "../services/discussions-api.js";
 import { DISCUSSION_CATALOG_MODAL } from "../services/discussion-catalog-modal.token.js";
 import { requestTypeLabel, statusLabel } from "../services/property-discussion.model.js";
 import "./editorial-task-board.element.js";
+import "./discussion-inbox.element.js";
+import { DASHBOARD_VIEWS, dashboardView, type CollaborationDashboardView } from "../services/collaboration-dashboard.model.js";
 import type { DiscussionTarget } from "../services/discussion-inbox.model.js";
 
 interface CatalogItem extends DiscussionTarget {
@@ -15,7 +17,7 @@ interface CatalogPage { items: CatalogItem[]; hasMore: boolean }
 
 @customElement("umbfy-collaboration-discussion-catalog")
 export class DiscussionCatalogElement extends UmbLitElement {
-  @state() private _view = location.hash === "#tasks" ? "tasks" : "discussions";
+  @state() private _view: CollaborationDashboardView = dashboardView(location.hash);
   @state() private _items: CatalogItem[] = [];
   @state() private _filter = "all";
   @state() private _kind = "all";
@@ -26,8 +28,34 @@ export class DiscussionCatalogElement extends UmbLitElement {
   @state() private _error = "";
   #request?: AbortController;
 
-  override connectedCallback(): void { super.connectedCallback(); void this.#load(); }
-  override disconnectedCallback(): void { this.#request?.abort(); super.disconnectedCallback(); }
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this._view = dashboardView(location.hash);
+    window.addEventListener("hashchange", this.#syncView);
+    window.addEventListener("changestate", this.#syncView);
+    if (this._view === "discussions") void this.#load();
+  }
+  override disconnectedCallback(): void {
+    this.#request?.abort();
+    window.removeEventListener("hashchange", this.#syncView);
+    window.removeEventListener("changestate", this.#syncView);
+    super.disconnectedCallback();
+  }
+  #syncView = (): void => {
+    if (/^\/umbraco\/section\/(content|media)\/dashboard\/collaboration-discussions\/?$/.test(location.pathname))
+      this.#selectView(dashboardView(location.hash), false);
+  };
+  #selectView(view: CollaborationDashboardView, updateUrl = true): void {
+    if (view === this._view) return;
+    this._view = view;
+    if (updateUrl) {
+      const url = new URL(location.href);
+      url.hash = view;
+      history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+    }
+    if (view === "discussions") void this.#load();
+    else this.#request?.abort();
+  }
 
   async #load(): Promise<void> {
     this.#request?.abort();
@@ -56,7 +84,7 @@ export class DiscussionCatalogElement extends UmbLitElement {
   async #open(item: CatalogItem): Promise<void> {
     try { await umbOpenModal(this, DISCUSSION_CATALOG_MODAL, { data: item }); }
     catch { /* Closing a sidebar without changes is normal. */ }
-    await this.#load();
+    if (this.isConnected && this._view === "discussions") await this.#load();
   }
 
   #filter(value: string, kind = false) {
@@ -70,11 +98,14 @@ export class DiscussionCatalogElement extends UmbLitElement {
     return html`
       <uui-box headline="Collaboration">
         <uui-button-group role="group" aria-label="Collaboration dashboard view" class="view-switch">
-          ${["discussions", "tasks"].map(view => html`<uui-button look=${this._view === view ? "primary" : "outline"}
-            label=${view === "tasks" ? "Tasks" : "Discussions"} aria-pressed=${String(this._view === view)} @click=${() => { this._view = view; if (view === "discussions") void this.#load(); }}>
-            ${view === "tasks" ? "Tasks" : "Discussions"}</uui-button>`)}
+          ${DASHBOARD_VIEWS.map(view => {
+            const label = view === "inbox" ? "Inbox" : view === "tasks" ? "Tasks" : "Discussions";
+            return html`<uui-button look=${this._view === view ? "primary" : "outline"} label=${label}
+              aria-pressed=${String(this._view === view)} @click=${() => this.#selectView(view)}>${label}</uui-button>`;
+          })}
         </uui-button-group>
-        ${this._view === "tasks" ? html`<umbfy-editorial-task-board></umbfy-editorial-task-board>` : html`
+        ${this._view === "inbox" ? html`<umbfy-collaboration-inbox></umbfy-collaboration-inbox>` :
+          this._view === "tasks" ? html`<umbfy-editorial-task-board></umbfy-editorial-task-board>` : html`
         <div class="toolbar">
           <div class="filters" role="group" aria-label="Discussion status">
             ${["all", "open", "resolved", "removed"].map(value => html`<uui-button look=${this._filter === value ? "primary" : "secondary"}

@@ -65,15 +65,16 @@ export class DiscussionInboxElement extends UmbLitElement {
   }
 
   async #change(item: InboxItem, action: "read" | "unread" | "dismiss"): Promise<void> {
-    if (this._busy) return;
+    if (this._busy || !this.isConnected) return;
     this._busy = true;
     this._error = "";
     try {
       const auth = await this.getContext(UMB_AUTH_CONTEXT);
       if (!auth) throw new Error("Not authenticated");
       await requestDiscussion<void>(await auth.getOpenApiConfiguration(), PATH + "/" + item.key, "PUT", { action });
-      await this.#load();
+      if (this.isConnected) await this.#load();
     } catch {
+      if (!this.isConnected) return;
       await this.#load();
       this._error = "Could not update this notification. It may no longer be available.";
     } finally {
@@ -83,13 +84,14 @@ export class DiscussionInboxElement extends UmbLitElement {
 
   override render() {
     return html`
-      <uui-box headline="Collaboration inbox">
-        <p>Discussion replies, mentions and assigned changes appear here. Only you can see your notifications.</p>
+      <section aria-label="Personal inbox">
         <div class="actions">
-          <uui-button look=${this._unread ? "secondary" : "primary"} label="All notifications" ?disabled=${this._busy}
+          <uui-button-group role="group" aria-label="Inbox filter">
+          <uui-button look=${this._unread ? "outline" : "primary"} label="All notifications" aria-pressed=${String(!this._unread)} ?disabled=${this._busy}
             @click=${() => { this._unread = false; void this.#load(); }}>All</uui-button>
-          <uui-button look=${this._unread ? "primary" : "secondary"} label="Unread notifications" ?disabled=${this._busy}
+          <uui-button look=${this._unread ? "primary" : "outline"} label="Unread notifications" aria-pressed=${String(this._unread)} ?disabled=${this._busy}
             @click=${() => { this._unread = true; void this.#load(); }}>Unread${this._unreadCount === undefined ? "" : " (" + this._unreadCount + ")"}</uui-button>
+          </uui-button-group>
           <uui-button label="Refresh inbox" ?disabled=${this._busy || this._loading}
             @click=${() => void this.#load()}>Refresh</uui-button>
         </div>
@@ -117,12 +119,12 @@ export class DiscussionInboxElement extends UmbLitElement {
         `)}
         ${this._next ? html`<uui-button label="Load more notifications" ?disabled=${this._loading || this._busy}
           @click=${() => void this.#load(this._next ?? undefined)}>Load more</uui-button>` : ""}
-      </uui-box>
+      </section>
     `;
   }
 
   static override styles = css`
-    :host { display: block; padding: var(--uui-size-layout-1); max-width: 1100px; }
+    :host { display: block; }
     .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .notification { display: flex; gap: 16px; justify-content: space-between; align-items: center; flex-wrap: wrap;
       border-top: 1px solid var(--uui-color-border); padding: 16px 0; }

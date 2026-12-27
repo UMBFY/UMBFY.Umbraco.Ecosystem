@@ -60,6 +60,10 @@ When sessions expire or you sign out, presence entries disappear after TTL clean
 Editors do not configure Redis. Ask your administrator to enable distributed mode only when the site runs on multiple nodes. See administrator docs: [redis.md](redis.md), [multi-node.md](multi-node.md).
 
 
+## Collaboration dashboard (V2 preview)
+
+Open **Collaboration** in Content or Media. Use the grouped **Inbox**, **Discussions** and **Tasks** buttons to switch within the same dashboard. Inbox shows your notifications; Discussions lists accessible threads; Tasks shows assignments and the task board. The selected view is retained on refresh. Older Collaboration inbox bookmarks redirect automatically.
+
 ## Editorial tasks (V2 preview)
 
 1. Open a saved content/media item and select **Collaboration → New task**. Enter title, description, priority, optional due date and an editor with access. Resource-wide tasks do not target a specific culture.

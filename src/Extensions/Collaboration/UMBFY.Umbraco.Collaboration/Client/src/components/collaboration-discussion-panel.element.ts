@@ -1,3 +1,4 @@
+import { dashboardLink } from "../services/collaboration-dashboard.model.js";
 import { css, html, nothing, customElement, property, state, type PropertyValues } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
@@ -208,8 +209,8 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
                 `}
               </div>
               <div class="footer"><uui-button look="secondary" label=${requestsOnly ? "Open collaboration dashboard" : "Open full collaboration inbox"}
-                href=${"/umbraco/section/" + section + "/dashboard/" + (requestsOnly ? "collaboration-discussions" : "collaboration-inbox")}>${requestsOnly ? "Collaboration" : "Open full inbox"}</uui-button>
-                ${requestsOnly ? html`<uui-button label="Open task dashboard" href=${"/umbraco/section/" + section + "/dashboard/collaboration-discussions#tasks"}>Tasks</uui-button>` : ""}</div>
+                href=${dashboardLink(section, requestsOnly ? "discussions" : "inbox")}>${requestsOnly ? "Collaboration" : "Open full inbox"}</uui-button>
+                ${requestsOnly ? html`<uui-button label="Open task dashboard" href=${dashboardLink(section, "tasks")}>Tasks</uui-button>` : ""}</div>
             `}
       </section>`;
   }

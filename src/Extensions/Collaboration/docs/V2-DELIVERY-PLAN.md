@@ -69,7 +69,7 @@ Owner approved proceeding with this milestone on 27 December 2026. First slice u
 record rather than a duplicate task table: three nullable task metadata columns (title, priority, local calendar due date),
 with resource-level assigned discussions, creator-only detail updates/reassignment/cancellation, and existing field
 requests participating automatically. Reassignment resets the lifecycle to open. Task list/board are grouped into the
-existing dashboard, renamed Collaboration, with native create/edit task sidebars and a native content/media picker for dashboard task creation; list pages and board counts are bounded to the displayed page. States are mapped from
+single Collaboration dashboard in each Content/Media section with grouped Inbox, Discussions and Tasks, retained view deep links and legacy Inbox redirects, with native create/edit task sidebars and a native content/media picker for dashboard task creation; list pages and board counts are bounded to the displayed page. States are mapped from
 Open/In progress/Awaiting review/Resolved/Cancelled to To do/In progress/In review/Completed/Cancelled. This preserves
 existing field request semantics and notification delivery. Revision-bound approval, variant-aware resource-wide tasks,
 automated due reminders and full production acceptance are still pending.

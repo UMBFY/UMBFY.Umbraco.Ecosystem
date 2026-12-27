@@ -4,10 +4,12 @@
 
 ### Added (V2 development preview)
 
+- **Unified Collaboration dashboard:** one native dashboard per Content/Media section with grouped Inbox, Discussions and Tasks views. The selected view survives a refresh; the existing inbox URL redirects to the Inbox view, and the header shortcuts open the appropriate grouped view.
+
 - **Collaboration workspace and dashboard:** renamed the Discussions entry to Collaboration (existing internal aliases and URLs stay compatible). Task creation and metadata editing open a native sidebar with resource context, visible assignee search, grouped priority choices, optional due date and fixed Create/Cancel actions. The Tasks view also creates tasks globally using native content/media pickers.
 
 - Editorial task slice (`2.0.0-preview.2`): create an assigned task from a saved content/media Discussions workspace; existing assigned field requests are automatically tasks, not duplicated records. Title, priority, optional calendar due date, creator-only detail updates/reassignment, cancellation, optimistic versions, and immutable task update events.
-- Discussions dashboard includes grouped Discussions / Tasks views, ownership/status/search/overdue filters, paged list and keyboard-operable board, and the existing activity sidebar. Changes in the header includes resource tasks and field requests after their notifications are read.
+- Collaboration dashboard includes grouped Inbox / Discussions / Tasks views, ownership/status/search/overdue filters, paged list and keyboard-operable board, and the existing activity sidebar. Changes in the header includes resource tasks and field requests after their notifications are read.
 - Additive nullable task metadata columns; existing discussion and inbox records remain unchanged. Resource tasks are resource-wide; property requests retain their existing culture permissions. Automated due reminders and revision-bound approvals remain pending.
 
 - Unified Collaboration header: one icon, unread-message badge, native Messages / Changes / Team grouped buttons, persistent field requests and live Team Pulse. Conflict alerts and review actions remain visible across tabs; messages keep refreshing while Team is open.
@@ -23,7 +25,7 @@
 - Persistent document and media Discussions workspace views: start a discussion, read paged threads, reply, edit/remove your own text and resolve/reopen your own discussion. Native resource access is checked on every request. Optimistic versions prevent stale edits; removal clears the text but retains replies and the discussion marker.
 - Additive package migrations for collaboration threads and replies. Presence, heartbeats and navigation remain ephemeral; no change to native content save/publish.
 - Explicit mentions with permission-filtered editor search on new discussions and replies; durable per-recipient notification for mentions and replies to a thread owner, deduplicated per event and committed with the discussion.
-- Personal Collaboration inbox dashboards in Content and Media with permission-filtered all/unread views, unread count, read/unread, dismiss, pagination and discussion links. Only the authenticated recipient can access notifications, and access loss suppresses linked records.
+- Personal Inbox view in the Collaboration dashboard in Content and Media with permission-filtered all/unread views, unread count, read/unread, dismiss, pagination and discussion links. Only the authenticated recipient can access notifications, and access loss suppresses linked records.
 - Target package version `2.0.0-preview.1`. Discussions passed real-host browser validation on both channels; the inbox/mention journey passed local Umbraco 18 browser validation and targeted tests on both channels; prior chat/catalog CI passed both channels. Background due reminders, revision-bound reviews/approvals, nested block/segment anchors, expiry and broader release gates remain pending.
 
 

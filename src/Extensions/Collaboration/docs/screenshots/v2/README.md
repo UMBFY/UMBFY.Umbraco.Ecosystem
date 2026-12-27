@@ -132,3 +132,19 @@ The public dashboard and content/media workspace labels are now **Collaboration*
 | Refreshed tasks dashboard | [Collaboration dashboard](umbraco-18-collaboration-tasks-dashboard.png) |
 
 The existing validation-host header logo is unavailable. No credentials, logs, or database are included.
+
+## Unified Collaboration dashboard — local Umbraco 18.4.0 evidence (27 December 2026)
+
+The separate Inbox dashboard has been removed from both Content and Media. One Collaboration entry contains native grouped Inbox / Discussions / Tasks views, grouped All / Unread controls inside Inbox, and the existing task list/board and activity sidebars. Legacy Inbox bookmarks redirect to the same dashboard's Inbox view and header shortcuts target the appropriate group. The unqualified catalog URL still opens Discussions.
+
+- Actual Chromium, 1440 × 900, disposable project-reference host using a copy of the synthetic SQLite task-validation database. Final focused Playwright journey passed (24.0 seconds, 27.0 seconds total). Verified one native Collaboration tab and no duplicate Inbox tab per section, legacy URL redirects on both, keyboard switching, active button states, refresh retention, real task rows, header shortcuts and returning to Inbox.
+- Client typecheck, lint, build and 78 Vitest tests passed. Targeted backend tests passed (27 per channel); package architecture tests passed (6/6). Broader local verification was incomplete (15/18 integration tests passed, 3 failed with Redis unavailable; timed out). No schema or backend/API changes. Full new-head dual-channel CI is required; the previous-head dual-channel browser workflow passed.
+
+| View | Real browser screenshot |
+| --- | --- |
+| Inbox | [Unified Inbox](umbraco-18-unified-dashboard-inbox.png) |
+| Discussions | [Unified Discussions](umbraco-18-unified-dashboard-discussions.png) |
+| Tasks | [Unified Tasks](umbraco-18-unified-dashboard-tasks.png) |
+| Media section | [Media Collaboration](umbraco-18-unified-dashboard-media.png) |
+
+The pre-existing validation host header logo did not render. No credentials, logs or database are included.
