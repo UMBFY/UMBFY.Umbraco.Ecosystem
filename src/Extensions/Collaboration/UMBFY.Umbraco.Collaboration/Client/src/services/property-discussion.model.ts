@@ -28,12 +28,12 @@ export interface PropertyDiscussionView {
 
 export const statusLabel = (status: string): string => ({
   open: "Open", "in-progress": "In progress", "awaiting-review": "Awaiting review",
-  resolved: "Resolved", removed: "Removed",
+  resolved: "Resolved", removed: "Removed", cancelled: "Cancelled",
 })[status] ?? "Open";
 
 export const actionLabel = (status: string): string => ({
   open: "Reopen", "in-progress": "Mark in progress", "awaiting-review": "Submit for review",
-  resolved: "Resolve",
+  resolved: "Resolve", cancelled: "Cancel task",
 })[status] ?? "Update";
 
 export const requestTypeLabel = (type: string): string => type === "change-request" ? "Change request" : "Note";

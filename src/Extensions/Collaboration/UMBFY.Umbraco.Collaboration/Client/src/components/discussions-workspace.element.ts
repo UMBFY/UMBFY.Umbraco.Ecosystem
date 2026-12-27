@@ -12,6 +12,8 @@ import { CollaborationResourceContextService } from "../services/collaboration-r
 import { actionLabel, fieldLink, requestTypeLabel, statusLabel } from "../services/property-discussion.model.js";
 
 import "./discussion-mention-picker.element.js";
+import "./editorial-task-form.element.js";
+import { taskStatus, taskPriority } from "../services/editorial-task.model.js";
 import type { DiscussionMention } from "./discussion-mention-picker.element.js";
 
 const PAGE_SIZE = 25;
@@ -30,6 +32,8 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
   @state() private _busy = false;
   @state() private _error = "";
   @state() private _newBody = "";
+  @state() private _newTask = false;
+  @state() private _editTask = false;
   @state() private _replyBody = "";
   @state() private _newMentions: DiscussionMention[] = [];
   @state() private _replyMentions: DiscussionMention[] = [];
@@ -73,6 +77,7 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
     this._skip = 0;
     this._replySkip = 0;
     this._newBody = "";
+    this._newTask = false; this._editTask = false;
     this._replyBody = "";
     this._newMentions = [];
     this._replyMentions = [];
@@ -202,6 +207,7 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
   #selectThread(thread: DiscussionThread): void {
     if (this._busy) return;
     this._selected = thread.threadKey;
+    this._editTask = false;
     this._replySkip = 0;
     this._replyBody = "";
     this._replyMentions = [];
@@ -295,11 +301,18 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
         ${field ? html`<p><strong>${field.propertyName}</strong> · ${field.culture ?? "All languages"}${thread.property?.assigneeName ? " · Assigned to " + thread.property.assigneeName : ""}</p>
           ${field.orphaned ? html`<uui-tag color="warning">Original field unavailable</uui-tag>` : nothing}
           ${fieldHref ? html`<uui-button label="Open property" href=${fieldHref}>Open property</uui-button>` : nothing}` : nothing}
-        ${thread.property?.availableActions.map(action => html`<uui-button label=${actionLabel(action)} ?disabled=${this._busy} @click=${() => void this.#mutate(path + "/request-status", "PUT", { version: thread.version, status: action })}>${actionLabel(action)}</uui-button>`)}
+        ${(thread.task?.availableActions ?? thread.property?.availableActions)?.map(action => html`<uui-button label=${actionLabel(action)} ?disabled=${this._busy} @click=${() => void this.#mutate(path + "/request-status", "PUT", { version: thread.version, status: action })}>${actionLabel(action)}</uui-button>`)}
+        ${thread.task ? html`<p>${thread.task.title !== thread.body ? html`<strong>${thread.task.title}</strong> · ` : nothing}${taskStatus(thread.task.status)} · ${taskPriority(thread.task.priority)} priority</p>
+          <p class="caption">Assigned to ${thread.task.assigneeName}${thread.task.dueDate ? " · Due " + thread.task.dueDate : ""}</p>
+          ${thread.task.canEdit ? html`<uui-button label="Edit task details" @click=${() => { this._editTask = !this._editTask; }}>Edit task details</uui-button>` : nothing}
+          ${this._editTask && thread.task.canEdit ? html`<umbfy-editorial-task-form .path=${resourcePath(this._resource!.kind, this._resource!.key)}
+            .threadKey=${thread.threadKey} .version=${thread.version} .task=${thread.task}
+            @task-saved=${() => { this._editTask = false; void this.#loadThreads().then(() => this.#loadReplies()); }}
+            @task-form-cancel=${() => { this._editTask = false; }}></umbfy-editorial-task-form>` : nothing}` : nothing}
         <p class="caption">${thread.authorName} · ${new Date(thread.createdUtc).toLocaleString()}</p>
         <p class="comment">${thread.deleted ? "This comment was removed." : thread.body}</p>
         ${thread.isAuthor && !thread.deleted ? html`
-          ${thread.property?.requestType !== "change-request" ? html`<uui-button label=${thread.resolved ? "Reopen discussion" : "Resolve discussion"} ?disabled=${this._busy}
+          ${!thread.task && thread.property?.requestType !== "change-request" ? html`<uui-button label=${thread.resolved ? "Reopen discussion" : "Resolve discussion"} ?disabled=${this._busy}
             @click=${() => void this.#mutate(path + "/resolution", "PUT", {
               version: thread.version, resolved: !thread.resolved,
             })}>${thread.resolved ? "Reopen" : "Resolve"}</uui-button>` : nothing}
@@ -309,7 +322,7 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
         ${this._replyLoading ? html`<uui-loader></uui-loader>` : nothing}
         ${this._replies?.items.map((reply) => html`
           <div class="reply">
-            <p class="caption">${reply.authorName}${reply.activityType === "request-status" ? " · Status change" : ""} · ${new Date(reply.createdUtc).toLocaleString()}</p>
+            <p class="caption">${reply.authorName}${reply.activityType === "request-status" ? " · Status change" : reply.activityType === "task-update" ? " · Task update" : ""} · ${new Date(reply.createdUtc).toLocaleString()}</p>
             <p class="comment">${reply.deleted ? "This reply was removed." : reply.body}</p>
             ${reply.isAuthor && !reply.deleted
               ? this.#authorActions(path + "/replies/" + reply.replyKey, reply.body, reply.version, !thread.resolved && !thread.deleted) : nothing}
@@ -356,14 +369,18 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
               ?disabled=${this._busy} @click=${() => this.#selectThread(thread)}>
               <strong>${thread.authorName}</strong>
               ${thread.property ? html`<small>${thread.property.target.propertyName} · ${requestTypeLabel(thread.property.requestType)}</small>` : nothing}
-              <span>${thread.deleted ? "Removed comment" : thread.body}</span>
-              <small>${statusLabel(thread.deleted ? "removed" : thread.resolved ? "resolved" : thread.property?.status ?? "open")} · ${new Date(thread.updatedUtc).toLocaleString()}</small>
+              <span>${thread.deleted ? "Removed comment" : thread.task?.title ?? thread.body}</span>
+              <small>${statusLabel(thread.deleted ? "removed" : thread.task?.status ?? (thread.resolved ? "resolved" : thread.property?.status ?? "open"))} · ${new Date(thread.updatedUtc).toLocaleString()}</small>
             </button>`) ?? nothing}
           ${this._threads?.total === 0 ? html`<p>No discussions match this filter.</p>` : nothing}
           ${this._threads && this._threads.total > PAGE_SIZE ? this.#pager(this._threads.total, this._skip, (skip) => {
             this._skip = skip; this._selected = undefined; this._replies = undefined; this.#replyRequest?.abort();
             this._replyLoading = false; void this.#loadThreads();
           }) : nothing}
+          <uui-button look="secondary" label="New editorial task" @click=${() => { this._newTask = !this._newTask; }}>New task</uui-button>
+          ${this._newTask ? html`<umbfy-editorial-task-form .path=${resourcePath(this._resource.kind, this._resource.key)}
+            @task-saved=${() => { this._newTask = false; this._filter = "open"; this._skip = 0; void this.#loadThreads(); }}
+            @task-form-cancel=${() => { this._newTask = false; }}></umbfy-editorial-task-form>` : nothing}
           <h3>New discussion</h3>
           <uui-textarea label="Start a discussion" .value=${this._newBody} maxlength="4000"
             @input=${(event: Event) => { this._newBody = this.#bodyInput(event); }}></uui-textarea>

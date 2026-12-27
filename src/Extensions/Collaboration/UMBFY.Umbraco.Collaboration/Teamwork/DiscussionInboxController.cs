@@ -52,7 +52,8 @@ public sealed class DiscussionInboxController(IDiscussionInboxStore store, IDisc
                 items.Add(new(item.Key, item.Resource.Kind, item.Resource.Key, item.ThreadKey,
                     item.EventType, item.CreatedUtc, item.Read, names?.TryGetDisplayName(item.Resource.ToCollaborationResource()) ?? "Discussion item",
                     threads.TryGetValue(item.ThreadKey, out DiscussionThread? thread) && thread is not null
-                        ? await PropertyDiscussionProjection.ViewAsync(properties, recipient, item.Resource, thread, cancellationToken).ConfigureAwait(false) : null));
+                        ? await PropertyDiscussionProjection.ViewAsync(properties, recipient, item.Resource, thread, cancellationToken).ConfigureAwait(false) : null,
+                    thread is not null ? EditorialTaskRules.View(thread, recipient) : null));
             }
 
             if (batch.Count < 100)

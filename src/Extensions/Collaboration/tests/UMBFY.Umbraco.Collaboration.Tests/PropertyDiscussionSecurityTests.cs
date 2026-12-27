@@ -104,7 +104,8 @@ public sealed class PropertyDiscussionSecurityTests
 
 internal sealed class TestResourceAccess : IDiscussionResourceAccess
 {
-    public Task<bool> CanAccessAsync(Guid actorKey, DiscussionResource resource, CancellationToken cancellationToken) => Task.FromResult(true);
+    public HashSet<Guid> Denied { get; } = [];
+    public Task<bool> CanAccessAsync(Guid actorKey, DiscussionResource resource, CancellationToken cancellationToken) => Task.FromResult(!Denied.Contains(actorKey));
 }
 
 internal sealed class TestPropertyAccess : IDiscussionPropertyAccess
@@ -125,7 +126,7 @@ internal sealed class TestPropertyAccess : IDiscussionPropertyAccess
         Task.FromResult<DiscussionActor?>(new(actor, "Editor"));
 }
 
-internal sealed class TestDiscussionStore : IDiscussionStore, IDiscussionCatalogStore
+internal sealed class TestDiscussionStore : IDiscussionStore, IDiscussionCatalogStore, IEditorialTaskStore
 {
     public List<DiscussionCatalogCandidate> Threads { get; } = [];
     public IReadOnlyList<DiscussionNotificationRecipient> Recipients { get; private set; } = [];
@@ -155,6 +156,33 @@ internal sealed class TestDiscussionStore : IDiscussionStore, IDiscussionCatalog
         return thread;
     }
 
+    public DiscussionThread CreateTask(DiscussionResource resource, DiscussionActor actor, string body,
+        EditorialTask task, IReadOnlyList<DiscussionNotificationRecipient> recipients)
+    {
+        DiscussionThread thread = new(Guid.NewGuid(), actor.Key, actor.DisplayName, body, false, false, 1,
+            DateTime.UtcNow, DateTime.UtcNow, Task: task);
+        Threads.Add(new(resource, thread));
+        Recipients = recipients;
+        return thread;
+    }
+
+    public bool UpdateTask(DiscussionResource resource, Guid threadKey, DiscussionActor actor, int version,
+        EditorialTask task, bool reassigned, IReadOnlyList<DiscussionNotificationRecipient> recipients)
+    {
+        int index = Threads.FindIndex(row => row.Resource == resource && row.Thread.ThreadKey == threadKey &&
+            row.Thread.AuthorKey == actor.Key && row.Thread.Version == version && !row.Thread.Resolved);
+        if (index < 0) return false;
+        DiscussionThread old = Threads[index].Thread;
+        Threads[index] = new(resource, old with { Version = version + 1, Task = task,
+            Property = old.Property is null ? null : old.Property with { AssigneeKey = task.AssigneeKey,
+                AssigneeName = task.AssigneeName, RequestState = task.State } });
+        Recipients = recipients;
+        return true;
+    }
+
+    public IReadOnlyList<DiscussionCatalogCandidate> ListTasks(Guid actor, string scope, string? status,
+        string? search, string? overdueBefore, int skip, int take) => Threads.Skip(skip).Take(take).ToArray();
+
     public DiscussionReply? AddReply(DiscussionResource resource, Guid threadKey, DiscussionActor actor, string body,
         IReadOnlyList<DiscussionNotificationRecipient>? recipients = null) => null;
     public bool ChangeThread(DiscussionResource resource, Guid threadKey, DiscussionActor actor, int version,
@@ -168,8 +196,9 @@ internal sealed class TestDiscussionStore : IDiscussionStore, IDiscussionCatalog
         int index = Threads.FindIndex(x => x.Resource == resource && x.Thread.ThreadKey == threadKey);
         if (index < 0 || Threads[index].Thread.Version != version) return false;
         DiscussionThread old = Threads[index].Thread;
-        Threads[index] = new(resource, old with { Version = version + 1, Resolved = status == "resolved",
-            Property = old.Property! with { RequestState = status } });
+        Threads[index] = new(resource, old with { Version = version + 1, Resolved = status is "resolved" or "cancelled",
+            Property = old.Property is null ? null : old.Property with { RequestState = status },
+            Task = old.Task is null ? null : old.Task with { State = status } });
         StatusChanges++;
         Recipients = recipients;
         return true;

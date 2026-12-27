@@ -36,10 +36,10 @@ public static class PropertyDiscussionRules
 
     public static IReadOnlyList<string> Actions(DiscussionThread thread, Guid actor)
     {
-        if (thread.Deleted || thread.Property is not { RequestType: "change-request" } property)
+        if (thread.Deleted || EditorialTaskRules.For(thread) is not { } task)
             return [];
         bool author = thread.AuthorKey == actor;
-        bool assignee = property.AssigneeKey == actor;
+        bool assignee = task.AssigneeKey == actor;
         List<string> actions = [];
         if (thread.Resolved)
         {
@@ -49,7 +49,7 @@ public static class PropertyDiscussionRules
         if (assignee && thread.Status == "open") actions.Add("in-progress");
         if (assignee && thread.Status is "open" or "in-progress") actions.Add("awaiting-review");
         if (author && thread.Status == "awaiting-review") actions.Add("in-progress");
-        if (author) actions.Add("resolved");
+        if (author) { actions.Add("resolved"); actions.Add("cancelled"); }
         return actions;
     }
 
@@ -59,6 +59,7 @@ public static class PropertyDiscussionRules
         "in-progress" => "Request marked in progress.",
         "awaiting-review" => "Update submitted for review.",
         "resolved" => "Request resolved.",
+        "cancelled" => "Task cancelled.",
         _ => throw new ArgumentOutOfRangeException(nameof(status)),
     };
 }

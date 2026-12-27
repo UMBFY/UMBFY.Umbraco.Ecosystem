@@ -1,12 +1,15 @@
 import type { PropertyDiscussionView } from "./property-discussion.model.js";
 import type { ResourceKind } from "./discussions-api.js";
 
+import type { EditorialTask } from "./editorial-task.model.js";
+
 export interface DiscussionTarget {
   resourceKind: ResourceKind;
   resourceKey: string;
   resourceName: string;
   threadKey: string;
   property?: PropertyDiscussionView | null;
+  task?: EditorialTask | null;
 }
 export interface InboxItem extends DiscussionTarget {
   key: string;

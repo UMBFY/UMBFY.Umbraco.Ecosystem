@@ -5,6 +5,7 @@ import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import { requestDiscussion } from "../services/discussions-api.js";
 import { DISCUSSION_CATALOG_MODAL } from "../services/discussion-catalog-modal.token.js";
 import { requestTypeLabel, statusLabel } from "../services/property-discussion.model.js";
+import "./editorial-task-board.element.js";
 import type { DiscussionTarget } from "../services/discussion-inbox.model.js";
 
 interface CatalogItem extends DiscussionTarget {
@@ -14,6 +15,7 @@ interface CatalogPage { items: CatalogItem[]; hasMore: boolean }
 
 @customElement("umbfy-collaboration-discussion-catalog")
 export class DiscussionCatalogElement extends UmbLitElement {
+  @state() private _view = location.hash === "#tasks" ? "tasks" : "discussions";
   @state() private _items: CatalogItem[] = [];
   @state() private _filter = "all";
   @state() private _kind = "all";
@@ -67,6 +69,12 @@ export class DiscussionCatalogElement extends UmbLitElement {
   override render() {
     return html`
       <uui-box headline="Discussions">
+        <uui-button-group role="group" aria-label="Collaboration dashboard view" class="view-switch">
+          ${["discussions", "tasks"].map(view => html`<uui-button look=${this._view === view ? "primary" : "outline"}
+            label=${view === "tasks" ? "Tasks" : "Discussions"} @click=${() => { this._view = view; if (view === "discussions") void this.#load(); }}>
+            ${view === "tasks" ? "Tasks" : "Discussions"}</uui-button>`)}
+        </uui-button-group>
+        ${this._view === "tasks" ? html`<umbfy-editorial-task-board></umbfy-editorial-task-board>` : html`
         <div class="toolbar">
           <div class="filters" role="group" aria-label="Discussion status">
             ${["all", "open", "resolved", "removed"].map(value => html`<uui-button look=${this._filter === value ? "primary" : "secondary"}
@@ -108,10 +116,11 @@ export class DiscussionCatalogElement extends UmbLitElement {
           <uui-button label="Next discussions" ?disabled=${!this._more || this._loading}
             @click=${() => { this._skip += 25; void this.#load(); }}>Next</uui-button>
         </div>
-      </uui-box>`;
+      `}</uui-box>`;
   }
   static override styles = css`
     :host { display: block; padding: var(--uui-size-layout-1); }
+    .view-switch { margin-bottom:16px; }
     .toolbar, .filters, .pagination { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
     .toolbar { justify-content: space-between; margin-bottom: 16px; }
     .pagination { justify-content: flex-end; margin-top: 16px; }

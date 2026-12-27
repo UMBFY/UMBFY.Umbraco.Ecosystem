@@ -41,9 +41,9 @@ public static class DiscussionRules
 
 public sealed record DiscussionThread(
     Guid ThreadKey, Guid AuthorKey, string AuthorName, string Body, bool Resolved, bool Deleted,
-    int Version, DateTime CreatedUtc, DateTime UpdatedUtc, PropertyDiscussion? Property = null)
+    int Version, DateTime CreatedUtc, DateTime UpdatedUtc, PropertyDiscussion? Property = null, EditorialTask? Task = null)
 {
-    public string Status => Deleted ? "removed" : Resolved ? "resolved" : Property?.RequestState ?? "open";
+    public string Status => Deleted ? "removed" : EditorialTaskRules.For(this)?.State == "cancelled" ? "cancelled" : Resolved ? "resolved" : EditorialTaskRules.For(this)?.State ?? Property?.RequestState ?? "open";
 }
 
 public sealed record DiscussionReply(

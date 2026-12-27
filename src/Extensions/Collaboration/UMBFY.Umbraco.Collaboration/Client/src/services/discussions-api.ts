@@ -1,5 +1,7 @@
 import type { PropertyDiscussionView } from "./property-discussion.model.js";
 
+import type { EditorialTask } from "./editorial-task.model.js";
+
 export type ResourceKind = "content" | "media";
 
 export interface DiscussionThread {
@@ -13,6 +15,7 @@ export interface DiscussionThread {
   updatedUtc: string;
   isAuthor: boolean;
   property?: PropertyDiscussionView | null;
+  task?: EditorialTask | null;
 }
 
 export interface DiscussionReply {

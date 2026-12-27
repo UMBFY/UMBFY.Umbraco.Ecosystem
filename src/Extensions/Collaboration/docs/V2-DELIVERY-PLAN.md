@@ -30,7 +30,7 @@ Approved changes to previously locked behaviour must document the superseding de
 ## Functional requirements
 
 ### COL-V2-01 — Reliable presence and editing awareness
-Use a single Collaboration header app with Messages, Changes and Team tabs, an unread-only badge, and persistent conflict actions. Preserve Team Pulse and current-resource priority, viewing/editing/unsaved/away states, transport status, session TTL,
+Use a single Collaboration header app with Messages, Changes and Team grouped buttons, an unread-only badge, and persistent conflict actions. Preserve Team Pulse and current-resource priority, viewing/editing/unsaved/away states, transport status, session TTL,
 same-user multi-tab distinction, and server-resolved identity. Improve supported culture/variant awareness when version
 compatibility is proven; aggregate only users the caller may see. No tree-item override, DOM patch or polling of keystrokes.
 An own save/publish must not trigger a reload prompt in the actor's clean tab; dirty secondary tabs still see genuine risk.
@@ -64,6 +64,15 @@ Acceptance: full thread round-trip across restart, concurrent reply/edit, delete
 resource, inaccessible user, malformed payload, injection, mention of a user without resource access, paged history.
 
 ### COL-V2-03 — Editorial tasks
+
+Owner approved proceeding with this milestone on 27 December 2026. First slice uses the existing assigned discussion
+record rather than a duplicate task table: three nullable task metadata columns (title, priority, local calendar due date),
+with resource-level assigned discussions, creator-only detail updates/reassignment/cancellation, and existing field
+requests participating automatically. Reassignment resets the lifecycle to open. Task list/board are grouped into the
+existing Discussions dashboard; list pages and board counts are bounded to the displayed page. States are mapped from
+Open/In progress/Awaiting review/Resolved/Cancelled to To do/In progress/In review/Completed/Cancelled. This preserves
+existing field request semantics and notification delivery. Revision-bound approval, variant-aware resource-wide tasks,
+automated due reminders and full production acceptance are still pending.
 Task fields: stable key, title, description, resource anchor, creator, authorized assignee, optional due date, priority,
 status, timestamps, optimistic version. Statuses ToDo/InProgress/InReview/Completed/Cancelled. Define permitted transitions
 and actors explicitly; assignment must not convey access to the resource. My Tasks, Assigned by Me, overdue and completed
@@ -161,7 +170,7 @@ idempotent, permission checked again at execution, contract compatibility.
 | COL2-00 | Audit, decisions, compatible schema/data/API/UI design, test plan | Proposed |
 | COL2-01 | Presence regressions, persistence/permission foundation | Discussion persistence and access implemented; regression/upgrade verification pending |
 | COL2-02 | Discussions, mentions and recipient inbox | Discussion journey validated; mention/inbox tests passed on both channels, real two-editor U18 browser journey passed; U17 browser and release gates pending |
-| COL2-03 | Tasks, board, due-date notifications | Field-level assigned requests implemented; general task board and reminders pending |
+| COL2-03 | Tasks, board, due-date notifications | First task slice implemented; automatic due reminders and production acceptance pending |
 | COL2-04 | Revision-bound review flow and workspace dashboard | Field request review status implemented; revision-bound approval workflow pending |
 | COL2-05 | Conflict reconciliation and culture awareness | Not started |
 | COL2-06 | Advisory reservations, optional activity, integration contracts | Not started |

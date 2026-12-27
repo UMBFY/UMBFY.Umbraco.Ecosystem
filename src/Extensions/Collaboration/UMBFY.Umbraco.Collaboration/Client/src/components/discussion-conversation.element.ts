@@ -3,6 +3,8 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { requestDiscussion, resourcePath, type DiscussionThread, type DiscussionReply, type DiscussionPage } from "../services/discussions-api.js";
 import { actionLabel, fieldLink, requestTypeLabel, statusLabel } from "../services/property-discussion.model.js";
+import "./editorial-task-form.element.js";
+import { taskStatus, taskPriority, isOverdue } from "../services/editorial-task.model.js";
 import { discussionLink, type DiscussionTarget } from "../services/discussion-inbox.model.js";
 import "./discussion-mention-picker.element.js";
 import type { DiscussionMention } from "./discussion-mention-picker.element.js";
@@ -16,6 +18,7 @@ export class DiscussionConversationElement extends UmbLitElement {
   @state() private _body = "";
   @state() private _mentions: DiscussionMention[] = [];
   @state() private _busy = false;
+  @state() private _editTask = false;
   @state() private _loading = false;
   @state() private _error = "";
   #request?: AbortController;
@@ -30,6 +33,7 @@ export class DiscussionConversationElement extends UmbLitElement {
       this._body = "";
       this._mentions = [];
       this._busy = false;
+      this._editTask = false;
       void this.refresh();
     }
   }
@@ -135,7 +139,7 @@ export class DiscussionConversationElement extends UmbLitElement {
   async #transition(status: string): Promise<void> {
     const path = this.#path;
     const thread = this._thread;
-    if (!path || !thread || this._busy || !thread.property?.availableActions.includes(status)) return;
+    if (!path || !thread || this._busy || !(thread.task?.availableActions ?? thread.property?.availableActions)?.includes(status)) return;
     const generation = this.#generation;
     this._busy = true;
     try {
@@ -161,6 +165,7 @@ export class DiscussionConversationElement extends UmbLitElement {
     const thread = this._thread;
     if (!this.target) return nothing;
     const property = thread?.property;
+    const task = thread?.task;
     const field = property?.target;
     const fieldHref = field ? fieldLink(this.target.resourceKind, this.target.resourceKey, field) : undefined;
     return html`
@@ -172,24 +177,31 @@ export class DiscussionConversationElement extends UmbLitElement {
               ${field.orphaned ? html`<uui-tag color="warning">Original field unavailable</uui-tag>` : nothing}` : nothing}</div>
           <div class="actions">
             ${thread ? html`<uui-tag color=${thread.deleted ? "default" : thread.resolved ? "positive" : "warning"}>
-              ${statusLabel(thread.deleted ? "removed" : thread.resolved ? "resolved" : property?.status ?? "open")}</uui-tag>` : nothing}
+              ${statusLabel(thread.deleted ? "removed" : task?.status ?? (thread.resolved ? "resolved" : property?.status ?? "open"))}</uui-tag>` : nothing}
             <uui-button compact label="Refresh conversation" @click=${() => void this.refresh()}><uui-icon name="icon-refresh"></uui-icon></uui-button>
           </div>
         </div>
         <div role="status" aria-live="polite">${this._error}</div>
         ${this._loading ? html`<uui-loader-bar></uui-loader-bar>` : nothing}
         ${thread ? html`
+          ${task ? html`<div>${task.title !== thread.body ? html`<strong>${task.title}</strong>` : nothing}<p class="caption">${taskStatus(task.status)} · ${taskPriority(task.priority)} priority · Assigned to ${task.assigneeName}</p>
+          ${task.dueDate ? html`<p class="caption">Due ${task.dueDate} ${isOverdue(task) ? html`<uui-tag color="danger">Overdue</uui-tag>` : nothing}</p>` : nothing}
+          ${task.canEdit ? html`<uui-button label="Edit task details" @click=${() => { this._editTask = !this._editTask; }}>Edit task details</uui-button>` : nothing}
+          ${this._editTask && task.canEdit ? html`<umbfy-editorial-task-form .path=${resourcePath(this.target.resourceKind, this.target.resourceKey)}
+            .task=${task} .threadKey=${this.target.threadKey} .version=${thread.version}
+            @task-saved=${() => { this._editTask = false; void this.refresh(); this.dispatchEvent(new CustomEvent("discussion-updated", {bubbles:true, composed:true})); }}
+            @task-form-cancel=${() => { this._editTask = false; }}></umbfy-editorial-task-form>` : nothing}</div>` : nothing}
           <div class="timeline">
             ${this.#message(thread, property ? requestTypeLabel(property.requestType) : "Discussion started")}
             ${this._skip > 0 ? html`<uui-button label="Earlier replies" ?disabled=${this._loading} @click=${() => void this.refresh(true)}>Earlier replies</uui-button>` : nothing}
-            ${this._replies.map(reply => this.#message(reply, reply.activityType === "request-status" ? "Status change" : "Reply"))}
+            ${this._replies.map(reply => this.#message(reply, reply.activityType === "request-status" ? "Status change" : reply.activityType === "task-update" ? "Task update" : "Reply"))}
           </div>
           <div class="actions footer">
             ${fieldHref ? html`<uui-button look="secondary" label="Open property" href=${fieldHref}><uui-icon name="icon-edit"></uui-icon> Open property</uui-button>` : nothing}
             ${discussionLink({ ...this.target, property }) ? html`<uui-button label="Open full discussion" href=${discussionLink({ ...this.target, property })!}>Open workspace</uui-button>` : nothing}
-            ${property?.availableActions.map(action => html`<uui-button look="secondary" label=${actionLabel(action)} ?disabled=${this._busy}
-              @click=${() => void this.#transition(action)}>${action === "in-progress" && property.status === "awaiting-review" ? "Request further changes" : actionLabel(action)}</uui-button>`)}
-            ${thread.isAuthor && !thread.deleted && property?.requestType !== "change-request" ? html`<uui-button label=${thread.resolved ? "Reopen discussion" : "Resolve discussion"}
+            ${(task?.availableActions ?? property?.availableActions)?.map(action => html`<uui-button look="secondary" label=${actionLabel(action)} ?disabled=${this._busy}
+              @click=${() => void this.#transition(action)}>${action === "in-progress" && (task?.status ?? property?.status) === "awaiting-review" ? "Request further changes" : actionLabel(action)}</uui-button>`)}
+            ${thread.isAuthor && !thread.deleted && !task && property?.requestType !== "change-request" ? html`<uui-button label=${thread.resolved ? "Reopen discussion" : "Resolve discussion"}
               ?disabled=${this._busy} @click=${() => void this.#resolve()}>${thread.resolved ? "Reopen" : "Resolve"}</uui-button>` : nothing}
           </div>
           ${!thread.resolved && !thread.deleted ? html`

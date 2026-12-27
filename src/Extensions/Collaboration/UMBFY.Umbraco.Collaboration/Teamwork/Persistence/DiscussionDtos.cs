@@ -71,10 +71,22 @@ public sealed class DiscussionThreadDto
     [Column("requestState"), Length(24), NullSetting(NullSetting = NullSettings.Null)]
     public string? RequestState { get; set; }
 
+    [Column("taskTitle"), Length(160), NullSetting(NullSetting = NullSettings.Null)]
+    public string? TaskTitle { get; set; }
+
+    [Column("taskPriority"), Length(12), NullSetting(NullSetting = NullSettings.Null)]
+    public string? TaskPriority { get; set; }
+
+    [Column("taskDueDate"), Length(10), NullSetting(NullSetting = NullSettings.Null)]
+    public string? TaskDueDate { get; set; }
+
     public DiscussionThread ToDomain() => new(ThreadKey, AuthorKey, AuthorName, Body, Resolved, Deleted, Version,
         DateTime.SpecifyKind(CreatedUtc, DateTimeKind.Utc), DateTime.SpecifyKind(UpdatedUtc, DateTimeKind.Utc),
         PropertyKey is Guid key ? new PropertyDiscussion(key, PropertyName ?? "Property", PropertyCulture,
-            RequestType ?? "note", AssigneeKey, AssigneeName, RequestState) : null);
+            RequestType ?? "note", AssigneeKey, AssigneeName, RequestState) : null,
+        RequestType == "change-request" && AssigneeKey is Guid assigned
+            ? new EditorialTask(assigned, AssigneeName ?? "Editor", RequestState ?? "open", TaskTitle,
+                TaskPriority ?? "normal", TaskDueDate) : null);
 }
 
 [TableName(DiscussionTables.Replies)]

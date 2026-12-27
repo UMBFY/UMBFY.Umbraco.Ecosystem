@@ -178,7 +178,7 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
             @discussion-updated=${() => void this.refresh()}></umbfy-discussion-conversation>
         ` : html`
               <div class="action-bar">
-                ${requestsOnly ? html`<strong>Pending field requests</strong>` : html`
+                ${requestsOnly ? html`<strong>Pending tasks and changes</strong>` : html`
                   <uui-button compact look=${this._unreadOnly ? "secondary" : "primary"} label="All messages" @click=${() => { this._unreadOnly = false; }}>All</uui-button>
                   <uui-button compact look=${this._unreadOnly ? "primary" : "secondary"} label="Unread messages" @click=${() => { this._unreadOnly = true; }}>Unread${this._count ? " (" + this._count + ")" : ""}</uui-button>
                 `}
@@ -190,17 +190,17 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
                 ${requestsOnly ? html`
                   ${this._requests.map(item => html`<button type="button" class="message-row" @click=${() => { this._selected = item; }}>
                     <span class="avatar"><uui-icon name="icon-chat"></uui-icon></span>
-                    <span class="row-copy"><strong>${item.resourceName}</strong><span>${item.property?.target.propertyName}</span>
-                    <small>${item.property?.isAssignee ? "Assigned to you" : "Requested by you"}</small></span>
-                    <uui-tag color="warning">${statusLabel(item.property?.status ?? "open")}</uui-tag>
+                    <span class="row-copy"><strong>${item.resourceName}</strong><span>${item.property?.target.propertyName ?? item.task?.title}</span>
+                    <small>${(item.task?.isAssignee ?? item.property?.isAssignee) ? "Assigned to you" : "Requested by you"}</small></span>
+                    <uui-tag color="warning">${statusLabel(item.task?.status ?? item.property?.status ?? "open")}</uui-tag>
                   </button>`)}
-                  ${!this._requests.length && !this._loading && !error ? html`<div class="empty"><strong>No pending field requests</strong></div>` : nothing}
+                  ${!this._requests.length && !this._loading && !error ? html`<div class="empty"><strong>No pending tasks and changes</strong></div>` : nothing}
                   ${this._requestMore ? html`<small>More requests are available in Discussions.</small>` : nothing}
                 ` : html`
                 ${groups.map(group => html`<button type="button" class="message-row" @click=${() => void this.#openConversation(group)}>
                   <span class="avatar"><uui-icon name=${group.latest.resourceKind === "media" ? "icon-picture" : "icon-document"}></uui-icon></span>
                   <span class="row-copy"><strong>${group.latest.resourceName}</strong>
-                    <span>${inboxEventLabel(group.latest.eventType)}${group.latest.property ? " · " + group.latest.property.target.propertyName : ""}</span>
+                    <span>${inboxEventLabel(group.latest.eventType)}${group.latest.property ? " · " + group.latest.property.target.propertyName : group.latest.task ? " · " + group.latest.task.title : ""}</span>
                     <small>${new Date(group.latest.createdUtc).toLocaleString()}${group.latest.property ? " · " + statusLabel(group.latest.property.status) : ""}</small></span>
                   ${group.unread ? html`<span class="row-unread" aria-label=${group.unread + " unread messages"}>${group.unread}</span>` : nothing}
                 </button>`)}
@@ -208,7 +208,8 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
                 `}
               </div>
               <div class="footer"><uui-button look="secondary" label=${requestsOnly ? "Open all discussions" : "Open full collaboration inbox"}
-                href=${"/umbraco/section/" + section + "/dashboard/" + (requestsOnly ? "collaboration-discussions" : "collaboration-inbox")}>${requestsOnly ? "View discussions" : "Open full inbox"}</uui-button></div>
+                href=${"/umbraco/section/" + section + "/dashboard/" + (requestsOnly ? "collaboration-discussions" : "collaboration-inbox")}>${requestsOnly ? "View discussions" : "Open full inbox"}</uui-button>
+                ${requestsOnly ? html`<uui-button label="Open task dashboard" href=${"/umbraco/section/" + section + "/dashboard/collaboration-discussions#tasks"}>Tasks</uui-button>` : ""}</div>
             `}
       </section>`;
   }

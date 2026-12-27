@@ -58,3 +58,14 @@ When sessions expire or you sign out, presence entries disappear after TTL clean
 ## Redis / multi-node
 
 Editors do not configure Redis. Ask your administrator to enable distributed mode only when the site runs on multiple nodes. See administrator docs: [redis.md](redis.md), [multi-node.md](multi-node.md).
+
+
+## Editorial tasks (V2 preview)
+
+1. Open a saved content/media item and select **Discussions → New task**. Enter title, description, priority, optional due date and an editor with access. Resource-wide tasks do not target a specific culture.
+2. For a specific field, use **Field discussions / request change**. Existing assigned field requests appear in Tasks automatically, retaining their exact resource and property link.
+3. Open the **Discussions** dashboard and choose **Tasks**. Use **My tasks**, **Assigned by me**, or **Both**; filter by status, search or overdue. List and Board display the same paginated result. Board counts reflect only the current page.
+4. Open a task to see its activity and use permitted actions. The assignee starts or submits work for review; the creator may resolve, request further changes, cancel, reopen, or edit active task details. Reassigning resets the task to To do. No task action saves or publishes content.
+5. Assignment and committed status/detail updates are available in Messages; active requests also appear in Changes independently of read status. Due dates are local calendar dates. Overdue is evaluated against the current user's local day. Automatic scheduled reminders are not implemented yet.
+
+Native resource and field-language access is rechecked. Losing access removes the task from lists and prevents opening or editing it. The author cannot grant content access by assigning a task.

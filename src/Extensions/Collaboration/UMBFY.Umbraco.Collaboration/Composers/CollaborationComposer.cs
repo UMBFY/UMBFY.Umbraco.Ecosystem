@@ -85,6 +85,7 @@ public sealed class CollaborationComposer : IComposer
         builder.Services.AddSingleton<IDiscussionResourceAccess, UmbracoDiscussionResourceAccess>();
         builder.Services.AddSingleton<IDiscussionPropertyAccess, UmbracoDiscussionPropertyAccess>();
         builder.Services.AddSingleton<IDiscussionStore, NPocoDiscussionStore>();
+        builder.Services.AddSingleton<IEditorialTaskStore, NPocoDiscussionStore>();
         builder.Services.AddSingleton<IDiscussionCatalogStore, NPocoDiscussionStore>();
         builder.Services.AddSingleton<IDiscussionInboxStore, NPocoDiscussionInboxStore>();
         builder.Services.AddSingleton<IDiscussionInboxInvalidation, SignalRDiscussionInboxInvalidation>();

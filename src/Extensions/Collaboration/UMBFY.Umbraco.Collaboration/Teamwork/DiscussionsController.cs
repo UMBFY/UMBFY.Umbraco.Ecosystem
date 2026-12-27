@@ -15,7 +15,7 @@ namespace UMBFY.Umbraco.Collaboration.Teamwork;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [RequestSizeLimit(32768)]
 public sealed class DiscussionsController(IDiscussionStore store, IDiscussionResourceAccess access, IDiscussionMentionDirectory? directory = null,
-    IDiscussionInboxInvalidation? invalidation = null, IDiscussionPropertyAccess? properties = null) : ControllerBase
+    IDiscussionInboxInvalidation? invalidation = null, IDiscussionPropertyAccess? properties = null, IEditorialTaskStore? tasks = null) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> List(string kind, Guid resourceKey, [FromQuery] bool? resolved = null,
@@ -126,6 +126,61 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
         }).ConfigureAwait(false);
     }
 
+    [HttpPost("tasks")]
+    public Task<IActionResult> CreateTask(string kind, Guid resourceKey, [FromBody] EditorialTaskCreate request,
+        CancellationToken cancellationToken = default)
+    {
+        string? body = DiscussionRules.NormalizeBody(request.Body);
+        if (body is null || !EditorialTaskRules.ValidDetails(request.Title, request.Priority, request.DueDate) ||
+            request.AssigneeKey is not Guid key || key == Guid.Empty)
+            return Task.FromResult<IActionResult>(BadRequest("Enter a title, description, priority and assignee."));
+        return WithResourceAsync(kind, resourceKey, cancellationToken, async (resource, actor) =>
+        {
+            if (tasks is null || properties is null) return NotFound();
+            // Resource tasks are intentionally resource-wide, not culture-specific. Field requests
+            // use the property action and inherit its existing language permission boundary.
+            if (!await CanReceiveAsync(key, resource, null, cancellationToken).ConfigureAwait(false) ||
+                await properties.FindAssigneeAsync(key, cancellationToken).ConfigureAwait(false) is not { } assignee)
+                return BadRequest("Select an available editor with access to this resource.");
+            EditorialTask task = new(assignee.Key, assignee.DisplayName, "open",
+                request.Title!.Trim(), request.Priority!, request.DueDate);
+            IReadOnlyList<DiscussionNotificationRecipient> recipients = DiscussionNotificationRules.Deduplicate(actor.Key, [new(key, "assignment")]);
+            DiscussionThread thread = tasks.CreateTask(resource, actor, body, task, recipients);
+            if (invalidation is not null) await invalidation.NotifyAsync(recipients.Select(r => r.Key)).ConfigureAwait(false);
+            return Ok(await MapAsync(resource, thread, actor.Key, cancellationToken).ConfigureAwait(false));
+        });
+    }
+
+    [HttpPut("{threadKey:guid}/task")]
+    public Task<IActionResult> UpdateTask(string kind, Guid resourceKey, Guid threadKey,
+        [FromBody] EditorialTaskUpdate request, CancellationToken cancellationToken = default)
+    {
+        if (request.Version <= 0 || request.AssigneeKey == Guid.Empty ||
+            !EditorialTaskRules.ValidDetails(request.Title, request.Priority, request.DueDate))
+            return Task.FromResult<IActionResult>(BadRequest("Invalid task details."));
+        return WithThreadAsync(kind, resourceKey, threadKey, cancellationToken, async (resource, actor, thread) =>
+        {
+            if (tasks is null || properties is null || EditorialTaskRules.For(thread) is not { } existing ||
+                thread.Deleted || thread.Resolved || thread.AuthorKey != actor.Key || thread.Version != request.Version)
+                return Changed(false);
+            Guid key = request.AssigneeKey ?? existing.AssigneeKey;
+            if ((thread.Property is not null && key == actor.Key) ||
+                !await CanReceiveAsync(key, resource, thread.Property?.Culture, cancellationToken).ConfigureAwait(false) ||
+                await properties.FindAssigneeAsync(key, cancellationToken).ConfigureAwait(false) is not { } assignee)
+                return BadRequest("Select an available editor with access to this resource.");
+            bool reassigned = key != existing.AssigneeKey;
+            EditorialTask task = new(key, assignee.DisplayName, reassigned ? "open" : existing.State,
+                request.Title!.Trim(), request.Priority!, request.DueDate);
+            List<DiscussionNotificationRecipient> recipients = [new(key, reassigned ? "assignment" : "request-update")];
+            if (reassigned && await CanReceiveAsync(existing.AssigneeKey, resource, thread.Property?.Culture, cancellationToken).ConfigureAwait(false))
+                recipients.Add(new(existing.AssigneeKey, "request-update"));
+            var deduped = DiscussionNotificationRules.Deduplicate(actor.Key, recipients);
+            bool changed = tasks.UpdateTask(resource, threadKey, actor, request.Version, task, reassigned, deduped);
+            if (changed && invalidation is not null) await invalidation.NotifyAsync(deduped.Select(r => r.Key)).ConfigureAwait(false);
+            return Changed(changed);
+        });
+    }
+
     [HttpGet("{threadKey:guid}")]
     public Task<IActionResult> Find(string kind, Guid resourceKey, Guid threadKey, CancellationToken cancellationToken = default) =>
         WithResourceAsync(kind, resourceKey, cancellationToken, async (resource, actor) =>
@@ -206,7 +261,7 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
                 return Conflict("Discussion is unavailable or resolved. Refresh and try again.");
             IReadOnlyList<DiscussionNotificationRecipient>? recipients = await ResolveRecipients(
                 resource, actor.Key, request.MentionedUserKeys,
-                store.ListThreadParticipants(resource, threadKey).Prepend(thread.AuthorKey).Concat(thread.Property?.AssigneeKey is Guid assignee ? [assignee] : Array.Empty<Guid>()).Distinct().ToArray(), cancellationToken, thread.Property?.Culture).ConfigureAwait(false);
+                store.ListThreadParticipants(resource, threadKey).Prepend(thread.AuthorKey).Concat(EditorialTaskRules.For(thread)?.AssigneeKey is Guid assignee ? [assignee] : Array.Empty<Guid>()).Distinct().ToArray(), cancellationToken, thread.Property?.Culture).ConfigureAwait(false);
             if (recipients is null)
                 return BadRequest("A selected mention is no longer available.");
             DiscussionReply? reply = store.AddReply(resource, threadKey, actor, body, recipients);
@@ -240,7 +295,7 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
 
         return await WithThreadAsync(kind, resourceKey, threadKey, cancellationToken, async (resource, actor, thread) =>
         {
-            if (thread.Property?.RequestType == "change-request")
+            if (EditorialTaskRules.For(thread) is not null)
                 return await TransitionAsync(resource, thread, actor, request.Version,
                     request.Resolved == true ? "resolved" : "open", cancellationToken).ConfigureAwait(false);
             return Changed(store.ChangeThread(resource, threadKey, actor, request.Version,
@@ -290,7 +345,7 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
     public Task<IActionResult> RequestStatus(string kind, Guid resourceKey, Guid threadKey,
         [FromBody] DiscussionRequestStatus request, CancellationToken cancellationToken = default)
     {
-        if (request.Version <= 0 || request.Status is not ("open" or "in-progress" or "awaiting-review" or "resolved"))
+        if (request.Version <= 0 || request.Status is not ("open" or "in-progress" or "awaiting-review" or "resolved" or "cancelled"))
             return Task.FromResult<IActionResult>(BadRequest("Invalid request status or version."));
         return WithThreadAsync(kind, resourceKey, threadKey, cancellationToken, (resource, actor, thread) =>
             TransitionAsync(resource, thread, actor, request.Version, request.Status!, cancellationToken));
@@ -302,7 +357,7 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
         if (thread.Version != version || !PropertyDiscussionRules.Actions(thread, actor.Key).Contains(status))
             return Changed(false);
         List<DiscussionNotificationRecipient> recipients = [];
-        foreach (Guid key in new[] { thread.AuthorKey, thread.Property?.AssigneeKey ?? Guid.Empty }.Distinct())
+        foreach (Guid key in new[] { thread.AuthorKey, EditorialTaskRules.For(thread)?.AssigneeKey ?? Guid.Empty }.Distinct())
         {
             if (key != actor.Key && key != Guid.Empty && await CanReceiveAsync(key, resource, thread.Property?.Culture, cancellationToken).ConfigureAwait(false))
                 recipients.Add(new(key, "request-update"));
@@ -389,7 +444,7 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
                 PropertyDiscussionRules.Actions(thread, viewer)) : null;
         return new(thread.ThreadKey, thread.AuthorName, thread.Deleted ? string.Empty : thread.Body,
             thread.Resolved, thread.Deleted, thread.Version, thread.CreatedUtc, thread.UpdatedUtc,
-            thread.AuthorKey == viewer && !thread.Deleted, view);
+            thread.AuthorKey == viewer && !thread.Deleted, view, EditorialTaskRules.View(thread, viewer));
     }
 
     private static DiscussionReplyResponse Map(DiscussionReply reply, Guid viewer) => new(
@@ -397,10 +452,11 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
         reply.Version, reply.CreatedUtc, reply.UpdatedUtc, reply.AuthorKey == viewer && !reply.Deleted && reply.ActivityType is null, reply.ActivityType);
 }
 
+public sealed record EditorialTaskCreate(string? Title, string? Body, string? Priority, string? DueDate, Guid? AssigneeKey);
 public sealed record DiscussionBodyRequest(string? Body, IReadOnlyList<Guid>? MentionedUserKeys = null, PropertyDiscussionInput? Property = null);
 public sealed record DiscussionEditRequest(string? Body, int Version);
 public sealed record DiscussionResolutionRequest(bool? Resolved, int Version);
 public sealed record DiscussionThreadResponse(Guid ThreadKey, string AuthorName, string Body, bool Resolved,
-    bool Deleted, int Version, DateTime CreatedUtc, DateTime UpdatedUtc, bool IsAuthor, PropertyDiscussionView? Property = null);
+    bool Deleted, int Version, DateTime CreatedUtc, DateTime UpdatedUtc, bool IsAuthor, PropertyDiscussionView? Property = null, EditorialTaskView? Task = null);
 public sealed record DiscussionReplyResponse(Guid ReplyKey, string AuthorName, string Body, bool Deleted,
     int Version, DateTime CreatedUtc, DateTime UpdatedUtc, bool IsAuthor, string? ActivityType = null);

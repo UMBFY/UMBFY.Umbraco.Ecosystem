@@ -101,3 +101,18 @@ Replaces the previous header tabs with a native UUI button group: three equal-wi
 | Team | [Grouped Team](umbraco-18-group-buttons-team.png) |
 
 The pre-existing validation-host header logo did not render. No credentials, logs or database are included.
+
+## Editorial task management — local Umbraco 18.4.0 evidence (27 December 2026)
+
+- Version 2.0.0-preview.2, actual Chromium screen captures at 1440 × 900 in the disposable host. Upgraded a copy of the previous SQLite validation DB; all three prior discussion rows (including stable field anchors) were retained and the three nullable task columns added. The new two-editor task journey passed (41.3 seconds).
+- Created and assigned a resource task through the workspace. Verified assignee dashboard list, overdue date, keyboard-operable board cards, submitted review, creator metadata update and resolution. The task shares the discussion timeline and identity.
+- Actual screenshots:
+
+| State | Screenshot |
+| --- | --- |
+| Task creation workspace | [New task](umbraco-18-task-create.png) |
+| My Tasks list | [Task list](umbraco-18-task-list.png) |
+| Board | [Task board](umbraco-18-task-board.png) |
+| Review activity | [Task sidebar](umbraco-18-task-activity.png) |
+
+The pre-existing validation host logo is unavailable. The host uses synthetic CI data; no credentials, logs or database are included. Automated due-date reminders, full SQL Server/clean-install and Redis/multi-node validation remain pending.

@@ -6,10 +6,10 @@ import { capture, readSeed } from "../helpers/evidence.js";
 test("Collaboration discussions persist across a reload", async ({ page }, testInfo) => {
   const seed = await readSeed();
   expect(seed.packages.find(p => p.id === "UMBFY.Umbraco.Collaboration")?.version)
-    .toMatch(/^2\.0\.0-preview\.1/);
+    .toMatch(/^2\.0\.0-preview\.2/);
   const manifest = await page.request.get("/App_Plugins/UMBFY.Collaboration/umbraco-package.json");
   expect(manifest.status(), "published Collaboration manifest must be served").toBe(200);
-  expect((await manifest.json()).version).toBe("2.0.0-preview.1");
+  expect((await manifest.json()).version).toBe("2.0.0-preview.2");
   const entrypoint = await page.request.get("/App_Plugins/UMBFY.Collaboration/umbfy-collaboration.js");
   expect(entrypoint.status(), "published Collaboration bundle must be served").toBe(200);
   await login(page);
@@ -282,7 +282,7 @@ test("Field discussions and assigned content requests preserve the exact propert
     await header.locator('uui-button[label="Back to messages"]').click();
     await header.locator('uui-button-group.collaboration-view-switcher uui-button[data-view="changes"]').click();
     await expect(header.locator('uui-button-group.collaboration-view-switcher uui-button[data-view="changes"]')).toHaveAttribute("aria-pressed", "true");
-    await expect(header.getByText("Pending field requests", { exact: true })).toBeVisible();
+    await expect(header.getByText("Pending tasks and changes", { exact: true })).toBeVisible();
     await expect(header.getByText("Assigned to you", { exact: true })).toBeVisible();
     await capture(editor, testInfo, "pending-field-requests");
     await capture(editor, testInfo, "unified-header-changes");
@@ -314,6 +314,90 @@ test("Field discussions and assigned content requests preserve the exact propert
     await details.locator('uui-button[label="Close discussion"]').click();
     await page.reload();
     await expect(catalog.locator("uui-table-row").filter({ hasText: message }).getByText("Resolved", { exact: true })).toBeVisible();
+  } finally {
+    await editorContext.close();
+  }
+});
+
+test("Editorial tasks reuse discussions and support assignment, list and board views", async ({ page, browser }, testInfo) => {
+  const seed = await readSeed();
+  await login(page);
+  const headers = { Authorization: "Bearer " + readRememberedBearer(page) };
+  const email = "ci-editorial-task-" + randomUUID().slice(0, 8) + "@umbfy.test";
+  const password = "Ci!9a" + randomUUID();
+  const created = await page.request.post("/umbraco/management/api/v1/user", {
+    headers, data: { email, userName: email, name: "CI Task Editor",
+      userGroupIds: [{ id: "44dc260e-b4d4-4dd9-9081-eec5598f1641" }] },
+  });
+  expect(created.ok()).toBe(true);
+  const editorId = created.headers()["umb-generated-resource"];
+  expect(editorId).toBeTruthy();
+  expect((await page.request.post("/umbraco/management/api/v1/user/" + editorId + "/change-password", {
+    headers, data: { newPassword: password },
+  })).ok()).toBe(true);
+  const title = "Update homepage introduction";
+  await openDocument(page, seed.articleKey);
+  await page.getByRole("tab", { name: "Discussions", exact: true }).click();
+  const view = page.locator("umbfy-collaboration-discussions");
+  await view.locator('uui-button[label="New editorial task"]').click();
+  const form = view.locator("umbfy-editorial-task-form");
+  await form.locator('uui-input[label="Task title"] input').fill(title);
+  await form.locator('uui-textarea[label="Task description"] textarea').fill("Check the current introduction and update the description.");
+  await form.getByLabel("Task priority").selectOption("high");
+  await form.getByLabel("Task due date").fill("2025-01-01");
+  const picker = form.locator("umbfy-discussion-mention-picker");
+  await picker.locator("summary").click();
+  await picker.locator('uui-input[label="Search editors by name"] input').fill("CI Task Editor");
+  await picker.locator('uui-button[label="Search editors"]').click();
+  await picker.locator('uui-button[label="Assign CI Task Editor"]').first().click();
+  await capture(page, testInfo, "task-create");
+  const posted = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/tasks"));
+  await form.locator('uui-button[label="Create task"]').click();
+  const response = await posted;
+  expect(response.ok()).toBe(true);
+  const task = await response.json();
+  expect(task.task.title).toBe(title);
+  expect(task.task.dueDate).toBe("2025-01-01");
+  expect(task.property).toBeNull();
+  const editorContext = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL });
+  try {
+    const editor = await editorContext.newPage();
+    await login(editor, { email, password });
+    await editor.goto("/umbraco/section/content/dashboard/collaboration-discussions");
+    const catalog = editor.locator("umbfy-collaboration-discussion-catalog");
+    await catalog.locator('uui-button[label="Tasks"]').click();
+    const board = catalog.locator("umbfy-editorial-task-board");
+    await expect(board.getByText(title, { exact: true })).toBeVisible();
+    await expect(board.getByText("Overdue", { exact: true })).toBeVisible();
+    await capture(editor, testInfo, "task-list");
+    await board.locator('uui-button[label="Board view"]').click();
+    await expect(board.locator(".task-card").filter({ hasText: title })).toBeVisible();
+    await capture(editor, testInfo, "task-board");
+    await board.locator(".task-card").filter({ hasText: title }).click();
+    const details = editor.locator("umbfy-discussion-catalog-modal");
+    await expect(details.getByText(title, { exact: true })).toBeVisible();
+    await details.locator('uui-button[label="Mark in progress"]').click();
+    await expect(details.getByText("In progress", { exact: true })).toBeVisible();
+    await details.locator('uui-button[label="Submit for review"]').click();
+    await expect(details.getByText("Awaiting review", { exact: true })).toBeVisible();
+    await expect(details.getByText("Update submitted for review.", { exact: true })).toBeVisible();
+    await capture(editor, testInfo, "task-activity");
+    await details.locator('uui-button[label="Close discussion"]').click();
+    await page.goto("/umbraco/section/content/dashboard/collaboration-discussions");
+    const ownCatalog = page.locator("umbfy-collaboration-discussion-catalog");
+    await ownCatalog.locator('uui-button[label="Tasks"]').click();
+    await ownCatalog.locator('uui-button[label="Assigned by me"]').click();
+    await ownCatalog.locator("button.title").filter({ hasText: title }).click();
+    const ownDetails = page.locator("umbfy-discussion-catalog-modal");
+    await ownDetails.locator('uui-button[label="Edit task details"]').click();
+    const edit = ownDetails.locator("umbfy-editorial-task-form");
+    // Changing details leaves the request state intact; reassigning resets it.
+    await edit.getByLabel("Task priority").selectOption("normal");
+    await edit.locator('uui-button[label="Save task details"]').click();
+    await expect(ownDetails.getByText("Task details updated.", { exact: true })).toBeVisible();
+    await ownDetails.locator('uui-button[label="Resolve"]').click();
+    await expect(ownDetails.getByText("Resolved", { exact: true })).toBeVisible();
+    await expect(ownDetails.getByText("Request resolved.", { exact: true })).toBeVisible();
   } finally {
     await editorContext.close();
   }
