@@ -125,11 +125,9 @@ public sealed class StarterKitMarketingController : ManagementApiControllerBase
     [ProducesResponseType(typeof(MarketingSignupPage), StatusCodes.Status200OK)]
     public async Task<IActionResult> Signups([FromQuery] int skip = 0, [FromQuery] int take = 50, CancellationToken cancellationToken = default)
     {
-        IReadOnlyCollection<Guid>? pages = await _enquiries
-            .VisiblePagesAsync(_security.BackOfficeSecurity?.CurrentUser, () => _signups.PagesAsync(cancellationToken))
-            .ConfigureAwait(false);
-        IReadOnlyList<NewsletterSignup> items = await _signups.ListAsync(skip, take, pages, cancellationToken).ConfigureAwait(false);
-        int total = await _signups.CountAsync(pages, cancellationToken).ConfigureAwait(false);
+        IReadOnlyCollection<string>? within = _enquiries.VisiblePaths(_security.BackOfficeSecurity?.CurrentUser);
+        IReadOnlyList<NewsletterSignup> items = await _signups.ListAsync(skip, take, within, cancellationToken).ConfigureAwait(false);
+        int total = await _signups.CountAsync(within, cancellationToken).ConfigureAwait(false);
         return Ok(new MarketingSignupPage(total, items));
     }
 

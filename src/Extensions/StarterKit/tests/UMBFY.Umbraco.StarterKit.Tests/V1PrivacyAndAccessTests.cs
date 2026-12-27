@@ -61,22 +61,31 @@ public sealed class V1PrivacyAndAccessTests
 
     // ------------------------------------------------------------------ enquiries
 
-    [Theory]
-    [InlineData("-1,10", true)]
-    [InlineData("-1,10,20", true)]
-    [InlineData("-1,100", false)]
-    [InlineData("-1,-20,10", false)]
-    [InlineData("-1", false)]
-    public void Enquiries_AreVisible_OnlyFromPagesInsideAStartNode(string path, bool visible) =>
-        Assert.Equal(visible, EnquiryAccess.IsWithin(path, ["-1,10"]));
+    [Fact]
+    public void Enquiries_AreLimited_ToTheStartNodesAndWhatIsBelowThem()
+    {
+        Assert.Equal(
+            " WHERE pageKey IN (SELECT uniqueId FROM umbracoNode WHERE path = @0 OR path LIKE @1 OR path = @2 OR path LIKE @3)",
+            EnquiryPages.Where(["-1,10", "-1,20,21"]));
+
+        // The comma keeps -1,100 out of -1,10; a page in the recycle bin (-1,-20,10) starts differently.
+        Assert.Equal(["-1,10", "-1,10,%", "-1,20,21", "-1,20,21,%"], EnquiryPages.Args(["-1,10", "-1,20,21"]));
+    }
 
     [Fact]
-    public async Task Enquiries_AreHidden_WhenNobodyIsSignedIn()
+    public void Enquiries_AreNotFiltered_ForTheWholeContentTree()
+    {
+        Assert.Empty(EnquiryPages.Where(null));
+        Assert.Empty(EnquiryPages.Args(null));
+    }
+
+    [Fact]
+    public void Enquiries_AreHidden_WhenNobodyIsSignedIn()
     {
         EnquiryAccess access = new(Proxy<IEntityService>((_, _) => null), global::Umbraco.Cms.Core.Cache.AppCaches.Disabled);
-        IReadOnlyCollection<Guid>? pages = await access.VisiblePagesAsync(null, () => throw new InvalidOperationException("not needed"));
-        Assert.NotNull(pages);
-        Assert.Empty(pages);
+        IReadOnlyCollection<string>? within = access.VisiblePaths(null);
+        Assert.NotNull(within);
+        Assert.Empty(within);
     }
 
     // ------------------------------------------------------------------ website theme

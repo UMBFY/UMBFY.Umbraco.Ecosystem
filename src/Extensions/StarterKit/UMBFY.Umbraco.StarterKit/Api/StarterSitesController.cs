@@ -346,11 +346,9 @@ public sealed class StarterSitesController : ManagementApiControllerBase
     [ProducesResponseType(typeof(FormSubmissionListResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> Submissions([FromQuery] int skip = 0, [FromQuery] int take = 50, CancellationToken cancellationToken = default)
     {
-        IReadOnlyCollection<Guid>? pages = await _enquiries
-            .VisiblePagesAsync(_security.BackOfficeSecurity?.CurrentUser, () => _submissions.PagesAsync(cancellationToken))
-            .ConfigureAwait(false);
-        IReadOnlyList<FormSubmission> items = await _submissions.ListAsync(skip, take, pages, cancellationToken).ConfigureAwait(false);
-        int total = await _submissions.CountAsync(pages, cancellationToken).ConfigureAwait(false);
+        IReadOnlyCollection<string>? within = _enquiries.VisiblePaths(_security.BackOfficeSecurity?.CurrentUser);
+        IReadOnlyList<FormSubmission> items = await _submissions.ListAsync(skip, take, within, cancellationToken).ConfigureAwait(false);
+        int total = await _submissions.CountAsync(within, cancellationToken).ConfigureAwait(false);
         return Ok(new FormSubmissionListResponse { Total = total, Items = items.ToArray() });
     }
 
