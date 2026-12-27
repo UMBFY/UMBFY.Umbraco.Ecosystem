@@ -343,7 +343,7 @@ public sealed class StarterSitesTests
         JsonArray blocks = (JsonArray)JsonNode.Parse("""
             [
               { "type": "hero", "heading": "Hi {{siteName}}", "media": "$media:hero",
-                "buttons": [ { "label": "Talk", "page": "contact", "style": "outline", "icon": "mail" } ],
+                "buttons": [ { "label": "Talk", "page": "contact", "style": "outline", "icon": "mail" }, { "label": "Start", "page": "contact" }, { "label": "Go", "page": "contact", "style": "primary" } ],
                 "settings": { "variant": "split-left", "background": { "kind": "semantic", "colorTokenId": "color.primary" } } },
               { "type": "twoColumns", "areas": { "left": [ { "type": "hero", "heading": "Nested" } ] } }
             ]
@@ -380,6 +380,14 @@ public sealed class StarterSitesTests
         Assert.Equal("outline", (string?)style["variant"]);
         Assert.Equal("preset", (string?)style["mode"]);
         Assert.Equal("mail", (string?)Value(button, "iconKey"));
+
+        // The main button (no look, or Primary) is seeded as Theme default, the Base Button the Theme designer edits.
+        foreach (int i in new[] { 1, 2 })
+        {
+            JsonObject seeded = (JsonObject)Value((JsonObject)buttons["contentData"]![i]!, "styleVariant")!;
+            Assert.Equal("inherit", (string?)seeded["mode"]);
+            Assert.Null(seeded["variant"]);
+        }
 
         JsonObject settings = (JsonObject)grid["settingsData"]![0]!;
         Assert.Equal("[\"split-left\"]", (string?)Value(settings, "variant"));

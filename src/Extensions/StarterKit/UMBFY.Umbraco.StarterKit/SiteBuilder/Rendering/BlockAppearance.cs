@@ -200,7 +200,8 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
 
     /// <summary>
     /// The band style the editor picked from the theme (Theme, Sections tab), and whether its colour scheme is a
-    /// dark one. An unknown or empty id adds nothing: the block renders as the Base Content Section.
+    /// dark one. A band with no choice of its own takes the theme's Base Content Section; an unknown id adds
+    /// nothing.
     /// </summary>
     private bool ApplySectionStyle(IPublishedElement settings, List<string> classes, bool ownSurface)
     {
@@ -209,13 +210,19 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
             return false;
         }
 
+        // "Theme default" is the theme's Base Content Section. It applies to the page's bands only: a block inside
+        // another block's area sits in that band already, and header and footer rows are not content sections.
         SectionStyleValue? value = PublishedValues.Json<SectionStyleValue>(settings, "sectionStyle");
-        if (value is null || value.Mode == StyleValueMode.Inherit || string.IsNullOrWhiteSpace(value.StyleId))
+        string? styleId = value is null || value.Mode == StyleValueMode.Inherit || string.IsNullOrWhiteSpace(value.StyleId)
+            ? null
+            : value.StyleId;
+        styleId ??= _sections.ContentBand ? SectionStyleCatalog.DefaultId : null;
+        if (styleId is null)
         {
             return false;
         }
 
-        IReadOnlyList<string> styleClasses = _sections.ClassesFor(value.StyleId);
+        IReadOnlyList<string> styleClasses = _sections.ClassesFor(styleId);
         if (styleClasses.Count == 0)
         {
             return false;

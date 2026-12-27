@@ -505,7 +505,12 @@ public sealed class BlueprintValueConverter
             {
                 JsonObject link = new() { ["label"] = node["label"]?.DeepClone() };
                 CopyIfPresent(node, link, "page", "url", "newTab");
-                JsonObject style = new() { ["variant"] = (string?)node["style"] ?? "primary" };
+                // The main button of a starter page is "Theme default", the Base Button the Theme designer edits, so a
+                // theme's button colours reach a new site's buttons. Any other look is seeded as that look.
+                string? look = (string?)node["style"];
+                JsonObject style = look is null || string.Equals(look, "primary", StringComparison.OrdinalIgnoreCase)
+                    ? new JsonObject { ["mode"] = "inherit" }
+                    : new JsonObject { ["variant"] = look };
                 if ((string?)node["size"] is { } size)
                 {
                     style["size"] = size;
