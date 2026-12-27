@@ -19,11 +19,25 @@ if [[ ! -t 0 ]]; then
   fi
 fi
 
+# The one private key allowed in git: the Site Transfer test licence key, never trusted in Production. Allowed at this
+# path with this content only (git blob id), so another key, or another key put in its place, is still refused.
+TEST_KEY=src/Extensions/SiteTransfer/tests/UMBFY.Umbraco.SiteTransfer.Tests/Licensing/env14-test-private.pem
+TEST_KEY_BLOB=aa7b43426aec115ccd7e2efcd81744f581dc41b8
+TEST_KEY_SKIP=()
+is_test_key() {
+  local v
+  [[ "$1" == "$TEST_KEY" ]] || return 1
+  for v in "$(git hash-object -- "$1" 2>/dev/null)" "$(git rev-parse -q --verify ":$1")" "$(git rev-parse -q --verify "HEAD:$1")"; do
+    [[ -z "$v" || "$v" == "$TEST_KEY_BLOB" ]] || return 1
+  done
+}
+if is_test_key "$TEST_KEY"; then TEST_KEY_SKIP=(-- . ":(exclude)$TEST_KEY"); fi
+
 files=$(git diff --cached --name-only --diff-filter=ACMR)
-added=$(git diff --cached -U0 --diff-filter=ACMR | grep -E '^\+[^+]' || true)
+added=$(git diff --cached -U0 --diff-filter=ACMR ${TEST_KEY_SKIP[@]+"${TEST_KEY_SKIP[@]}"} | grep -E '^\+[^+]' || true)
 if [[ "${ALSO_UNSTAGED:-0}" == 1 ]]; then
   files+=$'\n'$(git diff --name-only --diff-filter=ACMR)
-  added+=$'\n'$(git diff -U0 --diff-filter=ACMR | grep -E '^\+[^+]' || true)
+  added+=$'\n'$(git diff -U0 --diff-filter=ACMR ${TEST_KEY_SKIP[@]+"${TEST_KEY_SKIP[@]}"} | grep -E '^\+[^+]' || true)
 fi
 
 problems=()
@@ -37,7 +51,7 @@ while IFS= read -r f; do
     src/Platform/UMBFY.Umbraco.Web/Views/Components/*|tests/*/Views/Components/*) problems+=("build-generated view staged: $f") ;;
     global.json) [[ "${UMBFY_ALLOW_GLOBAL_JSON:-0}" == 1 ]] || problems+=("global.json staged: commit it only when the SDK pin is the change (set UMBFY_ALLOW_GLOBAL_JSON=1)") ;;
   esac
-  if [[ "$f" == *.pem && -f "$f" ]] && grep -q 'PRIVATE KEY' "$f"; then problems+=("private key in $f"); fi
+  if [[ "$f" == *.pem && -f "$f" ]] && ! is_test_key "$f" && grep -q 'PRIVATE KEY' "$f"; then problems+=("private key in $f"); fi
 done <<< "$files"
 
 SECRET_RE='-----BEGIN ([A-Z]+ )?PRIVATE KEY-----|AccountKey=[A-Za-z0-9+/=]{20,}|SharedAccessKey=[A-Za-z0-9+/=]{20,}|ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|sk_live_[A-Za-z0-9]{16,}|xox[bap]-[A-Za-z0-9-]{20,}|AKIA[0-9A-Z]{16}'

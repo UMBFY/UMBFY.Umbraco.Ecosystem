@@ -14,6 +14,7 @@ Style preferences that are not listed here are suggestions, never blockers.
 ## Security and privacy (Blocker)
 
 - **R-SEC-1** No secrets in the diff: keys, PEMs, tokens, connection strings, `deploy/docker/.env` or `secrets/`, QA credentials.
+  One exception, by path and content in `guard-commit.sh` and `verify.sh`: the Site Transfer test licence key.
 - **R-SEC-2** Every backoffice/API endpoint has the right authorisation (backoffice policy, `PortalBearer` vs `AdminBearer`); no anonymous mutation.
 - **R-SEC-3** User identity comes from the authenticated principal, never from request data.
 - **R-SEC-4** Output is encoded; rich text sanitised; URLs from content or third parties validated against an allow-list before rendering or fetching (SSRF).

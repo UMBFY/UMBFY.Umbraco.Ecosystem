@@ -68,7 +68,7 @@ function New-ValidationEnv([string]$Identity, [string]$HttpUrl, [string]$HttpsUr
         # ENV-05/06/07 proofs capture many snapshots; keep historical A/C available for ENV-03 proof.
         'UMBFY__SiteTransfer__SnapshotRetentionCount'           = '100'
         # ENV-15 licensing proofs: test private key (never ship in NuGet; LiveValidation-only).
-        'UMBFY__SiteTransfer__LiveValidation__TestLicensePrivateKeyPath' = (Join-Path $repo 'src/Extensions/EnvironmentManager/tests/UMBFY.Umbraco.EnvironmentManager.Tests/Licensing/env14-test-private.pem')
+        'UMBFY__SiteTransfer__LiveValidation__TestLicensePrivateKeyPath' = (Join-Path $repo 'src/Extensions/SiteTransfer/tests/UMBFY.Umbraco.SiteTransfer.Tests/Licensing/env14-test-private.pem')
     }
 
     # Avoid launch-profile URL overrides so ASPNETCORE_URLS is authoritative.
