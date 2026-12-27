@@ -182,7 +182,7 @@ export class UmbfyLicenceIssuerElement extends UmbLitElement {
             ${this._issued
               ? html`<div class="notice notice--positive" role="status">
                   <strong>Licence ${this._issued.licenceId} issued</strong> (${this._issued.plan}, ${this._issued.domains.join(", ")}). Send this key to the
-                  customer; they paste it in Starter Sites › Licence.
+                  customer; they paste it in UMBFY › Starter Kit › Licence.
                   <textarea readonly rows="4" class="key">${this._issued.key}</textarea>
                   <uui-button look="secondary" label="Copy key" @click=${() => this.#copy(this._issued!.key)}>${this._copied === this._issued.key ? "Copied" : "Copy key"}</uui-button>
                 </div>`

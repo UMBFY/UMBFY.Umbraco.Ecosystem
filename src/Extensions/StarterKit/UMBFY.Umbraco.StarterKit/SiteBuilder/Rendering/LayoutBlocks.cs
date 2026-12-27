@@ -170,7 +170,7 @@ public sealed class SiteBuilderMarkupRenderer : ISiteBuilderMarkupRenderer
         sb.Append("<div class=\"umbfy-contact-form__panel\">");
         if (m.IsPreview && !m.DeliveryConfigured)
         {
-            sb.Append("<div class=\"umbfy-preview-note\" role=\"note\">Email sending is not configured yet. Submissions are still saved — see Content › Starter Sites › Form Submissions. Configure Umbraco:CMS:Global:Smtp to receive them by email.</div>");
+            sb.Append("<div class=\"umbfy-preview-note\" role=\"note\">Email sending is not configured yet. Submissions are still saved — see UMBFY › Starter Kit › Form submissions. Configure Umbraco:CMS:Global:Smtp to receive them by email.</div>");
         }
 
         if (m.ShowSuccess)

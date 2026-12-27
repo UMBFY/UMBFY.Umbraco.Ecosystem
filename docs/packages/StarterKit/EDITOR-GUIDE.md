@@ -34,7 +34,7 @@ optionally, a "{Site} Editors" group whose users can only edit that website. See
 [SITE-PROVISIONING.md](./SITE-PROVISIONING.md).
 
 Administrators can check that the content structure matches the installed package under
-**Content › Starter Sites › Installation**. If it doesn't, the tab says why and offers **Run upgrade now**.
+**UMBFY › Starter Kit › Installation**. If it doesn't, the page says why and offers **Run upgrade now**.
 See [SCHEMA-AUDIT.md](./SCHEMA-AUDIT.md).
 
 ## 2. Add pages
@@ -311,7 +311,7 @@ publish a theme where body text or dark-section text fails contrast checks.
   an optional consent checkbox with a link to your privacy policy.
 - Messages are emailed to the form's **Send Submissions To** address, or else to the site's
   **Form Notification Email** (your site's settings › Website).
-- Every message is also saved: **Content › Starter Sites › Form submissions** (with CSV export) — even
+- Every message is also saved: **UMBFY › Starter Kit › Form submissions** (with CSV export) — even
   if email is not set up yet.
 - Spam protection is built in; there is nothing to configure.
 
