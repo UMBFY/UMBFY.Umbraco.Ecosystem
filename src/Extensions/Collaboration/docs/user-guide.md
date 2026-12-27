@@ -72,6 +72,8 @@ Open **Collaboration** in Content or Media. Use the **Inbox**, **Discussions** a
 4. Open a task to see its activity and use permitted actions. The assignee starts or submits work for review; the creator may resolve, request further changes, cancel, reopen, or edit active task details. Reassigning resets the task to To do. No task action saves or publishes content.
 5. Assignment and committed status/detail updates are available in Messages; active requests also appear in Changes independently of read status. Due dates are local calendar dates. Overdue is evaluated against the current user's local day. Automatic scheduled reminders are not implemented yet.
 
+The **Entire item** label means the discussion or task is resource-wide; **Shared field** means the field value is invariant across languages; **Language: en-GB** (or another culture code) means it applies only to that saved field variant. These labels appear in the lists, board, inbox, header and activity sidebar. Open property navigates to the saved variant and field, not the language currently open.
+
 Native resource and field-language access is rechecked. Losing access removes the task from lists and prevents opening or editing it. The author cannot grant content access by assigning a task.
 
 ### Deadline reminders

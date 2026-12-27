@@ -2,7 +2,7 @@ import { css, html, nothing, customElement, property, state, type PropertyValues
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { requestDiscussion, resourcePath, type DiscussionThread, type DiscussionReply, type DiscussionPage } from "../services/discussions-api.js";
-import { actionLabel, fieldLink, requestTypeLabel, statusLabel } from "../services/property-discussion.model.js";
+import { actionLabel, discussionScopeLabel, fieldLink, requestTypeLabel, statusLabel } from "../services/property-discussion.model.js";
 import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import { EDITORIAL_TASK_MODAL } from "../services/editorial-task-modal.token.js";
 import { taskStatus, taskPriority, taskDeadline } from "../services/editorial-task.model.js";
@@ -189,8 +189,8 @@ export class DiscussionConversationElement extends UmbLitElement {
         <div class="top">
           <div><strong>${this.target.resourceName}</strong>
             <p class="caption">${field ? field.propertyName + " · " + requestTypeLabel(property!.requestType) : (this.target.resourceKind === "content" ? "Content" : "Media") + (task ? " task" : " discussion")}</p>
-            ${field ? html`<p class="caption">${field.culture ?? "All languages"}${property?.assigneeName ? " · Assigned to " + property.assigneeName : ""}</p>
-              ${field.orphaned ? html`<uui-tag color="warning">Original field unavailable</uui-tag>` : nothing}` : nothing}</div>
+            ${thread ? html`<p class="caption" data-discussion-scope>${discussionScopeLabel(field)}${property?.assigneeName ? " · Assigned to " + property.assigneeName : ""}</p>
+              ${field?.orphaned ? html`<uui-tag color="warning">Original field unavailable</uui-tag>` : nothing}` : nothing}</div>
           <div class="actions">
             ${thread ? html`<uui-tag color=${thread.deleted ? "default" : thread.resolved ? "positive" : "warning"}>
               ${statusLabel(thread.deleted ? "removed" : task?.status ?? (thread.resolved ? "resolved" : property?.status ?? "open"))}</uui-tag>` : nothing}

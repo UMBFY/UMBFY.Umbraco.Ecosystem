@@ -9,7 +9,7 @@ import { INBOX_PATH, groupConversations, newUnreadEvents, inboxEventLabel, type 
 import { collaborationRealtimeClient } from "../services/collaboration-realtime.client.js";
 import { taskDeadline } from "../services/editorial-task.model.js";
 import { renderTaskDeadline, TaskDeadlineClock, taskDeadlineStyles } from "../services/task-deadline.presentation.js";
-import { statusLabel } from "../services/property-discussion.model.js";
+import { discussionScopeLabel, statusLabel } from "../services/property-discussion.model.js";
 import "./discussion-conversation.element.js";
 import type { DiscussionConversationElement } from "./discussion-conversation.element.js";
 
@@ -201,6 +201,7 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
                   ${this._requests.map(item => html`<button type="button" class="message-row" data-task-deadline=${taskDeadline(item.task, this.#deadlineClock.today)?.kind ?? nothing} @click=${() => { this._selected = item; }}>
                     <span class="avatar"><uui-icon name="icon-chat"></uui-icon></span>
                     <span class="row-copy"><strong>${item.resourceName}</strong><span>${item.property?.target.propertyName ?? item.task?.title}</span>
+                     <small data-discussion-scope>${discussionScopeLabel(item.property?.target)}</small>
                     ${item.task?.dueDate ? renderTaskDeadline(item.task, this.#deadlineClock.today) : nothing}
                     <small>${(item.task?.isAssignee ?? item.property?.isAssignee) ? "Assigned to you" : "Requested by you"}</small></span>
                     <uui-tag color="warning">${statusLabel(item.task?.status ?? item.property?.status ?? "open")}</uui-tag>
@@ -212,6 +213,7 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
                   <span class="avatar"><uui-icon name=${group.latest.resourceKind === "media" ? "icon-picture" : "icon-document"}></uui-icon></span>
                   <span class="row-copy"><strong>${group.latest.resourceName}</strong>
                     <span>${inboxEventLabel(group.latest.eventType)}${group.latest.property ? " · " + group.latest.property.target.propertyName : group.latest.task ? " · " + group.latest.task.title : ""}</span>
+                     <small data-discussion-scope>${discussionScopeLabel(group.latest.property?.target)}</small>
                     ${group.latest.task?.dueDate ? renderTaskDeadline(group.latest.task, this.#deadlineClock.today) : nothing}
                     <small>${new Date(group.latest.createdUtc).toLocaleString()}${group.latest.property ? " · " + statusLabel(group.latest.property.status) : ""}</small></span>
                   ${group.unread ? html`<span class="row-unread" aria-label=${group.unread + " unread messages"}>${group.unread}</span>` : nothing}

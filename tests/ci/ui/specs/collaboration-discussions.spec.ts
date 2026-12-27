@@ -228,6 +228,7 @@ test("Field discussions and assigned content requests preserve the exact propert
   await action.click();
   const sidebar = page.locator("umbfy-property-discussion-modal");
   await expect(sidebar.getByText("Summary", { exact: true })).toBeVisible();
+  await expect(sidebar.locator("header [data-discussion-scope]")).toHaveText("Shared field");
   await expect(sidebar.getByText("No discussions for this field.")).toBeVisible();
 
   const note = "Keep the summary concise.";
@@ -237,6 +238,7 @@ test("Field discussions and assigned content requests preserve the exact propert
   await sidebar.locator('uui-button[label="Back to field discussions"]').click();
   await expect(sidebar.getByText(note, { exact: true })).toBeVisible();
   await capture(page, testInfo, "field-notes");
+  await capture(page, testInfo, "discussion-scope-field");
   await sidebar.locator('uui-button[label="Request change"]').click();
   const message = "Update the article summary with the approved introduction.";
   await sidebar.locator('uui-textarea[label="Field discussion message"] textarea').fill(message);
@@ -253,6 +255,7 @@ test("Field discussions and assigned content requests preserve the exact propert
   expect(response.ok()).toBe(true);
   const request = await response.json();
   expect(request.property.target.propertyAlias).toBe("summary");
+  expect(request.property.target.culture).toBeNull();
   expect(request.property.requestType).toBe("change-request");
   expect(request.property.target.propertyKey).toMatch(/^[0-9a-f-]{36}$/i);
   await expect(sidebar.getByText(message, { exact: true })).toBeVisible();
@@ -276,16 +279,20 @@ test("Field discussions and assigned content requests preserve the exact propert
     await expect(header.locator('uui-button[label="Collaboration (1 unread)"]')).toBeVisible();
     await header.locator('uui-button[label="Collaboration (1 unread)"]').click();
     await expect(header.getByText("Content change requested · Summary", { exact: true })).toBeVisible();
+    await expect(header.locator("button.message-row").filter({ hasText: "Content change requested" }).locator("[data-discussion-scope]")).toHaveText("Shared field");
     await capture(editor, testInfo, "assigned-field-notification");
+    await capture(editor, testInfo, "discussion-scope-header");
     await header.locator("button.message-row").filter({ hasText: "Content change requested" }).click();
     await expect(header.getByText(message, { exact: true })).toBeVisible();
     await expect(header.getByText("Summary · Change request", { exact: true })).toBeVisible();
+    await expect(header.locator("[data-discussion-scope]")).toContainText("Shared field");
     await expect(header.locator('uui-button[label="Open property"]')).toBeVisible();
     await header.locator('uui-button[label="Back to messages"]').click();
     await header.locator('uui-button-group.collaboration-view-switcher uui-button[data-view="changes"]').click();
     await expect(header.locator('uui-button-group.collaboration-view-switcher uui-button[data-view="changes"]')).toHaveAttribute("aria-pressed", "true");
     await expect(header.getByText("Pending tasks and changes", { exact: true })).toBeVisible();
     await expect(header.getByText("Assigned to you", { exact: true })).toBeVisible();
+    await expect(header.locator("button.message-row").filter({ hasText: "Assigned to you" }).locator("[data-discussion-scope]")).toHaveText("Shared field");
     await capture(editor, testInfo, "pending-field-requests");
     await capture(editor, testInfo, "unified-header-changes");
     await header.locator("button.message-row").filter({ hasText: "Assigned to you" }).click();
@@ -298,6 +305,8 @@ test("Field discussions and assigned content requests preserve the exact propert
     await capture(editor, testInfo, "field-awaiting-review");
     const link = await header.locator('uui-button[label="Open property"]').getAttribute("href");
     expect(link).toContain("collaborationField=summary");
+    expect(link).toContain("/invariant/view/content");
+    expect(link).toContain("culture=");
     await header.locator('uui-button[label="Open property"]').click();
     await expect(editor.locator('[data-mark="property:summary"]')).toBeVisible();
 
@@ -305,6 +314,7 @@ test("Field discussions and assigned content requests preserve the exact propert
     const catalog = page.locator("umbfy-collaboration-discussion-catalog");
     const row = catalog.locator("uui-table-row").filter({ hasText: message });
     await expect(row.getByText("Awaiting review", { exact: true })).toBeVisible();
+    await expect(row.locator("[data-discussion-scope]")).toHaveText("Shared field");
     await row.locator('uui-button[label="View discussion activity"]').click();
     const details = page.locator("umbfy-discussion-catalog-modal");
     await expect(details.getByText("Update submitted for review.", { exact: true })).toBeVisible();
@@ -365,9 +375,12 @@ test("Editorial tasks reuse discussions and support assignment, list and board v
     const board = catalog.locator("umbfy-editorial-task-board");
     await expect(board.getByText(title, { exact: true })).toBeVisible();
     await expect(board.getByText("Overdue", { exact: true })).toBeVisible();
+    await expect(board.locator("uui-table-row").filter({ hasText: title }).locator("[data-discussion-scope]")).toHaveText("Entire item");
     await capture(editor, testInfo, "task-list");
+    await capture(editor, testInfo, "discussion-scope-tasks");
     await board.locator('uui-button[label="Board view"]').click();
     await expect(board.locator(".task-card").filter({ hasText: title })).toBeVisible();
+    await expect(board.locator(".task-card").filter({ hasText: title }).locator("[data-discussion-scope]")).toHaveText("Entire item");
     await capture(editor, testInfo, "task-board");
     await board.locator(".task-card").filter({ hasText: title }).click();
     const details = editor.locator("umbfy-discussion-catalog-modal");

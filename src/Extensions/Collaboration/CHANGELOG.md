@@ -4,6 +4,8 @@
 
 ### Added (V2 development preview)
 
+- **Discussion and task scope:** labels distinguish entire-item tasks/discussions, shared fields and specific language variants in the workspace, dashboard, activity sidebar, inbox and header. Field and discussion routes prioritize the persisted field language; focus refuses a different culture or segment. Native access checks, API contracts and storage are unchanged.
+
 - **Task deadline highlights:** active overdue tasks are red, while due-today and upcoming (next three calendar days) tasks are amber with explicit relative-date labels. The list, board, Inbox, header Messages/Changes, the content/media workspace and task activity sidebar reuse the same browser-local deadline presentation. Completed and cancelled tasks remain neutral; long-lived views refresh at calendar rollover. No changes to reminder emission or permissions.
 
 - **Automatic task reminders:** one upcoming and one overdue in-app event per task/assignee/deadline, using the existing recipient inbox, permissions and durable event-key index. Site-wide enablement, calendar time zone, lead days and scan interval are configurable; completed, reassigned or rescheduled reminders are hidden. No additional schema or native content writes.

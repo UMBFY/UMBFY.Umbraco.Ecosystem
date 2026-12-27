@@ -9,7 +9,7 @@ import {
 } from "../services/discussions-api.js";
 import { CollaborationResourceContextService } from "../services/collaboration-resource-context.service.js";
 
-import { actionLabel, fieldLink, requestTypeLabel, statusLabel } from "../services/property-discussion.model.js";
+import { actionLabel, discussionScopeLabel, fieldLink, requestTypeLabel, statusLabel } from "../services/property-discussion.model.js";
 
 import "./discussion-mention-picker.element.js";
 import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
@@ -312,9 +312,9 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
     const fieldHref = field && this._resource ? fieldLink(this._resource.kind, this._resource.key, field) : undefined;
     return html`
       <uui-box headline=${thread.property ? requestTypeLabel(thread.property.requestType) + " · " + statusLabel(thread.property.status) : thread.deleted ? "Removed discussion" : thread.resolved ? "Resolved discussion" : "Open discussion"}>
-        ${field ? html`<p><strong>${field.propertyName}</strong> · ${field.culture ?? "All languages"}${thread.property?.assigneeName ? " · Assigned to " + thread.property.assigneeName : ""}</p>
+        ${field ? html`<p><strong>${field.propertyName}</strong> · ${discussionScopeLabel(field)}${thread.property?.assigneeName ? " · Assigned to " + thread.property.assigneeName : ""}</p>
           ${field.orphaned ? html`<uui-tag color="warning">Original field unavailable</uui-tag>` : nothing}
-          ${fieldHref ? html`<uui-button label="Open property" href=${fieldHref}>Open property</uui-button>` : nothing}` : nothing}
+          ${fieldHref ? html`<uui-button label="Open property" href=${fieldHref}>Open property</uui-button>` : nothing}` : html`<p class="caption">${discussionScopeLabel()}</p>`}
         ${(thread.task?.availableActions ?? thread.property?.availableActions)?.map(action => html`<uui-button label=${actionLabel(action)} ?disabled=${this._busy} @click=${() => void this.#mutate(path + "/request-status", "PUT", { version: thread.version, status: action })}>${actionLabel(action)}</uui-button>`)}
         ${thread.task ? html`<p>${thread.task.title !== thread.body ? html`<strong>${thread.task.title}</strong> · ` : nothing}${taskStatus(thread.task.status)} · ${taskPriority(thread.task.priority)} priority</p>
           <p class="caption">Assigned to ${thread.task.assigneeName}</p>
@@ -365,7 +365,7 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
         <uui-box headline="Collaboration">
           <uui-button slot="header-actions" look="primary" label="New editorial task" ?disabled=${this._busy || !this._threads}
             @click=${() => void this.#openTask()}><uui-icon name="icon-add"></uui-icon> New task</uui-button>
-          <p>Discuss this item or assign changes to editors with access.</p>
+          <p>Discuss this item or assign changes to editors with access. New discussions and tasks here apply to the entire item; use a field action for language-specific feedback.</p>
           <div class="actions">
             <div class="filters" role="group" aria-label="Discussion status">
               ${["open", "resolved", "all"].map(value => html`
@@ -383,6 +383,7 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
               ?disabled=${this._busy} @click=${() => this.#selectThread(thread)}>
               <strong>${thread.authorName}</strong>
               ${thread.property ? html`<small>${thread.property.target.propertyName} · ${requestTypeLabel(thread.property.requestType)}</small>` : nothing}
+              <small data-discussion-scope>${discussionScopeLabel(thread.property?.target)}</small>
               <span>${thread.deleted ? "Removed comment" : thread.task?.title ?? thread.body}</span>
               ${thread.task?.dueDate ? renderTaskDeadline(thread.task, this.#deadlineClock.today) : nothing}
               <small>${statusLabel(thread.deleted ? "removed" : thread.task?.status ?? (thread.resolved ? "resolved" : thread.property?.status ?? "open"))} · ${new Date(thread.updatedUtc).toLocaleString()}</small>

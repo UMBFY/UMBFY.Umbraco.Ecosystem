@@ -44,12 +44,32 @@ export function fieldQuery(field: FieldContext): URLSearchParams {
   return query;
 }
 
+/** Scope describes the persisted anchor, never the language of the currently open workspace. */
+export function discussionScopeLabel(target?: PropertyTarget | null): string {
+  if (!target) return "Entire item";
+  return target.culture ? "Language: " + target.culture : "Shared field";
+}
+
+/** A variant field must open its own culture; navigationCulture is for invariant fields only. */
+export function discussionWorkspaceVariant(kind: ResourceKind, target?: PropertyTarget | null): string {
+  if (kind === "media") return "invariant";
+  return encodeURIComponent(target?.culture ?? target?.navigationCulture ?? "invariant");
+}
+
+/** Used by the native field focus extension to avoid focusing another variant or segment. */
+export function matchesFieldAnchor(hash: URLSearchParams, resource: string, alias: string,
+  culture: string | null | undefined, segment: string | null | undefined): boolean {
+  return !segment && hash.get("resource")?.toLowerCase() === resource.toLowerCase() &&
+    hash.get("collaborationField") === alias && hash.has("culture") &&
+    (culture ?? "").toLowerCase() === hash.get("culture")!.toLowerCase();
+}
+
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function fieldLink(kind: ResourceKind, key: string, target: PropertyTarget): string | undefined {
   if (!GUID.test(key) || target.orphaned || !target.propertyAlias) return undefined;
   const content = kind === "content";
-  const variant = content ? encodeURIComponent(target.navigationCulture ?? target.culture ?? "invariant") : "invariant";
+  const variant = discussionWorkspaceVariant(kind, target);
   const base = content
     ? "/umbraco/section/content/workspace/document/edit/" + key + "/" + variant + "/view/content"
     : "/umbraco/section/media/workspace/media/edit/" + key + "/invariant/view/media";
