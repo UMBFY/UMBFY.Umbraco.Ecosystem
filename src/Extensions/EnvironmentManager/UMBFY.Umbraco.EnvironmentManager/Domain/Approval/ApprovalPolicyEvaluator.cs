@@ -10,25 +10,58 @@ namespace UMBFY.Umbraco.EnvironmentManager.Domain.Approval;
 /// </summary>
 public sealed class ApprovalPolicyEvaluator
 {
-    private readonly ApprovalPolicy _policy;
+    private const string RuleReasonPrefix = "DeployRule=";
+
+    private readonly Func<ApprovalPolicy> _policy;
 
     public ApprovalPolicyEvaluator(ApprovalPolicy? policy = null)
+        : this(() => policy ?? ApprovalPolicy.Default)
     {
-        _policy = policy ?? ApprovalPolicy.Default;
     }
 
-    public ApprovalPolicy Policy => _policy;
+    /// <summary>Reads the policy on every use, so a change in settings applies without a restart.</summary>
+    public ApprovalPolicyEvaluator(Func<ApprovalPolicy> policy)
+    {
+        _policy = Ensure.NotNull(policy, nameof(policy));
+    }
 
-    public ApprovalRequirement Evaluate(PromotionPlan plan)
+    public ApprovalPolicy Policy => _policy();
+
+    /// <summary>
+    /// True when the request was made under a rule that let the person deploying approve it themselves, and the
+    /// target has since been changed to need someone else.
+    /// </summary>
+    public static bool IsOutdatedBy(ApprovalRequest request, DeploymentRule current)
+    {
+        Ensure.NotNull(request, nameof(request));
+        return current == DeploymentRule.Approval && RuleOf(request) != DeploymentRule.Approval;
+    }
+
+    /// <summary>The rule a request was made under. Requests from before there were rules needed approval.</summary>
+    public static DeploymentRule RuleOf(ApprovalRequest request)
+    {
+        string? reason = Ensure.NotNull(request, nameof(request)).Requirement.Reasons
+            .FirstOrDefault(r => r.StartsWith(RuleReasonPrefix, StringComparison.Ordinal));
+        return reason is not null && Enum.TryParse(reason[RuleReasonPrefix.Length..], out DeploymentRule rule)
+            ? rule
+            : DeploymentRule.Approval;
+    }
+
+    public ApprovalRequirement Evaluate(PromotionPlan plan, DeploymentRule rule = DeploymentRule.Approval)
     {
         Ensure.NotNull(plan, nameof(plan));
+        ApprovalPolicy policy = Policy;
         var reasons = new List<string>();
         bool destructive = plan.Summary.DestructiveSteps > 0 || plan.Steps.Any(s => s.Destructive);
         bool critical = plan.Summary.Critical > 0 || plan.Summary.OverallRisk == ImpactRiskLevel.Critical;
         bool highOrCritical = plan.Summary.OverallRisk is ImpactRiskLevel.High or ImpactRiskLevel.Critical;
 
-        int minimum = _policy.RequiredApprovalsFor(plan.Summary.OverallRisk, destructive);
+        // Without the approval rule the person deploying answers for it: one approval, their own, still on record.
+        bool byRule = rule != DeploymentRule.Approval;
+        bool selfApproval = byRule || policy.RequesterCanApproveOwnPlan;
+        int minimum = byRule ? 1 : policy.RequiredApprovalsFor(plan.Summary.OverallRisk, destructive);
         reasons.Add($"MinimumApprovals={minimum}");
+        reasons.Add(RuleReasonPrefix + rule);
 
         if (destructive)
         {
@@ -45,7 +78,7 @@ public sealed class ApprovalPolicyEvaluator
             reasons.Add($"RiskLevel={plan.Summary.OverallRisk}");
         }
 
-        if (!_policy.RequesterCanApproveOwnPlan)
+        if (!selfApproval)
         {
             reasons.Add("SelfApprovalNotAllowed");
         }
@@ -53,7 +86,7 @@ public sealed class ApprovalPolicyEvaluator
         return new ApprovalRequirement(
             required: true,
             minimumApprovals: minimum,
-            selfApprovalAllowed: _policy.RequesterCanApproveOwnPlan,
+            selfApprovalAllowed: selfApproval,
             destructiveAcknowledgementRequired: destructive,
             criticalAcknowledgementRequired: critical,
             reasons: reasons);

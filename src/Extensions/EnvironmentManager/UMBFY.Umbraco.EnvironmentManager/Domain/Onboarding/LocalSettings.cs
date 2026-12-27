@@ -31,6 +31,13 @@ public sealed record LocalSettings
 
     public bool? RequireConfirmedClusterTopologyForMutation { get; init; }
 
+    public bool? AllowInboundDeployments { get; init; }
+
+    public bool? RequesterCanApproveOwnPlan { get; init; }
+
+    /// <summary>Rule per environment type, by name. A type that is not listed is not set here.</summary>
+    public IReadOnlyDictionary<string, string>? DeploymentRules { get; init; }
+
     public DateTimeOffset UpdatedUtc { get; init; } = DateTimeOffset.UnixEpoch;
 
     public string? UpdatedBy { get; init; }
@@ -44,7 +51,10 @@ public sealed record LocalSettings
         || AllowPrivateNetworkEndpoints is not null
         || ConnectionTimeoutSeconds is not null
         || SnapshotRetentionCount is not null
-        || RequireConfirmedClusterTopologyForMutation is not null;
+        || RequireConfirmedClusterTopologyForMutation is not null
+        || AllowInboundDeployments is not null
+        || RequesterCanApproveOwnPlan is not null
+        || DeploymentRules is { Count: > 0 };
 }
 
 /// <summary>Where an effective setting value came from.</summary>

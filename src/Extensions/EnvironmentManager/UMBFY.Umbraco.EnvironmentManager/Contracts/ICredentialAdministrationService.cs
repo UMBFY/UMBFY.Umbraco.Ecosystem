@@ -1,3 +1,4 @@
+using UMBFY.Umbraco.EnvironmentManager.Domain.Connection;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Credentials;
 
 namespace UMBFY.Umbraco.EnvironmentManager.Contracts;
@@ -19,14 +20,17 @@ public interface ICredentialAdministrationService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Generates an inbound RemoteProtocol API key for this host.
-    /// Stored under <see cref="EnvironmentManagerConstants.LocalInboundCredentialEnvironmentId"/>.
-    /// Plaintext returned once; RemoteProtocol accepts config RemoteApiKey OR this stored key.
+    /// Generates this site's inbound key for <paramref name="access"/>, replacing the previous one.
+    /// The plaintext is returned once.
     /// </summary>
     Task<CredentialRotationResult> GenerateLocalRemoteApiKeyAsync(
+        InboundAccess access,
         string actor,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Validates a provided inbound API key against stored inbound credential (not config).</summary>
-    Task<bool> ValidateInboundApiKeyAsync(string apiKey, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Which stored inbound key this is. Says nothing about whether the site accepts deployments; use
+    /// <see cref="Services.InboundAccessResolver"/> to authorise a request.
+    /// </summary>
+    Task<InboundAccess> MatchInboundApiKeyAsync(string apiKey, CancellationToken cancellationToken = default);
 }

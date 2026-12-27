@@ -46,37 +46,10 @@ import {
   type RecoveryPlanDto,
 } from "../api/recovery.api.js";
 import { UMBFY_EM_SECTION_PATH } from "../constants.js";
+import { KIND_ORDER, kindLabel } from "../ui/kind-labels.js";
 import { resolveActiveStage, type SyncStage } from "../ui/sync-stage.js";
 
 export type { SyncStage } from "../ui/sync-stage.js";
-
-/** The order the backoffice itself presents these types in. */
-const KIND_ORDER = [
-  "DocumentType",
-  "ElementType",
-  "Composition",
-  "DataType",
-  "Template",
-  "DictionaryItem",
-  "Language",
-  "Domain",
-];
-
-const KIND_LABELS: Record<string, string> = {
-  DocumentType: "Document Types",
-  ElementType: "Element Types",
-  Composition: "Compositions",
-  DataType: "Data Types",
-  Template: "Templates",
-  DictionaryItem: "Dictionary Items",
-  Language: "Languages",
-  Domain: "Domains",
-};
-
-/** A type's name as an editor knows it; an unknown kind keeps its own name rather than vanishing. */
-function kindLabel(kind: string): string {
-  return KIND_LABELS[kind] ?? kind;
-}
 
 export type SyncStageDetail = { stage: SyncStage };
 import { fetchEnvironments, fetchLatestSnapshot, type EnvironmentDto, type SnapshotDetailDto } from "../api/environments.api.js";

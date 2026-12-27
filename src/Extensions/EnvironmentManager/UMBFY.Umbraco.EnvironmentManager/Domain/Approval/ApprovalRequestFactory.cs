@@ -18,12 +18,13 @@ public sealed class ApprovalRequestFactory
         string requestedBy,
         DateTimeOffset? requestedUtc = null,
         Guid? requestId = null,
-        string? targetRemoteIdentity = null)
+        string? targetRemoteIdentity = null,
+        DeploymentRule rule = DeploymentRule.Approval)
     {
         Ensure.NotNull(plan, nameof(plan));
         Ensure.NotEmpty(requestedBy, nameof(requestedBy));
 
-        ApprovalRequirement requirement = _policyEvaluator.Evaluate(plan);
+        ApprovalRequirement requirement = _policyEvaluator.Evaluate(plan, rule);
         DateTimeOffset utc = requestedUtc ?? DateTimeOffset.UtcNow;
         Guid id = requestId ?? Guid.NewGuid();
         string fingerprint = ApprovalFingerprint.ComputeRequest(

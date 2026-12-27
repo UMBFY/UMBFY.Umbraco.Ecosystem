@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using UMBFY.Umbraco.EnvironmentManager.Api.Models;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Connection;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Credentials;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
@@ -35,11 +36,12 @@ public sealed class CredentialsController : ManagementApiControllerBase
     [MapToApiVersion("1.0")]
     [ProducesResponseType(typeof(IReadOnlyList<CredentialMetadataResponseModel>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> List(Guid id, CancellationToken cancellationToken = default)
     {
-        if (CurrentUser() is null)
+        if (PermissionResults.DenyUnless(CurrentUser(), EnvironmentManagerPermissions.ManageEnvironments) is { } denied)
         {
-            return Unauthorized();
+            return denied;
         }
 
         IReadOnlyList<CredentialMetadata> items = await _credentials
@@ -53,8 +55,14 @@ public sealed class CredentialsController : ManagementApiControllerBase
     [ProducesResponseType(typeof(CredentialRotationResponseModel), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Rotate(Guid id, CancellationToken cancellationToken = default)
     {
+        if (PermissionResults.DenyUnless(CurrentUser(), EnvironmentManagerPermissions.ManageEnvironments) is { } denied)
+        {
+            return denied;
+        }
+
         var user = CurrentUser();
         if (user is null)
         {
@@ -79,8 +87,14 @@ public sealed class CredentialsController : ManagementApiControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Revoke(Guid id, CancellationToken cancellationToken = default)
     {
+        if (PermissionResults.DenyUnless(CurrentUser(), EnvironmentManagerPermissions.ManageEnvironments) is { } denied)
+        {
+            return denied;
+        }
+
         var user = CurrentUser();
         if (user is null)
         {
@@ -104,8 +118,16 @@ public sealed class CredentialsController : ManagementApiControllerBase
     [MapToApiVersion("1.0")]
     [ProducesResponseType(typeof(CredentialRotationResponseModel), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> GenerateLocalInbound(CancellationToken cancellationToken = default)
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GenerateLocalInbound(
+        [FromQuery] bool allowDeployments = false,
+        CancellationToken cancellationToken = default)
     {
+        if (PermissionResults.DenyUnless(CurrentUser(), EnvironmentManagerPermissions.ManageEnvironments) is { } denied)
+        {
+            return denied;
+        }
+
         var user = CurrentUser();
         if (user is null)
         {
@@ -113,7 +135,10 @@ public sealed class CredentialsController : ManagementApiControllerBase
         }
 
         CredentialRotationResult result = await _credentials
-            .GenerateLocalRemoteApiKeyAsync(user.Name ?? user.Username ?? "backoffice", cancellationToken)
+            .GenerateLocalRemoteApiKeyAsync(
+                allowDeployments ? InboundAccess.Deploy : InboundAccess.Read,
+                user.Name ?? user.Username ?? "backoffice",
+                cancellationToken)
             .ConfigureAwait(false);
         return Ok(DashboardMapper.Map(result));
     }

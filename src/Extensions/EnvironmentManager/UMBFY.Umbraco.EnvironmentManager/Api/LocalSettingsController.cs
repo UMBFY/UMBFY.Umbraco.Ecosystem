@@ -94,6 +94,9 @@ public sealed class LocalSettingsController : ManagementApiControllerBase
             ConnectionTimeoutSeconds = request.ConnectionTimeoutSeconds,
             SnapshotRetentionCount = request.SnapshotRetentionCount,
             RequireConfirmedClusterTopologyForMutation = request.RequireConfirmedClusterTopologyForMutation,
+            AllowInboundDeployments = request.AllowInboundDeployments,
+            RequesterCanApproveOwnPlan = request.RequesterCanApproveOwnPlan,
+            DeploymentRules = request.DeploymentRules,
         };
 
         LocalSettingsSaveResult result = await _settings
@@ -116,6 +119,10 @@ public sealed class LocalSettingsController : ManagementApiControllerBase
             .GetMetadataAsync(EnvironmentManagerConstants.LocalInboundCredentialEnvironmentId, cancellationToken)
             .ConfigureAwait(false);
 
+        StoredCredentialMetadata? inboundRead = await _credentials
+            .GetMetadataAsync(EnvironmentManagerConstants.LocalInboundReadCredentialEnvironmentId, cancellationToken)
+            .ConfigureAwait(false);
+
         return new LocalSettingsResponseModel
         {
             DisplayName = stored.DisplayName,
@@ -127,10 +134,15 @@ public sealed class LocalSettingsController : ManagementApiControllerBase
             ConnectionTimeoutSeconds = effective.ConnectionTimeoutSeconds,
             SnapshotRetentionCount = effective.SnapshotRetentionCount,
             RequireConfirmedClusterTopologyForMutation = effective.RequireConfirmedClusterTopologyForMutation,
+            AllowInboundDeployments = effective.AllowInboundDeployments,
+            RequesterCanApproveOwnPlan = effective.Approval.RequesterCanApproveOwnPlan,
+            DeploymentRules = Enum.GetValues<EnvironmentType>()
+                .ToDictionary(type => type.ToString(), type => effective.DeploymentRules.For(type).ToString()),
             SuggestedIdentity = _settings.SuggestLocalIdentity(),
             EnvironmentTypes = Enum.GetNames<EnvironmentType>(),
             UpdatedUtc = stored.HasAnyValue ? stored.UpdatedUtc : null,
             UpdatedBy = stored.UpdatedBy,
+            HasInboundReadKey = inboundRead is { HasSecret: true },
             HasInboundKey = inbound is { HasSecret: true }
                 || !string.IsNullOrWhiteSpace(effective.RemoteApiKey),
             Settings = _settings.DescribeEffectiveSettings()

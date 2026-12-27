@@ -27,6 +27,7 @@ public sealed class EnvironmentPairingService : IEnvironmentPairingService
     private readonly IPromotionRouteService _routes;
     private readonly RemoteEndpointValidator _endpointValidator;
     private readonly IOptionsMonitor<EnvironmentManagerOptions> _options;
+    private readonly ILocalSettingsService _settings;
     private readonly IEnvironmentManagerModule _module;
     private readonly ILogger<EnvironmentPairingService> _logger;
 
@@ -38,6 +39,7 @@ public sealed class EnvironmentPairingService : IEnvironmentPairingService
         IPromotionRouteService routes,
         RemoteEndpointValidator endpointValidator,
         IOptionsMonitor<EnvironmentManagerOptions> options,
+        ILocalSettingsService settings,
         IEnvironmentManagerModule module,
         ILogger<EnvironmentPairingService> logger)
     {
@@ -48,6 +50,7 @@ public sealed class EnvironmentPairingService : IEnvironmentPairingService
         _routes = Ensure.NotNull(routes, nameof(routes));
         _endpointValidator = Ensure.NotNull(endpointValidator, nameof(endpointValidator));
         _options = Ensure.NotNull(options, nameof(options));
+        _settings = Ensure.NotNull(settings, nameof(settings));
         _module = Ensure.NotNull(module, nameof(module));
         _logger = Ensure.NotNull(logger, nameof(logger));
     }
@@ -80,18 +83,36 @@ public sealed class EnvironmentPairingService : IEnvironmentPairingService
             warnings.Add("This environment still uses the placeholder identity 'ENV-LOCAL'. Give it a real identity in Settings before pairing production.");
         }
 
+        if (request.AllowDeployments && !options.AllowInboundDeployments)
+        {
+            LocalSettingsSaveResult saved = await _settings
+                .SaveAsync(new LocalSettings { AllowInboundDeployments = true }, actor, cancellationToken)
+                .ConfigureAwait(false);
+            if (!saved.Succeeded)
+            {
+                throw new InvalidOperationException(saved.Error);
+            }
+
+            warnings.Add("This site now accepts deployments from sites that hold its deploy key. You can turn that off in Settings.");
+        }
+
+        InboundAccess access = request.AllowDeployments ? InboundAccess.Deploy : InboundAccess.Read;
+        Guid credentialId = request.AllowDeployments
+            ? EnvironmentManagerConstants.LocalInboundCredentialEnvironmentId
+            : EnvironmentManagerConstants.LocalInboundReadCredentialEnvironmentId;
+
         // Reuse the existing inbound key when one exists: rotating here would silently break
         // every environment already paired with this site.
         string apiKey;
         string reference;
         StoredCredentialMetadata? existing = await _credentials
-            .GetMetadataAsync(EnvironmentManagerConstants.LocalInboundCredentialEnvironmentId, cancellationToken)
+            .GetMetadataAsync(credentialId, cancellationToken)
             .ConfigureAwait(false);
 
         string? reused = existing is { HasSecret: true }
             ? await _credentials
                 .GetApiKeyAsync(
-                    EnvironmentManagerConstants.LocalInboundCredentialEnvironmentId,
+                    credentialId,
                     existing.CredentialReference,
                     cancellationToken)
                 .ConfigureAwait(false)
@@ -106,7 +127,7 @@ public sealed class EnvironmentPairingService : IEnvironmentPairingService
         else
         {
             CredentialRotationResult generated = await _credentialAdministration
-                .GenerateLocalRemoteApiKeyAsync(actor, cancellationToken)
+                .GenerateLocalRemoteApiKeyAsync(access, actor, cancellationToken)
                 .ConfigureAwait(false);
             apiKey = generated.PlaintextSecret;
             reference = generated.CredentialReference;

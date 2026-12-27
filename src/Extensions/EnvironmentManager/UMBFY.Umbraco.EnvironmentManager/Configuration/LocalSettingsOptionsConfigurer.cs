@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Primitives;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Approval;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Environments;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Onboarding;
 
@@ -88,6 +89,29 @@ public sealed class LocalSettingsOptionsConfigurer : IConfigureOptions<Environme
             && !configuredKeys.IsPinned(nameof(EnvironmentManagerOptions.RequireConfirmedClusterTopologyForMutation)))
         {
             options.RequireConfirmedClusterTopologyForMutation = requireTopology;
+        }
+
+        if (stored.AllowInboundDeployments is { } allowInbound
+            && !configuredKeys.IsPinned(nameof(EnvironmentManagerOptions.AllowInboundDeployments)))
+        {
+            options.AllowInboundDeployments = allowInbound;
+        }
+
+        if (stored.RequesterCanApproveOwnPlan is { } ownPlan
+            && !configuredKeys.IsPinned(ApprovalOptions.RequesterCanApproveOwnPlanKey))
+        {
+            options.Approval.RequesterCanApproveOwnPlan = ownPlan;
+        }
+
+        foreach ((string typeName, string ruleName) in stored.DeploymentRules ?? new Dictionary<string, string>())
+        {
+            if (Enum.TryParse(typeName, ignoreCase: true, out EnvironmentType type)
+                && Enum.TryParse(ruleName, ignoreCase: true, out DeploymentRule rule)
+                && Enum.IsDefined(rule)
+                && !configuredKeys.IsPinned(DeploymentRuleOptions.KeyFor(type)))
+            {
+                options.DeploymentRules.Set(type, rule);
+            }
         }
     }
 }

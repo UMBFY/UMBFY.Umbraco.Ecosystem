@@ -24,7 +24,11 @@ Execution, Verification, Recovery, Bootstrap, Cluster, …) · `Contracts/` · `
 - Environment identity is the **local GUID**; endpoint URLs are mutable references, never identity. Remote logical
   identity is separate and used for mismatch detection. `EnvironmentType.Production` is explicit and gets extra safeguards.
 - Outbound credentials are Data Protection–protected (`umbfyEnvironmentManagerCredentials`); never logged or returned.
-- No content/media sync, no binary deployment, no database restore (non-goals).
+- **Who may change a site** is that site's decision (ADR-0032): `InboundAccessResolver` gives `Deploy` only for the
+  deploy key while `AllowInboundDeployments` is on. Management endpoints check `EnvironmentManagerPermissions`.
+- **Deploying in one call** is `EnvironmentDeployService`; it runs the same plan, approval, execution and verification
+  services. `DeploymentRule` per target type decides who approves, never whether there is an approval on record.
+- Content and media are in scope per ADR-0032 but not built yet; no binary deployment, no database restore (non-goals).
 - Licensing: Free capabilities work without Hub; paid ones need a valid RS256 licence or a Hub licence with a mapped
   edition. Site counting uses **logical environments**, not nodes. Test public key (`env14-public-test.pem`) is
   trusted only outside Production (`EnvironmentManagerTrustedKeys`).

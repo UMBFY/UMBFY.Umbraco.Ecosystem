@@ -25,7 +25,7 @@ Publisher: **UMBFY** · NuGet: `UMBFY.Umbraco.EnvironmentManager` · Version: **
 
 Environment Manager does **not**:
 
-- Sync content or media
+- Sync content or media yet (planned, see ADR-0032)
 - Deploy application binaries or NuGet packages
 - Perform full database restore / backup restore
 - Require UMBFY Hub for Free edition capabilities
@@ -70,7 +70,8 @@ than silently ignored.
 
 Inbound API keys never need to be in configuration: generate or rotate one in Settings, or let a
 pairing code create one. Stored keys are protected at rest and accepted alongside a configured
-`RemoteApiKey`. Keep `AllowUnauthenticatedRemoteReads`, `TrustTestLicenseKey` and `LiveValidation`
+`RemoteApiKey`. A compare key only reads; a deploy key can also change this site while **Accept deployments**
+is on, which it is not by default. Keep `AllowUnauthenticatedRemoteReads`, `TrustTestLicenseKey` and `LiveValidation`
 out of anything but a developer machine.
 
 ### Connect two environments with one paste
@@ -140,7 +141,9 @@ Remote mutation is deny-by-default. The only mutation path is:
 Compare → Plan → Approve → Execute → Verify → (Recover)
 ```
 
-There is no shortcut from Compare to mutating Production. Production is an explicit environment type with stronger acknowledgements.
+**Sync & Deploy** runs these steps for you. A rule per type of target decides whether a person has to confirm or approve
+first; Production needs approval unless you change that rule. The target decides whether it accepts deployments at all.
+ Production is an explicit environment type with stronger acknowledgements.
 
 ## Compatibility
 

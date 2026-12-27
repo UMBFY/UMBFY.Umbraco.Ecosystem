@@ -11,7 +11,7 @@ namespace UMBFY.Umbraco.EnvironmentManager.Services;
 /// <summary>
 /// Orchestrates read-only connection probes. Never mutates a remote environment.
 /// </summary>
-public sealed class EnvironmentConnectionService
+public sealed class EnvironmentConnectionService : IEnvironmentProbe
 {
     private readonly IEnvironmentRegistry _registry;
     private readonly IEnvironmentCredentialStore _credentials;

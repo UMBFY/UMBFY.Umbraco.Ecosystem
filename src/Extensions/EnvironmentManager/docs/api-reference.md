@@ -46,6 +46,19 @@ Remote protocol (API key):
 | Dependencies | `DependenciesController` |
 | Impact | `ImpactController` |
 
+## Deploying in one call
+
+| Method | Route | Permission |
+| --- | --- | --- |
+| POST | `/deploy/preview` | Any backoffice user. Compares both sites now |
+| POST | `/deploy` | `ExecutePromotion` |
+| POST | `/deploy/approved/{approvalRequestId}` | `ExecutePromotion` |
+| GET | `/deploy/pending` | Any backoffice user |
+
+`POST /deploy` takes `{ "comparisonId", "differenceKeys", "confirmed" }` and answers 200 with a `status`:
+`ConfirmationRequired` (send it again with `confirmed: true`), `WaitingForApproval`, `ReviewAgain` (a site changed),
+`Refused`, `Deployed` or `Failed`. Once it starts applying it finishes, also when the caller disconnects.
+
 ## Plans, approvals, deployments
 
 | Method | Path |

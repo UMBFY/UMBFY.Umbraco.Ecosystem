@@ -223,8 +223,14 @@ public sealed class DeploymentsController : ManagementApiControllerBase
     [MapToApiVersion("1.0")]
     [ProducesResponseType(typeof(DeploymentResponseModel), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Cancel(Guid deploymentId, CancellationToken cancellationToken = default)
     {
+        if (PermissionResults.DenyUnless(_backOfficeSecurityAccessor.BackOfficeSecurity?.CurrentUser, EnvironmentManagerPermissions.ExecutePromotion) is { } denied)
+        {
+            return denied;
+        }
+
         string? actor = CurrentActor();
         if (actor is null)
         {

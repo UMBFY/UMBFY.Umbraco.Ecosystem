@@ -73,11 +73,13 @@ public sealed class CredentialAdministrationTests
             new InMemoryCredentialAuditStore(),
             new InMemoryEnvironmentRegistry());
 
-        CredentialRotationResult generated = await service.GenerateLocalRemoteApiKeyAsync("alice");
+        CredentialRotationResult generated = await service.GenerateLocalRemoteApiKeyAsync(InboundAccess.Deploy, "alice");
         Assert.False(string.IsNullOrWhiteSpace(generated.PlaintextSecret));
 
-        bool ok = await service.ValidateInboundApiKeyAsync(generated.PlaintextSecret);
-        Assert.True(ok);
-        Assert.False(await service.ValidateInboundApiKeyAsync("wrong-key"));
+        CredentialRotationResult read = await service.GenerateLocalRemoteApiKeyAsync(InboundAccess.Read, "alice");
+
+        Assert.Equal(InboundAccess.Deploy, await service.MatchInboundApiKeyAsync(generated.PlaintextSecret));
+        Assert.Equal(InboundAccess.Read, await service.MatchInboundApiKeyAsync(read.PlaintextSecret));
+        Assert.Equal(InboundAccess.None, await service.MatchInboundApiKeyAsync("wrong-key"));
     }
 }

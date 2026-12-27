@@ -16,19 +16,22 @@ public sealed class EnvironmentApprovalService : IEnvironmentApprovalService
     private readonly IApprovalRequestStore _store;
     private readonly ApprovalRequestFactory _factory;
     private readonly GovernanceEvaluator _governance;
-    private readonly ApprovalPolicy _policy;
+    private readonly ApprovalPolicyEvaluator _policy;
+    private readonly IDeploymentRuleResolver? _rules;
 
     public EnvironmentApprovalService(
         IEnvironmentPromotionPlanService plans,
         IApprovalRequestStore store,
         ApprovalPolicyEvaluator? policyEvaluator = null,
         GovernanceEvaluator? governance = null,
-        ApprovalRequestFactory? factory = null)
+        ApprovalRequestFactory? factory = null,
+        IDeploymentRuleResolver? rules = null)
     {
         _plans = Ensure.NotNull(plans, nameof(plans));
         _store = Ensure.NotNull(store, nameof(store));
         ApprovalPolicyEvaluator evaluator = policyEvaluator ?? new ApprovalPolicyEvaluator();
-        _policy = evaluator.Policy;
+        _policy = evaluator;
+        _rules = rules;
         _governance = governance ?? new GovernanceEvaluator(evaluator);
         _factory = factory ?? new ApprovalRequestFactory(evaluator);
     }
@@ -55,7 +58,11 @@ public sealed class EnvironmentApprovalService : IEnvironmentApprovalService
                 "Approval request denied: " + string.Join("; ", evaluation.Reasons));
         }
 
-        ApprovalRequest request = _factory.Create(plan, actor.Trim(), targetRemoteIdentity: plan.TargetRemoteIdentity);
+        ApprovalRequest request = _factory.Create(
+            plan,
+            actor.Trim(),
+            targetRemoteIdentity: plan.TargetRemoteIdentity,
+            rule: await ResolveRuleAsync(plan, cancellationToken).ConfigureAwait(false));
         return await _store.SaveAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
@@ -203,7 +210,7 @@ public sealed class EnvironmentApprovalService : IEnvironmentApprovalService
         CancellationToken cancellationToken = default)
     {
         Ensure.NotEmpty(actor, nameof(actor));
-        if (_policy.RejectionReasonRequired && string.IsNullOrWhiteSpace(reason))
+        if (_policy.Policy.RejectionReasonRequired && string.IsNullOrWhiteSpace(reason))
         {
             throw new InvalidOperationException("Rejection reason is required.");
         }
@@ -395,6 +402,12 @@ public sealed class EnvironmentApprovalService : IEnvironmentApprovalService
         {
             reason = "ApprovalExpired";
         }
+        else if (ApprovalPolicyEvaluator.IsOutdatedBy(
+                     request,
+                     await ResolveRuleAsync(plan, cancellationToken).ConfigureAwait(false)))
+        {
+            reason = "DeployRuleTightened";
+        }
 
         if (reason is null)
         {
@@ -431,6 +444,9 @@ public sealed class EnvironmentApprovalService : IEnvironmentApprovalService
             .ConfigureAwait(false);
         return saved ?? updated;
     }
+
+    private Task<DeploymentRule> ResolveRuleAsync(PromotionPlan plan, CancellationToken cancellationToken) =>
+        _rules?.ResolveAsync(plan.TargetEnvironmentId, cancellationToken) ?? Task.FromResult(DeploymentRule.Approval);
 
     private async Task<PromotionPlan> RequirePlanAsync(Guid planId, CancellationToken cancellationToken)
     {

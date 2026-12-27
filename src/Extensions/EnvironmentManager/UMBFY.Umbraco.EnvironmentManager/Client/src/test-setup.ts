@@ -16,6 +16,9 @@ class ResizeObserverStub implements ResizeObserver {
 
 (globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= ResizeObserverStub;
 
+/** `uui-button` checks its anchor against this when clicked. */
+(globalThis as { SVGAElement?: unknown }).SVGAElement ??= class {};
+
 const attachInternals = HTMLElement.prototype.attachInternals;
 if (typeof attachInternals === "function") {
   HTMLElement.prototype.attachInternals = function patchedAttachInternals(this: HTMLElement) {

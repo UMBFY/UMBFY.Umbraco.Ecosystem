@@ -3,6 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using UMBFY.Umbraco.EnvironmentManager.Configuration;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Approval;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Onboarding;
 using UMBFY.Umbraco.EnvironmentManager.Services;
 using Xunit;
@@ -144,6 +145,75 @@ public sealed class LocalSettingsServiceTests
 
         Assert.True(notified);
         Assert.Equal("NEW-IDENTITY", overlay.Current.LocalIdentity);
+    }
+
+    [Fact]
+    public async Task Save_KeepsWhatWasNotSubmitted()
+    {
+        // The settings screen sends only what changed. Storing that as given dropped every other saved setting.
+        (LocalSettingsService service, InMemoryLocalSettingsStore store, _) = Build();
+        store.Current = new LocalSettings
+        {
+            DisplayName = "Acme staging",
+            LocalIdentity = "ACME-STAGING",
+            AllowInboundDeployments = true,
+            DeploymentRules = new Dictionary<string, string> { ["Staging"] = "Direct" },
+        };
+
+        LocalSettingsSaveResult result = await service.SaveAsync(
+            new LocalSettings
+            {
+                DisplayName = "",
+                ConnectionTimeoutSeconds = 30,
+                DeploymentRules = new Dictionary<string, string> { ["production"] = "confirm" },
+            },
+            "tester");
+
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Null(store.Current.DisplayName);
+        Assert.Equal("ACME-STAGING", store.Current.LocalIdentity);
+        Assert.Equal(30, store.Current.ConnectionTimeoutSeconds);
+        Assert.True(store.Current.AllowInboundDeployments);
+        Assert.Equal("Direct", store.Current.DeploymentRules!["Staging"]);
+        Assert.Equal("Confirm", store.Current.DeploymentRules["Production"]);
+    }
+
+    [Theory]
+    [InlineData("Production", "Sometimes")]
+    [InlineData("Production", "2")]
+    [InlineData("Moon", "Direct")]
+    public async Task Rejects_AnUnknownDeploymentRule(string type, string rule)
+    {
+        (LocalSettingsService service, _, _) = Build();
+
+        LocalSettingsSaveResult result = await service.SaveAsync(
+            new LocalSettings { DeploymentRules = new Dictionary<string, string> { [type] = rule } },
+            "tester");
+
+        Assert.False(result.Succeeded);
+        Assert.Equal("InvalidDeploymentRule", result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task DeploymentRule_PinnedInConfiguration_CannotBeLoosenedHere()
+    {
+        var configuration = new Dictionary<string, string?>
+        {
+            ["UMBFY:EnvironmentManager:DeploymentRules:Production"] = "Approval",
+        };
+        (LocalSettingsService service, _, _) = Build(configuration);
+        var direct = new LocalSettings { DeploymentRules = new Dictionary<string, string> { ["Production"] = "Direct" } };
+
+        LocalSettingsSaveResult result = await service.SaveAsync(direct, "tester");
+        Assert.Equal("SettingPinnedByConfiguration", result.ErrorCode);
+
+        // Nor does a value that was stored before configuration pinned it.
+        var options = new EnvironmentManagerOptions();
+        LocalSettingsOptionsConfigurer.Apply(
+            options,
+            direct,
+            new EnvironmentManagerConfiguredKeys(new ConfigurationBuilder().AddInMemoryCollection(configuration).Build()));
+        Assert.Equal(DeploymentRule.Approval, options.DeploymentRules.Production);
     }
 
     private static (LocalSettingsService Service, InMemoryLocalSettingsStore Store, LocalSettingsOverlay Overlay) Build(

@@ -3,6 +3,7 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { emShellStyles } from "../ui/shared-styles.js";
 import "../ui/page-header.element.js";
 import "./compare.element.js";
+import "./deploy.element.js";
 import type { SyncStage, SyncStageDetail } from "./compare.element.js";
 
 const STAGES: Array<{ stage: SyncStage; label: string; hint: string }> = [
@@ -13,14 +14,16 @@ const STAGES: Array<{ stage: SyncStage; label: string; hint: string }> = [
 ];
 
 /**
- * Guided Schema Sync & Deploy workspace.
- * Reuses the existing compare/plan/execute surface while presenting a clear step model.
+ * Deploying: one screen by default, or the same workflow step by step for whoever wants to see the
+ * dependency graph, the plan and each gate on its own.
  * Backend remains authoritative for eligibility, approvals, and execution.
  */
 @customElement("umbfy-environment-manager-sync-deploy")
 export class UmbfyEnvironmentManagerSyncDeployElement extends UmbLitElement {
   /** Reflects the workspace's real stage, reported by the compare surface. */
   @state() private _stage: SyncStage = "select";
+
+  @state() private _stepByStep = false;
 
   #onStageChange(event: CustomEvent<SyncStageDetail>): void {
     this._stage = event.detail.stage;
@@ -54,10 +57,31 @@ export class UmbfyEnvironmentManagerSyncDeployElement extends UmbLitElement {
         <umbfy-em-page-header
           heading=${this.localize.term("environmentManager_syncDeployTitle")}
           subtitle=${this.localize.term("environmentManager_syncDeploySubtitle")}
-        ></umbfy-em-page-header>
+        >
+          <uui-button
+            slot="actions"
+            look="secondary"
+            label=${this.localize.term(
+              this._stepByStep ? "environmentManager_deployOneScreen" : "environmentManager_deployStepByStep",
+            )}
+            @click=${() => {
+              this._stepByStep = !this._stepByStep;
+              this._stage = "select";
+            }}
+          ></uui-button>
+        </umbfy-em-page-header>
 
         <p class="scope" role="note">${this.localize.term("environmentManager_syncDeployScopeNote")}</p>
 
+        ${this._stepByStep
+          ? this.#renderSteps()
+          : html`<umbfy-environment-manager-deploy></umbfy-environment-manager-deploy>`}
+      </section>
+    `;
+  }
+
+  #renderSteps() {
+    return html`
         <ol class="steps" aria-label=${this.localize.term("environmentManager_syncStepsLabel")}>
           ${STAGES.map((stage, index) => {
             const current = index === this.#stageIndex();
@@ -82,7 +106,6 @@ export class UmbfyEnvironmentManagerSyncDeployElement extends UmbLitElement {
             @umbfy-em-stage-change=${(event: CustomEvent<SyncStageDetail>) => this.#onStageChange(event)}
           ></umbfy-environment-manager-compare>
         </div>
-      </section>
     `;
   }
 

@@ -63,12 +63,20 @@ public sealed class PairingController : ManagementApiControllerBase
             ? TimeSpan.FromMinutes(Math.Min(minutes, 1440))
             : null;
 
-        PairingIssueResult result = await _pairing
-            .IssueAsync(
-                new PairingIssueRequest(baseUrl, lifetime),
-                user.Name ?? user.Username ?? "backoffice",
-                cancellationToken)
-            .ConfigureAwait(false);
+        PairingIssueResult result;
+        try
+        {
+            result = await _pairing
+                .IssueAsync(
+                    new PairingIssueRequest(baseUrl, lifetime, request?.AllowDeployments ?? false),
+                    user.Name ?? user.Username ?? "backoffice",
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { errorCode = "PairingCodeRejected", message = ex.Message });
+        }
 
         return Ok(new PairingCodeResponseModel
         {

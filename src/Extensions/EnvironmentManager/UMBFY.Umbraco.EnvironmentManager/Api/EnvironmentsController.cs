@@ -94,10 +94,16 @@ public sealed class EnvironmentsController : ManagementApiControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Register(
         [FromBody] RegisterEnvironmentRequestModel request,
         CancellationToken cancellationToken = default)
     {
+        if (PermissionResults.DenyUnless(CurrentUser(), EnvironmentManagerPermissions.ManageEnvironments) is { } denied)
+        {
+            return denied;
+        }
+
         var user = CurrentUser();
         if (user is null)
         {
@@ -135,11 +141,17 @@ public sealed class EnvironmentsController : ManagementApiControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Update(
         Guid id,
         [FromBody] RegisterEnvironmentRequestModel request,
         CancellationToken cancellationToken = default)
     {
+        if (PermissionResults.DenyUnless(CurrentUser(), EnvironmentManagerPermissions.ManageEnvironments) is { } denied)
+        {
+            return denied;
+        }
+
         var user = CurrentUser();
         if (user is null)
         {
@@ -180,11 +192,12 @@ public sealed class EnvironmentsController : ManagementApiControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken = default)
     {
-        if (!IsAuthorized())
+        if (PermissionResults.DenyUnless(CurrentUser(), EnvironmentManagerPermissions.ManageEnvironments) is { } denied)
         {
-            return Unauthorized();
+            return denied;
         }
 
         if (id == Guid.Empty)

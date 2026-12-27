@@ -48,10 +48,16 @@ public sealed class PromotionRoutesController : ManagementApiControllerBase
     [ProducesResponseType(typeof(PromotionRouteResponseModel), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Upsert(
         [FromBody] UpsertPromotionRouteRequestModel? request,
         CancellationToken cancellationToken = default)
     {
+        if (PermissionResults.DenyUnless(CurrentUser(), EnvironmentManagerPermissions.ManageEnvironments) is { } denied)
+        {
+            return denied;
+        }
+
         var user = CurrentUser();
         if (user is null)
         {
@@ -90,11 +96,12 @@ public sealed class PromotionRoutesController : ManagementApiControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken = default)
     {
-        if (CurrentUser() is null)
+        if (PermissionResults.DenyUnless(CurrentUser(), EnvironmentManagerPermissions.ManageEnvironments) is { } denied)
         {
-            return Unauthorized();
+            return denied;
         }
 
         bool deleted = await _routes.DeleteRouteAsync(id, cancellationToken).ConfigureAwait(false);

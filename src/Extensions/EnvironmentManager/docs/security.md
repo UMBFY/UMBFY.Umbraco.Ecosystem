@@ -17,6 +17,29 @@ Backoffice-owned settings are stored as non-secret JSON in `umbfyEnvironmentMana
 Secrets never go there: `RemoteApiKey`, `AllowUnauthenticatedRemoteReads`, `TrustTestLicenseKey`
 and `LiveValidation` stay configuration-only, and inbound keys stay in the protected credential store.
 
+## Who may change this site
+
+| Key the other site holds | Accept deployments off (default) | Accept deployments on |
+| --- | --- | --- |
+| Compare key | Compare | Compare |
+| Deploy key, or `RemoteApiKey` | Compare | Compare and deploy |
+
+Turning the setting off stops every peer at once, without replacing keys. Pin it with
+`UMBFY:EnvironmentManager:AllowInboundDeployments`; the backoffice cannot change a pinned value.
+
+## Permissions
+
+| Permission (`UMBFY.EnvironmentManager.*`) | Allows |
+| --- | --- |
+| `ManageEnvironments` | Environments, keys, routes, baselines, setup |
+| `ExecutePromotion` | Deploy |
+| `ApprovePromotion` | Approve and reject what others asked for |
+| `VerifyPromotion` | Check a deployment again |
+| `RecoverPromotion` | Roll back |
+
+Administrators have all of them. Settings, pairing and licences stay administrator-only. Comparing is open to every
+backoffice user who can reach the section.
+
 ## Pairing codes
 
 A pairing code embeds the issuing environment's base URL, identity, type, protocol version, and

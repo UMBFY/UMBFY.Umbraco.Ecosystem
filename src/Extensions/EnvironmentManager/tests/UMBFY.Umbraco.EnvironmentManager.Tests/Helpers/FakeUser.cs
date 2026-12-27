@@ -1,11 +1,23 @@
 using System.ComponentModel;
 using Umbraco.Cms.Core.Models.Membership;
+using Umbraco.Cms.Core.Models.Membership.Permissions;
 
 namespace UMBFY.Umbraco.EnvironmentManager.Tests.Helpers;
 
 internal sealed class FakeUser : IUser
 {
-    public static readonly FakeUser Instance = new();
+    /// <summary>An administrator.</summary>
+    public static readonly FakeUser Instance = InGroup("admin");
+
+    /// <summary>An ordinary backoffice user whose only group carries <paramref name="verbs"/>.</summary>
+    public static FakeUser With(params string[] verbs) => InGroup("editor", verbs);
+
+    private static FakeUser InGroup(string alias, params string[] verbs)
+    {
+        var user = new FakeUser();
+        user.AddGroup(new FakeGroup(alias, verbs));
+        return user;
+    }
 
     public event PropertyChangedEventHandler? PropertyChanged
     {
@@ -71,5 +83,23 @@ internal sealed class FakeUser : IUser
     {
         public int Id => id;
         public string? Name { get => name; set { } }
+    }
+
+    private sealed class FakeGroup(string alias, string[] verbs) : IReadOnlyUserGroup
+    {
+        public int Id => 1;
+        public Guid Key { get; } = Guid.NewGuid();
+        public string? Name => alias;
+        public string Alias => alias;
+        public string? Description => null;
+        public string? Icon => null;
+        public int? StartContentId => null;
+        public int? StartMediaId => null;
+        public int? StartElementId => null;
+        public IEnumerable<string> AllowedSections => [];
+        public ISet<string> Permissions { get; } = new HashSet<string>(verbs);
+        public ISet<IGranularPermission> GranularPermissions { get; } = new HashSet<IGranularPermission>();
+        public bool HasAccessToAllLanguages => true;
+        public IEnumerable<int> AllowedLanguages => [];
     }
 }

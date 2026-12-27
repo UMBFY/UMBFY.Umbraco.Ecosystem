@@ -59,6 +59,7 @@ function New-ValidationEnv([string]$Identity, [string]$HttpUrl, [string]$HttpsUr
         'UMBFY__EnvironmentManager__LocalIdentity'                    = $Identity
         'UMBFY__EnvironmentManager__LocalEnvironmentType'             = 'Local'
         'UMBFY__EnvironmentManager__RemoteApiKey'                     = $apiKey
+        'UMBFY__EnvironmentManager__AllowInboundDeployments'          = 'true'
         'UMBFY__EnvironmentManager__AllowHttpForLocalhost'            = 'true'
         'UMBFY__EnvironmentManager__AllowUnauthenticatedRemoteReads'  = 'false'
         'UMBFY__EnvironmentManager__LiveValidation__Enabled'          = 'true'

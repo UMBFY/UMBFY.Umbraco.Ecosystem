@@ -8,6 +8,15 @@ export const UMBFY_EM_PACKAGE_VERSION = "1.0.0-rc.1";
 
 export const UMBFY_EM_SECTION_PATH = "section/environment-manager";
 
+/** What a user group can be allowed to do. The server checks the same verbs (EnvironmentManagerPermissions). */
+export const UMBFY_EM_PERMISSIONS = [
+  "ManageEnvironments",
+  "ExecutePromotion",
+  "ApprovePromotion",
+  "VerifyPromotion",
+  "RecoverPromotion",
+] as const;
+
 /** Section views shown in the primary tab strip (exactly four operational destinations). */
 export const UMBFY_EM_PRIMARY_NAV_ALIASES = [
   "UMBFY.EnvironmentManager.SectionView.Overview",

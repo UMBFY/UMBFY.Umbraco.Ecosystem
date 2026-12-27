@@ -187,7 +187,14 @@ public sealed class EnvironmentReadinessService : IEnvironmentReadinessService
                 null)
             .ConfigureAwait(false);
 
-        bool hasStored = stored is { HasSecret: true };
+        StoredCredentialMetadata? storedRead = await SafeAsync<StoredCredentialMetadata?>(
+                async () => await _credentials.GetMetadataAsync(
+                    EnvironmentManagerConstants.LocalInboundReadCredentialEnvironmentId,
+                    cancellationToken).ConfigureAwait(false),
+                null)
+            .ConfigureAwait(false);
+
+        bool hasStored = stored is { HasSecret: true } || storedRead is { HasSecret: true };
         if (configuredKey || hasStored)
         {
             string source = configuredKey && hasStored
@@ -200,7 +207,10 @@ public sealed class EnvironmentReadinessService : IEnvironmentReadinessService
                 "Security",
                 "Inbound access key",
                 ReadinessStatus.Pass,
-                $"Peers can authenticate against this environment using {source}.");
+                $"Peers can authenticate against this environment using {source}. "
+                    + (options.AllowInboundDeployments
+                        ? "It accepts deployments from peers that hold a deploy key."
+                        : "It does not accept deployments, so they can only compare."));
         }
 
         if (options.AllowUnauthenticatedRemoteReads)

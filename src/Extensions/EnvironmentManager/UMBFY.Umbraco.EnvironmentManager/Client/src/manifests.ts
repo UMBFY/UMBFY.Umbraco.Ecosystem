@@ -1,4 +1,4 @@
-import { UMBFY_ENVIRONMENT_MANAGER_SECTION_ALIAS } from "./constants.js";
+import { UMBFY_EM_PERMISSIONS, UMBFY_ENVIRONMENT_MANAGER_SECTION_ALIAS } from "./constants.js";
 
 const sectionCondition = {
   alias: "Umb.Condition.SectionAlias",
@@ -207,6 +207,19 @@ export const manifests: Array<UmbExtensionManifest> = [
     },
     conditions: [sectionCondition],
   },
+  // Shown under Users > User groups, as a group of its own.
+  ...UMBFY_EM_PERMISSIONS.map((verb, index) => ({
+    type: "entityUserPermission",
+    alias: `UMBFY.EnvironmentManager.UserPermission.${verb}`,
+    name: `Environment Manager ${verb} User Permission`,
+    weight: 100 - index,
+    forEntityTypes: ["umbfy-environment-manager"],
+    meta: {
+      verbs: [`UMBFY.EnvironmentManager.${verb}`],
+      label: `#environmentManager_permission${verb}`,
+      description: `#environmentManager_permission${verb}Description`,
+    },
+  }) as UmbExtensionManifest),
   // Modals
   {
     type: "modal",

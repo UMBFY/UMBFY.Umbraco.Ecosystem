@@ -22,7 +22,7 @@ export type PairingRedeemDto = {
 /** Issues a code on this environment. Run on the site that will be read. */
 export function issuePairingCode(
   getConfig: GetConfig,
-  body: { baseUrl?: string; lifetimeMinutes?: number } = {},
+  body: { baseUrl?: string; lifetimeMinutes?: number; allowDeployments?: boolean } = {},
   signal?: AbortSignal,
 ): Promise<PairingCodeDto> {
   return requestJson<PairingCodeDto>(

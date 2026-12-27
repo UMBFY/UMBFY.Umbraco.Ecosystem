@@ -130,11 +130,17 @@ public sealed class ApprovalsController : ManagementApiControllerBase
     [ProducesResponseType(typeof(ApprovalRequestResponseModel), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Approve(
         Guid requestId,
         [FromBody] ApproveRequestModel? body,
         CancellationToken cancellationToken = default)
     {
+        if (PermissionResults.DenyUnless(_backOfficeSecurityAccessor.BackOfficeSecurity?.CurrentUser, EnvironmentManagerPermissions.ApprovePromotion) is { } denied)
+        {
+            return denied;
+        }
+
         string? actor = CurrentActor();
         if (actor is null)
         {
@@ -165,11 +171,17 @@ public sealed class ApprovalsController : ManagementApiControllerBase
     [ProducesResponseType(typeof(ApprovalRequestResponseModel), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Reject(
         Guid requestId,
         [FromBody] RejectRequestModel? body,
         CancellationToken cancellationToken = default)
     {
+        if (PermissionResults.DenyUnless(_backOfficeSecurityAccessor.BackOfficeSecurity?.CurrentUser, EnvironmentManagerPermissions.ApprovePromotion) is { } denied)
+        {
+            return denied;
+        }
+
         string? actor = CurrentActor();
         if (actor is null)
         {
@@ -194,11 +206,17 @@ public sealed class ApprovalsController : ManagementApiControllerBase
     [ProducesResponseType(typeof(ApprovalRequestResponseModel), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Cancel(
         Guid requestId,
         [FromBody] CancelRequestModel? body,
         CancellationToken cancellationToken = default)
     {
+        if (PermissionResults.DenyUnless(_backOfficeSecurityAccessor.BackOfficeSecurity?.CurrentUser, EnvironmentManagerPermissions.ExecutePromotion, EnvironmentManagerPermissions.ApprovePromotion) is { } denied)
+        {
+            return denied;
+        }
+
         string? actor = CurrentActor();
         if (actor is null)
         {

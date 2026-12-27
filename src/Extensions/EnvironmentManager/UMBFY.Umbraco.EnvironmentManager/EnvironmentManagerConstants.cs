@@ -64,6 +64,16 @@ public static class EnvironmentManagerConstants
     /// </summary>
     public static readonly Guid LocalInboundCredentialEnvironmentId = Guid.Empty;
 
+    /// <summary>
+    /// As <see cref="LocalInboundCredentialEnvironmentId"/>, for the key that only reads. The older id keeps the
+    /// key that can deploy, because that is what keys handed out before the split could do.
+    /// </summary>
+    public static readonly Guid LocalInboundReadCredentialEnvironmentId = new("e0a11b0d-0000-4000-8000-000000000001");
+
+    /// <summary>True for this site's own inbound keys, which belong to no registered environment.</summary>
+    public static bool IsInboundCredential(Guid environmentId) =>
+        environmentId == LocalInboundCredentialEnvironmentId || environmentId == LocalInboundReadCredentialEnvironmentId;
+
     public const int DefaultDashboardRecentTake = 20;
     public const int BootstrapNearZeroManagedItemThreshold = 2;
 

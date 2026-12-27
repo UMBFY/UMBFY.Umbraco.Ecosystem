@@ -17,10 +17,11 @@ Keys pinned in `appsettings.json` show as read-only with their source named.
 
 Pairing replaces copying a base URL, an identity, and an API key between two sites.
 
-**On the environment that will be read** (for example Production or Staging):
+**On the environment you want to compare with or deploy to** (for example Production or Staging):
 
 1. Settings → **Share this environment**.
-2. Check the base URL peers will call, then **Generate code**.
+2. Check the base URL peers will call, choose whether the other site may only compare or also deploy here, then
+   **Generate code**.
 3. Copy the code. It is valid for 60 minutes by default and carries this site's inbound key, so
    treat it like a password — send it over a channel you trust.
 
@@ -35,7 +36,7 @@ Notes:
 
 - An existing registration for the same identity is **updated**, not duplicated.
 - Sharing again reuses this site's existing inbound key, so environments already paired keep
-  working. Use **Rotate inbound key** when a key may have leaked — that does invalidate the old one.
+  working. Use **Replace compare key** or **Replace deploy key** when a key may have leaked — that does invalidate the old one.
 - The endpoint policy still applies: plain HTTP off-localhost is refused, and private-range peers
   need **Allow private-network endpoints** (Settings → Transport and safety).
 - **Enter details manually** is still available for an environment that cannot issue a code.

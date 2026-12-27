@@ -124,7 +124,7 @@ public sealed class CredentialAdministrationService : ICredentialAdministrationS
             .ConfigureAwait(false);
 
         // Sync registry credential reference for registered environments (not inbound sentinel).
-        if (environmentId != EnvironmentManagerConstants.LocalInboundCredentialEnvironmentId)
+        if (!EnvironmentManagerConstants.IsInboundCredential(environmentId))
         {
             var env = await _registry.GetByIdAsync(environmentId, cancellationToken).ConfigureAwait(false);
             if (env is not null)
@@ -172,7 +172,7 @@ public sealed class CredentialAdministrationService : ICredentialAdministrationS
                 cancellationToken)
             .ConfigureAwait(false);
 
-        if (environmentId != EnvironmentManagerConstants.LocalInboundCredentialEnvironmentId)
+        if (!EnvironmentManagerConstants.IsInboundCredential(environmentId))
         {
             var env = await _registry.GetByIdAsync(environmentId, cancellationToken).ConfigureAwait(false);
             if (env is not null)
@@ -199,11 +199,12 @@ public sealed class CredentialAdministrationService : ICredentialAdministrationS
     }
 
     public async Task<CredentialRotationResult> GenerateLocalRemoteApiKeyAsync(
+        InboundAccess access,
         string actor,
         CancellationToken cancellationToken = default)
     {
         actor = Ensure.NotEmpty(actor, nameof(actor));
-        Guid environmentId = EnvironmentManagerConstants.LocalInboundCredentialEnvironmentId;
+        Guid environmentId = InboundCredentialId(access);
 
         string plaintext = GenerateApiKey();
         string reference = await _credentials
@@ -218,56 +219,65 @@ public sealed class CredentialAdministrationService : ICredentialAdministrationS
                     CredentialAuditEventKind.Generated,
                     actor,
                     now,
-                    detail: "Inbound RemoteProtocol ApiKey generated; plaintext returned once. Config RemoteApiKey remains valid if set."),
+                    detail: $"Inbound key generated ({access}); plaintext returned once."),
                 cancellationToken)
             .ConfigureAwait(false);
 
         return new CredentialRotationResult(plaintext, reference, CredentialScopes.All, now);
     }
 
-    public async Task<bool> ValidateInboundApiKeyAsync(string apiKey, CancellationToken cancellationToken = default)
+    public async Task<InboundAccess> MatchInboundApiKeyAsync(string apiKey, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(apiKey))
         {
-            return false;
+            return InboundAccess.None;
         }
 
-        Guid environmentId = EnvironmentManagerConstants.LocalInboundCredentialEnvironmentId;
-        StoredCredentialMetadata? meta = await _credentials
-            .GetMetadataAsync(environmentId, cancellationToken)
-            .ConfigureAwait(false);
-        if (meta is null || !meta.HasSecret)
+        foreach (InboundAccess access in new[] { InboundAccess.Deploy, InboundAccess.Read })
         {
-            return false;
+            Guid environmentId = InboundCredentialId(access);
+            StoredCredentialMetadata? meta = await _credentials
+                .GetMetadataAsync(environmentId, cancellationToken)
+                .ConfigureAwait(false);
+            if (meta is not { HasSecret: true })
+            {
+                continue;
+            }
+
+            string? stored = await _credentials
+                .GetApiKeyAsync(environmentId, meta.CredentialReference, cancellationToken)
+                .ConfigureAwait(false);
+            if (!InboundAccessResolver.KeysMatch(apiKey, stored))
+            {
+                continue;
+            }
+
+            await _audits.AppendAsync(
+                    new CredentialAuditEntry(
+                        Guid.NewGuid(),
+                        environmentId,
+                        CredentialAuditEventKind.Used,
+                        actor: "remote-protocol",
+                        DateTimeOffset.UtcNow,
+                        detail: $"Inbound key accepted ({access})."),
+                    cancellationToken)
+                .ConfigureAwait(false);
+            return access;
         }
 
-        string? stored = await _credentials
-            .GetApiKeyAsync(environmentId, meta.CredentialReference, cancellationToken)
-            .ConfigureAwait(false);
-
-        if (string.IsNullOrWhiteSpace(stored)
-            || !string.Equals(stored, apiKey, StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        await _audits.AppendAsync(
-                new CredentialAuditEntry(
-                    Guid.NewGuid(),
-                    environmentId,
-                    CredentialAuditEventKind.Used,
-                    actor: "remote-protocol",
-                    DateTimeOffset.UtcNow,
-                    detail: "Inbound ApiKey accepted."),
-                cancellationToken)
-            .ConfigureAwait(false);
-
-        return true;
+        return InboundAccess.None;
     }
+
+    private static Guid InboundCredentialId(InboundAccess access) => access switch
+    {
+        InboundAccess.Deploy => EnvironmentManagerConstants.LocalInboundCredentialEnvironmentId,
+        InboundAccess.Read => EnvironmentManagerConstants.LocalInboundReadCredentialEnvironmentId,
+        _ => throw new ArgumentOutOfRangeException(nameof(access), access, "A key either reads or deploys."),
+    };
 
     private async Task EnsureEnvironmentOrInboundAsync(Guid environmentId, CancellationToken cancellationToken)
     {
-        if (environmentId == EnvironmentManagerConstants.LocalInboundCredentialEnvironmentId)
+        if (EnvironmentManagerConstants.IsInboundCredential(environmentId))
         {
             return;
         }
