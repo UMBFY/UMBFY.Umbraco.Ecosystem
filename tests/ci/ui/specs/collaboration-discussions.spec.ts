@@ -81,6 +81,9 @@ async function expectBackofficeFont(host: Locator) {
       const text = [...node.childNodes].filter(child => child.nodeType === Node.TEXT_NODE).map(child => child.textContent?.trim()).join("");
       if (text && node.checkVisibility() && getComputedStyle(node).fontFamily !== expected)
         found.push(node.tagName + ": " + text + " → " + getComputedStyle(node).fontFamily);
+      // Header app buttons are enlarged for their icon; that must not reach the buttons inside the popup.
+      if (node.matches(".collaboration-panel uui-button") && getComputedStyle(node).fontSize !== "14px")
+        found.push("Button: " + node.getAttribute("label") + " → " + getComputedStyle(node).fontSize);
       for (const child of [...node.children, ...(node.shadowRoot?.children ?? [])])
         if (!["STYLE", "SCRIPT"].includes(child.tagName)) visit(child);
     };

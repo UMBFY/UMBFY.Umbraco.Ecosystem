@@ -495,6 +495,11 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
         color: var(--uui-color-text);
       }
 
+      /* The header app base enlarges every button for its icon. Only the trigger needs that. */
+      .collaboration-panel uui-button {
+        font-size: var(--uui-type-default-size);
+      }
+
       .panel-header {
         display: flex;
         align-items: center;
@@ -535,7 +540,7 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
         padding-inline: 4px;
         box-sizing: border-box;
         border-radius: 10px;
-        font-size: .75rem;
+        font-size: var(--uui-type-small-size);
         background: var(--uui-color-surface-alt);
         color: var(--uui-color-text);
       }
