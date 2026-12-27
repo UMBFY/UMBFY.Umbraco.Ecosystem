@@ -72,3 +72,17 @@ The local host's existing header logo did not render. These captures do not esta
 | Resolved request and typed history | [Activity](umbraco-18-field-resolved-activity.png) |
 
 The first five captures precede the status-label mapping correction; that correction is visible in the final two captures. The pre-existing missing host header logo is unchanged. U17 browser and SQL Server, clean NuGet install, media/variant browser coverage, load and multi-node acceptance remain release gates. Full local verification was stopped because Redis was unavailable; targeted suites and architecture checks passed. Field requests are editorial feedback, not revision-bound publish approvals. No credentials, tokens, logs or database are included.
+
+## Unified Collaboration header — local Umbraco 18.4.0 evidence (27 December 2026)
+
+- Source commit: `efe1b90cafa6bbd4668c0bd825e2a1be72bd0509`. A single native header extension now contains Messages, Changes and Team tabs. The red icon badge counts unread messages only; the Team tab shows online users. Active field requests remain visible after reading notifications, and conflict alerts/review actions remain accessible across tabs.
+- Real Chromium, 1440 × 900, disposable project-reference host and synthetic data. Two full Playwright journeys passed (3.5 minutes) against a fresh SQLite host: one native header entry, tab switching, inline replies, live notifications while Team is selected, field request assignment, review, resolution and persistence. After that run, the tab badges were aligned inline (CSS/markup only), the final bundle was rebuilt and a separate visual-layout smoke test passed (59.1 seconds) on a copy of the synthetic database. It reopened the synthetic request, verified the three tabs, and checked that both counters fit on one line.
+- Client check, lint, build, 74 Vitest tests, and 20 targeted backend discussion tests per channel passed. Package architecture tests passed (6/6); local full verification was incomplete: Redis was not available (11 unit and 3 distributed integration failures), and the broader architecture build was cancelled at its timeout. CI is required for full dual-channel regression acceptance.
+
+| Tab | Real browser screenshot |
+| --- | --- |
+| Messages | [Unified Messages](umbraco-18-unified-header-messages.png) |
+| Changes | [Unified Changes](umbraco-18-unified-header-changes.png) |
+| Team | [Unified Team](umbraco-18-unified-header-team.png) |
+
+The pre-existing validation-host header logo did not render. No credentials, logs or host database are included.
