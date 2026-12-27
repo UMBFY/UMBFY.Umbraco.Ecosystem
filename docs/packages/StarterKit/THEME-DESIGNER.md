@@ -571,8 +571,11 @@ owns a bounded registry of them, like Content Styles and Button Styles.
   It is edited in the **Base content section** group at the top of the Sections tab: native fields (Colours,
   Gradient from / to / angle, Padding, Frame, Corners, Shadow, Text alignment), not an entry in the collection,
   so it cannot be deleted, renamed or reordered. Edit it and it is stored as the registry's first entry, keeps
-  being the style every named style inherits from, and a block that picks it then carries its classes — until
-  then, picking it still adds nothing, exactly as before.
+  being the style every named style inherits from, and its classes go on every page band that leaves Section
+  style on "Theme default" as well as on a block that picks it by name — until then, it adds nothing, exactly
+  as before. A band is a top-level block of the page's content: `UmbfyBlockRenderer` sets
+  `IActiveSectionStyles.ContentBand` just before each block is mapped, so a block inside a Columns or Section
+  area, a header or footer row and an embedded block never take the base a second time.
 - **Named styles have stable ids.** `umbfy-s1`, `umbfy-s2`, … allocated by `StyleRegistry` with a monotonic
   `nextId`; a deleted style's number is never reused, so stored content never silently picks up a different look.
   The soft limit is 48 per registry; renaming a style does not change its id.
@@ -751,6 +754,13 @@ weight. The theme owns a bounded registry of them, the same shape as the section
   Buttons tab — native fields, not an entry in the collection, so it cannot be deleted, renamed or reordered.
   A theme that never edits it keeps the model's own solid brand button, so an upgraded site compiles the CSS it
   already had.
+- **"Theme default" on a button is the Base Button.** It renders `umbfy-btn--primary umbfy-btn--umbfy-button-default`,
+  so the Base Button's rules apply and a theme that never edited it still shows Primary. A stored value with no look,
+  and the `{"variant":"primary"}` with no mode that older content and starter sites saved, both count as Theme
+  default (`ButtonGroupResolver.IsThemeDefault`, mirrored by the picker's `currentLook`), so the card the editor
+  sees selected is the button the page draws. New starter websites seed their main buttons as Theme default. A
+  button's own Size and Shape win over its style (`umbfy-btn--sized`, `umbfy-btn--shape-*`); "Default" corners are
+  `umbfy-btn--shape-theme`, which follows Button corners.
 - **Inheritance is real, one property at a time.** A named style's empty field takes the base's value as the
   entry is read (`ThemeRecipeProjection`), because Kind and Colours are not nullable on the recipe and emptiness
   is only visible while the entry is still the editor's JSON. An explicit choice always wins, `normal` included:

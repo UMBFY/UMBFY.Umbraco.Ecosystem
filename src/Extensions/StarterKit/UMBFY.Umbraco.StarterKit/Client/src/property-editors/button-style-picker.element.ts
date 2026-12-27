@@ -4,7 +4,6 @@ import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
 import { SCHEMA_VERSION, type ButtonStyleValue } from "../shared/contracts.js";
 import { normalizeValue, withSchemaVersion } from "../shared/base-editor.js";
 import { editorStyles } from "../shared/styles.js";
-import { BUTTON_SIZES } from "../shared/tokens.js";
 import { consumeDesignPalette } from "../shared/design-palette.js";
 import type { DesignButtonStyle, DesignPalette } from "../api/design.api.js";
 import {
@@ -15,7 +14,17 @@ import {
 import { BUTTON_DEFAULT_ID } from "../shared/theme-designer.js";
 
 const DEFAULT: ButtonStyleValue = { schemaVersion: SCHEMA_VERSION, mode: "inherit" };
-const SIZE_LABELS: Record<string, string> = { small: "Small", medium: "Medium", large: "Large" };
+
+/**
+ * The look a stored value picks, or undefined for "Theme default" (the theme's Base Button). Starter sites and
+ * older content saved `{"variant":"primary"}` with no mode, which has always shown as Theme default; any other
+ * look is the editor's own, with or without a mode. ButtonGroupResolver.IsThemeDefault reads it the same way, so
+ * the card selected here is the button the page draws.
+ */
+export function currentLook(v: ButtonStyleValue): string | undefined {
+  if (!v.variant) return undefined;
+  return v.mode === "inherit" && v.variant === "primary" ? undefined : v.variant;
+}
 
 /**
  * UMBFY Button Style Picker (SK-08.12 / Phase B): Theme Default + named looks with Normal/Hover twins.
@@ -44,8 +53,12 @@ export class UmbfySkButtonStylePickerElement extends UmbLitElement {
 
   #commit(patch: Partial<ButtonStyleValue>): void {
     if (this.readonly) return;
-    const next: ButtonStyleValue = { ...this._value, ...patch, schemaVersion: SCHEMA_VERSION, mode: "preset" };
-    next.variant ??= "primary";
+    // Picking a look makes it a preset. Anything else (On phones) keeps the button on its current look, so a
+    // "Theme default" button stays on the theme's Base Button instead of turning into Primary.
+    const variant = patch.variant ?? currentLook(this._value);
+    const next: ButtonStyleValue = { ...this._value, ...patch, schemaVersion: SCHEMA_VERSION, mode: variant ? "preset" : "inherit" };
+    if (variant) next.variant = variant;
+    else delete next.variant;
     if (!next.fullWidthMobile) delete next.fullWidthMobile;
     this._value = withSchemaVersion(next);
     this.dispatchEvent(new UmbChangeEvent());
@@ -53,7 +66,11 @@ export class UmbfySkButtonStylePickerElement extends UmbLitElement {
 
   #reset(): void {
     if (this.readonly) return;
-    this._value = { schemaVersion: SCHEMA_VERSION, mode: "inherit" };
+    this._value = {
+      schemaVersion: SCHEMA_VERSION,
+      mode: "inherit",
+      ...(this._value.fullWidthMobile ? { fullWidthMobile: true } : {}),
+    };
     this.dispatchEvent(new UmbChangeEvent());
   }
 
@@ -79,7 +96,7 @@ export class UmbfySkButtonStylePickerElement extends UmbLitElement {
   override render() {
     const v = this._value;
     const styles = this.#styles();
-    const current = v.mode === "inherit" ? undefined : v.variant ?? "primary";
+    const current = currentLook(v);
     const unknown = current && !styles.some((s) => s.id === current);
     const schemes = this._palette?.schemes ?? [];
     const size = v.size ?? "medium";
@@ -92,7 +109,7 @@ export class UmbfySkButtonStylePickerElement extends UmbLitElement {
     return html`
       <div class="sk-editor">
         <div class="sk-status">
-          <span class="sk-badge">${current ? `${styles.find((s) => s.id === current)?.name ?? current} · ${SIZE_LABELS[size] ?? size}` : "Theme default"}</span>
+          <span class="sk-badge">${current ? styles.find((s) => s.id === current)?.name ?? current : "Theme default"}</span>
           ${current ? html`<button type="button" class="sk-btn" ?disabled=${this.readonly} @click=${() => this.#reset()}>Reset to theme</button>` : nothing}
         </div>
 
@@ -123,17 +140,6 @@ export class UmbfySkButtonStylePickerElement extends UmbLitElement {
           : nothing}
 
         <div class="sk-row">
-          <div class="sk-field">
-            <span class="sk-label" id="sk-btn-size">Size</span>
-            <div class="sk-chips" role="group" aria-labelledby="sk-btn-size">
-              ${BUTTON_SIZES.map(
-                (sz) => html`<button type="button" class="sk-btn" ?disabled=${this.readonly}
-                    aria-pressed=${size === sz && current ? "true" : "false"} @click=${() => this.#commit({ size: sz })}>
-                    ${SIZE_LABELS[sz] ?? sz}
-                  </button>`,
-              )}
-            </div>
-          </div>
           <label class="sk-field">
             <span class="sk-label">On phones</span>
             <span><input type="checkbox" ?disabled=${this.readonly} .checked=${v.fullWidthMobile === true}

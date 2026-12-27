@@ -62,9 +62,12 @@ public sealed class ButtonGroupResolver : IButtonGroupResolver
         ButtonStylePreset.SizeLarge,
     };
 
+    /// <summary>The shape class of a button whose shape is left to its style and the theme (no rule of its own).</summary>
+    internal const string ThemeShape = "theme";
+
     private static readonly HashSet<string> AllowedShapes = new(StringComparer.OrdinalIgnoreCase)
     {
-        "square", "rounded", "pill", "default",
+        "square", "rounded", "pill", "default", ThemeShape,
     };
 
     private readonly IUmbfyLinkResolver _links;
@@ -98,23 +101,29 @@ public sealed class ButtonGroupResolver : IButtonGroupResolver
                 continue;
             }
 
-            ButtonStyleValue style = input.Style ?? ButtonStyleValue.Primary();
+            // An empty Style is "Theme default": the theme's Base Button (ButtonStyleCatalog.DefaultId).
+            ButtonStyleValue style = input.Style ?? ButtonStyleValue.Inherit();
             PropertyEditorValidationResult styleResult = _validator.ValidateButton(style);
             if (!styleResult.IsValid)
             {
                 continue;
             }
 
-            string variant = string.IsNullOrWhiteSpace(style.Variant)
-                ? ButtonStylePreset.VariantPrimary
-                : style.Variant!;
+            bool themeDefault = IsThemeDefault(style);
+            string variant = themeDefault ? ButtonStylePreset.VariantPrimary : style.Variant!;
             // SK-08.12: a theme's own style renders on top of primary, so a theme without it still shows a button.
             string variantClass;
-            if (ButtonStylePreset.IsVariant(variant))
+            if (themeDefault)
+            {
+                // "Theme default" is the Base Button the theme designer edits. A theme that never edited it has no
+                // rule for that class, so the button looks exactly as Primary did before.
+                variantClass = "umbfy-btn--primary umbfy-btn--" + StyleRegistry.ButtonDefaultId;
+            }
+            else if (ButtonStylePreset.IsVariant(variant))
             {
                 variantClass = "umbfy-btn--" + variant.ToLowerInvariant();
             }
-            else if (ColorSchemes.IsValidId(variant.ToLowerInvariant()))
+            else if (StyleRegistry.IsButtonId(variant) || ColorSchemes.IsValidId(variant.ToLowerInvariant()))
             {
                 variantClass = "umbfy-btn--primary umbfy-btn--" + variant.ToLowerInvariant();
             }
@@ -124,18 +133,20 @@ public sealed class ButtonGroupResolver : IButtonGroupResolver
                 variantClass = "umbfy-btn--primary";
             }
 
-            string size = string.IsNullOrWhiteSpace(input.Size)
-                ? (group.DefaultSize ?? style.Size ?? ButtonStylePreset.SizeMedium)
-                : input.Size!;
+            // A size or shape the editor chose for this button (or the block chose for its buttons) wins over the
+            // button's style; left empty, the style and then the theme decide (umbfy-btn--sized, shape-*).
+            string? chosenSize = string.IsNullOrWhiteSpace(input.Size) ? group.DefaultSize : input.Size;
+            string size = chosenSize ?? style.Size ?? ButtonStylePreset.SizeMedium;
             if (!AllowedSizes.Contains(size))
             {
                 size = ButtonStylePreset.SizeMedium;
+                chosenSize = null;
             }
 
-            string shape = string.IsNullOrWhiteSpace(input.Shape) ? "rounded" : SanitizeToken(input.Shape!);
-            if (!AllowedShapes.Contains(shape))
+            string shape = string.IsNullOrWhiteSpace(input.Shape) ? ThemeShape : SanitizeToken(input.Shape!);
+            if (!AllowedShapes.Contains(shape) || shape == "default")
             {
-                shape = "rounded";
+                shape = ThemeShape;
             }
 
             string iconPosition = string.Equals(input.IconPosition, "end", StringComparison.OrdinalIgnoreCase)
@@ -153,6 +164,7 @@ public sealed class ButtonGroupResolver : IButtonGroupResolver
                 IconPosition: iconPosition,
                 Tracking: tracking,
                 CssModifier: variantClass + " umbfy-btn--shape-" + shape.ToLowerInvariant() +
+                             (chosenSize is not null && AllowedSizes.Contains(chosenSize) ? " umbfy-btn--sized" : string.Empty) +
                              (style.FullWidthMobile == true ? " umbfy-btn--full-mobile" : string.Empty)));
         }
 
@@ -173,6 +185,18 @@ public sealed class ButtonGroupResolver : IButtonGroupResolver
 
         return n == 0 ? "default" : new string(buffer, 0, n);
     }
+
+    /// <summary>
+    /// Whether a stored button style is "Theme default" (the theme's Base Button). That is no look at all, or the
+    /// shape starter sites and older content were saved in: <c>{"variant":"primary"}</c> with no mode, which the
+    /// picker has always shown as Theme default. Any other look is the editor's own choice, mode or not, so a
+    /// seeded Secondary or Outline button keeps its look. The picker reads a value the same way
+    /// (<c>button-style-picker.element.ts</c>), so what the editor sees selected is what the page draws.
+    /// </summary>
+    internal static bool IsThemeDefault(ButtonStyleValue style) =>
+        string.IsNullOrWhiteSpace(style.Variant) ||
+        (style.Mode == StyleValueMode.Inherit &&
+         string.Equals(style.Variant, ButtonStylePreset.VariantPrimary, StringComparison.OrdinalIgnoreCase));
 }
 
 public static class ButtonGroupJson

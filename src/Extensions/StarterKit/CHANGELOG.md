@@ -4,6 +4,20 @@
 
 ### Fixed
 
+- **Every choice made on the Theme reaches the website.** A choice picked in the backoffice (Button corners, Dark
+  mode, Corners and every other list) is stored as a list of one, which the theme did not read: the old value stayed.
+  Square button corners now give square buttons, and so on for each list on the Theme.
+- **The Base Content Section styles every section.** Its colours, padding, frame, corners, shadow, alignment, eyebrow
+  (colour, position, line), buttons and mobile values applied only to a block that picked it by name. Every top-level
+  section left on "Theme default" takes it now; blocks inside a Columns or Section block do not take it a second time.
+- **"Theme default" buttons are the theme's Base Button.** They rendered as Primary, so colours, corners and size set
+  on the Base Button never showed. A button saved as Primary without a mode (older content) also counts as Theme
+  default, as the picker always showed it. New starter websites seed their main buttons as Theme default; buttons
+  an editor set to Primary stay Primary.
+- A button's own Size and Shape win over its style, and "Default" corners follow the theme (Button corners) instead of
+  being rounded. The Size chips in the button style picker are gone: the button's Size field is the one that applies.
+- A solid button style with a fill and no border colour is edged in its fill, not in the primary colour.
+- **Heading line height** (Theme, Advanced) changes every heading level. Each level kept its own line height.
 - **An enquiry is never lost without a word.** When a contact form message can be neither stored nor sent by email, the
   visitor is asked to use email. They saw "Thanks" before.
 - **Editors of one website see all its enquiries and signups**, however many other websites and pages receive them. Above
