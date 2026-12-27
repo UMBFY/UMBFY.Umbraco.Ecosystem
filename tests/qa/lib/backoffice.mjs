@@ -34,6 +34,7 @@ export async function signIn(page) {
   await page.goto(`${origin}/umbraco/login`, { waitUntil: "domcontentloaded" });
   await page.locator("#username-input input, input[name=username], input[type=email]").first().fill(user);
   const secret = page.locator("#password-input input, input[name=password], input[type=password]").first();
+  let authenticated = false;
   try {
     await secret.fill(password);
     // Umbraco's form listens for Enter only after its script has found the form, and an earlier Enter is lost.
@@ -41,14 +42,19 @@ export async function signIn(page) {
       const sent = page.waitForRequest(isSignIn, { timeout: 2_000 });
       await Promise.all([sent, secret.press("Enter")]);
     }).toPass({ timeout: 60_000 });
-  } finally {
-    // A failure writes a page snapshot into the run's artifacts: clear the field so none can carry the password.
-    await secret.fill("").catch(() => {});
-  }
 
-  await page.waitForURL(/\/umbraco\/section\//, { timeout: 60_000 });
-  await expect.poll(() => authorization, { timeout: 60_000, message: "no Management API token was issued" })
-    .not.toBe("");
+    // An outgoing POST does not mean Umbraco has finished processing the form. In WebKit,
+    // clearing the still-mounted input can trigger required-field validation during sign-in.
+    // Wait for the authenticated section and its Management API traffic, not ancillary asset loads.
+    await page.waitForURL(/\/umbraco\/section\//, { timeout: 60_000, waitUntil: "domcontentloaded" });
+    await expect.poll(() => authorization, { timeout: 60_000, message: "no Management API token was issued" })
+      .not.toBe("");
+    authenticated = true;
+  } finally {
+    // Successful navigation destroys the form. On failure, scrub any remaining input before
+    // Playwright captures evidence, without waiting for a form that is already gone.
+    if (!authenticated) await secret.fill("", { timeout: 2_000 }).catch(() => {});
+  }
 
   const api = async (path, { method = "GET", data } = {}) => {
     const response = await page.request.fetch(`${origin}/umbraco/management/api/v1/${path}`, {
