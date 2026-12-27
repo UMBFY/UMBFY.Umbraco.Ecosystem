@@ -25,8 +25,8 @@ public sealed class BlockThumbnailTests
         Assert.Equal(BlockGridLayout.ThumbnailFiles.Count, BlockGridLayout.ThumbnailFiles.Distinct().Count());
         Assert.All(BlockGridLayout.ThumbnailFiles, f => Assert.Contains(f, files));
 
-        // No picture is left over from a block that no longer exists.
-        Assert.Empty(files.Except(BlockGridLayout.ThumbnailFiles));
+        // No picture is left over from a block or item that no longer exists.
+        Assert.Empty(files.Except(BlockGridLayout.ThumbnailFiles).Except(BlockListThumbnails.Files));
     }
 
     [Fact]
@@ -136,6 +136,69 @@ public sealed class BlockThumbnailTests
         });
 
         Assert.Equal("/media/agency.png", Block(BlockGridLayout.BuildConfiguration(existing), custom)["thumbnail"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Every_item_list_has_a_picture_that_ships_in_the_package()
+    {
+        HashSet<string> files = Directory.GetFiles(Path.Combine(Root(), Folder), "*.svg")
+            .Select(f => Path.GetFileNameWithoutExtension(f)!).ToHashSet();
+
+        Assert.All(BlockListThumbnails.Files, f => Assert.Contains(f, files));
+        Assert.Equal(BlockListThumbnails.All.Count, BlockListThumbnails.All.Select(x => (x.DataType, x.Element)).Distinct().Count());
+    }
+
+    [Fact]
+    public void Every_Block_List_the_schema_step_creates_is_in_the_picture_list()
+    {
+        // Each EnsureBlockListAsync call names its data type key first; a new list without a picture fails here.
+        string schema = Path.Combine(Root(), "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Components/Schema");
+        var named = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string file in Directory.GetFiles(schema, "StarterKitComponentSchemaInstaller*.cs"))
+        {
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(
+                         File.ReadAllText(file), @"EnsureBlockListAsync\(\s*(\w+\.\w+)"))
+            {
+                named.Add(m.Groups[1].Value);
+            }
+        }
+
+        Assert.Equal(24, named.Count);
+        string catalog = File.ReadAllText(Path.Combine(schema, "BlockListThumbnails.cs"));
+        Assert.All(named, key => Assert.Contains("(" + key + ",", catalog));
+    }
+
+    [Fact]
+    public void An_item_list_gets_its_picture_and_keeps_a_site_choice_and_an_agency_item()
+    {
+        Guid agencyItem = Guid.NewGuid();
+        var blocks = new JsonArray(
+            new JsonObject { ["contentElementTypeKey"] = ComponentSchemaAliases.LogoItemKey.ToString(), ["label"] = "{{ name }}" },
+            new JsonObject { ["contentElementTypeKey"] = agencyItem.ToString() });
+        IReadOnlyDictionary<Guid, string> pictures = BlockListThumbnails.For(StarterKitDataTypeCatalog.LogoItemsKey);
+
+        Assert.True(BlockListThumbnails.Apply(blocks, pictures));
+        Assert.Equal("/App_Plugins/UMBFY.StarterKit/block-thumbnails/item-logo.svg", blocks[0]!["thumbnail"]!.GetValue<string>());
+        Assert.Equal(BlockThumbnails.BackgroundColor, blocks[0]!["backgroundColor"]!.GetValue<string>());
+        Assert.Equal("{{ name }}", blocks[0]!["label"]!.GetValue<string>());
+        Assert.Null(blocks[1]!["thumbnail"]);
+
+        // A second run changes nothing, so the data type is not saved again.
+        Assert.False(BlockListThumbnails.Apply(blocks, pictures));
+
+        // A picture the site chose stays.
+        blocks[0]!["thumbnail"] = "/media/our-logo-card.png";
+        Assert.False(BlockListThumbnails.Apply(blocks, pictures));
+        Assert.Equal("/media/our-logo-card.png", blocks[0]!["thumbnail"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void The_hero_form_list_shows_both_of_its_forms()
+    {
+        IReadOnlyDictionary<Guid, string> pictures = BlockListThumbnails.For(SiteBuilderAliases.HeroFormDataTypeKey);
+
+        Assert.EndsWith("contact-form.svg", pictures[SiteBuilderAliases.ContactFormBlockKey]);
+        Assert.EndsWith("newsletter.svg", pictures[SiteBuilderAliases.NewsletterBlockKey]);
     }
 
     private static Dictionary<string, object> Existing(JsonObject block) => new() { ["blocks"] = new JsonArray(block) };

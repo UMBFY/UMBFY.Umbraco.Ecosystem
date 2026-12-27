@@ -45,6 +45,12 @@ public interface IStarterKitDataTypeInstaller
         List<string> skipped,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The picture of each package item in a Block List's "Add content" picker (<see cref="BlockListThumbnails"/>). A
+    /// picture a site chose is kept; a data type that is missing or already right is not saved.
+    /// </summary>
+    Task EnsureBlockListThumbnailsAsync(Guid key, List<string> created, CancellationToken cancellationToken = default);
+
     /// <summary>0.76: what each entry of an existing Block List shows (no-op when the data type is missing or already labelled).</summary>
     Task EnsureBlockListLabelAsync(Guid key, string label, List<string> created, CancellationToken cancellationToken = default);
 
@@ -641,6 +647,26 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
         JsonSerializer.SerializeToNode(blocks) is JsonArray array
             ? array
             : [];
+
+    public async Task EnsureBlockListThumbnailsAsync(Guid key, List<string> created, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IReadOnlyDictionary<Guid, string> thumbnails = BlockListThumbnails.For(key);
+        if (thumbnails.Count == 0 || await _dataTypes.GetAsync(key).ConfigureAwait(false) is not { } dataType)
+        {
+            return;
+        }
+
+        JsonArray blocks = BlockNodes(dataType);
+        if (!BlockListThumbnails.Apply(blocks, thumbnails))
+        {
+            return;
+        }
+
+        Dictionary<string, object> configuration = new(dataType.ConfigurationData) { ["blocks"] = blocks };
+        await ReplaceConfigurationAsync(dataType, configuration, created, cancellationToken).ConfigureAwait(false);
+        created.Add("block-thumbnails:" + dataType.Name);
+    }
 
     private static bool HasBlockLabel(IDataType dataType, string label) =>
         BlockNodes(dataType).OfType<JsonObject>().All(b => (string?)b["label"] == label);

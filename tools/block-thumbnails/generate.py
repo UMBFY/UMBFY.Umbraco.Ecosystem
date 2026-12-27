@@ -216,6 +216,80 @@ B["html-embed"] = ("HTML Embed", panel(36, 32, 328, 220, "#0a1330", 12) + line("
                    + bars(56, 214, [70, 0], 7, fill=SKY) + r(136, 214, 110, 7, DIM, 3.5) + r(56, 52, 90, 7, SKY, 3.5) + r(156, 52, 60, 7, DIM, 3.5))
 
 
+# Items: the entries inside a block (Block List pickers). One item, drawn large, so the picker says what one entry is.
+def card_shell(x=70, y=30, w=260, h=236):
+    return panel(x, y, w, h, PANEL, 14)
+
+
+B["item-button"] = ("Button", btn(110, 70, 180, False, 46) + r(150, 88, 70, 10, W, 5) + line("M240 93h22M254 85l8 8-8 8", W, 3)
+                    + btn(110, 140, 180, True, 46) + r(150, 158, 100, 10, W, 5)
+                    + r(110, 210, 70, 7, SKY, 3.5) + r(190, 210, 50, 7, DIM, 3.5))
+B["item-feature"] = ("Feature", card_shell() + dot(200, 92, 32) + f'<path d="{hexpath(200, 92, 14)}" fill="{W}"/>'
+                     + r(130, 142, 140, 14, W, 6) + bars(110, 170, [180, 160, 120], 7, 15, fill=DIM) + r(170, 232, 60, 8, BLUE, 4))
+B["item-card"] = ("Card", card_shell(90, 24, 220, 248) + pic(90, 24, 220, 112, 14) + r(108, 150, 70, 7, SKY, 3.5)
+                  + r(108, 166, 160, 13, W, 6) + bars(108, 192, [180, 160, 110], 6, 13, fill=DIM) + r(108, 244, 70, 9, BLUE, 4))
+B["item-faq"] = ("Question", r(40, 60, 320, 54, BLUE, 12) + r(62, 80, 200, 13, W, 6) + line("M328 87h16", W, 3.5)
+                 + r(40, 114, 320, 110, PANEL, 12) + r(40, 108, 320, 12, BLUE) + bars(62, 140, [270, 250, 260, 180], 7, 16, fill=PALE))
+B["item-testimonial"] = ("Testimonial", card_shell(50, 34, 300, 228)
+                         + f'<path d="M84 70c-14 0-20 10-20 22v20h22V92H74c0-8 4-12 12-12zM124 70c-14 0-20 10-20 22v20h22V92h-12c0-8 4-12 12-12z" fill="{BLUE}"/>'
+                         + bars(150, 78, [170, 150], 8, 16, fill=PALE) + bars(70, 128, [260, 230, 180], 8, 16, fill=PALE)
+                         + dot(92, 224, 18, SKY) + r(120, 214, 100, 9, W, 4) + bars(120, 230, [64], 6, fill=SKY)
+                         + "".join(f'<path d="M{250 + i * 16} 214l3 6 6.5 1-4.7 4.6 1.1 6.5-5.9-3.1-5.9 3.1 1.1-6.5-4.7-4.6 6.5-1z" fill="{BLUE}"/>' for i in range(5)))
+B["item-statistic"] = ("Statistic", card_shell(90, 40, 220, 214) + r(120, 74, 140, 52, W, 10) + r(268, 74, 22, 22, BLUE, 6)
+                       + r(120, 142, 110, 10, SKY, 5) + bars(120, 164, [160, 120], 6, 13, fill=DIM)
+                       + line("M120 228l30-18 26 10 40-30 30 12", BLUE, 4))
+B["item-logo"] = ("Logo", outline(80, 50, 240, 170, SKY, 16, "8 6") + f'<path d="{hexpath(156, 135, 34)}" fill="{BLUE}"/>'
+                  + f'<path d="{hexpath(156, 135, 16)}" fill="{W}"/>' + r(204, 118, 90, 16, W, 6) + r(204, 142, 64, 9, SKY, 4)
+                  + r(130, 238, 140, 7, DIM, 3.5))
+B["item-pricing-plan"] = ("Pricing Plan", f'<g transform="translate(125 26) scale(1.5)">' + plan(0, 0, 164, True) + "</g>")
+B["item-gallery"] = ("Gallery Image", pic(60, 30, 280, 190, 14) + r(60, 234, 160, 9, W, 4) + r(60, 250, 110, 7, SKY, 3.5)
+                     + dot(318, 246, 12, PANEL) + line("M312 246h12M318 240v12", SKY, 2.5))
+B["item-tab"] = ("Tab", r(48, 40, 120, 36, BLUE, 9) + r(72, 54, 72, 9, W, 4) + r(176, 40, 100, 36, PANEL, 9) + r(196, 54, 60, 9, DIM, 4)
+                 + panel(48, 84, 304, 172, PANEL, 12) + r(48, 78, 120, 12, BLUE) + head(70, 106, 150) + bars(70, 134, [250, 230, 240, 160], 7, 15)
+                 + pic(258, 196, 76, 46, 8))
+B["item-team-member"] = ("Team Member", card_shell(100, 28, 200, 240) + dot(200, 92, 42, BLUE)
+                         + f'<circle cx="200" cy="80" r="15" fill="{W}" opacity=".9"/><path d="M173 120c6-18 48-18 54 0" fill="{W}" opacity=".9"/>'
+                         + r(140, 154, 120, 13, W, 6) + r(160, 176, 80, 8, SKY, 4) + bars(130, 198, [140, 110], 6, 12, fill=DIM)
+                         + "".join(dot(176 + j * 24, 244, 8, DIM if j else BLUE) for j in range(3)))
+B["item-step"] = ("Step", line("M60 150H120M280 150H340", SKY, 3, ' stroke-dasharray="2 8"') + dot(200, 96, 40)
+                  + f'<circle cx="200" cy="96" r="40" fill="none" stroke="{SKY}" stroke-width="3"/>' + r(192, 78, 16, 36, W, 4)
+                  + r(130, 156, 140, 14, W, 6) + bars(110, 184, [180, 160, 120], 7, 15, fill=DIM))
+B["item-schedule-session"] = ("Session", card_shell(40, 60, 320, 176) + r(62, 84, 76, 40, BLUE, 10) + r(76, 98, 48, 12, W, 5)
+                              + r(156, 86, 170, 13, W, 6) + bars(156, 110, [150], 7, fill=SKY)
+                              + dot(76, 170, 14, SKY) + r(100, 162, 110, 9, W, 4) + bars(100, 178, [70], 6, fill=DIM)
+                              + f'<path d="M236 160c-8 0-14 6-14 13 0 10 14 21 14 21s14-11 14-21c0-7-6-13-14-13z" fill="{BLUE}"/>' + r(258, 170, 70, 8, DIM, 4)
+                              + r(62, 210, 276, 6, DIM, 3))
+B["item-case-study"] = ("Case Study", pic(40, 46, 160, 200, 14) + r(220, 60, 60, 16, BLUE, 8) + head(220, 92, 140, 16)
+                        + bars(220, 124, [140, 130, 136, 100], 7, 15) + r(220, 202, 80, 9, BLUE, 4) + line("M306 206h14M314 200l6 6-6 6", BLUE, 2.5))
+B["item-social-link"] = ("Social Link", "".join(dot(96 + i * 70, 120, 26, BLUE if i == 1 else PANEL) for i in range(4))
+                         + line("M160 124l-4 4a8 8 0 0 0 11 11l4-4M172 116l4-4a8 8 0 0 1 11 11l-4 4M162 130l12-12", W, 3.5)
+                         + f'<rect x="84" y="108" width="24" height="24" rx="7" fill="none" stroke="{SKY}" stroke-width="3"/>'
+                         + line("M226 110l20 20M246 110l-20 20", SKY, 3) + f'<path d="M296 108l18 12-18 12z" fill="{SKY}"/>'
+                         + r(96, 182, 140, 10, W, 5) + r(96, 202, 200, 8, DIM, 4))
+B["item-menu-item"] = ("Menu Item", r(30, 40, 340, 46, PANEL, 10) + dot(58, 63, 10) + "".join(r(96 + i * 72, 58, 50, 9, W if i == 1 else DIM, 4) for i in range(4))
+                       + r(160, 86, 4, 4, BLUE) + line("M216 60l5 5 5-5", W, 2) + r(160, 92, 170, 150, PANEL, 12) + r(160, 92, 170, 4, BLUE, 2)
+                       + "".join(r(178, 112 + j * 30, [110, 90, 120, 80][j], 9, W if j == 0 else SKY, 4) for j in range(4)))
+B["item-menu-link"] = ("Menu Link", panel(100, 40, 200, 220, PANEL, 12) + r(100, 40, 200, 4, BLUE, 2)
+                       + "".join((r(112, 66 + j * 44, 176, 34, BLUE, 8) if j == 1 else "") + r(126, 78 + j * 44, [110, 130, 90, 120, 100][j], 9, W if j == 1 else SKY, 4)
+                                 for j in range(4)) + line("M268 122l6 6-6 6", W, 2.5))
+B["item-footer-column"] = ("Footer Column", r(30, 30, 340, 236, "#0a1330", 14) + head(70, 62, 110)
+                           + "".join(r(70, 98 + j * 30, [120, 90, 140, 100, 80][j], 8, SKY if j == 0 else DIM, 4) for j in range(5))
+                           + outline(220, 56, 120, 186, DIM, 10, "6 6") + bars(236, 76, [70, 88, 60], 7, 30, fill=DIM))
+B["item-theme-button-style"] = ("Button Style", btn(60, 60, 130, False, 40) + r(86, 76, 78, 9, W, 4) + btn(210, 60, 130, True, 40) + r(236, 76, 78, 9, W, 4)
+                                + f'<rect x="60" y="130" width="130" height="40" rx="20" fill="{SKY}"/>' + r(86, 146, 78, 9, NAVY, 4)
+                                + f'<rect x="210" y="130" width="130" height="40" rx="2" fill="{PANEL}" stroke="{BLUE}" stroke-width="2"/>' + r(236, 146, 78, 9, SKY, 4)
+                                + "".join(dot(80 + i * 34, 222, 12, c) for i, c in enumerate([BLUE, SKY, W, DIM])) + r(220, 216, 120, 9, DIM, 4))
+B["item-theme-section-style"] = ("Section Style", r(40, 36, 210, 222, PALE, 14) + head(62, 62, 120).replace(W, NAVY) + bars(62, 92, [160, 140, 150], 7, 15, fill="#8a9bc8")
+                                 + f'<rect x="62" y="150" width="80" height="26" rx="7" fill="{BLUE}"/>' + r(40, 206, 210, 52, BLUE, 14) + r(62, 226, 100, 9, W, 4)
+                                 + "".join(r(272, 48 + i * 52, 88, 40, c, 9) for i, c in enumerate([PALE, BLUE, NAVY, SKY]))
+                                 + "".join(f'<rect x="272" y="{48 + i * 52}" width="88" height="40" rx="9" fill="none" stroke="{DIM}" stroke-width="1.5"/>' for i in range(4)))
+B["item-theme-font"] = ("Font", f'<text x="60" y="176" font-family="Georgia, serif" font-size="128" font-weight="700" fill="{W}">Aa</text>'
+                        + r(250, 82, 100, 12, W, 6) + bars(250, 110, [90, 80, 96, 70], 7, 15, fill=SKY) + r(60, 214, 290, 7, DIM, 3.5) + r(60, 230, 200, 7, DIM, 3.5))
+B["item-theme-type-role"] = ("Typography", "".join(r(108, y, w, h, W if i < 2 else SKY, h / 2) + r(48, y + h / 2 - 7, 44, 14, PANEL, 5)
+                                                  + r(56, y + h / 2 - 3, 28, 6, BLUE if i == 0 else DIM, 3)
+                                                  for i, (y, w, h) in enumerate([(44, 240, 34), (100, 200, 24), (146, 170, 16), (182, 240, 10), (206, 220, 10), (230, 160, 10)])))
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for i, (key, (name, body)) in enumerate(B.items()):
