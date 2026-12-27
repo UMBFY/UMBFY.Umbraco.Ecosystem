@@ -5,6 +5,7 @@ import { requestDiscussion, resourcePath, type DiscussionThread, type Discussion
 import { actionLabel, discussionScopeLabel, fieldLink, requestTypeLabel, statusLabel } from "../services/property-discussion.model.js";
 import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import { EDITORIAL_TASK_MODAL } from "../services/editorial-task-modal.token.js";
+import { collaborationRealtimeClient } from "../services/collaboration-realtime.client.js";
 import { taskStatus, taskPriority, taskDeadline } from "../services/editorial-task.model.js";
 import { renderTaskDeadline, TaskDeadlineClock, taskDeadlineStyles } from "../services/task-deadline.presentation.js";
 import { discussionLink, type DiscussionTarget } from "../services/discussion-inbox.model.js";
@@ -25,6 +26,21 @@ export class DiscussionConversationElement extends UmbLitElement {
   #request?: AbortController;
   #deadlineClock = new TaskDeadlineClock(this);
   #generation = 0;
+  #unsubs: Array<() => void> = [];
+  #timer?: number;
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.#unsubs.push(collaborationRealtimeClient.onDiscussionInboxChanged(this.#refreshVisible));
+    this.#unsubs.push(collaborationRealtimeClient.onStateChange(state => { if (state === "Connected") this.#refreshVisible(); }));
+    document.addEventListener("visibilitychange", this.#refreshVisible);
+    this.#timer = window.setInterval(this.#refreshVisible, 30_000);
+  }
+
+  // The sidebar can stay open while access, assignment or conversation changes elsewhere.
+  #refreshVisible = (): void => {
+    if (this.isConnected && !document.hidden && !this._busy && !this._loading) void this.refresh();
+  };
 
   protected override willUpdate(changed: PropertyValues): void {
     if (changed.has("target")) {
@@ -42,6 +58,11 @@ export class DiscussionConversationElement extends UmbLitElement {
   override disconnectedCallback(): void {
     ++this.#generation;
     this.#request?.abort();
+    this.#unsubs.forEach(unsubscribe => unsubscribe());
+    this.#unsubs = [];
+    window.clearInterval(this.#timer);
+    document.removeEventListener("visibilitychange", this.#refreshVisible);
+    this._loading = false;
     super.disconnectedCallback();
   }
 
@@ -169,6 +190,10 @@ export class DiscussionConversationElement extends UmbLitElement {
     } catch { /* Closing the native task editor is normal. */ }
   }
 
+  #navigate = (): void => {
+    this.dispatchEvent(new CustomEvent("discussion-navigate", { bubbles: true, composed: true }));
+  };
+
   #message(item: DiscussionThread | DiscussionReply, type: string) {
     return html`<article class="entry ${item.isAuthor ? "own" : ""}">
       <div class="meta"><strong>${item.authorName}</strong><span>${type}</span></div>
@@ -188,7 +213,7 @@ export class DiscussionConversationElement extends UmbLitElement {
     return html`
       <section class="conversation" aria-label="Discussion activity">
         <div class="top">
-          <div><strong>${this.target.resourceName}</strong>
+          <div><strong>${thread ? this.target.resourceName : "Discussion activity"}</strong>
             <p class="caption">${field ? field.propertyName + " · " + requestTypeLabel(property!.requestType) : (this.target.resourceKind === "content" ? "Content" : "Media") + (task ? " task" : " discussion")}</p>
             ${thread ? html`<p class="caption" data-discussion-scope>${discussionScopeLabel(field, thread?.resourceCulture)}${property?.assigneeName ? " · Assigned to " + property.assigneeName : ""}</p>
               ${field?.orphaned ? html`<uui-tag color="warning">Original field unavailable</uui-tag>` : nothing}` : nothing}</div>
@@ -211,8 +236,8 @@ export class DiscussionConversationElement extends UmbLitElement {
             ${this._replies.map(reply => this.#message(reply, reply.activityType === "request-status" ? "Status change" : reply.activityType === "task-update" ? "Task update" : "Reply"))}
           </div>
           <div class="actions footer">
-            ${fieldHref ? html`<uui-button look="secondary" label="Open property" href=${fieldHref}><uui-icon name="icon-edit"></uui-icon> Open property</uui-button>` : nothing}
-            ${discussionLink({ ...this.target, property, resourceCulture: thread.resourceCulture }) ? html`<uui-button label="Open full discussion" href=${discussionLink({ ...this.target, property, resourceCulture: thread.resourceCulture })!}>Open workspace</uui-button>` : nothing}
+            ${fieldHref ? html`<uui-button look="secondary" label="Open property" href=${fieldHref} @click=${this.#navigate}><uui-icon name="icon-edit"></uui-icon> Open property</uui-button>` : nothing}
+            ${discussionLink({ ...this.target, property, resourceCulture: thread.resourceCulture }) ? html`<uui-button label="Open full discussion" href=${discussionLink({ ...this.target, property, resourceCulture: thread.resourceCulture })!} @click=${this.#navigate}>Open workspace</uui-button>` : nothing}
             ${(task?.availableActions ?? property?.availableActions)?.map(action => html`<uui-button look="secondary" label=${actionLabel(action)} ?disabled=${this._busy}
               @click=${() => void this.#transition(action)}>${action === "in-progress" && (task?.status ?? property?.status) === "awaiting-review" ? "Request further changes" : actionLabel(action)}</uui-button>`)}
             ${thread.isAuthor && !thread.deleted && !task && property?.requestType !== "change-request" ? html`<uui-button label=${thread.resolved ? "Reopen discussion" : "Resolve discussion"}

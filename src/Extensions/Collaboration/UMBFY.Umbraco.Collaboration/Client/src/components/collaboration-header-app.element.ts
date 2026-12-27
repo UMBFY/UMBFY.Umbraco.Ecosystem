@@ -211,7 +211,6 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
     this._focusCollaborators = [];
     collaborationRealtimeClient.clearTeamPulseFocus();
     const panel = this.shadowRoot?.querySelector("umbfy-collaboration-discussion-panel");
-    if (this._tab === "messages" && this._unread) panel?.showList();
     void panel?.refresh();
   };
 
@@ -281,6 +280,7 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
                 aria-label=${this._tab === "changes" ? "Changes" : "Messages"}
                 .tab=${this._tab}
                 ?hidden=${this._tab === "team"}
+                @collaboration-open-discussion=${this.#close}
                 @collaboration-unread-count=${(event: CustomEvent<number | undefined>) => { this._unread = event.detail; }}
               ></umbfy-collaboration-discussion-panel>
               ${this._tab === "team" ? this.#renderTeamPulse(model) : nothing}

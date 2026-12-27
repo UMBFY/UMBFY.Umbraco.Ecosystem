@@ -181,24 +181,25 @@ test("Collaboration mentions and replies reach the correct inbox", async ({ page
     await expect(inbox.locator('uui-button[label="Mark read"]')).toBeVisible();
 
     await inbox.locator('uui-button[label="Open discussion"]').click();
-    const editorView = editor.locator("umbfy-collaboration-discussions");
-    await expect(editorView.locator("uui-box").filter({ hasText: message }).last()).toBeVisible();
-    // Wait for the selected discussion's replies and the native workspace to settle.
-    // On U17 the workspace's initial name-field autofocus can otherwise steal input.
-    await expect(editorView.getByText("No replies yet.", { exact: true })).toBeVisible();
-    const replyInput = editorView.locator('uui-textarea[label="Write a reply"] textarea');
+    const editorDetails = editor.locator("umbfy-discussion-catalog-modal");
+    await expect(editorDetails.getByText(message, { exact: true })).toBeVisible();
+    await expect(editor).toHaveURL(/dashboard\/collaboration-discussions#inbox$/);
+    const replyInput = editorDetails.locator('uui-textarea[label="Message reply"] textarea');
     await replyInput.click();
     await expect(replyInput).toBeFocused();
     await replyInput.fill("The article has been validated.");
     await expect(replyInput).toHaveValue("The article has been validated.");
-    await expect(editor.getByRole("textbox", { name: "Enter a name..." })).toHaveValue(seed.articleName);
-    const replyButton = editorView.locator('uui-button[label="Post reply"]');
+    const replyButton = editorDetails.locator('uui-button[label="Send message"]');
     await expect(replyButton).toBeEnabled();
     const replyResponse = editor.waitForResponse(r =>
       r.request().method() === "POST" && r.url().includes("/collaboration/discussions/content/") && r.url().endsWith("/replies"));
     await replyButton.click();
     expect((await replyResponse).ok(), "editor reply API response").toBe(true);
-    await expect(editorView.getByText("The article has been validated.", { exact: true })).toBeVisible();
+    await expect(editorDetails.getByText("The article has been validated.", { exact: true })).toBeVisible();
+    await capture(editor, testInfo, "inbox-discussion-sidebar");
+    await editorDetails.locator('uui-button[label="Close discussion"]').click();
+    await expect(editorDetails).toHaveCount(0);
+    await expect(inbox).toBeVisible();
 
     await page.goto("/umbraco/section/content/dashboard/collaboration-inbox");
     const adminInbox = page.locator("umbfy-collaboration-inbox");
@@ -207,10 +208,11 @@ test("Collaboration mentions and replies reach the correct inbox", async ({ page
     await expect(adminHeader.locator('uui-button[label="Collaboration (1 unread)"]')).toBeVisible();
     await adminHeader.locator('uui-button[label="Collaboration (1 unread)"]').click();
     await adminHeader.locator("button.message-row").filter({ hasText: seed.articleName }).click();
-    const chat = adminHeader.locator("umbfy-discussion-conversation");
+    const chat = page.locator("umbfy-discussion-catalog-modal");
+    await expect(page).toHaveURL(/dashboard\/collaboration-discussions#inbox$/);
     await expect(chat.getByText("The article has been validated.", { exact: true })).toBeVisible();
     await capture(page, testInfo, "chat-conversation");
-    await expectBackofficeFont(adminHeader);
+    await expectBackofficeFont(chat);
     const editorHeader = editor.locator("umbfy-collaboration-header-app");
     await editorHeader.locator("uui-button.header-trigger").click();
     await editorHeader.locator('uui-button-group.collaboration-view-switcher uui-button[data-view="team"]').click();
@@ -219,7 +221,9 @@ test("Collaboration mentions and replies reach the correct inbox", async ({ page
     await chat.locator('uui-button[label="Send message"]').click();
     await expect(chat.getByText("Thank you for checking the article.", { exact: true })).toBeVisible();
     // The admin reply should notify the editor who participated, even though the admin owns the thread.
-    await adminHeader.locator('uui-button[label="Close collaboration"]').click();
+    await chat.locator('uui-button[label="Close discussion"]').click();
+    await expect(chat).toHaveCount(0);
+    await expect(adminHeader.locator("uui-button.header-trigger")).not.toHaveAttribute("label", /unread/);
     await expect(editorHeader.locator('uui-button[label="Collaboration (2 unread)"]')).toBeVisible({ timeout: 45_000 });
     await expect(editor.getByText("New collaboration message", { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(editorHeader.getByText("Team Pulse", { exact: true })).toBeVisible();
@@ -324,11 +328,14 @@ test("Field discussions and assigned content requests preserve the exact propert
     await capture(editor, testInfo, "assigned-field-notification");
     await capture(editor, testInfo, "discussion-scope-header");
     await header.locator("button.message-row").filter({ hasText: "Content change requested" }).click();
-    await expect(header.getByText(message, { exact: true })).toBeVisible();
-    await expect(header.getByText("Summary · Change request", { exact: true })).toBeVisible();
-    await expect(header.locator("[data-discussion-scope]")).toContainText("Shared field");
-    await expect(header.locator('uui-button[label="Open property"]')).toBeVisible();
-    await header.locator('uui-button[label="Back to messages"]').click();
+    const fieldDetails = editor.locator("umbfy-discussion-catalog-modal");
+    await expect(fieldDetails.getByText(message, { exact: true })).toBeVisible();
+    await expect(fieldDetails.getByText("Summary · Change request", { exact: true })).toBeVisible();
+    await expect(fieldDetails.locator("[data-discussion-scope]")).toContainText("Shared field");
+    await expect(fieldDetails.locator('uui-button[label="Open property"]')).toBeVisible();
+    await fieldDetails.locator('uui-button[label="Close discussion"]').click();
+    await expect(fieldDetails).toHaveCount(0);
+    await header.locator("uui-button.header-trigger").click();
     // The header polls this list: it must ask for this editor's own tasks, not for every discussion on the site.
     const pending = editor.waitForResponse(r => r.url().includes("/umbfy/collaboration/tasks?scope=all&status=active"));
     await header.locator('uui-button-group.collaboration-view-switcher uui-button[data-view="changes"]').click();
@@ -341,18 +348,20 @@ test("Field discussions and assigned content requests preserve the exact propert
     await capture(editor, testInfo, "pending-field-requests");
     await capture(editor, testInfo, "unified-header-changes");
     await header.locator("button.message-row").filter({ hasText: "Assigned to you" }).click();
-    await header.locator('uui-button[label="Mark in progress"]').click();
-    await expect(header.getByText("In progress", { exact: true })).toBeVisible();
-    await header.locator('uui-button[label="Submit for review"]').click();
-    await expect(header.getByText("Awaiting review", { exact: true })).toBeVisible();
-    await expect(header.getByText("Update submitted for review.", { exact: true })).toBeVisible();
-    await expect(header.getByText("Status change", { exact: true })).toHaveCount(2);
+    await expect(fieldDetails).toBeVisible();
+    await fieldDetails.locator('uui-button[label="Mark in progress"]').click();
+    await expect(fieldDetails.getByText("In progress", { exact: true })).toBeVisible();
+    await fieldDetails.locator('uui-button[label="Submit for review"]').click();
+    await expect(fieldDetails.getByText("Awaiting review", { exact: true })).toBeVisible();
+    await expect(fieldDetails.getByText("Update submitted for review.", { exact: true })).toBeVisible();
+    await expect(fieldDetails.getByText("Status change", { exact: true })).toHaveCount(2);
     await capture(editor, testInfo, "field-awaiting-review");
-    const link = await header.locator('uui-button[label="Open property"]').getAttribute("href");
+    const link = await fieldDetails.locator('uui-button[label="Open property"]').getAttribute("href");
     expect(link).toContain("collaborationField=summary");
     expect(link).toContain("/invariant/view/content");
     expect(link).toContain("culture=");
-    await header.locator('uui-button[label="Open property"]').click();
+    await fieldDetails.locator('uui-button[label="Open property"]').click();
+    await expect(fieldDetails).toHaveCount(0);
     await expect(editor.locator('[data-mark="property:summary"]')).toBeVisible();
 
     await page.goto("/umbraco/section/content/dashboard/collaboration-discussions");
@@ -413,6 +422,16 @@ test("Editorial tasks reuse discussions and support assignment, list and board v
   try {
     const editor = await editorContext.newPage();
     await login(editor, { email, password });
+    await editor.goto("/umbraco/section/content/dashboard/collaboration-discussions#inbox");
+    const taskInbox = editor.locator("umbfy-collaboration-inbox");
+    const taskNotification = taskInbox.locator("article.notification").filter({ hasText: title }).first();
+    await taskNotification.locator('uui-button[label="Open task"]').click();
+    const taskDetails = editor.locator("umbfy-discussion-catalog-modal");
+    await expect(taskDetails.getByText(title, { exact: true })).toBeVisible();
+    await expect(editor).toHaveURL(/dashboard\/collaboration-discussions#inbox$/);
+    await capture(editor, testInfo, "inbox-task-sidebar");
+    await taskDetails.locator('uui-button[label="Close discussion"]').click();
+    await expect(taskDetails).toHaveCount(0);
     await editor.goto("/umbraco/section/content/dashboard/collaboration-discussions");
     const catalog = editor.locator("umbfy-collaboration-discussion-catalog");
     await catalog.locator('uui-tab[label="Tasks"]').click();
@@ -445,6 +464,11 @@ test("Editorial tasks reuse discussions and support assignment, list and board v
     await ownDetails.locator('uui-button[label="Edit task details"]').click();
     const edit = page.locator("umbfy-editorial-task-form");
     await expect(edit).toBeVisible();
+    await edit.locator('umbfy-assignee-input uui-button[label="Change assignee"]').click();
+    const editPicker = page.locator("umbfy-assignee-picker-modal");
+    await expect(editPicker.locator('uui-ref-node-user[name="CI Task Editor"]')).toBeVisible();
+    await editPicker.locator('uui-button[label="Close user picker"]').click();
+    await expect(editPicker).toHaveCount(0);
     // Changing details leaves the request state intact; reassigning resets it.
     await edit.locator('uui-button[label="Normal priority"]').click();
     await capture(page, testInfo, "task-edit-sidebar");
@@ -742,7 +766,12 @@ test("Task deadlines highlight overdue, due today and upcoming work", async ({ p
   await expect(todayRow).toHaveAttribute("data-task-deadline", "today");
   await expect(todayRow.getByText("Due today", { exact: true })).toBeVisible();
   await capture(page, testInfo, "task-deadline-header-changes");
-  await header.locator('uui-button[label="Close collaboration"]').click();
+  await todayRow.click();
+  await expect(sidebar.getByText(tasks[1].title, { exact: true })).toBeVisible();
+  await expect(sidebar.locator('[data-task-deadline="today"]').getByText("Due today", { exact: true })).toBeVisible();
+  await capture(page, testInfo, "header-task-sidebar");
+  await sidebar.locator('uui-button[label="Close discussion"]').click();
+  await expect(sidebar).toHaveCount(0);
 
   await openDocument(page, seed.articleKey);
   await page.getByRole("tab", { name: "Collaboration", exact: true }).click();

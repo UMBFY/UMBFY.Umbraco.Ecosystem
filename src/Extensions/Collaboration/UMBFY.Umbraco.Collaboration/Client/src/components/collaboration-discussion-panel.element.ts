@@ -10,8 +10,8 @@ import { collaborationRealtimeClient } from "../services/collaboration-realtime.
 import { taskDeadline } from "../services/editorial-task.model.js";
 import { renderTaskDeadline, TaskDeadlineClock, taskDeadlineStyles } from "../services/task-deadline.presentation.js";
 import { discussionScopeLabel, statusLabel } from "../services/property-discussion.model.js";
-import "./discussion-conversation.element.js";
-import type { DiscussionConversationElement } from "./discussion-conversation.element.js";
+import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
+import { DISCUSSION_CATALOG_MODAL } from "../services/discussion-catalog-modal.token.js";
 
 import type { CollaborationHeaderTab } from "../services/collaboration-header.model.js";
 
@@ -20,7 +20,7 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
   @property({ attribute: false }) tab: CollaborationHeaderTab = "messages";
   @state() private _items: InboxItem[] = [];
   @state() private _count?: number;
-  @state() private _selected?: DiscussionTarget;
+  @state() private _opening = false;
   @state() private _requests: DiscussionTarget[] = [];
   @state() private _requestMore = false;
   @state() private _unreadOnly = false;
@@ -73,12 +73,10 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
     this._count = undefined;
     this._items = [];
     this._requests = [];
-    this._selected = undefined;
     super.disconnectedCallback();
   }
   protected override willUpdate(changed: PropertyValues): void {
     if (changed.has("tab")) {
-      this.showList();
       if (this.tab === "changes") {
         this._requests = [];
         this._requestMore = false;
@@ -95,8 +93,6 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
       }));
     }
   }
-
-  showList(): void { this._selected = undefined; }
 
   refresh(): Promise<void> { return this.#load(false); }
 
@@ -131,7 +127,6 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
         if (request.signal.aborted) return;
         this._items = [];
         this._count = undefined;
-        if (this.tab === "messages") this._selected = undefined;
         this._error = "Messages unavailable. Try refreshing.";
       }
       if (this.tab === "changes") {
@@ -146,13 +141,8 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
           if (request.signal.aborted) return;
           this._requests = [];
           this._requestMore = false;
-          if (this.tab === "changes") this._selected = undefined;
           this._requestError = "Change requests unavailable. Try refreshing.";
         }
-      }
-      // Invalidation rechecks an open discussion instead of leaving old text visible.
-      if (this._selected && !request.signal.aborted) {
-        await this.shadowRoot?.querySelector<DiscussionConversationElement>("umbfy-discussion-conversation")?.refresh();
       }
     } finally {
       if (!request.signal.aborted) {
@@ -162,13 +152,27 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
     }
   }
 
-  async #openConversation(group: InboxConversation): Promise<void> {
-    this._selected = group.latest;
+  async #markRead(group: InboxConversation): Promise<void> {
     try {
       for (const item of group.notifications.filter(item => !item.read))
         await this.#api(INBOX_PATH + "/" + item.key, "PUT", { action: "read" });
-      await this.#load(false);
-    } catch { await this.#load(false); }
+    } catch { /* The next refresh will show any notification that could not be marked read. */ }
+    await this.refresh();
+  }
+
+  async #openDiscussion(target: DiscussionTarget, group?: InboxConversation): Promise<void> {
+    if (this._opening || !this.isConnected) return;
+    this._opening = true;
+    this.dispatchEvent(new CustomEvent("collaboration-open-discussion", { bubbles: true, composed: true }));
+    try {
+      const modal = umbOpenModal(this, DISCUSSION_CATALOG_MODAL, { data: target });
+      if (group) void this.#markRead(group);
+      await modal;
+    } catch { /* Dismissing the sidebar is normal. */ }
+    finally {
+      this._opening = false;
+      if (this.isConnected) await this.refresh();
+    }
   }
 
   override render() {
@@ -178,15 +182,6 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
     const section = location.pathname.includes("/section/media") ? "media" : "content";
     return html`
       <section class="panel">
-        ${this._selected ? html`
-          <div class="conversation-header">
-            <uui-button compact label=${requestsOnly ? "Back to changes" : "Back to messages"} @click=${() => { this._selected = undefined; }}>
-              <uui-icon name="icon-arrow-left"></uui-icon></uui-button>
-            <strong>Discussion</strong>
-          </div>
-          <umbfy-discussion-conversation .target=${this._selected}
-            @discussion-updated=${() => void this.refresh()}></umbfy-discussion-conversation>
-        ` : html`
               <div class="action-bar">
                 ${requestsOnly ? html`<strong>Pending tasks and changes</strong>` : html`
                   <uui-button compact look=${this._unreadOnly ? "secondary" : "primary"} label="All messages" @click=${() => { this._unreadOnly = false; }}>All</uui-button>
@@ -198,7 +193,7 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
               ${this._loading ? html`<uui-loader-bar></uui-loader-bar>` : nothing}
               <div class="rows">
                 ${requestsOnly ? html`
-                  ${this._requests.map(item => html`<button type="button" class="message-row" data-task-deadline=${taskDeadline(item.task, this.#deadlineClock.today)?.kind ?? nothing} @click=${() => { this._selected = item; }}>
+                  ${this._requests.map(item => html`<button type="button" class="message-row" data-task-deadline=${taskDeadline(item.task, this.#deadlineClock.today)?.kind ?? nothing} ?disabled=${this._opening} @click=${() => void this.#openDiscussion(item)}>
                     <span class="avatar"><uui-icon name="icon-chat"></uui-icon></span>
                     <span class="row-copy"><strong>${item.resourceName}</strong><span>${item.property?.target.propertyName ?? item.task?.title}</span>
                      <small data-discussion-scope>${discussionScopeLabel(item.property?.target, item.resourceCulture)}</small>
@@ -209,7 +204,7 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
                   ${!this._requests.length && !this._loading && !error ? html`<div class="empty"><strong>No pending tasks and changes</strong></div>` : nothing}
                   ${this._requestMore ? html`<small>More requests are available in Collaboration.</small>` : nothing}
                 ` : html`
-                ${groups.map(group => html`<button type="button" class="message-row" data-task-deadline=${taskDeadline(group.latest.task, this.#deadlineClock.today)?.kind ?? nothing} @click=${() => void this.#openConversation(group)}>
+                ${groups.map(group => html`<button type="button" class="message-row" data-task-deadline=${taskDeadline(group.latest.task, this.#deadlineClock.today)?.kind ?? nothing} ?disabled=${this._opening} @click=${() => void this.#openDiscussion(group.latest, group)}>
                   <span class="avatar"><uui-icon name=${group.latest.resourceKind === "media" ? "icon-picture" : "icon-document"}></uui-icon></span>
                   <span class="row-copy"><strong>${group.latest.resourceName}</strong>
                     <span>${inboxEventLabel(group.latest.eventType)}${group.latest.property ? " · " + group.latest.property.target.propertyName : group.latest.task ? " · " + group.latest.task.title : ""}</span>
@@ -224,7 +219,6 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
               <div class="footer"><uui-button look="secondary" label=${requestsOnly ? "Open collaboration dashboard" : "Open full collaboration inbox"}
                 href=${dashboardLink(section, requestsOnly ? "discussions" : "inbox")}>${requestsOnly ? "Collaboration" : "Open full inbox"}</uui-button>
                 ${requestsOnly ? html`<uui-button label="Open task dashboard" href=${dashboardLink(section, "tasks")}>Tasks</uui-button>` : ""}</div>
-            `}
       </section>`;
   }
 
@@ -235,8 +229,7 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
       :host { display: block; min-width: 0; }
       :host([hidden]) { display: none; }
       .panel { display: grid; gap: 12px; padding: 12px; box-sizing: border-box; color: var(--uui-color-text); }
-      .conversation-header, .action-bar { display: flex; align-items: center; gap: 6px; }
-      .conversation-header { padding-bottom: 6px; }
+      .action-bar { display: flex; align-items: center; gap: 6px; }
       .action-bar .refresh { margin-inline-start: auto; }
       .action-bar strong { font-size: var(--uui-type-small-size); }
       .rows { display: grid; gap: 3px; max-height: 48vh; overflow: auto; }
