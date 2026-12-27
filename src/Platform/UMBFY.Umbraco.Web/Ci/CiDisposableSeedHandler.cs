@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using Microsoft.AspNetCore.Identity;
 using UMBFY.Umbraco.Collaboration;
 using UMBFY.Umbraco.ContentGuard;
 using UMBFY.Umbraco.EnvironmentManager;
@@ -8,7 +9,9 @@ using UMBFY.Umbraco.MediaOrder;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Configuration;
 using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Scoping;
+using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Serialization;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.OperationStatus;
@@ -49,6 +52,8 @@ public sealed class CiDisposableSeedHandler
     private readonly IShortStringHelper _shortStringHelper;
     private readonly IConfigurationEditorJsonSerializer _serializer;
     private readonly ICoreScopeProvider _scopes;
+    private readonly IUserService _users;
+    private readonly IBackOfficeUserManager _backOfficeUsers;
 
     public CiDisposableSeedHandler(
         IRuntimeState runtime,
@@ -60,7 +65,9 @@ public sealed class CiDisposableSeedHandler
         IContentService content,
         IShortStringHelper shortStringHelper,
         IConfigurationEditorJsonSerializer serializer,
-        ICoreScopeProvider scopes)
+        ICoreScopeProvider scopes,
+        IUserService users,
+        IBackOfficeUserManager backOfficeUsers)
     {
         _runtime = runtime;
         _umbracoVersion = umbracoVersion;
@@ -72,6 +79,8 @@ public sealed class CiDisposableSeedHandler
         _shortStringHelper = shortStringHelper;
         _serializer = serializer;
         _scopes = scopes;
+        _users = users;
+        _backOfficeUsers = backOfficeUsers;
     }
 
     /// <summary>
@@ -114,7 +123,8 @@ public sealed class CiDisposableSeedHandler
         await EnsurePublishedAsync(ArticleKey, ArticleName, home.Id, home, ArticleName, ArticleSummary, cancellationToken)
             .ConfigureAwait(false);
         UnpublishStarterRoots();
-        await WriteManifestAsync(cancellationToken).ConfigureAwait(false);
+        var collaborationEditors = await EnsureCollaborationEditorsAsync(cancellationToken).ConfigureAwait(false);
+        await WriteManifestAsync(collaborationEditors, cancellationToken).ConfigureAwait(false);
         Console.WriteLine("[UMBFY] Disposable CI content is published. Seed manifest written. Credentials are not included.");
     }
 
@@ -325,7 +335,88 @@ public sealed class CiDisposableSeedHandler
 #pragma warning restore CS0618
     }
 
-    private async Task WriteManifestAsync(CancellationToken cancellationToken)
+    // Browser scenarios exercise Collaboration, not Umbraco's user-creation endpoint.
+    // Seed distinct, least-privilege editors before the host is exposed to Playwright.
+    // Use the same eager write lock as content seeding to avoid SQLite read-to-write
+    // upgrade contention with hosted package jobs. Never include passwords in the manifest.
+    private async Task<Dictionary<string, object>> EnsureCollaborationEditorsAsync(CancellationToken cancellationToken)
+    {
+        var editors = new Dictionary<string, object>(StringComparer.Ordinal);
+        string? password = Environment.GetEnvironmentVariable("UMBFY_CI_COLLABORATION_EDITOR_PASSWORD");
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            return editors;
+        }
+
+        if (_backOfficeUsers is not UserManager<BackOfficeIdentityUser> manager)
+        {
+            throw new InvalidOperationException("CI backoffice user manager is unavailable.");
+        }
+
+        var scenarios = new (string Scenario, string Email, string Name)[]
+        {
+            ("mentions", "ci-collaboration-editor@umbfy.test", "CI Collaboration Editor"),
+            ("fieldRequests", "ci-field-request-editor@umbfy.test", "CI Field Editor"),
+            ("tasks", "ci-editorial-task@umbfy.test", "CI Task Editor"),
+            ("reminders", "ci-reminders@umbfy.test", "CI Reminder Editor"),
+            ("deadlines", "ci-deadlines@umbfy.test", "CI Deadline Editor"),
+        };
+
+        foreach (var (scenario, email, name) in scenarios)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            // A transient seed retry may find an editor created by an earlier attempt.
+            await LockedAsync(async () =>
+            {
+                if (_users.GetByEmail(email) is null)
+                {
+                    Attempt<UserCreationResult, UserOperationStatus> created = await _users.CreateAsync(
+                        Constants.Security.SuperUserKey,
+                        new UserCreateModel
+                        {
+                            Email = email,
+                            UserName = email,
+                            Name = name,
+                            Kind = UserKind.Default,
+                            UserGroupKeys = new HashSet<Guid> { Guid.Parse("44dc260e-b4d4-4dd9-9081-eec5598f1641") },
+                        },
+                        approveUser: true).ConfigureAwait(false);
+                    if (!created.Success)
+                    {
+                        throw new InvalidOperationException($"CI editor create failed for {scenario}: {created.Status}");
+                    }
+                }
+
+                return true;
+            }).ConfigureAwait(false);
+
+            await LockedAsync(async () =>
+            {
+                BackOfficeIdentityUser identity = await manager.FindByEmailAsync(email).ConfigureAwait(false)
+                    ?? throw new InvalidOperationException($"CI editor identity is unavailable for {scenario}.");
+                if (!await manager.CheckPasswordAsync(identity, password).ConfigureAwait(false))
+                {
+                    IdentityResult result = await manager.HasPasswordAsync(identity).ConfigureAwait(false)
+                        ? await manager.ResetPasswordAsync(identity, await manager.GeneratePasswordResetTokenAsync(identity).ConfigureAwait(false), password).ConfigureAwait(false)
+                        : await manager.AddPasswordAsync(identity, password).ConfigureAwait(false);
+                    if (!result.Succeeded)
+                    {
+                        throw new InvalidOperationException($"CI editor password was rejected for {scenario}.");
+                    }
+                }
+
+                return true;
+            }).ConfigureAwait(false);
+
+            var user = _users.GetByEmail(email)
+                ?? throw new InvalidOperationException($"CI editor is unavailable for {scenario}.");
+            editors.Add(scenario, new { email, key = user.Key });
+        }
+
+        return editors;
+    }
+
+    private async Task WriteManifestAsync(Dictionary<string, object> collaborationEditors, CancellationToken cancellationToken)
     {
         string? path = Environment.GetEnvironmentVariable("UMBFY_CI_SEED_MANIFEST");
         if (string.IsNullOrWhiteSpace(path))
@@ -357,6 +448,7 @@ public sealed class CiDisposableSeedHandler
             articleName = ArticleName,
             homeSummary = HomeSummary,
             articleSummary = ArticleSummary,
+            collaborationEditors,
             packages = new[]
             {
                 Package(_host.HubPackageId, typeof(IHubModule)),

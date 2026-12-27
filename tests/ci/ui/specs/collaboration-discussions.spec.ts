@@ -1,10 +1,24 @@
 import { test, expect } from "@playwright/test";
-import { randomUUID } from "node:crypto";
 import { login, openDocument, readRememberedBearer } from "../helpers/backoffice.js";
-import { capture, readSeed } from "../helpers/evidence.js";
+import { capture, readSeed, type SeedManifest } from "../helpers/evidence.js";
+
+function scenarioEditor(seed: SeedManifest, scenario: string) {
+  const editor = seed.collaborationEditors?.[scenario];
+  const password = process.env.UMBFY_CI_COLLABORATION_EDITOR_PASSWORD;
+  if (!editor?.email || !editor.key || !password)
+    throw new Error("Missing disposable Collaboration editor fixture: " + scenario);
+  return { ...editor, password };
+}
 
 test("Collaboration discussions persist across a reload", async ({ page }, testInfo) => {
   const seed = await readSeed();
+  const editors = seed.collaborationEditors ?? {};
+  expect(Object.keys(editors).sort()).toEqual(["deadlines", "fieldRequests", "mentions", "reminders", "tasks"]);
+  expect(new Set(Object.values(editors).map(editor => editor.key)).size).toBe(5);
+  for (const editor of Object.values(editors)) {
+    expect(editor.key).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(editor.email).toMatch(/@umbfy\.test$/);
+  }
   expect(seed.packages.find(p => p.id === "UMBFY.Umbraco.Collaboration")?.version)
     .toMatch(/^2\.0\.0-preview\.2/);
   const manifest = await page.request.get("/App_Plugins/UMBFY.Collaboration/umbraco-package.json");
@@ -61,20 +75,7 @@ test("Collaboration discussions persist across a reload", async ({ page }, testI
 test("Collaboration mentions and replies reach the correct inbox", async ({ page, browser }, testInfo) => {
   const seed = await readSeed();
   await login(page);
-  const headers = { Authorization: "Bearer " + readRememberedBearer(page) };
-  const email = "ci-collaboration-editor@umbfy.test";
-  const password = "Ci!9a" + randomUUID();
-  const created = await page.request.post("/umbraco/management/api/v1/user", {
-    headers, data: { email, userName: email, name: "CI Collaboration Editor",
-      userGroupIds: [{ id: "44dc260e-b4d4-4dd9-9081-eec5598f1641" }] },
-  });
-  expect(created.ok(), "create disposable second editor").toBe(true);
-  const editorId = created.headers()["umb-generated-resource"];
-  expect(editorId, "created editor key").toBeTruthy();
-  const changed = await page.request.post("/umbraco/management/api/v1/user/" + editorId + "/change-password", {
-    headers, data: { newPassword: password },
-  });
-  expect(changed.ok(), "set disposable editor password").toBe(true);
+  const { email, password } = scenarioEditor(seed, "mentions");
 
   await openDocument(page, seed.articleKey);
   await page.getByRole("tab", { name: "Collaboration", exact: true }).click();
@@ -141,9 +142,21 @@ test("Collaboration mentions and replies reach the correct inbox", async ({ page
     await inbox.locator('uui-button[label="Open discussion"]').click();
     const editorView = editor.locator("umbfy-collaboration-discussions");
     await expect(editorView.locator("uui-box").filter({ hasText: message }).last()).toBeVisible();
-    await expect(editorView.locator('uui-textarea[label="Write a reply"]')).toBeVisible();
-    await editorView.locator('uui-textarea[label="Write a reply"] textarea').fill("The article has been validated.");
-    await editorView.locator('uui-button[label="Post reply"]').click();
+    // Wait for the selected discussion's replies and the native workspace to settle.
+    // On U17 the workspace's initial name-field autofocus can otherwise steal input.
+    await expect(editorView.getByText("No replies yet.", { exact: true })).toBeVisible();
+    const replyInput = editorView.locator('uui-textarea[label="Write a reply"] textarea');
+    await replyInput.click();
+    await expect(replyInput).toBeFocused();
+    await replyInput.fill("The article has been validated.");
+    await expect(replyInput).toHaveValue("The article has been validated.");
+    await expect(editor.getByRole("textbox", { name: "Enter a name..." })).toHaveValue(seed.articleName);
+    const replyButton = editorView.locator('uui-button[label="Post reply"]');
+    await expect(replyButton).toBeEnabled();
+    const replyResponse = editor.waitForResponse(r =>
+      r.request().method() === "POST" && r.url().includes("/collaboration/discussions/content/") && r.url().endsWith("/replies"));
+    await replyButton.click();
+    expect((await replyResponse).ok(), "editor reply API response").toBe(true);
     await expect(editorView.getByText("The article has been validated.", { exact: true })).toBeVisible();
 
     await page.goto("/umbraco/section/content/dashboard/collaboration-inbox");
@@ -201,18 +214,7 @@ test("Field discussions and assigned content requests preserve the exact propert
   const seed = await readSeed();
   await login(page);
   const headers = { Authorization: "Bearer " + readRememberedBearer(page) };
-  const email = "ci-field-request-editor@umbfy.test";
-  const password = "Ci!9a" + randomUUID();
-  const created = await page.request.post("/umbraco/management/api/v1/user", {
-    headers, data: { email, userName: email, name: "CI Field Editor",
-      userGroupIds: [{ id: "44dc260e-b4d4-4dd9-9081-eec5598f1641" }] },
-  });
-  expect(created.ok()).toBe(true);
-  const editorId = created.headers()["umb-generated-resource"];
-  expect(editorId).toBeTruthy();
-  expect((await page.request.post("/umbraco/management/api/v1/user/" + editorId + "/change-password", {
-    headers, data: { newPassword: password },
-  })).ok()).toBe(true);
+  const { email, password } = scenarioEditor(seed, "fieldRequests");
 
   await openDocument(page, seed.articleKey);
   const path = "/umbraco/management/api/v1/umbfy/collaboration/discussions/content/" + seed.articleKey;
@@ -322,19 +324,7 @@ test("Field discussions and assigned content requests preserve the exact propert
 test("Editorial tasks reuse discussions and support assignment, list and board views", async ({ page, browser }, testInfo) => {
   const seed = await readSeed();
   await login(page);
-  const headers = { Authorization: "Bearer " + readRememberedBearer(page) };
-  const email = "ci-editorial-task-" + randomUUID().slice(0, 8) + "@umbfy.test";
-  const password = "Ci!9a" + randomUUID();
-  const created = await page.request.post("/umbraco/management/api/v1/user", {
-    headers, data: { email, userName: email, name: "CI Task Editor",
-      userGroupIds: [{ id: "44dc260e-b4d4-4dd9-9081-eec5598f1641" }] },
-  });
-  expect(created.ok()).toBe(true);
-  const editorId = created.headers()["umb-generated-resource"];
-  expect(editorId).toBeTruthy();
-  expect((await page.request.post("/umbraco/management/api/v1/user/" + editorId + "/change-password", {
-    headers, data: { newPassword: password },
-  })).ok()).toBe(true);
+  const { email, password } = scenarioEditor(seed, "tasks");
   const title = "Update homepage introduction";
   await openDocument(page, seed.articleKey);
   await page.getByRole("tab", { name: "Collaboration", exact: true }).click();
@@ -507,18 +497,7 @@ test("Editorial task reminders reach the assignee once per deadline and stage", 
   const seed = await readSeed();
   await login(page);
   const headers = { Authorization: "Bearer " + readRememberedBearer(page) };
-  const email = "ci-reminders-" + randomUUID().slice(0, 8) + "@umbfy.test";
-  const password = "Ci!9a" + randomUUID();
-  const created = await page.request.post("/umbraco/management/api/v1/user", {
-    headers, data: { email, userName: email, name: "CI Reminder Editor",
-      userGroupIds: [{ id: "44dc260e-b4d4-4dd9-9081-eec5598f1641" }] },
-  });
-  expect(created.ok()).toBe(true);
-  const assigneeKey = created.headers()["umb-generated-resource"];
-  expect(assigneeKey).toBeTruthy();
-  expect((await page.request.post("/umbraco/management/api/v1/user/" + assigneeKey + "/change-password", {
-    headers, data: { newPassword: password },
-  })).ok()).toBe(true);
+  const { email, password, key: assigneeKey } = scenarioEditor(seed, "reminders");
 
   const editorContext = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL });
   try {
@@ -624,17 +603,7 @@ test("Task deadlines highlight overdue, due today and upcoming work", async ({ p
   const seed = await readSeed();
   await login(page);
   const headers = { Authorization: "Bearer " + readRememberedBearer(page) };
-  const email = "ci-deadlines-" + randomUUID().slice(0, 8) + "@umbfy.test";
-  const created = await page.request.post("/umbraco/management/api/v1/user", {
-    headers, data: { email, userName: email, name: "CI Deadline Editor",
-      userGroupIds: [{ id: "44dc260e-b4d4-4dd9-9081-eec5598f1641" }] },
-  });
-  expect(created.ok()).toBe(true);
-  const assigneeKey = created.headers()["umb-generated-resource"];
-  expect(assigneeKey).toBeTruthy();
-  expect((await page.request.post("/umbraco/management/api/v1/user/" + assigneeKey + "/change-password", {
-    headers, data: { newPassword: "Ci!9a" + randomUUID() },
-  })).ok()).toBe(true);
+  const { key: assigneeKey } = scenarioEditor(seed, "deadlines");
 
   // The UI compares the editor's calendar, not UTC timestamps or elapsed hours.
   const dates = await page.evaluate(() => [-2, 0, 1, 3, 7].map(offset => {
