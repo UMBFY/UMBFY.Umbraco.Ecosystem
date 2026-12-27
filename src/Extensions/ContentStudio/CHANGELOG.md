@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### Next
+- **Changed:** Content Studio stands in the side navigation of the UMBFY section, together with the other UMBFY packages. Old
+  links and bookmarks lead there. Who may use it stays the same: the Content Studio section in the user group.
+- **Changed:** AI connectors and Settings are listed only for people who may open Umbraco's Settings; for others these pages
+  could only say that they have no access.
 - **Changed:** Business & Brand is new. Every question says what it is for and shows an example, the seven answers that matter
   most are listed first, and everything is saved with one button. The page says whether AI uses the profile, on which websites,
   and which answers AI never gets (contact details, legal name, logos, colours, fonts and notes).

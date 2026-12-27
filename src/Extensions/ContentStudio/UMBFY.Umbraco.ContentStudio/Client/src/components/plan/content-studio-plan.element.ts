@@ -5,7 +5,7 @@ import { onRequestChange, requestAuth } from "../requests/content-requests.share
 import { planNote, type PlanTopic } from "./plan-note.js";
 
 /** Where a site is connected to UMBFY and its licences open. The Hub is installed together with this package. */
-const HUB_HREF = "/umbraco/section/umbfy";
+const HUB_HREF = "/umbraco/section/umbfy/view/licences";
 
 /** Several notes can be on one screen. They share one question to the server. */
 let shared: { at: number; plan: Promise<ContentStudioPlan> } | undefined;

@@ -5,6 +5,7 @@ import {
   formatChecked,
   packageInitials,
   packageLicence,
+  packageLicenceDetails,
   packageStatus,
   packageUpdate,
   sortPackages,
@@ -170,5 +171,15 @@ describe("usage statistics prompt", () => {
     expect(shouldAskForUsageStatistics({ ...base, canChange: false })).toBe(false);
     expect(shouldAskForUsageStatistics({ ...base, allowed: false })).toBe(false);
     expect(shouldAskForUsageStatistics(undefined)).toBe(false);
+  });
+});
+
+describe("packageLicenceDetails", () => {
+  const pkg = (over: Partial<HubPackageDto>): HubPackageDto => ({ id: "x", name: "X", description: "", version: "1.0.0", status: "Active", capabilities: [], ...over });
+
+  it("keeps plan, status and sites apart and flags a licence problem", () => {
+    expect(packageLicenceDetails(pkg({ licensePlan: "Agency", licenseStatus: "Active", licenseSites: 5 }))).toMatchObject({ plan: "Agency", status: "Active", sites: 5, tone: "positive" });
+    expect(packageLicenceDetails(pkg({ licensePlan: "Agency", licenseStatus: "Expired" })).tone).toBe("warning");
+    expect(packageLicenceDetails(pkg({}))).toEqual({ plan: undefined, status: undefined, sites: undefined, manageUrl: undefined, tone: "default" });
   });
 });

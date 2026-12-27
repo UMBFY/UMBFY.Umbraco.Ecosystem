@@ -39,7 +39,7 @@ store AI provider credentials or enable the generation worker (see below).
 
 ## What you get in 0.3.0
 
-- **Content Studio section** with everything in one place. Administrators see it after installing; give other user groups the
+- **Content Studio in the UMBFY section** with everything in one place. Administrators see it after installing; give other user groups the
   section "Content Studio" in Umbraco.
 - **Document workspace view "Health & SEO"** showing scores, coverage, findings and remediation for the open page.
 - **Hub registration** with public diagnostics (version, features, no content writes).

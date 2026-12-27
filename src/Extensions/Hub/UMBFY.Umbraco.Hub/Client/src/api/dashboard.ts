@@ -59,6 +59,18 @@ export function packageLicence(pkg: HubPackageDto): { label: string; tone: HubTo
   return { label: [plan, status, sites].filter(Boolean).join(" · "), tone: "positive" };
 }
 
+/** The licence of one package, field by field, for the Licences page. */
+export function packageLicenceDetails(pkg: HubPackageDto): { plan?: string; status?: string; sites?: number; manageUrl?: string; tone: HubTone } {
+  const status = pkg.licenseStatus?.trim() || undefined;
+  return {
+    plan: pkg.licensePlan?.trim() || undefined,
+    status,
+    sites: pkg.licenseSites || undefined,
+    manageUrl: pkg.manageSubscriptionUrl?.trim() || undefined,
+    tone: !status ? "default" : LICENCE_PROBLEMS.test(status) ? "warning" : "positive",
+  };
+}
+
 /** Everything that needs a person, most serious first. Empty when all is well. */
 export function attentionItems(packages: HubPackageDto[], summary?: HubSummaryDto): HubAttentionItem[] {
   const items: HubAttentionItem[] = [];

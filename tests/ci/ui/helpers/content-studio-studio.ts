@@ -2,7 +2,11 @@ import { expect, type Page } from "@playwright/test";
 
 /** M3.10.1 Unified Studio section helpers. */
 
+/** The old address. The Hub leads it to `/umbraco/section/umbfy/content-studio`. */
 export const STUDIO_SECTION_PATH = "/umbraco/section/content-studio";
+
+/** Content Studio's links are in the side navigation of the UMBFY section. */
+export const STUDIO_NAV = "umbfy-hub-navigation";
 
 export async function openStudioSection(page: Page, view = "overview"): Promise<void> {
   await page.goto(`${STUDIO_SECTION_PATH}/view/${view}`);
@@ -13,7 +17,7 @@ export async function openStudioSection(page: Page, view = "overview"): Promise<
 }
 
 export async function expectStudioNavVisible(page: Page): Promise<void> {
-  const nav = page.locator("umbfy-content-studio-section-main-views");
+  const nav = page.locator(STUDIO_NAV);
   await expect(nav.getByText(/^Write$/).first()).toBeVisible({ timeout: 30_000 });
   await expect(nav.getByText(/^Your website$/).first()).toBeVisible({ timeout: 15_000 });
   await expect(nav.getByText(/^Manage$/).first()).toBeVisible({ timeout: 15_000 });
@@ -47,10 +51,10 @@ export async function expectOverviewReady(page: Page): Promise<void> {
 }
 
 export async function navigateStudioView(page: Page, pathname: string): Promise<void> {
-  await page.locator("umbfy-content-studio-section-main-views a").filter({ hasText: new RegExp(pathname === "overview" ? "^Overview$" : pathname, "i") }).first().click().catch(async () => {
+  await page.locator(`${STUDIO_NAV} a`).filter({ hasText: new RegExp(pathname === "overview" ? "^Overview$" : pathname, "i") }).first().click().catch(async () => {
     await page.goto(`${STUDIO_SECTION_PATH}/view/${pathname}`);
   });
-  await page.waitForURL(new RegExp(`/section/content-studio/view/${pathname}`), { timeout: 30_000 });
+  await page.waitForURL(new RegExp(`/section/umbfy/content-studio/view/${pathname}`), { timeout: 30_000 });
 }
 
 export async function selectStudioWebsite(page: Page, optionTextOrValue: string): Promise<string> {

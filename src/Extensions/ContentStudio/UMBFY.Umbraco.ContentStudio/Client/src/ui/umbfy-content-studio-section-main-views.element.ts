@@ -46,6 +46,10 @@ export class UmbfyContentStudioSectionMainViewsElement extends UmbLitElement {
   @property({ type: String, attribute: "section-alias" })
   sectionAlias?: string;
 
+  /** The UMBFY section around it has the navigation. */
+  @property({ type: Boolean, reflect: true })
+  hosted = false;
+
   @state()
   private _views: StudioSectionViewManifest[] = [];
 
@@ -177,17 +181,24 @@ export class UmbfyContentStudioSectionMainViewsElement extends UmbLitElement {
     `;
   }
 
+  /** Without a Hub that shows every package in one navigation. */
+  #renderNavigation() {
+    return html`
+      <aside class="studio-nav" aria-label=${this.localize.term("contentStudio_sectionLabel")}>
+        <div class="studio-brand">
+          <umb-icon name="icon-wand"></umb-icon>
+          <span>${this.localize.term("contentStudio_sectionLabel")}</span>
+        </div>
+        ${GROUP_ORDER.map((group) => this.#renderNavGroup(group))}
+      </aside>
+    `;
+  }
+
   override render() {
     return this._routes.length > 0
       ? html`
           <div class="studio-shell" data-testid="cs-studio-shell">
-            <aside class="studio-nav" aria-label=${this.localize.term("contentStudio_sectionLabel")}>
-              <div class="studio-brand">
-                <umb-icon name="icon-wand"></umb-icon>
-                <span>${this.localize.term("contentStudio_sectionLabel")}</span>
-              </div>
-              ${GROUP_ORDER.map((group) => this.#renderNavGroup(group))}
-            </aside>
+            ${this.hosted ? nothing : this.#renderNavigation()}
             <div class="studio-main">
               <umbfy-content-studio-studio-toolbar
                 .snapshot=${this._snapshot}
@@ -224,6 +235,11 @@ export class UmbfyContentStudioSectionMainViewsElement extends UmbLitElement {
         min-height: 0;
         background: var(--uui-color-surface);
         color: var(--uui-color-text);
+      }
+
+      :host([hosted]) .studio-shell {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr);
       }
 
       .studio-nav {

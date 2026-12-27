@@ -4,8 +4,15 @@
 
 Version 1.1.0. Needs `UMBFY.Umbraco.Shared` 1.2.0, so publish that first.
 
+### Changed
+
+- **One UMBFY section with a side navigation**, like Settings: Dashboard, a group per package that can be folded, and
+  Account. Packages that support it (Content Studio first) no longer have their own item in the top bar. People see only the
+  packages their user group may open; user groups do not change. Old addresses lead to the new ones.
+
 ### Added
 
+- **Licences** page: plan, status and covered sites of every package, with the UMBFY account next to it.
 - **Plan allowances.** A package can ask the UMBFY portal how much of a plan's lifetime total a website has left (for
   example "5 created pages on the free plan"), hold units before the work starts and give them back when it fails:
   `IUmbfyAllowanceClient` in Shared. Only ids and counts are sent, never content. No answer is not permission.
