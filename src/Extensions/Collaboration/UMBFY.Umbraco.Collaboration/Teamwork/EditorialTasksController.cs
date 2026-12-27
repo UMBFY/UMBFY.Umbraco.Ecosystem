@@ -27,6 +27,7 @@ public sealed class EditorialTasksController(IEditorialTaskStore tasks, IDiscuss
             return BadRequest("Invalid task filters.");
         List<DiscussionCatalogItem> items = [];
         Dictionary<DiscussionResource, bool> permissions = [];
+        bool managesTasks = await access.CanManageTasksAsync(actor, cancellationToken).ConfigureAwait(false);
         int permitted = 0, offset = 0;
         while (true)
         {
@@ -36,7 +37,7 @@ public sealed class EditorialTasksController(IEditorialTaskStore tasks, IDiscuss
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 DiscussionThread thread = row.Thread;
-                if (EditorialTaskRules.View(thread, actor) is not { } view ||
+                if (EditorialTaskRules.View(thread, actor, managesTasks) is not { } view ||
                     (scope == "assigned" && !view.IsAssignee) || (scope == "created" && !view.IsCreator) ||
                     (!view.IsAssignee && !view.IsCreator)) continue;
                 if (!permissions.TryGetValue(row.Resource, out bool allowed))
@@ -51,7 +52,7 @@ public sealed class EditorialTasksController(IEditorialTaskStore tasks, IDiscuss
                 items.Add(new(row.Resource.Kind, row.Resource.Key, thread.ThreadKey,
                     names.TryGetDisplayName(row.Resource.ToCollaborationResource()) ?? "Task resource",
                     view.Title, thread.AuthorName, thread.Status, thread.CreatedUtc, thread.UpdatedUtc,
-                    await PropertyDiscussionProjection.ViewAsync(properties, actor, row.Resource, thread, cancellationToken).ConfigureAwait(false), view));
+                    await PropertyDiscussionProjection.ViewAsync(properties, actor, row.Resource, thread, cancellationToken, managesTasks).ConfigureAwait(false), view));
             }
             if (batch.Count < 100) return Ok(new DiscussionCatalogPage(items, false));
             offset += batch.Count;

@@ -4,6 +4,14 @@
 
 ### Added (V2 development preview)
 
+- **Administrators can finish tasks for others:** an active Umbraco administrator with access to the item can resolve, cancel, reopen, send back, edit and reassign any task or field request, so a task is not stuck when its creator leaves. The timeline shows who did it, and the creator is notified when still active. Starting and submitting the work stays with the assignee; other people's text stays theirs.
+
+- **Cleanup of deleted items:** permanently deleting a content or media item, or emptying the recycle bin, removes its discussions, replies, tasks and notifications from the database. Items in the recycle bin keep them.
+
+- **Lighter header:** the Changes tab reads the signed-in editor's own active tasks from the database instead of checking every open discussion on the site. The preview-only `mine` parameter of `discussion-catalog` is gone; use `tasks?scope=all&status=active`.
+
+- **Database tests:** package install, upgrade, all discussion stores and the cleanup run in a real Umbraco 17 and 18 site, on SQLite and SQL Server.
+
 - **Task deadline highlights:** active overdue tasks are red, while due-today and upcoming (next three calendar days) tasks are amber with explicit relative-date labels. The list, board, Inbox, header Messages/Changes, the content/media workspace and task activity sidebar reuse the same browser-local deadline presentation. Completed and cancelled tasks remain neutral; long-lived views refresh at calendar rollover. No changes to reminder emission or permissions.
 
 - **Automatic task reminders:** one upcoming and one overdue in-app event per task/assignee/deadline, using the existing recipient inbox, permissions and durable event-key index. Site-wide enablement, calendar time zone, lead days and scan interval are configurable; completed, reassigned or rescheduled reminders are hidden. No additional schema or native content writes.

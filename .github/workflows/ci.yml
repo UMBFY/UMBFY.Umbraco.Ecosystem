@@ -243,6 +243,49 @@ jobs:
       - name: Table rules
         run: dotnet test src/Extensions/ContentStudio/tests/UMBFY.Umbraco.ContentStudio.Tests -c Release -p:UmbracoChannel=${{ matrix.umbraco }} --filter "FullyQualifiedName~ContentStudioSqlServerSchemaTests"
 
+  # Collaboration on SQL Server, for both Umbraco versions: package migrations, discussion stores and cleanup in a real
+  # site. Without COLLABORATION_SQLSERVER_CONNECTION the same tests use SQLite, as in the ci job: keep it set here.
+  collaboration-sqlserver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        umbraco: ['17', '18']
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_SA_PASSWORD: "Your_password123"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Your_password123' -C -Q 'SELECT 1' || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+          --health-start-period 30s
+    env:
+      COLLABORATION_SQLSERVER_CONNECTION: "Server=127.0.0.1,1433;User Id=sa;Password=Your_password123;TrustServerCertificate=True;Encrypt=True"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Site tests
+        run: dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.HostTests -c Release -p:UmbracoChannel=${{ matrix.umbraco }}
+
   # The packages as a customer gets them: packed with the release scripts, checked, and installed in a new site.
   content-studio-packages:
     runs-on: ubuntu-latest

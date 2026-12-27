@@ -14,7 +14,7 @@ public sealed class DiscussionCatalogController(IDiscussionCatalogStore store, I
 {
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] string? kind = null, [FromQuery] string? status = null,
-        [FromQuery] int skip = 0, [FromQuery] int take = 25, CancellationToken cancellationToken = default, [FromQuery] bool mine = false)
+        [FromQuery] int skip = 0, [FromQuery] int take = 25, CancellationToken cancellationToken = default)
     {
         if (User.Identity is not { IsAuthenticated: true } identity || identity.GetUserKey() is not Guid actor || actor == Guid.Empty)
             return Unauthorized();
@@ -22,6 +22,7 @@ public sealed class DiscussionCatalogController(IDiscussionCatalogStore store, I
             return BadRequest("Invalid filter or paging.");
 
         // Count only authorized results; never expose raw database totals, identifiers or snippets.
+        bool managesTasks = await access.CanManageTasksAsync(actor, cancellationToken).ConfigureAwait(false);
         int permitted = 0, offset = 0;
         List<DiscussionCatalogItem> items = [];
         Dictionary<DiscussionResource, bool> permissions = [];
@@ -38,9 +39,6 @@ public sealed class DiscussionCatalogController(IDiscussionCatalogStore store, I
                     permissions[row.Resource] = allowed;
                 }
 
-                if (mine && (EditorialTaskRules.For(row.Thread) is null || row.Thread.Resolved || row.Thread.Deleted ||
-                    (row.Thread.AuthorKey != actor && EditorialTaskRules.For(row.Thread)?.AssigneeKey != actor)))
-                    continue;
                 if (!allowed || !await PropertyDiscussionProjection.CanReadAsync(properties, actor, row.Thread, cancellationToken).ConfigureAwait(false) || permitted++ < skip)
                     continue;
                 if (items.Count == take)
@@ -51,7 +49,7 @@ public sealed class DiscussionCatalogController(IDiscussionCatalogStore store, I
                 items.Add(new(row.Resource.Kind, row.Resource.Key, thread.ThreadKey,
                     names.TryGetDisplayName(row.Resource.ToCollaborationResource()) ?? "Discussion item",
                     preview, thread.AuthorName, thread.Status,
-                    thread.CreatedUtc, thread.UpdatedUtc, await PropertyDiscussionProjection.ViewAsync(properties, actor, row.Resource, thread, cancellationToken).ConfigureAwait(false), EditorialTaskRules.View(thread, actor)));
+                    thread.CreatedUtc, thread.UpdatedUtc, await PropertyDiscussionProjection.ViewAsync(properties, actor, row.Resource, thread, cancellationToken, managesTasks).ConfigureAwait(false), EditorialTaskRules.View(thread, actor, managesTasks)));
             }
 
             if (batch.Count < 100)

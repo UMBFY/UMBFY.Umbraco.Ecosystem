@@ -2,6 +2,7 @@ using UMBFY.Umbraco.Collaboration.Contracts;
 using UMBFY.Umbraco.Collaboration.Services;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Models.Membership;
+using Umbraco.Extensions;
 
 namespace UMBFY.Umbraco.Collaboration.Teamwork;
 
@@ -11,6 +12,11 @@ public sealed class UmbracoDiscussionResourceAccess(
     IMediaService mediaService,
     IUserService userService) : IDiscussionResourceAccess
 {
+    public async Task<bool> CanManageTasksAsync(Guid actorKey, CancellationToken cancellationToken) =>
+        actorKey != Guid.Empty &&
+        await userService.GetAsync(actorKey).ConfigureAwait(false) is { IsApproved: true, IsLockedOut: false } user &&
+        user.IsAdmin();
+
     public async Task<bool> CanAccessAsync(
         Guid actorKey, DiscussionResource resource, CancellationToken cancellationToken)
     {

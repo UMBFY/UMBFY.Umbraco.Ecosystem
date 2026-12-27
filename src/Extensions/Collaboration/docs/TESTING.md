@@ -21,6 +21,10 @@ dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.Tests
 dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.ArchitectureTests/UMBFY.Umbraco.Collaboration.ArchitectureTests.csproj -c Release
 dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.IntegrationTests/UMBFY.Umbraco.Collaboration.IntegrationTests.csproj -c Release
 
+# Migrations, stores and cleanup in a real site: SQLite, or SQL Server when COLLABORATION_SQLSERVER_CONNECTION is set.
+dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.HostTests -c Release
+dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.HostTests -c Release -p:UmbracoChannel=17
+
 .\scripts\Pack-Extension.ps1 -Name Collaboration
 .\scripts\Validate-Package.ps1 -Name Collaboration
 .\scripts\Validate-Collaboration-PackageContent.ps1

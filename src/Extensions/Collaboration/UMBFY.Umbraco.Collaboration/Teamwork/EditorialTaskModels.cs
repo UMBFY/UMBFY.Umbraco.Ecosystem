@@ -23,12 +23,13 @@ public static class EditorialTaskRules
         thread.Task ?? (thread.Property is { RequestType: "change-request", AssigneeKey: Guid key } property
             ? new(key, property.AssigneeName ?? "Editor", property.RequestState ?? "open") : null);
 
-    public static EditorialTaskView? View(DiscussionThread thread, Guid actor)
+    public static EditorialTaskView? View(DiscussionThread thread, Guid actor, bool managesTasks = false)
     {
         if (thread.Deleted || For(thread) is not { } task) return null;
         return new(task.Title ?? thread.Body[..Math.Min(160, thread.Body.Length)], task.Priority, task.DueDate,
             task.AssigneeName, task.AssigneeKey == actor, thread.AuthorKey == actor,
-            thread.AuthorKey == actor && !thread.Resolved, thread.Status, PropertyDiscussionRules.Actions(thread, actor));
+            (managesTasks || thread.AuthorKey == actor) && !thread.Resolved, thread.Status,
+            PropertyDiscussionRules.Actions(thread, actor, managesTasks));
     }
 }
 

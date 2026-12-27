@@ -18,7 +18,11 @@ public sealed record DiscussionResource(string Kind, Guid Key)
         Key.ToString("D"));
 }
 
-public sealed record DiscussionActor(Guid Key, string DisplayName);
+/// <summary>
+/// The signed-in user. ManagesTasks is set by the server for administrators only: they may stand in for the creator of a
+/// task, so it is not stuck when that person leaves. It never allows changing or removing another person's text.
+/// </summary>
+public sealed record DiscussionActor(Guid Key, string DisplayName, bool ManagesTasks = false);
 
 public static class DiscussionRules
 {
@@ -84,8 +88,21 @@ public interface IDiscussionStore
         string body, bool delete);
 }
 
+/// <summary>Removes discussion data for good. Only for resources that no longer exist.</summary>
+public interface IDiscussionCleanupStore
+{
+    /// <summary>Removes the discussions, replies and notifications of these resources; returns the number of discussions.</summary>
+    int DeleteResources(string kind, IReadOnlyCollection<Guid> resourceKeys);
+}
+
 /// <summary>Rechecked for each request, including reads, rather than inferred from presence.</summary>
 public interface IDiscussionResourceAccess
 {
     Task<bool> CanAccessAsync(Guid actorKey, DiscussionResource resource, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Whether this user may act for the creator of any task. It adds nothing to <see cref="CanAccessAsync"/>, which is
+    /// still required for the resource. Denied unless an implementation says otherwise.
+    /// </summary>
+    Task<bool> CanManageTasksAsync(Guid actorKey, CancellationToken cancellationToken) => Task.FromResult(false);
 }

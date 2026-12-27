@@ -562,3 +562,7 @@ App_Data/
 *.db
 *.dll
 *lock.json
+
+# Written by the Umbraco build into the test projects of extensions that start a site
+src/Extensions/*/tests/*/appsettings-schema.Umbraco.Cms.json
+src/Extensions/*/tests/*/umbraco-package-schema.json

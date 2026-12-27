@@ -67,7 +67,7 @@ resource, inaccessible user, malformed payload, injection, mention of a user wit
 
 Owner approved proceeding with this milestone on 27 December 2026. First slice uses the existing assigned discussion
 record rather than a duplicate task table: three nullable task metadata columns (title, priority, local calendar due date),
-with resource-level assigned discussions, creator-only detail updates/reassignment/cancellation, and existing field
+with resource-level assigned discussions, detail updates/reassignment/cancellation by the creator or an administrator with access, and existing field
 requests participating automatically. Reassignment resets the lifecycle to open. Task list/board are grouped into the
 single Collaboration dashboard in each Content/Media section with native Inbox, Discussions and Tasks navigation tabs, retained view deep links and legacy Inbox redirects, with native create/edit task sidebars and a native content/media picker for dashboard task creation; list pages and board counts are bounded to the displayed page. States are mapped from
 Open/In progress/Awaiting review/Resolved/Cancelled to To do/In progress/In review/Completed/Cancelled. This preserves
@@ -124,7 +124,8 @@ assignee, using existing notification table and deterministic task/assignee/date
 zone, lead days and scan interval are configurable; no additional schema, external delivery or content mutation.
 The background sweep is bounded and resumes by thread key. A conditional parent-row write serializes duplicate
 emission and guards against stale task snapshots; inbox reads/counts/actions suppress completed, reassigned or
-rescheduled reminders. Per-user preferences, expiry/retention and SQL Server/distributed soak remain pending.
+rescheduled reminders. Per-user preferences, age-based expiry and distributed soak remain pending; deleting an
+item removes its records, and the stores and migrations are tested on SQL Server.
 
 ### COL-V2-08 — Team Workspace
 Native backoffice dashboard with My Tasks, Pending Reviews, Discussions and recent permitted events. Reuse Team Pulse

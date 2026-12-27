@@ -4,7 +4,7 @@ using Umbraco.Cms.Infrastructure.Scoping;
 namespace UMBFY.Umbraco.Collaboration.Teamwork.Persistence;
 
 /// <summary>Durable collaboration records, independent of the ephemeral presence/Redis stores.</summary>
-public sealed class NPocoDiscussionStore(IScopeProvider scopeProvider, TimeProvider timeProvider) : IDiscussionStore, IDiscussionCatalogStore, IEditorialTaskStore
+public sealed class NPocoDiscussionStore(IScopeProvider scopeProvider, TimeProvider timeProvider) : IDiscussionStore, IDiscussionCatalogStore, IEditorialTaskStore, IDiscussionCleanupStore
 {
     private const string Threads = DiscussionTables.Threads;
     private const string Replies = DiscussionTables.Replies;
@@ -244,10 +244,11 @@ public sealed class NPocoDiscussionStore(IScopeProvider scopeProvider, TimeProvi
         using IScope scope = scopeProvider.CreateScope();
         // The version and role/state predicates protect the transition even across multiple nodes.
         bool authorAction = status is "open" or "resolved" or "cancelled" || expectedStatus == "awaiting-review";
-        string role = authorAction ? "authorKey" : "assigneeKey";
+        // An administrator may stand in for the creator, never for the assignee.
+        string role = !authorAction ? "AND assigneeKey = @6 " : actor.ManagesTasks ? string.Empty : "AND authorKey = @6 ";
         int affected = scope.Database.Execute(
             $"UPDATE {Threads} SET isResolved = @0, requestState = @1, updatedUtc = @2, version = version + 1 " +
-            $"WHERE threadKey = @3 AND resourceKey = @4 AND resourceType = @5 AND {role} = @6 " +
+            $"WHERE threadKey = @3 AND resourceKey = @4 AND resourceType = @5 {role}" +
             "AND version = @7 AND isDeleted = @8 AND requestType = @9 AND isResolved = @10 AND requestState = @11",
             status is "resolved" or "cancelled", status, now, threadKey, resource.Key, resource.Kind, actor.Key, version,
             false, "change-request", expectedStatus is "resolved" or "cancelled", expectedStatus);
@@ -278,7 +279,7 @@ public sealed class NPocoDiscussionStore(IScopeProvider scopeProvider, TimeProvi
         int affected = scope.Database.Execute(
             $"UPDATE {Threads} SET taskTitle = @0, taskPriority = @1, taskDueDate = @2, assigneeKey = @3, assigneeName = @4, " +
             "requestState = @5, updatedUtc = @6, version = version + 1 WHERE threadKey = @7 AND resourceKey = @8 " +
-            "AND resourceType = @9 AND authorKey = @10 AND version = @11 AND isDeleted = @12 AND isResolved = @12 AND requestType = @13",
+            "AND resourceType = @9 " + (actor.ManagesTasks ? string.Empty : "AND authorKey = @10 ") + "AND version = @11 AND isDeleted = @12 AND isResolved = @12 AND requestType = @13",
             task.Title!, task.Priority, task.DueDate!, task.AssigneeKey, task.AssigneeName, task.State, now,
             threadKey, resource.Key, resource.Kind, actor.Key, version, false, "change-request");
         if (affected != 1)
@@ -297,6 +298,30 @@ public sealed class NPocoDiscussionStore(IScopeProvider scopeProvider, TimeProvi
         InsertNotifications(scope, resource, actor.Key, threadKey, activity.ReplyKey, now, recipients);
         scope.Complete();
         return true;
+    }
+
+    public int DeleteResources(string kind, IReadOnlyCollection<Guid> resourceKeys)
+    {
+        int deleted = 0;
+        // SQL Server allows 2100 parameters in one statement.
+        foreach (Guid[] keys in resourceKeys.Where(key => key != Guid.Empty).Distinct().Chunk(500))
+        {
+            using IScope scope = scopeProvider.CreateScope();
+            // Lock the parents first, as every other write does: a reply on a second node is then either already stored
+            // and removed here, or finds no discussion to attach to.
+            scope.Database.Execute(
+                $"UPDATE {Threads} SET version = version + 1 WHERE resourceType = @0 AND resourceKey IN (@1)", kind, keys);
+            scope.Database.Execute(
+                $"DELETE FROM {Replies} WHERE threadKey IN (SELECT threadKey FROM {Threads} WHERE resourceType = @0 AND resourceKey IN (@1))",
+                kind, keys);
+            scope.Database.Execute(
+                $"DELETE FROM {DiscussionTables.Notifications} WHERE resourceType = @0 AND resourceKey IN (@1)", kind, keys);
+            deleted += scope.Database.Execute(
+                $"DELETE FROM {Threads} WHERE resourceType = @0 AND resourceKey IN (@1)", kind, keys);
+            scope.Complete();
+        }
+
+        return deleted;
     }
 
     public bool ChangeReply(DiscussionResource resource, Guid threadKey, Guid replyKey, DiscussionActor actor, int version,

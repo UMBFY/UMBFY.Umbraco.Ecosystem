@@ -27,6 +27,7 @@ public sealed class DiscussionInboxController(IDiscussionInboxStore store, IDisc
             return NotFound();
 
         // Filter before pagination, so unauthorized rows cannot inflate totals or expose resource keys.
+        bool managesTasks = await access.CanManageTasksAsync(recipient, cancellationToken).ConfigureAwait(false);
         List<DiscussionInboxResponse> items = [];
         Dictionary<DiscussionResource, bool> permissions = [];
         Dictionary<Guid, DiscussionThread?> threads = [];
@@ -52,8 +53,8 @@ public sealed class DiscussionInboxController(IDiscussionInboxStore store, IDisc
                 items.Add(new(item.Key, item.Resource.Kind, item.Resource.Key, item.ThreadKey,
                     item.EventType, item.CreatedUtc, item.Read, names?.TryGetDisplayName(item.Resource.ToCollaborationResource()) ?? "Discussion item",
                     threads.TryGetValue(item.ThreadKey, out DiscussionThread? thread) && thread is not null
-                        ? await PropertyDiscussionProjection.ViewAsync(properties, recipient, item.Resource, thread, cancellationToken).ConfigureAwait(false) : null,
-                    thread is not null ? EditorialTaskRules.View(thread, recipient) : null));
+                        ? await PropertyDiscussionProjection.ViewAsync(properties, recipient, item.Resource, thread, cancellationToken, managesTasks).ConfigureAwait(false) : null,
+                    thread is not null ? EditorialTaskRules.View(thread, recipient, managesTasks) : null));
             }
 
             if (batch.Count < 100)
