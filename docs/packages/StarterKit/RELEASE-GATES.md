@@ -979,7 +979,8 @@ layout fault. That sample is not a sign-off.
 
 ## 26. Defect found by the first hosted CI run: website creation hangs with `Hosting:Debug=false` (24 December 2026)
 
-**Open. A release blocker for SQLite sites until it is fixed or ruled out.**
+**Fixed** (see the evidence below and the changelog); confirmed by CI on Umbraco 18 and 17 on 24–25 December 2026. The
+text below is the original report.
 
 Starter Kit QA's setup step creates the QA website with the Component Showcase. On the first run on GitHub's
 runners it timed out after 10 minutes, on `windows-latest` and on Linux alike. Before that, the job had not
@@ -1020,4 +1021,4 @@ Component Showcase): one run passed after a lock error in the log, the next fail
 
 **Evidence, local, Umbraco 18, five fresh hosts in a row, CI connection string (`Default Timeout=5`):** setup passed
 5 of 5 in 61–81 s each, with 0 "database is locked" entries in Umbraco's log and no retries (the test no longer
-retries). Unit tests pin the wrapped handler on Umbraco 17 and 18. CI confirmation: PENDING.
+retries). Unit tests pin the wrapped handler on Umbraco 17 and 18. CI confirmation: passed.

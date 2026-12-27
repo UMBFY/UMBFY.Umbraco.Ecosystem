@@ -31,6 +31,7 @@ public sealed class StarterSitesController : ManagementApiControllerBase
     private readonly IShowcaseInstaller _showcase;
     private readonly IBuiltInThemes _themes;
     private readonly IFormSubmissionStore _submissions;
+    private readonly IEnquiryAccess _enquiries;
     private readonly IBackOfficeSecurityAccessor _security;
     private readonly ISiteProvisioningService _provisioning;
     private readonly IStarterKitSchemaUpgrader _upgrader;
@@ -44,6 +45,7 @@ public sealed class StarterSitesController : ManagementApiControllerBase
         IShowcaseInstaller showcase,
         IBuiltInThemes themes,
         IFormSubmissionStore submissions,
+        IEnquiryAccess enquiries,
         IBackOfficeSecurityAccessor security,
         ISiteProvisioningService provisioning,
         IStarterKitSchemaUpgrader upgrader,
@@ -61,6 +63,7 @@ public sealed class StarterSitesController : ManagementApiControllerBase
         _showcase = showcase;
         _themes = themes;
         _submissions = submissions;
+        _enquiries = enquiries;
         _security = security;
     }
 
@@ -337,13 +340,17 @@ public sealed class StarterSitesController : ManagementApiControllerBase
         }
     }
 
+    /// <summary>Enquiries sent from the pages this user can open, newest first.</summary>
     [HttpGet("submissions")]
     [MapToApiVersion("1.0")]
     [ProducesResponseType(typeof(FormSubmissionListResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> Submissions([FromQuery] int skip = 0, [FromQuery] int take = 50, CancellationToken cancellationToken = default)
     {
-        IReadOnlyList<FormSubmission> items = await _submissions.ListAsync(skip, take, cancellationToken).ConfigureAwait(false);
-        int total = await _submissions.CountAsync(cancellationToken).ConfigureAwait(false);
+        IReadOnlyCollection<Guid>? pages = await _enquiries
+            .VisiblePagesAsync(_security.BackOfficeSecurity?.CurrentUser, () => _submissions.PagesAsync(cancellationToken))
+            .ConfigureAwait(false);
+        IReadOnlyList<FormSubmission> items = await _submissions.ListAsync(skip, take, pages, cancellationToken).ConfigureAwait(false);
+        int total = await _submissions.CountAsync(pages, cancellationToken).ConfigureAwait(false);
         return Ok(new FormSubmissionListResponse { Total = total, Items = items.ToArray() });
     }
 
@@ -355,11 +362,11 @@ public sealed class StarterSitesController : ManagementApiControllerBase
     [Produces("text/csv")]
     public async Task<IActionResult> Export(CancellationToken cancellationToken)
     {
-        IReadOnlyList<FormSubmission> items = await _submissions.ListAsync(0, 200, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<FormSubmission> items = await _submissions.ListAsync(0, 200, cancellationToken: cancellationToken).ConfigureAwait(false);
         List<FormSubmission> all = [.. items];
         while (items.Count == 200 && all.Count < 10_000)
         {
-            items = await _submissions.ListAsync(all.Count, 200, cancellationToken).ConfigureAwait(false);
+            items = await _submissions.ListAsync(all.Count, 200, cancellationToken: cancellationToken).ConfigureAwait(false);
             all.AddRange(items);
         }
 

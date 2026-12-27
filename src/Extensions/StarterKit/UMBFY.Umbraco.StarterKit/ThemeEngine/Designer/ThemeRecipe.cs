@@ -227,8 +227,11 @@ public sealed class RecipeFonts
 
     public RecipeFont Body { get; init; } = new();
 
-    /// <summary>Google Fonts: <c>google</c> (load from Google) or <c>self</c> (copied to this site on first use; no third-party requests).</summary>
-    public string Hosting { get; init; } = "google";
+    /// <summary>
+    /// Google Fonts: <c>self</c> (copied to this site on first use, so visitors' browsers never contact Google) or
+    /// <c>google</c> (load from Google, which receives every visitor's IP address before any consent).
+    /// </summary>
+    public string Hosting { get; init; } = "self";
 
     /// <summary>
     /// V1 issue #434: the theme's Font Library — every family, style and weight the site may use. Typography
@@ -249,7 +252,7 @@ public sealed class RecipeFonts
         {
             Heading = Role(Heading, library),
             Body = Role(Body, library),
-            Hosting = ThemeRecipe.OneOf(Hosting, "google", "google", "self"),
+            Hosting = ThemeRecipe.OneOf(Hosting, "self", "google", "self"),
             Library = library,
         };
     }

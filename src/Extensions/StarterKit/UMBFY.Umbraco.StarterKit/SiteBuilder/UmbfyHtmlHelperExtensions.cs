@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Components.Links;
 using UMBFY.Umbraco.StarterKit.Components.Rendering;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Privacy;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
@@ -418,7 +419,10 @@ public static class UmbfyHtmlHelperExtensions
 
         IUmbfyLinkResolver links = html.ViewContext.HttpContext.RequestServices.GetRequiredService<IUmbfyLinkResolver>();
         UmbfyConsentSettings settings = UmbfyConsentSettingsFactory.Create(site.Settings.Values, links);
-        return new HtmlString(UmbfyConsentMarkup.Render(settings, site.IsNonPublic));
+        return new HtmlString(UmbfyConsentMarkup.Render(
+            settings,
+            site.IsNonPublic,
+            html.ViewContext.HttpContext.RequestServices.GetService<IUmbfyFormTexts>()?.For()));
     }
 
     /// <summary>

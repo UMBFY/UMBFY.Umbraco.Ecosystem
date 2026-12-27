@@ -145,10 +145,13 @@ public sealed class NewsletterServiceTests
                 .Take(take)
                 .ToArray());
 
-        public Task<IReadOnlyList<NewsletterSignup>> ListAsync(int skip, int take, CancellationToken cancellationToken = default) =>
+        public Task<IReadOnlyList<NewsletterSignup>> ListAsync(int skip, int take, IReadOnlyCollection<Guid>? pages = null, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<NewsletterSignup>>(Items.Values.Skip(skip).Take(take).ToArray());
 
-        public Task<int> CountAsync(CancellationToken cancellationToken = default) => Task.FromResult(Items.Count);
+        public Task<int> CountAsync(IReadOnlyCollection<Guid>? pages = null, CancellationToken cancellationToken = default) => Task.FromResult(Items.Count);
+
+        public Task<IReadOnlyCollection<Guid>> PagesAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyCollection<Guid>>(Items.Values.Select(s => s.PageKey).Distinct().ToArray());
     }
 
     private sealed class MonitorOf(StarterKitOptions value) : IOptionsMonitor<StarterKitOptions>

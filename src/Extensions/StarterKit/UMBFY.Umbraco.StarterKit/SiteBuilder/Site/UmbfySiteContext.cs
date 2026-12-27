@@ -16,6 +16,7 @@ using UMBFY.Umbraco.StarterKit.SiteBuilder.Header;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Marketing;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Menus;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Privacy;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
@@ -191,7 +192,10 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         (EffectiveTheme theme, UmbfyThemeStylesheet stylesheet) = await ResolveThemeAsync(values, page, root, cancellationToken).ConfigureAwait(false);
         string language = CultureInfo.CurrentUICulture.Name;
         bool rtl = CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft;
-        UmbfyRenderContext render = new(theme, page, string.IsNullOrEmpty(language) ? null : language, isPreview, rtl);
+        UmbfyRenderContext render = new(theme, page, string.IsNullOrEmpty(language) ? null : language, isPreview, rtl)
+        {
+            AsksConsent = UmbfyConsentSettingsFactory.ShowsBanner(values),
+        };
 
         BrandIdentity brand = BuildBrand(values, root, siteName, theme);
         // SK-08.10: a page's Header, else the website's (its Website Header, else Global Defaults'). Settings that

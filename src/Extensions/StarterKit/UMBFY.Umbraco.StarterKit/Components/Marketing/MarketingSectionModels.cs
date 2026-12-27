@@ -37,7 +37,8 @@ public sealed record ContentMediaContent(
     MediaSourceKind VideoKind = MediaSourceKind.None,
     string? VideoUrl = null,
     string? EmbedUrl = null,
-    string? PosterUrl = null)
+    string? PosterUrl = null,
+    bool WaitsForConsent = false)
 {
     public bool HasVideo => VideoKind is MediaSourceKind.Video && !string.IsNullOrWhiteSpace(VideoUrl)
         || VideoKind is MediaSourceKind.YouTube or MediaSourceKind.Vimeo && !string.IsNullOrWhiteSpace(EmbedUrl);
@@ -176,7 +177,8 @@ public sealed record VideoEmbedContent(
     string? VideoUrl = null,
     string? Description = null,
     UmbfyButtonGroup? Buttons = null,
-    string? Title = null)
+    string? Title = null,
+    bool WaitsForConsent = false)
 {
     public bool HasFile => !string.IsNullOrWhiteSpace(VideoUrl);
 

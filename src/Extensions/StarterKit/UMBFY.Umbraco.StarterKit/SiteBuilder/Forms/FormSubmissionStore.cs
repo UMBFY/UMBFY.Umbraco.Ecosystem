@@ -30,9 +30,13 @@ public interface IFormSubmissionStore
 
     Task UpdateDeliveryStatusAsync(Guid key, string status, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<FormSubmission>> ListAsync(int skip, int take, CancellationToken cancellationToken = default);
+    /// <summary>Newest first; <paramref name="pages"/> limits the list to those pages (null: all).</summary>
+    Task<IReadOnlyList<FormSubmission>> ListAsync(int skip, int take, IReadOnlyCollection<Guid>? pages = null, CancellationToken cancellationToken = default);
 
-    Task<int> CountAsync(CancellationToken cancellationToken = default);
+    Task<int> CountAsync(IReadOnlyCollection<Guid>? pages = null, CancellationToken cancellationToken = default);
+
+    /// <summary>The pages something was sent from, the most recently used first (at most <see cref="EnquiryPages.Max"/>).</summary>
+    Task<IReadOnlyCollection<Guid>> PagesAsync(CancellationToken cancellationToken = default);
 
     Task<bool> DeleteAsync(Guid key, CancellationToken cancellationToken = default);
 }
@@ -78,6 +82,17 @@ public static class FormSubmissionCsv
     }
 }
 
+/// <summary>The page filter shared by the enquiry and signup lists.</summary>
+internal static class EnquiryPages
+{
+    /// <summary>SQL Server takes at most 2100 parameters in a query.</summary>
+    public const int Max = 2000;
+
+    public static string Where(IReadOnlyCollection<Guid>? pages) => pages is null ? string.Empty : " WHERE pageKey IN (@pages)";
+
+    public static object[] Args(IReadOnlyCollection<Guid>? pages) => pages is null ? [] : [new { pages }];
+}
+
 /// <summary>NPoco store (SQLite + SQL Server) using Umbraco scopes.</summary>
 public sealed class NPocoFormSubmissionStore : IFormSubmissionStore
 {
@@ -106,22 +121,45 @@ public sealed class NPocoFormSubmissionStore : IFormSubmissionStore
         return Task.CompletedTask;
     }
 
-    public Task<IReadOnlyList<FormSubmission>> ListAsync(int skip, int take, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<FormSubmission>> ListAsync(int skip, int take, IReadOnlyCollection<Guid>? pages = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (pages is { Count: 0 })
+        {
+            return Task.FromResult<IReadOnlyList<FormSubmission>>([]);
+        }
+
         using IScope scope = _scopes.CreateScope(autoComplete: true);
         List<FormSubmissionDto> rows = scope.Database.SkipTake<FormSubmissionDto>(
             Math.Max(0, skip),
             Math.Clamp(take, 1, 200),
-            $"SELECT * FROM {FormSubmissionDto.TableName} ORDER BY createdUtc DESC");
+            $"SELECT * FROM {FormSubmissionDto.TableName}{EnquiryPages.Where(pages)} ORDER BY createdUtc DESC",
+            EnquiryPages.Args(pages));
         return Task.FromResult<IReadOnlyList<FormSubmission>>(rows.Select(r => r.ToModel()).ToArray());
     }
 
-    public Task<int> CountAsync(CancellationToken cancellationToken = default)
+    public Task<int> CountAsync(IReadOnlyCollection<Guid>? pages = null, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (pages is { Count: 0 })
+        {
+            return Task.FromResult(0);
+        }
+
+        using IScope scope = _scopes.CreateScope(autoComplete: true);
+        return Task.FromResult(scope.Database.ExecuteScalar<int>(
+            $"SELECT COUNT(*) FROM {FormSubmissionDto.TableName}{EnquiryPages.Where(pages)}",
+            EnquiryPages.Args(pages)));
+    }
+
+    public Task<IReadOnlyCollection<Guid>> PagesAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         using IScope scope = _scopes.CreateScope(autoComplete: true);
-        return Task.FromResult(scope.Database.ExecuteScalar<int>($"SELECT COUNT(*) FROM {FormSubmissionDto.TableName}"));
+        return Task.FromResult<IReadOnlyCollection<Guid>>(scope.Database
+            .Fetch<Guid>($"SELECT pageKey FROM {FormSubmissionDto.TableName} GROUP BY pageKey ORDER BY MAX(createdUtc) DESC")
+            .Take(EnquiryPages.Max)
+            .ToArray());
     }
 
     public Task<bool> DeleteAsync(Guid key, CancellationToken cancellationToken = default)

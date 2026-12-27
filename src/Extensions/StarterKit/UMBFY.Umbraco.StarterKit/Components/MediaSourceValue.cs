@@ -147,15 +147,17 @@ public sealed record MediaSourceValue(
 
     /// <summary>
     /// Resolves media-library keys to URLs and fills YouTube/Vimeo poster from the provider cover
-    /// when no poster was picked.
+    /// when no poster was picked. <paramref name="providerCover"/> is false on a website that asks for cookie consent:
+    /// the cover comes from the provider's server, which would receive the visitor's IP address before any choice.
     /// </summary>
-    public MediaSourceValue ResolveUrls(IUmbfyMediaResolver media)
+    public MediaSourceValue ResolveUrls(IUmbfyMediaResolver media, bool providerCover = true)
     {
         ArgumentNullException.ThrowIfNull(media);
 
         string? url = Url;
         string? poster = PosterUrl;
         string? alt = Alt;
+        string? cover = providerCover ? ThumbnailUrl : null;
 
         if (MediaKey is { } mediaKey)
         {
@@ -175,12 +177,12 @@ public sealed record MediaSourceValue(
             }
         }
 
-        if (string.IsNullOrWhiteSpace(poster) && !string.IsNullOrWhiteSpace(ThumbnailUrl))
+        if (string.IsNullOrWhiteSpace(poster) && !string.IsNullOrWhiteSpace(cover))
         {
-            poster = ThumbnailUrl;
+            poster = cover;
         }
 
-        return this with { Url = url, PosterUrl = poster, Alt = alt };
+        return this with { Url = url, PosterUrl = poster, Alt = alt, ThumbnailUrl = cover };
     }
 
     /// <summary>Builds a media source from legacy Hero fields when the new property is empty.</summary>

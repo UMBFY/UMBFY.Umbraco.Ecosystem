@@ -67,6 +67,23 @@ public sealed class FormTexts
     public const string CodeCopy = Prefix + "CodeCopy";
     public const string CodeCopied = Prefix + "CodeCopied";
 
+    // Cookie banner.
+    public const string CookieTitle = Prefix + "CookieTitle";
+    public const string CookieText = Prefix + "CookieText";
+    public const string CookiePolicy = Prefix + "CookiePolicy";
+    public const string CookieCategories = Prefix + "CookieCategories";
+    public const string CookieNecessary = Prefix + "CookieNecessary";
+    public const string CookieNecessaryHelp = Prefix + "CookieNecessaryHelp";
+    public const string CookieAnalytics = Prefix + "CookieAnalytics";
+    public const string CookieAnalyticsHelp = Prefix + "CookieAnalyticsHelp";
+    public const string CookieMarketing = Prefix + "CookieMarketing";
+    public const string CookieMarketingHelp = Prefix + "CookieMarketingHelp";
+    public const string CookieReject = Prefix + "CookieReject";
+    public const string CookieAccept = Prefix + "CookieAccept";
+    public const string CookieCustomise = Prefix + "CookieCustomise";
+    public const string CookieSave = Prefix + "CookieSave";
+    public const string CookieSettings = Prefix + "CookieSettings";
+
     /// <summary>Every key with its English default (also the value seeded into the Dictionary on install).</summary>
     public static readonly IReadOnlyDictionary<string, string> Defaults = new Dictionary<string, string>(StringComparer.Ordinal)
     {
@@ -115,6 +132,21 @@ public sealed class FormTexts
         [EmbedOpen] = "Open in a new tab",
         [CodeCopy] = "Copy",
         [CodeCopied] = "Copied",
+        [CookieTitle] = "Cookies",
+        [CookieText] = Privacy.UmbfyConsentSettings.DefaultBannerText,
+        [CookiePolicy] = "Cookie policy",
+        [CookieCategories] = "Cookie categories",
+        [CookieNecessary] = "Necessary",
+        [CookieNecessaryHelp] = "Keeps the website working and secure. Always on.",
+        [CookieAnalytics] = "Analytics",
+        [CookieAnalyticsHelp] = "Statistics that help us improve the website.",
+        [CookieMarketing] = "Marketing",
+        [CookieMarketingHelp] = "Personalised advertising and content from other websites, such as videos.",
+        [CookieReject] = "Reject all",
+        [CookieAccept] = "Accept all",
+        [CookieCustomise] = "Customise",
+        [CookieSave] = "Save choices",
+        [CookieSettings] = "Cookie settings",
     };
 
     /// <summary>The English texts (tests, and sites without translations).</summary>
