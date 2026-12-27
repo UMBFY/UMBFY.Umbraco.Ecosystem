@@ -161,6 +161,7 @@ export class DiscussionConversationElement extends UmbLitElement {
       await umbOpenModal(this, EDITORIAL_TASK_MODAL, { data: {
         resource: { kind: target.resourceKind, key: target.resourceKey, name: target.resourceName },
         task: thread.task, version: thread.version, threadKey: thread.threadKey,
+        existingScope: discussionScopeLabel(thread.property?.target, thread.resourceCulture),
       } });
       if (generation !== this.#generation) return;
       await this.refresh();
@@ -189,7 +190,7 @@ export class DiscussionConversationElement extends UmbLitElement {
         <div class="top">
           <div><strong>${this.target.resourceName}</strong>
             <p class="caption">${field ? field.propertyName + " · " + requestTypeLabel(property!.requestType) : (this.target.resourceKind === "content" ? "Content" : "Media") + (task ? " task" : " discussion")}</p>
-            ${thread ? html`<p class="caption" data-discussion-scope>${discussionScopeLabel(field)}${property?.assigneeName ? " · Assigned to " + property.assigneeName : ""}</p>
+            ${thread ? html`<p class="caption" data-discussion-scope>${discussionScopeLabel(field, thread?.resourceCulture)}${property?.assigneeName ? " · Assigned to " + property.assigneeName : ""}</p>
               ${field?.orphaned ? html`<uui-tag color="warning">Original field unavailable</uui-tag>` : nothing}` : nothing}</div>
           <div class="actions">
             ${thread ? html`<uui-tag color=${thread.deleted ? "default" : thread.resolved ? "positive" : "warning"}>
@@ -211,7 +212,7 @@ export class DiscussionConversationElement extends UmbLitElement {
           </div>
           <div class="actions footer">
             ${fieldHref ? html`<uui-button look="secondary" label="Open property" href=${fieldHref}><uui-icon name="icon-edit"></uui-icon> Open property</uui-button>` : nothing}
-            ${discussionLink({ ...this.target, property }) ? html`<uui-button label="Open full discussion" href=${discussionLink({ ...this.target, property })!}>Open workspace</uui-button>` : nothing}
+            ${discussionLink({ ...this.target, property, resourceCulture: thread.resourceCulture }) ? html`<uui-button label="Open full discussion" href=${discussionLink({ ...this.target, property, resourceCulture: thread.resourceCulture })!}>Open workspace</uui-button>` : nothing}
             ${(task?.availableActions ?? property?.availableActions)?.map(action => html`<uui-button look="secondary" label=${actionLabel(action)} ?disabled=${this._busy}
               @click=${() => void this.#transition(action)}>${action === "in-progress" && (task?.status ?? property?.status) === "awaiting-review" ? "Request further changes" : actionLabel(action)}</uui-button>`)}
             ${thread.isAuthor && !thread.deleted && !task && property?.requestType !== "change-request" ? html`<uui-button label=${thread.resolved ? "Reopen discussion" : "Resolve discussion"}

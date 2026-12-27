@@ -4,7 +4,7 @@ public sealed record DiscussionNotificationRecipient(Guid Key, string EventType)
 public sealed record DiscussionInboxItem(long Id, Guid Key, DiscussionResource Resource, Guid ThreadKey,
     string EventType, DateTime CreatedUtc, bool Read);
 public sealed record DiscussionInboxResponse(Guid Key, string ResourceKind, Guid ResourceKey, Guid ThreadKey,
-    string EventType, DateTime CreatedUtc, bool Read, string ResourceName, PropertyDiscussionView? Property = null, EditorialTaskView? Task = null);
+    string EventType, DateTime CreatedUtc, bool Read, string ResourceName, PropertyDiscussionView? Property = null, EditorialTaskView? Task = null, string? ResourceCulture = null);
 public sealed record DiscussionInboxPage(IReadOnlyList<DiscussionInboxResponse> Items, Guid? Next);
 public sealed record DiscussionMention(Guid Key, string DisplayName);
 

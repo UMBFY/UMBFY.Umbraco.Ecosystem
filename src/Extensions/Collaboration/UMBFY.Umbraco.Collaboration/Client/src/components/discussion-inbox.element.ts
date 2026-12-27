@@ -109,7 +109,7 @@ export class DiscussionInboxElement extends UmbLitElement {
               ${item.task && item.task.dueDate ? html`
                 <p class="notification-task"><strong>${item.task.title}</strong> ${renderTaskDeadline(item.task, this.#deadlineClock.today)}</p>` : ""}
               <p>${item.resourceName} · ${item.resourceKind === "content" ? "Content" : "Media"}${item.property ? " · " + item.property.target.propertyName : ""}</p>
-              <p data-discussion-scope>${discussionScopeLabel(item.property?.target)}</p>
+              <p data-discussion-scope>${discussionScopeLabel(item.property?.target, item.resourceCulture)}</p>
               ${item.property ? html`<uui-tag>${statusLabel(item.property.status)}</uui-tag>` : ""}
               <small>${new Date(item.createdUtc).toLocaleString()}</small>
             </div>

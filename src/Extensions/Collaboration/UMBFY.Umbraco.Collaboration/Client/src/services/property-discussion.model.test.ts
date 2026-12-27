@@ -32,6 +32,7 @@ describe("discussion scope and variant targeting", () => {
   it("distinguishes item-wide, shared and language-specific feedback", () => {
     expect(discussionScopeLabel()).toBe("Entire item");
     expect(discussionScopeLabel(null)).toBe("Entire item");
+    expect(discussionScopeLabel(null, "ar-SA")).toBe("Language: ar-SA");
     expect(discussionScopeLabel({ ...target, culture: null, navigationCulture: "en-GB" })).toBe("Shared field");
     expect(discussionScopeLabel(target)).toBe("Language: en-GB");
     expect(discussionScopeLabel({ ...target, culture: "ar-SA", orphaned: true })).toBe("Language: ar-SA");
@@ -45,6 +46,7 @@ describe("discussion scope and variant targeting", () => {
     expect(discussionWorkspaceVariant("content", { ...arabic, culture: null })).toBe("en-GB");
     expect(discussionWorkspaceVariant("media", arabic)).toBe("invariant");
     expect(discussionWorkspaceVariant("content", null)).toBe("invariant");
+    expect(discussionWorkspaceVariant("content", null, "ar-SA")).toBe("ar-SA");
   });
 
   it("focuses only the exact saved property and unsegmented variant", () => {

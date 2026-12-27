@@ -231,7 +231,7 @@ idempotent, permission checked again at execution, contract compatibility.
 | COL2-02 | Discussions, mentions and recipient inbox | Discussion journey validated; mention/inbox tests passed on both channels, real two-editor U18 browser journey passed; U17 browser and release gates pending |
 | COL2-03 | Tasks, board, due-date notifications | Tasks, board and automatic due reminders implemented; production acceptance pending |
 | COL2-04 | Revision-bound review flow and workspace dashboard | Field request review status implemented; revision-bound approval workflow pending |
-| COL2-05 | Conflict reconciliation and culture awareness | Not started |
+| COL2-05 | Conflict reconciliation and culture awareness | Whole-page language scope implemented; dual-channel verification pending; conflict reconciliation remains |
 | COL2-06 | Advisory reservations, optional activity, integration contracts | Not started |
 | COL2-07 | Cross-package/upgrade/load/QA, docs, release candidate | Not started |
 
@@ -245,4 +245,14 @@ idempotent, permission checked again at execution, contract compatibility.
   soak Redis and notification delivery. Confirm no performance regression in normal editing/save/publish.
 - Pack 2.0.0 and validate dependencies, static assets, licence, changelog, documentation and Marketplace metadata.
   Review schema and privacy model, all owner decisions, tests and CI before ready-for-review. Owner alone merges/releases.
-- The first slice has real browser evidence for both Umbraco channels (see [screenshots](screenshots/v2/README.md)). The next adds a third additive table for notifications, resource-filtered editor lookup, and recipient-scoped list/count/read/unread/dismiss APIs. Notification metadata contains no discussion text or email. Mentions are explicit selections on new discussions and replies (up to 10); search returns up to 20 permitted names from a bounded set. Reply/mention overlap emits one event per recipient. The database guarantees uniqueness per committed event and recipient, not idempotency of repeated HTTP discussion-create requests. The header inbox uses recipient-scoped live invalidation with a visible-tab polling fallback; expiry/retention and broader load/SQL Server/upgrade coverage remain release work. Existing field anchors now have consistent scope labels and variant-first navigation; the language-aware focus matcher does not target a different culture or segment. This slice does not introduce culture-specific whole-item tasks or discussions. Do not merge until all accepted milestones and gates pass.
+- The first slice has real browser evidence for both Umbraco channels (see [screenshots](screenshots/v2/README.md)). The next adds a third additive table for notifications, resource-filtered editor lookup, and recipient-scoped list/count/read/unread/dismiss APIs. Notification metadata contains no discussion text or email. Mentions are explicit selections on new discussions and replies (up to 10); search returns up to 20 permitted names from a bounded set. Reply/mention overlap emits one event per recipient. The database guarantees uniqueness per committed event and recipient, not idempotency of repeated HTTP discussion-create requests. The header inbox uses recipient-scoped live invalidation with a visible-tab polling fallback; expiry/retention and broader load/SQL Server/upgrade coverage remain release work. Existing field anchors now have consistent scope labels and variant-first navigation; the language-aware focus matcher does not target a different culture or segment. The subsequent language-aware slice adds one persisted culture per new variant-page discussion or task (existing records remain item-wide), permission-filtered choices and assignments, and scoped review actions and notifications. A dedicated multilingual Playwright fixture and regression tests are included; dual-channel results remain pending. See the [scope screenshot evidence](screenshots/v2/umbraco-17-discussion-scope-tasks.png) from the preceding scope-label commit. Do not merge until all accepted milestones and gates pass.
+
+### Scope-label browser evidence (preceding commit)
+
+Captured by the successful [Collaboration browser run 52118137048](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/52118137048) at commit `7a2e84c639b2ce04e19785edeaa28bbbc973cf38`. These screenshots validate the preceding labels and navigation, not the new multilingual page creation flow.
+
+| View | U17 | U18 |
+| --- | --- | --- |
+| Field discussion | [Screenshot](screenshots/v2/umbraco-17-discussion-scope-field.png) | [Screenshot](screenshots/v2/umbraco-18-discussion-scope-field.png) |
+| Header | [Screenshot](screenshots/v2/umbraco-17-discussion-scope-header.png) | [Screenshot](screenshots/v2/umbraco-18-discussion-scope-header.png) |
+| Tasks | [Screenshot](screenshots/v2/umbraco-17-discussion-scope-tasks.png) | [Screenshot](screenshots/v2/umbraco-18-discussion-scope-tasks.png) |

@@ -79,7 +79,7 @@ export class EditorialTaskBoardElement extends UmbLitElement {
     return html`<button type="button" class="task-card" data-task-deadline=${taskDeadline(item.task, this.#deadlineClock.today)?.kind ?? nothing} @click=${() => void this.#open(item)}>
       <strong>${item.task.title}</strong>
       <span>${item.resourceName}${item.property ? " · " + item.property.target.propertyName : ""}</span>
-      <small data-discussion-scope>${discussionScopeLabel(item.property?.target)}</small>
+      <small data-discussion-scope>${discussionScopeLabel(item.property?.target, item.resourceCulture)}</small>
       <span>${item.task.assigneeName} · ${taskPriority(item.task.priority)}</span>
       <span>${this.#due(item.task)}</span>
     </button>`;
@@ -117,7 +117,7 @@ export class EditorialTaskBoardElement extends UmbLitElement {
         <uui-table-head-cell>Priority</uui-table-head-cell><uui-table-head-cell>Due date</uui-table-head-cell><uui-table-head-cell>Status</uui-table-head-cell></uui-table-head>
       ${this._page.items.map(item => html`<uui-table-row data-task-deadline=${taskDeadline(item.task, this.#deadlineClock.today)?.kind ?? nothing}>
         <uui-table-cell><button class="title" type="button" @click=${() => void this.#open(item)}>${item.task.title}</button></uui-table-cell>
-        <uui-table-cell>${item.resourceName}${item.property ? html`<small>${item.property.target.propertyName}</small>` : nothing}<small data-discussion-scope>${discussionScopeLabel(item.property?.target)}</small></uui-table-cell>
+        <uui-table-cell>${item.resourceName}${item.property ? html`<small>${item.property.target.propertyName}</small>` : nothing}<small data-discussion-scope>${discussionScopeLabel(item.property?.target, item.resourceCulture)}</small></uui-table-cell>
         <uui-table-cell>${item.task.assigneeName}</uui-table-cell>
         <uui-table-cell><uui-tag color=${item.task.priority === "high" ? "danger" : "default"}>${taskPriority(item.task.priority)}</uui-tag></uui-table-cell>
         <uui-table-cell>${this.#due(item.task)}</uui-table-cell>

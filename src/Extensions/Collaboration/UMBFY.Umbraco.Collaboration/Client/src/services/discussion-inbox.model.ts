@@ -9,6 +9,7 @@ export interface DiscussionTarget {
   resourceName: string;
   threadKey: string;
   property?: PropertyDiscussionView | null;
+  resourceCulture?: string | null;
   task?: EditorialTask | null;
 }
 export interface InboxItem extends DiscussionTarget {
@@ -23,7 +24,7 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function discussionLink(item: DiscussionTarget): string | undefined {
   if (!GUID.test(item.resourceKey) || !GUID.test(item.threadKey)) return undefined;
-  const variant = discussionWorkspaceVariant(item.resourceKind, item.property?.target);
+  const variant = discussionWorkspaceVariant(item.resourceKind, item.property?.target, item.resourceCulture);
   const base = item.resourceKind === "content"
     ? "/umbraco/section/content/workspace/document/edit/" + item.resourceKey + "/" + variant
     : "/umbraco/section/media/workspace/media/edit/" + item.resourceKey + "/invariant";

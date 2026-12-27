@@ -24,6 +24,7 @@ export interface SeedManifest {
   articleSummary: string;
   packages: Array<{ id: string; version: string }>;
   collaborationEditors?: Record<string, { email: string; key: string }>;
+  collaborationVariant?: { key: string; englishCulture: string; arabicCulture: string } | null;
 }
 
 export function evidenceRoot(): string {

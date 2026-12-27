@@ -45,15 +45,15 @@ export function fieldQuery(field: FieldContext): URLSearchParams {
 }
 
 /** Scope describes the persisted anchor, never the language of the currently open workspace. */
-export function discussionScopeLabel(target?: PropertyTarget | null): string {
-  if (!target) return "Entire item";
+export function discussionScopeLabel(target?: PropertyTarget | null, resourceCulture?: string | null): string {
+  if (!target) return resourceCulture ? "Language: " + resourceCulture : "Entire item";
   return target.culture ? "Language: " + target.culture : "Shared field";
 }
 
 /** A variant field must open its own culture; navigationCulture is for invariant fields only. */
-export function discussionWorkspaceVariant(kind: ResourceKind, target?: PropertyTarget | null): string {
+export function discussionWorkspaceVariant(kind: ResourceKind, target?: PropertyTarget | null, resourceCulture?: string | null): string {
   if (kind === "media") return "invariant";
-  return encodeURIComponent(target?.culture ?? target?.navigationCulture ?? "invariant");
+  return encodeURIComponent(target ? target.culture ?? target.navigationCulture ?? "invariant" : resourceCulture ?? "invariant");
 }
 
 /** Used by the native field focus extension to avoid focusing another variant or segment. */

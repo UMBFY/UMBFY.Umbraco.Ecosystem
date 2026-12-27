@@ -132,7 +132,7 @@ export class DiscussionCatalogElement extends UmbLitElement {
           ${this._items.map(item => html`<uui-table-row>
             <uui-table-cell><button type="button" class="title" @click=${() => void this.#open(item)}>${item.preview}</button></uui-table-cell>
             <uui-table-cell><strong>${item.resourceName}</strong><div class="caption">${item.resourceKind === "content" ? "Content" : "Media"}</div>
-              ${item.property ? html`<div class="caption">${item.property.target.propertyName} · ${requestTypeLabel(item.property.requestType)}</div>${item.property.assigneeName ? html`<div class="caption">Assigned to ${item.property.assigneeName}</div>` : ""}` : ""}<div class="caption" data-discussion-scope>${discussionScopeLabel(item.property?.target)}</div></uui-table-cell>
+              ${item.property ? html`<div class="caption">${item.property.target.propertyName} · ${requestTypeLabel(item.property.requestType)}</div>${item.property.assigneeName ? html`<div class="caption">Assigned to ${item.property.assigneeName}</div>` : ""}` : ""}<div class="caption" data-discussion-scope>${discussionScopeLabel(item.property?.target, item.resourceCulture)}</div></uui-table-cell>
             <uui-table-cell>${item.authorName}</uui-table-cell>
             <uui-table-cell>${new Date(item.updatedUtc).toLocaleString()}</uui-table-cell>
             <uui-table-cell><uui-tag color=${item.status === "resolved" ? "positive" : item.status === "removed" ? "default" : "warning"}>

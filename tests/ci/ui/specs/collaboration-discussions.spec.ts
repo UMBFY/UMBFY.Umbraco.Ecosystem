@@ -13,8 +13,8 @@ function scenarioEditor(seed: SeedManifest, scenario: string) {
 test("Collaboration discussions persist across a reload", async ({ page }, testInfo) => {
   const seed = await readSeed();
   const editors = seed.collaborationEditors ?? {};
-  expect(Object.keys(editors).sort()).toEqual(["deadlines", "fieldRequests", "mentions", "reminders", "tasks"]);
-  expect(new Set(Object.values(editors).map(editor => editor.key)).size).toBe(5);
+  expect(Object.keys(editors).sort()).toEqual(["arabic", "deadlines", "english", "fieldRequests", "mentions", "reminders", "tasks"]);
+  expect(new Set(Object.values(editors).map(editor => editor.key)).size).toBe(7);
   for (const editor of Object.values(editors)) {
     expect(editor.key).toMatch(/^[0-9a-f-]{36}$/i);
     expect(editor.email).toMatch(/@umbfy\.test$/);
@@ -710,4 +710,110 @@ test("Task deadlines highlight overdue, due today and upcoming work", async ({ p
   await thread.click();
   await expect(workspace.locator('.task-due-detail[data-task-deadline="overdue"]').getByText("Overdue", { exact: true })).toBeVisible();
   await capture(page, testInfo, "task-deadline-workspace");
+});
+
+test("Multilingual Collaboration keeps whole-page discussions and editorial tasks in the selected saved variant", async ({ page, browser }, testInfo) => {
+  test.setTimeout(240_000);
+  const seed = await readSeed();
+  const fixture = seed.collaborationVariant;
+  if (!fixture) throw new Error("Missing disposable multilingual Collaboration fixture.");
+  const { key, englishCulture, arabicCulture } = fixture;
+  const enEditor = scenarioEditor(seed, "english");
+  const arEditor = scenarioEditor(seed, "arabic");
+  await login(page);
+  const headers = { Authorization: "Bearer " + readRememberedBearer(page) };
+  const endpoint = "/umbraco/management/api/v1/umbfy/collaboration/discussions/content/" + key;
+  const languages = await page.request.get(endpoint + "/languages", { headers });
+  expect(languages.ok()).toBe(true);
+  const available = await languages.json();
+  expect(available.isVariant).toBe(true);
+  expect([...available.cultures].sort()).toEqual([englishCulture, arabicCulture].sort());
+
+  await page.goto("/umbraco/section/content/workspace/document/edit/" + key + "/" + englishCulture + "/view/collaboration-discussions");
+  const view = page.locator("umbfy-collaboration-discussions");
+  const selector = view.locator('select[aria-label="Discussion language"]');
+  await expect(selector).toHaveValue(englishCulture);
+  type Thread = { threadKey: string; resourceCulture: string; version: number };
+  async function start(body: string, culture: string): Promise<Thread> {
+    await view.locator('uui-textarea[label="Start a discussion"] textarea').fill(body);
+    const posted = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith(endpoint));
+    await view.locator('uui-button[label="Post discussion"]').click();
+    const response = await posted;
+    expect(response.ok()).toBe(true);
+    const thread = await response.json() as Thread;
+    expect(thread.resourceCulture).toBe(culture);
+    await expect(view.locator("button.thread").filter({ hasText: body })).toBeVisible();
+    return thread;
+  }
+  const en = await start("Discuss the English introduction", englishCulture);
+  await selector.selectOption(arabicCulture);
+  await expect(view.locator("button.thread").filter({ hasText: "Discuss the English introduction" })).toHaveCount(0);
+  const ar = await start("Discuss the Arabic introduction", arabicCulture);
+  await expect(view.locator("button.thread").filter({ hasText: "Discuss the Arabic introduction" }).locator("[data-discussion-scope]"))
+    .toHaveText("Language: " + arabicCulture);
+  await capture(page, testInfo, "language-workspace");
+
+  await view.locator('uui-button[label="New editorial task"]').click();
+  const form = page.locator("umbfy-editorial-task-form");
+  const taskLanguage = form.locator('select[aria-label="Task language"]');
+  await expect(taskLanguage).toHaveValue(arabicCulture);
+  await form.locator('uui-input[label="Task title"] input').fill("Review Arabic introduction");
+  await form.locator('uui-textarea[label="Task description"] textarea').fill("Check the translated introduction.");
+  const picker = form.locator("umbfy-discussion-mention-picker");
+  await picker.locator('uui-input[label="Search editors by name"] input').fill("CI Arabic Editor");
+  await picker.getByRole("button", { name: "Search editors", exact: true }).click();
+  await picker.locator('uui-button[label="Assign CI Arabic Editor"]').first().click();
+  await capture(page, testInfo, "language-task-sidebar");
+  const taskPosted = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith(endpoint + "/tasks"));
+  await form.locator('uui-button[label="Create task"]').click();
+  const taskResponse = await taskPosted;
+  expect(taskResponse.ok()).toBe(true);
+  const task = await taskResponse.json() as Thread;
+  expect(task.resourceCulture).toBe(arabicCulture);
+  await expect(form).toHaveCount(0);
+  await expect(view.locator("button.thread").filter({ hasText: "Review Arabic introduction" })).toBeVisible();
+
+  // A variant cannot be omitted, and a translator cannot be assigned to a different language.
+  expect((await page.request.post(endpoint, { headers, data: { body: "Missing scope" } })).status()).toBe(400);
+  expect((await page.request.post(endpoint + "/tasks", { headers, data: {
+    title: "Invalid assignment", body: "Wrong language", priority: "normal", assigneeKey: enEditor.key, resourceCulture: arabicCulture,
+  } })).status()).toBe(400);
+  for (const [editor, allowed, own, forbidden] of [
+    [enEditor, englishCulture, en, ar], [arEditor, arabicCulture, ar, en],
+  ] as const) {
+    const context = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL });
+    try {
+      const translator = await context.newPage();
+      await login(translator, { email: editor.email, password: editor.password });
+      const editorHeaders = { Authorization: "Bearer " + readRememberedBearer(translator) };
+      const response = await translator.request.get(endpoint + "/languages", { headers: editorHeaders });
+      expect(response.ok()).toBe(true);
+      expect((await response.json()).cultures).toEqual([allowed]);
+      expect((await translator.request.get(endpoint + "/" + own.threadKey, { headers: editorHeaders })).ok()).toBe(true);
+      expect((await translator.request.get(endpoint + "/" + forbidden.threadKey, { headers: editorHeaders })).status()).toBe(404);
+      expect((await translator.request.post(endpoint + "/" + forbidden.threadKey + "/replies", {
+        headers: editorHeaders, data: { body: "Should not be visible" },
+      })).status()).toBe(404);
+      const list = await translator.request.get(endpoint, { headers: editorHeaders });
+      expect(list.ok()).toBe(true);
+      const items = (await list.json()).items as Thread[];
+      expect(items.map(i => i.threadKey)).toContain(own.threadKey);
+      expect(items.map(i => i.threadKey)).not.toContain(forbidden.threadKey);
+      expect(items.every(i => i.resourceCulture === allowed)).toBe(true);
+      expect((await translator.request.get(endpoint + "/" + task.threadKey, { headers: editorHeaders })).status())
+        .toBe(allowed === arabicCulture ? 200 : 404);
+      if (allowed === arabicCulture) {
+        const inbox = await translator.request.get("/umbraco/management/api/v1/umbfy/collaboration/inbox", { headers: editorHeaders });
+        expect(inbox.ok()).toBe(true);
+        expect((await inbox.json()).items).toEqual(expect.arrayContaining([expect.objectContaining({
+          threadKey: task.threadKey, resourceCulture: arabicCulture,
+        })]));
+        await translator.goto("/umbraco/section/content/workspace/document/edit/" + key + "/" + allowed + "/view/collaboration-discussions#discussion=" + task.threadKey);
+        const activity = translator.locator("umbfy-collaboration-discussions");
+        await expect(activity.locator('select[aria-label="Discussion language"]')).toHaveValue(allowed);
+        await expect(activity.getByText("Check the translated introduction.", { exact: true })).toBeVisible();
+        await capture(translator, testInfo, "language-assignee-activity");
+      }
+    } finally { await context.close(); }
+  }
 });

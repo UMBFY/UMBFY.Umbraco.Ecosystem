@@ -41,6 +41,7 @@ describe("discussion workspace navigation", () => {
     };
     expect(discussionLink(variant)).toContain("/ar-SA/view/collaboration-discussions#discussion=" + thread);
     expect(discussionLink({ ...variant, property: null })).toContain("/invariant/view/collaboration-discussions");
+    expect(discussionLink({ ...variant, property: null, resourceCulture: "ar-SA" })).toContain("/ar-SA/view/collaboration-discussions");
     expect(discussionLink({ ...variant, resourceKind: "media" })).toContain("/invariant/view/collaboration-discussions");
   });
 });

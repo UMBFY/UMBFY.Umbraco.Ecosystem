@@ -12,8 +12,10 @@ export interface EditorialTaskModalData {
   threadKey?: string;
   version?: number;
   task?: EditorialTask;
+  initialCulture?: string | null;
+  existingScope?: string;
 }
-export interface EditorialTaskModalValue { threadKey?: string }
+export interface EditorialTaskModalValue { threadKey?: string; resourceCulture?: string | null }
 export const EDITORIAL_TASK_MODAL_ALIAS = "UMBFY.Collaboration.EditorialTask";
 export const EDITORIAL_TASK_MODAL = new UmbModalToken<EditorialTaskModalData, EditorialTaskModalValue>(
   EDITORIAL_TASK_MODAL_ALIAS, { modal: { type: "sidebar", size: "medium" } });
