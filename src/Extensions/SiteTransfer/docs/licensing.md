@@ -66,8 +66,16 @@ so a production site needs the public half of the platform's signing key. `KeyId
 
 ### Domains
 
-Admin writes the customer's domains into the key, but Site Transfer does not check them yet: a key also works on another
-domain.
+A key from Admin works only for the domains in it. It has to cover the site you work on **and** the site that changes:
+
+- the domain, with or without `www.`;
+- test sites one level below it: `staging.`, `uat.`, `test.`, `qa.`, `dev.`, `preview.` and similar;
+- the staging or UAT hosts entered in Admin. Enter a cloud address such as `name.azurewebsites.net` there when an
+  environment is registered with it;
+- development sites (`localhost`, `*.test`), which need no licence. From there the key deploys only to its own domains.
+
+A licence without domains, from before the portal, is for any site. A key for another site is ignored; the Hub's licence
+then decides.
 
 ## Activation
 

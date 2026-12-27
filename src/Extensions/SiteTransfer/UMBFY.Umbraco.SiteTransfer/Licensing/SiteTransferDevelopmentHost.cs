@@ -23,6 +23,8 @@ public sealed class SiteTransferDevelopmentHost
     /// The address in the browser decides, or the address of the website when nobody asked. Work without any known address is
     /// not "development": that would make background work on a live site free.
     /// </summary>
-    public bool IsCurrent =>
-        UmbfyLicenseHosts.IsDevelopment(_http.HttpContext?.Request.Host.Host ?? _hosting.ApplicationMainUrl?.Host);
+    public bool IsCurrent => UmbfyLicenseHosts.IsDevelopment(Host);
+
+    /// <summary>The address of this site, or null when it is not known.</summary>
+    public string? Host => _http.HttpContext?.Request.Host.Host ?? _hosting.ApplicationMainUrl?.Host;
 }

@@ -42,6 +42,7 @@ Only administrators may activate or clear.
 - Product id must match `UMBFY.Umbraco.SiteTransfer`
 - Algorithm **RS256** with a trusted public key (`kid`), see [signing key](../licensing.md#signing-key)
 - Current time must be before `expiresUtc`
+- The key is for this site, see [domains](../licensing.md#domains)
 - Invalid / expired / wrong product → activation rejected; paid stays denied
 
 ## Separation of credentials

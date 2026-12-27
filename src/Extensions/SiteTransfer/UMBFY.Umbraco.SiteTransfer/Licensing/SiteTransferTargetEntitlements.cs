@@ -9,7 +9,8 @@ namespace UMBFY.Umbraco.SiteTransfer.Licensing;
 public interface ISiteTransferTargetEntitlements
 {
     /// <summary>
-    /// As the entitlement service decides, but a development host is free only while the target is one too.
+    /// As the entitlement service decides, but a development host is free only while the target is one too, and a licence
+    /// for a domain has to cover this site and the target.
     /// An error denies, as <see cref="EntitlementResponses.EvaluateSafeAsync"/> does.
     /// </summary>
     Task<EntitlementDecision> EvaluateAsync(
@@ -44,7 +45,7 @@ public sealed class SiteTransferTargetEntitlements : ISiteTransferTargetEntitlem
         EntitlementDecision decision = await EntitlementResponses
             .EvaluateSafeAsync(_entitlements, capability, cancellationToken)
             .ConfigureAwait(false);
-        if (!decision.Allowed || decision.Edition != SiteTransferDevelopmentHost.Edition)
+        if (!decision.Allowed)
         {
             return decision;
         }
@@ -60,9 +61,11 @@ public sealed class SiteTransferTargetEntitlements : ISiteTransferTargetEntitlem
             }
 
             EntitlementDecision licensed = await _entitlements
-                .EvaluateLicenceAsync(capability, cancellationToken)
+                .EvaluateLicenceAsync(capability, target?.Endpoint?.Host, cancellationToken)
                 .ConfigureAwait(false);
-            return licensed.Allowed
+
+            // A licence that says no gives its own reason.
+            return licensed.Allowed || licensed.LicenseState == UmbfyLicenseState.Active
                 ? licensed
                 : EntitlementDecision.Deny(
                     licensed.PackageId, licensed.Capability, LiveTargetReason, licensed.Edition, licensed.LicenseState);
