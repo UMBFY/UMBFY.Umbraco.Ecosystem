@@ -6,6 +6,8 @@ import { fieldQuery, requestTypeLabel, statusLabel, type FieldContext, type Prop
 import "./discussion-conversation.element.js";
 import "./discussion-mention-picker.element.js";
 import type { DiscussionMention } from "./discussion-mention-picker.element.js";
+import "./assignee-input.element.js";
+import type { Assignee } from "../services/assignee-picker-modal.token.js";
 
 @customElement("umbfy-property-discussion-modal")
 export class PropertyDiscussionModal extends UmbModalBaseElement<FieldContext, { updated: boolean }> {
@@ -15,6 +17,7 @@ export class PropertyDiscussionModal extends UmbModalBaseElement<FieldContext, {
   @state() private _type: "note" | "change-request" = "note";
   @state() private _body = "";
   @state() private _editors: DiscussionMention[] = [];
+  @state() private _assignee?: Assignee;
   @state() private _loading = true;
   @state() private _saving = false;
   @state() private _error = "";
@@ -65,18 +68,19 @@ export class PropertyDiscussionModal extends UmbModalBaseElement<FieldContext, {
 
   async #create(): Promise<void> {
     if (!this.data || !this._field || this._saving || !this._body.trim() || this.#body.length > 4000 ||
-        (this._type === "change-request" && this._editors.length !== 1)) return;
+        (this._type === "change-request" && !this._assignee)) return;
     this._saving = true;
     this._error = "";
     try {
       const thread = await this.#api<DiscussionThread>(this.#path, "POST", {
         body: this.#body, mentionedUserKeys: this._type === "note" ? this._editors.map(e => e.key) : [],
         property: { alias: this.data.alias, culture: this.data.culture, requestType: this._type,
-          assigneeKey: this._type === "change-request" ? this._editors[0].key : null },
+          assigneeKey: this._type === "change-request" ? this._assignee?.key : null },
       });
       this.#updated = true;
       this._body = "";
       this._editors = [];
+      this._assignee = undefined;
       this._skip = 0;
       await this.#load();
       if (this._field) this._selected = thread.threadKey;
@@ -118,16 +122,19 @@ export class PropertyDiscussionModal extends UmbModalBaseElement<FieldContext, {
               <div class="buttons" role="group" aria-label="Request type">
                 ${(["note", "change-request"] as const).map(type => html`<uui-button label=${type === "note" ? "Add note" : "Request change"}
                   look=${this._type === type ? "primary" : "secondary"} aria-pressed=${this._type === type}
-                  ?disabled=${this._saving} @click=${() => { this._type = type; this._editors = []; }}>
+                  ?disabled=${this._saving} @click=${() => { this._type = type; this._editors = []; this._assignee = undefined; }}>
                   ${type === "note" ? "Add note" : "Request change"}</uui-button>`)}
               </div>
               <uui-textarea label="Field discussion message" maxlength="4000" .value=${this._body}
                 placeholder=${this._type === "note" ? "Add feedback about this field…" : "Describe the content update needed…"}
                 ?disabled=${this._saving} @input=${(e: Event) => { this._body = (e.target as HTMLInputElement).value; }}></uui-textarea>
-              <umbfy-discussion-mention-picker .path=${this.#path} .query=${fieldQuery(this.data).toString()}
-                .selected=${this._editors} .assignment=${this._type === "change-request"} .disabled=${this._saving}
-                @mentions-change=${(e: CustomEvent<DiscussionMention[]>) => { this._editors = e.detail; }}></umbfy-discussion-mention-picker>
-              <uui-button look="primary" label="Create field discussion" ?disabled=${this._saving || !this._body.trim() || this.#body.length > 4000 || (this._type === "change-request" && this._editors.length !== 1)}
+              ${this._type === "change-request" ? html`<umbfy-assignee-input .path=${this.#path} .query=${fieldQuery(this.data).toString()}
+                  .selected=${this._assignee} ?disabled=${this._saving}
+                  @assignee-change=${(e: CustomEvent<Assignee | undefined>) => { this._assignee = e.detail; }}></umbfy-assignee-input>`
+                : html`<umbfy-discussion-mention-picker .path=${this.#path} .query=${fieldQuery(this.data).toString()}
+                  .selected=${this._editors} .disabled=${this._saving}
+                  @mentions-change=${(e: CustomEvent<DiscussionMention[]>) => { this._editors = e.detail; }}></umbfy-discussion-mention-picker>`}
+              <uui-button look="primary" label="Create field discussion" ?disabled=${this._saving || !this._body.trim() || this.#body.length > 4000 || (this._type === "change-request" && !this._assignee)}
                 @click=${() => void this.#create()}>${this._type === "note" ? "Post note" : "Send change request"}</uui-button>
             </uui-box>
           `}

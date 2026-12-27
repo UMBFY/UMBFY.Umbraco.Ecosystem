@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { login, openDocument, readRememberedBearer } from "../helpers/backoffice.js";
 import { capture, readSeed, type SeedManifest } from "../helpers/evidence.js";
 
@@ -71,6 +71,24 @@ test("Collaboration discussions persist across a reload", async ({ page }, testI
   await expect(view.locator('uui-button[label="Reopen discussion"]')).toBeVisible();
   await capture(page, testInfo, "resolved");
 });
+
+async function chooseAssignee(page: Page, name: string, opened?: () => Promise<unknown>) {
+  const picker = page.locator("umbfy-assignee-picker-modal");
+  const user = picker.locator(`uui-ref-node-user[name=${JSON.stringify(name)}]`);
+  const choose = picker.locator('uui-button[label="Choose assignee"]');
+  // The list is there before any search, with each user's groups.
+  await expect(user).toContainText("Editors");
+  await expect(choose).toHaveAttribute("disabled", "");
+  await picker.locator('uui-input[label="Search users by name"] input').fill("no such user");
+  await expect(picker.getByText("No matching users with access to this item.")).toBeVisible();
+  await picker.locator('uui-input[label="Search users by name"] input').fill(name);
+  await expect(picker.locator("uui-ref-node-user")).toHaveCount(1);
+  await user.click();
+  await expect(user).toHaveAttribute("selected", "");
+  await opened?.();
+  await choose.click();
+  await expect(picker).toHaveCount(0);
+}
 
 test("Collaboration mentions and replies reach the correct inbox", async ({ page, browser }, testInfo) => {
   const seed = await readSeed();
@@ -240,11 +258,9 @@ test("Field discussions and assigned content requests preserve the exact propert
   await sidebar.locator('uui-button[label="Request change"]').click();
   const message = "Update the article summary with the approved introduction.";
   await sidebar.locator('uui-textarea[label="Field discussion message"] textarea').fill(message);
-  const picker = sidebar.locator("umbfy-discussion-mention-picker");
-  await picker.locator("summary").click();
-  await picker.locator('uui-input[label="Search editors by name"] input').fill("CI Field Editor");
-  await picker.locator('uui-button[label="Search editors"]').click();
-  await picker.locator('uui-button[label="Assign CI Field Editor"]').click();
+  await sidebar.locator('umbfy-assignee-input uui-button[label="Add assignee"]').click();
+  await chooseAssignee(page, "CI Field Editor");
+  await expect(sidebar.locator('umbfy-assignee-input uui-ref-node-user[name="CI Field Editor"]')).toBeVisible();
   await expect(sidebar.locator('uui-button[label="Create field discussion"]')).toBeEnabled();
   await capture(page, testInfo, "field-request-form");
   const posted = page.waitForResponse(r => r.request().method() === "POST" && r.url() === new URL(path, page.url()).href);
@@ -341,10 +357,9 @@ test("Editorial tasks reuse discussions and support assignment, list and board v
   await form.locator('uui-textarea[label="Task description"] textarea').fill("Check the current introduction and update the description.");
   await form.locator('uui-button[label="High priority"]').click();
   await form.getByLabel("Task due date").fill("2025-01-01");
-  const picker = form.locator("umbfy-discussion-mention-picker");
-  await picker.locator('uui-input[label="Search editors by name"] input').fill("CI Task Editor");
-  await picker.locator('uui-button[label="Search editors"]').click();
-  await picker.locator('uui-button[label="Assign CI Task Editor"]').first().click();
+  await form.locator('umbfy-assignee-input uui-button[label="Add assignee"]').click();
+  await chooseAssignee(page, "CI Task Editor", () => capture(page, testInfo, "assignee-picker"));
+  await expect(form.locator('umbfy-assignee-input uui-ref-node-user[name="CI Task Editor"]')).toContainText("Editors");
   await capture(page, testInfo, "task-create-sidebar");
   const posted = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/tasks"));
   await form.locator('uui-button[label="Create task"]').click();
@@ -418,10 +433,8 @@ test("Editorial tasks reuse discussions and support assignment, list and board v
     await expect(globalForm.getByText(seed.homeName, { exact: true })).toBeVisible();
     await globalForm.locator('uui-input[label="Task title"] input').fill("Check homepage content");
     await globalForm.locator('uui-textarea[label="Task description"] textarea').fill("Review the homepage information.");
-    const globalPicker = globalForm.locator("umbfy-discussion-mention-picker");
-    await globalPicker.locator('uui-input[label="Search editors by name"] input').fill("CI Task Editor");
-    await globalPicker.getByRole("button", { name: "Search editors", exact: true }).click({ timeout: 15000 });
-    await globalPicker.locator('uui-button[label="Assign CI Task Editor"]').first().click({ timeout: 15000 });
+    await globalForm.locator('umbfy-assignee-input uui-button[label="Add assignee"]').click();
+    await chooseAssignee(page, "CI Task Editor");
     await capture(page, testInfo, "dashboard-task-sidebar");
     const globalPost = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/tasks"));
     await globalForm.locator('uui-button[label="Create task"]').click();

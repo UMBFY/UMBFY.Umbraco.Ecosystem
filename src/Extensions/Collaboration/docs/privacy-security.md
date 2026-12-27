@@ -22,6 +22,8 @@ UMBFY Collaboration is an **awareness** product for Umbraco teams, not employee 
 
 These switches cannot grant access beyond Umbraco permissions.
 
+The assignee sidebar shows editors the display name and user groups of other active users who can open the same item. It never shows login names, email addresses or how many users were left out.
+
 ## Secrets
 
 - Do not put Redis credentials in the package, docs with real values, or committed appsettings.

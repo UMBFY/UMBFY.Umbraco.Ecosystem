@@ -4,6 +4,8 @@
 
 ### Added (V2 development preview)
 
+- **Assignee sidebar:** tasks and field change requests pick their assignee in a sidebar that lists the users with access to the item, their user groups and a name search. It does not need access to the Users section. New endpoint `discussions/{kind}/{key}/assignees`; `IDiscussionMentionDirectory` gains `BrowseAssigneesAsync`.
+
 - **Task deadline highlights:** active overdue tasks are red, while due-today and upcoming (next three calendar days) tasks are amber with explicit relative-date labels. The list, board, Inbox, header Messages/Changes, the content/media workspace and task activity sidebar reuse the same browser-local deadline presentation. Completed and cancelled tasks remain neutral; long-lived views refresh at calendar rollover. No changes to reminder emission or permissions.
 
 - **Automatic task reminders:** one upcoming and one overdue in-app event per task/assignee/deadline, using the existing recipient inbox, permissions and durable event-key index. Site-wide enablement, calendar time zone, lead days and scan interval are configurable; completed, reassigned or rescheduled reminders are hidden. No additional schema or native content writes.

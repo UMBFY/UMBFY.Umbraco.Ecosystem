@@ -1,4 +1,5 @@
 import { EDITORIAL_TASK_MODAL_ALIAS } from "./services/editorial-task-modal.token.js";
+import { ASSIGNEE_PICKER_MODAL_ALIAS } from "./services/assignee-picker-modal.token.js";
 import { UMB_WORKSPACE_CONDITION_ALIAS } from "@umbraco-cms/backoffice/workspace";
 
 export const HEADER_APP_ALIAS = "UMBFY.Collaboration.HeaderApp";
@@ -10,6 +11,12 @@ export const manifests: Array<UmbExtensionManifest> = [
     alias: EDITORIAL_TASK_MODAL_ALIAS,
     name: "Editorial task",
     element: () => import("./components/editorial-task-form.element.js"),
+  },
+  {
+    type: "modal",
+    alias: ASSIGNEE_PICKER_MODAL_ALIAS,
+    name: "Assignee picker",
+    element: () => import("./components/assignee-picker-modal.element.js"),
   },
   {
     type: "modal",
