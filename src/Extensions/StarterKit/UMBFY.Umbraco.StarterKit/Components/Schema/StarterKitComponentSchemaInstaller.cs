@@ -489,7 +489,20 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "SK-07 schema architecture installation failed");
+            if (ex is OperationCanceledException)
+            {
+                // Every step is idempotent and the stamp is written only after a full run, so a stopped run resumes
+                // where it left off on the next start; it is not a failure of the schema.
+                _logger.LogWarning(
+                    "SK-07 schema installation stopped before it finished (the application is shutting down); it resumes on the next start. created={Created} skipped={Skipped}",
+                    created.Count,
+                    skipped.Count);
+            }
+            else
+            {
+                _logger.LogError(ex, "SK-07 schema architecture installation failed");
+            }
+
             diagnostics.Add(
                 "error=" + ex.GetType().FullName +
                 "; message=" + Truncate(ex.Message, 240) +

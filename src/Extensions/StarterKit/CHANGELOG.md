@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- **"Run upgrade", Create website, Clone and the showcase finish even if the browser goes away.** They ran on the
+  request, so closing the tab, navigating away or a client timeout stopped the schema upgrade halfway
+  (`SK-07 … OperationCanceledException`, the site left upgrade-pending). They now stop only when the application shuts
+  down, and a run stopped that way is logged as a warning that resumes on the next start, not as a failure.
 - **An enquiry is never lost without a word.** When a contact form message can be neither stored nor sent by email, the
   visitor is asked to use email. They saw "Thanks" before.
 - **Editors of one website see all its enquiries and signups**, however many other websites and pages receive them. Above
