@@ -38,6 +38,37 @@ See [commercial editions](marketplace/commercial-editions.md) and `SiteTransferE
 | `Governance.Advanced` | Agency |
 | `Enterprise.IntegrationHooks` | Enterprise |
 
+### What a plan in the portal can include
+
+UMBFY Admin offers the features in `SiteTransferFeatures`. The paid ones are the three that are refused without a licence:
+`Promotion.Execute`, `Bootstrap.Execute` and `Recovery.Execute`. The other paid keys in the table are reserved: nothing
+checks them, so a plan does not offer them.
+
+A key issued in Admin grants exactly the features of its plan. In older licences the edition can add to the listed keys.
+
+After changing the list, write the portal's copy again:
+
+```bash
+UMBFY_UPDATE_GENERATED=1 dotnet test src/Extensions/SiteTransfer/tests/UMBFY.Umbraco.SiteTransfer.Tests --filter PortalCapabilityCatalog
+```
+
+### Signing key
+
+A key is accepted only when the site trusts the public key it was signed with. The package ships no production key yet,
+so a production site needs the public half of the platform's signing key. `KeyId` is the platform's
+`Ecosystem:LicenceSigning:KeyId`:
+
+```json
+"UMBFY": { "SiteTransfer": { "LicenseSigningKeys": [
+  { "KeyId": "<key id>", "PublicKeyPem": "-----BEGIN PUBLIC KEY-----\n…\n-----END PUBLIC KEY-----" }
+] } }
+```
+
+### Domains
+
+Admin writes the customer's domains into the key, but Site Transfer does not check them yet: a key also works on another
+domain.
+
 ## Activation
 
 See [license activation](getting-started/license-activation.md).

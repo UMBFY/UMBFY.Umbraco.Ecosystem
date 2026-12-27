@@ -68,7 +68,7 @@ public sealed class SiteTransferLicenseService : ISiteTransferLicenseService
 
         var granted = new List<string>();
         var restricted = new List<string>();
-        foreach (string capability in SiteTransferCapabilities.All)
+        foreach (string capability in SiteTransferFeatures.All.Select(f => f.Key))
         {
             EntitlementDecision decision = await _entitlements
                 .EvaluateAsync(SiteTransferConstants.PackageId, capability, cancellationToken)

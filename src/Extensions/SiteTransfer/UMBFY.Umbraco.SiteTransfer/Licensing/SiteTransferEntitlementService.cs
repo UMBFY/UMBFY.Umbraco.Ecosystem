@@ -88,7 +88,7 @@ public sealed class SiteTransferEntitlementService : IUmbfyEntitlementService
                 bool granted = signed.Payload.Capabilities.Any(c =>
                     string.Equals(c, cap, StringComparison.OrdinalIgnoreCase)
                     || string.Equals(c, "*", StringComparison.Ordinal));
-                if (!granted)
+                if (!granted && !SiteTransferLicenceProduct.ListsEveryFeature(signed.Payload))
                 {
                     // Also allow edition matrix expansion for capabilities listed under edition.
                     IReadOnlySet<string> byEdition =

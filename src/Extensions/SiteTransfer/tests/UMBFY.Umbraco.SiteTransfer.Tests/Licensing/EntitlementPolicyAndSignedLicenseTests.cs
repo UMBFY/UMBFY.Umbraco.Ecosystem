@@ -212,6 +212,43 @@ public sealed class EntitlementPolicyAndSignedLicenseTests
             SiteTransferCapabilities.RecoveryExecute)).Allowed);
     }
 
+    /// <summary>The plan is called like an edition that would include recovery, but does not list it.</summary>
+    [Fact]
+    public async Task Key_From_The_Portal_Grants_What_Its_Plan_Lists_And_No_More()
+    {
+        var store = new MemoryLicenseStore(null);
+        SiteTransferEntitlementService entitlements = CreateService(
+            UmbfyLicenseInfo.Unavailable(SiteTransferConstants.PackageId), store);
+        SiteTransferLicenseService licences = CreateLicences(entitlements, store);
+
+        LicenseActivationResult activated = await licences.ActivateAsync(PortalKey(), "admin");
+        SiteTransferLicenseStatus status = await licences.GetStatusAsync();
+
+        Assert.True(activated.Succeeded, activated.Message);
+        Assert.True((await entitlements.EvaluateAsync(
+            SiteTransferConstants.PackageId, SiteTransferCapabilities.PromotionExecute)).Allowed);
+        Assert.False((await entitlements.EvaluateAsync(
+            SiteTransferConstants.PackageId, SiteTransferCapabilities.RecoveryExecute)).Allowed);
+        Assert.Equal(
+            [SiteTransferCapabilities.BootstrapExecute, SiteTransferCapabilities.RecoveryExecute],
+            status.RestrictedCapabilities);
+    }
+
+    [Theory]
+    [InlineData("UMBFY1.")]
+    [InlineData("UMBFY1.not base64")]
+    [InlineData("UMBFY1.bm90IGpzb24")]
+    public async Task Damaged_Portal_Key_Is_Refused(string key)
+    {
+        var store = new MemoryLicenseStore(key);
+        SiteTransferEntitlementService sut = CreateService(
+            UmbfyLicenseInfo.Unavailable(SiteTransferConstants.PackageId), store);
+
+        Assert.False((await CreateLicences(sut, store).ActivateAsync(key, "admin")).Succeeded);
+        Assert.False((await sut.EvaluateAsync(
+            SiteTransferConstants.PackageId, SiteTransferCapabilities.PromotionExecute)).Allowed);
+    }
+
     [Fact]
     public async Task License_Of_Another_Package_Grants_Nothing()
     {
@@ -522,6 +559,28 @@ public sealed class EntitlementPolicyAndSignedLicenseTests
             SiteTransferTrustedKeys.TestKeyId);
         return (envelope, rsa);
     }
+
+    private static SiteTransferLicenseService CreateLicences(
+        SiteTransferEntitlementService entitlements,
+        MemoryLicenseStore store) =>
+        new(
+            entitlements,
+            CreateValidator(LoadTestRsa(out _)),
+            store,
+            new StubHub(UmbfyLicenseInfo.Unavailable(SiteTransferConstants.PackageId)),
+            NullLogger<SiteTransferLicenseService>.Instance);
+
+    /// <summary>As UMBFY Admin writes it.</summary>
+    private static string PortalKey() => UmbfyLicenseKeyWriter.Write(
+        new UmbfyLicenseKeyRequest(
+            SiteTransferConstants.PackageId,
+            "lk-test",
+            SiteTransferEntitlementPolicy.EditionProfessional,
+            ["umbfy.core", SiteTransferCapabilities.PromotionExecute],
+            DateTimeOffset.UtcNow.AddMinutes(-1),
+            DateTimeOffset.UtcNow.AddDays(30),
+            Domains: ["example.com"]),
+        new RsaUmbfyLicenseSigner(LoadTestRsa(out _), SiteTransferTrustedKeys.TestKeyId));
 
     private static RSA LoadTestRsa(out string publicPem)
     {

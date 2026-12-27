@@ -12,6 +12,12 @@
   - Upgrade both sites together, because the addresses they call each other on have changed.
   - Environments, history, stored keys and licences are kept.
 
+### Licensing
+
+- Offline licence keys from UMBFY Admin (`UMBFY1.…`) can be activated. They were refused as "not valid JSON".
+- Such a key grants exactly the features of its plan, also when the plan is named like an edition that includes more.
+- The licence page lists only features that a licence decides about.
+
 ### Upgrade notes
 
 - **Turn on "Accept deployments" on every site you deploy to** (Settings, or

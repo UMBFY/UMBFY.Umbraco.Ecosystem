@@ -5,13 +5,13 @@
 | Need | License |
 | --- | --- |
 | Dashboard, diagnostics, snapshots, compare, basic drift | Free — no activation |
-| Promotion, bootstrap, verification, recovery, multi-environment, advanced governance | Paid signed license |
+| Push and pull, set up an empty site, roll back | Paid license. Not needed between development sites |
 
 ## Activate (backoffice)
 
 1. Sign in as a backoffice **administrator**.
 2. Open Site Transfer licensing / Settings.
-3. Paste the **signed license envelope JSON** (payload + signature + kid).
+3. Paste the **license key** (`UMBFY1.…`). Signed envelope JSON works too.
 4. Activate and confirm the returned edition.
 
 ## Activate (API)
@@ -20,7 +20,7 @@
 POST /umbraco/management/api/v1.0/umbfy/site-transfer/licensing/activate
 Content-Type: application/json
 
-{ "envelopeJson": "{ ... signed envelope ... }" }
+{ "envelopeJson": "UMBFY1.…" }
 ```
 
 Status:
@@ -40,7 +40,7 @@ Only administrators may activate or clear.
 ## Validation rules
 
 - Product id must match `UMBFY.Umbraco.SiteTransfer`
-- Algorithm **RS256** with a trusted public key (`kid`)
+- Algorithm **RS256** with a trusted public key (`kid`), see [signing key](../licensing.md#signing-key)
 - Current time must be before `expiresUtc`
 - Invalid / expired / wrong product → activation rejected; paid stays denied
 
