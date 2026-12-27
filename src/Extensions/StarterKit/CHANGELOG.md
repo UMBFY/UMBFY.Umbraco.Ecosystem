@@ -27,6 +27,12 @@
 
 ### Added
 
+- **A picture for every block in the "Add section or block" picker.** All 35 page blocks show a drawing of how they
+  are laid out (a hero beside its image, three cards, an open question, a raised price plan…) in UMBFY navy and blue,
+  so editors find the right block at a glance. The pictures are SVGs of 2 to 5 KB in
+  `App_Plugins/UMBFY.StarterKit/block-thumbnails/`, drawn by `tools/block-thumbnails/generate.py`. A picture or card
+  colour a site set for a package block is kept; until now the schema step replaced it. Existing sites get the pictures
+  with the next version of the package (the Block Grid is reconciled when the version changes).
 - Design tokens `color.button.outline.fg` and `color.button.outline.hover`: the text of an outline button.
 
 ### Removed

@@ -52,7 +52,8 @@ in the order they appear in the tree (drag to reorder).
 
 ## 3. Build a page from blocks
 
-Open a page and click **Add section or block** under *Page Content*. Blocks are grouped:
+Open a page and click **Add section or block** under *Page Content*. Each block has a picture of how it is laid out,
+and the blocks are grouped:
 
 | Group | Blocks | Use it for |
 | --- | --- | --- |
