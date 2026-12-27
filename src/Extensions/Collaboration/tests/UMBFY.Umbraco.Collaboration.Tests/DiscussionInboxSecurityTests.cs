@@ -73,7 +73,7 @@ public sealed class DiscussionInboxSecurityTests
         new(id, Guid.NewGuid(), new("content", Guid.NewGuid()), Guid.NewGuid(), "mention", DateTime.UtcNow, false);
 
     private static DiscussionInboxController Controller(Store store, Access access, Guid? key) =>
-        new(store, access)
+        new(store, access, Threads(store.Items))
         {
             ControllerContext = new()
             {
@@ -86,6 +86,38 @@ public sealed class DiscussionInboxSecurityTests
             },
         };
 
+    private static TestDiscussionStore Threads(IEnumerable<DiscussionInboxItem> items)
+    {
+        TestDiscussionStore threads = new();
+        foreach (DiscussionInboxItem item in items)
+            threads.Threads.Add(new(item.Resource, new(item.ThreadKey, Guid.NewGuid(), "Author", "Discussion",
+                false, false, 1, DateTime.UtcNow, DateTime.UtcNow)));
+        return threads;
+    }
+
+    [Fact]
+    public async Task Inbox_denies_variant_restricted_notifications_before_count_and_mutation()
+    {
+        Guid recipient = Guid.NewGuid();
+        DiscussionInboxItem hidden = Item(2), visible = Item(1);
+        Store store = new(recipient, [hidden, visible]);
+        TestDiscussionStore threads = Threads(store.Items);
+        TestPropertyAccess fields = new();
+        fields.Denied.Add(recipient);
+        threads.Threads[0] = new(hidden.Resource, threads.Threads[0].Thread with
+        {
+            Property = new(fields.Key, "Title", "en-GB", "change-request", recipient, "Editor", "open"),
+        });
+        DiscussionInboxController controller = new(store, new Access(null), threads, properties: fields)
+        { ControllerContext = PropertyDiscussionSecurityTests.Principal(recipient) };
+        OkObjectResult list = Assert.IsType<OkObjectResult>(await controller.List(take: 1));
+        Assert.Equal(visible.Key, Assert.Single(Assert.IsType<DiscussionInboxPage>(list.Value).Items).Key);
+        OkObjectResult count = Assert.IsType<OkObjectResult>(await controller.UnreadCount());
+        Assert.Equal(1, Assert.IsType<DiscussionUnreadCount>(count.Value).Count);
+        Assert.IsType<NotFoundResult>(await controller.Change(hidden.Key, new("read")));
+        Assert.Equal(0, store.Changes);
+    }
+
     private sealed class Access(DiscussionResource? denied) : IDiscussionResourceAccess
     {
         public DiscussionResource? Denied { get; set; } = denied;
@@ -95,6 +127,7 @@ public sealed class DiscussionInboxSecurityTests
 
     private sealed class Store(Guid owner, IReadOnlyList<DiscussionInboxItem> items) : IDiscussionInboxStore
     {
+        public IReadOnlyList<DiscussionInboxItem> Items => items;
         public Guid LastRecipient { get; private set; }
         public int Changes { get; private set; }
 

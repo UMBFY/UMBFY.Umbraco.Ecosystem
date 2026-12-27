@@ -3,19 +3,8 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { requestDiscussion } from "../services/discussions-api.js";
 
-interface InboxItem {
-  key: string;
-  resourceKind: "content" | "media";
-  resourceKey: string;
-  resourceName: string;
-  threadKey: string;
-  eventType: "mention" | "reply";
-  createdUtc: string;
-  read: boolean;
-}
-interface InboxPage { items: InboxItem[]; next?: string | null }
-const PATH = "umbfy/collaboration/inbox";
-const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { discussionLink, inboxEventLabel, INBOX_PATH as PATH, type InboxItem, type InboxPage } from "../services/discussion-inbox.model.js";
+import { fieldLink, statusLabel } from "../services/property-discussion.model.js";
 
 @customElement("umbfy-collaboration-inbox")
 export class DiscussionInboxElement extends UmbLitElement {
@@ -92,18 +81,10 @@ export class DiscussionInboxElement extends UmbLitElement {
     }
   }
 
-  #link(item: InboxItem): string | undefined {
-    if (!GUID.test(item.resourceKey) || !GUID.test(item.threadKey)) return undefined;
-    const base = item.resourceKind === "content"
-      ? "/umbraco/section/content/workspace/document/edit/" + item.resourceKey + "/invariant"
-      : "/umbraco/section/media/workspace/media/edit/" + item.resourceKey + "/invariant";
-    return base + "/view/collaboration-discussions#discussion=" + item.threadKey;
-  }
-
   override render() {
     return html`
       <uui-box headline="Collaboration inbox">
-        <p>Discussion replies and mentions appear here. Only you can see your notifications.</p>
+        <p>Discussion replies, mentions and assigned changes appear here. Only you can see your notifications.</p>
         <div class="actions">
           <uui-button look=${this._unread ? "secondary" : "primary"} label="All notifications" ?disabled=${this._busy}
             @click=${() => { this._unread = false; void this.#load(); }}>All</uui-button>
@@ -118,13 +99,15 @@ export class DiscussionInboxElement extends UmbLitElement {
         ${this._items.map(item => html`
           <article class="notification">
             <div>
-              <strong>${item.eventType === "mention" ? "You were mentioned" : "New discussion reply"}</strong>
+              <strong>${inboxEventLabel(item.eventType)}</strong>
               ${!item.read ? html`<uui-tag color="positive">Unread</uui-tag>` : ""}
-              <p>${item.resourceName} · ${item.resourceKind === "content" ? "Content" : "Media"}</p>
+              <p>${item.resourceName} · ${item.resourceKind === "content" ? "Content" : "Media"}${item.property ? " · " + item.property.target.propertyName : ""}</p>
+              ${item.property ? html`<uui-tag>${statusLabel(item.property.status)}</uui-tag>` : ""}
               <small>${new Date(item.createdUtc).toLocaleString()}</small>
             </div>
             <div class="actions">
-              <uui-button look="primary" label="Open discussion" href=${this.#link(item) ?? ""} ?disabled=${!this.#link(item)}>Open discussion</uui-button>
+              <uui-button look="primary" label="Open discussion" href=${discussionLink(item) ?? ""} ?disabled=${!discussionLink(item)}>Open discussion</uui-button>
+              ${item.property && fieldLink(item.resourceKind, item.resourceKey, item.property.target) ? html`<uui-button label="Open property" href=${fieldLink(item.resourceKind, item.resourceKey, item.property.target)!}>Open property</uui-button>` : ""}
               <uui-button label=${item.read ? "Mark unread" : "Mark read"} ?disabled=${this._busy}
                 @click=${() => void this.#change(item, item.read ? "unread" : "read")}>${item.read ? "Mark unread" : "Mark read"}</uui-button>
               <uui-button label="Dismiss notification" ?disabled=${this._busy}

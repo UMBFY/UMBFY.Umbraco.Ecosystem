@@ -1,3 +1,5 @@
+import type { PropertyDiscussionView } from "./property-discussion.model.js";
+
 export type ResourceKind = "content" | "media";
 
 export interface DiscussionThread {
@@ -10,6 +12,7 @@ export interface DiscussionThread {
   createdUtc: string;
   updatedUtc: string;
   isAuthor: boolean;
+  property?: PropertyDiscussionView | null;
 }
 
 export interface DiscussionReply {
@@ -21,6 +24,7 @@ export interface DiscussionReply {
   createdUtc: string;
   updatedUtc: string;
   isAuthor: boolean;
+  activityType?: string | null;
 }
 
 export interface DiscussionPage<T> {

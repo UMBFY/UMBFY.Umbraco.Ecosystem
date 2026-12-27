@@ -5,6 +5,12 @@ export const HEADER_APP_WEIGHT = 850;
 
 export const manifests: Array<UmbExtensionManifest> = [
   {
+    type: "modal",
+    alias: "UMBFY.Collaboration.PropertyDiscussionModal",
+    name: "Field discussions",
+    element: () => import("./components/property-discussion-modal.element.js"),
+  },
+  {
     type: "headerApp",
     alias: "UMBFY.Collaboration.Messages.HeaderApp",
     name: "Collaboration messages",

@@ -12,7 +12,8 @@ public sealed class CollaborationPackageMigrationPlan : PackageMigrationPlan
 
     protected override void DefinePlan() =>
         From(string.Empty).To<CreateDiscussionTables>("collaboration-v2-discussions")
-            .To<CreateDiscussionNotificationTable>("collaboration-v2-inbox");
+            .To<CreateDiscussionNotificationTable>("collaboration-v2-inbox")
+            .To<AddPropertyDiscussionColumns>("collaboration-v2-property-discussions");
 }
 
 public sealed class CreateDiscussionTables(IMigrationContext context) : AsyncMigrationBase(context)
@@ -35,6 +36,24 @@ public sealed class CreateDiscussionNotificationTable(IMigrationContext context)
     {
         if (!TableExists(DiscussionTables.Notifications))
             Create.Table<DiscussionNotificationDto>().Do();
+
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>All new columns are nullable; pre-existing discussions remain resource-level.</summary>
+public sealed class AddPropertyDiscussionColumns(IMigrationContext context) : AsyncMigrationBase(context)
+{
+    protected override Task MigrateAsync()
+    {
+        foreach (string column in new[] { "propertyKey", "propertyName", "propertyCulture", "requestType", "assigneeKey", "assigneeName", "requestState" })
+        {
+            if (!ColumnExists(DiscussionTables.Threads, column))
+                AddColumn<DiscussionThreadDto>(DiscussionTables.Threads, column);
+        }
+
+        if (!ColumnExists(DiscussionTables.Replies, "activityType"))
+            AddColumn<DiscussionReplyDto>(DiscussionTables.Replies, "activityType");
 
         return Task.CompletedTask;
     }

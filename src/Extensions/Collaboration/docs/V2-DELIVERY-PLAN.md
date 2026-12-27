@@ -47,10 +47,14 @@ Begin with page/media threads, then property/block anchors supported by native w
 Owner UX direction: a global list of accessible discussions with native sidebar activity timeline (actor, date, type,
 current status), and a chat-style header app with unread badge, inline reply and recipient-only notification peek.
 Use the same inbox for review/approval requests and assigned tasks when those workflows exist.
-Property-level next slice: native property action "Add note / request change", icon/menu using the supported extension slot,
-stable persisted property GUID plus culture/segment tied to the resource; show field name and status in discussion detail,
-allow mention/assign and navigate back to that field. No DOM injection, guessing aliases or native save/publish changes.
-Validate missing/renamed properties, variants, permissions, and orphaned anchors before releasing.
+Property-level slice (owner approved additive migration on 27 December 2026): native field action using the supported
+property-action extension, all registered editor UI aliases, stable persisted property GUID and saved culture. Notes and
+assigned change requests share discussions/inbox; status actions are role- and version-checked, status events immutable,
+and the Requests header filter is independent of notification read state. A native property context handles field
+navigation without DOM injection or save/publish changes. Restrict to saved top-level document/media properties;
+reject nested blocks and segmented properties rather than guessing identities. Resolve the current alias by GUID,
+mark removed/variation-changed properties orphaned, and check language permissions before counts/reads/mutations.
+Full SQL Server, production language/role matrix and multi-node acceptance remain release gates.
 Create/reply/edit own text, delete according to approved policy, resolve/reopen, mention authorized editors, page/filter
 open/resolved threads, navigate to accessible resources. Plain-text comments; no raw HTML. An orphaned anchor is explained,
 not silently retargeted. Rename/move preserves the stable anchor. Use optimistic versions and bounded message lengths;
@@ -157,8 +161,8 @@ idempotent, permission checked again at execution, contract compatibility.
 | COL2-00 | Audit, decisions, compatible schema/data/API/UI design, test plan | Proposed |
 | COL2-01 | Presence regressions, persistence/permission foundation | Discussion persistence and access implemented; regression/upgrade verification pending |
 | COL2-02 | Discussions, mentions and recipient inbox | Discussion journey validated; mention/inbox tests passed on both channels, real two-editor U18 browser journey passed; U17 browser and release gates pending |
-| COL2-03 | Tasks, board, due-date notifications | Not started |
-| COL2-04 | Revision-bound review flow and workspace dashboard | Not started |
+| COL2-03 | Tasks, board, due-date notifications | Field-level assigned requests implemented; general task board and reminders pending |
+| COL2-04 | Revision-bound review flow and workspace dashboard | Field request review status implemented; revision-bound approval workflow pending |
 | COL2-05 | Conflict reconciliation and culture awareness | Not started |
 | COL2-06 | Advisory reservations, optional activity, integration contracts | Not started |
 | COL2-07 | Cross-package/upgrade/load/QA, docs, release candidate | Not started |

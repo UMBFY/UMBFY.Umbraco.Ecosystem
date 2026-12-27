@@ -9,8 +9,9 @@ namespace UMBFY.Umbraco.Collaboration.Teamwork;
 [Authorize(Policy = "BackOfficeAccess")]
 [Route("umbraco/management/api/v1/umbfy/collaboration/inbox")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class DiscussionInboxController(IDiscussionInboxStore store, IDiscussionResourceAccess access, ICollaborationResourceDisplayNameLookup? names = null,
-    IDiscussionInboxInvalidation? invalidation = null) : ControllerBase
+public sealed class DiscussionInboxController(IDiscussionInboxStore store, IDiscussionResourceAccess access, IDiscussionStore discussions,
+    ICollaborationResourceDisplayNameLookup? names = null, IDiscussionInboxInvalidation? invalidation = null,
+    IDiscussionPropertyAccess? properties = null) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] Guid? after = null, [FromQuery] bool unreadOnly = false,
@@ -28,6 +29,7 @@ public sealed class DiscussionInboxController(IDiscussionInboxStore store, IDisc
         // Filter before pagination, so unauthorized rows cannot inflate totals or expose resource keys.
         List<DiscussionInboxResponse> items = [];
         Dictionary<DiscussionResource, bool> permissions = [];
+        Dictionary<Guid, DiscussionThread?> threads = [];
         long before = cursor.Value;
         while (true)
         {
@@ -43,12 +45,14 @@ public sealed class DiscussionInboxController(IDiscussionInboxStore store, IDisc
                     permissions[item.Resource] = allowed;
                 }
 
-                if (!allowed)
+                if (!allowed || !await CanReadThreadAsync(item, recipient, threads, cancellationToken).ConfigureAwait(false))
                     continue;
                 if (items.Count == take)
                     return Ok(new DiscussionInboxPage(items, items[^1].Key));
                 items.Add(new(item.Key, item.Resource.Kind, item.Resource.Key, item.ThreadKey,
-                    item.EventType, item.CreatedUtc, item.Read, names?.TryGetDisplayName(item.Resource.ToCollaborationResource()) ?? "Discussion item"));
+                    item.EventType, item.CreatedUtc, item.Read, names?.TryGetDisplayName(item.Resource.ToCollaborationResource()) ?? "Discussion item",
+                    threads.TryGetValue(item.ThreadKey, out DiscussionThread? thread) && thread is not null
+                        ? await PropertyDiscussionProjection.ViewAsync(properties, recipient, item.Resource, thread, cancellationToken).ConfigureAwait(false) : null));
             }
 
             if (batch.Count < 100)
@@ -64,6 +68,7 @@ public sealed class DiscussionInboxController(IDiscussionInboxStore store, IDisc
 
         long count = 0, before = long.MaxValue;
         Dictionary<DiscussionResource, bool> permissions = [];
+        Dictionary<Guid, DiscussionThread?> threads = [];
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -78,7 +83,7 @@ public sealed class DiscussionInboxController(IDiscussionInboxStore store, IDisc
                     permissions[item.Resource] = allowed;
                 }
 
-                if (allowed)
+                if (allowed && await CanReadThreadAsync(item, recipient, threads, cancellationToken).ConfigureAwait(false))
                     count++;
             }
 
@@ -97,7 +102,8 @@ public sealed class DiscussionInboxController(IDiscussionInboxStore store, IDisc
             return BadRequest("Invalid inbox action.");
 
         DiscussionInboxItem? item = store.Find(recipient, key);
-        if (item is null || !await access.CanAccessAsync(recipient, item.Resource, cancellationToken).ConfigureAwait(false))
+        if (item is null || !await access.CanAccessAsync(recipient, item.Resource, cancellationToken).ConfigureAwait(false) ||
+            !await CanReadThreadAsync(item, recipient, [], cancellationToken).ConfigureAwait(false))
             return NotFound();
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -106,6 +112,18 @@ public sealed class DiscussionInboxController(IDiscussionInboxStore store, IDisc
         if (invalidation is not null)
             await invalidation.NotifyAsync([recipient]).ConfigureAwait(false);
         return NoContent();
+    }
+
+    private async Task<bool> CanReadThreadAsync(DiscussionInboxItem item, Guid recipient,
+        Dictionary<Guid, DiscussionThread?> threads, CancellationToken cancellationToken)
+    {
+        // Never expose a missing, deleted or culture-restricted thread.
+        if (!threads.TryGetValue(item.ThreadKey, out DiscussionThread? thread))
+        {
+            thread = discussions.FindThread(item.Resource, item.ThreadKey);
+            threads[item.ThreadKey] = thread;
+        }
+        return thread is { Deleted: false } && await PropertyDiscussionProjection.CanReadAsync(properties, recipient, thread, cancellationToken).ConfigureAwait(false);
     }
 
     private Guid? Recipient() =>

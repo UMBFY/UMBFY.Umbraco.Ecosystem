@@ -25,13 +25,21 @@ public sealed class NPocoDiscussionStore(IScopeProvider scopeProvider, TimeProvi
         return rows.Select(row => new DiscussionCatalogCandidate(new(row.ResourceType, row.ResourceKey), row.ToDomain())).ToArray();
     }
 
-    public DiscussionPage<DiscussionThread> ListThreads(DiscussionResource resource, bool? resolved, int skip, int take)
+    public DiscussionPage<DiscussionThread> ListThreads(DiscussionResource resource, bool? resolved, int skip, int take, Guid? propertyKey = null, string? culture = null)
     {
         using IScope scope = scopeProvider.CreateScope();
         Sql Where() => new Sql("WHERE resourceKey = @0 AND resourceType = @1", resource.Key, resource.Kind);
         Sql Filter()
         {
             Sql where = Where();
+            if (propertyKey.HasValue)
+            {
+                where.Append("AND propertyKey = @0", propertyKey.Value);
+                if (culture is null)
+                    where.Append("AND propertyCulture IS NULL");
+                else
+                    where.Append("AND propertyCulture = @0", culture);
+            }
             return resolved.HasValue ? where.Append("AND isResolved = @0", resolved.Value) : where;
         }
 
@@ -85,15 +93,15 @@ public sealed class NPocoDiscussionStore(IScopeProvider scopeProvider, TimeProvi
             $"SELECT participant.userKey FROM (SELECT r.authorKey AS userKey FROM {Replies} r INNER JOIN {Threads} t ON r.threadKey = t.threadKey " +
             "WHERE t.threadKey = @0 AND t.resourceKey = @1 AND t.resourceType = @2 AND r.isDeleted = @3 " +
             $"UNION SELECT n.recipientKey AS userKey FROM {DiscussionTables.Notifications} n INNER JOIN {Threads} t ON n.threadKey = t.threadKey " +
-            "WHERE t.threadKey = @0 AND t.resourceKey = @1 AND t.resourceType = @2 AND n.eventType = @4) participant ORDER BY participant.userKey",
-            threadKey, resource.Key, resource.Kind, false, "mention");
+            "WHERE t.threadKey = @0 AND t.resourceKey = @1 AND t.resourceType = @2 AND (n.eventType = @4 OR n.eventType = @5)) participant ORDER BY participant.userKey",
+            threadKey, resource.Key, resource.Kind, false, "mention", "assignment");
         List<Guid> result = scope.Database.SkipTake<Guid>(0, 50, query);
         scope.Complete();
         return result;
     }
 
     public DiscussionThread CreateThread(DiscussionResource resource, DiscussionActor actor, string body,
-        IReadOnlyList<DiscussionNotificationRecipient>? recipients = null)
+        IReadOnlyList<DiscussionNotificationRecipient>? recipients = null, PropertyDiscussion? property = null)
     {
         DateTime now = timeProvider.GetUtcNow().UtcDateTime;
         DiscussionThreadDto row = new()
@@ -104,6 +112,13 @@ public sealed class NPocoDiscussionStore(IScopeProvider scopeProvider, TimeProvi
             AuthorKey = actor.Key,
             AuthorName = CollaborationDisplayName.Sanitize(actor.DisplayName),
             Body = body,
+            PropertyKey = property?.PropertyKey,
+            PropertyName = property?.PropertyName,
+            PropertyCulture = property?.Culture,
+            RequestType = property?.RequestType,
+            AssigneeKey = property?.AssigneeKey,
+            AssigneeName = property?.AssigneeName,
+            RequestState = property?.RequestState,
             Version = 1,
             CreatedUtc = now,
             UpdatedUtc = now,
@@ -188,6 +203,39 @@ public sealed class NPocoDiscussionStore(IScopeProvider scopeProvider, TimeProvi
         return affected == 1;
     }
 
+    public bool ChangeRequestStatus(DiscussionResource resource, Guid threadKey, DiscussionActor actor,
+        int version, string expectedStatus, string status, IReadOnlyList<DiscussionNotificationRecipient> recipients)
+    {
+        DateTime now = timeProvider.GetUtcNow().UtcDateTime;
+        using IScope scope = scopeProvider.CreateScope();
+        // The version and role/state predicates protect the transition even across multiple nodes.
+        bool authorAction = status is "open" or "resolved" || expectedStatus == "awaiting-review";
+        string role = authorAction ? "authorKey" : "assigneeKey";
+        int affected = scope.Database.Execute(
+            $"UPDATE {Threads} SET isResolved = @0, requestState = @1, updatedUtc = @2, version = version + 1 " +
+            $"WHERE threadKey = @3 AND resourceKey = @4 AND resourceType = @5 AND {role} = @6 " +
+            "AND version = @7 AND isDeleted = @8 AND requestType = @9 AND isResolved = @10 AND requestState = @11",
+            status == "resolved", status, now, threadKey, resource.Key, resource.Kind, actor.Key, version,
+            false, "change-request", expectedStatus == "resolved", expectedStatus);
+        if (affected != 1)
+        {
+            scope.Complete();
+            return false;
+        }
+
+        DiscussionReplyDto activity = new()
+        {
+            ReplyKey = Guid.NewGuid(), ThreadKey = threadKey, AuthorKey = actor.Key,
+            AuthorName = CollaborationDisplayName.Sanitize(actor.DisplayName),
+            Body = PropertyDiscussionRules.Activity(status), ActivityType = "request-status",
+            Version = 1, CreatedUtc = now, UpdatedUtc = now,
+        };
+        scope.Database.Insert(activity);
+        InsertNotifications(scope, resource, actor.Key, threadKey, activity.ReplyKey, now, recipients);
+        scope.Complete();
+        return true;
+    }
+
     public bool ChangeReply(DiscussionResource resource, Guid threadKey, Guid replyKey, DiscussionActor actor, int version,
         string body, bool delete)
     {
@@ -210,7 +258,7 @@ public sealed class NPocoDiscussionStore(IScopeProvider scopeProvider, TimeProvi
 
         int affected = scope.Database.Execute(
             $"UPDATE {Replies} SET body = @0, updatedUtc = @1, isDeleted = @2, version = version + 1 " +
-            "WHERE replyKey = @3 AND threadKey = @4 AND authorKey = @5 AND version = @6 AND isDeleted = @7",
+            "WHERE replyKey = @3 AND threadKey = @4 AND authorKey = @5 AND version = @6 AND isDeleted = @7 AND activityType IS NULL",
             delete ? string.Empty : body, now, delete, replyKey, threadKey, actor.Key, version, false);
         if (affected != 1)
             return false;

@@ -42,6 +42,26 @@ public sealed class DiscussionCatalogSecurityTests
         Assert.Equal(2, names.Calls);
     }
 
+    [Fact]
+    public async Task Catalog_filters_hidden_language_before_preview_and_paging()
+    {
+        Guid actor = Guid.NewGuid();
+        DiscussionResource resource = new("content", Guid.NewGuid());
+        TestPropertyAccess properties = new();
+        properties.Denied.Add(actor);
+        DiscussionCatalogCandidate hidden = Candidate(resource, "restricted");
+        hidden = hidden with { Thread = hidden.Thread with { Property = new(properties.Key, "Title", "en-GB", "note") } };
+        Store store = new([hidden, Candidate(resource, "visible")]);
+        Names names = new();
+        DiscussionCatalogController controller = new(store, new Access(actor, resource), names, properties)
+        { ControllerContext = PropertyDiscussionSecurityTests.Principal(actor) };
+        OkObjectResult result = Assert.IsType<OkObjectResult>(await controller.List(take: 1));
+        DiscussionCatalogPage page = Assert.IsType<DiscussionCatalogPage>(result.Value);
+        Assert.Equal("visible", Assert.Single(page.Items).Preview);
+        Assert.False(page.HasMore);
+        Assert.Equal(1, names.Calls);
+    }
+
     private static DiscussionCatalogCandidate Candidate(DiscussionResource resource, string body) =>
         new(resource, new(Guid.NewGuid(), Guid.NewGuid(), "Editor", body, false, false, 1, DateTime.UtcNow, DateTime.UtcNow));
 

@@ -41,11 +41,14 @@ public static class DiscussionRules
 
 public sealed record DiscussionThread(
     Guid ThreadKey, Guid AuthorKey, string AuthorName, string Body, bool Resolved, bool Deleted,
-    int Version, DateTime CreatedUtc, DateTime UpdatedUtc);
+    int Version, DateTime CreatedUtc, DateTime UpdatedUtc, PropertyDiscussion? Property = null)
+{
+    public string Status => Deleted ? "removed" : Resolved ? "resolved" : Property?.RequestState ?? "open";
+}
 
 public sealed record DiscussionReply(
     Guid ReplyKey, Guid AuthorKey, string AuthorName, string Body, bool Deleted,
-    int Version, DateTime CreatedUtc, DateTime UpdatedUtc);
+    int Version, DateTime CreatedUtc, DateTime UpdatedUtc, string? ActivityType = null);
 
 public sealed record DiscussionPage<T>(IReadOnlyList<T> Items, long Total);
 
@@ -67,14 +70,16 @@ public enum DiscussionThreadChange
 /// <summary>Storage-only contract. Callers must perform native resource authorization before invoking it.</summary>
 public interface IDiscussionStore
 {
-    DiscussionPage<DiscussionThread> ListThreads(DiscussionResource resource, bool? resolved, int skip, int take);
+    DiscussionPage<DiscussionThread> ListThreads(DiscussionResource resource, bool? resolved, int skip, int take, Guid? propertyKey = null, string? culture = null);
     DiscussionPage<DiscussionReply>? ListReplies(DiscussionResource resource, Guid threadKey, int skip, int take);
     DiscussionThread? FindThread(DiscussionResource resource, Guid threadKey);
     IReadOnlyList<Guid> ListThreadParticipants(DiscussionResource resource, Guid threadKey);
-    DiscussionThread CreateThread(DiscussionResource resource, DiscussionActor actor, string body, IReadOnlyList<DiscussionNotificationRecipient>? recipients = null);
+    DiscussionThread CreateThread(DiscussionResource resource, DiscussionActor actor, string body, IReadOnlyList<DiscussionNotificationRecipient>? recipients = null, PropertyDiscussion? property = null);
     DiscussionReply? AddReply(DiscussionResource resource, Guid threadKey, DiscussionActor actor, string body, IReadOnlyList<DiscussionNotificationRecipient>? recipients = null);
     bool ChangeThread(DiscussionResource resource, Guid threadKey, DiscussionActor actor, int version,
         DiscussionThreadChange change, string body);
+    bool ChangeRequestStatus(DiscussionResource resource, Guid threadKey, DiscussionActor actor,
+        int version, string expectedStatus, string status, IReadOnlyList<DiscussionNotificationRecipient> recipients);
     bool ChangeReply(DiscussionResource resource, Guid threadKey, Guid replyKey, DiscussionActor actor, int version,
         string body, bool delete);
 }

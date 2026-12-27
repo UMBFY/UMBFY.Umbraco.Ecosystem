@@ -9,6 +9,8 @@ import {
 } from "../services/discussions-api.js";
 import { CollaborationResourceContextService } from "../services/collaboration-resource-context.service.js";
 
+import { actionLabel, fieldLink, requestTypeLabel, statusLabel } from "../services/property-discussion.model.js";
+
 import "./discussion-mention-picker.element.js";
 import type { DiscussionMention } from "./discussion-mention-picker.element.js";
 
@@ -286,22 +288,28 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
 
   #renderThread(thread: DiscussionThread) {
     const path = "/" + thread.threadKey;
+    const field = thread.property?.target;
+    const fieldHref = field && this._resource ? fieldLink(this._resource.kind, this._resource.key, field) : undefined;
     return html`
-      <uui-box headline=${thread.deleted ? "Removed discussion" : thread.resolved ? "Resolved discussion" : "Open discussion"}>
+      <uui-box headline=${thread.property ? requestTypeLabel(thread.property.requestType) + " · " + statusLabel(thread.property.status) : thread.deleted ? "Removed discussion" : thread.resolved ? "Resolved discussion" : "Open discussion"}>
+        ${field ? html`<p><strong>${field.propertyName}</strong> · ${field.culture ?? "All languages"}${thread.property?.assigneeName ? " · Assigned to " + thread.property.assigneeName : ""}</p>
+          ${field.orphaned ? html`<uui-tag color="warning">Original field unavailable</uui-tag>` : nothing}
+          ${fieldHref ? html`<uui-button label="Open property" href=${fieldHref}>Open property</uui-button>` : nothing}` : nothing}
+        ${thread.property?.availableActions.map(action => html`<uui-button label=${actionLabel(action)} ?disabled=${this._busy} @click=${() => void this.#mutate(path + "/request-status", "PUT", { version: thread.version, status: action })}>${actionLabel(action)}</uui-button>`)}
         <p class="caption">${thread.authorName} · ${new Date(thread.createdUtc).toLocaleString()}</p>
         <p class="comment">${thread.deleted ? "This comment was removed." : thread.body}</p>
         ${thread.isAuthor && !thread.deleted ? html`
-          <uui-button label=${thread.resolved ? "Reopen discussion" : "Resolve discussion"} ?disabled=${this._busy}
+          ${thread.property?.requestType !== "change-request" ? html`<uui-button label=${thread.resolved ? "Reopen discussion" : "Resolve discussion"} ?disabled=${this._busy}
             @click=${() => void this.#mutate(path + "/resolution", "PUT", {
               version: thread.version, resolved: !thread.resolved,
-            })}>${thread.resolved ? "Reopen" : "Resolve"}</uui-button>
+            })}>${thread.resolved ? "Reopen" : "Resolve"}</uui-button>` : nothing}
           ${this.#authorActions(path, thread.body, thread.version, !thread.resolved)}
         ` : nothing}
         <h3>Replies</h3>
         ${this._replyLoading ? html`<uui-loader></uui-loader>` : nothing}
         ${this._replies?.items.map((reply) => html`
           <div class="reply">
-            <p class="caption">${reply.authorName} · ${new Date(reply.createdUtc).toLocaleString()}</p>
+            <p class="caption">${reply.authorName}${reply.activityType === "request-status" ? " · Status change" : ""} · ${new Date(reply.createdUtc).toLocaleString()}</p>
             <p class="comment">${reply.deleted ? "This reply was removed." : reply.body}</p>
             ${reply.isAuthor && !reply.deleted
               ? this.#authorActions(path + "/replies/" + reply.replyKey, reply.body, reply.version, !thread.resolved && !thread.deleted) : nothing}
@@ -315,7 +323,7 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
           <uui-textarea label="Write a reply" .value=${this._replyBody} maxlength="4000"
             @input=${(event: Event) => { this._replyBody = this.#bodyInput(event); }}></uui-textarea>
           <umbfy-discussion-mention-picker .path=${resourcePath(this._resource!.kind, this._resource!.key)}
-            .selected=${this._replyMentions} ?disabled=${this._busy}
+            .selected=${this._replyMentions} .query=${"threadKey=" + encodeURIComponent(thread.threadKey)} ?disabled=${this._busy}
             @mentions-change=${(event: CustomEvent<DiscussionMention[]>) => this.#mentionsChanged(event, true)}></umbfy-discussion-mention-picker>
           <uui-button look="primary" label="Post reply" ?disabled=${this._busy || !this._replyBody.trim() || this.#postBody(this._replyBody, this._replyMentions).body.length > 4000}
             @click=${() => void this.#mutate(path + "/replies", "POST", this.#postBody(this._replyBody, this._replyMentions),
@@ -347,8 +355,9 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
             <button type="button" class="thread" aria-pressed=${this._selected === thread.threadKey}
               ?disabled=${this._busy} @click=${() => this.#selectThread(thread)}>
               <strong>${thread.authorName}</strong>
+              ${thread.property ? html`<small>${thread.property.target.propertyName} · ${requestTypeLabel(thread.property.requestType)}</small>` : nothing}
               <span>${thread.deleted ? "Removed comment" : thread.body}</span>
-              <small>${thread.resolved ? "Resolved" : "Open"} · ${new Date(thread.updatedUtc).toLocaleString()}</small>
+              <small>${statusLabel(thread.deleted ? "removed" : thread.resolved ? "resolved" : thread.property?.status ?? "open")} · ${new Date(thread.updatedUtc).toLocaleString()}</small>
             </button>`) ?? nothing}
           ${this._threads?.total === 0 ? html`<p>No discussions match this filter.</p>` : nothing}
           ${this._threads && this._threads.total > PAGE_SIZE ? this.#pager(this._threads.total, this._skip, (skip) => {

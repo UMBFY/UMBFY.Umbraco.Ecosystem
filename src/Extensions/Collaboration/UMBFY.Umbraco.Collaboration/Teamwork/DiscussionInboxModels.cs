@@ -4,7 +4,7 @@ public sealed record DiscussionNotificationRecipient(Guid Key, string EventType)
 public sealed record DiscussionInboxItem(long Id, Guid Key, DiscussionResource Resource, Guid ThreadKey,
     string EventType, DateTime CreatedUtc, bool Read);
 public sealed record DiscussionInboxResponse(Guid Key, string ResourceKind, Guid ResourceKey, Guid ThreadKey,
-    string EventType, DateTime CreatedUtc, bool Read, string ResourceName);
+    string EventType, DateTime CreatedUtc, bool Read, string ResourceName, PropertyDiscussionView? Property = null);
 public sealed record DiscussionInboxPage(IReadOnlyList<DiscussionInboxResponse> Items, Guid? Next);
 public sealed record DiscussionMention(Guid Key, string DisplayName);
 
@@ -12,9 +12,9 @@ public static class DiscussionNotificationRules
 {
     public static IReadOnlyList<DiscussionNotificationRecipient> Deduplicate(Guid sender,
         IEnumerable<DiscussionNotificationRecipient> recipients) => recipients
-        .Where(r => r.Key != Guid.Empty && r.Key != sender && r.EventType is "mention" or "reply")
+        .Where(r => r.Key != Guid.Empty && r.Key != sender && r.EventType is "mention" or "reply" or "assignment" or "request-update")
         .GroupBy(r => r.Key)
-        .Select(group => group.FirstOrDefault(r => r.EventType == "mention") ?? group.First())
+        .Select(group => group.FirstOrDefault(r => r.EventType == "assignment") ?? group.FirstOrDefault(r => r.EventType == "mention") ?? group.First())
         .ToArray();
 }
 

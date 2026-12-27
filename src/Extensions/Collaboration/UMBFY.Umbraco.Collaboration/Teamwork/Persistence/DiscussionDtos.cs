@@ -50,8 +50,31 @@ public sealed class DiscussionThreadDto
     [Column("updatedUtc")]
     public DateTime UpdatedUtc { get; set; }
 
+    [Column("propertyKey"), NullSetting(NullSetting = NullSettings.Null)]
+    public Guid? PropertyKey { get; set; }
+
+    [Column("propertyName"), Length(256), NullSetting(NullSetting = NullSettings.Null)]
+    public string? PropertyName { get; set; }
+
+    [Column("propertyCulture"), Length(80), NullSetting(NullSetting = NullSettings.Null)]
+    public string? PropertyCulture { get; set; }
+
+    [Column("requestType"), Length(24), NullSetting(NullSetting = NullSettings.Null)]
+    public string? RequestType { get; set; }
+
+    [Column("assigneeKey"), NullSetting(NullSetting = NullSettings.Null)]
+    public Guid? AssigneeKey { get; set; }
+
+    [Column("assigneeName"), Length(CollaborationInputLimits.MaxDisplayNameLength), NullSetting(NullSetting = NullSettings.Null)]
+    public string? AssigneeName { get; set; }
+
+    [Column("requestState"), Length(24), NullSetting(NullSetting = NullSettings.Null)]
+    public string? RequestState { get; set; }
+
     public DiscussionThread ToDomain() => new(ThreadKey, AuthorKey, AuthorName, Body, Resolved, Deleted, Version,
-        DateTime.SpecifyKind(CreatedUtc, DateTimeKind.Utc), DateTime.SpecifyKind(UpdatedUtc, DateTimeKind.Utc));
+        DateTime.SpecifyKind(CreatedUtc, DateTimeKind.Utc), DateTime.SpecifyKind(UpdatedUtc, DateTimeKind.Utc),
+        PropertyKey is Guid key ? new PropertyDiscussion(key, PropertyName ?? "Property", PropertyCulture,
+            RequestType ?? "note", AssigneeKey, AssigneeName, RequestState) : null);
 }
 
 [TableName(DiscussionTables.Replies)]
@@ -87,6 +110,9 @@ public sealed class DiscussionReplyDto
 
     [Column("updatedUtc")]
     public DateTime UpdatedUtc { get; set; }
+
+    [Column("activityType"), Length(24), NullSetting(NullSetting = NullSettings.Null)]
+    public string? ActivityType { get; set; }
 
     public DiscussionReply ToDomain() => new(ReplyKey, AuthorKey, AuthorName, Body, Deleted, Version,
         DateTime.SpecifyKind(CreatedUtc, DateTimeKind.Utc), DateTime.SpecifyKind(UpdatedUtc, DateTimeKind.Utc));

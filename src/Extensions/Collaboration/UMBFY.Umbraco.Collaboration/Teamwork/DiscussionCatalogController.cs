@@ -10,11 +10,11 @@ namespace UMBFY.Umbraco.Collaboration.Teamwork;
 [Route("umbraco/management/api/v1/umbfy/collaboration/discussion-catalog")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class DiscussionCatalogController(IDiscussionCatalogStore store, IDiscussionResourceAccess access,
-    ICollaborationResourceDisplayNameLookup names) : ControllerBase
+    ICollaborationResourceDisplayNameLookup names, IDiscussionPropertyAccess? properties = null) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] string? kind = null, [FromQuery] string? status = null,
-        [FromQuery] int skip = 0, [FromQuery] int take = 25, CancellationToken cancellationToken = default)
+        [FromQuery] int skip = 0, [FromQuery] int take = 25, CancellationToken cancellationToken = default, [FromQuery] bool mine = false)
     {
         if (User.Identity is not { IsAuthenticated: true } identity || identity.GetUserKey() is not Guid actor || actor == Guid.Empty)
             return Unauthorized();
@@ -38,7 +38,10 @@ public sealed class DiscussionCatalogController(IDiscussionCatalogStore store, I
                     permissions[row.Resource] = allowed;
                 }
 
-                if (!allowed || permitted++ < skip)
+                if (mine && (row.Thread.Property?.RequestType != "change-request" || row.Thread.Resolved || row.Thread.Deleted ||
+                    (row.Thread.AuthorKey != actor && row.Thread.Property?.AssigneeKey != actor)))
+                    continue;
+                if (!allowed || !await PropertyDiscussionProjection.CanReadAsync(properties, actor, row.Thread, cancellationToken).ConfigureAwait(false) || permitted++ < skip)
                     continue;
                 if (items.Count == take)
                     return Ok(new DiscussionCatalogPage(items, true));
@@ -47,8 +50,8 @@ public sealed class DiscussionCatalogController(IDiscussionCatalogStore store, I
                 string preview = thread.Deleted ? "Removed discussion" : thread.Body[..Math.Min(160, thread.Body.Length)];
                 items.Add(new(row.Resource.Kind, row.Resource.Key, thread.ThreadKey,
                     names.TryGetDisplayName(row.Resource.ToCollaborationResource()) ?? "Discussion item",
-                    preview, thread.AuthorName, thread.Deleted ? "removed" : thread.Resolved ? "resolved" : "open",
-                    thread.CreatedUtc, thread.UpdatedUtc));
+                    preview, thread.AuthorName, thread.Status,
+                    thread.CreatedUtc, thread.UpdatedUtc, await PropertyDiscussionProjection.ViewAsync(properties, actor, row.Resource, thread, cancellationToken).ConfigureAwait(false)));
             }
 
             if (batch.Count < 100)
@@ -59,5 +62,5 @@ public sealed class DiscussionCatalogController(IDiscussionCatalogStore store, I
 }
 
 public sealed record DiscussionCatalogItem(string ResourceKind, Guid ResourceKey, Guid ThreadKey, string ResourceName,
-    string Preview, string AuthorName, string Status, DateTime CreatedUtc, DateTime UpdatedUtc);
+    string Preview, string AuthorName, string Status, DateTime CreatedUtc, DateTime UpdatedUtc, PropertyDiscussionView? Property = null);
 public sealed record DiscussionCatalogPage(IReadOnlyList<DiscussionCatalogItem> Items, bool HasMore);

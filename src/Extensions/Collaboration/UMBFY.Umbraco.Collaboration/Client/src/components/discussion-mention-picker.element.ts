@@ -10,6 +10,8 @@ export class DiscussionMentionPickerElement extends UmbLitElement {
   @property({ type: String }) path = "";
   @property({ attribute: false }) selected: DiscussionMention[] = [];
   @property({ type: Boolean }) disabled = false;
+  @property({ type: String }) query = "";
+  @property({ type: Boolean }) assignment = false;
   @state() private _query = "";
   @state() private _results: DiscussionMention[] = [];
   @state() private _status = "";
@@ -17,7 +19,7 @@ export class DiscussionMentionPickerElement extends UmbLitElement {
   #request?: AbortController;
 
   protected override willUpdate(changed: PropertyValues): void {
-    if (changed.has("path")) {
+    if (changed.has("path") || changed.has("query")) {
       this.#request?.abort();
       this._query = "";
       this._results = [];
@@ -42,7 +44,7 @@ export class DiscussionMentionPickerElement extends UmbLitElement {
       const auth = await this.getContext(UMB_AUTH_CONTEXT);
       if (!auth) throw new Error("Not authenticated");
       const results = await requestDiscussion<DiscussionMention[]>(await auth.getOpenApiConfiguration(),
-        this.path + "/mentions?search=" + encodeURIComponent(this._query.trim()), "GET", undefined, request.signal);
+        this.path + "/mentions?search=" + encodeURIComponent(this._query.trim()) + (this.query ? "&" + this.query : ""), "GET", undefined, request.signal);
       if (request.signal.aborted) return;
       this._results = results;
       this._status = results.length ? "" : "No matching editors with access.";
@@ -60,7 +62,7 @@ export class DiscussionMentionPickerElement extends UmbLitElement {
   override render() {
     return html`
       <details>
-        <summary>Mention an editor ${this.selected.length ? "(" + this.selected.length + ")" : ""}</summary>
+        <summary>${this.assignment ? "Assign to editor" : "Mention an editor"} ${this.selected.length ? "(" + this.selected.length + ")" : ""}</summary>
         <div class="search">
           <uui-input label="Search editors by name" placeholder="Editor name" .value=${this._query}
             ?disabled=${this.disabled || this._loading}
@@ -70,12 +72,12 @@ export class DiscussionMentionPickerElement extends UmbLitElement {
         </div>
         <div role="status">${this._loading ? "Searching…" : this._status}</div>
         ${this._results.filter(item => !this.selected.some(selected => selected.key === item.key)).map(item => html`
-          <uui-button label=${"Mention " + item.displayName} ?disabled=${this.disabled || this.selected.length >= 10}
-            @click=${() => this.#change([...this.selected, item])}>@${item.displayName}</uui-button>
+          <uui-button label=${(this.assignment ? "Assign " : "Mention ") + item.displayName} ?disabled=${this.disabled || (!this.assignment && this.selected.length >= 10)}
+            @click=${() => this.#change(this.assignment ? [item] : [...this.selected, item])}>${this.assignment ? "" : "@"}${item.displayName}</uui-button>
         `)}
       </details>
       ${this.selected.map(item => html`
-        <uui-button label=${"Remove mention " + item.displayName} ?disabled=${this.disabled}
+        <uui-button label=${(this.assignment ? "Remove assignee " : "Remove mention ") + item.displayName} ?disabled=${this.disabled}
           @click=${() => this.#change(this.selected.filter(selected => selected.key !== item.key))}>@${item.displayName} ×</uui-button>
       `)}
     `;

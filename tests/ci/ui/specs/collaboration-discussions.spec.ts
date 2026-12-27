@@ -167,3 +167,120 @@ test("Collaboration mentions and replies reach the correct inbox", async ({ page
     await editorContext.close();
   }
 });
+
+test("Field discussions and assigned content requests preserve the exact property", async ({ page, browser }, testInfo) => {
+  const seed = await readSeed();
+  await login(page);
+  const headers = { Authorization: "Bearer " + readRememberedBearer(page) };
+  const email = "ci-field-request-editor@umbfy.test";
+  const password = "Ci!9a" + randomUUID();
+  const created = await page.request.post("/umbraco/management/api/v1/user", {
+    headers, data: { email, userName: email, name: "CI Field Editor",
+      userGroupIds: [{ id: "44dc260e-b4d4-4dd9-9081-eec5598f1641" }] },
+  });
+  expect(created.ok()).toBe(true);
+  const editorId = created.headers()["umb-generated-resource"];
+  expect(editorId).toBeTruthy();
+  expect((await page.request.post("/umbraco/management/api/v1/user/" + editorId + "/change-password", {
+    headers, data: { newPassword: password },
+  })).ok()).toBe(true);
+
+  await openDocument(page, seed.articleKey);
+  const path = "/umbraco/management/api/v1/umbfy/collaboration/discussions/content/" + seed.articleKey;
+  const field = page.locator('[data-mark="property:summary"]');
+  const actionButton = field.locator('uui-button[data-mark="open-property-actions"]');
+  await expect(actionButton).toBeVisible();
+  await actionButton.click();
+  const action = field.locator('uui-menu-item[label="Field discussions / request change"]');
+  await expect(action).toBeVisible();
+  await capture(page, testInfo, "field-action");
+  await action.click();
+  const sidebar = page.locator("umbfy-property-discussion-modal");
+  await expect(sidebar.getByText("Summary", { exact: true })).toBeVisible();
+  await expect(sidebar.getByText("No discussions for this field.")).toBeVisible();
+
+  const note = "Keep the summary concise.";
+  await sidebar.locator('uui-textarea[label="Field discussion message"] textarea').fill(note);
+  await sidebar.locator('uui-button[label="Create field discussion"]').click();
+  await expect(sidebar.getByText(note, { exact: true })).toBeVisible();
+  await sidebar.locator('uui-button[label="Back to field discussions"]').click();
+  await expect(sidebar.getByText(note, { exact: true })).toBeVisible();
+  await capture(page, testInfo, "field-notes");
+  await sidebar.locator('uui-button[label="Request change"]').click();
+  const message = "Update the article summary with the approved introduction.";
+  await sidebar.locator('uui-textarea[label="Field discussion message"] textarea').fill(message);
+  const picker = sidebar.locator("umbfy-discussion-mention-picker");
+  await picker.locator("summary").click();
+  await picker.locator('uui-input[label="Search editors by name"] input').fill("CI Field Editor");
+  await picker.locator('uui-button[label="Search editors"]').click();
+  await picker.locator('uui-button[label="Assign CI Field Editor"]').click();
+  await expect(sidebar.locator('uui-button[label="Create field discussion"]')).toBeEnabled();
+  await capture(page, testInfo, "field-request-form");
+  const posted = page.waitForResponse(r => r.request().method() === "POST" && r.url() === new URL(path, page.url()).href);
+  await sidebar.locator('uui-button[label="Create field discussion"]').click();
+  const response = await posted;
+  expect(response.ok()).toBe(true);
+  const request = await response.json();
+  expect(request.property.target.propertyAlias).toBe("summary");
+  expect(request.property.requestType).toBe("change-request");
+  expect(request.property.target.propertyKey).toMatch(/^[0-9a-f-]{36}$/i);
+  await expect(sidebar.getByText(message, { exact: true })).toBeVisible();
+  await sidebar.locator('uui-button[label="Close field discussions"]').click();
+  const titleList = await page.request.get(path + "?propertyAlias=title", { headers });
+  expect(titleList.ok()).toBe(true);
+  expect((await titleList.json()).total).toBe(0);
+  const summaryList = await page.request.get(path + "?propertyAlias=summary", { headers });
+  expect(summaryList.ok()).toBe(true);
+  expect((await summaryList.json()).total).toBe(2);
+  const updated = await page.request.post(path, { headers, data: { body: "Invalid field",
+    property: { alias: "not-a-real-property", requestType: "note" } } });
+  expect(updated.status()).toBe(404);
+
+  const editorContext = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL });
+  try {
+    const editor = await editorContext.newPage();
+    await login(editor, { email, password });
+    await editor.goto("/umbraco/section/content");
+    const header = editor.locator("umbfy-discussion-messages-header");
+    await expect(header.locator('uui-button[label="Collaboration messages (1 unread)"]')).toBeVisible();
+    await header.locator('uui-button[label="Collaboration messages (1 unread)"]').click();
+    await expect(header.getByText("Content change requested · Summary", { exact: true })).toBeVisible();
+    await capture(editor, testInfo, "assigned-field-notification");
+    await header.locator("button.message-row").filter({ hasText: "Content change requested" }).click();
+    await expect(header.getByText(message, { exact: true })).toBeVisible();
+    await expect(header.getByText("Summary · Change request", { exact: true })).toBeVisible();
+    await expect(header.locator('uui-button[label="Open property"]')).toBeVisible();
+    await header.locator('uui-button[label="Back to messages"]').click();
+    await header.locator('uui-button[label="Pending field requests"]').click();
+    await expect(header.getByText("Assigned to you", { exact: true })).toBeVisible();
+    await capture(editor, testInfo, "pending-field-requests");
+    await header.locator("button.message-row").filter({ hasText: "Assigned to you" }).click();
+    await header.locator('uui-button[label="Mark in progress"]').click();
+    await expect(header.getByText("In progress", { exact: true })).toBeVisible();
+    await header.locator('uui-button[label="Submit for review"]').click();
+    await expect(header.getByText("Awaiting review", { exact: true })).toBeVisible();
+    await expect(header.getByText("Update submitted for review.", { exact: true })).toBeVisible();
+    await capture(editor, testInfo, "field-awaiting-review");
+    const link = await header.locator('uui-button[label="Open property"]').getAttribute("href");
+    expect(link).toContain("collaborationField=summary");
+    await header.locator('uui-button[label="Open property"]').click();
+    await expect(editor.locator('[data-mark="property:summary"]')).toBeVisible();
+
+    await page.goto("/umbraco/section/content/dashboard/collaboration-discussions");
+    const catalog = page.locator("umbfy-collaboration-discussion-catalog");
+    const row = catalog.locator("uui-table-row").filter({ hasText: message });
+    await expect(row.getByText("Awaiting review", { exact: true })).toBeVisible();
+    await row.locator('uui-button[label="View discussion activity"]').click();
+    const details = page.locator("umbfy-discussion-catalog-modal");
+    await expect(details.getByText("Update submitted for review.", { exact: true })).toBeVisible();
+    await details.locator('uui-button[label="Resolve"]').click();
+    await expect(details.getByText("Resolved", { exact: true })).toBeVisible();
+    await expect(details.getByText("Request resolved.", { exact: true })).toBeVisible();
+    await capture(page, testInfo, "field-resolved-activity");
+    await details.locator('uui-button[label="Close discussion"]').click();
+    await page.reload();
+    await expect(catalog.locator("uui-table-row").filter({ hasText: message }).getByText("Resolved", { exact: true })).toBeVisible();
+  } finally {
+    await editorContext.close();
+  }
+});

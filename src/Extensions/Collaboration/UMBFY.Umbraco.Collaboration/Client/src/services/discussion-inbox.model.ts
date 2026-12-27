@@ -1,3 +1,4 @@
+import type { PropertyDiscussionView } from "./property-discussion.model.js";
 import type { ResourceKind } from "./discussions-api.js";
 
 export interface DiscussionTarget {
@@ -5,10 +6,11 @@ export interface DiscussionTarget {
   resourceKey: string;
   resourceName: string;
   threadKey: string;
+  property?: PropertyDiscussionView | null;
 }
 export interface InboxItem extends DiscussionTarget {
   key: string;
-  eventType: "mention" | "reply";
+  eventType: "mention" | "reply" | "assignment" | "request-update";
   createdUtc: string;
   read: boolean;
 }
@@ -18,8 +20,9 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function discussionLink(item: DiscussionTarget): string | undefined {
   if (!GUID.test(item.resourceKey) || !GUID.test(item.threadKey)) return undefined;
+  const variant = encodeURIComponent(item.property?.target.navigationCulture ?? item.property?.target.culture ?? "invariant");
   const base = item.resourceKind === "content"
-    ? "/umbraco/section/content/workspace/document/edit/" + item.resourceKey + "/invariant"
+    ? "/umbraco/section/content/workspace/document/edit/" + item.resourceKey + "/" + variant
     : "/umbraco/section/media/workspace/media/edit/" + item.resourceKey + "/invariant";
   return base + "/view/collaboration-discussions#discussion=" + item.threadKey;
 }
@@ -50,4 +53,9 @@ export function newUnreadEvents(previous: InboxItem[] | undefined, current: Inbo
   const known = new Set(previous.map(item => item.key));
   const newest = Math.max(...previous.map(item => Date.parse(item.createdUtc)));
   return current.filter(item => !item.read && !known.has(item.key) && Date.parse(item.createdUtc) >= newest);
+}
+
+export function inboxEventLabel(type: InboxItem["eventType"]): string {
+  return type === "assignment" ? "Content change requested" : type === "request-update" ? "Change request updated" :
+    type === "mention" ? "You were mentioned" : "New discussion reply";
 }

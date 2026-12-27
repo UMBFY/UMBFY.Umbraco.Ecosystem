@@ -100,11 +100,15 @@ public sealed class DiscussionSecurityTests
         TestStore store = new();
         Guid resource = Guid.NewGuid();
         Guid thread = Guid.NewGuid();
-        DiscussionsController controller = Controller(store, new TestAccess(true), Guid.NewGuid());
+        Guid author = Guid.NewGuid();
+        DiscussionsController controller = Controller(store, new TestAccess(true), author);
         Assert.IsType<BadRequestObjectResult>(await controller.EditThread("content", resource, thread, new("text", 0)));
         Assert.Equal(0, store.Calls);
-        Assert.IsType<ConflictObjectResult>(await controller.EditThread("content", resource, thread, new("text", 1)));
+        Assert.IsType<NotFoundResult>(await controller.EditThread("content", resource, thread, new("text", 1)));
         Assert.Equal(1, store.Calls);
+        store.ExistingThread = new(thread, author, "Editor", "Original", false, false, 2, DateTime.UtcNow, DateTime.UtcNow);
+        Assert.IsType<ConflictObjectResult>(await controller.EditThread("content", resource, thread, new("text", 1)));
+        Assert.Equal(3, store.Calls);
         Assert.Contains(typeof(DiscussionsController).GetCustomAttributes(typeof(AuthorizeAttribute), false),
             attribute => ((AuthorizeAttribute)attribute).Policy == "BackOfficeAccess");
     }
@@ -140,10 +144,11 @@ public sealed class DiscussionSecurityTests
     {
         public int Calls { get; private set; }
         public DiscussionActor? Actor { get; private set; }
+        public DiscussionThread? ExistingThread { get; set; }
         public DiscussionResource? Resource { get; private set; }
         public IReadOnlyList<DiscussionNotificationRecipient> Recipients { get; private set; } = [];
 
-        public DiscussionPage<DiscussionThread> ListThreads(DiscussionResource resource, bool? resolved, int skip, int take)
+        public DiscussionPage<DiscussionThread> ListThreads(DiscussionResource resource, bool? resolved, int skip, int take, Guid? propertyKey = null, string? culture = null)
         {
             Calls++;
             return new([], 0);
@@ -160,16 +165,16 @@ public sealed class DiscussionSecurityTests
         public DiscussionThread? FindThread(DiscussionResource resource, Guid threadKey)
         {
             Calls++;
-            return null;
+            return ExistingThread?.Key == threadKey ? ExistingThread : null;
         }
 
-        public DiscussionThread CreateThread(DiscussionResource resource, DiscussionActor actor, string body, IReadOnlyList<DiscussionNotificationRecipient>? recipients = null)
+        public DiscussionThread CreateThread(DiscussionResource resource, DiscussionActor actor, string body, IReadOnlyList<DiscussionNotificationRecipient>? recipients = null, PropertyDiscussion? property = null)
         {
             Calls++;
             Actor = actor;
             Resource = resource;
             Recipients = recipients ?? [];
-            return new(Guid.NewGuid(), actor.Key, actor.DisplayName, body, false, false, 1, DateTime.UtcNow, DateTime.UtcNow);
+            return new(Guid.NewGuid(), actor.Key, actor.DisplayName, body, false, false, 1, DateTime.UtcNow, DateTime.UtcNow, property);
         }
 
         public DiscussionReply? AddReply(DiscussionResource resource, Guid threadKey, DiscussionActor actor, string body, IReadOnlyList<DiscussionNotificationRecipient>? recipients = null)
@@ -180,6 +185,13 @@ public sealed class DiscussionSecurityTests
 
         public bool ChangeThread(DiscussionResource resource, Guid threadKey, DiscussionActor actor, int version,
             DiscussionThreadChange change, string body)
+        {
+            Calls++;
+            return false;
+        }
+
+        public bool ChangeRequestStatus(DiscussionResource resource, Guid threadKey, DiscussionActor actor,
+            int version, string expectedStatus, string status, IReadOnlyList<DiscussionNotificationRecipient> recipients)
         {
             Calls++;
             return false;

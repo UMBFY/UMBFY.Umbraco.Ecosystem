@@ -2,6 +2,7 @@ import { css, html, nothing, customElement, property, state, type PropertyValues
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { requestDiscussion, resourcePath, type DiscussionThread, type DiscussionReply, type DiscussionPage } from "../services/discussions-api.js";
+import { actionLabel, fieldLink, requestTypeLabel, statusLabel } from "../services/property-discussion.model.js";
 import { discussionLink, type DiscussionTarget } from "../services/discussion-inbox.model.js";
 import "./discussion-mention-picker.element.js";
 import type { DiscussionMention } from "./discussion-mention-picker.element.js";
@@ -131,6 +132,22 @@ export class DiscussionConversationElement extends UmbLitElement {
     }
   }
 
+  async #transition(status: string): Promise<void> {
+    const path = this.#path;
+    const thread = this._thread;
+    if (!path || !thread || this._busy || !thread.property?.availableActions.includes(status)) return;
+    const generation = this.#generation;
+    this._busy = true;
+    try {
+      await this.#api(path + "/request-status", "PUT", { version: thread.version, status });
+      if (generation !== this.#generation) return;
+      await this.refresh();
+      this.dispatchEvent(new CustomEvent("discussion-updated", { bubbles: true, composed: true }));
+    } catch {
+      if (generation === this.#generation) { await this.refresh(); this._error = "The request changed or this action is not allowed."; }
+    } finally { if (generation === this.#generation) this._busy = false; }
+  }
+
   #message(item: DiscussionThread | DiscussionReply, type: string) {
     return html`<article class="entry ${item.isAuthor ? "own" : ""}">
       <div class="meta"><strong>${item.authorName}</strong><span>${type}</span></div>
@@ -143,14 +160,19 @@ export class DiscussionConversationElement extends UmbLitElement {
   override render() {
     const thread = this._thread;
     if (!this.target) return nothing;
+    const property = thread?.property;
+    const field = property?.target;
+    const fieldHref = field ? fieldLink(this.target.resourceKind, this.target.resourceKey, field) : undefined;
     return html`
       <section class="conversation" aria-label="Discussion activity">
         <div class="top">
           <div><strong>${this.target.resourceName}</strong>
-            <p class="caption">${this.target.resourceKind === "content" ? "Content" : "Media"} discussion</p></div>
+            <p class="caption">${field ? field.propertyName + " · " + requestTypeLabel(property!.requestType) : (this.target.resourceKind === "content" ? "Content" : "Media") + " discussion"}</p>
+            ${field ? html`<p class="caption">${field.culture ?? "All languages"}${property?.assigneeName ? " · Assigned to " + property.assigneeName : ""}</p>
+              ${field.orphaned ? html`<uui-tag color="warning">Original field unavailable</uui-tag>` : nothing}` : nothing}</div>
           <div class="actions">
             ${thread ? html`<uui-tag color=${thread.deleted ? "default" : thread.resolved ? "positive" : "warning"}>
-              ${thread.deleted ? "Removed" : thread.resolved ? "Resolved" : "Open"}</uui-tag>` : nothing}
+              ${statusLabel(thread.deleted ? "removed" : thread.resolved ? "resolved" : property?.status ?? "open")}</uui-tag>` : nothing}
             <uui-button compact label="Refresh conversation" @click=${() => void this.refresh()}><uui-icon name="icon-refresh"></uui-icon></uui-button>
           </div>
         </div>
@@ -158,20 +180,23 @@ export class DiscussionConversationElement extends UmbLitElement {
         ${this._loading ? html`<uui-loader-bar></uui-loader-bar>` : nothing}
         ${thread ? html`
           <div class="timeline">
-            ${this.#message(thread, "Discussion started")}
+            ${this.#message(thread, property ? requestTypeLabel(property.requestType) : "Discussion started")}
             ${this._skip > 0 ? html`<uui-button label="Earlier replies" ?disabled=${this._loading} @click=${() => void this.refresh(true)}>Earlier replies</uui-button>` : nothing}
-            ${this._replies.map(reply => this.#message(reply, "Reply"))}
+            ${this._replies.map(reply => this.#message(reply, reply.activityType === "request-status" ? "Status change" : "Reply"))}
           </div>
           <div class="actions footer">
-            ${discussionLink(this.target) ? html`<uui-button label="Open full discussion" href=${discussionLink(this.target)!}>Open workspace</uui-button>` : nothing}
-            ${thread.isAuthor && !thread.deleted ? html`<uui-button label=${thread.resolved ? "Reopen discussion" : "Resolve discussion"}
+            ${fieldHref ? html`<uui-button look="secondary" label="Open property" href=${fieldHref}><uui-icon name="icon-edit"></uui-icon> Open property</uui-button>` : nothing}
+            ${discussionLink({ ...this.target, property }) ? html`<uui-button label="Open full discussion" href=${discussionLink({ ...this.target, property })!}>Open workspace</uui-button>` : nothing}
+            ${property?.availableActions.map(action => html`<uui-button look="secondary" label=${actionLabel(action)} ?disabled=${this._busy}
+              @click=${() => void this.#transition(action)}>${action === "in-progress" && property.status === "awaiting-review" ? "Request further changes" : actionLabel(action)}</uui-button>`)}
+            ${thread.isAuthor && !thread.deleted && property?.requestType !== "change-request" ? html`<uui-button label=${thread.resolved ? "Reopen discussion" : "Resolve discussion"}
               ?disabled=${this._busy} @click=${() => void this.#resolve()}>${thread.resolved ? "Reopen" : "Resolve"}</uui-button>` : nothing}
           </div>
           ${!thread.resolved && !thread.deleted ? html`
             <uui-textarea label="Message reply" placeholder="Write a reply…" maxlength="4000" .value=${this._body}
               @input=${(event: Event) => { this._body = (event.target as HTMLInputElement).value; }}></uui-textarea>
             <umbfy-discussion-mention-picker .path=${resourcePath(this.target.resourceKind, this.target.resourceKey)}
-              .selected=${this._mentions} ?disabled=${this._busy}
+              .selected=${this._mentions} .query=${"threadKey=" + encodeURIComponent(this.target.threadKey)} ?disabled=${this._busy}
               @mentions-change=${(event: CustomEvent<DiscussionMention[]>) => { this._mentions = event.detail; }}></umbfy-discussion-mention-picker>
             <uui-button look="primary" label="Send message" ?disabled=${this._busy || !this._body.trim() || this.#postedBody.length > 4000}
               @click=${() => void this.#send()}><uui-icon name="icon-send"></uui-icon> Send</uui-button>

@@ -4,10 +4,11 @@ import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import { requestDiscussion } from "../services/discussions-api.js";
 import { DISCUSSION_CATALOG_MODAL } from "../services/discussion-catalog-modal.token.js";
+import { requestTypeLabel, statusLabel } from "../services/property-discussion.model.js";
 import type { DiscussionTarget } from "../services/discussion-inbox.model.js";
 
 interface CatalogItem extends DiscussionTarget {
-  preview: string; authorName: string; status: "open" | "resolved" | "removed"; createdUtc: string; updatedUtc: string;
+  preview: string; authorName: string; status: string; createdUtc: string; updatedUtc: string;
 }
 interface CatalogPage { items: CatalogItem[]; hasMore: boolean }
 
@@ -90,11 +91,12 @@ export class DiscussionCatalogElement extends UmbLitElement {
           </uui-table-head>
           ${this._items.map(item => html`<uui-table-row>
             <uui-table-cell><button type="button" class="title" @click=${() => void this.#open(item)}>${item.preview}</button></uui-table-cell>
-            <uui-table-cell><strong>${item.resourceName}</strong><div class="caption">${item.resourceKind === "content" ? "Content" : "Media"}</div></uui-table-cell>
+            <uui-table-cell><strong>${item.resourceName}</strong><div class="caption">${item.resourceKind === "content" ? "Content" : "Media"}</div>
+              ${item.property ? html`<div class="caption">${item.property.target.propertyName} · ${requestTypeLabel(item.property.requestType)}${item.property.target.culture ? " · " + item.property.target.culture : ""}</div>${item.property.assigneeName ? html`<div class="caption">Assigned to ${item.property.assigneeName}</div>` : ""}` : ""}</uui-table-cell>
             <uui-table-cell>${item.authorName}</uui-table-cell>
             <uui-table-cell>${new Date(item.updatedUtc).toLocaleString()}</uui-table-cell>
-            <uui-table-cell><uui-tag color=${item.status === "resolved" ? "positive" : item.status === "open" ? "warning" : "default"}>
-              ${item.status === "resolved" ? "Resolved" : item.status === "open" ? "Open" : "Removed"}</uui-tag></uui-table-cell>
+            <uui-table-cell><uui-tag color=${item.status === "resolved" ? "positive" : item.status === "removed" ? "default" : "warning"}>
+              ${statusLabel(item.status)}</uui-tag></uui-table-cell>
               <uui-table-cell><uui-button compact label="View discussion activity" @click=${() => void this.#open(item)}>
                 View</uui-button></uui-table-cell>
           </uui-table-row>`)}

@@ -4,8 +4,9 @@ import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
 import { requestDiscussion } from "../services/discussions-api.js";
-import { INBOX_PATH, groupConversations, newUnreadEvents, type InboxItem, type InboxPage, type InboxConversation } from "../services/discussion-inbox.model.js";
+import { INBOX_PATH, groupConversations, newUnreadEvents, inboxEventLabel, type InboxItem, type InboxPage, type InboxConversation, type DiscussionTarget } from "../services/discussion-inbox.model.js";
 import { collaborationRealtimeClient } from "../services/collaboration-realtime.client.js";
+import { statusLabel } from "../services/property-discussion.model.js";
 import "./discussion-conversation.element.js";
 import type { DiscussionConversationElement } from "./discussion-conversation.element.js";
 
@@ -15,7 +16,10 @@ const POPOVER = "umbfy-discussion-messages";
 export class DiscussionMessageHeaderElement extends UmbHeaderAppButtonElement {
   @state() private _items: InboxItem[] = [];
   @state() private _count?: number;
-  @state() private _selected?: InboxItem;
+  @state() private _selected?: DiscussionTarget;
+  @state() private _requests: DiscussionTarget[] = [];
+  @state() private _requestsOnly = false;
+  @state() private _requestMore = false;
   @state() private _unreadOnly = false;
   @state() private _loading = false;
   @state() private _error = "";
@@ -54,6 +58,7 @@ export class DiscussionMessageHeaderElement extends UmbHeaderAppButtonElement {
     document.removeEventListener("visibilitychange", this.#onVisibility);
     this.#previous = undefined;
     this._items = [];
+    this._requests = [];
     this._selected = undefined;
     super.disconnectedCallback();
   }
@@ -67,7 +72,7 @@ export class DiscussionMessageHeaderElement extends UmbHeaderAppButtonElement {
 
   async #load(notify: boolean): Promise<void> {
     if (!this.isConnected) return;
-    if (this._loading) { this.#refreshAgain ||= notify; return; }
+    if (this._loading) { this.#refreshAgain = true; return; }
     this.#request?.abort();
     const request = new AbortController();
     this.#request = request;
@@ -80,6 +85,13 @@ export class DiscussionMessageHeaderElement extends UmbHeaderAppButtonElement {
       this.#previous = page.items;
       this._items = page.items;
       this._count = count.count;
+      if (this._requestsOnly) {
+        const requests = await this.#api<{ items: DiscussionTarget[]; hasMore: boolean }>(
+          "umbfy/collaboration/discussion-catalog?mine=true&status=open&take=25", "GET", undefined, request.signal);
+        if (request.signal.aborted) return;
+        this._requests = requests.items;
+        this._requestMore = requests.hasMore;
+      }
       this._error = "";
       if (notify && incoming.length && !document.hidden) this.#peek?.();
       // An invalidation or focus refresh rechecks the open discussion before rendering old text.
@@ -89,6 +101,8 @@ export class DiscussionMessageHeaderElement extends UmbHeaderAppButtonElement {
     } catch {
       if (!request.signal.aborted) {
         this._items = [];
+        this._requests = [];
+        this._requestMore = false;
         this._count = undefined;
         this._selected = undefined;
         this._error = "Messages unavailable. Try refreshing.";
@@ -135,21 +149,35 @@ export class DiscussionMessageHeaderElement extends UmbHeaderAppButtonElement {
             ${this._selected ? html`<umbfy-discussion-conversation .target=${this._selected}
               @discussion-updated=${() => void this.#load(false)}></umbfy-discussion-conversation>` : html`
               <div class="action-bar">
-                <uui-button compact look=${this._unreadOnly ? "secondary" : "primary"} label="All messages" @click=${() => { this._unreadOnly = false; }}>All</uui-button>
-                <uui-button compact look=${this._unreadOnly ? "primary" : "secondary"} label="Unread messages" @click=${() => { this._unreadOnly = true; }}>Unread${this._count ? " (" + this._count + ")" : ""}</uui-button>
+                <uui-button compact look=${this._unreadOnly || this._requestsOnly ? "secondary" : "primary"} label="All messages" @click=${() => { this._unreadOnly = false; this._requestsOnly = false; }}>All</uui-button>
+                <uui-button compact look=${this._unreadOnly && !this._requestsOnly ? "primary" : "secondary"} label="Unread messages" @click=${() => { this._unreadOnly = true; this._requestsOnly = false; }}>Unread${this._count ? " (" + this._count + ")" : ""}</uui-button>
+                <uui-button compact look=${this._requestsOnly ? "primary" : "secondary"} label="Pending field requests" @click=${() => {
+                  this._requestsOnly = true; this._unreadOnly = false; void this.#load(false);
+                }}>Requests</uui-button>
                 <uui-button compact label="Refresh messages" ?disabled=${this._loading} @click=${() => void this.#load(false)}><uui-icon name="icon-refresh"></uui-icon></uui-button>
               </div>
               <div role="status">${this._error}</div>
               ${this._loading ? html`<uui-loader-bar></uui-loader-bar>` : nothing}
               <div class="rows">
+                ${this._requestsOnly ? html`
+                  ${this._requests.map(item => html`<button type="button" class="message-row" @click=${() => { this._selected = item; }}>
+                    <span class="avatar"><uui-icon name="icon-chat"></uui-icon></span>
+                    <span class="row-copy"><strong>${item.resourceName}</strong><span>${item.property?.target.propertyName}</span>
+                    <small>${item.property?.isAssignee ? "Assigned to you" : "Requested by you"}</small></span>
+                    <uui-tag color="warning">${statusLabel(item.property?.status ?? "open")}</uui-tag>
+                  </button>`)}
+                  ${!this._requests.length && !this._loading && !this._error ? html`<div class="empty"><strong>No pending field requests</strong></div>` : nothing}
+                  ${this._requestMore ? html`<small>More requests are available in Discussions.</small>` : nothing}
+                ` : html`
                 ${groups.map(group => html`<button type="button" class="message-row" @click=${() => void this.#openConversation(group)}>
                   <span class="avatar"><uui-icon name=${group.latest.resourceKind === "media" ? "icon-picture" : "icon-document"}></uui-icon></span>
                   <span class="row-copy"><strong>${group.latest.resourceName}</strong>
-                    <span>${group.latest.eventType === "mention" ? "You were mentioned" : "New discussion reply"}</span>
-                    <small>${new Date(group.latest.createdUtc).toLocaleString()}</small></span>
+                    <span>${inboxEventLabel(group.latest.eventType)}${group.latest.property ? " · " + group.latest.property.target.propertyName : ""}</span>
+                    <small>${new Date(group.latest.createdUtc).toLocaleString()}${group.latest.property ? " · " + statusLabel(group.latest.property.status) : ""}</small></span>
                   ${group.unread ? html`<span class="row-unread" aria-label=${group.unread + " unread messages"}>${group.unread}</span>` : nothing}
                 </button>`)}
                 ${!groups.length && !this._loading && !this._error ? html`<div class="empty"><uui-icon name="icon-chat"></uui-icon><strong>You're all caught up.</strong><span>Discussion mentions and replies appear here.</span></div>` : nothing}
+                `}
               </div>
               <div class="footer"><uui-button look="secondary" label="Open full collaboration inbox"
                 href=${"/umbraco/section/" + (location.pathname.includes("/section/media") ? "media" : "content") + "/dashboard/collaboration-inbox"}>Open full inbox</uui-button></div>
