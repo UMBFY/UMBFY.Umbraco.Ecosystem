@@ -8,7 +8,7 @@ that renders it.
 - Choices that changed nothing (variants, text styles, gaps) now have a visible effect.
 
 Upgrades are automatic. Administrators can check them, and run them again, under
-**Content › Starter Sites › Installation** (§ 4).
+**UMBFY › Starter Kit › Installation** (§ 4).
 
 ## 1. Removed (nothing used them)
 
@@ -93,7 +93,7 @@ On the first start of 0.25.0 (schema `starter-kit-site-builder-v13`), the schedu
 
 Requests get 503 + `Retry-After` for the few seconds this takes, as in 0.23.
 
-**Content › Starter Sites › Installation** (administrators only) shows:
+**UMBFY › Starter Kit › Installation** (administrators only) shows:
 
 - the package version and the stored structure version;
 - whether Global Configuration is organised;

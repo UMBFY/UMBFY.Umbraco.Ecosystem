@@ -10,6 +10,11 @@
 ### Changed
 
 - Starter Sites and Getting Started have the same title, width and spacing.
+- **Form submissions, Licence and Installation are in the UMBFY section**, under Starter Kit. Starter Sites in Content keeps
+  what it is for: Create a website and Clone a website. The user's role decides what is shown: the messages need access to
+  Content; the licence and the installation status are for administrators. Someone without the UMBFY section finds the
+  messages as a tab in Content.
+- Editors no longer see "Export CSV" and "Delete" on the messages; both were refused, as they are for administrators.
 
 ### Added
 

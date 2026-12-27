@@ -4,33 +4,19 @@ import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import type { StarterKitAuthConfigProvider } from "../api/starter-kit.api.js";
 import {
   createStarterSite,
-  deleteSubmission,
-  downloadSubmissionsCsv,
   fetchStarterSitePreview,
   fetchStarterSites,
-  fetchSubmissions,
-  type FormSubmission,
   type StarterSiteCatalog,
   type StarterSiteImportResponse,
   type StarterSiteSummary,
 } from "../api/starter-sites.api.js";
 import "./clone-site.element.js";
-import "./schema-status.element.js";
-import "./licence.element.js";
 
-type Tab = "create" | "clone" | "submissions" | "licence" | "installation";
-
-const DELIVERY_LABELS: Record<string, { label: string; color: "positive" | "warning" | "danger" | "default" }> = {
-  sent: { label: "Emailed", color: "positive" },
-  "email-not-configured": { label: "Saved — email not configured", color: "warning" },
-  "no-recipient": { label: "Saved — no recipient set", color: "warning" },
-  "email-failed": { label: "Saved — email failed", color: "danger" },
-  pending: { label: "Saved", color: "default" },
-};
+type Tab = "create" | "clone";
 
 /**
- * "Starter Sites" dashboard (Content section): create a complete website from a kit in four
- * steps, and read the enquiries sent through contact forms.
+ * "Starter Sites" dashboard (Content section): create a complete website from a kit in four steps, or clone one.
+ * Form submissions, the licence and the installation status are in the UMBFY section (manifests.ts).
  */
 @customElement("umbfy-starter-sites-dashboard")
 export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
@@ -48,10 +34,6 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
   @state() private _previews: Record<string, string> = {};
   @state() private _busy = false;
   @state() private _result?: StarterSiteImportResponse;
-  @state() private _submissions: FormSubmission[] = [];
-  @state() private _submissionTotal = 0;
-  @state() private _submissionsLoaded = false;
-  @state() private _expanded = new Set<string>();
 
   #getConfig?: StarterKitAuthConfigProvider;
   #previewAbort?: AbortController;
@@ -136,32 +118,6 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
     window.location.assign(new URL(`section/content/workspace/document/edit/${key}`, document.baseURI).toString());
   }
 
-  async #loadSubmissions(more = false): Promise<void> {
-    if (!this.#getConfig) return;
-    const skip = more ? this._submissions.length : 0;
-    try {
-      const list = await fetchSubmissions(this.#getConfig, skip, 50);
-      this._submissions = more ? [...this._submissions, ...list.items] : list.items;
-      this._submissionTotal = list.total;
-    } catch {
-      this._submissions = [];
-      this._submissionTotal = 0;
-    }
-    this._submissionsLoaded = true;
-  }
-
-  async #delete(item: FormSubmission): Promise<void> {
-    if (!this.#getConfig || !confirm(`Delete the message from ${item.name}? This cannot be undone.`)) return;
-    await deleteSubmission(this.#getConfig, item.key);
-    this._submissions = this._submissions.filter((s) => s.key !== item.key);
-    this._submissionTotal = Math.max(0, this._submissionTotal - 1);
-  }
-
-  #switchTab(tab: Tab): void {
-    this._tab = tab;
-    if (tab === "submissions" && !this._submissionsLoaded) void this.#loadSubmissions();
-  }
-
   override render() {
     return html`
       <header class="intro">
@@ -171,25 +127,12 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
         </div>
       </header>
       <uui-tab-group>
-          <uui-tab label="Create a website" ?active=${this._tab === "create"} @click=${() => this.#switchTab("create")}>Create a website</uui-tab>
-          <uui-tab label="Clone a website" ?active=${this._tab === "clone"} @click=${() => this.#switchTab("clone")}>Clone a website</uui-tab>
-          <uui-tab label="Form submissions" ?active=${this._tab === "submissions"} @click=${() => this.#switchTab("submissions")}>Form submissions</uui-tab>
-          ${this._catalog?.canCreate
-            ? html`<uui-tab label="Licence" ?active=${this._tab === "licence"} @click=${() => this.#switchTab("licence")}>Licence</uui-tab>`
-            : nothing}
-          ${this._catalog?.canCreate
-            ? html`<uui-tab label="Installation" ?active=${this._tab === "installation"} @click=${() => this.#switchTab("installation")}>Installation</uui-tab>`
-            : nothing}
-        </uui-tab-group>
+        <uui-tab label="Create a website" ?active=${this._tab === "create"} @click=${() => (this._tab = "create")}>Create a website</uui-tab>
+        <uui-tab label="Clone a website" ?active=${this._tab === "clone"} @click=${() => (this._tab = "clone")}>Clone a website</uui-tab>
+      </uui-tab-group>
       ${this._tab === "create"
         ? this.#renderCreate()
-        : this._tab === "clone"
-          ? html`<umbfy-sk-clone-site .getConfig=${this.#getConfig} ?canCreate=${this._catalog?.canCreate ?? false}></umbfy-sk-clone-site>`
-          : this._tab === "licence"
-            ? html`<umbfy-sk-licence .getConfig=${this.#getConfig} ?canCreate=${this._catalog?.canCreate ?? false}></umbfy-sk-licence>`
-          : this._tab === "installation"
-            ? html`<umbfy-sk-schema-status .getConfig=${this.#getConfig} ?canCreate=${this._catalog?.canCreate ?? false}></umbfy-sk-schema-status>`
-            : this.#renderSubmissions()}
+        : html`<umbfy-sk-clone-site .getConfig=${this.#getConfig} ?canCreate=${this._catalog?.canCreate ?? false}></umbfy-sk-clone-site>`}
     `;
   }
 
@@ -306,7 +249,7 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
               ${kit?.locked || theme?.locked
                 ? html`<div class="notice notice--error" role="status">
                     ${kit?.locked ? "This starter site" : "This look"} is not included in your plan. Choose another, or upgrade the plan
-                    (Starter Sites › Licence).
+                    (UMBFY › Starter Kit › Licence).
                   </div>`
                 : nothing}
               <p>
@@ -349,68 +292,6 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
     `;
   }
 
-  #renderSubmissions() {
-    if (!this._submissionsLoaded) return html`<uui-box><uui-loader-bar></uui-loader-bar></uui-box>`;
-    return html`
-      <uui-box headline="Form submissions (${this._submissionTotal})">
-        <div slot="header-actions">
-          <uui-button look="secondary" label="Refresh" @click=${() => this.#loadSubmissions()}>Refresh</uui-button>
-          <uui-button look="secondary" label="Export CSV" ?disabled=${!this._submissionTotal} @click=${() => this.#getConfig && downloadSubmissionsCsv(this.#getConfig)}>Export CSV</uui-button>
-        </div>
-        ${this._submissions.length === 0
-          ? html`<p class="muted">No messages yet. Messages sent through any Contact Form block appear here — even when email sending is not configured.</p>`
-          : html`
-              <uui-table aria-label="Form submissions">
-                <uui-table-head>
-                  <uui-table-head-cell>Received</uui-table-head-cell>
-                  <uui-table-head-cell>From</uui-table-head-cell>
-                  <uui-table-head-cell>Message</uui-table-head-cell>
-                  <uui-table-head-cell>Status</uui-table-head-cell>
-                  <uui-table-head-cell></uui-table-head-cell>
-                </uui-table-head>
-                ${this._submissions.map((s) => this.#renderRow(s))}
-              </uui-table>
-              ${this._submissions.length < this._submissionTotal
-                ? html`<uui-button look="secondary" label="Load more" @click=${() => this.#loadSubmissions(true)}>Load more</uui-button>`
-                : nothing}
-            `}
-      </uui-box>
-    `;
-  }
-
-  #renderRow(s: FormSubmission) {
-    const expanded = this._expanded.has(s.key);
-    const delivery = DELIVERY_LABELS[s.deliveryStatus] ?? DELIVERY_LABELS.pending;
-    const toggle = () => {
-      const next = new Set(this._expanded);
-      if (expanded) next.delete(s.key);
-      else next.add(s.key);
-      this._expanded = next;
-    };
-    return html`
-      <uui-table-row>
-        <uui-table-cell>${new Date(s.createdUtc).toLocaleString()}<br /><span class="muted">${s.formName}</span></uui-table-cell>
-        <uui-table-cell>
-          <strong>${s.name}</strong><br />
-          <a href="mailto:${s.email}">${s.email}</a>
-          ${s.phone ? html`<br /><span class="muted">${s.phone}</span>` : nothing}
-          ${s.company ? html`<br /><span class="muted">${s.company}</span>` : nothing}
-        </uui-table-cell>
-        <uui-table-cell class="message">
-          ${s.subject ? html`<strong>${s.subject}</strong><br />` : nothing}
-          <span class=${expanded ? "full" : "clamp"}>${s.message}</span>
-          ${s.message.length > 140 ? html`<button type="button" class="link" @click=${toggle}>${expanded ? "Show less" : "Show more"}</button>` : nothing}
-        </uui-table-cell>
-        <uui-table-cell><uui-tag color=${delivery.color} look="secondary">${delivery.label}</uui-tag></uui-table-cell>
-        <uui-table-cell>
-          <uui-button compact look="secondary" color="danger" label="Delete message from ${s.name}" @click=${() => this.#delete(s)}>
-            <uui-icon name="icon-trash"></uui-icon>
-          </uui-button>
-        </uui-table-cell>
-      </uui-table-row>
-    `;
-  }
-
   static override styles = css`
     :host { display: grid; gap: var(--uui-size-space-5); box-sizing: border-box; max-width: 80rem; margin-inline: auto; padding: var(--uui-size-space-6); }
     h2 { margin: 0 0 var(--uui-size-space-2); }
@@ -443,10 +324,6 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
     .notice--success { background: var(--uui-color-positive-standalone, #e6f4ea); background: color-mix(in srgb, var(--uui-color-positive) 12%, transparent); border: 1px solid var(--uui-color-positive); }
     .notice--error { background: color-mix(in srgb, var(--uui-color-danger) 10%, transparent); border: 1px solid var(--uui-color-danger); }
     .actions { margin: var(--uui-size-space-4) 0; }
-    .message { max-width: 32rem; white-space: pre-line; }
-    .clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-    .link { background: none; border: 0; padding: 0; color: var(--uui-color-interactive); cursor: pointer; font: inherit; text-decoration: underline; }
-    [slot="header-actions"] { display: flex; gap: var(--uui-size-space-3); }
   `;
 }
 

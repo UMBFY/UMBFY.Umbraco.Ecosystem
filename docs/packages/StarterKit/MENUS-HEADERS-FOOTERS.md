@@ -171,7 +171,7 @@ On the first start, once per installation (Global Defaults first, then each webs
    edits on the settings become unpublished edits on the node.
 5. Only when every website is done are the fields removed from Site Settings and Global Defaults (Simple Menu
    Links stays while a website still uses it). Until then pages keep rendering from the settings, and the step
-   runs again on the next start. Settings › Starter Sites › Upgrade status shows it.
+   runs again on the next start. UMBFY › Starter Kit › Installation shows it.
 
 Test host: 26 settings, 57 nodes created, 243/243 pages identical before and after.
 

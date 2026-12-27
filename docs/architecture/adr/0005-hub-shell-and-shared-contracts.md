@@ -42,8 +42,8 @@ with a side navigation like Settings: Dashboard, a group per package, and Accoun
   `meta.pathname` and names the `dashboard` of each item. `meta.section` is then the section those dashboards are in: it
   stays the permission. The Hub shows the dashboard at `/umbraco/section/umbfy/<pathname>/<path>` and takes its tab out of
   that section. Someone without an UMBFY item in the top bar (neither the Hub nor a package's own section) keeps the tab.
-- The Starter Kit registers nothing: setting up a website is work on content, so Starter Sites and Getting Started stay
-  tabs in Content.
+- The Starter Kit does the same for its management pages: Form submissions, Licence and Installation. Setting up a website
+  is work on content, so Starter Sites and Getting Started stay tabs in Content.
 - Property Rules stays free of the Hub (ADR-0019): the manifest is data that nothing reads without a Hub.
 - **The section alias stays the permission.** User groups and the server's checks do not change: someone sees exactly the
   packages their group may open. The Hub's own pages need the Hub section, which also allows changing Hub settings; for
