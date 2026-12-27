@@ -90,6 +90,7 @@ public sealed class CollaborationComposer : IComposer
         builder.Services.AddSingleton<IDiscussionStore, NPocoDiscussionStore>();
         builder.Services.AddSingleton<IEditorialTaskStore, NPocoDiscussionStore>();
         builder.Services.AddSingleton<IDiscussionCatalogStore, NPocoDiscussionStore>();
+        builder.Services.AddSingleton<IDiscussionCleanupStore, NPocoDiscussionStore>();
         builder.Services.AddSingleton<IDiscussionInboxStore, NPocoDiscussionInboxStore>();
         builder.Services.AddSingleton<IEditorialTaskReminderStore, NPocoEditorialTaskReminderStore>();
         builder.Services.AddSingleton<EditorialTaskReminderProcessor>();
@@ -124,5 +125,7 @@ public sealed class CollaborationComposer : IComposer
         builder.AddNotificationAsyncHandler<ContentSavedNotification, CollaborationContentSavedNotificationHandler>();
         builder.AddNotificationAsyncHandler<ContentPublishedNotification, CollaborationContentPublishedNotificationHandler>();
         builder.AddNotificationAsyncHandler<MediaSavedNotification, CollaborationMediaSavedNotificationHandler>();
+        builder.AddNotificationHandler<ContentDeletedNotification, DiscussionCleanupNotificationHandler>();
+        builder.AddNotificationHandler<MediaDeletedNotification, DiscussionCleanupNotificationHandler>();
     }
 }

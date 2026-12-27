@@ -63,6 +63,56 @@ public sealed class EditorialTaskSecurityTests
     }
 
     [Fact]
+    public async Task Administrator_takes_over_a_task_whose_creator_lost_access()
+    {
+        Guid administrator = Guid.NewGuid();
+        _access.Administrators.Add(administrator);
+        _access.Denied.Add(_author);
+        var thread = _store.CreateTask(_resource, new(_author, "Author"), "Task", new(_assignee, "Editor", "awaiting-review"), []);
+        var controller = Controller(administrator);
+        var seen = Assert.IsType<DiscussionThreadResponse>(Assert.IsType<OkObjectResult>(
+            await controller.Find(_resource.Kind, _resource.Key, thread.ThreadKey)).Value);
+        Assert.False(seen.IsAuthor);
+        Assert.True(seen.Task!.CanEdit);
+        Assert.False(seen.Task.IsCreator);
+        Assert.Equal(["in-progress", "resolved", "cancelled"], seen.Task.AvailableActions);
+
+        Assert.IsType<NoContentResult>(await controller.UpdateTask(_resource.Kind, _resource.Key, thread.ThreadKey, new("Task", "high", null, _other, 1)));
+        Assert.Equal([_other, _assignee], _store.Recipients.Select(recipient => recipient.Key));
+        Assert.IsType<NoContentResult>(await controller.RequestStatus(_resource.Kind, _resource.Key, thread.ThreadKey, new("resolved", 2)));
+        Assert.Equal(_other, Assert.Single(_store.Recipients).Key);
+        Assert.IsType<NoContentResult>(await controller.RequestStatus(_resource.Kind, _resource.Key, thread.ThreadKey, new("open", 3)));
+        // The assignee's own steps stay with the assignee.
+        Assert.IsType<ConflictObjectResult>(await controller.RequestStatus(_resource.Kind, _resource.Key, thread.ThreadKey, new("in-progress", 4)));
+    }
+
+    [Fact]
+    public async Task Administrator_still_needs_access_and_the_creator_hears_about_the_change()
+    {
+        Guid administrator = Guid.NewGuid();
+        _access.Administrators.Add(administrator);
+        var thread = _store.CreateTask(_resource, new(_author, "Author"), "Task", new(_assignee, "Editor", "open"), []);
+        EditorialTaskUpdate update = new("Renamed", "low", null, null, 1);
+        _access.Denied.Add(administrator);
+        Assert.IsType<NotFoundResult>(await Controller(administrator).UpdateTask(_resource.Kind, _resource.Key, thread.ThreadKey, update));
+        _access.Denied.Clear();
+        Assert.IsType<NoContentResult>(await Controller(administrator).UpdateTask(_resource.Kind, _resource.Key, thread.ThreadKey, update));
+        Assert.Equal([_assignee, _author], _store.Recipients.Select(recipient => recipient.Key));
+        Assert.All(_store.Recipients, recipient => Assert.Equal("request-update", recipient.EventType));
+    }
+
+    [Fact]
+    public async Task Administrator_can_edit_a_field_request_assigned_to_themselves_but_not_give_it_to_its_creator()
+    {
+        Guid administrator = Guid.NewGuid();
+        _access.Administrators.Add(administrator);
+        var thread = _store.CreateThread(_resource, new(_author, "Author"), "Update heading", property:
+            new(_fields.Key, "Title", "en-GB", "change-request", administrator, "Admin", "open"));
+        Assert.IsType<BadRequestObjectResult>(await Controller(administrator).UpdateTask(_resource.Kind, _resource.Key, thread.ThreadKey, new("Update heading", "high", null, _author, 1)));
+        Assert.IsType<NoContentResult>(await Controller(administrator).UpdateTask(_resource.Kind, _resource.Key, thread.ThreadKey, new("Update heading", "high", null, null, 1)));
+    }
+
+    [Fact]
     public async Task Existing_field_request_is_same_task_and_language_permissions_still_apply()
     {
         var thread = _store.CreateThread(_resource, new(_author, "Author"), "Update heading", property:

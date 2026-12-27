@@ -4,6 +4,14 @@
 
 ### Added (V2 development preview)
 
+- **Administrators can finish tasks for others:** an active Umbraco administrator with access to the item can resolve, cancel, reopen, send back, edit and reassign any task or field request, so a task is not stuck when its creator leaves. The timeline shows who did it, and the creator is notified when still active. Starting and submitting the work stays with the assignee; other people's text stays theirs.
+
+- **Cleanup of deleted items:** permanently deleting a content or media item, or emptying the recycle bin, removes its discussions, replies, tasks and notifications from the database. Items in the recycle bin keep them.
+
+- **Lighter header:** the Changes tab reads the signed-in editor's own active tasks from the database instead of checking every open discussion on the site. The preview-only `mine` parameter of `discussion-catalog` is gone; use `tasks?scope=all&status=active`.
+
+- **Database tests:** package install, upgrade, all discussion stores and the cleanup run in a real Umbraco 17 and 18 site, on SQLite and SQL Server.
+
 - **Language-specific page collaboration:** newly created whole-page discussions and tasks target one saved, authorized language variant on multilingual documents. The workspace defaults to the active saved language; global task creation requires a language choice when multiple are available. Existing item-wide records and invariant content/media remain unscoped; field requests keep their existing anchor. Language permissions apply to lists, direct access, assignments, mentions, inbox and reminders. A nullable additive migration preserves existing records without retargeting.
 
 - **Discussion and task scope:** labels distinguish entire-item tasks/discussions, shared fields and specific language variants in the workspace, dashboard, activity sidebar, inbox and header. Field and discussion routes prioritize the persisted field language; focus refuses a different culture or segment. Native access checks, API contracts and storage are unchanged.

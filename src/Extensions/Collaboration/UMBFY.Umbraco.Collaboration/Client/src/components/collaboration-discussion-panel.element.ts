@@ -137,7 +137,7 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
       if (this.tab === "changes") {
         try {
           const requests = await this.#api<{ items: DiscussionTarget[]; hasMore: boolean }>(
-            "umbfy/collaboration/discussion-catalog?mine=true&status=open&take=25", "GET", undefined, request.signal);
+            "umbfy/collaboration/tasks?scope=all&status=active&take=25", "GET", undefined, request.signal);
           if (request.signal.aborted) return;
           this._requests = requests.items;
           this._requestMore = requests.hasMore;

@@ -133,6 +133,24 @@ public sealed class ResourceCultureSecurityTests
         Assert.Null(row.ToDomain().ResourceCulture);
     }
 
+    [Fact]
+    public async Task Administrator_change_is_not_announced_to_a_creator_who_lost_the_language()
+    {
+        Guid administrator = Guid.NewGuid();
+        _access.Administrators.Add(administrator);
+        var task = Created(await Controller(_author).CreateTask(_resource.Kind, _resource.Key,
+            new("Arabic task", "Translate", "normal", null, _arabic, "ar-SA")));
+
+        Assert.IsType<NoContentResult>(await Controller(administrator).UpdateTask(_resource.Kind, _resource.Key, task.ThreadKey,
+            new("Arabic task", "high", null, _arabic, task.Version)));
+        Assert.Contains(_store.Recipients, recipient => recipient.Key == _author);
+
+        _languages.DeniedCultures.Add((_author, "ar-SA"));
+        Assert.IsType<NoContentResult>(await Controller(administrator).UpdateTask(_resource.Kind, _resource.Key, task.ThreadKey,
+            new("Arabic task", "low", null, _arabic, task.Version + 1)));
+        Assert.DoesNotContain(_store.Recipients, recipient => recipient.Key == _author);
+    }
+
     private sealed class Directory(Guid english, Guid arabic) : IDiscussionMentionDirectory
     {
         public Task<IReadOnlyList<DiscussionMention>> SearchAsync(Guid sender, DiscussionResource resource, string search, CancellationToken cancellationToken) =>

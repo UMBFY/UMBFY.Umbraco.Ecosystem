@@ -68,7 +68,7 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
                     }
                     if (!allowed) continue;
                     if (total++ >= skip && items.Count < take)
-                        items.Add(await MapAsync(resource, thread, actor.Key, cancellationToken).ConfigureAwait(false));
+                        items.Add(await MapAsync(resource, thread, actor, cancellationToken).ConfigureAwait(false));
                 }
                 if (page.Items.Count < 100 || offset + page.Items.Count >= page.Total)
                     return Ok(new DiscussionPage<DiscussionThreadResponse>(items, total));
@@ -153,7 +153,7 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
             DiscussionThread thread = store.CreateThread(resource, actor, body, recipients, anchor, resourceCulture);
             if (invalidation is not null)
                 await invalidation.NotifyAsync(recipients.Select(recipient => recipient.Key)).ConfigureAwait(false);
-            return Ok(await MapAsync(resource, thread, actor.Key, cancellationToken).ConfigureAwait(false));
+            return Ok(await MapAsync(resource, thread, actor, cancellationToken).ConfigureAwait(false));
         }).ConfigureAwait(false);
     }
 
@@ -180,7 +180,7 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
             IReadOnlyList<DiscussionNotificationRecipient> recipients = DiscussionNotificationRules.Deduplicate(actor.Key, [new(key, "assignment")]);
             DiscussionThread thread = tasks.CreateTask(resource, actor, body, task, recipients, resourceCulture);
             if (invalidation is not null) await invalidation.NotifyAsync(recipients.Select(r => r.Key)).ConfigureAwait(false);
-            return Ok(await MapAsync(resource, thread, actor.Key, cancellationToken).ConfigureAwait(false));
+            return Ok(await MapAsync(resource, thread, actor, cancellationToken).ConfigureAwait(false));
         });
     }
 
@@ -194,10 +194,10 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
         return WithThreadAsync(kind, resourceKey, threadKey, cancellationToken, async (resource, actor, thread) =>
         {
             if (tasks is null || properties is null || EditorialTaskRules.For(thread) is not { } existing ||
-                thread.Deleted || thread.Resolved || thread.AuthorKey != actor.Key || thread.Version != request.Version)
+                thread.Deleted || thread.Resolved || !(actor.ManagesTasks || thread.AuthorKey == actor.Key) || thread.Version != request.Version)
                 return Changed(false);
             Guid key = request.AssigneeKey ?? existing.AssigneeKey;
-            if ((thread.Property is not null && key == actor.Key) ||
+            if ((thread.Property is not null && key == thread.AuthorKey) ||
                 !await CanReceiveAsync(key, resource, thread.EffectiveCulture, cancellationToken).ConfigureAwait(false) ||
                 await properties.FindAssigneeAsync(key, cancellationToken).ConfigureAwait(false) is not { } assignee)
                 return BadRequest("Select an available editor with access to this resource.");
@@ -207,6 +207,9 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
             List<DiscussionNotificationRecipient> recipients = [new(key, reassigned ? "assignment" : "request-update")];
             if (reassigned && await CanReceiveAsync(existing.AssigneeKey, resource, thread.EffectiveCulture, cancellationToken).ConfigureAwait(false))
                 recipients.Add(new(existing.AssigneeKey, "request-update"));
+            // An administrator changed it for the creator, who should know when still around.
+            if (thread.AuthorKey != actor.Key && await CanReceiveAsync(thread.AuthorKey, resource, thread.EffectiveCulture, cancellationToken).ConfigureAwait(false))
+                recipients.Add(new(thread.AuthorKey, "request-update"));
             var deduped = DiscussionNotificationRules.Deduplicate(actor.Key, recipients);
             bool changed = tasks.UpdateTask(resource, threadKey, actor, request.Version, task, reassigned, deduped);
             if (changed && invalidation is not null) await invalidation.NotifyAsync(deduped.Select(r => r.Key)).ConfigureAwait(false);
@@ -219,7 +222,7 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
         WithResourceAsync(kind, resourceKey, cancellationToken, async (resource, actor) =>
         {
             DiscussionThread? thread = await ReadThreadAsync(resource, threadKey, actor.Key, cancellationToken).ConfigureAwait(false);
-            return thread is null ? NotFound() : Ok(await MapAsync(resource, thread, actor.Key, cancellationToken).ConfigureAwait(false));
+            return thread is null ? NotFound() : Ok(await MapAsync(resource, thread, actor, cancellationToken).ConfigureAwait(false));
         });
 
     [HttpGet("mentions")]
@@ -396,7 +399,7 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
     private async Task<IActionResult> TransitionAsync(DiscussionResource resource, DiscussionThread thread,
         DiscussionActor actor, int version, string status, CancellationToken cancellationToken)
     {
-        if (thread.Version != version || !PropertyDiscussionRules.Actions(thread, actor.Key).Contains(status))
+        if (thread.Version != version || !PropertyDiscussionRules.Actions(thread, actor.Key, actor.ManagesTasks).Contains(status))
             return Changed(false);
         List<DiscussionNotificationRecipient> recipients = [];
         foreach (Guid key in new[] { thread.AuthorKey, EditorialTaskRules.For(thread)?.AssigneeKey ?? Guid.Empty }.Distinct())
@@ -442,7 +445,8 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
         cancellationToken.ThrowIfCancellationRequested();
         string name = CollaborationDisplayName.Sanitize(
             User.FindFirstValue(ClaimTypes.GivenName) ?? User.FindFirstValue(ClaimTypes.Name));
-        return await action(resource, new DiscussionActor(actorKey, name)).ConfigureAwait(false);
+        bool managesTasks = await access.CanManageTasksAsync(actorKey, cancellationToken).ConfigureAwait(false);
+        return await action(resource, new DiscussionActor(actorKey, name, managesTasks)).ConfigureAwait(false);
     }
 
     private static bool ValidMentions(IReadOnlyList<Guid>? keys) =>
@@ -476,16 +480,16 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
         await access.CanAccessAsync(key, resource, cancellationToken).ConfigureAwait(false) &&
         (culture is null || (properties is not null && await properties.CanReadAsync(key, culture, cancellationToken).ConfigureAwait(false)));
 
-    private async Task<DiscussionThreadResponse> MapAsync(DiscussionResource resource, DiscussionThread thread, Guid viewer,
+    private async Task<DiscussionThreadResponse> MapAsync(DiscussionResource resource, DiscussionThread thread, DiscussionActor viewer,
         CancellationToken cancellationToken)
     {
         PropertyDiscussionView? view = thread.Property is { } property && properties is not null
-            ? new(await properties.DescribeAsync(viewer, resource, property, cancellationToken).ConfigureAwait(false),
-                property.RequestType, property.AssigneeName, property.AssigneeKey == viewer, thread.Status,
-                PropertyDiscussionRules.Actions(thread, viewer)) : null;
+            ? new(await properties.DescribeAsync(viewer.Key, resource, property, cancellationToken).ConfigureAwait(false),
+                property.RequestType, property.AssigneeName, property.AssigneeKey == viewer.Key, thread.Status,
+                PropertyDiscussionRules.Actions(thread, viewer.Key, viewer.ManagesTasks)) : null;
         return new(thread.ThreadKey, thread.AuthorName, thread.Deleted ? string.Empty : thread.Body,
             thread.Resolved, thread.Deleted, thread.Version, thread.CreatedUtc, thread.UpdatedUtc,
-            thread.AuthorKey == viewer && !thread.Deleted, view, EditorialTaskRules.View(thread, viewer), thread.ResourceCulture);
+            thread.AuthorKey == viewer.Key && !thread.Deleted, view, EditorialTaskRules.View(thread, viewer.Key, viewer.ManagesTasks), thread.ResourceCulture);
     }
 
     private static DiscussionReplyResponse Map(DiscussionReply reply, Guid viewer) => new(
