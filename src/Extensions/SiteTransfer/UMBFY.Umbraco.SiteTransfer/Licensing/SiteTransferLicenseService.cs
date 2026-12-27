@@ -50,14 +50,10 @@ public sealed class SiteTransferLicenseService : ISiteTransferLicenseService
         if (record is not null)
         {
             SignedLicenseValidationResult validation = SiteTransferLicenceProduct.Validate(_validator, record.EnvelopeJson);
-            if (validation.IsValid)
-            {
-                payload = validation.Payload;
-            }
-            else
-            {
-                signedError = validation.Error;
-            }
+            signedError = validation.IsValid && validation.Payload is not null
+                ? SiteTransferLicenceDomains.Read(record.EnvelopeJson, validation.Payload).Refuse(_development?.Host)
+                : validation.Error;
+            payload = signedError is null ? validation.Payload : null;
         }
 
         UmbfyLicenseInfo hub = await SafeHubAsync(cancellationToken).ConfigureAwait(false);
@@ -68,7 +64,7 @@ public sealed class SiteTransferLicenseService : ISiteTransferLicenseService
 
         var granted = new List<string>();
         var restricted = new List<string>();
-        foreach (string capability in SiteTransferCapabilities.All)
+        foreach (string capability in SiteTransferFeatures.All.Select(f => f.Key))
         {
             EntitlementDecision decision = await _entitlements
                 .EvaluateAsync(SiteTransferConstants.PackageId, capability, cancellationToken)
@@ -114,6 +110,12 @@ public sealed class SiteTransferLicenseService : ISiteTransferLicenseService
             return new LicenseActivationResult(false, validation.Error ?? "Invalid license.", null);
         }
 
+        if (SiteTransferLicenceDomains.Read(envelopeJson, validation.Payload).Refuse(_development?.Host) is { } reason)
+        {
+            _logger.LogWarning("ENV-14 license activation rejected: {Error}", reason);
+            return new LicenseActivationResult(false, reason, null);
+        }
+
         await _store.SaveEnvelopeAsync(envelopeJson.Trim(), actor, cancellationToken).ConfigureAwait(false);
         _logger.LogInformation(
             "ENV-14 license activated licenseId={LicenseId} edition={Edition} by={Actor}",
@@ -152,7 +154,7 @@ public sealed class SiteTransferLicenseService : ISiteTransferLicenseService
         var warnings = new List<string>();
         if (signedError is not null)
         {
-            warnings.Add("Stored signed license failed validation: " + signedError);
+            warnings.Add("The stored license is not used: " + signedError);
         }
 
         if (payload is null && !hub.IsUsable)

@@ -10,8 +10,10 @@ using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.PropertyEditors;
+using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Serialization;
 using Umbraco.Cms.Core.Services;
+using Umbraco.Cms.Core.Services.OperationStatus;
 using Umbraco.Cms.Core.Strings;
 using Umbraco.Cms.Infrastructure.Search;
 using Xunit;
@@ -375,8 +377,23 @@ public sealed class ContentStudioHost : IAsyncLifetime
             EditorUiAlias = ui,
             ConfigurationData = json.Deserialize<Dictionary<string, object>>(System.Text.Json.JsonSerializer.Serialize(configuration))!,
         };
-        var attempt = await Get<IDataTypeService>().CreateAsync(type, Admin.Key);
+        return await SaveDataTypeAsync(s => s.CreateAsync(type, Admin.Key));
+    }
+
+    public Task<IDataType> UpdateDataTypeAsync(IDataType type) => SaveDataTypeAsync(s => s.UpdateAsync(type, Admin.Key));
+
+    /// <summary>
+    /// Umbraco reads before it writes here, without a lock. On SQLite that write can never succeed once another
+    /// connection (a background job) has written in between: Umbraco retries for ten minutes and then reports
+    /// "database is locked". With the write lock taken first, the others wait instead.
+    /// </summary>
+    private async Task<IDataType> SaveDataTypeAsync(Func<IDataTypeService, Task<Attempt<IDataType, DataTypeOperationStatus>>> save)
+    {
+        using ICoreScope scope = Get<ICoreScopeProvider>().CreateCoreScope();
+        scope.WriteLock(Constants.Locks.ContentTypes);
+        Attempt<IDataType, DataTypeOperationStatus> attempt = await save(Get<IDataTypeService>());
         Assert.True(attempt.Success, attempt.Status.ToString());
+        scope.Complete();
         return attempt.Result;
     }
 

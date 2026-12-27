@@ -11,8 +11,29 @@ internal static class SiteTransferLicenceProduct
 {
     public const string FormerPackageId = "UMBFY.Umbraco.EnvironmentManager";
 
-    public static SignedLicenseValidationResult Validate(ISignedLicenseValidator validator, string envelope)
+    /// <summary>In every key that the UMBFY portal issues.</summary>
+    private const string PortalCapability = "umbfy.core";
+
+    /// <summary>
+    /// A key from the portal lists everything its plan includes. Older licences name an edition, which can include more
+    /// than they list; the edition of a portal key is only the name of the plan.
+    /// </summary>
+    public static bool ListsEveryFeature(SignedLicensePayload payload) =>
+        payload.Capabilities.Contains(PortalCapability, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Checks a key from the portal (<c>UMBFY1.…</c>) or a signed envelope as JSON.</summary>
+    public static SignedLicenseValidationResult Validate(ISignedLicenseValidator validator, string licence)
     {
+        string envelope;
+        try
+        {
+            envelope = UmbfyLicenseKeyWriter.ToEnvelopeJson(licence);
+        }
+        catch (FormatException)
+        {
+            return SignedLicenseValidationResult.Fail("The licence key is incomplete or was changed. Copy all of it.");
+        }
+
         DateTimeOffset now = DateTimeOffset.UtcNow;
         SignedLicenseValidationResult current = validator.Validate(envelope, SiteTransferConstants.PackageId, now);
         if (current.IsValid)

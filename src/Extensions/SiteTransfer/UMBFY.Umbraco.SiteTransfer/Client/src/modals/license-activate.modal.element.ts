@@ -37,17 +37,17 @@ export class UmbfyEmLicenseActivateModalElement extends UmbModalBaseElement<
     return html`
       <umb-body-layout headline="Activate license">
         <p class="muted">
-          Paste a signed license envelope. Administrators only. Never paste private signing keys. The envelope is sent
-          only to this site’s licensing API.
+          Paste the license key you received from UMBFY. Only administrators can activate it. The key is checked on this
+          site and sent nowhere else.
         </p>
         <uui-form-layout-item>
-          <uui-label slot="label" for="envelope">Signed license envelope</uui-label>
+          <uui-label slot="label" for="envelope">License key</uui-label>
           <textarea
             id="envelope"
             rows="10"
             .value=${this._envelope}
             @input=${(e: Event) => (this._envelope = (e.target as HTMLTextAreaElement).value)}
-            placeholder='{"payload":"...","signature":"...","kid":"...","alg":"RS256"}'
+            placeholder="UMBFY1.…"
           ></textarea>
         </uui-form-layout-item>
         ${this._error ? html`<p class="error" role="alert">${this._error}</p>` : nothing}

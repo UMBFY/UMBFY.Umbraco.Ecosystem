@@ -70,25 +70,36 @@ public sealed class SiteTransferEntitlementService : IUmbfyEntitlementService
                 "Development host: no licence needed.");
         }
 
-        return await EvaluateLicenceAsync(cap, cancellationToken).ConfigureAwait(false);
+        return await EvaluateLicenceAsync(cap, _development?.Host, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>What the licence itself grants for a paid capability, wherever this site runs.</summary>
-    internal async Task<EntitlementDecision> EvaluateLicenceAsync(string cap, CancellationToken cancellationToken)
+    /// <summary>What the licence itself grants for a paid capability on the site with this host.</summary>
+    internal async Task<EntitlementDecision> EvaluateLicenceAsync(
+        string cap,
+        string? host,
+        CancellationToken cancellationToken)
     {
         const string packageId = SiteTransferConstants.PackageId;
+        EntitlementDecision? otherDomain = null;
 
         // Prefer locally activated signed license (offline-capable).
         string? envelope = await _store.GetEnvelopeAsync(cancellationToken).ConfigureAwait(false);
         if (!string.IsNullOrWhiteSpace(envelope))
         {
             SignedLicenseValidationResult signed = SiteTransferLicenceProduct.Validate(_validator, envelope);
-            if (signed.IsValid && signed.Payload is not null)
+            if (signed.IsValid && signed.Payload is not null
+                && SiteTransferLicenceDomains.Read(envelope, signed.Payload).Refuse(host) is { } reason)
+            {
+                // The Hub can still have a licence for this site.
+                otherDomain = EntitlementDecision.Deny(
+                    packageId, cap, reason, signed.Payload.Edition, UmbfyLicenseState.Active);
+            }
+            else if (signed.IsValid && signed.Payload is not null)
             {
                 bool granted = signed.Payload.Capabilities.Any(c =>
                     string.Equals(c, cap, StringComparison.OrdinalIgnoreCase)
                     || string.Equals(c, "*", StringComparison.Ordinal));
-                if (!granted)
+                if (!granted && !SiteTransferLicenceProduct.ListsEveryFeature(signed.Payload))
                 {
                     // Also allow edition matrix expansion for capabilities listed under edition.
                     IReadOnlySet<string> byEdition =
@@ -110,10 +121,12 @@ public sealed class SiteTransferEntitlementService : IUmbfyEntitlementService
                         signed.Payload.Edition,
                         UmbfyLicenseState.Active);
             }
-
-            _logger.LogWarning(
-                "ENV-14 stored license failed validation: {Error}",
-                signed.Error);
+            else
+            {
+                _logger.LogWarning(
+                    "ENV-14 stored license failed validation: {Error}",
+                    signed.Error);
+            }
         }
 
         // Hub-reported license (optional). Usable Hub license maps edition from plan name.
@@ -146,7 +159,7 @@ public sealed class SiteTransferEntitlementService : IUmbfyEntitlementService
         }
 
         // Hub unavailable / unlicensed: never invent paid entitlements.
-        return EntitlementDecision.Deny(
+        return otherDomain ?? EntitlementDecision.Deny(
             packageId,
             cap,
             hub.State == UmbfyLicenseState.Unavailable

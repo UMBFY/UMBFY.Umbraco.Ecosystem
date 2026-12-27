@@ -212,6 +212,135 @@ public sealed class EntitlementPolicyAndSignedLicenseTests
             SiteTransferCapabilities.RecoveryExecute)).Allowed);
     }
 
+    /// <summary>The plan is called like an edition that would include recovery, but does not list it.</summary>
+    [Fact]
+    public async Task Key_From_The_Portal_Grants_What_Its_Plan_Lists_And_No_More()
+    {
+        var store = new MemoryLicenseStore(null);
+        SiteTransferDevelopmentHost site = CreateHost("www.example.com");
+        SiteTransferEntitlementService entitlements = CreateService(
+            UmbfyLicenseInfo.Unavailable(SiteTransferConstants.PackageId), store, site);
+        SiteTransferLicenseService licences = CreateLicences(entitlements, store, site);
+
+        LicenseActivationResult activated = await licences.ActivateAsync(PortalKey(), "admin");
+        SiteTransferLicenseStatus status = await licences.GetStatusAsync();
+
+        Assert.True(activated.Succeeded, activated.Message);
+        Assert.True((await entitlements.EvaluateAsync(
+            SiteTransferConstants.PackageId, SiteTransferCapabilities.PromotionExecute)).Allowed);
+        Assert.False((await entitlements.EvaluateAsync(
+            SiteTransferConstants.PackageId, SiteTransferCapabilities.RecoveryExecute)).Allowed);
+        Assert.Equal(
+            [SiteTransferCapabilities.BootstrapExecute, SiteTransferCapabilities.RecoveryExecute],
+            status.RestrictedCapabilities);
+    }
+
+    /// <summary>The key is for example.com and names one more host.</summary>
+    [Theory]
+    [InlineData("example.com", true)]
+    [InlineData("EXAMPLE.com", true)]
+    [InlineData("www.example.com", true)]
+    [InlineData("staging.example.com", true)]
+    [InlineData("uat2.example.com", true)]
+    [InlineData("example-slot.azurewebsites.net", true)]
+    [InlineData("localhost", true)]
+    [InlineData("shop.example.com", false)]
+    [InlineData("staging.eu.example.com", false)]
+    [InlineData("notexample.com", false)]
+    [InlineData("example.com.evil.net", false)]
+    [InlineData("other.com", false)]
+    [InlineData("other.azurewebsites.net", false)]
+    [InlineData("", false)]
+    public async Task Portal_Key_Works_Only_On_Its_Sites(string host, bool allowed)
+    {
+        SiteTransferDevelopmentHost site = CreateHost(host);
+        var store = new MemoryLicenseStore(null);
+        UmbfyLicenseInfo hub = UmbfyLicenseInfo.Unavailable(SiteTransferConstants.PackageId);
+        LicenseActivationResult activated = await CreateLicences(CreateService(hub, store, site), store, site)
+            .ActivateAsync(PortalKey(), "admin");
+
+        // As when the database of a licensed site was copied to this one.
+        var copied = new MemoryLicenseStore(PortalKey());
+        SiteTransferEntitlementService sut = CreateService(hub, copied, site);
+        EntitlementDecision decision = await sut.EvaluateAsync(
+            SiteTransferConstants.PackageId, SiteTransferCapabilities.PromotionExecute);
+        SiteTransferLicenseStatus status = await CreateLicences(sut, copied, site).GetStatusAsync();
+
+        Assert.Equal(allowed, activated.Succeeded);
+        Assert.Equal(allowed, decision.Allowed);
+        Assert.Equal(allowed, status.Activated);
+        if (!allowed)
+        {
+            Assert.Contains("for example.com, not for", activated.Message, StringComparison.Ordinal);
+            Assert.Equal(activated.Message, decision.Reason);
+            Assert.Equal(activated.Message, status.SignedLicenseError);
+        }
+    }
+
+    [Theory]
+    [InlineData("localhost", "https://www.example.com/", true)]
+    [InlineData("localhost", "https://other.com/", false)]
+    [InlineData("localhost", null, false)] // not registered
+    [InlineData("staging.example.com", "https://example.com/", true)]
+    [InlineData("staging.example.com", "https://other.com/", false)]
+    [InlineData("other.com", "https://example.com/", false)]
+    [InlineData("example.com", "", true)] // no address: this site itself
+    [InlineData("example.com", "https://localhost/", true)]
+    public async Task Portal_Key_Changes_Only_Its_Sites(string browser, string? target, bool allowed)
+    {
+        SiteTransferTargetEntitlements sut = CreateTargetEntitlements(browser, target, PortalKey());
+
+        EntitlementDecision decision = await sut.EvaluateAsync(SiteTransferCapabilities.PromotionExecute, TargetId);
+
+        Assert.Equal(allowed, decision.Allowed);
+        if (!allowed)
+        {
+            Assert.Contains("for example.com, not for", decision.Reason, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task Portal_Key_Without_A_Domain_Works_Nowhere()
+    {
+        SiteTransferEntitlementService sut = CreateService(
+            UmbfyLicenseInfo.Unavailable(SiteTransferConstants.PackageId),
+            new MemoryLicenseStore(PortalKey(domains: [])),
+            CreateHost("example.com"));
+
+        Assert.False((await sut.EvaluateAsync(
+            SiteTransferConstants.PackageId, SiteTransferCapabilities.PromotionExecute)).Allowed);
+    }
+
+    /// <summary>A key for another site does not take away what the account's plan gives this one.</summary>
+    [Fact]
+    public async Task Hub_License_Counts_When_The_Key_Is_For_Another_Site()
+    {
+        var sut = new SiteTransferEntitlementService(
+            new OnePackageHub(SiteTransferConstants.PackageId),
+            CreateValidator(LoadTestRsa(out _)),
+            new MemoryLicenseStore(PortalKey()),
+            NullLogger<SiteTransferEntitlementService>.Instance,
+            CreateHost("other.com"));
+
+        Assert.True((await sut.EvaluateAsync(
+            SiteTransferConstants.PackageId, SiteTransferCapabilities.PromotionExecute)).Allowed);
+    }
+
+    [Theory]
+    [InlineData("UMBFY1.")]
+    [InlineData("UMBFY1.not base64")]
+    [InlineData("UMBFY1.bm90IGpzb24")]
+    public async Task Damaged_Portal_Key_Is_Refused(string key)
+    {
+        var store = new MemoryLicenseStore(key);
+        SiteTransferEntitlementService sut = CreateService(
+            UmbfyLicenseInfo.Unavailable(SiteTransferConstants.PackageId), store);
+
+        Assert.False((await CreateLicences(sut, store).ActivateAsync(key, "admin")).Succeeded);
+        Assert.False((await sut.EvaluateAsync(
+            SiteTransferConstants.PackageId, SiteTransferCapabilities.PromotionExecute)).Allowed);
+    }
+
     [Fact]
     public async Task License_Of_Another_Package_Grants_Nothing()
     {
@@ -522,6 +651,48 @@ public sealed class EntitlementPolicyAndSignedLicenseTests
             SiteTransferTrustedKeys.TestKeyId);
         return (envelope, rsa);
     }
+
+    private static SiteTransferLicenseService CreateLicences(
+        SiteTransferEntitlementService entitlements,
+        MemoryLicenseStore store,
+        SiteTransferDevelopmentHost? site = null) =>
+        new(
+            entitlements,
+            CreateValidator(LoadTestRsa(out _)),
+            store,
+            new StubHub(UmbfyLicenseInfo.Unavailable(SiteTransferConstants.PackageId)),
+            NullLogger<SiteTransferLicenseService>.Instance,
+            site);
+
+    /// <summary>This site, with the address it is opened on; empty when it is not known.</summary>
+    private static SiteTransferDevelopmentHost CreateHost(string host)
+    {
+        var hosting = System.Reflection.DispatchProxy
+            .Create<global::Umbraco.Cms.Core.Hosting.IHostingEnvironment, HostingProxy>();
+        var http = new Microsoft.AspNetCore.Http.HttpContextAccessor();
+        if (host.Length > 0)
+        {
+            http.HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext
+            {
+                Request = { Host = new Microsoft.AspNetCore.Http.HostString(host) },
+            };
+        }
+
+        return new SiteTransferDevelopmentHost(http, hosting);
+    }
+
+    /// <summary>As UMBFY Admin writes it.</summary>
+    private static string PortalKey(string[]? domains = null) => UmbfyLicenseKeyWriter.Write(
+        new UmbfyLicenseKeyRequest(
+            SiteTransferConstants.PackageId,
+            "lk-test",
+            SiteTransferEntitlementPolicy.EditionProfessional,
+            ["umbfy.core", SiteTransferCapabilities.PromotionExecute],
+            DateTimeOffset.UtcNow.AddMinutes(-1),
+            DateTimeOffset.UtcNow.AddDays(30),
+            Domains: domains ?? ["example.com"],
+            NonProductionHosts: ["example-slot.azurewebsites.net"]),
+        new RsaUmbfyLicenseSigner(LoadTestRsa(out _), SiteTransferTrustedKeys.TestKeyId));
 
     private static RSA LoadTestRsa(out string publicPem)
     {
