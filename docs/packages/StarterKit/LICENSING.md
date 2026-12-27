@@ -175,7 +175,7 @@ Plans and the issue log are kept in Umbraco's key-value store on the issuing ins
 ## Licence format
 
 The format lives in `UMBFY.Umbraco.Shared` (`UmbfyLicenseKeyWriter`), so Admin and the Starter Kit issuer write
-identical keys. The key is the shared UMBFY signed envelope (RS256, the same format Environment Manager uses), written as `UMBFY1.`
+identical keys. The key is the shared UMBFY signed envelope (RS256, the same format Site Transfer uses), written as `UMBFY1.`
 plus base64url of the envelope JSON. The payload is the shared `SignedLicensePayload`:
 
 - `productId` = `UMBFY.Umbraco.StarterKit`

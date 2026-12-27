@@ -33,7 +33,7 @@ public sealed record UmbfyLicenceReadResult(UmbfyLicence? Licence, string? Error
 
 /// <summary>
 /// 0.99: reads and verifies Starter Kit licence keys. A key is the shared UMBFY signed envelope (RS256, the same format
-/// Environment Manager uses) for product <see cref="StarterKitConstants.PackageId"/>, written either as the envelope
+/// Site Transfer uses) for product <see cref="StarterKitConstants.PackageId"/>, written either as the envelope
 /// JSON or as <c>UMBFY1.</c> + base64url(envelope) so it can be pasted on one line. The payload adds the licensed
 /// <c>domains</c>, optional <c>nonProductionHosts</c> and <c>customerName</c>. Only keys signed by a trusted UMBFY
 /// key are accepted; an expired licence keeps working for <see cref="GraceDays"/> days.

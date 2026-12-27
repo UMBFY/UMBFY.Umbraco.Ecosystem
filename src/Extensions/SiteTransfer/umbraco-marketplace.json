@@ -1,0 +1,96 @@
+{
+  "$schema": "https://marketplace.umbraco.com/umbraco-marketplace-schema.json",
+  "AuthorDetails": {
+    "Name": "UMBFY",
+    "Description": "UMBFY Umbraco packages. Authors: krishparmar, UMBFY.",
+    "Url": "https://www.umbfy.com",
+    "SyncContributorsFromRepository": false,
+    "Contributors": [
+      {
+        "Name": "krishparmar",
+        "Url": "https://www.umbfy.com"
+      },
+      {
+        "Name": "UMBFY",
+        "Url": "https://www.umbfy.com"
+      }
+    ]
+  },
+  "Category": "Developer Tools",
+  "LicenseTypes": [
+    "Free",
+    "Subscription"
+  ],
+  "IssueTrackerUrl": "https://www.umbfy.com",
+  "DocumentationUrl": "https://www.umbfy.com",
+  "PackageType": "Package",
+  "Title": "UMBFY Site Transfer",
+  "Description": "Push and pull schema, content and media between your Umbraco sites, with preview, approval, verification and rollback. Free edition covers dashboard, diagnostics, snapshots, compare, and basic drift without Hub. Professional, Agency, and Enterprise editions unlock promotion, bootstrap, verification, recovery, multi-environment governance, and advanced controls via RS256 signed licenses. Supports Umbraco CMS 17 and 18. Does not deploy application binaries, members or users. Freemium: the basic features are free on any number of sites; paid plans are at https://www.umbfy.com.",
+  "Tags": [
+    "umbraco",
+    "umbraco-cms",
+    "umbfy",
+    "site-transfer",
+    "environments",
+    "comparison",
+    "snapshots",
+    "drift",
+    "dependencies",
+    "impact",
+    "promotion",
+    "approval",
+    "verification",
+    "recovery",
+    "deployment",
+    "devops",
+    "schema",
+    "licensing",
+    "multi-environment",
+    "load-balancing",
+    "freemium"
+  ],
+  "VersionDependencyMode": "SemVer",
+  "PackagesByAuthor": [
+    "UMBFY.Umbraco.MediaOrder",
+    "UMBFY.Umbraco.ContentGuard",
+    "UMBFY.Umbraco.Collaboration"
+  ],
+  "Screenshots": [
+    {
+      "Caption": "Site Transfer dashboard"
+    },
+    {
+      "Caption": "Environment topology"
+    },
+    {
+      "Caption": "Setup wizard"
+    },
+    {
+      "Caption": "Connection diagnostics"
+    },
+    {
+      "Caption": "Schema comparison"
+    },
+    {
+      "Caption": "Dependency and impact analysis"
+    },
+    {
+      "Caption": "Promotion plan"
+    },
+    {
+      "Caption": "Approval workflow"
+    },
+    {
+      "Caption": "Live transfer progress"
+    },
+    {
+      "Caption": "Recovery workflow"
+    },
+    {
+      "Caption": "Cluster health"
+    },
+    {
+      "Caption": "Licensing"
+    }
+  ]
+}

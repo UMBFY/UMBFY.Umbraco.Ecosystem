@@ -20,7 +20,7 @@ is for transparency and collaboration; it is not permission to reuse all UMBFY s
 | Material | Licence |
 | --- | --- |
 | Shared, Hub, Collaboration, Media Order, Property Rules | [MIT](LICENSE) — as scoped in the root licence |
-| Starter Kit, Content Guard, Environment Manager | [UMBFY commercial licence](LICENSE-COMMERCIAL.txt) — permitted development/basic use and licensed premium features |
+| Starter Kit, Content Guard, Site Transfer | [UMBFY commercial licence](LICENSE-COMMERCIAL.txt) — permitted development/basic use and licensed premium features |
 | Other UMBFY-owned material (including the platform, internal tooling and unclassified packages) | Rights reserved, unless expressly licensed otherwise |
 
 See [LICENSE](LICENSE) for the precise scope, GitHub public-repository rights, third-party
@@ -65,7 +65,7 @@ dotnet user-secrets set "Umbraco:CMS:Unattended:UnattendedUserPassword" "<local-
 | `UMBFY.Umbraco.MediaOrder` | Media Order for Umbraco | `src/Extensions/MediaOrder` | [docs/packages/MediaOrder](docs/packages/MediaOrder/README.md) |
 | `UMBFY.Umbraco.Collaboration` | UMBFY Collaboration for Umbraco | `src/Extensions/Collaboration` | [package README](src/Extensions/Collaboration/README.md) |
 | `UMBFY.Umbraco.ContentGuard` | UMBFY Content Guard | `src/Extensions/ContentGuard` | [package README](src/Extensions/ContentGuard/README.md) |
-| `UMBFY.Umbraco.EnvironmentManager` | UMBFY Environment Manager | `src/Extensions/EnvironmentManager` | [package README](src/Extensions/EnvironmentManager/README.md) |
+| `UMBFY.Umbraco.SiteTransfer` | UMBFY Site Transfer | `src/Extensions/SiteTransfer` | [package README](src/Extensions/SiteTransfer/README.md) |
 | `UMBFY.Umbraco.StarterKit` | UMBFY Starter Kit for Umbraco | `src/Extensions/StarterKit` | [docs/packages/StarterKit](docs/packages/StarterKit/README.md) |
 
 Package index and install guidance: [docs/packages/README.md](docs/packages/README.md).

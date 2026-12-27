@@ -12,7 +12,7 @@ public sealed class HubLicenseContextRegistrationTests
     public void Hub_ReplacesAPackagesFallback_WhenThePackageComposedFirst()
     {
         ServiceCollection services = new();
-        services.AddSingleton<IUmbfyLicenseContext, PackageFallback>(); // e.g. Environment Manager's stand-in
+        services.AddSingleton<IUmbfyLicenseContext, PackageFallback>(); // e.g. Site Transfer's stand-in
 
         HubComposer.AddLicenseContext(services);
 

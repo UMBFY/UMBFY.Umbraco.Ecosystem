@@ -78,8 +78,8 @@ public sealed class UmbfyLicenseMapperTests
         var dto = new UmbfyInstallationLicenseDto
         {
             LicenseId = Guid.Empty,
-            PackageId = "UMBFY.Umbraco.EnvironmentManager",
-            ProductName = "Environment Manager",
+            PackageId = "UMBFY.Umbraco.SiteTransfer",
+            ProductName = "Site Transfer",
             Status = "Active",
             HumanStatus = "Active",
         };

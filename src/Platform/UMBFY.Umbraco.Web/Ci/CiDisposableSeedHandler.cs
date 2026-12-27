@@ -2,7 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using UMBFY.Umbraco.Collaboration;
 using UMBFY.Umbraco.ContentGuard;
-using UMBFY.Umbraco.EnvironmentManager;
+using UMBFY.Umbraco.SiteTransfer;
 using UMBFY.Umbraco.Hub;
 using UMBFY.Umbraco.MediaOrder;
 using Umbraco.Cms.Core;
@@ -363,7 +363,7 @@ public sealed class CiDisposableSeedHandler
                 Package(_host.MediaOrderPackageId, typeof(IMediaOrderModule)),
                 Package(_host.CollaborationPackageId, typeof(ICollaborationModule)),
                 Package(_host.ContentGuardPackageId, typeof(IContentGuardModule)),
-                Package(_host.EnvironmentManagerPackageId, typeof(IEnvironmentManagerModule)),
+                Package(_host.SiteTransferPackageId, typeof(ISiteTransferModule)),
             },
         };
 

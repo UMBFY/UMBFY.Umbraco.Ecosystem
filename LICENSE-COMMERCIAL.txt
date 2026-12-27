@@ -11,7 +11,7 @@ This licence governs the following packages ("the Software"):
 
   - UMBFY.Umbraco.StarterKit
   - UMBFY.Umbraco.ContentGuard
-  - UMBFY.Umbraco.EnvironmentManager
+  - UMBFY.Umbraco.SiteTransfer
   - UMBFY.Umbraco.ContentStudio
 
 Other UMBFY packages, including UMBFY.Umbraco.Shared, UMBFY.Umbraco.Hub, UMBFY.Umbraco.Collaboration,

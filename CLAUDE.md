@@ -19,7 +19,7 @@ goal is fast, repeatable delivery of production-ready Umbraco sites for an agenc
 
 | Path | What |
 | --- | --- |
-| `src/Extensions/<Name>/UMBFY.Umbraco.<Name>` | Packages: **Hub**, **StarterKit**, **EnvironmentManager**, **ContentGuard**, **Collaboration**, **MediaOrder** (RCL + Lit/TS `Client/`) |
+| `src/Extensions/<Name>/UMBFY.Umbraco.<Name>` | Packages: **Hub**, **StarterKit**, **SiteTransfer**, **ContentGuard**, **Collaboration**, **MediaOrder** (RCL + Lit/TS `Client/`) |
 | `src/Shared/UMBFY.Umbraco.Shared` | Contracts every package uses (registry, licensing, config, diagnostics, feedback) |
 | `src/Platform/UMBFY.Umbraco.Web` / `.Core` | Validation host (Umbraco 18 default, 17 via `-p:UmbracoChannel=17`) / host-only logic |
 | `src/Ecosystem/UMBFY.Ecosystem.*` | Commercial platform: Domain, Application, Infrastructure, Api, Portal, Admin |
@@ -76,7 +76,7 @@ schema JSON, build-generated views or model ids. Reviews apply [REVIEW.md](REVIE
 | Skill | Use for |
 | --- | --- |
 | `umbfy-architecture` | Where code belongs, cross-project changes |
-| `pkg-hub`, `pkg-shared`, `pkg-starterkit`, `pkg-environment-manager`, `pkg-content-guard`, `pkg-collaboration`, `pkg-media-order` | Working inside that package: structure, invariants, tests |
+| `pkg-hub`, `pkg-shared`, `pkg-starterkit`, `pkg-site-transfer`, `pkg-content-guard`, `pkg-collaboration`, `pkg-media-order` | Working inside that package: structure, invariants, tests |
 | `pkg-content-studio` | ContentStudio schema inventory, scoring, proposals, Block Grid and backoffice implementation |\n| `content-studio-qa` | ContentStudio security, schema, UX and dual-channel QA |\n| `content-studio-delivery` | Ready-issue selection, bounded agent implementation and draft-PR handoff |\n| `new-package` | Starting a new package/product to the same standard |
 | `umbfy-review` | Reviewing any change or PR against `REVIEW.md` |
 | `starterkit-component` | Adding a Block Grid component or aligning one with the others (full checklist) |
@@ -112,7 +112,7 @@ schema JSON, build-generated views or model ids. Reviews apply [REVIEW.md](REVIE
   real job on the `MADNATX` self-hosted runner.
 - **CI runs on GitHub-hosted runners as of 2026-12-24.** `ci`, CMS validation and Starter Kit QA run on
   `ubuntu-latest` (windows-latest had no Redis for `ci` and was 5x slower on CMS validation); the
-  Environment Manager jobs and manual workflows on `windows-latest`. `scripts/ci` is cross-platform. Only
+  Site Transfer jobs and manual workflows on `windows-latest`. `scripts/ci` is cross-platform. Only
   `deploy-ecosystem.yml` and the two runner-diagnostic workflows still use the self-hosted machine. See
   `docs/ci/README.md`.
 - Fixed 2026-12-21: on fresh installs Content Guard's Publish Guard cancelled the starter Home publish

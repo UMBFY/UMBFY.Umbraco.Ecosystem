@@ -29,7 +29,7 @@ There is one **UMBFY** item in the top bar. What stands in its side navigation d
 
 | Section in the user group | What the group gets |
 | --- | --- |
-| A package: **Content Studio** or **Environment Manager** | The UMBFY item with that package. This is what editors need. |
+| A package: **Content Studio** or **Site Transfer** | The UMBFY item with that package. This is what editors need. |
 | **Content** | Content Guard: in UMBFY when the group has that item, otherwise as a tab in Content. Starter Kit: always as tabs in Content. |
 | **Settings** | Property Rules, in the same way. |
 | **UMBFY** | Dashboard, Packages, Licences, Settings and Support. It also allows changing Hub settings, so keep it for administrators. |

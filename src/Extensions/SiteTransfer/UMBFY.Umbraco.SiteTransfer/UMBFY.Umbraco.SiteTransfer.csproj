@@ -1,0 +1,92 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+    <StaticWebAssetBasePath>/</StaticWebAssetBasePath>
+    <RootNamespace>UMBFY.Umbraco.SiteTransfer</RootNamespace>
+    <AssemblyName>UMBFY.Umbraco.SiteTransfer</AssemblyName>
+    <IsPackable>true</IsPackable>
+    <Version>1.0.0-rc.1</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <InformationalVersion>$(Version)</InformationalVersion>
+    <Company>UMBFY</Company>
+    <Authors>krishparmar;UMBFY</Authors>
+    <Copyright>Copyright © UMBFY</Copyright>
+    <PackageId>UMBFY.Umbraco.SiteTransfer</PackageId>
+    <!-- Commercial: this package's own code decides whether a paid feature runs, so it is not MIT. -->
+    <PackageLicenseFile>LICENSE-COMMERCIAL.txt</PackageLicenseFile>
+    <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
+    <Title>UMBFY Site Transfer</Title>
+    <Description>Push and pull schema, content and media between your Umbraco sites, with preview, approval, verification and rollback. For single-node and load-balanced installations. Freemium: the basic features are free on any number of sites; paid plans are at https://www.umbfy.com.</Description>
+    <PackageTags>umbraco;umbraco-cms;umbraco-marketplace;umbfy;site-transfer;environments;comparison;promotion;umbraco-v17;umbraco-v18;freemium</PackageTags>
+    <PackageProjectUrl>https://www.umbfy.com</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReleaseNotes>See CHANGELOG.md</PackageReleaseNotes>
+    <PackageIcon>icon.png</PackageIcon>
+    <PackageOutputPath>$(RepoRoot)artifacts/packages/SiteTransfer/</PackageOutputPath>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <ClientDir>$(MSBuildProjectDirectory)\Client</ClientDir>
+    <ClientOutDir>$(MSBuildProjectDirectory)\wwwroot\App_Plugins\UMBFY.SiteTransfer</ClientOutDir>
+    <ClientEntryJs>$(ClientOutDir)\umbfy-site-transfer.js</ClientEntryJs>
+    <SkipClientBuild Condition="'$(SkipClientBuild)' == ''">false</SkipClientBuild>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Umbraco.Cms.Core" />
+    <PackageReference Include="Umbraco.Cms.Infrastructure" />
+    <PackageReference Include="Umbraco.Cms.Web.Common" />
+    <PackageReference Include="Umbraco.Cms.Api.Management" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      Shared and Hub are published NuGet dependencies, so installing this package also installs the UMBFY Hub
+      (backoffice section, portal connection, licences, updates). Code talks to Hub only through Shared contracts
+      (IUmbfyLicenseContext, AddUmbfyPackage); the architecture tests fail if package code uses a Hub type.
+    -->
+    <ProjectReference Include="..\..\..\Shared\UMBFY.Umbraco.Shared\UMBFY.Umbraco.Shared.csproj" />
+    <ProjectReference Include="..\..\Hub\UMBFY.Umbraco.Hub\UMBFY.Umbraco.Hub.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Remove="Client\**" />
+    <Content Remove="packages.*.lock.json" />
+    <None Remove="packages.*.lock.json" />
+    <None Include="Client\**" Exclude="Client\node_modules\**;Client\dist\**" Pack="false" />
+    <None Include="icon.png" Pack="true" PackagePath="\" />
+    <None Include="$(RepoRoot)LICENSE-COMMERCIAL.txt" Pack="true" PackagePath="\" />
+    <None Include="..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\CHANGELOG.md" Pack="true" PackagePath="\" />
+    <None Include="$(RepoRoot)LICENSE" Pack="true" PackagePath="\" />
+    <Content Include="Licensing\env14-public-test.pem" CopyToOutputDirectory="PreserveNewest" Pack="false" />
+    <EmbeddedResource Include="Licensing\env14-public-test.pem" LogicalName="UMBFY.Umbraco.SiteTransfer.Licensing.env14-public-test.pem" />
+    <ClientBuildInput Include="$(ClientDir)\src\**\*.*" />
+    <ClientBuildInput Include="$(ClientDir)\public\**\*.*" />
+    <ClientBuildInput Include="$(ClientDir)\package.json" />
+    <ClientBuildInput Include="$(ClientDir)\tsconfig.json" />
+    <ClientBuildInput Include="$(ClientDir)\vite.config.ts" />
+  </ItemGroup>
+
+  <Target Name="RestoreSiteTransferNpm"
+          BeforeTargets="BuildSiteTransferClient"
+          Condition="'$(SkipClientBuild)' != 'true' And !Exists('$(RepoRoot)node_modules')">
+    <Message Importance="high" Text="UMBFY.SiteTransfer: restoring npm dependencies..." />
+    <Exec Command="npm ci" WorkingDirectory="$(RepoRoot)" />
+  </Target>
+
+  <Target Name="BuildSiteTransferClient"
+          BeforeTargets="ResolveStaticWebAssetsConfiguration;AssignTargetPaths;PrepareForBuild"
+          Condition="'$(SkipClientBuild)' != 'true'"
+          Inputs="@(ClientBuildInput)"
+          Outputs="$(ClientEntryJs)">
+    <Message Importance="high" Text="UMBFY.SiteTransfer: building App_Plugins into wwwroot..." />
+    <MakeDir Directories="$(ClientOutDir)" Condition="!Exists('$(ClientOutDir)')" />
+    <Exec Command="npm run build --workspace @umbfy/umbraco-site-transfer" WorkingDirectory="$(RepoRoot)" />
+    <Error Text="Client build did not produce $(ClientEntryJs)." Condition="!Exists('$(ClientEntryJs)')" />
+  </Target>
+</Project>

@@ -21,7 +21,7 @@ rsa.ImportFromPem(File.ReadAllText(privatePemPath));
 var payload = new SignedLicensePayload
 {
     LicenseId = "docker-e2e-professional-20261024",
-    ProductId = "UMBFY.Umbraco.EnvironmentManager",
+    ProductId = "UMBFY.Umbraco.SiteTransfer",
     Edition = "Professional",
     OrganizationId = "umbfy-docker-e2e",
     CustomerId = "docker-e2e",

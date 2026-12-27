@@ -27,7 +27,7 @@ nuget.org does not allow re-uploading the same id and version.
 ## Check what is already public
 
 ```bash
-for p in shared hub contentguard collaboration mediaorder environmentmanager starterkit; do
+for p in shared hub contentguard collaboration mediaorder sitetransfer starterkit; do
   printf '%-20s ' "$p"
   curl -s "https://api.nuget.org/v3-flatcontainer/umbfy.umbraco.$p/index.json" | head -c 200; echo
 done
@@ -44,7 +44,7 @@ A 404 means never published. Compare each against the `<Version>` in its `.cspro
 | 3 | Content Guard | `ContentGuard/v1.1.0` | **Gate first** — see below |
 | 4 | Collaboration | `Collaboration/v1.1.0` | |
 | 5 | Media Order | `MediaOrder/v2.0.0` | 0.1.1 → 2.0.0 is a large jump; see below |
-| — | Environment Manager | — | Release candidate. Do not GA yet |
+| — | Site Transfer | — | Release candidate. Do not GA yet |
 | 6 | Starter Kit | `StarterKit/v0.106.0` | Shared and Hub are public; package checks pass (below). Publish when the V1 checklist is accepted |
 
 > **Open before the first publication:** the licence each package ships under. An MIT grant on a published
@@ -96,7 +96,7 @@ minute or two; `Validate-ReleaseDependencies.ps1` reads the live feed, so going 
 - `scripts/verify.sh` passes on `develop` (Umbraco 18 **and** 17).
 - The version in the `.csproj` matches the tag you are about to push.
 - `CHANGELOG.md` for that package describes the release.
-- Marketplace `DocumentationUrl` resolves. **Today Environment Manager's and Hub's do not** —
+- Marketplace `DocumentationUrl` resolves. **Today Site Transfer's and Hub's do not** —
   fix or repoint before those two go public.
 - `api.umbfy.com` is live and serving HTTPS. Hub hardcodes it as the default endpoint for public
   support reports and usage statistics, so it is contacted by every installation. It degrades

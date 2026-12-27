@@ -15,7 +15,7 @@ Shared abstractions for independently installable UMBFY Umbraco packages.
 dotnet add package UMBFY.Umbraco.Shared
 ```
 
-Extension packages such as Environment Manager depend on this package automatically.
+Extension packages such as Site Transfer depend on this package automatically.
 
 ## Hub is optional
 

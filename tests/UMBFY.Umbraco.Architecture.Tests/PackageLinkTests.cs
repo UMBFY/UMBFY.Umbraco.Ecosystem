@@ -13,7 +13,7 @@ public sealed class PackageLinkTests
 {
     private const string Website = "https://www.umbfy.com";
 
-    private static readonly string[] Freemium = ["StarterKit", "ContentGuard", "EnvironmentManager", "ContentStudio"];
+    private static readonly string[] Freemium = ["StarterKit", "ContentGuard", "SiteTransfer", "ContentStudio"];
 
     [Fact]
     public void TheSharedBuildSettingsWriteNoRepositoryUrl()

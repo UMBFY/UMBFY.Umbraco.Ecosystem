@@ -17,7 +17,7 @@
 - Architecture tests via NetArchTest
 - Validation host project references for in-repo composition
 - CI pack/validate steps in `.github/workflows/ci.yml`
-- Clean-install local-feed pattern from Environment Manager (packs Shared into the feed)
+- Clean-install local-feed pattern from Site Transfer (packs Shared into the feed)
 - SK-00.1 isolated CMS hosts under `tests/StarterKit/CleanHost` + `artifacts/starter-kit/` (see CLEAN-VALIDATION.md)
 - SK-01 Design System extends `DesignSystem/` + `CssVariableGenerator` in place (see DESIGN-SYSTEM.md)
 - SK-04 Asset Pipeline extends `AssetPipeline/` with compile/publish/storage/CDN (see CSS-ASSET-PIPELINE.md); Theme Engine remains the authoritative publication boundary
@@ -28,4 +28,4 @@
 - Corporate/Pro/Enterprise packages were **not** scaffolded as empty projects; only package id constants and contracts were added (avoids empty package noise).
 - A minimal Client/backoffice entrypoint was required to satisfy repository packaging validation (umbraco-package.json + compiled JS), even though Design Studio UI is deferred.
 - Built-in theme/component registration runs through `StarterKitBootstrapHostedService` after DI construction rather than registering concrete themes inside the composer method body.
-- Clean-install hosts run under the OS temp directory (same as Environment Manager) so monorepo Directory.Build.* does not leak into consumers.
+- Clean-install hosts run under the OS temp directory (same as Site Transfer) so monorepo Directory.Build.* does not leak into consumers.

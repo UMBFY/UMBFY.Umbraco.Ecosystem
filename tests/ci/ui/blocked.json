@@ -6,9 +6,9 @@
       "reason": "Starter Kit site-builder scenarios live on feature/starter-kit and are not merged into this branch. Run those scenarios from that branch after this workflow exists there. Do not merge the package branch only to make CI pass."
     },
     {
-      "id": "environment-manager-transfer",
+      "id": "site-transfer-transfer",
       "status": "BLOCKED",
-      "reason": "Disposable host startup accepts a Role so two applications can use separate databases, ports and media roots. A real transfer assertion is not executed because this slice does not call an Environment Manager transfer that then verifies destination state."
+      "reason": "Disposable host startup accepts a Role so two applications can use separate databases, ports and media roots. A real transfer assertion is not executed because this slice does not call a Site Transfer transfer that then verifies destination state."
     },
     {
       "id": "hub",

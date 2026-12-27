@@ -3,7 +3,7 @@ using UMBFY.Umbraco.Collaboration;
 using UMBFY.Umbraco.ContentGuard;
 using UMBFY.Umbraco.ContentStudio;
 using UMBFY.Umbraco.Core;
-using UMBFY.Umbraco.EnvironmentManager;
+using UMBFY.Umbraco.SiteTransfer;
 using UMBFY.Umbraco.Hub;
 using UMBFY.Umbraco.MediaOrder;
 using UMBFY.Umbraco.PropertyRules;
@@ -34,7 +34,7 @@ public sealed class DependencyBoundaryTests
             .HaveDependencyOnAny("UMBFY.Umbraco.Web", "UMBFY.Umbraco.Core")
             .GetResult();
 
-        TestResult environmentManager = Types.InAssembly(typeof(EnvironmentManagerConstants).Assembly)
+        TestResult siteTransfer = Types.InAssembly(typeof(SiteTransferConstants).Assembly)
             .ShouldNot()
             .HaveDependencyOnAny("UMBFY.Umbraco.Web", "UMBFY.Umbraco.Core")
             .GetResult();
@@ -57,7 +57,7 @@ public sealed class DependencyBoundaryTests
         Assert.True(mediaOrder.IsSuccessful, Format(mediaOrder));
         Assert.True(collaboration.IsSuccessful, Format(collaboration));
         Assert.True(contentGuard.IsSuccessful, Format(contentGuard));
-        Assert.True(environmentManager.IsSuccessful, Format(environmentManager));
+        Assert.True(siteTransfer.IsSuccessful, Format(siteTransfer));
         Assert.True(hub.IsSuccessful, Format(hub));
         Assert.True(starterKit.IsSuccessful, Format(starterKit));
         Assert.True(contentStudio.IsSuccessful, Format(contentStudio));
@@ -74,7 +74,7 @@ public sealed class DependencyBoundaryTests
                 "UMBFY.Umbraco.MediaOrder",
                 "UMBFY.Umbraco.Collaboration",
                 "UMBFY.Umbraco.ContentGuard",
-                "UMBFY.Umbraco.EnvironmentManager",
+                "UMBFY.Umbraco.SiteTransfer",
                 "UMBFY.Umbraco.Hub",
                 "UMBFY.Umbraco.StarterKit",
                 "UMBFY.Umbraco.ContentStudio")
@@ -116,7 +116,7 @@ public sealed class DependencyBoundaryTests
         Assert.Contains("UMBFY.Umbraco.MediaOrder", referenced);
         Assert.Contains("UMBFY.Umbraco.Collaboration", referenced);
         Assert.Contains("UMBFY.Umbraco.ContentGuard", referenced);
-        Assert.Contains("UMBFY.Umbraco.EnvironmentManager", referenced);
+        Assert.Contains("UMBFY.Umbraco.SiteTransfer", referenced);
         Assert.Contains("UMBFY.Umbraco.StarterKit", referenced);
         Assert.Contains("UMBFY.Umbraco.ContentStudio", referenced);
     }
@@ -193,25 +193,25 @@ public sealed class DependencyBoundaryTests
     }
 
     [Fact]
-    public void EnvironmentManager_MayReferenceShared_Only()
+    public void SiteTransfer_MayReferenceShared_Only()
     {
         AssertAllowedPackageReferences(
-            typeof(EnvironmentManagerConstants).Assembly,
-            selfName: "UMBFY.Umbraco.EnvironmentManager");
+            typeof(SiteTransferConstants).Assembly,
+            selfName: "UMBFY.Umbraco.SiteTransfer");
     }
 
     [Fact]
-    public void EnvironmentManager_Domain_DoesNotDependOnApiOrPersistence()
+    public void SiteTransfer_Domain_DoesNotDependOnApiOrPersistence()
     {
-        TestResult result = Types.InAssembly(typeof(EnvironmentManagerConstants).Assembly)
+        TestResult result = Types.InAssembly(typeof(SiteTransferConstants).Assembly)
             .That()
-            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Domain")
+            .ResideInNamespace("UMBFY.Umbraco.SiteTransfer.Domain")
             .Or()
-            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Contracts")
+            .ResideInNamespace("UMBFY.Umbraco.SiteTransfer.Contracts")
             .ShouldNot()
             .HaveDependencyOnAny(
-                "UMBFY.Umbraco.EnvironmentManager.Api",
-                "UMBFY.Umbraco.EnvironmentManager.Persistence",
+                "UMBFY.Umbraco.SiteTransfer.Api",
+                "UMBFY.Umbraco.SiteTransfer.Persistence",
                 "NPoco",
                 "Umbraco.Cms.Infrastructure.Persistence",
                 "Microsoft.AspNetCore.Mvc",
@@ -418,7 +418,7 @@ public sealed class DependencyBoundaryTests
         Assert.DoesNotContain("UMBFY.Umbraco.MediaOrder", referenced);
         Assert.DoesNotContain("UMBFY.Umbraco.Collaboration", referenced);
         Assert.DoesNotContain("UMBFY.Umbraco.ContentGuard", referenced);
-        Assert.DoesNotContain("UMBFY.Umbraco.EnvironmentManager", referenced);
+        Assert.DoesNotContain("UMBFY.Umbraco.SiteTransfer", referenced);
         Assert.DoesNotContain("UMBFY.Umbraco.ContentStudio", referenced);
         Assert.DoesNotContain("UMBFY.Umbraco.Web", referenced);
         Assert.DoesNotContain("UMBFY.Umbraco.Core", referenced);
@@ -428,7 +428,7 @@ public sealed class DependencyBoundaryTests
     [InlineData("Collaboration")]
     [InlineData("ContentGuard")]
     [InlineData("ContentStudio")]
-    [InlineData("EnvironmentManager")]
+    [InlineData("SiteTransfer")]
     [InlineData("MediaOrder")]
     [InlineData("StarterKit")]
     public void EveryExtensionPackage_InstallsTheHub(string name)
@@ -585,7 +585,7 @@ public sealed class DependencyBoundaryTests
         Assert.DoesNotContain("UMBFY.Umbraco.MediaOrder", referenced.Where(n => n != selfName));
         Assert.DoesNotContain("UMBFY.Umbraco.Collaboration", referenced.Where(n => n != selfName));
         Assert.DoesNotContain("UMBFY.Umbraco.ContentGuard", referenced.Where(n => n != selfName));
-        Assert.DoesNotContain("UMBFY.Umbraco.EnvironmentManager", referenced.Where(n => n != selfName));
+        Assert.DoesNotContain("UMBFY.Umbraco.SiteTransfer", referenced.Where(n => n != selfName));
         Assert.DoesNotContain("UMBFY.Umbraco.StarterKit", referenced.Where(n => n != selfName));
         Assert.DoesNotContain("UMBFY.Umbraco.ContentStudio", referenced.Where(n => n != selfName));
         Assert.DoesNotContain("UMBFY.Umbraco.Web", referenced);

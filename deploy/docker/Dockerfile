@@ -1,7 +1,7 @@
 # Production image for the UMBFY Umbraco web host (Linux).
 # Build from the repository root:
 #   docker build -f deploy/docker/Dockerfile -t umbfy-web:17.6.2 .
-# The disposable Docker E2E harness lives in tests/EnvironmentManager/Docker and is not part of this image.
+# The disposable Docker E2E harness lives in tests/SiteTransfer/Docker and is not part of this image.
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG UmbracoChannel=17
@@ -40,7 +40,7 @@ RUN rm -f /app/publish/Licensing/env14-public-test.pem \
            /app/publish/appsettings.Development.json \
            /app/publish/appsettings.*.local.json* \
     && test -f /app/publish/UMBFY.Umbraco.Web.dll \
-    && test -f /app/publish/wwwroot/App_Plugins/UMBFY.EnvironmentManager/umbraco-package.json \
+    && test -f /app/publish/wwwroot/App_Plugins/UMBFY.SiteTransfer/umbraco-package.json \
     && ! find /app/publish -iname '*.pem' -print | grep -q . \
     && ! grep -q DockerE2eControlController /app/publish/UMBFY.Umbraco.Web.dll
 

@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
 using UMBFY.Umbraco.Collaboration.HubRegistration;
 using UMBFY.Umbraco.ContentGuard.HubRegistration;
-using UMBFY.Umbraco.EnvironmentManager.HubRegistration;
+using UMBFY.Umbraco.SiteTransfer.HubRegistration;
 using UMBFY.Umbraco.Hub.Api;
 using UMBFY.Umbraco.Hub.Api.Models;
 using UMBFY.Umbraco.Hub.Diagnostics;
@@ -120,7 +120,7 @@ public sealed class HubSupportControllerTests
             new MediaOrderUmbfyPackage(),
             new CollaborationUmbfyPackage(),
             new ContentGuardUmbfyPackage(),
-            new EnvironmentManagerUmbfyPackage(),
+            new SiteTransferUmbfyPackage(),
             new HubUmbfyPackage(),
         ]);
 

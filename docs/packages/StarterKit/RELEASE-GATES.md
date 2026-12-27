@@ -312,7 +312,7 @@ occurrences across the workflows sit on the `setup-dotnet` step, which is the co
 | Hygiene | no secrets, forbidden files or model ids in the change |
 | Clients (8 packages: build, lint, check, test) | all passed |
 | Starter Kit, Umbraco 18 and 17 | 2162 + 6 + 5 passed per channel, 0 failed |
-| Architecture, Content Guard, Environment Manager, Hub, Media Order, Property Rules, Ecosystem Api/Domain/Portal, Web | all passed on both channels |
+| Architecture, Content Guard, Site Transfer, Hub, Media Order, Property Rules, Ecosystem Api/Domain/Portal, Web | all passed on both channels |
 | Collaboration (`Tests`, `IntegrationTests`) | 14 failures per channel — **Redis was not running**. Started it (`redis-server --daemonize yes`) and re-ran: 132/132 and 18/18 on Umbraco 18 **and** 17 |
 | `UMBFY.Ecosystem.Infrastructure.Tests` | 16 failures per channel, all `SqlServerPersistenceTests` — they need a SQL Server instance, which this container does not have. **Not verified here**; they must pass on the self-hosted runner |
 
@@ -436,7 +436,7 @@ about the bump changes it.
 2. **`LicenseType: Free` against licence-gated features.** Analysed in
    [docs/publishing/LICENCE-DECISION.md](../../publishing/LICENCE-DECISION.md), with the options costed and a
    recommendation. The short version: three packages — StarterKit (36 feature keys), ContentGuard and
-   EnvironmentManager — carry their gating code inside an MIT-licensed assembly, so MIT grants every recipient the
+   SiteTransfer — carry their gating code inside an MIT-licensed assembly, so MIT grants every recipient the
    right to delete the check and redistribute. Nothing is on nuget.org yet, so this costs a day now and cannot be
    undone for any version once published. **Owner's decision; nothing has been applied to the code.**
 3. **Release notes for the published version.** The changelog's `0.104.0` section holds everything since

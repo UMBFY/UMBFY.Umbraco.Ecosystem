@@ -21,7 +21,7 @@ public sealed class PackageVersionConsistencyTests
         "ContentGuard",
         "MediaOrder",
         "StarterKit",
-        "EnvironmentManager",
+        "SiteTransfer",
         "ContentStudio",
     ];
 

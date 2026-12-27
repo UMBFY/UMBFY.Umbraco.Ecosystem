@@ -2308,7 +2308,7 @@
           "Umbraco.Cms.Core": "[18.4.0, )"
         }
       },
-      "umbfy.umbraco.environmentmanager": {
+      "umbfy.umbraco.sitetransfer": {
         "type": "Project",
         "dependencies": {
           "UMBFY.Umbraco.Hub": "[1.1.0, )",
@@ -2371,7 +2371,7 @@
           "UMBFY.Umbraco.Collaboration": "[1.1.0, )",
           "UMBFY.Umbraco.ContentGuard": "[1.1.0, )",
           "UMBFY.Umbraco.Core": "[1.0.0, )",
-          "UMBFY.Umbraco.EnvironmentManager": "[1.0.0-rc.1, )",
+          "UMBFY.Umbraco.SiteTransfer": "[1.0.0-rc.1, )",
           "UMBFY.Umbraco.Hub": "[1.1.0, )",
           "UMBFY.Umbraco.MediaOrder": "[2.0.0, )",
           "UMBFY.Umbraco.PropertyRules": "[0.1.0, )",
