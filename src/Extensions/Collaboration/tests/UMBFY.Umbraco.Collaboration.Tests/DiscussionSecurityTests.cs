@@ -118,7 +118,7 @@ public sealed class DiscussionSecurityTests
         ClaimsIdentity identity = user.HasValue
             ? new ClaimsIdentity([new Claim("sub", user.Value.ToString("D")), new Claim(ClaimTypes.GivenName, "user@example.test")], "Test")
             : new ClaimsIdentity();
-        return new DiscussionsController(store, access)
+        return new DiscussionsController(store, access, properties: new TestPropertyAccess())
         {
             ControllerContext = new ControllerContext
             {
@@ -168,13 +168,13 @@ public sealed class DiscussionSecurityTests
             return ExistingThread?.ThreadKey == threadKey ? ExistingThread : null;
         }
 
-        public DiscussionThread CreateThread(DiscussionResource resource, DiscussionActor actor, string body, IReadOnlyList<DiscussionNotificationRecipient>? recipients = null, PropertyDiscussion? property = null)
+        public DiscussionThread CreateThread(DiscussionResource resource, DiscussionActor actor, string body, IReadOnlyList<DiscussionNotificationRecipient>? recipients = null, PropertyDiscussion? property = null, string? resourceCulture = null)
         {
             Calls++;
             Actor = actor;
             Resource = resource;
             Recipients = recipients ?? [];
-            return new(Guid.NewGuid(), actor.Key, actor.DisplayName, body, false, false, 1, DateTime.UtcNow, DateTime.UtcNow, property);
+            return new(Guid.NewGuid(), actor.Key, actor.DisplayName, body, false, false, 1, DateTime.UtcNow, DateTime.UtcNow, property, ResourceCulture: resourceCulture);
         }
 
         public DiscussionReply? AddReply(DiscussionResource resource, Guid threadKey, DiscussionActor actor, string body, IReadOnlyList<DiscussionNotificationRecipient>? recipients = null)

@@ -20,6 +20,7 @@ public interface IDiscussionPropertyAccess
     Task<PropertyDiscussionTarget?> ResolveAsync(Guid actor, DiscussionResource resource, string alias,
         string? culture, CancellationToken cancellationToken);
     Task<bool> CanReadAsync(Guid actor, string? culture, CancellationToken cancellationToken);
+    Task<DiscussionResourceLanguages?> ResourceLanguagesAsync(Guid actor, DiscussionResource resource, CancellationToken cancellationToken);
     Task<PropertyDiscussionTarget> DescribeAsync(Guid actor, DiscussionResource resource,
         PropertyDiscussion property, CancellationToken cancellationToken);
     Task<DiscussionActor?> FindAssigneeAsync(Guid actor, CancellationToken cancellationToken);
@@ -66,9 +67,18 @@ public static class PropertyDiscussionRules
 
 internal static class PropertyDiscussionProjection
 {
-    public static Task<bool> CanReadAsync(IDiscussionPropertyAccess? properties, Guid actor, DiscussionThread thread,
-        CancellationToken cancellationToken) => thread.Property is null ? Task.FromResult(true) :
-        properties is null ? Task.FromResult(false) : properties.CanReadAsync(actor, thread.Property.Culture, cancellationToken);
+    // Call only after native resource authorization. Legacy item-wide records stay item-wide.
+    public static async Task<bool> CanReadAsync(IDiscussionPropertyAccess? properties, Guid actor,
+        DiscussionResource resource, DiscussionThread thread, CancellationToken cancellationToken)
+    {
+        if (thread.Property is { } property)
+            return thread.ResourceCulture is null && properties is not null &&
+                await properties.CanReadAsync(actor, property.Culture, cancellationToken).ConfigureAwait(false);
+        if (thread.ResourceCulture is null) return true;
+        if (properties is null || resource.Kind != "content") return false;
+        DiscussionResourceLanguages? available = await properties.ResourceLanguagesAsync(actor, resource, cancellationToken).ConfigureAwait(false);
+        return available is { IsVariant: true } && available.TryResolve(thread.ResourceCulture, out _);
+    }
 
     public static async Task<PropertyDiscussionView?> ViewAsync(IDiscussionPropertyAccess? properties, Guid actor,
         DiscussionResource resource, DiscussionThread thread, CancellationToken cancellationToken)

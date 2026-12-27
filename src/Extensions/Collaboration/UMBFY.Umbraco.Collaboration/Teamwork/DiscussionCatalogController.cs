@@ -41,7 +41,7 @@ public sealed class DiscussionCatalogController(IDiscussionCatalogStore store, I
                 if (mine && (EditorialTaskRules.For(row.Thread) is null || row.Thread.Resolved || row.Thread.Deleted ||
                     (row.Thread.AuthorKey != actor && EditorialTaskRules.For(row.Thread)?.AssigneeKey != actor)))
                     continue;
-                if (!allowed || !await PropertyDiscussionProjection.CanReadAsync(properties, actor, row.Thread, cancellationToken).ConfigureAwait(false) || permitted++ < skip)
+                if (!allowed || !await PropertyDiscussionProjection.CanReadAsync(properties, actor, row.Resource, row.Thread, cancellationToken).ConfigureAwait(false) || permitted++ < skip)
                     continue;
                 if (items.Count == take)
                     return Ok(new DiscussionCatalogPage(items, true));
@@ -51,7 +51,7 @@ public sealed class DiscussionCatalogController(IDiscussionCatalogStore store, I
                 items.Add(new(row.Resource.Kind, row.Resource.Key, thread.ThreadKey,
                     names.TryGetDisplayName(row.Resource.ToCollaborationResource()) ?? "Discussion item",
                     preview, thread.AuthorName, thread.Status,
-                    thread.CreatedUtc, thread.UpdatedUtc, await PropertyDiscussionProjection.ViewAsync(properties, actor, row.Resource, thread, cancellationToken).ConfigureAwait(false), EditorialTaskRules.View(thread, actor)));
+                    thread.CreatedUtc, thread.UpdatedUtc, await PropertyDiscussionProjection.ViewAsync(properties, actor, row.Resource, thread, cancellationToken).ConfigureAwait(false), EditorialTaskRules.View(thread, actor), thread.ResourceCulture));
             }
 
             if (batch.Count < 100)
@@ -62,5 +62,5 @@ public sealed class DiscussionCatalogController(IDiscussionCatalogStore store, I
 }
 
 public sealed record DiscussionCatalogItem(string ResourceKind, Guid ResourceKey, Guid ThreadKey, string ResourceName,
-    string Preview, string AuthorName, string Status, DateTime CreatedUtc, DateTime UpdatedUtc, PropertyDiscussionView? Property = null, EditorialTaskView? Task = null);
+    string Preview, string AuthorName, string Status, DateTime CreatedUtc, DateTime UpdatedUtc, PropertyDiscussionView? Property = null, EditorialTaskView? Task = null, string? ResourceCulture = null);
 public sealed record DiscussionCatalogPage(IReadOnlyList<DiscussionCatalogItem> Items, bool HasMore);

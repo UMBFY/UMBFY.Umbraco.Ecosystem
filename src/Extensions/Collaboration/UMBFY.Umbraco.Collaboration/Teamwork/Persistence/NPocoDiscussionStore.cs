@@ -124,16 +124,18 @@ public sealed class NPocoDiscussionStore(IScopeProvider scopeProvider, TimeProvi
     }
 
     public DiscussionThread CreateThread(DiscussionResource resource, DiscussionActor actor, string body,
-        IReadOnlyList<DiscussionNotificationRecipient>? recipients = null, PropertyDiscussion? property = null) =>
-        Create(resource, actor, body, recipients, property, null);
+        IReadOnlyList<DiscussionNotificationRecipient>? recipients = null, PropertyDiscussion? property = null, string? resourceCulture = null) =>
+        Create(resource, actor, body, recipients, property, null, resourceCulture);
 
     public DiscussionThread CreateTask(DiscussionResource resource, DiscussionActor actor, string body,
-        EditorialTask task, IReadOnlyList<DiscussionNotificationRecipient> recipients) =>
-        Create(resource, actor, body, recipients, null, task);
+        EditorialTask task, IReadOnlyList<DiscussionNotificationRecipient> recipients, string? resourceCulture = null) =>
+        Create(resource, actor, body, recipients, null, task, resourceCulture);
 
     private DiscussionThread Create(DiscussionResource resource, DiscussionActor actor, string body,
-        IReadOnlyList<DiscussionNotificationRecipient>? recipients, PropertyDiscussion? property, EditorialTask? task)
+        IReadOnlyList<DiscussionNotificationRecipient>? recipients, PropertyDiscussion? property, EditorialTask? task, string? resourceCulture)
     {
+        if (property is not null && resourceCulture is not null)
+            throw new ArgumentException("Field and whole-item cultures cannot be combined.", nameof(resourceCulture));
         DateTime now = timeProvider.GetUtcNow().UtcDateTime;
         DiscussionThreadDto row = new()
         {
@@ -143,6 +145,7 @@ public sealed class NPocoDiscussionStore(IScopeProvider scopeProvider, TimeProvi
             AuthorKey = actor.Key,
             AuthorName = CollaborationDisplayName.Sanitize(actor.DisplayName),
             Body = body,
+            ResourceCulture = resourceCulture,
             PropertyKey = property?.PropertyKey,
             PropertyName = property?.PropertyName,
             PropertyCulture = property?.Culture,

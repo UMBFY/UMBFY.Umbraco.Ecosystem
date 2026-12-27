@@ -13,8 +13,8 @@ function scenarioEditor(seed: SeedManifest, scenario: string) {
 test("Collaboration discussions persist across a reload", async ({ page }, testInfo) => {
   const seed = await readSeed();
   const editors = seed.collaborationEditors ?? {};
-  expect(Object.keys(editors).sort()).toEqual(["deadlines", "fieldRequests", "mentions", "reminders", "tasks"]);
-  expect(new Set(Object.values(editors).map(editor => editor.key)).size).toBe(5);
+  expect(Object.keys(editors).sort()).toEqual(["arabic", "deadlines", "english", "fieldRequests", "mentions", "reminders", "tasks"]);
+  expect(new Set(Object.values(editors).map(editor => editor.key)).size).toBe(7);
   for (const editor of Object.values(editors)) {
     expect(editor.key).toMatch(/^[0-9a-f-]{36}$/i);
     expect(editor.email).toMatch(/@umbfy\.test$/);
@@ -228,6 +228,7 @@ test("Field discussions and assigned content requests preserve the exact propert
   await action.click();
   const sidebar = page.locator("umbfy-property-discussion-modal");
   await expect(sidebar.getByText("Summary", { exact: true })).toBeVisible();
+  await expect(sidebar.locator("header [data-discussion-scope]")).toHaveText("Shared field");
   await expect(sidebar.getByText("No discussions for this field.")).toBeVisible();
 
   const note = "Keep the summary concise.";
@@ -237,6 +238,7 @@ test("Field discussions and assigned content requests preserve the exact propert
   await sidebar.locator('uui-button[label="Back to field discussions"]').click();
   await expect(sidebar.getByText(note, { exact: true })).toBeVisible();
   await capture(page, testInfo, "field-notes");
+  await capture(page, testInfo, "discussion-scope-field");
   await sidebar.locator('uui-button[label="Request change"]').click();
   const message = "Update the article summary with the approved introduction.";
   await sidebar.locator('uui-textarea[label="Field discussion message"] textarea').fill(message);
@@ -253,6 +255,7 @@ test("Field discussions and assigned content requests preserve the exact propert
   expect(response.ok()).toBe(true);
   const request = await response.json();
   expect(request.property.target.propertyAlias).toBe("summary");
+  expect(request.property.target.culture).toBeNull();
   expect(request.property.requestType).toBe("change-request");
   expect(request.property.target.propertyKey).toMatch(/^[0-9a-f-]{36}$/i);
   await expect(sidebar.getByText(message, { exact: true })).toBeVisible();
@@ -276,16 +279,20 @@ test("Field discussions and assigned content requests preserve the exact propert
     await expect(header.locator('uui-button[label="Collaboration (1 unread)"]')).toBeVisible();
     await header.locator('uui-button[label="Collaboration (1 unread)"]').click();
     await expect(header.getByText("Content change requested · Summary", { exact: true })).toBeVisible();
+    await expect(header.locator("button.message-row").filter({ hasText: "Content change requested" }).locator("[data-discussion-scope]")).toHaveText("Shared field");
     await capture(editor, testInfo, "assigned-field-notification");
+    await capture(editor, testInfo, "discussion-scope-header");
     await header.locator("button.message-row").filter({ hasText: "Content change requested" }).click();
     await expect(header.getByText(message, { exact: true })).toBeVisible();
     await expect(header.getByText("Summary · Change request", { exact: true })).toBeVisible();
+    await expect(header.locator("[data-discussion-scope]")).toContainText("Shared field");
     await expect(header.locator('uui-button[label="Open property"]')).toBeVisible();
     await header.locator('uui-button[label="Back to messages"]').click();
     await header.locator('uui-button-group.collaboration-view-switcher uui-button[data-view="changes"]').click();
     await expect(header.locator('uui-button-group.collaboration-view-switcher uui-button[data-view="changes"]')).toHaveAttribute("aria-pressed", "true");
     await expect(header.getByText("Pending tasks and changes", { exact: true })).toBeVisible();
     await expect(header.getByText("Assigned to you", { exact: true })).toBeVisible();
+    await expect(header.locator("button.message-row").filter({ hasText: "Assigned to you" }).locator("[data-discussion-scope]")).toHaveText("Shared field");
     await capture(editor, testInfo, "pending-field-requests");
     await capture(editor, testInfo, "unified-header-changes");
     await header.locator("button.message-row").filter({ hasText: "Assigned to you" }).click();
@@ -298,6 +305,8 @@ test("Field discussions and assigned content requests preserve the exact propert
     await capture(editor, testInfo, "field-awaiting-review");
     const link = await header.locator('uui-button[label="Open property"]').getAttribute("href");
     expect(link).toContain("collaborationField=summary");
+    expect(link).toContain("/invariant/view/content");
+    expect(link).toContain("culture=");
     await header.locator('uui-button[label="Open property"]').click();
     await expect(editor.locator('[data-mark="property:summary"]')).toBeVisible();
 
@@ -305,6 +314,7 @@ test("Field discussions and assigned content requests preserve the exact propert
     const catalog = page.locator("umbfy-collaboration-discussion-catalog");
     const row = catalog.locator("uui-table-row").filter({ hasText: message });
     await expect(row.getByText("Awaiting review", { exact: true })).toBeVisible();
+    await expect(row.locator("[data-discussion-scope]")).toHaveText("Shared field");
     await row.locator('uui-button[label="View discussion activity"]').click();
     const details = page.locator("umbfy-discussion-catalog-modal");
     await expect(details.getByText("Update submitted for review.", { exact: true })).toBeVisible();
@@ -365,9 +375,12 @@ test("Editorial tasks reuse discussions and support assignment, list and board v
     const board = catalog.locator("umbfy-editorial-task-board");
     await expect(board.getByText(title, { exact: true })).toBeVisible();
     await expect(board.getByText("Overdue", { exact: true })).toBeVisible();
+    await expect(board.locator("uui-table-row").filter({ hasText: title }).locator("[data-discussion-scope]")).toHaveText("Entire item");
     await capture(editor, testInfo, "task-list");
+    await capture(editor, testInfo, "discussion-scope-tasks");
     await board.locator('uui-button[label="Board view"]').click();
     await expect(board.locator(".task-card").filter({ hasText: title })).toBeVisible();
+    await expect(board.locator(".task-card").filter({ hasText: title }).locator("[data-discussion-scope]")).toHaveText("Entire item");
     await capture(editor, testInfo, "task-board");
     await board.locator(".task-card").filter({ hasText: title }).click();
     const details = editor.locator("umbfy-discussion-catalog-modal");
@@ -697,4 +710,110 @@ test("Task deadlines highlight overdue, due today and upcoming work", async ({ p
   await thread.click();
   await expect(workspace.locator('.task-due-detail[data-task-deadline="overdue"]').getByText("Overdue", { exact: true })).toBeVisible();
   await capture(page, testInfo, "task-deadline-workspace");
+});
+
+test("Multilingual Collaboration keeps whole-page discussions and editorial tasks in the selected saved variant", async ({ page, browser }, testInfo) => {
+  test.setTimeout(240_000);
+  const seed = await readSeed();
+  const fixture = seed.collaborationVariant;
+  if (!fixture) throw new Error("Missing disposable multilingual Collaboration fixture.");
+  const { key, englishCulture, arabicCulture } = fixture;
+  const enEditor = scenarioEditor(seed, "english");
+  const arEditor = scenarioEditor(seed, "arabic");
+  await login(page);
+  const headers = { Authorization: "Bearer " + readRememberedBearer(page) };
+  const endpoint = "/umbraco/management/api/v1/umbfy/collaboration/discussions/content/" + key;
+  const languages = await page.request.get(endpoint + "/languages", { headers });
+  expect(languages.ok()).toBe(true);
+  const available = await languages.json();
+  expect(available.isVariant).toBe(true);
+  expect([...available.cultures].sort()).toEqual([englishCulture, arabicCulture].sort());
+
+  await page.goto("/umbraco/section/content/workspace/document/edit/" + key + "/" + englishCulture + "/view/collaboration-discussions");
+  const view = page.locator("umbfy-collaboration-discussions");
+  const selector = view.locator('select[aria-label="Discussion language"]');
+  await expect(selector).toHaveValue(englishCulture);
+  type Thread = { threadKey: string; resourceCulture: string; version: number };
+  async function start(body: string, culture: string): Promise<Thread> {
+    await view.locator('uui-textarea[label="Start a discussion"] textarea').fill(body);
+    const posted = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith(endpoint));
+    await view.locator('uui-button[label="Post discussion"]').click();
+    const response = await posted;
+    expect(response.ok()).toBe(true);
+    const thread = await response.json() as Thread;
+    expect(thread.resourceCulture).toBe(culture);
+    await expect(view.locator("button.thread").filter({ hasText: body })).toBeVisible();
+    return thread;
+  }
+  const en = await start("Discuss the English introduction", englishCulture);
+  await selector.selectOption(arabicCulture);
+  await expect(view.locator("button.thread").filter({ hasText: "Discuss the English introduction" })).toHaveCount(0);
+  const ar = await start("Discuss the Arabic introduction", arabicCulture);
+  await expect(view.locator("button.thread").filter({ hasText: "Discuss the Arabic introduction" }).locator("[data-discussion-scope]"))
+    .toHaveText("Language: " + arabicCulture);
+  await capture(page, testInfo, "language-workspace");
+
+  await view.locator('uui-button[label="New editorial task"]').click();
+  const form = page.locator("umbfy-editorial-task-form");
+  const taskLanguage = form.locator('select[aria-label="Task language"]');
+  await expect(taskLanguage).toHaveValue(arabicCulture);
+  await form.locator('uui-input[label="Task title"] input').fill("Review Arabic introduction");
+  await form.locator('uui-textarea[label="Task description"] textarea').fill("Check the translated introduction.");
+  const picker = form.locator("umbfy-discussion-mention-picker");
+  await picker.locator('uui-input[label="Search editors by name"] input').fill("CI Arabic Editor");
+  await picker.getByRole("button", { name: "Search editors", exact: true }).click();
+  await picker.locator('uui-button[label="Assign CI Arabic Editor"]').first().click();
+  await capture(page, testInfo, "language-task-sidebar");
+  const taskPosted = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith(endpoint + "/tasks"));
+  await form.locator('uui-button[label="Create task"]').click();
+  const taskResponse = await taskPosted;
+  expect(taskResponse.ok()).toBe(true);
+  const task = await taskResponse.json() as Thread;
+  expect(task.resourceCulture).toBe(arabicCulture);
+  await expect(form).toHaveCount(0);
+  await expect(view.locator("button.thread").filter({ hasText: "Review Arabic introduction" })).toBeVisible();
+
+  // A variant cannot be omitted, and a translator cannot be assigned to a different language.
+  expect((await page.request.post(endpoint, { headers, data: { body: "Missing scope" } })).status()).toBe(400);
+  expect((await page.request.post(endpoint + "/tasks", { headers, data: {
+    title: "Invalid assignment", body: "Wrong language", priority: "normal", assigneeKey: enEditor.key, resourceCulture: arabicCulture,
+  } })).status()).toBe(400);
+  for (const [editor, allowed, own, forbidden] of [
+    [enEditor, englishCulture, en, ar], [arEditor, arabicCulture, ar, en],
+  ] as const) {
+    const context = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL });
+    try {
+      const translator = await context.newPage();
+      await login(translator, { email: editor.email, password: editor.password });
+      const editorHeaders = { Authorization: "Bearer " + readRememberedBearer(translator) };
+      const response = await translator.request.get(endpoint + "/languages", { headers: editorHeaders });
+      expect(response.ok()).toBe(true);
+      expect((await response.json()).cultures).toEqual([allowed]);
+      expect((await translator.request.get(endpoint + "/" + own.threadKey, { headers: editorHeaders })).ok()).toBe(true);
+      expect((await translator.request.get(endpoint + "/" + forbidden.threadKey, { headers: editorHeaders })).status()).toBe(404);
+      expect((await translator.request.post(endpoint + "/" + forbidden.threadKey + "/replies", {
+        headers: editorHeaders, data: { body: "Should not be visible" },
+      })).status()).toBe(404);
+      const list = await translator.request.get(endpoint, { headers: editorHeaders });
+      expect(list.ok()).toBe(true);
+      const items = (await list.json()).items as Thread[];
+      expect(items.map(i => i.threadKey)).toContain(own.threadKey);
+      expect(items.map(i => i.threadKey)).not.toContain(forbidden.threadKey);
+      expect(items.every(i => i.resourceCulture === allowed)).toBe(true);
+      expect((await translator.request.get(endpoint + "/" + task.threadKey, { headers: editorHeaders })).status())
+        .toBe(allowed === arabicCulture ? 200 : 404);
+      if (allowed === arabicCulture) {
+        const inbox = await translator.request.get("/umbraco/management/api/v1/umbfy/collaboration/inbox", { headers: editorHeaders });
+        expect(inbox.ok()).toBe(true);
+        expect((await inbox.json()).items).toEqual(expect.arrayContaining([expect.objectContaining({
+          threadKey: task.threadKey, resourceCulture: arabicCulture,
+        })]));
+        await translator.goto("/umbraco/section/content/workspace/document/edit/" + key + "/" + allowed + "/view/collaboration-discussions#discussion=" + task.threadKey);
+        const activity = translator.locator("umbfy-collaboration-discussions");
+        await expect(activity.locator('select[aria-label="Discussion language"]')).toHaveValue(allowed);
+        await expect(activity.getByText("Check the translated introduction.", { exact: true })).toBeVisible();
+        await capture(translator, testInfo, "language-assignee-activity");
+      }
+    } finally { await context.close(); }
+  }
 });

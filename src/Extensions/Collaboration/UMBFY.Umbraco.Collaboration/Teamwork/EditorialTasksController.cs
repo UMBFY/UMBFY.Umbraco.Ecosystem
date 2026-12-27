@@ -44,14 +44,14 @@ public sealed class EditorialTasksController(IEditorialTaskStore tasks, IDiscuss
                     allowed = await access.CanAccessAsync(actor, row.Resource, cancellationToken).ConfigureAwait(false);
                     permissions[row.Resource] = allowed;
                 }
-                if (!allowed || !await PropertyDiscussionProjection.CanReadAsync(properties, actor, thread, cancellationToken).ConfigureAwait(false))
+                if (!allowed || !await PropertyDiscussionProjection.CanReadAsync(properties, actor, row.Resource, thread, cancellationToken).ConfigureAwait(false))
                     continue;
                 if (permitted++ < skip) continue;
                 if (items.Count == take) return Ok(new DiscussionCatalogPage(items, true));
                 items.Add(new(row.Resource.Kind, row.Resource.Key, thread.ThreadKey,
                     names.TryGetDisplayName(row.Resource.ToCollaborationResource()) ?? "Task resource",
                     view.Title, thread.AuthorName, thread.Status, thread.CreatedUtc, thread.UpdatedUtc,
-                    await PropertyDiscussionProjection.ViewAsync(properties, actor, row.Resource, thread, cancellationToken).ConfigureAwait(false), view));
+                    await PropertyDiscussionProjection.ViewAsync(properties, actor, row.Resource, thread, cancellationToken).ConfigureAwait(false), view, thread.ResourceCulture));
             }
             if (batch.Count < 100) return Ok(new DiscussionCatalogPage(items, false));
             offset += batch.Count;

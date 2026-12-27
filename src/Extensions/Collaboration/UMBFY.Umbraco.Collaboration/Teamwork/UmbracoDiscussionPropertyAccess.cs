@@ -37,6 +37,24 @@ public sealed class UmbracoDiscussionPropertyAccess(IContentService content, IMe
             g.HasAccessToAllLanguages || (g.AllowedLanguages?.Contains(language.Id) ?? false)) ?? false);
     }
 
+    public async Task<DiscussionResourceLanguages?> ResourceLanguagesAsync(Guid actor, DiscussionResource resource,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var schema = Schema(resource);
+        if (schema.Type is null) return null;
+        bool varies = resource.Kind == "content" && schema.Type.Variations.HasFlag(ContentVariation.Culture);
+        if (!varies) return new(false, []);
+        List<string> allowed = [];
+        foreach (string culture in schema.Cultures.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(c => c, StringComparer.OrdinalIgnoreCase))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (await CanReadAsync(actor, culture, cancellationToken).ConfigureAwait(false))
+                allowed.Add(culture);
+        }
+        return new(true, allowed);
+    }
+
     public async Task<PropertyDiscussionTarget> DescribeAsync(Guid actor, DiscussionResource resource,
         PropertyDiscussion anchor, CancellationToken cancellationToken)
     {

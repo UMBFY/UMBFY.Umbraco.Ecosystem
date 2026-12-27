@@ -53,7 +53,7 @@ public sealed class DiscussionInboxController(IDiscussionInboxStore store, IDisc
                     item.EventType, item.CreatedUtc, item.Read, names?.TryGetDisplayName(item.Resource.ToCollaborationResource()) ?? "Discussion item",
                     threads.TryGetValue(item.ThreadKey, out DiscussionThread? thread) && thread is not null
                         ? await PropertyDiscussionProjection.ViewAsync(properties, recipient, item.Resource, thread, cancellationToken).ConfigureAwait(false) : null,
-                    thread is not null ? EditorialTaskRules.View(thread, recipient) : null));
+                    thread is not null ? EditorialTaskRules.View(thread, recipient) : null, thread?.ResourceCulture));
             }
 
             if (batch.Count < 100)
@@ -127,7 +127,7 @@ public sealed class DiscussionInboxController(IDiscussionInboxStore store, IDisc
         return thread is { Deleted: false } &&
             (!EditorialTaskReminderRules.IsReminder(item.EventType) ||
              EditorialTaskReminderRules.EventKey(thread, recipient, item.EventType) == item.Key) &&
-            await PropertyDiscussionProjection.CanReadAsync(properties, recipient, thread, cancellationToken).ConfigureAwait(false);
+            await PropertyDiscussionProjection.CanReadAsync(properties, recipient, item.Resource, thread, cancellationToken).ConfigureAwait(false);
     }
 
     private Guid? Recipient() =>

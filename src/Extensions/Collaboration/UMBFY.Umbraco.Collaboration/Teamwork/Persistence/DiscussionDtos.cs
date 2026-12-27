@@ -50,6 +50,9 @@ public sealed class DiscussionThreadDto
     [Column("updatedUtc")]
     public DateTime UpdatedUtc { get; set; }
 
+    [Column("resourceCulture"), Length(80), NullSetting(NullSetting = NullSettings.Null)]
+    public string? ResourceCulture { get; set; }
+
     [Column("propertyKey"), NullSetting(NullSetting = NullSettings.Null)]
     public Guid? PropertyKey { get; set; }
 
@@ -86,7 +89,7 @@ public sealed class DiscussionThreadDto
             RequestType ?? "note", AssigneeKey, AssigneeName, RequestState) : null,
         RequestType == "change-request" && AssigneeKey is Guid assigned
             ? new EditorialTask(assigned, AssigneeName ?? "Editor", RequestState ?? "open", TaskTitle,
-                TaskPriority ?? "normal", TaskDueDate) : null);
+                TaskPriority ?? "normal", TaskDueDate) : null, ResourceCulture);
 }
 
 [TableName(DiscussionTables.Replies)]

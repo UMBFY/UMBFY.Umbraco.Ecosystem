@@ -9,11 +9,12 @@ import {
 } from "../services/discussions-api.js";
 import { CollaborationResourceContextService } from "../services/collaboration-resource-context.service.js";
 
-import { actionLabel, fieldLink, requestTypeLabel, statusLabel } from "../services/property-discussion.model.js";
+import { actionLabel, discussionScopeLabel, fieldLink, requestTypeLabel, statusLabel } from "../services/property-discussion.model.js";
 
 import "./discussion-mention-picker.element.js";
 import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import { EDITORIAL_TASK_MODAL } from "../services/editorial-task-modal.token.js";
+import { isResourceCultureReady, languageOptionLabel, resourceCultureQuery, selectResourceCulture, workspaceCulture, type ResourceLanguages } from "../services/resource-language.model.js";
 import { taskStatus, taskPriority, taskDeadline } from "../services/editorial-task.model.js";
 import { renderTaskDeadline, TaskDeadlineClock, taskDeadlineStyles } from "../services/task-deadline.presentation.js";
 import type { DiscussionMention } from "./discussion-mention-picker.element.js";
@@ -24,6 +25,10 @@ const PAGE_SIZE = 25;
 export class CollaborationDiscussionsElement extends UmbLitElement {
   @state() private _resource?: { kind: ResourceKind; key: string };
   @state() private _threads?: DiscussionPage<DiscussionThread>;
+  @state() private _languages?: ResourceLanguages;
+  @state() private _culture?: string | null;
+  @state() private _languageLoading = false;
+  #languageRequest?: AbortController;
   @state() private _replies?: DiscussionPage<DiscussionReply>;
   @state() private _selected?: string;
   @state() private _filter = "open";
@@ -63,6 +68,7 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
     ++this.#generation;
     this.#listRequest?.abort();
     this.#replyRequest?.abort();
+    this.#languageRequest?.abort();
     super.disconnectedCallback();
   }
 
@@ -71,7 +77,11 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
     ++this.#generation;
     this.#listRequest?.abort();
     this.#replyRequest?.abort();
+    this.#languageRequest?.abort();
     this._resource = resource;
+    this._languages = undefined;
+    this._culture = undefined;
+    this._languageLoading = false;
     this._threads = undefined;
     this._replies = undefined;
     this._selected = undefined;
@@ -87,7 +97,55 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
     this._busy = false;
     this._loading = false;
     this._replyLoading = false;
-    void this.#openInitialDiscussion();
+    if (resource) void this.#loadLanguages(true);
+  }
+
+  get #scopeReady(): boolean { return isResourceCultureReady(this._languages, this._culture); }
+
+  async #loadLanguages(initial = false): Promise<void> {
+    const resource = this._resource;
+    if (!resource) return;
+    const generation = this.#generation;
+    const previous = initial ? workspaceCulture(location.pathname, resource.kind, resource.key) : this._culture;
+    this.#languageRequest?.abort();
+    const request = new AbortController();
+    this.#languageRequest = request;
+    this.#listRequest?.abort();
+    this.#replyRequest?.abort();
+    this._languages = undefined;
+    this._threads = undefined;
+    this._replies = undefined;
+    this._loading = false;
+    this._replyLoading = false;
+    this._newMentions = [];
+    this._languageLoading = true;
+    this._error = "";
+    try {
+      const languages = await this.#request<ResourceLanguages>(
+        resourcePath(resource.kind, resource.key) + "/languages", "GET", undefined, request.signal);
+      if (generation !== this.#generation || request.signal.aborted) return;
+      this._languages = languages;
+      this._culture = selectResourceCulture(languages, previous);
+      this._skip = 0;
+      if (initial) await this.#openInitialDiscussion();
+      else {
+        await this.#loadThreads();
+        if (generation === this.#generation && !request.signal.aborted && this._selected) await this.#loadReplies();
+      }
+    } catch {
+      if (generation === this.#generation && !request.signal.aborted) {
+        this._culture = undefined;
+        this._selected = undefined;
+        this._error = "Could not load saved languages. Refresh to try again.";
+      }
+    } finally { if (generation === this.#generation && !request.signal.aborted) this._languageLoading = false; }
+  }
+
+  #changeLanguage(value: string): void {
+    this._culture = this._languages?.cultures.includes(value) ? value : undefined;
+    this._newMentions = [];
+    this._threads = undefined;
+    this.#setFilter(this._filter);
   }
 
   async #openInitialDiscussion(): Promise<void> {
@@ -101,6 +159,12 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
       try {
         const thread = await this.#request<DiscussionThread>(resourcePath(resource.kind, resource.key) + "/" + key);
         if (generation !== this.#generation || !this._threads) return;
+        const culture = thread.property ? thread.property.target.culture : thread.resourceCulture;
+        if (culture && culture !== this._culture && this._languages?.cultures.includes(culture)) {
+          this._culture = culture;
+          await this.#loadThreads();
+          if (generation !== this.#generation || !this._threads) return;
+        }
         if (!this._threads.items.some(item => item.threadKey === key))
           this._threads = { ...this._threads, items: [thread, ...this._threads.items] };
         this.#selectThread(thread);
@@ -131,7 +195,7 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
 
   async #loadThreads(): Promise<void> {
     const resource = this._resource;
-    if (!resource) return;
+    if (!resource || !this._languages) return;
     const generation = this.#generation;
     this.#listRequest?.abort();
     const request = new AbortController();
@@ -140,6 +204,7 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
     this._error = "";
     const query = new URLSearchParams({ skip: String(this._skip), take: String(PAGE_SIZE) });
     if (this._filter !== "all") query.set("resolved", String(this._filter === "resolved"));
+    if (this._culture) query.set("resourceCulture", this._culture);
     try {
       const data = await this.#request<DiscussionPage<DiscussionThread>>(
         resourcePath(resource.kind, resource.key) + "?" + query.toString(), "GET", undefined, request.signal);
@@ -292,13 +357,20 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
   }
 
   async #openTask(thread?: DiscussionThread): Promise<void> {
-    if (!this._resource || this._busy) return;
+    if (!this._resource || this._busy || (!thread && !this.#scopeReady)) return;
     const generation = this.#generation;
     try {
-      await umbOpenModal(this, EDITORIAL_TASK_MODAL, { data: {
-        resource: { ...this._resource }, ...(thread?.task ? { task: thread.task, threadKey: thread.threadKey, version: thread.version } : {}),
+      const result = await umbOpenModal(this, EDITORIAL_TASK_MODAL, { data: {
+        resource: { ...this._resource }, initialCulture: this._culture,
+        ...(thread?.task ? { task: thread.task, threadKey: thread.threadKey, version: thread.version,
+          existingScope: discussionScopeLabel(thread.property?.target, thread.resourceCulture) } : {}),
       } });
       if (generation !== this.#generation) return;
+      if (!thread && result?.resourceCulture && this._languages?.cultures.includes(result.resourceCulture)) {
+        this._culture = result.resourceCulture;
+        this._newMentions = [];
+        this._selected = undefined;
+      }
       this._filter = thread ? this._filter : "open";
       this._skip = 0;
       await this.#loadThreads();
@@ -312,9 +384,9 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
     const fieldHref = field && this._resource ? fieldLink(this._resource.kind, this._resource.key, field) : undefined;
     return html`
       <uui-box headline=${thread.property ? requestTypeLabel(thread.property.requestType) + " · " + statusLabel(thread.property.status) : thread.deleted ? "Removed discussion" : thread.resolved ? "Resolved discussion" : "Open discussion"}>
-        ${field ? html`<p><strong>${field.propertyName}</strong> · ${field.culture ?? "All languages"}${thread.property?.assigneeName ? " · Assigned to " + thread.property.assigneeName : ""}</p>
+        ${field ? html`<p><strong>${field.propertyName}</strong> · ${discussionScopeLabel(field)}${thread.property?.assigneeName ? " · Assigned to " + thread.property.assigneeName : ""}</p>
           ${field.orphaned ? html`<uui-tag color="warning">Original field unavailable</uui-tag>` : nothing}
-          ${fieldHref ? html`<uui-button label="Open property" href=${fieldHref}>Open property</uui-button>` : nothing}` : nothing}
+          ${fieldHref ? html`<uui-button label="Open property" href=${fieldHref}>Open property</uui-button>` : nothing}` : html`<p class="caption">${discussionScopeLabel(undefined, thread.resourceCulture)}</p>`}
         ${(thread.task?.availableActions ?? thread.property?.availableActions)?.map(action => html`<uui-button label=${actionLabel(action)} ?disabled=${this._busy} @click=${() => void this.#mutate(path + "/request-status", "PUT", { version: thread.version, status: action })}>${actionLabel(action)}</uui-button>`)}
         ${thread.task ? html`<p>${thread.task.title !== thread.body ? html`<strong>${thread.task.title}</strong> · ` : nothing}${taskStatus(thread.task.status)} · ${taskPriority(thread.task.priority)} priority</p>
           <p class="caption">Assigned to ${thread.task.assigneeName}</p>
@@ -363,9 +435,16 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
     return html`
       <div class="layout">
         <uui-box headline="Collaboration">
-          <uui-button slot="header-actions" look="primary" label="New editorial task" ?disabled=${this._busy || !this._threads}
+          <uui-button slot="header-actions" look="primary" label="New editorial task" ?disabled=${this._busy || !this._threads || !this.#scopeReady || this._languageLoading}
             @click=${() => void this.#openTask()}><uui-icon name="icon-add"></uui-icon> New task</uui-button>
-          <p>Discuss this item or assign changes to editors with access.</p>
+          ${this._languages?.isVariant ? html`<label class="discussion-language">Language
+            <select aria-label="Discussion language" .value=${this._culture ?? ""} ?disabled=${this._busy || this._languageLoading || !this._languages.cultures.length}
+              @change=${(e: Event) => this.#changeLanguage((e.target as HTMLSelectElement).value)}>
+              <option value="">Choose language</option>
+              ${this._languages.cultures.map(culture => html`<option value=${culture} ?selected=${culture === this._culture}>${languageOptionLabel(culture)}</option>`)}
+            </select></label>
+            <p class="caption">${this._languages.cultures.length ? "New items apply to the selected language. Shared field and existing item-wide discussions remain visible." : "No saved language is available to you."}</p>` :
+            html`<p>Discuss this item or assign changes to editors with access.</p>`}
           <div class="actions">
             <div class="filters" role="group" aria-label="Discussion status">
               ${["open", "resolved", "all"].map(value => html`
@@ -373,16 +452,17 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
                   aria-pressed=${this._filter === value} label=${"Show " + value + " discussions"} ?disabled=${this._busy}
                   @click=${() => this.#setFilter(value)}>${value === "open" ? "Open" : value === "resolved" ? "Resolved" : "All"}</uui-button>`)}
             </div>
-            <uui-button label="Refresh discussions" ?disabled=${this._busy || this._loading}
-              @click=${() => { void this.#loadThreads().then(() => this.#loadReplies()); }}>Refresh</uui-button>
+            <uui-button label="Refresh discussions" ?disabled=${this._busy || this._loading || this._languageLoading}
+              @click=${() => { void this.#loadLanguages(); }}>Refresh</uui-button>
           </div>
           <div role="status" aria-live="polite">${this._error}</div>
-          ${this._loading ? html`<uui-loader></uui-loader>` : nothing}
+          ${this._loading || this._languageLoading ? html`<uui-loader></uui-loader>` : nothing}
           ${this._threads?.items.map((thread) => html`
             <button type="button" class="thread" data-task-deadline=${taskDeadline(thread.task, this.#deadlineClock.today)?.kind ?? nothing} aria-pressed=${this._selected === thread.threadKey}
               ?disabled=${this._busy} @click=${() => this.#selectThread(thread)}>
               <strong>${thread.authorName}</strong>
               ${thread.property ? html`<small>${thread.property.target.propertyName} · ${requestTypeLabel(thread.property.requestType)}</small>` : nothing}
+              <small data-discussion-scope>${discussionScopeLabel(thread.property?.target, thread.resourceCulture)}</small>
               <span>${thread.deleted ? "Removed comment" : thread.task?.title ?? thread.body}</span>
               ${thread.task?.dueDate ? renderTaskDeadline(thread.task, this.#deadlineClock.today) : nothing}
               <small>${statusLabel(thread.deleted ? "removed" : thread.task?.status ?? (thread.resolved ? "resolved" : thread.property?.status ?? "open"))} · ${new Date(thread.updatedUtc).toLocaleString()}</small>
@@ -393,13 +473,13 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
             this._replyLoading = false; void this.#loadThreads();
           }) : nothing}
           <h3>New discussion</h3>
-          <uui-textarea label="Start a discussion" .value=${this._newBody} maxlength="4000"
+          <uui-textarea label="Start a discussion" .value=${this._newBody} maxlength="4000" ?disabled=${!this.#scopeReady || this._languageLoading}
             @input=${(event: Event) => { this._newBody = this.#bodyInput(event); }}></uui-textarea>
           <umbfy-discussion-mention-picker .path=${resourcePath(this._resource.kind, this._resource.key)}
-            .selected=${this._newMentions} ?disabled=${this._busy}
+            .selected=${this._newMentions} .query=${resourceCultureQuery(this._culture)} ?disabled=${this._busy || !this.#scopeReady || this._languageLoading}
             @mentions-change=${(event: CustomEvent<DiscussionMention[]>) => this.#mentionsChanged(event, false)}></umbfy-discussion-mention-picker>
-          <uui-button look="primary" label="Post discussion" ?disabled=${this._busy || !this._newBody.trim() || !this._threads || this.#postBody(this._newBody, this._newMentions).body.length > 4000}
-            @click=${() => void this.#mutate("", "POST", this.#postBody(this._newBody, this._newMentions),
+          <uui-button look="primary" label="Post discussion" ?disabled=${this._busy || !this.#scopeReady || this._languageLoading || !this._newBody.trim() || !this._threads || this.#postBody(this._newBody, this._newMentions).body.length > 4000}
+            @click=${() => void this.#mutate("", "POST", { ...this.#postBody(this._newBody, this._newMentions), resourceCulture: this._culture ?? null },
               () => { this._newBody = ""; this._newMentions = []; this._filter = "open"; this._skip = 0; })}>Start discussion</uui-button>
         </uui-box>
         ${selected ? this.#renderThread(selected) : html`<uui-box headline="Activity">Select a discussion or task to view its activity.</uui-box>`}
@@ -409,6 +489,8 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
   static override styles = [taskDeadlineStyles, css`
     :host { display: block; padding: var(--uui-size-layout-1); }
     .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: var(--uui-size-space-4); }
+    .discussion-language { display: grid; gap: 4px; font-weight: 600; }
+    .discussion-language select { padding: 8px; font: inherit; background: var(--uui-color-surface); color: var(--uui-color-text); border: 1px solid var(--uui-color-border); border-radius: 4px; }
     .filters { display: flex; gap: 5px; flex-wrap: wrap; }
     .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--uui-size-space-2); margin: var(--uui-size-space-3) 0; }
     .thread { display: grid; width: 100%; gap: 4px; text-align: left; padding: 12px; color: inherit;
