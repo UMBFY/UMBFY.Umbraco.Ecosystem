@@ -15,6 +15,7 @@ export interface DiscussionThread {
   updatedUtc: string;
   isAuthor: boolean;
   property?: PropertyDiscussionView | null;
+  resourceCulture?: string | null;
   task?: EditorialTask | null;
 }
 

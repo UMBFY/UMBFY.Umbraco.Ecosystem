@@ -30,6 +30,13 @@ public sealed class CiDisposableSeedHandler
     public static readonly Guid DocumentTypeKey = Guid.Parse("c1d1a001-0000-4000-8000-000000000003");
     public static readonly Guid HomeKey = Guid.Parse("c1d1a001-0000-4000-8000-000000000010");
     public static readonly Guid ArticleKey = Guid.Parse("c1d1a001-0000-4000-8000-000000000011");
+    private static readonly Guid VariantTypeKey = Guid.Parse("c1d1a001-0000-4000-8000-000000000004");
+    private static readonly Guid VariantPageKey = Guid.Parse("c1d1a001-0000-4000-8000-000000000012");
+    private static readonly Guid EditorGroupKey = Guid.Parse("44dc260e-b4d4-4dd9-9081-eec5598f1641");
+    private static readonly Guid EnglishEditorGroupKey = Guid.Parse("c1d1a001-0000-4000-8000-000000000021");
+    private static readonly Guid ArabicEditorGroupKey = Guid.Parse("c1d1a001-0000-4000-8000-000000000022");
+    private const string VariantTypeAlias = "ciVariantPage";
+    private sealed record CollaborationVariantFixture(Guid Key, string EnglishCulture, string ArabicCulture, Guid EnglishGroup, Guid ArabicGroup);
 
     public const string DocumentTypeAlias = "ciPage";
     public const string TemplateAlias = "ciPage";
@@ -54,6 +61,8 @@ public sealed class CiDisposableSeedHandler
     private readonly ICoreScopeProvider _scopes;
     private readonly IUserService _users;
     private readonly IBackOfficeUserManager _backOfficeUsers;
+    private readonly ILanguageService _languages;
+    private readonly IUserGroupService _userGroups;
 
     public CiDisposableSeedHandler(
         IRuntimeState runtime,
@@ -67,7 +76,7 @@ public sealed class CiDisposableSeedHandler
         IConfigurationEditorJsonSerializer serializer,
         ICoreScopeProvider scopes,
         IUserService users,
-        IBackOfficeUserManager backOfficeUsers)
+        IBackOfficeUserManager backOfficeUsers, ILanguageService languages, IUserGroupService userGroups)
     {
         _runtime = runtime;
         _umbracoVersion = umbracoVersion;
@@ -81,6 +90,8 @@ public sealed class CiDisposableSeedHandler
         _scopes = scopes;
         _users = users;
         _backOfficeUsers = backOfficeUsers;
+        _languages = languages;
+        _userGroups = userGroups;
     }
 
     /// <summary>
@@ -123,8 +134,11 @@ public sealed class CiDisposableSeedHandler
         await EnsurePublishedAsync(ArticleKey, ArticleName, home.Id, home, ArticleName, ArticleSummary, cancellationToken)
             .ConfigureAwait(false);
         UnpublishStarterRoots();
-        var collaborationEditors = await EnsureCollaborationEditorsAsync(cancellationToken).ConfigureAwait(false);
-        await WriteManifestAsync(collaborationEditors, cancellationToken).ConfigureAwait(false);
+        // Only the dedicated Collaboration browser validation host gets additional language fixtures.
+        CollaborationVariantFixture? variant = string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("UMBFY_CI_COLLABORATION_EDITOR_PASSWORD"))
+            ? null : await EnsureCollaborationVariantAsync(text, cancellationToken).ConfigureAwait(false);
+        var collaborationEditors = await EnsureCollaborationEditorsAsync(variant, cancellationToken).ConfigureAwait(false);
+        await WriteManifestAsync(collaborationEditors, variant, cancellationToken).ConfigureAwait(false);
         Console.WriteLine("[UMBFY] Disposable CI content is published. Seed manifest written. Credentials are not included.");
     }
 
@@ -335,11 +349,94 @@ public sealed class CiDisposableSeedHandler
 #pragma warning restore CS0618
     }
 
+    private async Task<CollaborationVariantFixture> EnsureCollaborationVariantAsync(IDataType text, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ILanguage[] configured = (await _languages.GetAllAsync().ConfigureAwait(false)).ToArray();
+        ILanguage english = configured.FirstOrDefault(l => l.IsDefault && l.IsoCode.StartsWith("en", StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidOperationException("Disposable CI requires a default English language.");
+        ILanguage? arabic = configured.FirstOrDefault(l => string.Equals(l.IsoCode, "ar-SA", StringComparison.OrdinalIgnoreCase));
+        if (arabic is null)
+        {
+            var created = await LockedAsync(() => _languages.CreateAsync(new Language("ar-SA", "Arabic (Saudi Arabia)"), Constants.Security.SuperUserKey)).ConfigureAwait(false);
+            if (!created.Success || created.Result is null)
+                throw new InvalidOperationException($"CI Arabic language creation failed: {created.Status}");
+            arabic = created.Result;
+        }
+
+        if (_contentTypes.Get(VariantTypeKey) is null)
+        {
+            var type = new ContentType(_shortStringHelper, Constants.System.Root)
+            {
+                Key = VariantTypeKey,
+                Alias = VariantTypeAlias,
+                Name = "CI Multilingual Page",
+                Description = "Disposable Collaboration validation only.",
+                Icon = "icon-document",
+                AllowedAsRoot = true,
+                IsElement = false,
+                Variations = ContentVariation.Culture,
+            };
+            var title = TextProperty(text, "title", "Title", 0);
+            title.Variations = ContentVariation.Culture;
+            type.AddPropertyType(title, "content", "Content");
+            type.AddPropertyType(TextProperty(text, "summary", "Shared summary", 1), "content", "Content");
+            var created = await LockedAsync(() => _contentTypes.CreateAsync(type, Constants.Security.SuperUserKey)).ConfigureAwait(false);
+            if (!created.Success) throw new InvalidOperationException($"CI multilingual type creation failed: {created.Result}");
+        }
+
+#pragma warning disable CS0618
+        IContent? page = _content.GetById(VariantPageKey);
+        if (page is null)
+        {
+            page = _content.Create("CI multilingual page", Constants.System.Root, VariantTypeAlias, Constants.Security.SuperUserId);
+            page.Key = VariantPageKey;
+            page.SetCultureName("CI English page", english.IsoCode);
+            page.SetCultureName("CI Arabic page", arabic.IsoCode);
+            page.SetValue("title", "English title", english.IsoCode);
+            page.SetValue("title", "Arabic title", arabic.IsoCode);
+            page.SetValue("summary", "Invariant shared summary");
+            IContent savedPage = page;
+            var saved = await LockedAsync(() => Task.FromResult(_content.Save(savedPage, Constants.Security.SuperUserId))).ConfigureAwait(false);
+            if (!saved.Success) throw new InvalidOperationException($"CI multilingual page save failed: {saved.Result}");
+        }
+#pragma warning restore CS0618
+
+        IUserGroup editor = await _userGroups.GetAsync(EditorGroupKey).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("CI base editor group is unavailable.");
+        Guid englishGroup = await EnsureLanguageGroupAsync(EnglishEditorGroupKey, "CI English collaboration", english.Id, editor, page.Id).ConfigureAwait(false);
+        Guid arabicGroup = await EnsureLanguageGroupAsync(ArabicEditorGroupKey, "CI Arabic collaboration", arabic.Id, editor, page.Id).ConfigureAwait(false);
+        return new(page.Key, english.IsoCode, arabic.IsoCode, englishGroup, arabicGroup);
+    }
+
+    private async Task<Guid> EnsureLanguageGroupAsync(Guid key, string name, int languageId, IUserGroup editor, int startContentId)
+    {
+        IUserGroup? existing = await _userGroups.GetAsync(key).ConfigureAwait(false);
+        if (existing is not null) return existing.Key;
+        var group = new UserGroup(_shortStringHelper)
+        {
+            Key = key,
+            Name = name,
+            Alias = name,
+            Icon = "icon-users",
+            StartContentId = startContentId,
+            StartMediaId = editor.StartMediaId,
+            Permissions = new HashSet<string>(editor.Permissions),
+            HasAccessToAllLanguages = false,
+        };
+        foreach (string section in editor.AllowedSections) group.AddAllowedSection(section);
+        group.AddAllowedLanguage(languageId);
+        var created = await LockedAsync(() => _userGroups.CreateAsync(group, Constants.Security.SuperUserKey)).ConfigureAwait(false);
+        if (!created.Success || created.Result is null)
+            throw new InvalidOperationException($"CI language editor group creation failed: {created.Status}");
+        return created.Result.Key;
+    }
+
     // Browser scenarios exercise Collaboration, not Umbraco's user-creation endpoint.
     // Seed distinct, least-privilege editors before the host is exposed to Playwright.
     // Use the same eager write lock as content seeding to avoid SQLite read-to-write
     // upgrade contention with hosted package jobs. Never include passwords in the manifest.
-    private async Task<Dictionary<string, object>> EnsureCollaborationEditorsAsync(CancellationToken cancellationToken)
+    private async Task<Dictionary<string, object>> EnsureCollaborationEditorsAsync(CollaborationVariantFixture? variant, CancellationToken cancellationToken)
     {
         var editors = new Dictionary<string, object>(StringComparer.Ordinal);
         string? password = Environment.GetEnvironmentVariable("UMBFY_CI_COLLABORATION_EDITOR_PASSWORD");
@@ -353,16 +450,22 @@ public sealed class CiDisposableSeedHandler
             throw new InvalidOperationException("CI backoffice user manager is unavailable.");
         }
 
-        var scenarios = new (string Scenario, string Email, string Name)[]
+        var scenarios = new List<(string Scenario, string Email, string Name, Guid Group)>
         {
-            ("mentions", "ci-collaboration-editor@umbfy.test", "CI Collaboration Editor"),
-            ("fieldRequests", "ci-field-request-editor@umbfy.test", "CI Field Editor"),
-            ("tasks", "ci-editorial-task@umbfy.test", "CI Task Editor"),
-            ("reminders", "ci-reminders@umbfy.test", "CI Reminder Editor"),
-            ("deadlines", "ci-deadlines@umbfy.test", "CI Deadline Editor"),
+            ("mentions", "ci-collaboration-editor@umbfy.test", "CI Collaboration Editor", EditorGroupKey),
+            ("fieldRequests", "ci-field-request-editor@umbfy.test", "CI Field Editor", EditorGroupKey),
+            ("tasks", "ci-editorial-task@umbfy.test", "CI Task Editor", EditorGroupKey),
+            ("reminders", "ci-reminders@umbfy.test", "CI Reminder Editor", EditorGroupKey),
+            ("deadlines", "ci-deadlines@umbfy.test", "CI Deadline Editor", EditorGroupKey),
         };
 
-        foreach (var (scenario, email, name) in scenarios)
+        if (variant is not null)
+        {
+            scenarios.Add(("english", "ci-english@umbfy.test", "CI English Editor", variant.EnglishGroup));
+            scenarios.Add(("arabic", "ci-arabic@umbfy.test", "CI Arabic Editor", variant.ArabicGroup));
+        }
+
+        foreach (var (scenario, email, name, group) in scenarios)
         {
             cancellationToken.ThrowIfCancellationRequested();
             // A transient seed retry may find an editor created by an earlier attempt.
@@ -378,7 +481,7 @@ public sealed class CiDisposableSeedHandler
                             UserName = email,
                             Name = name,
                             Kind = UserKind.Default,
-                            UserGroupKeys = new HashSet<Guid> { Guid.Parse("44dc260e-b4d4-4dd9-9081-eec5598f1641") },
+                            UserGroupKeys = new HashSet<Guid> { group },
                         },
                         approveUser: true).ConfigureAwait(false);
                     if (!created.Success)
@@ -416,7 +519,7 @@ public sealed class CiDisposableSeedHandler
         return editors;
     }
 
-    private async Task WriteManifestAsync(Dictionary<string, object> collaborationEditors, CancellationToken cancellationToken)
+    private async Task WriteManifestAsync(Dictionary<string, object> collaborationEditors, CollaborationVariantFixture? variant, CancellationToken cancellationToken)
     {
         string? path = Environment.GetEnvironmentVariable("UMBFY_CI_SEED_MANIFEST");
         if (string.IsNullOrWhiteSpace(path))
@@ -449,6 +552,7 @@ public sealed class CiDisposableSeedHandler
             homeSummary = HomeSummary,
             articleSummary = ArticleSummary,
             collaborationEditors,
+            collaborationVariant = variant is null ? null : new { key = variant.Key, englishCulture = variant.EnglishCulture, arabicCulture = variant.ArabicCulture },
             packages = new[]
             {
                 Package(_host.HubPackageId, typeof(IHubModule)),

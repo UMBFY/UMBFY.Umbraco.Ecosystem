@@ -2,7 +2,7 @@ import { css, html, nothing, customElement, state } from "@umbraco-cms/backoffic
 import { UmbModalBaseElement } from "@umbraco-cms/backoffice/modal";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { requestDiscussion, resourcePath, type DiscussionPage, type DiscussionThread } from "../services/discussions-api.js";
-import { fieldQuery, requestTypeLabel, statusLabel, type FieldContext, type PropertyTarget } from "../services/property-discussion.model.js";
+import { discussionScopeLabel, fieldQuery, requestTypeLabel, statusLabel, type FieldContext, type PropertyTarget } from "../services/property-discussion.model.js";
 import "./discussion-conversation.element.js";
 import "./discussion-mention-picker.element.js";
 import type { DiscussionMention } from "./discussion-mention-picker.element.js";
@@ -97,7 +97,7 @@ export class PropertyDiscussionModal extends UmbModalBaseElement<FieldContext, {
         ${this._loading ? html`<uui-loader-bar></uui-loader-bar>` : nothing}
         ${field && this.data ? html`
           <header class="field"><uui-icon name="icon-chat"></uui-icon><div>
-            <strong>${field.propertyName}</strong><p>${this.data.resourceName} · ${field.culture ?? "All languages"}</p>
+            <strong>${field.propertyName}</strong><p>${this.data.resourceName} · <span data-discussion-scope>${discussionScopeLabel(field)}</span></p>
           </div><uui-tag>${this._total} discussions</uui-tag></header>
           ${selected ? html`<uui-button label="Back to field discussions" @click=${() => { this._selected = undefined; void this.#load(); }}>
             <uui-icon name="icon-arrow-left"></uui-icon> Back to discussions</uui-button>

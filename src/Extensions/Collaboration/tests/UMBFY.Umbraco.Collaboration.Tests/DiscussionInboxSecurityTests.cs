@@ -119,6 +119,30 @@ public sealed class DiscussionInboxSecurityTests
     }
 
     [Fact]
+    public async Task Whole_page_variant_notifications_are_filtered_before_paging_and_count_and_rechecked_on_change()
+    {
+        Guid recipient = Guid.NewGuid();
+        DiscussionInboxItem hidden = Item(3), visible = Item(2), legacy = Item(1);
+        var inbox = new Store(recipient, [hidden, visible, legacy]);
+        var threads = Threads(inbox.Items);
+        var fields = new TestPropertyAccess { VariantCultures = ["en-GB", "ar-SA"] };
+        fields.DeniedCultures.Add((recipient, "ar-SA"));
+        threads.Threads[0] = new(hidden.Resource, threads.Threads[0].Thread with { ResourceCulture = "ar-SA" });
+        threads.Threads[1] = new(visible.Resource, threads.Threads[1].Thread with { ResourceCulture = "en-GB" });
+        var controller = new DiscussionInboxController(inbox, new Access(null), threads, properties: fields)
+        { ControllerContext = PropertyDiscussionSecurityTests.Principal(recipient) };
+        var page = Assert.IsType<DiscussionInboxPage>(Assert.IsType<OkObjectResult>(await controller.List(take: 1)).Value);
+        Assert.Equal(visible.Key, Assert.Single(page.Items).Key);
+        Assert.Equal("en-GB", page.Items[0].ResourceCulture);
+        Assert.Equal(2, Assert.IsType<DiscussionUnreadCount>(Assert.IsType<OkObjectResult>(await controller.UnreadCount()).Value).Count);
+        Assert.IsType<NotFoundResult>(await controller.Change(hidden.Key, new("read")));
+        fields.DeniedCultures.Add((recipient, "en-GB"));
+        Assert.IsType<NotFoundResult>(await controller.Change(visible.Key, new("read")));
+        Assert.Equal(1, Assert.IsType<DiscussionUnreadCount>(Assert.IsType<OkObjectResult>(await controller.UnreadCount()).Value).Count);
+        Assert.Equal(0, inbox.Changes);
+    }
+
+    [Fact]
     public async Task Obsolete_task_reminders_are_hidden_from_list_count_and_mutation()
     {
         Guid recipient = Guid.NewGuid(), threadKey = Guid.NewGuid();

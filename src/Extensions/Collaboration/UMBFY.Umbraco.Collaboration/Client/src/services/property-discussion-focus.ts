@@ -1,5 +1,6 @@
 import { UmbControllerBase } from "@umbraco-cms/backoffice/class-api";
 import type { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
+import { matchesFieldAnchor } from "./property-discussion.model.js";
 import { UMB_PROPERTY_CONTEXT, UMB_PROPERTY_DATASET_CONTEXT, type UmbPropertyContext, type UmbPropertyDatasetContext } from "@umbraco-cms/backoffice/property";
 
 /** Native property extension: scroll only the editor returned by its own public context. */
@@ -29,11 +30,12 @@ export class PropertyDiscussionFocus extends UmbControllerBase {
     const dataset = this.#dataset;
     const property = this.#property;
     const editor = property?.getEditor();
-    if (!dataset || !property || !editor || !property.getVariantId() ||
+    const variant = property?.getVariantId();
+    const resource = dataset?.getUnique();
+    const alias = property?.getAlias();
+    if (!dataset || !editor || !variant || !resource || !alias ||
         !["document", "media"].includes(dataset.getEntityType()) ||
-        dataset.getUnique() !== hash.get("resource") ||
-        property.getAlias() !== hash.get("collaborationField") ||
-        (property.getVariantId()?.culture ?? "") !== (hash.get("culture") ?? "")) return;
+        !matchesFieldAnchor(hash, resource, alias, variant.culture, variant.segment)) return;
     this.#focused = true;
     // Native editor can be a custom element; scrolling is safe without changing its value.
     requestAnimationFrame(() => { if (editor.isConnected) editor.scrollIntoView({ block: "center", behavior: "instant" }); });
