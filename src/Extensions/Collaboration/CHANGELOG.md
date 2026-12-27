@@ -4,7 +4,7 @@
 
 ### Added (V2 development preview)
 
-- Unified Collaboration header: one icon, unread-message badge, Messages / Changes / Team tabs, persistent field requests and live Team Pulse. Conflict alerts and review actions remain visible across tabs; messages keep refreshing while Team is open.
+- Unified Collaboration header: one icon, unread-message badge, native Messages / Changes / Team grouped buttons, persistent field requests and live Team Pulse. Conflict alerts and review actions remain visible across tabs; messages keep refreshing while Team is open.
 
 - Native field discussion actions on installed content/media property editor UIs. Notes and assigned change requests use a server-resolved stable property GUID and saved culture; the same discussion timeline, header notifications and catalog display the property context.
 - Field requests support Open, In progress, Awaiting review and Resolved, with creator/assignee roles, optimistic transitions, immutable status events and notifications on assignment/status updates. The header Changes tab keeps pending requests visible independently of notification read state.

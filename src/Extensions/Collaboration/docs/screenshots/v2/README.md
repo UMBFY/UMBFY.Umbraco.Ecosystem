@@ -86,3 +86,18 @@ The first five captures precede the status-label mapping correction; that correc
 | Team | [Unified Team](umbraco-18-unified-header-team.png) |
 
 The pre-existing validation-host header logo did not render. No credentials, logs or host database are included.
+
+## Native grouped Collaboration view buttons — local Umbraco 18.4.0 evidence (27 December 2026)
+
+Replaces the previous header tabs with a native UUI button group: three equal-width, connected buttons, clear filled selected state, unread/online counts, and keyboard-accessible controls. The existing views and actions are unchanged.
+
+- Actual Chromium, 1440 × 900, disposable project-reference host using a copy of the synthetic SQLite database. The final focused Playwright smoke passed (25.1 seconds), verifying equal widths, readable selected fill, Enter-key switching, active requests, team presence and reopening the messages view.
+- Client typecheck, lint, 74 frontend tests and build passed; the final selected-state CSS correction was rebuilt and verified in the browser. Targeted backend discussion suites passed (20 per channel). Architecture tests passed (6/6); broader local verification remained incomplete because Redis was unavailable and the run timed out. Full CI on the new head is still required.
+
+| View | Real browser screenshot |
+| --- | --- |
+| Messages | [Grouped Messages](umbraco-18-group-buttons-messages.png) |
+| Changes | [Grouped Changes](umbraco-18-group-buttons-changes.png) |
+| Team | [Grouped Team](umbraco-18-group-buttons-team.png) |
+
+The pre-existing validation-host header logo did not render. No credentials, logs or database are included.

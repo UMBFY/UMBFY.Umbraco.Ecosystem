@@ -20,7 +20,7 @@ If someone else saves a change to the resource you have open, Collaboration can 
 
 ## Collaboration header
 
-Open the single Collaboration icon in the backoffice header. A red badge shows unread messages (not the number of online users).
+Open the single Collaboration icon in the backoffice header. A red badge shows unread messages (not the number of online users). Use the connected Messages, Changes and Team buttons to switch views.
 
 - **Messages:** mentions, replies and request notifications, with All / Unread filters and inline replies.
 - **Changes:** active field change requests you assigned or received, even after their notifications have been read. Open a request to update its status or navigate to its property.

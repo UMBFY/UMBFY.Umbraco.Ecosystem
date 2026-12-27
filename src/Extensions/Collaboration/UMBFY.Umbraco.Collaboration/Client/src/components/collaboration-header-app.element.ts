@@ -259,19 +259,28 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
               <strong>Collaboration</strong>
               <uui-button compact label="Close collaboration" @click=${this.#close}>Close</uui-button>
             </header>
-            <uui-tab-group>
-              <uui-tab label="Messages" ?active=${this._tab === "messages"} @click=${() => { this._tab = "messages"; }}>
+            <uui-button-group class="collaboration-view-switcher" role="group" aria-label="Collaboration views">
+              <uui-button type="button" compact data-view="messages"
+                label=${"Messages" + (this._unread ? " (" + this._unread + " unread)" : "") + (this._tab === "messages" ? ", selected" : "")}
+                look=${this._tab === "messages" ? "primary" : "outline"} aria-pressed=${String(this._tab === "messages")}
+                @click=${() => { this._tab = "messages"; }}>
                 <span class="tab-label">Messages ${this._unread ? html`<span class="tab-count unread-count">${unreadBadge(this._unread)}</span>` : nothing}</span>
-              </uui-tab>
-              <uui-tab label="Changes" ?active=${this._tab === "changes"} @click=${() => { this._tab = "changes"; }}><span class="tab-label">Changes</span></uui-tab>
-              <uui-tab label="Team" ?active=${this._tab === "team"} @click=${() => { this._tab = "team"; }}>
+              </uui-button>
+              <uui-button type="button" compact data-view="changes"
+                label=${"Changes" + (this._tab === "changes" ? ", selected" : "")}
+                look=${this._tab === "changes" ? "primary" : "outline"} aria-pressed=${String(this._tab === "changes")}
+                @click=${() => { this._tab = "changes"; }}><span class="tab-label">Changes</span></uui-button>
+              <uui-button type="button" compact data-view="team"
+                label=${"Team" + (model.presenceReady ? " (" + model.onlineCountLabel + " online)" : "") + (this._tab === "team" ? ", selected" : "")}
+                look=${this._tab === "team" ? "primary" : "outline"} aria-pressed=${String(this._tab === "team")}
+                @click=${() => { this._tab = "team"; }}>
                 <span class="tab-label">Team ${model.presenceReady ? html`<span class="tab-count">${model.onlineCountLabel}</span>` : nothing}</span>
-              </uui-tab>
-            </uui-tab-group>
+              </uui-button>
+            </uui-button-group>
             ${this.#renderConflict(model)}
             <div class="panel-body">
               <umbfy-collaboration-discussion-panel
-                role="tabpanel"
+                role="region"
                 aria-label=${this._tab === "changes" ? "Changes" : "Messages"}
                 .tab=${this._tab}
                 ?hidden=${this._tab === "team"}
@@ -335,7 +344,7 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
 
   #renderTeamPulse(model: TeamPulseViewModel) {
     return html`
-      <div class="pulse" role="tabpanel" aria-label="Team">
+      <div class="pulse" role="region" aria-label="Team">
         <header class="pulse-header">
           <div class="pulse-title">Team Pulse</div>
           <div class="pulse-count">${model.presenceStatusLabel}</div>
@@ -494,8 +503,24 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
         padding: 12px;
       }
 
-      uui-tab-group { flex-shrink: 0; }
-      uui-tab { flex: 1; }
+      .collaboration-view-switcher {
+        display: flex;
+        flex-shrink: 0;
+        margin: 0 12px 8px;
+      }
+      .collaboration-view-switcher uui-button {
+        flex: 1 1 0;
+        min-width: 0;
+      }
+      /* The header app base uses transparent primary buttons for the trigger.
+         Restore native primary theme colors only on the active view button. */
+      .collaboration-view-switcher uui-button[look="primary"] {
+        --uui-button-background-color: var(--uui-color-default);
+        --uui-button-background-color-hover: var(--uui-color-default-emphasis);
+        --uui-button-contrast: var(--uui-color-default-contrast);
+        --uui-button-contrast-hover: var(--uui-color-default-contrast);
+        --uui-button-border-color: var(--uui-color-default);
+      }
       .tab-label {
         display: inline-flex;
         align-items: center;

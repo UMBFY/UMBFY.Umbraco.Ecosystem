@@ -105,6 +105,7 @@ test("Collaboration mentions and replies reach the correct inbox", async ({ page
     await expect(messageHeader).toHaveCount(1);
     await expect(editor.locator("umbfy-discussion-messages-header")).toHaveCount(0);
     await expect(messageHeader.locator("uui-button.header-trigger")).toHaveCount(1);
+    await expect(messageHeader.locator("uui-button-group.collaboration-view-switcher uui-button")).toHaveCount(3);
     await expect(messageHeader.locator('uui-button[label="Collaboration (1 unread)"]')).toBeVisible();
     await messageHeader.locator('uui-button[label="Collaboration (1 unread)"]').click();
     await expect(messageHeader.getByText("You were mentioned", { exact: true })).toBeVisible();
@@ -112,12 +113,22 @@ test("Collaboration mentions and replies reach the correct inbox", async ({ page
       .toBeGreaterThan(700);
     await capture(editor, testInfo, "message-header");
     await capture(editor, testInfo, "unified-header-messages");
-    await messageHeader.locator('uui-tab[label="Team"]').click();
+    const viewSwitcher = messageHeader.locator("uui-button-group.collaboration-view-switcher");
+    await expect(viewSwitcher.locator('uui-button[data-view="messages"]')).toHaveAttribute("aria-pressed", "true");
+    const activeColors = await viewSwitcher.getByRole("button", { name: /Messages.*selected/ }).evaluate(element => {
+      const style = getComputedStyle(element);
+      return { fill: style.backgroundColor, text: style.color };
+    });
+    expect(activeColors.fill).not.toBe("rgba(0, 0, 0, 0)");
+    expect(activeColors.fill).not.toBe(activeColors.text);
+    await viewSwitcher.locator('uui-button[data-view="team"]').click();
+    await expect(viewSwitcher.locator('uui-button[data-view="team"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(viewSwitcher.locator('uui-button[data-view="messages"]')).toHaveAttribute("aria-pressed", "false");
     await expect(messageHeader.getByText("Team Pulse", { exact: true })).toBeVisible();
     await expect(messageHeader.getByText("You were mentioned", { exact: true })).not.toBeVisible();
     await expect(messageHeader.getByText("You", { exact: true })).toBeVisible();
     await capture(editor, testInfo, "unified-header-team");
-    await messageHeader.locator('uui-tab[label="Messages"]').click();
+    await messageHeader.locator('uui-button-group.collaboration-view-switcher uui-button[data-view="messages"]').click();
     await expect(messageHeader.getByText("You were mentioned", { exact: true })).toBeVisible();
     await messageHeader.locator('uui-button[label="Close collaboration"]').click();
     await inbox.locator('uui-button[label="Mark read"]').click();
@@ -147,7 +158,7 @@ test("Collaboration mentions and replies reach the correct inbox", async ({ page
     await capture(page, testInfo, "chat-conversation");
     const editorHeader = editor.locator("umbfy-collaboration-header-app");
     await editorHeader.locator("uui-button.header-trigger").click();
-    await editorHeader.locator('uui-tab[label="Team"]').click();
+    await editorHeader.locator('uui-button-group.collaboration-view-switcher uui-button[data-view="team"]').click();
     await expect(editorHeader.getByText("Team Pulse", { exact: true })).toBeVisible();
     await chat.locator('uui-textarea[label="Message reply"] textarea').fill("Thank you for checking the article.");
     await chat.locator('uui-button[label="Send message"]').click();
@@ -158,7 +169,7 @@ test("Collaboration mentions and replies reach the correct inbox", async ({ page
     await expect(editor.getByText("New collaboration message", { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(editorHeader.getByText("Team Pulse", { exact: true })).toBeVisible();
     await capture(editor, testInfo, "incoming-message-peek");
-    await editorHeader.locator('uui-tab[label="Messages"]').click();
+    await editorHeader.locator('uui-button-group.collaboration-view-switcher uui-button[data-view="messages"]').click();
     await expect(editorHeader.getByText("New discussion reply", { exact: true })).toBeVisible();
     await editorHeader.locator('uui-button[label="Close collaboration"]').click();
     await expect(adminInbox.getByText("You were mentioned", { exact: true })).toHaveCount(0);
@@ -269,7 +280,8 @@ test("Field discussions and assigned content requests preserve the exact propert
     await expect(header.getByText("Summary · Change request", { exact: true })).toBeVisible();
     await expect(header.locator('uui-button[label="Open property"]')).toBeVisible();
     await header.locator('uui-button[label="Back to messages"]').click();
-    await header.locator('uui-tab[label="Changes"]').click();
+    await header.locator('uui-button-group.collaboration-view-switcher uui-button[data-view="changes"]').click();
+    await expect(header.locator('uui-button-group.collaboration-view-switcher uui-button[data-view="changes"]')).toHaveAttribute("aria-pressed", "true");
     await expect(header.getByText("Pending field requests", { exact: true })).toBeVisible();
     await expect(header.getByText("Assigned to you", { exact: true })).toBeVisible();
     await capture(editor, testInfo, "pending-field-requests");
