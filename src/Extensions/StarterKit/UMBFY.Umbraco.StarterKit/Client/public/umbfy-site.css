@@ -1623,6 +1623,9 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-hero__embed iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 /* The player shows only while it plays (umbfy-hero-video.js); the poster below covers loading, pause and the
    provider's own play button, title and end screen. Without JavaScript the class is never set. */
+/* Waiting for cookie consent without a poster of its own: a surface that reads as a video, not as an empty box. */
+.umbfy-hero__embed:has(> iframe[data-umbfy-consent-src]:not([src])),
+.umbfy-hero__video:has(> iframe[data-umbfy-consent-src]:not([src])) { background: linear-gradient(135deg, #1f2937, #374151); }
 .umbfy-hero--video-waiting iframe[data-umbfy-hero-player] { opacity: 0; transition: opacity .5s ease; }
 .umbfy-hero--video-waiting.umbfy-hero--video-playing iframe[data-umbfy-hero-player] { opacity: 1; }
 .umbfy-hero__embed .umbfy-hero__poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }

@@ -345,7 +345,14 @@ Open **Global Configuration › your site › Privacy & Analytics** (each websit
 3. Optional: change the **Cookie Banner Text** and **Cookie Policy Link**, or switch on **Always Show
    Cookie Banner** if you have added other cookies (a chat widget, embedded videos…).
 
-Visitors can change their mind with the **Cookie settings** link in the footer. If the ID is wrong,
+   On a website in several languages, leave **Cookie Banner Text** empty: the banner then uses the texts in
+   **Translation › Umbfy.Forms** (`Cookie…`), one per language. A text typed here shows in every language.
+4. On a website with the banner, a YouTube or Vimeo video loads only after the visitor allows **Marketing** or
+   presses play. Give such a video its own **poster image**: YouTube's cover image is not used there, because
+   loading it already contacts Google.
+
+Visitors can change their mind with the **Cookie settings** link in the footer; the cookies of the tools they
+no longer allow are then removed. If the ID is wrong,
 analytics stays off and **Save and preview** shows a yellow note explaining why. You are never tracked
 while previewing.
 

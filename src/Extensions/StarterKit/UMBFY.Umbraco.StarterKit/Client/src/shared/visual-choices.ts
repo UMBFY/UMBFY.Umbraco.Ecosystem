@@ -1051,7 +1051,7 @@ const fontHost = (self: boolean) =>
 export const THEME_FONT_HOSTING: VisualChoiceSet = {
   id: "font-hosting",
   label: "Font hosting",
-  inherit: { label: "Default", detail: "From Google", visual: fontHost(false) },
+  inherit: { label: "Default", detail: "On your site", visual: fontHost(true) },
   options: [
     { value: "google", label: "From Google", help: "Loaded from Google Fonts", visual: fontHost(false) },
     { value: "self", label: "On your site", help: "Copied to your site; visitors never contact Google", visual: fontHost(true) },

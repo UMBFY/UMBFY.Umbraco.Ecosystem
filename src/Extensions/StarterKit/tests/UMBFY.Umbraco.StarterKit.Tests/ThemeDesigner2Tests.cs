@@ -12,7 +12,7 @@ public sealed class ThemeDesigner2Tests
     [Fact]
     public void BodyWeight_SetsTheToken_AndLoadsALightWeightOnlyWhenNeeded()
     {
-        ThemeRecipe plain = new() { Fonts = new RecipeFonts { Heading = new RecipeFont { Id = "google:fraunces" }, Body = new RecipeFont { Id = "google:inter" } } };
+        ThemeRecipe plain = new() { Fonts = new RecipeFonts { Hosting = "google", Heading = new RecipeFont { Id = "google:fraunces" }, Body = new RecipeFont { Id = "google:inter" } } };
         string? before = ThemeRecipeBuilder.Build(plain, "umbfy.design.test", "Test").GoogleFontsUrl;
 
         ThemeRecipe light = new() { Fonts = plain.Fonts, Type = new RecipeType { BodyWeight = "light" } };

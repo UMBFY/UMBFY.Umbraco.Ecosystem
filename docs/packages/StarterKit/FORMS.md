@@ -57,6 +57,12 @@ button defaults, success messages, validation messages and status messages (35 i
 The redirect target is checked twice: the server only returns a safe URL, and the script follows only a local path
 (not `//…`) or an `http(s)://` address.
 
+## Who can read the enquiries
+
+The enquiry list, and the list of newsletter signups, show what was sent from pages inside the user's content start
+nodes. Users who can open the whole tree see everything, including enquiries from pages that were deleted since.
+Exporting and deleting enquiries is for administrators.
+
 ## Upgrade notes
 
 - Additive only: new fields and Dictionary items; no alias, key or stored value changes.

@@ -131,7 +131,7 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
                 legacyVideoUrl ?? PublishedValues.Text(c, "videoUrl"));
         }
 
-        media = media.ResolveUrls(_services.Media);
+        media = media.ResolveUrls(_services.Media, providerCover: !context.Render.AsksConsent);
 
         string? mediaUrl = media.Kind is MediaSourceKind.Image ? media.Url : media.PosterUrl;
         string? videoUrl = media.Kind is MediaSourceKind.Video ? media.Url : null;
@@ -154,7 +154,8 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
             HeadingLine: heading.EffectiveLine,
             HeadingLineWidth: heading.LineWidth,
             MediaKind: media.Kind,
-            HeadingIsParagraph: heading.Element == "p");
+            HeadingIsParagraph: heading.Element == "p",
+            EmbedWaitsForConsent: context.Render.AsksConsent);
 
         ComponentVariant variant = component.SupportedVariants.First(v => v.Id == look.VariantId);
         // Split with Form shows the embedded form (rendered into the "form" area); other styles ignore it.
@@ -354,7 +355,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     // 0.83: an optional video (file, YouTube or Vimeo) in the media's place; an image picked there
                     // stands in for an empty Image field.
                     MediaSourceValue picked = MediaSourceValue.Read(c, SiteBuilderAliases.ContentMediaVideo);
-                    MediaSourceValue video = picked.ResolveUrls(_services.Media);
+                    MediaSourceValue video = picked.ResolveUrls(_services.Media, providerCover: !context.Render.AsksConsent);
                     string? mediaUrl = image?.Url ?? (video.Kind is MediaSourceKind.Image ? video.Url : null);
 
                     // Poster: the video's own, else the Image, else the YouTube / Vimeo cover.
@@ -370,7 +371,8 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                         VideoKind: video.Kind is MediaSourceKind.Image ? MediaSourceKind.None : video.Kind,
                         VideoUrl: video.Kind is MediaSourceKind.Video ? video.Url : null,
                         EmbedUrl: video.Kind is MediaSourceKind.YouTube or MediaSourceKind.Vimeo ? video.EmbedUrl : null,
-                        PosterUrl: video.Kind is MediaSourceKind.Image ? null : ownPoster ?? mediaUrl ?? picked.ThumbnailUrl);
+                        PosterUrl: video.Kind is MediaSourceKind.Image ? null : ownPoster ?? mediaUrl ?? video.ThumbnailUrl,
+                        WaitsForConsent: context.Render.AsksConsent);
                 },
                 content => content.Heading.Length > 0 || !string.IsNullOrEmpty(content.RichTextHtml) || content.HasMedia,
                 _markup.RenderContentMedia),
@@ -506,7 +508,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 {
                     // 0.92: "sourceUrl" uses the Video Source editor (a file from Media, YouTube or Vimeo); a link typed
                     // before 0.92 is still read as text.
-                    MediaSourceValue video = MediaSourceValue.Read(c, "sourceUrl").ResolveUrls(_services.Media);
+                    MediaSourceValue video = MediaSourceValue.Read(c, "sourceUrl").ResolveUrls(_services.Media, providerCover: !context.Render.AsksConsent);
                     bool embed = video.Kind is MediaSourceKind.YouTube or MediaSourceKind.Vimeo && !string.IsNullOrWhiteSpace(video.EmbedUrl);
                     bool file = video.Kind is MediaSourceKind.Video && MediaSourceValue.IsVideoFile(video.Url);
                     return new VideoEmbedContent(
@@ -521,7 +523,8 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                         VideoUrl: file ? video.Url : null,
                         Description: PublishedValues.Text(c, "description"),
                         Buttons: _services.ButtonGroup(c),
-                        Title: video.Alt);
+                        Title: video.Alt,
+                        WaitsForConsent: context.Render.AsksConsent);
                 },
                 content => content.HasVideo || context.Render.IsPreview,
                 _markup.RenderVideo),

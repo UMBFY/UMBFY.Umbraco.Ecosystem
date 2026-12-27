@@ -54,6 +54,8 @@ As environment variables: `UMBFY__StarterKit__Marketing__Connections__newsletter
   backoffice editor and in preview, never to visitors.
 - Each provider talks only to its own fixed API host. ActiveCampaign and webhook URLs must be https
   (http only for localhost).
+- An API key typed on a website (Newsletter list) is stored with the content. Umbraco's Content Delivery API returns `null`
+  for that field, but anyone who may edit the settings can read it, so prefer a connection from configuration.
 - API keys never reach the browser and are never logged. Logged emails are masked: `j***@example.com`.
 
 ## 2. Where signups go
@@ -115,7 +117,7 @@ enquiry never depends on that succeeding.
 5. **Mailchimp:** people who unsubscribed earlier get a fresh confirmation email instead of being
    silently re-subscribed. People Mailchimp marked as undeliverable (cleaned) are rejected.
 
-`GET /umbraco/management/api/v1/umbfy/starter-kit/marketing/signups?skip=0&take=50` lists recent signups
+`GET /umbraco/management/api/v1/umbfy/starter-kit/marketing/signups?skip=0&take=50` lists recent signups (only those from pages the user can open)
 for the backoffice. `…/marketing/connections` and `…/marketing/lists?connection=` back the editor; they
 never return keys.
 

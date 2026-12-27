@@ -276,7 +276,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         if (c.VideoKind is MediaSourceKind.YouTube or MediaSourceKind.Vimeo && c.HasVideo)
         {
             sb.Append("<div class=\"umbfy-video\">");
-            AppendVideoFrame(sb, c.EmbedUrl!, poster, title);
+            AppendVideoFrame(sb, c.EmbedUrl!, poster, title, c.WaitsForConsent);
             sb.Append("</div>");
         }
         else if (c.HasVideo)
@@ -1397,7 +1397,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         }
         else
         {
-            AppendVideoFrame(sb, c.EmbedUrl!, c.PosterUrl, c.PlayerTitle);
+            AppendVideoFrame(sb, c.EmbedUrl!, c.PosterUrl, c.PlayerTitle, c.WaitsForConsent);
         }
 
         sb.Append("</div>");
@@ -1411,12 +1411,13 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
 
     /// <summary>
     /// YouTube / Vimeo in a sandboxed iframe. With a poster the player loads only when the visitor presses play
-    /// (also without JavaScript): the iframe starts as a small poster page linking to the player.
+    /// (also without JavaScript): the iframe starts as a small poster page linking to the player. On a website that
+    /// asks for cookie consent that is also so without a poster, on a dark background.
     /// </summary>
-    private static void AppendVideoFrame(StringBuilder sb, string embedUrl, string? posterUrl, string title)
+    private static void AppendVideoFrame(StringBuilder sb, string embedUrl, string? posterUrl, string title, bool waitsForConsent)
     {
         sb.Append("<iframe src=\"").Append(E(embedUrl)).Append('"');
-        if (!string.IsNullOrWhiteSpace(posterUrl))
+        if (waitsForConsent || !string.IsNullOrWhiteSpace(posterUrl))
         {
             sb.Append(" srcdoc=\"").Append(E(PosterDocument(embedUrl, posterUrl, title))).Append('"');
         }
@@ -1445,7 +1446,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             ? " tabindex=\"0\" aria-label=\"" + label + " (scroll sideways)\""
             : string.Empty;
 
-    private static string PosterDocument(string embedUrl, string posterUrl, string title)
+    private static string PosterDocument(string embedUrl, string? posterUrl, string title)
     {
         string separator = embedUrl.Contains('?', StringComparison.Ordinal) ? "&" : "?";
         return "<style>*{margin:0;padding:0}html,body{height:100%;overflow:hidden;background:#000}"
@@ -1455,7 +1456,8 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             + "span{position:relative;width:72px;height:72px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font:32px/72px sans-serif;text-align:center}"
             + "a:focus-visible span,a:hover span{background:#000}</style>"
             + "<a href=\"" + E(embedUrl + separator + "autoplay=1") + "\" aria-label=\"Play video: " + E(title) + "\">"
-            + "<img src=\"" + E(posterUrl) + "\" alt=\"\"><span aria-hidden=\"true\">&#9654;</span></a>";
+            + (string.IsNullOrWhiteSpace(posterUrl) ? string.Empty : "<img src=\"" + E(posterUrl) + "\" alt=\"\">")
+            + "<span aria-hidden=\"true\">&#9654;</span></a>";
     }
 
     public string RenderTabs(MarketingRenderModel<TabsContent> model)

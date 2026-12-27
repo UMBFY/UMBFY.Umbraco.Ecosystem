@@ -295,7 +295,14 @@ How it behaves:
 - **Accept all** and **Reject all** are equally prominent; **Customise** offers Analytics and Marketing.
   The decision is stored for ~6 months in the first-party cookie `umbfy_consent`.
 - A **Cookie settings** link is added to the footer automatically; any link to `#cookie-settings`
-  also reopens the banner. Withdrawing consent reloads the page so Google stops; Matomo opts out live.
+  also reopens the banner. Withdrawing consent reloads the page so Google stops; Matomo opts out live. The known
+  first-party cookies of the refused category are deleted (`_ga*`, `_gid`, `_gcl_*`, `_pk_*`, `_fbp`, `_clck`,
+  `_hj*`, `_ttp`, …). Cookies on the provider's own domain cannot be deleted by a website.
+- **Texts:** every banner text is a dictionary item (`Umbfy.Forms.Cookie…`, seeded in the default language).
+  Order: **Cookie Banner Text** on the website, then the dictionary in the page's language, then English.
+- **YouTube and Vimeo** on a website that shows the banner: a hero video keeps its address in
+  `data-umbfy-consent-src` until the visitor allows Marketing or presses play; a Video block starts as a play
+  button. The provider's cover image is left out, so pick a poster. Websites without the banner are unchanged.
 - **Plausible** is cookieless, so it loads straight away and needs no banner.
 - **Preview never tracks** editors.
 - The server HTML is identical for every visitor (the choice is applied in the browser by

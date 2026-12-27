@@ -635,7 +635,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
                 // Split / centered heroes with embed: autoplay muted (same UX as background), not click-to-play poster.
                 if (HeroBackgroundEmbedUrl(embed) is { } autoplayEmbed)
                 {
-                    AppendHeroEmbedPlayer(sb, autoplayEmbed, title, background: false, SafeCssUrl(model.Content.MediaUrl));
+                    AppendHeroEmbedPlayer(sb, autoplayEmbed, title, background: false, SafeCssUrl(model.Content.MediaUrl), model.Content.EmbedWaitsForConsent);
                     AppendHeroVideoControls(sb);
                 }
                 else
@@ -762,7 +762,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         string title = content.MediaAlt ?? "Background video";
         if (content.HasEmbed && HeroBackgroundEmbedUrl(content.EmbedUrl) is { } embed)
         {
-            AppendHeroEmbedPlayer(sb, embed, title, background: true, SafeCssUrl(content.MediaUrl));
+            AppendHeroEmbedPlayer(sb, embed, title, background: true, SafeCssUrl(content.MediaUrl), content.EmbedWaitsForConsent);
         }
         else if (SafeCssUrl(content.VideoUrl) is { } videoSrc)
         {
@@ -790,8 +790,10 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
     /// A YouTube / Vimeo player. The poster (when there is one) sits underneath: the hero video script reveals the
     /// player only while it is actually playing, so visitors never see the provider's play button, title or end
     /// screen. Without JavaScript the player shows as before.
+    /// With <paramref name="waitsForConsent"/> the address is only offered to that script, which loads the player after
+    /// "Marketing" consent or when the visitor presses play; until then nothing is requested from the provider.
     /// </summary>
-    private static void AppendHeroEmbedPlayer(StringBuilder sb, string embedUrl, string title, bool background, string? poster = null)
+    private static void AppendHeroEmbedPlayer(StringBuilder sb, string embedUrl, string title, bool background, string? poster, bool waitsForConsent)
     {
         if (!background)
         {
@@ -804,7 +806,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         }
 
         sb.Append("<iframe data-umbfy-hero-player");
-        sb.Append(" src=\"").Append(E(embedUrl)).Append("\" title=\"").Append(E(title))
+        sb.Append(waitsForConsent ? " data-umbfy-consent-src=\"" : " src=\"").Append(E(embedUrl)).Append("\" title=\"").Append(E(title))
             .Append("\" loading=\"eager\" referrerpolicy=\"strict-origin-when-cross-origin\"")
             .Append(" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture\"")
             .Append(" allowfullscreen sandbox=\"allow-scripts allow-same-origin allow-presentation\"");

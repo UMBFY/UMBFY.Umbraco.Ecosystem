@@ -113,7 +113,7 @@ The `design` value is a small JSON document of *choices*, not CSS. Every value i
 | Section | Values |
 | --- | --- |
 | `colors` | `primary` (required), `secondary`/`accent`/`text`/`heading`/`primaryHover`/`linkHover`/`dark` (`null` = derived), `background`: `white`, `warm`, `cool`, `tinted` or a hex colour |
-| `fonts` | Font ids: `system:sans`, `system:serif`, `system:humanist`, `system:geometric`, `system:transitional`, `system:old-style`, `system:mono`, about 77 `google:*` fonts (sans, serif, display and monospace), or `custom` with a family name, a fallback category and up to 8 uploaded `.woff2`/`.woff` files (`/media/…`); headings and body text can each use a different custom font. `hosting`: `google` or `self` |
+| `fonts` | Font ids: `system:sans`, `system:serif`, `system:humanist`, `system:geometric`, `system:transitional`, `system:old-style`, `system:mono`, about 77 `google:*` fonts (sans, serif, display and monospace), or `custom` with a family name, a fallback category and up to 8 uploaded `.woff2`/`.woff` files (`/media/…`); headings and body text can each use a different custom font. `hosting`: `self` (default) or `google` |
 | `type` | `baseSize` 15–20 px; `scale` `compact` (1.2), `balanced` (1.25), `dramatic` (1.333); `headingWeight` 400–800; `lineHeight` `tight`, `normal`, `relaxed` |
 | `shape` | `corners` `sharp`, `soft`, `rounded`, `extra`; `buttons` `square`, `rounded`, `pill`; `buttonCase`; `shadows` `none`, `subtle`, `strong` |
 | `layout` | `width` `narrow`, `standard`, `wide`, `fluid`; `density` `compact`, `balanced`, `airy`; schema 2: `sectionWidth`, `headingAlign` |
@@ -157,6 +157,7 @@ Publishing a Theme with a blocking failure is cancelled with a message naming th
   - Publishing a change produces a new hash, so no cache purge is needed.
 - The CSS is scoped to `[data-umbfy-theme="umbfy.design.{nodeKey:N}"]`. Page-level Themes therefore apply to one page without affecting the rest of the site.
 - **Google fonts:**
+  - The default is `self`. Loading from Google sends every visitor's IP address to Google before any cookie choice.
   - With `hosting: google`, one `<link>` to Google Fonts is added, with `preconnect` hints.
   - With `hosting: self`, the CSS and `.woff2` files are downloaded once and stored as `fonts/g-{hash}.css` and `fonts/*.woff2` through the asset storage provider, then served from `/assets/umbfy/fonts/`. Visitors' browsers never contact Google (GDPR).
   - If the download fails, the page links Google instead and logs a warning. The copy is retried after 5 minutes.

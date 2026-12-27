@@ -17,6 +17,12 @@ public sealed record UmbfyRenderContext(
     public string ThemeScope => Theme.ThemeId;
 
     /// <summary>
+    /// The website asks visitors for cookie consent, so content that contacts another company by itself (a hero's
+    /// YouTube or Vimeo video) waits for "Marketing" consent or for the visitor to press play.
+    /// </summary>
+    public bool AsksConsent { get; init; }
+
+    /// <summary>
     /// Set while a custom footer (Footer Layout, SK-08.6) renders: the site's resolved footer content (brand,
     /// contact, social profiles, copyright, legal links) that footer items show. Null everywhere else.
     /// </summary>

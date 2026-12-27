@@ -11,8 +11,24 @@
   limit send nothing. The Licence tab shows each limit and what is used. Needs Shared 1.2.0 and Hub 1.1.0.
   See LICENSING.md › Free plans and their limits.
 
+- **The cookie banner speaks the page's language.** All its texts, and the "Cookie settings" link, are dictionary items
+  (`Umbfy.Forms.Cookie…`). A **Cookie Banner Text** on the website still wins; leave it empty on multilingual websites.
+
+### Security
+
+- Newsletter credentials are left out of Umbraco's Content Delivery API.
+- The enquiry and newsletter signup lists follow the user's content start nodes.
+- Assigning a website theme needs Update and Publish on that website's settings; its gallery needs access to its
+  Designs folder.
+
 ### Changed
 
+- **Google Fonts are copied to the website by default**, so visitors' browsers never contact Google. Themes that say
+  "From Google" keep doing so; themes without a choice switch over. If a font cannot be copied, the page links Google as before.
+- **YouTube and Vimeo wait for consent on websites that show the cookie banner.** A hero video starts after "Marketing"
+  consent or when the visitor presses play, a Video block starts on play, and the provider's cover image is not loaded.
+  Give these videos a poster. Websites without the banner are unchanged.
+- **Withdrawing cookie consent deletes the refused tools' cookies** on the website's domain, not only the tools.
 - **A Page Title that only repeats the page name gets the site name.** "Services" becomes "Services | Your site", as if the
   field were empty; on the home page the title is the site name. Any other title is used exactly as written. Content Studio
   fills an empty title with the page name, and the Component Showcase does the same.
