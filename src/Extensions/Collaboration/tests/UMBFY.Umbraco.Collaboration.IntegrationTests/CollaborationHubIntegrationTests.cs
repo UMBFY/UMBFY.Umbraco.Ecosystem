@@ -344,6 +344,30 @@ public sealed class CollaborationHubIntegrationTests
     }
 
     [Fact]
+    public async Task Heartbeat_DeliveredInBurst_DoesNotThrow_UnderRealThrottle()
+    {
+        await using CollaborationHubTestHost host = await CollaborationHubTestHost.StartAsync(
+            authenticate: true,
+            useRealThrottle: true);
+        await using HubConnection connection = host.CreateClientConnection(includeAccessToken: true);
+        await connection.StartAsync();
+
+        // Heartbeats sent on schedule but queued behind a server/network stall execute back to back.
+        PresenceHeartbeatAck[] acks = await Task.WhenAll(
+            Enumerable.Range(0, 3).Select(_ => connection.InvokeAsync<PresenceHeartbeatAck>(
+                "Heartbeat",
+                new PresenceHeartbeatRequest { IsActive = true })));
+
+        Assert.All(acks, ack =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(ack.UserKey));
+            Assert.Equal("Online", ack.Status);
+            Assert.Equal(1, ack.ActiveSessionCount);
+            Assert.False(ack.Changed);
+        });
+    }
+
+    [Fact]
     public async Task SetActivity_Duplicate_DoesNotThrow_UnderRealThrottle()
     {
         Guid contentId = Guid.Parse("15f00000-0000-0000-0000-000000000002");

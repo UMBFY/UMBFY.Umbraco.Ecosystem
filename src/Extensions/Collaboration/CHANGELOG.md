@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Presence heartbeats that arrive in a burst (queued behind a server or network stall) are acknowledged without reprocessing instead of throwing `HubException: Collaboration request rate exceeded.` and logging errors.
+
 ### Added (V2 development preview)
 
 - **Consistent fonts:** the header popup, the item workspace and the field sidebar now use the backoffice font and text sizes everywhere. Message, change and discussion rows fell back to the browser's default font.
