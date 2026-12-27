@@ -28,7 +28,10 @@ Execution, Verification, Recovery, Bootstrap, Cluster, …) · `Contracts/` · `
   deploy key while `AllowInboundDeployments` is on. Management endpoints check `EnvironmentManagerPermissions`.
 - **Deploying in one call** is `EnvironmentDeployService`; it runs the same plan, approval, execution and verification
   services. `DeploymentRule` per target type decides who approves, never whether there is an approval on record.
-- Content and media are in scope per ADR-0032 but not built yet; no binary deployment, no database restore (non-goals).
+- Content and media are deployed (ADR-0032) through the same plan, steps and verification as schema. Files are staged in
+  `umbfy-replaced` and put in place by the step itself. No members or users, binary deployment or database restore.
+- Capture and inspect must build an item with the same `Map` function, or its fingerprint precondition can never pass.
+  What Umbraco changes by itself when something is deleted goes in `SchemaLinks`.
 - Licensing: Free capabilities work without Hub; paid ones need a valid RS256 licence or a Hub licence with a mapped
   edition. Site counting uses **logical environments**, not nodes. Test public key (`env14-public-test.pem`) is
   trusted only outside Production (`EnvironmentManagerTrustedKeys`).

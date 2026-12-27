@@ -8,6 +8,15 @@ namespace UMBFY.Umbraco.EnvironmentManager.Api;
 /// <summary>One answer for "not logged in" and "logged in, but not allowed", so every endpoint words it the same.</summary>
 internal static class PermissionResults
 {
+    internal static IActionResult ContentOutOfReach() => new ObjectResult(new
+    {
+        errorCode = "ContentAccessDenied",
+        message = "Your start nodes do not give you access to all of these items.",
+    })
+    {
+        StatusCode = StatusCodes.Status403Forbidden,
+    };
+
     /// <summary>Null when the user holds at least one of <paramref name="verbs"/>; otherwise the response to return.</summary>
     internal static IActionResult? DenyUnless(IUser? user, params string[] verbs)
     {

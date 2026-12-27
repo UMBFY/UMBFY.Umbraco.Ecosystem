@@ -143,13 +143,18 @@ public sealed class DeploymentVerificationEngine
                 continue;
             }
 
-            stepResults.Add(VerifyStep(depStep, planStep, observedByKey, sourceSnapshot, findings));
+            stepResults.Add(VerifyStep(depStep, planStep, observedTarget.Items, sourceSnapshot, findings));
         }
 
         // Unexpected changes: baseline target vs observed, minus planned stable keys.
         var plannedKeys = new HashSet<string>(
             plan.Steps.Select(s => s.DifferenceStableKey),
             StringComparer.Ordinal);
+        SnapshotItem[] deletedByPlan = plan.Steps
+            .Where(s => s.Operation == PlanOperation.Delete)
+            .Select(s => s.FindIn(plannedTargetBaseline.Items))
+            .OfType<SnapshotItem>()
+            .ToArray();
         EnvironmentComparison baselineVsObserved = _comparison.Compare(plannedTargetBaseline, observedTarget);
         var unexpected = new List<UnexpectedChange>();
         foreach (EnvironmentDifference diff in baselineVsObserved.Differences
@@ -158,7 +163,10 @@ public sealed class DeploymentVerificationEngine
         {
             if (plannedKeys.Contains(diff.StableKey)
                 || (diff.Source is not null && plannedKeys.Contains(diff.Source.StableKey))
-                || (diff.Target is not null && plannedKeys.Contains(diff.Target.StableKey)))
+                || (diff.Target is not null && plannedKeys.Contains(diff.Target.StableKey))
+                || (diff.Kind == SnapshotItemKind.Composition && SchemaLinks.OwnersOf(diff.StableKey).Any(plannedKeys.Contains))
+                || (diff is { State: DifferenceState.Modified, Source: not null, Target: not null }
+                    && diff.Target.Fingerprint == SchemaLinks.FingerprintWithout(diff.Source, deletedByPlan)))
             {
                 continue;
             }
@@ -360,23 +368,12 @@ public sealed class DeploymentVerificationEngine
     private static StepVerification VerifyStep(
         DeploymentStep depStep,
         PromotionStep planStep,
-        IReadOnlyDictionary<string, SnapshotItem> observedByKey,
+        IReadOnlyCollection<SnapshotItem> observedItems,
         EnvironmentSnapshot? sourceSnapshot,
         List<VerificationFinding> findings)
     {
         string stableKey = planStep.DifferenceStableKey;
-        observedByKey.TryGetValue(stableKey, out SnapshotItem? observed);
-        // Alias fallback
-        if (observed is null && !string.IsNullOrWhiteSpace(planStep.LogicalIdentity))
-        {
-            string alias = planStep.LogicalIdentity.Contains(':')
-                ? planStep.LogicalIdentity[(planStep.LogicalIdentity.IndexOf(':') + 1)..]
-                : planStep.LogicalIdentity;
-            observed = observedByKey.Values.FirstOrDefault(i =>
-                string.Equals(i.LogicalAlias, alias, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(i.StableKey, planStep.SourceIdentity, StringComparison.Ordinal)
-                || string.Equals(i.StableKey, planStep.TargetIdentity, StringComparison.Ordinal));
-        }
+        SnapshotItem? observed = planStep.FindIn(observedItems);
 
         string? expectedFp = planStep.Postconditions
             .FirstOrDefault(p => p.Code == "SemanticStateMatchesSource")?.Evidence;
@@ -407,6 +404,7 @@ public sealed class DeploymentVerificationEngine
                         stableKey,
                         expectedFp,
                         observed,
+                        observedItems,
                         findings,
                         mismatchCode: "CreateStateMismatch");
                 }
@@ -431,6 +429,7 @@ public sealed class DeploymentVerificationEngine
                         stableKey,
                         expectedFp,
                         observed,
+                        observedItems,
                         findings,
                         mismatchCode: "UpdateStateMismatch");
                 }
@@ -459,14 +458,15 @@ public sealed class DeploymentVerificationEngine
         string stableKey,
         string expectedFp,
         SnapshotItem observed,
+        IReadOnlyCollection<SnapshotItem> observedItems,
         List<VerificationFinding> findings,
         string mismatchCode)
     {
-        SnapshotItem? expectedItem = ResolveExpectedItem(sourceSnapshot, planStep, stableKey);
+        SnapshotItem? expectedItem = sourceSnapshot is null ? null : planStep.FindIn(sourceSnapshot.Items);
         IReadOnlyList<string> managedDiffs = Array.Empty<string>();
         if (expectedItem is not null
-            && ManagedSemanticStateMatches(expectedItem, observed, out managedDiffs)
-            && managedDiffs.Count == 0)
+            && (ManagedSemanticStateMatches(expectedItem, observed, out managedDiffs)
+                || OnlyLacksAbsentChildren(expectedItem, observed, managedDiffs, observedItems)))
         {
             return Step(
                 depStep,
@@ -494,31 +494,34 @@ public sealed class DeploymentVerificationEngine
             differences: differences);
     }
 
-    private static SnapshotItem? ResolveExpectedItem(
-        EnvironmentSnapshot? sourceSnapshot,
-        PromotionStep planStep,
-        string stableKey)
+    /// <summary>
+    /// A type can allow types below it that the target does not have. Those were left out, because deploying them was not
+    /// asked for.
+    /// </summary>
+    internal static bool OnlyLacksAbsentChildren(
+        SnapshotItem expected,
+        SnapshotItem observed,
+        IReadOnlyList<string> differences,
+        IReadOnlyCollection<SnapshotItem> observedItems)
     {
-        if (sourceSnapshot is null)
+        if (differences.Count == 0 || !differences.All(d => d.StartsWith("allowedContentTypes", StringComparison.Ordinal)))
         {
-            return null;
+            return false;
         }
 
-        string? logicalAlias = null;
-        if (!string.IsNullOrWhiteSpace(planStep.LogicalIdentity))
-        {
-            logicalAlias = planStep.LogicalIdentity.Contains(':')
-                ? planStep.LogicalIdentity[(planStep.LogicalIdentity.IndexOf(':') + 1)..]
-                : planStep.LogicalIdentity;
-        }
+        HashSet<string> present = observedItems
+            .Where(i => i.Kind is SnapshotItemKind.DocumentType or SnapshotItemKind.ElementType && i.LogicalAlias is not null)
+            .Select(i => i.LogicalAlias!)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return AllowedBelow(expected).Where(present.Contains).SequenceEqual(AllowedBelow(observed), StringComparer.OrdinalIgnoreCase);
+    }
 
-        return sourceSnapshot.Items.FirstOrDefault(i =>
-            string.Equals(i.StableKey, stableKey, StringComparison.Ordinal)
-            || string.Equals(i.StableKey, planStep.SourceIdentity, StringComparison.Ordinal)
-            || (!string.IsNullOrWhiteSpace(logicalAlias)
-                && string.Equals(i.LogicalAlias, logicalAlias, StringComparison.OrdinalIgnoreCase))
-            || (!string.IsNullOrWhiteSpace(planStep.LogicalIdentity)
-                && string.Equals(i.StableKey, planStep.LogicalIdentity, StringComparison.Ordinal)));
+    private static string[] AllowedBelow(SnapshotItem type)
+    {
+        using JsonDocument json = JsonDocument.Parse(type.CanonicalData);
+        return json.RootElement.TryGetProperty("allowedContentTypes", out JsonElement types) && types.ValueKind == JsonValueKind.Array
+            ? types.EnumerateArray().Select(t => t.GetProperty("alias").GetString() ?? string.Empty).ToArray()
+            : [];
     }
 
     /// <summary>

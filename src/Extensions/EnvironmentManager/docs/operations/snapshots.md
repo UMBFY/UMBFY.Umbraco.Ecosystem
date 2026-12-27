@@ -18,4 +18,4 @@ Capture a point-in-time inventory of managed schema for an environment.
 
 ## Notes
 
-Snapshots describe **managed schema**, not content/media blobs or full database dumps.
+Snapshots describe the **managed schema**, not full database dumps. A push or pull also stores the content it is about, without the files.

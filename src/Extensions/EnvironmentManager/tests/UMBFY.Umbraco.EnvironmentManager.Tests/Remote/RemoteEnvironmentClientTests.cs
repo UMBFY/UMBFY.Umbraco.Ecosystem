@@ -123,7 +123,7 @@ public sealed class RemoteEnvironmentClientTests
               "snapshotId":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
               "environmentId":"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
               "capturedUtc":"2026-10-02T12:00:00Z",
-              "schemaVersion":"1",
+              "schemaVersion":"2",
               "status":"Completed",
               "remoteEnvironmentIdentity":"ENV-B",
               "umbracoVersion":"18.1.1",
@@ -151,7 +151,7 @@ public sealed class RemoteEnvironmentClientTests
         EnvironmentSnapshot snapshot = await client.GetSnapshotAsync(
             new RemoteConnectionRequest(new Uri("https://remote.example"), AuthenticationType.ApiKey, "key"));
 
-        Assert.Equal("1", snapshot.SchemaVersion);
+        Assert.Equal("2", snapshot.SchemaVersion);
         Assert.Equal("ENV-B", snapshot.RemoteEnvironmentIdentity);
         Assert.Single(snapshot.Items);
         Assert.Equal(SnapshotItemKind.Language, snapshot.Items[0].Kind);

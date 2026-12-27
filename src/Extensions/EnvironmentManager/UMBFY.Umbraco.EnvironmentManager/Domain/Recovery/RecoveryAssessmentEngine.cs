@@ -292,6 +292,12 @@ public sealed class RecoveryAssessmentEngine
             }
         }
 
+        SnapshotItem[] deletedByPlan = originalPlan.Steps
+            .Where(s => s.Operation == PlanOperation.Delete)
+            .Select(s => s.FindIn(baseline.Items))
+            .OfType<SnapshotItem>()
+            .ToArray();
+
         // Subsequent changes: baseline vs observed for keys NOT in original plan.
         EnvironmentComparison baselineVsObserved = _comparison.Compare(baseline, observed);
         var subsequent = new List<RecoveryChange>();
@@ -299,7 +305,8 @@ public sealed class RecoveryAssessmentEngine
                      .Where(d => d.State is not DifferenceState.Unchanged)
                      .OrderBy(d => d.StableKey, StringComparer.Ordinal))
         {
-            if (IsPlannedKey(diff, plannedKeys))
+            if (IsPlannedKey(diff, plannedKeys)
+                || (diff.Kind == SnapshotItemKind.Composition && SchemaLinks.OwnersOf(diff.StableKey).Any(plannedKeys.Contains)))
             {
                 continue;
             }
@@ -309,6 +316,24 @@ public sealed class RecoveryAssessmentEngine
                 && (diff.Source is null || !selected.Contains(diff.Source.StableKey))
                 && (diff.Target is null || !selected.Contains(diff.Target.StableKey)))
             {
+                continue;
+            }
+
+            // It only lost its mention of what the deployment deleted. That comes back with it.
+            if (diff is { State: DifferenceState.Modified, Source: not null, Target: not null }
+                && diff.Target.Fingerprint == SchemaLinks.FingerprintWithout(diff.Source, deletedByPlan))
+            {
+                recommended.Add(new RecoveryRecommendedOperation(
+                    RecoveryOperation.RestoreModified,
+                    diff.Kind,
+                    diff.StableKey,
+                    diff.Name,
+                    diff.StableKey,
+                    diff.Source.CanonicalData,
+                    diff.Target.Fingerprint,
+                    diff.Source.Fingerprint,
+                    diff.Target.Fingerprint,
+                    []));
                 continue;
             }
 
@@ -345,6 +370,10 @@ public sealed class RecoveryAssessmentEngine
                 null,
                 $"Target changed after deployment outside plan scope: {diff.Name}."));
         }
+
+        // Restoring a type restores what it is composed of.
+        var restored = recommended.Select(o => o.StableKey).ToHashSet(StringComparer.Ordinal);
+        recommended.RemoveAll(o => o.Kind == SnapshotItemKind.Composition && SchemaLinks.OwnersOf(o.StableKey).Any(restored.Contains));
 
         // Validate support for recommended ops.
         for (int i = 0; i < recommended.Count; i++)

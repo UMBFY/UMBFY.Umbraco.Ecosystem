@@ -1,6 +1,6 @@
 # Known limitations
 
-1. Content / media synchronization — not supported
+1. Content / media — supported, within the [limits](../operations/content.md#limits)
 2. Application binary / NuGet deploy — not supported
 3. Full database backup/restore — not supported
 4. Domain CUD — not supported (needs site binding)

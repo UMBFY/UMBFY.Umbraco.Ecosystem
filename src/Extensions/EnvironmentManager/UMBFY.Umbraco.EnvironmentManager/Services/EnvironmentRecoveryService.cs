@@ -30,6 +30,7 @@ public sealed class EnvironmentRecoveryService : IEnvironmentRecoveryService
     private readonly IVerificationStore _verifications;
     private readonly SnapshotIntegrityValidator _integrity;
     private readonly ISchemaMutationAdapter _mutations;
+    private readonly TargetStepApplier _applier;
     private readonly IDeploymentStore _deploymentStore;
     private readonly IRecoveryAssessmentStore _assessmentStore;
     private readonly IRecoveryPlanStore _recoveryPlanStore;
@@ -52,6 +53,7 @@ public sealed class EnvironmentRecoveryService : IEnvironmentRecoveryService
         IVerificationStore verifications,
         SnapshotIntegrityValidator integrity,
         ISchemaMutationAdapter mutations,
+        TargetStepApplier applier,
         IDeploymentStore deploymentStore,
         IRecoveryAssessmentStore assessmentStore,
         IRecoveryPlanStore recoveryPlanStore,
@@ -73,6 +75,7 @@ public sealed class EnvironmentRecoveryService : IEnvironmentRecoveryService
         _verifications = Ensure.NotNull(verifications, nameof(verifications));
         _integrity = Ensure.NotNull(integrity, nameof(integrity));
         _mutations = Ensure.NotNull(mutations, nameof(mutations));
+        _applier = Ensure.NotNull(applier, nameof(applier));
         _deploymentStore = Ensure.NotNull(deploymentStore, nameof(deploymentStore));
         _assessmentStore = Ensure.NotNull(assessmentStore, nameof(assessmentStore));
         _recoveryPlanStore = Ensure.NotNull(recoveryPlanStore, nameof(recoveryPlanStore));
@@ -110,6 +113,12 @@ public sealed class EnvironmentRecoveryService : IEnvironmentRecoveryService
             return await _assessmentStore.SaveAsync(failed, cancellationToken).ConfigureAwait(false);
         }
 
+        if (!SnapshotSchemaVersion.IsCompatible(baseline.SchemaVersion))
+        {
+            throw new InvalidOperationException(
+                "This was deployed with an earlier version of Environment Manager, whose restore points cannot be used any more.");
+        }
+
         ManagedEnvironment? target = await _registry.GetAsync(deployment.TargetEnvironmentId, cancellationToken)
             .ConfigureAwait(false);
         string? currentIdentity = target?.Connection.VerifiedRemoteIdentity
@@ -120,7 +129,7 @@ public sealed class EnvironmentRecoveryService : IEnvironmentRecoveryService
         try
         {
             observed = await _capture
-                .CaptureAsync(deployment.TargetEnvironmentId, actor: actor.Trim(), cancellationToken)
+                .CaptureAsync(deployment.TargetEnvironmentId, baseline.Scope, actor.Trim(), cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (Exception ex)
@@ -287,7 +296,8 @@ public sealed class EnvironmentRecoveryService : IEnvironmentRecoveryService
             observedDeps,
             actor.Trim(),
             mode,
-            selected);
+            selected,
+            baselineDependencies: _dependencies.AnalyzeSnapshot(baseline));
 
         return await _recoveryPlanStore.SaveAsync(plan, cancellationToken).ConfigureAwait(false);
     }
@@ -560,12 +570,24 @@ public sealed class EnvironmentRecoveryService : IEnvironmentRecoveryService
         try
         {
             currentObserved = await _capture
-                .CaptureAsync(plan.TargetEnvironmentId, actor: actor.Trim(), cancellationToken)
+                .CaptureAsync(plan.TargetEnvironmentId, planObserved?.Scope, actor.Trim(), cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "ENV-11 pre-execution capture failed for plan {PlanId}", plan.Id);
+        }
+
+        if ((target is null || !_applier.IsThisSite(target)) && currentObserved is not { Status: SnapshotCaptureStatus.Completed })
+        {
+            return await FailAndReleaseAsync(
+                running,
+                plan,
+                actor,
+                RecoveryFailureCode.StepPreconditionFailed,
+                "The target could not be read. Nothing was changed.",
+                acquired.FencingToken,
+                cancellationToken).ConfigureAwait(false);
         }
 
         if (planObserved is not null
@@ -599,6 +621,11 @@ public sealed class EnvironmentRecoveryService : IEnvironmentRecoveryService
         }
 
         var stepStates = running.Steps.ToList();
+        var removed = new List<SnapshotItem>();
+        var childrenLater = new List<TargetStepApplier.Step>();
+        IReadOnlyList<SnapshotItem>? baselineItems = (await _snapshots
+            .GetBySnapshotIdAsync(plan.BaselineSnapshotId ?? Guid.Empty, cancellationToken)
+            .ConfigureAwait(false))?.Items;
         bool anyMutationSucceeded = false;
         RecoveryFailureCode terminalFailure = RecoveryFailureCode.None;
         string? terminalMessage = null;
@@ -679,9 +706,18 @@ public sealed class EnvironmentRecoveryService : IEnvironmentRecoveryService
                     break;
                 }
 
-                MutationInspectResult inspect = await _mutations
-                    .InspectAsync(planStep.Kind, planStep.Identity, logicalAlias: null, cancellationToken)
-                    .ConfigureAwait(false);
+                MutationInspectResult inspect = target is not null && _applier.IsThisSite(target)
+                    ? await _mutations
+                        .InspectAsync(planStep.Kind, planStep.Identity, logicalAlias: null, cancellationToken)
+                        .ConfigureAwait(false)
+                    : InspectIn(currentObserved!, planStep, removed);
+
+                // What earlier steps removed can be mentioned by this item.
+                SnapshotItem? observedItem = currentObserved?.Items.FirstOrDefault(i =>
+                    string.Equals(i.StableKey, planStep.StableKey, StringComparison.Ordinal));
+                string? observedNow = observedItem is not null && observedItem.Fingerprint == planStep.ObservedFingerprintAtPlan
+                    ? SchemaLinks.FingerprintWithout(observedItem, removed)
+                    : planStep.ObservedFingerprintAtPlan;
 
                 // Preconditions: Create expects absent; Update/Delete expect present + fingerprint.
                 if (mapped == PlanOperation.Create && inspect.Exists)
@@ -699,7 +735,7 @@ public sealed class EnvironmentRecoveryService : IEnvironmentRecoveryService
 
                 if (mapped is PlanOperation.Update or PlanOperation.Delete)
                 {
-                    string? expectedFp = planStep.ObservedFingerprintAtPlan
+                    string? expectedFp = observedNow
                         ?? planStep.ExpectedFingerprint
                         ?? planStep.BaselineFingerprint;
                     if (!inspect.Exists)
@@ -733,10 +769,10 @@ public sealed class EnvironmentRecoveryService : IEnvironmentRecoveryService
                     }
 
                     if (mapped == PlanOperation.Update
-                        && !string.IsNullOrWhiteSpace(planStep.ObservedFingerprintAtPlan)
+                        && !string.IsNullOrWhiteSpace(observedNow)
                         && !string.IsNullOrWhiteSpace(inspect.Fingerprint)
                         && !string.Equals(
-                            planStep.ObservedFingerprintAtPlan,
+                            observedNow,
                             inspect.Fingerprint,
                             StringComparison.OrdinalIgnoreCase))
                     {
@@ -757,44 +793,27 @@ public sealed class EnvironmentRecoveryService : IEnvironmentRecoveryService
                 running = await PersistStepsAsync(running, stepStates, cancellationToken).ConfigureAwait(false);
 
                 string? canonical = planStep.CanonicalData ?? string.Empty;
-                string? expectedForMutation = planStep.ObservedFingerprintAtPlan
+                string? expectedForMutation = observedNow
                     ?? inspect.Fingerprint
                     ?? planStep.ExpectedFingerprint
                     ?? string.Empty;
 
                 var sw = Stopwatch.StartNew();
-                StepResult result = mapped.Value switch
-                {
-                    PlanOperation.Create => await _mutations.CreateAsync(
-                        planStep.Kind,
-                        planStep.Identity,
-                        logicalAlias: null,
-                        canonical,
-                        cancellationToken).ConfigureAwait(false),
-                    PlanOperation.Update => await _mutations.UpdateAsync(
-                        planStep.Kind,
-                        planStep.Identity,
-                        logicalAlias: null,
-                        expectedForMutation,
-                        canonical,
-                        cancellationToken).ConfigureAwait(false),
-                    PlanOperation.Delete => await _mutations.DeleteAsync(
-                        planStep.Kind,
-                        planStep.Identity,
-                        logicalAlias: null,
-                        expectedForMutation,
-                        cancellationToken).ConfigureAwait(false),
-                    _ => new StepResult(
-                        false,
-                        mapped.Value,
-                        planStep.Kind,
-                        planStep.Identity,
-                        null,
-                        null,
-                        null,
-                        "Unsupported operation",
-                        DeploymentFailureCode.CapabilityUnsupported),
-                };
+                StepResult result = await _applier
+                    .ApplyAsync(
+                        target,
+                        plan.TargetRemoteIdentity,
+                        new TargetStepApplier.Step(
+                            running.Id,
+                            planStep.Fingerprint,
+                            mapped.Value,
+                            planStep.Kind,
+                            planStep.Identity,
+                            LogicalAlias: null,
+                            expectedForMutation,
+                            canonical),
+                        cancellationToken)
+                    .ConfigureAwait(false);
                 sw.Stop();
 
                 _logger.LogInformation(
@@ -811,6 +830,27 @@ public sealed class EnvironmentRecoveryService : IEnvironmentRecoveryService
                 if (result.Success)
                 {
                     anyMutationSucceeded = true;
+                    if (mapped == PlanOperation.Delete && observedItem is not null)
+                    {
+                        removed.Add(observedItem);
+                    }
+                    else if (planStep.Kind == SnapshotItemKind.DocumentType
+                        && result.ObservedFingerprint is string left
+                        && SchemaLinks.AllowsBelow(canonical, plan.Steps
+                            .Where(s => s.Sequence > planStep.Sequence && s.Operation == RecoveryOperation.RestoreDeleted)
+                            .Select(s => baselineItems?.FirstOrDefault(i => i.StableKey == s.StableKey)?.LogicalAlias)))
+                    {
+                        childrenLater.Add(new TargetStepApplier.Step(
+                            running.Id,
+                            SnapshotFingerprint.Sha256Hex(planStep.Fingerprint + ":children"),
+                            PlanOperation.Update,
+                            planStep.Kind,
+                            planStep.Identity,
+                            LogicalAlias: null,
+                            left,
+                            canonical));
+                    }
+
                     depStep = depStep.With(
                         status: RecoveryStepStatus.Succeeded,
                         completedUtc: DateTimeOffset.UtcNow,
@@ -858,6 +898,19 @@ public sealed class EnvironmentRecoveryService : IEnvironmentRecoveryService
                     break;
                 }
             }
+
+            foreach (TargetStepApplier.Step step in terminalFailure == RecoveryFailureCode.None ? childrenLater : [])
+            {
+                StepResult result = await _applier
+                    .ApplyAsync(target, plan.TargetRemoteIdentity, step, cancellationToken)
+                    .ConfigureAwait(false);
+                if (!result.Success)
+                {
+                    terminalFailure = RecoveryFailureCode.MutationFailed;
+                    terminalMessage = $"The types allowed below a restored type could not be set. {result.Message}";
+                    break;
+                }
+            }
         }
         catch (Exception ex)
         {
@@ -872,7 +925,7 @@ public sealed class EnvironmentRecoveryService : IEnvironmentRecoveryService
         try
         {
             postSnapshot = await _capture
-                .CaptureAsync(plan.TargetEnvironmentId, actor: actor.Trim(), cancellationToken)
+                .CaptureAsync(plan.TargetEnvironmentId, planObserved?.Scope, actor.Trim(), cancellationToken)
                 .ConfigureAwait(false);
             if (postSnapshot.Status == SnapshotCaptureStatus.Completed)
             {
@@ -1135,5 +1188,18 @@ public sealed class EnvironmentRecoveryService : IEnvironmentRecoveryService
             summary,
             fp,
             message);
+    }
+
+    /// <summary>What another site had when it was captured at the start of this run.</summary>
+    private static MutationInspectResult InspectIn(
+        EnvironmentSnapshot snapshot,
+        RecoveryPlanStep step,
+        IReadOnlyList<SnapshotItem> removed)
+    {
+        SnapshotItem? item = snapshot.Items.FirstOrDefault(i => string.Equals(i.StableKey, step.StableKey, StringComparison.Ordinal));
+        return new MutationInspectResult(
+            item is not null,
+            item is null ? null : SchemaLinks.FingerprintWithout(item, removed),
+            item?.CanonicalData, item?.StableKey);
     }
 }

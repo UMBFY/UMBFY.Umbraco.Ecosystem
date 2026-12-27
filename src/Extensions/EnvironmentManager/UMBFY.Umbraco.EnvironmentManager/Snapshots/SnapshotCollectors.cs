@@ -63,6 +63,18 @@ public sealed class DocumentTypeSnapshotCollector : ISnapshotCollector
             variations = type.Variations.ToString(),
             allowedTemplates = type.AllowedTemplates?.Select(t => new { key = t.Key, alias = t.Alias }).ToArray() ?? Array.Empty<object>(),
             defaultTemplateAlias = type.DefaultTemplate?.Alias,
+            allowedContentTypes = (type.AllowedContentTypes ?? [])
+                .OrderBy(t => t.SortOrder)
+                .Select(t => new { key = t.Key, alias = t.Alias })
+                .ToArray(),
+            allowedInLibrary = AllowedInLibrary(type),
+            listView = type.ListView,
+            historyCleanup = new
+            {
+                preventCleanup = type.HistoryCleanup?.PreventCleanup ?? false,
+                keepAllVersionsNewerThanDays = type.HistoryCleanup?.KeepAllVersionsNewerThanDays,
+                keepLatestVersionPerDayForDays = type.HistoryCleanup?.KeepLatestVersionPerDayForDays,
+            },
             compositions = type.ContentTypeComposition.Select(c => new { key = c.Key, alias = c.Alias }).ToArray(),
             propertyGroups = groups,
             orphanProperties = (type.NoGroupPropertyTypes ?? Enumerable.Empty<IPropertyType>()).Select(MapProperty).ToArray(),
@@ -75,6 +87,10 @@ public sealed class DocumentTypeSnapshotCollector : ISnapshotCollector
             payload,
             logicalAlias: type.Alias);
     }
+
+    /// <summary>Umbraco 18 only, so false on 17.</summary>
+    private static bool AllowedInLibrary(IContentType type) =>
+        type.GetType().GetProperty("AllowedInLibrary")?.GetValue(type) is true;
 
     internal static IEnumerable<SnapshotItem> MapCompositions(IContentType type)
     {
@@ -108,7 +124,6 @@ public sealed class DocumentTypeSnapshotCollector : ISnapshotCollector
         name = property.Name,
         description = property.Description,
         dataTypeKey = property.DataTypeKey,
-        propertyEditorAlias = property.PropertyEditorAlias,
         mandatory = property.Mandatory,
         mandatoryMessage = property.MandatoryMessage,
         validationRegExp = property.ValidationRegExp,
@@ -174,32 +189,34 @@ public sealed class DataTypeSnapshotCollector : ISnapshotCollector
         foreach (IDataType dataType in all)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            IReadOnlyDictionary<string, object?> configuration = _sensitiveFilter.Filter(
-                dataType.ConfigurationData?.ToDictionary(
-                    k => k.Key,
-                    v => (object?)v.Value,
-                    StringComparer.Ordinal) ?? new Dictionary<string, object?>(StringComparer.Ordinal));
+            items.Add(Map(dataType, _sensitiveFilter));
+        }
 
-            var payload = new
+        return items;
+    }
+
+    internal static SnapshotItem Map(IDataType dataType, ISensitiveConfigurationFilter sensitiveFilter) =>
+        SnapshotItemFactory.Create(
+            SnapshotItemKind.DataType,
+            dataType.Key,
+            dataType.Name ?? dataType.EditorAlias,
+            new
             {
                 key = dataType.Key,
                 name = dataType.Name,
                 editorAlias = dataType.EditorAlias,
                 editorUiAlias = dataType.EditorUiAlias,
                 databaseType = dataType.DatabaseType.ToString(),
-                configuration,
-            };
+                configuration = sensitiveFilter.Filter(
+                    dataType.ConfigurationData?.ToDictionary(
+                        k => k.Key,
+                        v => (object?)v.Value,
+                        StringComparer.Ordinal) ?? new Dictionary<string, object?>(StringComparer.Ordinal)),
+            },
+            logicalAlias: dataType.Name,
 
-            items.Add(SnapshotItemFactory.Create(
-                SnapshotItemKind.DataType,
-                dataType.Key,
-                dataType.Name ?? dataType.EditorAlias,
-                payload,
-                logicalAlias: dataType.Name));
-        }
-
-        return items;
-    }
+            // The order of a list in the configuration is what an editor sees.
+            sortArrayKeys: new HashSet<string>(StringComparer.Ordinal));
 }
 
 public sealed class TemplateSnapshotCollector : ISnapshotCollector
@@ -220,27 +237,29 @@ public sealed class TemplateSnapshotCollector : ISnapshotCollector
         foreach (ITemplate template in all)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var payload = new
+            items.Add(Map(template));
+        }
+
+        return items;
+    }
+
+    internal static SnapshotItem Map(ITemplate template) =>
+        SnapshotItemFactory.Create(
+            SnapshotItemKind.Template,
+            template.Key,
+            template.Name ?? template.Alias,
+            new
             {
                 key = template.Key,
                 alias = template.Alias,
                 name = template.Name,
                 masterTemplateAlias = template.MasterTemplateAlias,
                 isMasterTemplate = template.IsMasterTemplate,
+
                 // Umbraco may add a BOM or drop a trailing newline when it saves a template.
                 content = NormalizeTemplateContent(template.Content),
-            };
-
-            items.Add(SnapshotItemFactory.Create(
-                SnapshotItemKind.Template,
-                template.Key,
-                template.Name ?? template.Alias,
-                payload,
-                logicalAlias: template.Alias));
-        }
-
-        return items;
-    }
+            },
+            logicalAlias: template.Alias);
 
     private static string? NormalizeTemplateContent(string? content)
     {
@@ -283,23 +302,7 @@ public sealed class DictionarySnapshotCollector : ISnapshotCollector
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var payload = new
-        {
-            key = item.Key,
-            itemKey = item.ItemKey,
-            parentId = item.ParentId,
-            translations = item.Translations
-                .Select(t => new { isoCode = t.LanguageIsoCode, value = t.Value })
-                .ToArray(),
-        };
-
-        items.Add(SnapshotItemFactory.Create(
-            SnapshotItemKind.DictionaryItem,
-            item.Key,
-            item.ItemKey,
-            payload,
-            logicalAlias: item.ItemKey,
-            parentIdentity: parentIdentity));
+        items.Add(Map(item, parentIdentity));
 
         string identity = SnapshotItemFactory.BuildKeyIdentity(SnapshotItemKind.DictionaryItem, item.Key);
         IEnumerable<IDictionaryItem> children = await _dictionary.GetChildrenAsync(item.Key).ConfigureAwait(false);
@@ -308,6 +311,23 @@ public sealed class DictionarySnapshotCollector : ISnapshotCollector
             await CollectRecursiveAsync(child, identity, items, cancellationToken).ConfigureAwait(false);
         }
     }
+
+    internal static SnapshotItem Map(IDictionaryItem item, string? parentIdentity) =>
+        SnapshotItemFactory.Create(
+            SnapshotItemKind.DictionaryItem,
+            item.Key,
+            item.ItemKey,
+            new
+            {
+                key = item.Key,
+                itemKey = item.ItemKey,
+                parentId = item.ParentId,
+                translations = item.Translations
+                    .Select(t => new { isoCode = t.LanguageIsoCode, value = t.Value })
+                    .ToArray(),
+            },
+            logicalAlias: item.ItemKey,
+            parentIdentity: parentIdentity);
 }
 
 public sealed class LanguageSnapshotCollector : ISnapshotCollector
@@ -328,9 +348,21 @@ public sealed class LanguageSnapshotCollector : ISnapshotCollector
         foreach (ILanguage language in all)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            // ILanguage.Key is not stored in umbracoLanguage, so each load mints a new GUID.
-            Guid key = StableLanguageKey(language.IsoCode);
-            var payload = new
+            items.Add(Map(language));
+        }
+
+        return items;
+    }
+
+    internal static SnapshotItem Map(ILanguage language)
+    {
+        // ILanguage.Key is not stored in umbracoLanguage, so each load mints a new GUID.
+        Guid key = StableLanguageKey(language.IsoCode);
+        return SnapshotItemFactory.Create(
+            SnapshotItemKind.Language,
+            key,
+            language.IsoCode,
+            new
             {
                 key,
                 isoCode = language.IsoCode,
@@ -338,20 +370,11 @@ public sealed class LanguageSnapshotCollector : ISnapshotCollector
                 isDefault = language.IsDefault,
                 isMandatory = language.IsMandatory,
                 fallbackIsoCode = language.FallbackIsoCode,
-            };
-
-            items.Add(SnapshotItemFactory.Create(
-                SnapshotItemKind.Language,
-                key,
-                language.IsoCode,
-                payload,
-                logicalAlias: language.IsoCode));
-        }
-
-        return items;
+            },
+            logicalAlias: language.IsoCode);
     }
 
-    private static Guid StableLanguageKey(string isoCode)
+    internal static Guid StableLanguageKey(string isoCode)
     {
         byte[] hash = System.Security.Cryptography.SHA256.HashData(
             System.Text.Encoding.UTF8.GetBytes("language:" + isoCode.Trim().ToLowerInvariant()));

@@ -86,17 +86,18 @@ public sealed class HttpRemoteEnvironmentClient : IRemoteEnvironmentClient
 
     public async Task<EnvironmentSnapshot> GetSnapshotAsync(
         RemoteConnectionRequest request,
+        ContentScope? scope = null,
         CancellationToken cancellationToken = default)
     {
         // Snapshots can be larger — still bounded by HTTP client timeout.
-        RemoteSnapshotDto dto = await GetAsync<RemoteSnapshotDto>(request, "snapshot", cancellationToken)
+        RemoteSnapshotDto dto = await GetAsync<RemoteSnapshotDto>(request, "snapshot", cancellationToken, scope)
             .ConfigureAwait(false);
 
         if (!SnapshotSchemaVersion.IsCompatible(dto.SchemaVersion))
         {
             throw new RemoteEnvironmentClientException(
                 ConnectionStatus.Incompatible,
-                $"Unsupported snapshot schema version '{dto.SchemaVersion}'.");
+                "That site has another version of Environment Manager. Install the same version on both.");
         }
 
         var items = (dto.Items ?? Array.Empty<RemoteSnapshotItemDto>())
@@ -144,7 +145,8 @@ public sealed class HttpRemoteEnvironmentClient : IRemoteEnvironmentClient
     private async Task<T> GetAsync<T>(
         RemoteConnectionRequest request,
         string relativePath,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        ContentScope? scope = null)
     {
         Ensure.NotNull(request, nameof(request));
         EndpointValidationResult validation = _endpointValidator.Validate(request.Endpoint);
@@ -165,6 +167,12 @@ public sealed class HttpRemoteEnvironmentClient : IRemoteEnvironmentClient
 
         HttpClient client = _httpClientFactory.CreateClient(HttpClientName);
         int timeoutSeconds = Math.Clamp(_options.CurrentValue.ConnectionTimeoutSeconds, 1, 60);
+        if (scope is not null)
+        {
+            // Reading a tree and hashing its files takes longer than answering a question about the site.
+            timeoutSeconds = 120;
+        }
+
         client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
 
         Uri baseUri = validation.Endpoint.AbsoluteUri.EndsWith('/')
@@ -172,7 +180,12 @@ public sealed class HttpRemoteEnvironmentClient : IRemoteEnvironmentClient
             : new Uri(validation.Endpoint.AbsoluteUri + "/");
         Uri requestUri = new(baseUri, EnvironmentManagerConstants.RemoteProtocolRoutePrefix.TrimStart('/') + "/" + relativePath);
 
-        using var message = new HttpRequestMessage(HttpMethod.Get, requestUri);
+        using var message = new HttpRequestMessage(scope is null ? HttpMethod.Get : HttpMethod.Post, requestUri);
+        if (scope is not null)
+        {
+            message.Content = JsonContent.Create(scope);
+        }
+
         message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         ApplyAuthentication(message, request);
 
@@ -188,6 +201,13 @@ public sealed class HttpRemoteEnvironmentClient : IRemoteEnvironmentClient
                 throw new RemoteEnvironmentClientException(
                     ConnectionStatus.Unauthorized,
                     "Unauthorized — remote Environment Manager rejected the credentials.");
+            }
+
+            if (scope is not null && response.StatusCode is HttpStatusCode.MethodNotAllowed or HttpStatusCode.NotFound)
+            {
+                throw new RemoteEnvironmentClientException(
+                    ConnectionStatus.Incompatible,
+                    "Its Environment Manager cannot transfer content yet. Update the package there.");
             }
 
             if (response.StatusCode == HttpStatusCode.NotFound)

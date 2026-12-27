@@ -389,6 +389,12 @@ public sealed class EnvironmentReadinessServiceTests
 
         public Task<EnvironmentSnapshot?> GetLatestSuccessfulAsync(
             Guid environmentId,
+            ContentScope? scope,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<EnvironmentSnapshot?> GetLatestSuccessfulAsync(
+            Guid environmentId,
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 

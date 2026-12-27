@@ -1,5 +1,7 @@
 /** The order the backoffice itself presents these types in. */
 export const KIND_ORDER = [
+  "Content",
+  "Media",
   "DocumentType",
   "ElementType",
   "Composition",
@@ -11,6 +13,8 @@ export const KIND_ORDER = [
 ];
 
 const KIND_LABELS: Record<string, string> = {
+  Content: "Content",
+  Media: "Media",
   DocumentType: "Document Types",
   ElementType: "Element Types",
   Composition: "Compositions",

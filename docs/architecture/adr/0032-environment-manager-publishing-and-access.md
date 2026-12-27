@@ -27,9 +27,12 @@ approval ceremony whatever the target was.
 
 - Sites that already accept deployments must turn on **Accept deployments** after upgrading.
 - Local and Development deployments take one click; Production behaves as before.
+- Files are sent before the step that needs them and put in place by that step, so a refused step changes nothing.
+- Snapshot schema 2: both sites need a version that has it, and older restore points cannot be used.
 - Content must follow the same preview, lock and audit rules as schema.
 
 ## Enforced by
 
-`InboundAccessTests`, `LocalSettingsServiceTests`, `EnvironmentDeployServiceTests` and `ManagementEndpointPermissionTests` in
+`InboundAccessTests`, `LocalSettingsServiceTests`, `EnvironmentDeployServiceTests`, `ManagementEndpointPermissionTests`,
+`ContentDeploymentTests`, `RemoteMutationSafetyTests` and `UmbracoBinaryCompatibilityTests` in
 `src/Extensions/EnvironmentManager/tests/UMBFY.Umbraco.EnvironmentManager.Tests`.

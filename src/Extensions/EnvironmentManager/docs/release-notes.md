@@ -21,6 +21,10 @@ Commercial packaging release candidate for UMBFY Environment Manager.
 
 ### Non-goals unchanged
 
-No content/media sync, no application binary deploy, no full database restore.
+No application binary deploy, no full database restore.
+
+### Content and media
+
+Pages and media, with their files, can be pushed and pulled: see [Push and pull](operations/content.md).
 
 See [CHANGELOG.md](../CHANGELOG.md) and [ENV-14.md](ENV-14.md).

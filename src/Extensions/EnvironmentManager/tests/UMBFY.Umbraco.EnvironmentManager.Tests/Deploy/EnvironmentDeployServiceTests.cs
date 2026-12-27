@@ -53,6 +53,67 @@ public sealed class EnvironmentDeployServiceTests
     }
 
     [Fact]
+    public async Task ContentPreview_ShowsThePickedPages_AndNotTheRestOfTheSite()
+    {
+        var site = new Harness(EnvironmentType.Development);
+        var root = new Page("Home", Text: "old");
+        var news = new Page("News", root);
+        site.SourcePages.AddRange([root with { Text = "new" }, news]);
+        site.TargetPages.Add(root);
+
+        DeployPreview preview = await site.PreviewAsync(Editor, new ContentScope { Documents = [news.Key] });
+
+        // Neither the changed page above it nor the document type that has nothing to do with it.
+        Assert.Equal("News", Assert.Single(preview.Differences).Name);
+    }
+
+    [Fact]
+    public async Task ContentPreview_ShowsAMovedPageAsChanged_NotAsADelete()
+    {
+        var site = new Harness(EnvironmentType.Development);
+        var root = new Page("Home");
+        var archive = new Page("Archive");
+        var news = new Page("News", root);
+        site.SourcePages.AddRange([root, archive, news with { Parent = archive }]);
+        site.TargetPages.AddRange([root, news]);
+
+        DeployPreview preview = await site.PreviewAsync(Editor, new ContentScope { Documents = [root.Key], Descendants = true });
+
+        Assert.Equal(
+            [("Archive", DifferenceState.Added), ("News", DifferenceState.Modified)],
+            preview.Differences.OrderBy(d => d.Name).Select(d => (d.Name, d.State)));
+    }
+
+    [Fact]
+    public async Task ContentPreview_OffersADelete_WhenThePageIsGone()
+    {
+        var site = new Harness(EnvironmentType.Development);
+        var root = new Page("Home");
+        site.SourcePages.Add(root);
+        site.TargetPages.AddRange([root, new Page("Old", root)]);
+
+        DeployPreview preview = await site.PreviewAsync(Editor, new ContentScope { Documents = [root.Key], Descendants = true });
+
+        Assert.Equal(DifferenceState.Removed, Assert.Single(preview.Differences).State);
+    }
+
+    [Fact]
+    public async Task Content_IsNotDeployed_WhenThePageChangedAfterThePreview()
+    {
+        var site = new Harness(EnvironmentType.Development);
+        var root = new Page("Home", Text: "reviewed");
+        site.SourcePages.Add(root);
+        var scope = new ContentScope { Documents = [root.Key] };
+        DeployPreview preview = await site.PreviewAsync(Editor, scope);
+        site.SourcePages[0] = root with { Text = "changed since" };
+
+        DeployOutcome outcome = await site.DeployAsync(preview, Editor);
+
+        Assert.Equal(DeployStatus.ReviewAgain, outcome.Status);
+        Assert.Empty(site.Execution.Runs);
+    }
+
+    [Fact]
     public async Task Direct_DeploysAndVerifiesInOneCall()
     {
         var site = new Harness(EnvironmentType.Development);
@@ -243,9 +304,12 @@ public sealed class EnvironmentDeployServiceTests
         Assert.Equal(DeploymentRule.Approval, await resolver.ResolveAsync(Guid.NewGuid()));
     }
 
+    private static Guid KeyOf(string alias) =>
+        new(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(alias)).AsSpan(0, 16));
+
     private static SnapshotItem Type(string name, string alias)
     {
-        var key = new Guid(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(alias)).AsSpan(0, 16));
+        Guid key = KeyOf(alias);
         return SnapshotItemFactory.CreateWithIdentity(
             SnapshotItemKind.DocumentType,
             SnapshotItemFactory.BuildKeyIdentity(SnapshotItemKind.DocumentType, key),
@@ -260,6 +324,41 @@ public sealed class EnvironmentDeployServiceTests
                 orphanProperties = Array.Empty<object>(),
             },
             alias);
+    }
+
+    /// <summary>A document of a stand-in site.</summary>
+    private sealed record Page(string Name, Page? Parent = null, string Text = "")
+    {
+        public Guid Key { get; init; } = Guid.NewGuid();
+
+        public static IEnumerable<SnapshotItem> Read(List<Page> site, ContentScope scope)
+        {
+            Page[] picked = site
+                .Where(p => scope.Documents.Contains(p.Key)
+                    || scope.AlsoDocuments.Contains(p.Key)
+                    || (scope.Descendants && p.Above().Any(a => scope.Documents.Contains(a.Key))))
+                .ToArray();
+            return picked.Select(p => p.ToItem(context: false))
+                .Concat(picked.SelectMany(p => p.Above()).DistinctBy(p => p.Key).ExceptBy(picked.Select(p => p.Key), p => p.Key)
+                    .Select(p => p.ToItem(context: true)));
+        }
+
+        private IEnumerable<Page> Above() => Parent is null ? [] : [Parent, .. Parent.Above()];
+
+        private SnapshotItem ToItem(bool context) => SnapshotItemFactory.Create(
+            SnapshotItemKind.Content,
+            Key,
+            Name,
+            new ContentPayload
+            {
+                Key = Key,
+                TypeKey = KeyOf("home"),
+                TypeAlias = "home",
+                ParentKey = Parent?.Key,
+                Name = Name,
+                Values = [new ContentPayloadValue("text", null, null, Text)],
+            }.ToCanonical(),
+            attributes: context ? new Dictionary<string, string> { [ContentAttributes.Context] = "true" } : null);
     }
 
     private sealed class Harness : ISnapshotCaptureService, IEnvironmentComparisonService, IEnvironmentPromotionPlanService,
@@ -291,6 +390,8 @@ public sealed class EnvironmentDeployServiceTests
                 _registry,
                 this,
                 this,
+                Store,
+                new DependencyAnalysisEngine(),
                 this,
                 this,
                 Approvals,
@@ -309,6 +410,12 @@ public sealed class EnvironmentDeployServiceTests
 
         public List<SnapshotItem> Target { get; } = [Type("Home", "home")];
 
+        public List<Page> SourcePages { get; } = [];
+
+        public List<Page> TargetPages { get; } = [];
+
+        public InMemorySnapshotStore Store { get; } = new(EnvironmentManagerOptionsFor(new EnvironmentManagerOptions { SnapshotRetentionCount = 0 }));
+
         public bool TargetAccepts { get; init; } = true;
 
         public EnvironmentApprovalService Approvals { get; }
@@ -319,7 +426,8 @@ public sealed class EnvironmentDeployServiceTests
 
         public EnvironmentDeployService Service { get; }
 
-        public Task<DeployPreview> PreviewAsync(DeployActor actor) => Service.PreviewAsync(_sourceId, _targetId, actor);
+        public Task<DeployPreview> PreviewAsync(DeployActor actor, ContentScope? content = null) =>
+            Service.PreviewAsync(_sourceId, _targetId, actor, content);
 
         public Task<DeployOutcome> DeployAsync(DeployPreview preview, DeployActor actor, bool confirmed = false, string? key = null) =>
             Service.DeployAsync(
@@ -359,15 +467,22 @@ public sealed class EnvironmentDeployServiceTests
             return new ConnectionProbeResult(ConnectionStatus.Healthy, "ok", capabilities: capabilities);
         }
 
-        public Task<EnvironmentSnapshot> CaptureAsync(Guid environmentId, string? actor = null, CancellationToken cancellationToken = default)
+        public Task<EnvironmentSnapshot> CaptureAsync(Guid environmentId, string? actor = null, CancellationToken cancellationToken = default) =>
+            CaptureAsync(environmentId, scope: null, actor, cancellationToken);
+
+        public Task<EnvironmentSnapshot> CaptureAsync(Guid environmentId, ContentScope? scope, string? actor, CancellationToken cancellationToken)
         {
+            bool isSource = environmentId == _sourceId;
+            IEnumerable<SnapshotItem> content = scope is null ? [] : Page.Read(isSource ? SourcePages : TargetPages, scope);
             var snapshot = new EnvironmentSnapshot(
                 Guid.NewGuid(),
                 environmentId,
                 DateTimeOffset.UtcNow,
                 SnapshotSchemaVersion.CurrentLabel,
-                environmentId == _sourceId ? Source : Target);
+                [.. isSource ? Source : Target, .. content],
+                scope: scope);
             _snapshots[snapshot.SnapshotId] = snapshot;
+            Store.SaveAsync(snapshot, cancellationToken);
             return Task.FromResult(snapshot);
         }
 
@@ -452,7 +567,7 @@ public sealed class EnvironmentDeployServiceTests
         public Task<ApprovalRequest?> TryUpdateAsync(ApprovalRequest request, int expectedConcurrencyToken, CancellationToken cancellationToken = default) =>
             Task.FromResult<ApprovalRequest?>(_approvals[request.Id] = request);
 
-        public Task<EnvironmentSnapshot> BuildLocalInstallSnapshotAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<EnvironmentSnapshot> BuildLocalInstallSnapshotAsync(ContentScope? scope = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         Task<EnvironmentSnapshot?> ISnapshotCaptureService.GetAsync(Guid environmentId, Guid snapshotId, CancellationToken cancellationToken) => throw new NotSupportedException();
 

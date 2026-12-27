@@ -73,4 +73,21 @@ public sealed class PromotionStep
     public string Fingerprint { get; }
     public string? RequiredCapability { get; }
     public string? InclusionReason { get; }
+
+    /// <summary><see cref="LogicalIdentity"/> without its <c>kind:</c>, as Umbraco knows it.</summary>
+    public string? LogicalAlias => LogicalIdentity?[(LogicalIdentity.IndexOf(':') + 1)..];
+
+    /// <summary>
+    /// The item this step is about: by key, else by alias. A document type and its template often share an alias, so
+    /// only an item of the same kind counts then.
+    /// </summary>
+    public SnapshotItem? FindIn(IReadOnlyCollection<SnapshotItem> items) =>
+        items.FirstOrDefault(i => string.Equals(i.StableKey, DifferenceStableKey, StringComparison.Ordinal))
+        ?? items.FirstOrDefault(i =>
+            string.Equals(i.StableKey, SourceIdentity, StringComparison.Ordinal)
+            || string.Equals(i.StableKey, TargetIdentity, StringComparison.Ordinal))
+        ?? (string.IsNullOrWhiteSpace(LogicalAlias)
+            ? null
+            : items.FirstOrDefault(i =>
+                i.Kind == Kind && string.Equals(i.LogicalAlias, LogicalAlias, StringComparison.OrdinalIgnoreCase)));
 }

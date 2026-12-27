@@ -1,16 +1,12 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using UMBFY.Umbraco.EnvironmentManager.Configuration;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
-using UMBFY.Umbraco.EnvironmentManager.Domain.Connection;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Approval;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Environments;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Execution;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Health;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Planning;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
-using UMBFY.Umbraco.EnvironmentManager.Security;
 using UMBFY.Umbraco.Shared;
 
 namespace UMBFY.Umbraco.EnvironmentManager.Services;
@@ -30,9 +26,8 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
     private readonly EnvironmentRegistryService _registry;
     private readonly LocalEnvironmentHealthService _localHealth;
     private readonly ISchemaMutationAdapter _mutations;
-    private readonly IRemoteMutationStepClient _remoteSteps;
-    private readonly IEnvironmentCredentialStore _credentials;
-    private readonly IOptionsMonitor<EnvironmentManagerOptions> _options;
+    private readonly TargetStepApplier _applier;
+    private readonly IContentFileTransfer _files;
     private readonly ExecutionRevalidator _revalidator;
     private readonly DeploymentFactory _factory;
     private readonly ExecutionPolicy _policy;
@@ -47,9 +42,8 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
         EnvironmentRegistryService registry,
         LocalEnvironmentHealthService localHealth,
         ISchemaMutationAdapter mutations,
-        IRemoteMutationStepClient remoteSteps,
-        IEnvironmentCredentialStore credentials,
-        IOptionsMonitor<EnvironmentManagerOptions> options,
+        TargetStepApplier applier,
+        IContentFileTransfer files,
         ILogger<EnvironmentPromotionExecutionService> logger,
         ExecutionRevalidator? revalidator = null,
         DeploymentFactory? factory = null,
@@ -63,9 +57,8 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
         _registry = Ensure.NotNull(registry, nameof(registry));
         _localHealth = Ensure.NotNull(localHealth, nameof(localHealth));
         _mutations = Ensure.NotNull(mutations, nameof(mutations));
-        _remoteSteps = Ensure.NotNull(remoteSteps, nameof(remoteSteps));
-        _credentials = Ensure.NotNull(credentials, nameof(credentials));
-        _options = Ensure.NotNull(options, nameof(options));
+        _applier = Ensure.NotNull(applier, nameof(applier));
+        _files = Ensure.NotNull(files, nameof(files));
         _logger = Ensure.NotNull(logger, nameof(logger));
         _policy = policy ?? ExecutionPolicy.Default;
         _revalidator = revalidator ?? new ExecutionRevalidator(_policy);
@@ -378,6 +371,10 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
 
         var stepStates = running.Steps.ToList();
         bool anyMutationSucceeded = false;
+        var deleted = new List<SnapshotItem>();
+
+        // Types can allow each other, so there is no order in which each finds all it allows. Those get a second pass.
+        var childrenLater = new List<TargetStepApplier.Step>();
         DeploymentFailureCode terminalFailure = DeploymentFailureCode.None;
         string? terminalMessage = null;
 
@@ -474,6 +471,12 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
                             continue;
                         }
 
+                        // Only this site can be looked at here; another site reports the outcome of each step itself.
+                        if (target is not null && !_applier.IsThisSite(target))
+                        {
+                            continue;
+                        }
+
                         MutationInspectResult depInspect = await _mutations
                             .InspectAsync(depPlanStep.Kind, prior.Identity, depPlanStep.LogicalIdentity, cancellationToken)
                             .ConfigureAwait(false);
@@ -499,14 +502,33 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
 
                 string? expectedFp = planStep.Preconditions
                     .FirstOrDefault(p => p.Code == "ExpectedTargetFingerprint")?.Evidence;
-                string? sourceCanonical = ResolveSourceCanonical(sourceSnapshot, planStep);
-                string? logicalAlias = ResolveLogicalAlias(planStep);
+                SnapshotItem? targetItem = targetSnapshot is null ? null : planStep.FindIn(targetSnapshot.Items);
+                if (targetItem is not null && targetItem.Fingerprint == expectedFp)
+                {
+                    expectedFp = SchemaLinks.FingerprintWithout(targetItem, deleted);
+                }
+
+                string? sourceCanonical = sourceSnapshot is null ? null : planStep.FindIn(sourceSnapshot.Items)?.CanonicalData;
+                string? logicalAlias = planStep.LogicalAlias;
 
                 var sw = Stopwatch.StartNew();
                 string updateFingerprint = expectedFp ?? targetSnapshot?.Items.FirstOrDefault(i =>
                     string.Equals(i.StableKey, planStep.DifferenceStableKey, StringComparison.Ordinal))?.Fingerprint
                     ?? string.Empty;
-                StepResult result = IsOwnerAppliedComposition(planStep)
+                string? fileProblem = await TransferFilesAsync(plan, planStep, target, sourceSnapshot, targetSnapshot, cancellationToken)
+                    .ConfigureAwait(false);
+                StepResult result = fileProblem is not null
+                    ? new StepResult(
+                        false,
+                        planStep.Operation,
+                        planStep.Kind,
+                        depStep.Identity,
+                        null,
+                        null,
+                        null,
+                        fileProblem,
+                        DeploymentFailureCode.MutationFailed)
+                    : IsOwnerAppliedComposition(planStep)
                     ? new StepResult(
                         true,
                         planStep.Operation,
@@ -516,42 +538,21 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
                         null,
                         null,
                         "Composition relationship is applied by the owning content type.")
-                    : target is not null && !IsLocalTarget(target)
-                    ? await ApplyRemoteStepAsync(
-                        target,
-                        running.Id,
-                        plan,
-                        planStep,
-                        depStep.Identity,
-                        depStep.PlanStepFingerprint,
-                        logicalAlias,
-                        sourceCanonical,
-                        planStep.Operation == PlanOperation.Update ? updateFingerprint : expectedFp,
-                        cancellationToken).ConfigureAwait(false)
-                    : planStep.Operation switch
-                    {
-                        PlanOperation.Create => await _mutations.CreateAsync(
-                            planStep.Kind,
-                            depStep.Identity,
-                            logicalAlias,
-                            sourceCanonical ?? string.Empty,
-                            cancellationToken).ConfigureAwait(false),
-                        PlanOperation.Update => await _mutations.UpdateAsync(
-                            planStep.Kind,
-                            depStep.Identity,
-                            logicalAlias,
-                            updateFingerprint,
-                            sourceCanonical ?? string.Empty,
-                            cancellationToken).ConfigureAwait(false),
-                        PlanOperation.Delete => await _mutations.DeleteAsync(
-                            planStep.Kind,
-                            depStep.Identity,
-                            logicalAlias,
-                            expectedFp ?? string.Empty,
-                            cancellationToken).ConfigureAwait(false),
-                        _ => new StepResult(false, planStep.Operation, planStep.Kind, depStep.Identity, null, null, null,
-                            "Unsupported operation", DeploymentFailureCode.CapabilityUnsupported),
-                    };
+                    : await _applier
+                        .ApplyAsync(
+                            target,
+                            plan.TargetRemoteIdentity,
+                            new TargetStepApplier.Step(
+                                running.Id,
+                                depStep.PlanStepFingerprint,
+                                planStep.Operation,
+                                planStep.Kind,
+                                depStep.Identity,
+                                logicalAlias,
+                                planStep.Operation == PlanOperation.Update ? updateFingerprint : expectedFp,
+                                sourceCanonical),
+                            cancellationToken)
+                        .ConfigureAwait(false);
                 sw.Stop();
 
                 _logger.LogInformation(
@@ -579,6 +580,30 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
                 if (result.Success)
                 {
                     anyMutationSucceeded = true;
+                    if (planStep.Operation == PlanOperation.Delete && targetItem is not null)
+                    {
+                        deleted.Add(targetItem);
+                    }
+
+                    if (planStep.Kind == SnapshotItemKind.DocumentType
+                        && planStep.Operation is PlanOperation.Create or PlanOperation.Update
+                        && result.ObservedFingerprint is string left
+                        && SchemaLinks.AllowsBelow(sourceCanonical, plan.Steps
+                            .Where(s => s.Sequence > planStep.Sequence
+                                && s is { Kind: SnapshotItemKind.DocumentType, Operation: PlanOperation.Create })
+                            .Select(s => s.LogicalAlias)))
+                    {
+                        childrenLater.Add(new TargetStepApplier.Step(
+                            running.Id,
+                            SnapshotFingerprint.Sha256Hex(depStep.PlanStepFingerprint + ":children"),
+                            PlanOperation.Update,
+                            planStep.Kind,
+                            depStep.Identity,
+                            logicalAlias,
+                            left,
+                            sourceCanonical));
+                    }
+
                     depStep = depStep.WithStatus(
                         DeploymentStepStatus.Succeeded,
                         completedUtc: DateTimeOffset.UtcNow,
@@ -639,6 +664,21 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
                     }
 
                     running = await PersistStepsAsync(running, stepStates, cancellationToken).ConfigureAwait(false);
+                    break;
+                }
+            }
+
+            foreach (TargetStepApplier.Step step in terminalFailure == DeploymentFailureCode.None ? childrenLater : [])
+            {
+                StepResult result = await _applier
+                    .ApplyAsync(target, plan.TargetRemoteIdentity, step, cancellationToken)
+                    .ConfigureAwait(false);
+                if (!result.Success)
+                {
+                    terminalFailure = result.FailureCode == DeploymentFailureCode.None
+                        ? DeploymentFailureCode.MutationFailed
+                        : result.FailureCode;
+                    terminalMessage = $"The types allowed below '{step.LogicalAlias}' could not be set. {result.Message}";
                     break;
                 }
             }
@@ -819,116 +859,40 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
         step.Kind == SnapshotItemKind.Composition
         && step.Operation is PlanOperation.Create or PlanOperation.Update;
 
-    private bool IsLocalTarget(ManagedEnvironment environment)
-    {
-        string localIdentity = _options.CurrentValue.LocalIdentity?.Trim() ?? string.Empty;
-        if (!string.IsNullOrWhiteSpace(environment.Connection.VerifiedRemoteIdentity)
-            && string.Equals(environment.Connection.VerifiedRemoteIdentity, localIdentity, StringComparison.Ordinal))
-        {
-            return true;
-        }
-
-        if (environment.Type == EnvironmentType.Local && environment.Endpoint is null)
-        {
-            return true;
-        }
-
-        if (environment.Endpoint is not null
-            && RemoteEndpointValidator.IsLoopbackHost(environment.Endpoint.Host)
-            && string.Equals(environment.Connection.ExpectedRemoteIdentity, localIdentity, StringComparison.Ordinal))
-        {
-            return true;
-        }
-
-        return environment.Endpoint is null;
-    }
-
-    private async Task<StepResult> ApplyRemoteStepAsync(
-        ManagedEnvironment target,
-        Guid deploymentId,
+    /// <summary>Null when the files of the item are on the target, or it has none.</summary>
+    private async Task<string?> TransferFilesAsync(
         PromotionPlan plan,
-        PromotionStep planStep,
-        string identity,
-        string stepFingerprint,
-        string? logicalAlias,
-        string? sourceCanonical,
-        string? expectedFingerprint,
+        PromotionStep step,
+        ManagedEnvironment? target,
+        EnvironmentSnapshot? sourceSnapshot,
+        EnvironmentSnapshot? targetSnapshot,
         CancellationToken cancellationToken)
     {
-        if (target.Endpoint is null)
-        {
-            return new StepResult(
-                false, planStep.Operation, planStep.Kind, identity, null, expectedFingerprint, null,
-                "Remote endpoint is not configured.", DeploymentFailureCode.PlanInvalid);
-        }
-
-        if (planStep.Operation is PlanOperation.Create or PlanOperation.Update
-            && string.IsNullOrWhiteSpace(sourceCanonical))
-        {
-            return new StepResult(
-                false, planStep.Operation, planStep.Kind, identity, null, expectedFingerprint, null,
-                "Source canonical payload is missing.", DeploymentFailureCode.PlanInvalid);
-        }
-
-        string? apiKey = null;
-        if (target.Connection.AuthenticationType == AuthenticationType.ApiKey)
-        {
-            if (string.IsNullOrWhiteSpace(target.Connection.CredentialReference))
-            {
-                return new StepResult(
-                    false, planStep.Operation, planStep.Kind, identity, null, expectedFingerprint, null,
-                    "API key is not configured for the target.", DeploymentFailureCode.PlanInvalid);
-            }
-
-            apiKey = await _credentials
-                .GetApiKeyAsync(target.Id, target.Connection.CredentialReference, cancellationToken)
-                .ConfigureAwait(false);
-        }
-
-        return await _remoteSteps.ExecuteAsync(
-            new RemoteConnectionRequest(target.Endpoint, target.Connection.AuthenticationType, apiKey),
-            new RemoteMutationStepRequest(
-                deploymentId,
-                stepFingerprint,
-                plan.TargetRemoteIdentity ?? target.Connection.VerifiedRemoteIdentity ?? target.Connection.ExpectedRemoteIdentity ?? string.Empty,
-                planStep.Operation,
-                planStep.Kind,
-                identity,
-                logicalAlias,
-                expectedFingerprint,
-                sourceCanonical),
-            cancellationToken).ConfigureAwait(false);
-    }
-
-    private static string? ResolveSourceCanonical(EnvironmentSnapshot? sourceSnapshot, PromotionStep step)
-    {
-        if (sourceSnapshot is null)
+        if (step.Kind is not (SnapshotItemKind.Content or SnapshotItemKind.Media)
+            || step.Operation is not (PlanOperation.Create or PlanOperation.Update)
+            || sourceSnapshot?.Items.FirstOrDefault(i => string.Equals(i.StableKey, step.DifferenceStableKey, StringComparison.Ordinal))
+                is not { } item
+            || ContentPayload.Parse(item.CanonicalData).Files.Count == 0)
         {
             return null;
         }
 
-        string? alias = ResolveLogicalAlias(step);
-        SnapshotItem? item = sourceSnapshot.Items.FirstOrDefault(i =>
-            string.Equals(i.StableKey, step.DifferenceStableKey, StringComparison.Ordinal)
-            || string.Equals(i.StableKey, step.SourceIdentity, StringComparison.Ordinal)
-            || (!string.IsNullOrWhiteSpace(alias)
-                && string.Equals(i.LogicalAlias, alias, StringComparison.OrdinalIgnoreCase)));
-        return item?.CanonicalData;
-    }
-
-    /// <summary>
-    /// Comparison LogicalIdentity is <c>kind:alias</c>. Adapters expect the raw alias/name.
-    /// </summary>
-    private static string? ResolveLogicalAlias(PromotionStep step)
-    {
-        string? logical = step.LogicalIdentity;
-        if (string.IsNullOrWhiteSpace(logical))
+        ManagedEnvironment? source = await _registry.GetAsync(plan.SourceEnvironmentId, cancellationToken).ConfigureAwait(false);
+        if (source is null || target is null)
         {
-            return null;
+            return "One of the environments has been removed.";
         }
 
-        int idx = logical.IndexOf(':');
-        return idx >= 0 ? logical[(idx + 1)..] : logical;
+        SnapshotItem? existing = targetSnapshot?.Items
+            .FirstOrDefault(i => string.Equals(i.StableKey, step.DifferenceStableKey, StringComparison.Ordinal));
+        return await _files
+            .TransferAsync(
+                source,
+                target,
+                item,
+                existing is null ? [] : ContentPayload.Parse(existing.CanonicalData).Files,
+                cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private readonly record struct PromotionPlanStepPair(PromotionStep PlanStep, DeploymentStep DeploymentStep);

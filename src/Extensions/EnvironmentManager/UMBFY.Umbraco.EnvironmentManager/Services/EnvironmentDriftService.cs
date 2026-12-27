@@ -56,6 +56,10 @@ public sealed class EnvironmentDriftService : IEnvironmentDriftService
         EnvironmentSnapshot snapshot = await _snapshots.GetByIdAsync(environmentId, snapshotId, cancellationToken)
             .ConfigureAwait(false)
             ?? throw new InvalidOperationException("Snapshot was not found for this environment.");
+        if (snapshot.Scope is not null)
+        {
+            throw new InvalidOperationException("Drift is about the schema. Use a snapshot without content.");
+        }
 
         if (!snapshot.IsSuccessful)
         {
@@ -242,6 +246,10 @@ public sealed class EnvironmentDriftService : IEnvironmentDriftService
                 current = await _snapshots.GetByIdAsync(environmentId, currentSnapshotId.Value, cancellationToken)
                     .ConfigureAwait(false)
                     ?? throw new InvalidOperationException("Current snapshot was not found.");
+                if (current.Scope is not null)
+                {
+                    throw new InvalidOperationException("Drift is about the schema. Use a snapshot without content.");
+                }
             }
             else
             {

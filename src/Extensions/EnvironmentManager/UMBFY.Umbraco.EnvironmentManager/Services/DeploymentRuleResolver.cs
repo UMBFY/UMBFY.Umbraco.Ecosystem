@@ -3,6 +3,7 @@ using UMBFY.Umbraco.EnvironmentManager.Configuration;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Approval;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Environments;
+using UMBFY.Umbraco.EnvironmentManager.Security;
 
 namespace UMBFY.Umbraco.EnvironmentManager.Services;
 
@@ -41,5 +42,7 @@ public sealed class DeploymentRuleResolver(
     internal static bool IsThisSite(ManagedEnvironment environment, EnvironmentManagerOptions options) =>
         environment.Endpoint is null
         || (!string.IsNullOrWhiteSpace(options.LocalIdentity)
-            && string.Equals(environment.Connection.VerifiedRemoteIdentity, options.LocalIdentity, StringComparison.OrdinalIgnoreCase));
+            && (string.Equals(environment.Connection.VerifiedRemoteIdentity, options.LocalIdentity, StringComparison.OrdinalIgnoreCase)
+                || (RemoteEndpointValidator.IsLoopbackHost(environment.Endpoint.Host)
+                    && string.Equals(environment.Connection.ExpectedRemoteIdentity, options.LocalIdentity, StringComparison.Ordinal))));
 }

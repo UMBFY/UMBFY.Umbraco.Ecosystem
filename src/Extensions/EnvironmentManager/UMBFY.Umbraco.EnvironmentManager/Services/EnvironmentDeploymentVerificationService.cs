@@ -96,7 +96,7 @@ public sealed class EnvironmentDeploymentVerificationService : IEnvironmentDeplo
         try
         {
             observed = await _capture
-                .CaptureAsync(deployment.TargetEnvironmentId, actor: actor.Trim(), cancellationToken)
+                .CaptureAsync(deployment.TargetEnvironmentId, plannedBaseline.Scope, actor.Trim(), cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (Exception ex)

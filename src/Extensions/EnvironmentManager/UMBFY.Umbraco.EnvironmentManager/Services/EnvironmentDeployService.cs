@@ -6,6 +6,7 @@ using UMBFY.Umbraco.EnvironmentManager.Domain.Approval;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Capabilities;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Comparison;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Connection;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Dependencies;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Deploy;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Environments;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Execution;
@@ -21,6 +22,8 @@ public sealed class EnvironmentDeployService(
     IEnvironmentRegistry registry,
     IEnvironmentProbe probe,
     ISnapshotCaptureService snapshots,
+    ISnapshotStore snapshotStore,
+    DependencyAnalysisEngine dependencies,
     IEnvironmentComparisonService comparisons,
     IEnvironmentPromotionPlanService plans,
     IEnvironmentApprovalService approvals,
@@ -39,6 +42,7 @@ public sealed class EnvironmentDeployService(
         Guid sourceEnvironmentId,
         Guid targetEnvironmentId,
         DeployActor actor,
+        ContentScope? content = null,
         CancellationToken cancellationToken = default)
     {
         DeploymentRule rule = await rules.ResolveAsync(targetEnvironmentId, cancellationToken).ConfigureAwait(false);
@@ -49,16 +53,11 @@ public sealed class EnvironmentDeployService(
             return new DeployPreview(null, [], rule, "Pick two different environments.");
         }
 
-        (EnvironmentSnapshot? sourceNow, string? sourceError) = await CaptureAsync(source, actor, cancellationToken).ConfigureAwait(false);
-        if (sourceNow is null)
+        (EnvironmentSnapshot? sourceNow, EnvironmentSnapshot? targetNow, string? error) =
+            await CaptureBothAsync(source, target, content, actor, cancellationToken).ConfigureAwait(false);
+        if (sourceNow is null || targetNow is null)
         {
-            return new DeployPreview(null, [], rule, sourceError);
-        }
-
-        (EnvironmentSnapshot? targetNow, string? targetError) = await CaptureAsync(target, actor, cancellationToken).ConfigureAwait(false);
-        if (targetNow is null)
-        {
-            return new DeployPreview(null, [], rule, targetError);
+            return new DeployPreview(null, [], rule, error);
         }
 
         EnvironmentComparison comparison = await comparisons
@@ -68,11 +67,28 @@ public sealed class EnvironmentDeployService(
                 cancellationToken)
             .ConfigureAwait(false);
 
+        // What a type is composed of goes with the type, so it is not a choice of its own.
+        EnvironmentDifference[] differences = comparison.Differences
+            .Where(d => d.State != DifferenceState.Unchanged && d.Kind != SnapshotItemKind.Composition)
+            .ToArray();
+        if (content is not null)
+        {
+            differences = ScopedDifferences.Select(differences, dependencies.BuildGraph(sourceNow));
+        }
+
         return new DeployPreview(
             comparison,
-            comparison.Differences.Where(d => d.State != DifferenceState.Unchanged).ToArray(),
+            differences,
             rule,
-            await FindRefusalAsync(source, target, actor, cancellationToken).ConfigureAwait(false));
+            await FindRefusalAsync(source, target, actor, cancellationToken).ConfigureAwait(false))
+        {
+            Warnings = content is null
+                ? new Dictionary<string, string>()
+                : ScopedDifferences.Warn(
+                    differences,
+                    await LastDeployedAsync(target.Id, cancellationToken).ConfigureAwait(false),
+                    target.Name),
+        };
     }
 
     public async Task<DeployOutcome> DeployAsync(
@@ -98,8 +114,8 @@ public sealed class EnvironmentDeployService(
         DeployOutcome? notReady = await CheckSitesAsync(
                 comparison.SourceEnvironmentId,
                 comparison.TargetEnvironmentId,
-                comparison.SourceSnapshotFingerprint,
-                comparison.TargetSnapshotFingerprint,
+                comparison.SourceSnapshotId,
+                comparison.TargetSnapshotId,
                 actor,
                 cancellationToken)
             .ConfigureAwait(false);
@@ -188,8 +204,8 @@ public sealed class EnvironmentDeployService(
         DeployOutcome? notReady = await CheckSitesAsync(
                 plan.SourceEnvironmentId,
                 plan.TargetEnvironmentId,
-                plan.SourceSnapshotFingerprint,
-                plan.TargetSnapshotFingerprint,
+                plan.SourceSnapshotId,
+                plan.TargetSnapshotId,
                 actor,
                 cancellationToken)
             .ConfigureAwait(false);
@@ -259,8 +275,8 @@ public sealed class EnvironmentDeployService(
     private async Task<DeployOutcome?> CheckSitesAsync(
         Guid sourceEnvironmentId,
         Guid targetEnvironmentId,
-        string sourceFingerprint,
-        string targetFingerprint,
+        Guid sourceSnapshotId,
+        Guid targetSnapshotId,
         DeployActor actor,
         CancellationToken cancellationToken)
     {
@@ -277,15 +293,23 @@ public sealed class EnvironmentDeployService(
             return DeployOutcome.Refuse(refusal);
         }
 
-        foreach ((ManagedEnvironment site, string reviewed) in new[] { (source, sourceFingerprint), (target, targetFingerprint) })
+        foreach ((ManagedEnvironment site, Guid reviewedId) in new[] { (source, sourceSnapshotId), (target, targetSnapshotId) })
         {
-            (EnvironmentSnapshot? now, string? error) = await CaptureAsync(site, actor, cancellationToken).ConfigureAwait(false);
+            EnvironmentSnapshot? reviewed = await snapshotStore
+                .GetBySnapshotIdAsync(reviewedId, cancellationToken)
+                .ConfigureAwait(false);
+            if (reviewed is null)
+            {
+                return new DeployOutcome(DeployStatus.ReviewAgain, "That comparison is no longer available. Compare again.", []);
+            }
+
+            (EnvironmentSnapshot? now, string? error) = await CaptureAsync(site, reviewed.Scope, actor, cancellationToken).ConfigureAwait(false);
             if (now is null)
             {
                 return DeployOutcome.Refuse(error!);
             }
 
-            if (!string.Equals(now.StateFingerprint, reviewed, StringComparison.Ordinal))
+            if (!string.Equals(now.StateFingerprint, reviewed.StateFingerprint, StringComparison.Ordinal))
             {
                 return new DeployOutcome(DeployStatus.ReviewAgain, ReviewAgainMessage, [$"{site.Name} changed."]);
             }
@@ -337,15 +361,95 @@ public sealed class EnvironmentDeployService(
                 + "create a connection code that allows deployments, and paste it here under Environments.";
     }
 
+    /// <summary>
+    /// Captures both sites so that the two snapshots are about the same items. An item can be in the scope on one site
+    /// and somewhere else on the other; without looking there, a moved page would show as a delete and a new page.
+    /// </summary>
+    private async Task<(EnvironmentSnapshot? Source, EnvironmentSnapshot? Target, string? Error)> CaptureBothAsync(
+        ManagedEnvironment source,
+        ManagedEnvironment target,
+        ContentScope? content,
+        DeployActor actor,
+        CancellationToken cancellationToken)
+    {
+        ContentScope? sourceScope = content;
+        var asked = new HashSet<Guid>();
+        while (true)
+        {
+            (EnvironmentSnapshot? sourceNow, string? sourceError) =
+                await CaptureAsync(source, sourceScope, actor, cancellationToken).ConfigureAwait(false);
+            if (sourceNow is null)
+            {
+                return (null, null, sourceError);
+            }
+
+            // Linked media is what the source uses; what the target used before is not a reason to delete it there.
+            ContentScope? targetScope = content is null
+                ? null
+                : content with
+                {
+                    LinkedMedia = false,
+                    AlsoDocuments = ScopedDifferences.KeysOf(sourceNow, SnapshotItemKind.Content),
+                    AlsoMedia = ScopedDifferences.KeysOf(sourceNow, SnapshotItemKind.Media),
+                };
+            (EnvironmentSnapshot? targetNow, string? targetError) =
+                await CaptureAsync(target, targetScope, actor, cancellationToken).ConfigureAwait(false);
+            if (targetNow is null)
+            {
+                return (null, null, targetError);
+            }
+
+            if (sourceScope is null)
+            {
+                return (sourceNow, targetNow, null);
+            }
+
+            Guid[] documents = Missing(SnapshotItemKind.Content);
+            Guid[] media = Missing(SnapshotItemKind.Media);
+            if (documents.Length + media.Length == 0)
+            {
+                return (sourceNow, targetNow, null);
+            }
+
+            asked.UnionWith(documents);
+            asked.UnionWith(media);
+            sourceScope = sourceScope with
+            {
+                AlsoDocuments = [.. sourceScope.AlsoDocuments, .. documents],
+                AlsoMedia = [.. sourceScope.AlsoMedia, .. media],
+            };
+
+            Guid[] Missing(SnapshotItemKind kind) => ScopedDifferences.KeysOf(targetNow, kind)
+                .Except(ScopedDifferences.KeysOf(sourceNow, kind))
+                .Where(key => !asked.Contains(key))
+                .ToArray();
+        }
+    }
+
+    /// <summary>The state each item was left in by the last deployment to the target, by stable key.</summary>
+    private async Task<IReadOnlyDictionary<string, string>> LastDeployedAsync(Guid targetId, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<Deployment> deployments = await execution
+            .ListAsync(targetEnvironmentId: targetId, take: 100, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        return deployments
+            .OrderBy(d => d.StartedUtc)
+            .SelectMany(d => d.Steps)
+            .Where(s => s.Status == DeploymentStepStatus.Succeeded && s.Result?.ObservedFingerprint is not null)
+            .GroupBy(s => s.Identity, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Last().Result!.ObservedFingerprint!, StringComparer.Ordinal);
+    }
+
     private async Task<(EnvironmentSnapshot? Snapshot, string? Error)> CaptureAsync(
         ManagedEnvironment environment,
+        ContentScope? scope,
         DeployActor actor,
         CancellationToken cancellationToken)
     {
         try
         {
             EnvironmentSnapshot snapshot = await snapshots
-                .CaptureAsync(environment.Id, actor.Name, cancellationToken)
+                .CaptureAsync(environment.Id, scope, actor.Name, cancellationToken)
                 .ConfigureAwait(false);
             return snapshot.Status == SnapshotCaptureStatus.Completed
                 ? (snapshot, null)

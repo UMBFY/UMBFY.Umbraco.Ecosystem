@@ -75,11 +75,15 @@ public sealed class RemoteMutationSafetyTests
         MethodInfo[] remotePosts = remoteMethods
             .Where(m => m.GetCustomAttributes(typeof(HttpPostAttribute), false).Length > 0)
             .ToArray();
-        Assert.Single(remotePosts);
-        Assert.Equal("ExecuteMutationStep", remotePosts[0].Name);
-        Assert.DoesNotContain(remoteMethods, m =>
-            m.GetCustomAttributes(typeof(HttpPutAttribute), false).Length > 0
-            || m.GetCustomAttributes(typeof(HttpDeleteAttribute), false).Length > 0);
+
+        // One endpoint changes items. GetContentSnapshot reads; it is a POST because a scope does not fit in an address.
+        Assert.Equal(["ExecuteMutationStep", "GetContentSnapshot"], remotePosts.Select(m => m.Name).Order(StringComparer.Ordinal));
+
+        // One endpoint takes files, which stay unused until a mutation step refers to them.
+        Assert.Equal(
+            "PutContentFile",
+            Assert.Single(remoteMethods, m => m.GetCustomAttributes(typeof(HttpPutAttribute), false).Length > 0).Name);
+        Assert.DoesNotContain(remoteMethods, m => m.GetCustomAttributes(typeof(HttpDeleteAttribute), false).Length > 0);
 
         // Management execute accepts PlanId only — no client step payload type on the service contract.
         Assert.Contains(

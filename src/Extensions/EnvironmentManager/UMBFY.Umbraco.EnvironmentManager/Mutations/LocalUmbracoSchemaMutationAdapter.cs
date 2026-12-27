@@ -4,14 +4,13 @@ using UMBFY.Umbraco.EnvironmentManager.Contracts;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Execution;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Planning;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
+using UMBFY.Umbraco.EnvironmentManager.Security;
 using UMBFY.Umbraco.EnvironmentManager.Snapshots;
 using UMBFY.Umbraco.Shared;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
-using Umbraco.Cms.Core.Serialization;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.OperationStatus;
-using Umbraco.Cms.Core.Strings;
 using Umbraco.Cms.Infrastructure.Scoping;
 using UMBFY.Umbraco.EnvironmentManager.Persistence;
 
@@ -23,20 +22,16 @@ namespace UMBFY.Umbraco.EnvironmentManager.Mutations;
 /// </summary>
 public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true,
-    };
-
     private readonly IContentTypeService _contentTypes;
     private readonly IDataTypeService _dataTypes;
     private readonly ITemplateService _templates;
     private readonly IDictionaryItemService _dictionary;
     private readonly ILanguageService _languages;
-    private readonly IDomainService _domains;
-    private readonly IShortStringHelper _shortStringHelper;
-    private readonly IConfigurationEditorJsonSerializer _serializer;
+    private readonly ISensitiveConfigurationFilter _sensitive;
+    private readonly LocalSchemaMutations _schema;
     private readonly IScopeProvider _scopes;
+    private readonly ContentSnapshotReader _contentReader;
+    private readonly LocalContentMutations _content;
     private readonly ILogger<LocalUmbracoSchemaMutationAdapter> _logger;
 
     public LocalUmbracoSchemaMutationAdapter(
@@ -45,10 +40,11 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         ITemplateService templates,
         IDictionaryItemService dictionary,
         ILanguageService languages,
-        IDomainService domains,
-        IShortStringHelper shortStringHelper,
-        IConfigurationEditorJsonSerializer serializer,
+        ISensitiveConfigurationFilter sensitive,
+        LocalSchemaMutations schema,
         IScopeProvider scopes,
+        ContentSnapshotReader contentReader,
+        LocalContentMutations content,
         ILogger<LocalUmbracoSchemaMutationAdapter> logger)
     {
         _contentTypes = Ensure.NotNull(contentTypes, nameof(contentTypes));
@@ -56,10 +52,11 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         _templates = Ensure.NotNull(templates, nameof(templates));
         _dictionary = Ensure.NotNull(dictionary, nameof(dictionary));
         _languages = Ensure.NotNull(languages, nameof(languages));
-        _domains = Ensure.NotNull(domains, nameof(domains));
-        _shortStringHelper = Ensure.NotNull(shortStringHelper, nameof(shortStringHelper));
-        _serializer = Ensure.NotNull(serializer, nameof(serializer));
+        _sensitive = Ensure.NotNull(sensitive, nameof(sensitive));
+        _schema = Ensure.NotNull(schema, nameof(schema));
         _scopes = Ensure.NotNull(scopes, nameof(scopes));
+        _contentReader = Ensure.NotNull(contentReader, nameof(contentReader));
+        _content = Ensure.NotNull(content, nameof(content));
         _logger = Ensure.NotNull(logger, nameof(logger));
     }
 
@@ -99,11 +96,13 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
             switch (kind)
             {
                 case SnapshotItemKind.DataType:
-                    await CreateDataTypeAsync(canonicalData, cancellationToken).ConfigureAwait(false);
+                    await _schema.ApplyDataTypeAsync(null, canonicalData).ConfigureAwait(false);
                     break;
                 case SnapshotItemKind.DocumentType:
                 case SnapshotItemKind.ElementType:
-                    await CreateContentTypeAsync(kind, canonicalData, cancellationToken).ConfigureAwait(false);
+                    await _schema
+                        .ApplyContentTypeAsync(null, canonicalData, kind == SnapshotItemKind.ElementType)
+                        .ConfigureAwait(false);
                     break;
                 case SnapshotItemKind.Template:
                     await CreateTemplateAsync(canonicalData, cancellationToken).ConfigureAwait(false);
@@ -113,6 +112,10 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
                     break;
                 case SnapshotItemKind.Language:
                     await CreateLanguageAsync(canonicalData, cancellationToken).ConfigureAwait(false);
+                    break;
+                case SnapshotItemKind.Content:
+                case SnapshotItemKind.Media:
+                    await _content.ApplyAsync(kind, canonicalData).ConfigureAwait(false);
                     break;
                 case SnapshotItemKind.Domain:
                     return Fail(PlanOperation.Create, kind, identity, DeploymentFailureCode.CapabilityUnsupported,
@@ -168,10 +171,19 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
             {
                 case SnapshotItemKind.DocumentType:
                 case SnapshotItemKind.ElementType:
-                    await UpdateContentTypeAsync(kind, identity, logicalAlias, canonicalData, cancellationToken).ConfigureAwait(false);
+                    await _schema
+                        .ApplyContentTypeAsync(
+                            FindContentType(identity, logicalAlias),
+                            canonicalData,
+                            kind == SnapshotItemKind.ElementType)
+                        .ConfigureAwait(false);
                     break;
                 case SnapshotItemKind.DataType:
-                    await UpdateDataTypeAsync(identity, logicalAlias, canonicalData, cancellationToken).ConfigureAwait(false);
+                    await _schema
+                        .ApplyDataTypeAsync(
+                            await FindDataTypeAsync(identity, logicalAlias).ConfigureAwait(false),
+                            canonicalData)
+                        .ConfigureAwait(false);
                     break;
                 case SnapshotItemKind.Template:
                     await UpdateTemplateAsync(identity, logicalAlias, canonicalData, cancellationToken).ConfigureAwait(false);
@@ -181,6 +193,10 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
                     break;
                 case SnapshotItemKind.Language:
                     await UpdateLanguageAsync(identity, logicalAlias, canonicalData, cancellationToken).ConfigureAwait(false);
+                    break;
+                case SnapshotItemKind.Content:
+                case SnapshotItemKind.Media:
+                    await _content.ApplyAsync(kind, canonicalData).ConfigureAwait(false);
                     break;
                 default:
                     return Fail(PlanOperation.Update, kind, identity, DeploymentFailureCode.CapabilityUnsupported,
@@ -245,6 +261,10 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
                 case SnapshotItemKind.Language:
                     await DeleteLanguageAsync(identity, logicalAlias, cancellationToken).ConfigureAwait(false);
                     break;
+                case SnapshotItemKind.Content:
+                case SnapshotItemKind.Media:
+                    _content.Delete(kind, TryParseKey(identity) ?? throw new InvalidOperationException("The item has no key."));
+                    break;
                 case SnapshotItemKind.Composition:
                     return Fail(PlanOperation.Delete, kind, identity, DeploymentFailureCode.CapabilityUnsupported,
                         "Composition relationship delete is applied through owner DocumentType/ElementType update.",
@@ -281,57 +301,19 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         Guid? key = TryParseKey(identity);
         switch (kind)
         {
+            case SnapshotItemKind.Content:
+                return key is Guid document ? await _contentReader.ReadDocumentAsync(document).ConfigureAwait(false) : null;
+            case SnapshotItemKind.Media:
+                return key is Guid media ? _contentReader.ReadMedia(media) : null;
             case SnapshotItemKind.DocumentType:
             case SnapshotItemKind.ElementType:
-            {
-                IContentType? type = key is Guid k ? _contentTypes.Get(k) : null;
-                string? aliasHint = NormalizeAlias(logicalAlias) ?? NormalizeAlias(identity);
-                type ??= !string.IsNullOrWhiteSpace(aliasHint) ? _contentTypes.Get(aliasHint) : null;
-                if (type is null)
-                {
-                    return null;
-                }
-
-                SnapshotItemKind mappedKind = type.IsElement ? SnapshotItemKind.ElementType : SnapshotItemKind.DocumentType;
-                if (mappedKind != kind)
-                {
-                    return null;
-                }
-
-                return DocumentTypeSnapshotCollector.MapContentType(type, kind);
-            }
+                return FindContentType(identity, logicalAlias) is { } type && type.IsElement == (kind == SnapshotItemKind.ElementType)
+                    ? DocumentTypeSnapshotCollector.MapContentType(type, kind)
+                    : null;
             case SnapshotItemKind.DataType:
-            {
-                IDataType? dt = null;
-                if (key is Guid k)
-                {
-                    dt = await _dataTypes.GetAsync(k).ConfigureAwait(false);
-                }
-
-                string? nameHint = NormalizeAlias(logicalAlias) ?? NormalizeAlias(identity);
-                if (dt is null && !string.IsNullOrWhiteSpace(nameHint))
-                {
-                    IEnumerable<IDataType> all = await _dataTypes.GetAllAsync(Array.Empty<Guid>()).ConfigureAwait(false);
-                    dt = all.FirstOrDefault(d => string.Equals(d.Name, nameHint, StringComparison.OrdinalIgnoreCase));
-                }
-
-                return dt is null
-                    ? null
-                    : SnapshotItemFactory.Create(
-                        SnapshotItemKind.DataType,
-                        dt.Key,
-                        dt.Name ?? dt.EditorAlias,
-                        new
-                        {
-                            key = dt.Key,
-                            name = dt.Name,
-                            editorAlias = dt.EditorAlias,
-                            editorUiAlias = dt.EditorUiAlias,
-                            databaseType = dt.DatabaseType.ToString(),
-                            configuration = new Dictionary<string, object?>(StringComparer.Ordinal),
-                        },
-                        logicalAlias: dt.Name);
-            }
+                return await FindDataTypeAsync(identity, logicalAlias).ConfigureAwait(false) is { } dataType
+                    ? DataTypeSnapshotCollector.Map(dataType, _sensitive)
+                    : null;
             case SnapshotItemKind.Template:
             {
                 ITemplate? template = key is Guid k
@@ -342,22 +324,7 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
                     template = await _templates.GetAsync(logicalAlias).ConfigureAwait(false);
                 }
 
-                return template is null
-                    ? null
-                    : SnapshotItemFactory.Create(
-                        SnapshotItemKind.Template,
-                        template.Key,
-                        template.Name ?? template.Alias,
-                        new
-                        {
-                            key = template.Key,
-                            alias = template.Alias,
-                            name = template.Name,
-                            masterTemplateAlias = template.MasterTemplateAlias,
-                            isMasterTemplate = template.IsMasterTemplate,
-                            content = template.Content,
-                        },
-                        logicalAlias: template.Alias);
+                return template is null ? null : TemplateSnapshotCollector.Map(template);
             }
             case SnapshotItemKind.DictionaryItem:
             {
@@ -371,132 +338,24 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
 
                 return item is null
                     ? null
-                    : SnapshotItemFactory.Create(
-                        SnapshotItemKind.DictionaryItem,
-                        item.Key,
-                        item.ItemKey,
-                        new
-                        {
-                            key = item.Key,
-                            itemKey = item.ItemKey,
-                            parentId = item.ParentId,
-                            translations = item.Translations
-                                .Select(t => new { isoCode = t.LanguageIsoCode, value = t.Value })
-                                .ToArray(),
-                        },
-                        logicalAlias: item.ItemKey);
+                    : DictionarySnapshotCollector.Map(
+                        item,
+                        item.ParentId is Guid parent
+                            ? SnapshotItemFactory.BuildKeyIdentity(SnapshotItemKind.DictionaryItem, parent)
+                            : null);
             }
             case SnapshotItemKind.Language:
-            {
-                ILanguage? language = null;
-                if (!string.IsNullOrWhiteSpace(logicalAlias))
-                {
-                    language = await _languages.GetAsync(logicalAlias).ConfigureAwait(false);
-                }
-
-                if (language is null && key is Guid)
-                {
-                    IEnumerable<ILanguage> all = await _languages.GetAllAsync().ConfigureAwait(false);
-                    language = all.FirstOrDefault(l => l.Key == key);
-                }
-
-                return language is null
-                    ? null
-                    : SnapshotItemFactory.Create(
-                        SnapshotItemKind.Language,
-                        language.Key,
-                        language.IsoCode,
-                        new
-                        {
-                            key = language.Key,
-                            isoCode = language.IsoCode,
-                            cultureName = language.CultureName,
-                            isDefault = language.IsDefault,
-                            isMandatory = language.IsMandatory,
-                            fallbackIsoCode = language.FallbackIsoCode,
-                        },
-                        logicalAlias: language.IsoCode);
-            }
+                return await FindLanguageAsync(identity, logicalAlias).ConfigureAwait(false) is { } language
+                    ? LanguageSnapshotCollector.Map(language)
+                    : null;
             default:
                 return null;
         }
     }
 
-    private async Task CreateDataTypeAsync(string canonicalData, CancellationToken cancellationToken)
-    {
-        using var doc = JsonDocument.Parse(canonicalData);
-        JsonElement root = doc.RootElement;
-        Guid key = root.TryGetProperty("key", out JsonElement keyEl) && keyEl.TryGetGuid(out Guid g) ? g : Guid.NewGuid();
-        string name = root.GetProperty("name").GetString() ?? "ENV09 DataType";
-        string editorAlias = root.TryGetProperty("editorAlias", out JsonElement ed) ? ed.GetString() ?? Constants.PropertyEditors.Aliases.Label : Constants.PropertyEditors.Aliases.Label;
-
-        IDataType? existing = await _dataTypes.GetAsync(key).ConfigureAwait(false);
-        if (existing is not null)
-        {
-            throw new InvalidOperationException($"DataType key {key:D} already exists.");
-        }
-
-        IDataType? template = (await _dataTypes.GetByEditorAliasAsync(editorAlias).ConfigureAwait(false)).FirstOrDefault()
-            ?? (await _dataTypes.GetByEditorAliasAsync(Constants.PropertyEditors.Aliases.Label).ConfigureAwait(false)).FirstOrDefault()
-            ?? throw new InvalidOperationException($"No editor template for '{editorAlias}'.");
-
-        var dataType = new DataType(template.Editor, _serializer, Constants.System.Root)
-        {
-            Key = key,
-            Name = name,
-            DatabaseType = template.DatabaseType,
-        };
-        Attempt<IDataType, DataTypeOperationStatus> create =
-            await _scopes.WriteAsync(() => _dataTypes.CreateAsync(dataType, Constants.Security.SuperUserKey)).ConfigureAwait(false);
-        if (!create.Success)
-        {
-            throw new InvalidOperationException($"DataType CreateAsync failed: {create.Status}");
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-    }
-
-    private async Task UpdateDataTypeAsync(string identity, string? logicalAlias, string canonicalData, CancellationToken cancellationToken)
-    {
-        Guid? key = TryParseKey(identity);
-        IDataType? dataType = key is Guid k ? await _dataTypes.GetAsync(k).ConfigureAwait(false) : null;
-        if (dataType is null && !string.IsNullOrWhiteSpace(logicalAlias))
-        {
-            IEnumerable<IDataType> all = await _dataTypes.GetAllAsync(Array.Empty<Guid>()).ConfigureAwait(false);
-            dataType = all.FirstOrDefault(d => string.Equals(d.Name, logicalAlias, StringComparison.OrdinalIgnoreCase));
-        }
-
-        if (dataType is null)
-        {
-            throw new InvalidOperationException("DataType not found for update.");
-        }
-
-        using var doc = JsonDocument.Parse(canonicalData);
-        if (doc.RootElement.TryGetProperty("name", out JsonElement nameEl))
-        {
-            dataType.Name = nameEl.GetString() ?? dataType.Name;
-        }
-
-        Attempt<IDataType, DataTypeOperationStatus> update =
-            await _scopes.WriteAsync(() => _dataTypes.UpdateAsync(dataType, Constants.Security.SuperUserKey)).ConfigureAwait(false);
-        if (!update.Success)
-        {
-            throw new InvalidOperationException($"DataType UpdateAsync failed: {update.Status}");
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-    }
-
     private async Task DeleteDataTypeAsync(string identity, string? logicalAlias, CancellationToken cancellationToken)
     {
-        Guid? key = TryParseKey(identity);
-        IDataType? dataType = key is Guid k ? await _dataTypes.GetAsync(k).ConfigureAwait(false) : null;
-        if (dataType is null && !string.IsNullOrWhiteSpace(logicalAlias))
-        {
-            IEnumerable<IDataType> all = await _dataTypes.GetAllAsync(Array.Empty<Guid>()).ConfigureAwait(false);
-            dataType = all.FirstOrDefault(d => string.Equals(d.Name, logicalAlias, StringComparison.OrdinalIgnoreCase));
-        }
-
+        IDataType? dataType = await FindDataTypeAsync(identity, logicalAlias).ConfigureAwait(false);
         if (dataType is null)
         {
             return;
@@ -512,274 +371,9 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         cancellationToken.ThrowIfCancellationRequested();
     }
 
-    private async Task CreateContentTypeAsync(SnapshotItemKind kind, string canonicalData, CancellationToken cancellationToken)
-    {
-        using var doc = JsonDocument.Parse(canonicalData);
-        JsonElement root = doc.RootElement;
-        Guid key = root.TryGetProperty("key", out JsonElement keyEl) && keyEl.TryGetGuid(out Guid g) ? g : Guid.NewGuid();
-        string alias = root.GetProperty("alias").GetString() ?? throw new InvalidOperationException("alias required");
-        string name = root.TryGetProperty("name", out JsonElement nameEl) ? nameEl.GetString() ?? alias : alias;
-        bool isElement = kind == SnapshotItemKind.ElementType
-                         || (root.TryGetProperty("isElement", out JsonElement el) && el.GetBoolean());
-
-        if (_contentTypes.Get(key) is not null || _contentTypes.Get(alias) is not null)
-        {
-            throw new InvalidOperationException($"ContentType '{alias}' already exists.");
-        }
-
-        var contentType = new ContentType(_shortStringHelper, Constants.System.Root)
-        {
-            Key = key,
-            Alias = alias,
-            Name = name,
-            Description = root.TryGetProperty("description", out JsonElement descriptionEl) && descriptionEl.ValueKind == JsonValueKind.String
-                ? descriptionEl.GetString()
-                : null,
-            IsElement = isElement,
-            AllowedAsRoot = root.TryGetProperty("allowedAsRoot", out JsonElement rootEl) && rootEl.ValueKind == JsonValueKind.True,
-            Icon = root.TryGetProperty("icon", out JsonElement iconEl) ? iconEl.GetString() ?? "icon-document" : "icon-document",
-        };
-        if (root.TryGetProperty("variations", out JsonElement variationsEl)
-            && Enum.TryParse(variationsEl.GetString(), ignoreCase: true, out ContentVariation variations))
-        {
-            contentType.Variations = variations;
-        }
-
-        if (root.TryGetProperty("propertyGroups", out JsonElement groups) && groups.ValueKind == JsonValueKind.Array)
-        {
-            foreach (JsonElement group in groups.EnumerateArray())
-            {
-                string groupAlias = group.TryGetProperty("alias", out JsonElement ga) ? ga.GetString() ?? "content" : "content";
-                string groupName = group.TryGetProperty("name", out JsonElement gn) ? gn.GetString() ?? groupAlias : groupAlias;
-                if (!group.TryGetProperty("properties", out JsonElement props) || props.ValueKind != JsonValueKind.Array)
-                {
-                    continue;
-                }
-
-                foreach (JsonElement prop in props.EnumerateArray())
-                {
-                    string propAlias = prop.GetProperty("alias").GetString() ?? throw new InvalidOperationException("property alias");
-                    Guid? dataTypeKey = prop.TryGetProperty("dataTypeKey", out JsonElement dtk) && dtk.TryGetGuid(out Guid dtkGuid)
-                        ? dtkGuid
-                        : null;
-                    IDataType? dataType = dataTypeKey is Guid dk
-                        ? await _dataTypes.GetAsync(dk).ConfigureAwait(false)
-                        : null;
-                    dataType ??= (await _dataTypes.GetByEditorAliasAsync(Constants.PropertyEditors.Aliases.TextBox).ConfigureAwait(false))
-                        .FirstOrDefault();
-                    if (dataType is null)
-                    {
-                        throw new InvalidOperationException($"Unable to resolve data type for property '{propAlias}'.");
-                    }
-
-                    var propertyType = new PropertyType(_shortStringHelper, dataType, propAlias)
-                    {
-                        Name = prop.TryGetProperty("name", out JsonElement pn) ? pn.GetString() ?? propAlias : propAlias,
-                        Description = prop.TryGetProperty("description", out JsonElement pd) && pd.ValueKind == JsonValueKind.String
-                            ? pd.GetString()
-                            : null,
-                        Mandatory = prop.TryGetProperty("mandatory", out JsonElement man) && man.GetBoolean(),
-                        MandatoryMessage = prop.TryGetProperty("mandatoryMessage", out JsonElement mm) && mm.ValueKind == JsonValueKind.String
-                            ? mm.GetString()
-                            : null,
-                        SortOrder = prop.TryGetProperty("sortOrder", out JsonElement sortEl) && sortEl.TryGetInt32(out int sort) ? sort : 0,
-                    };
-                    if (prop.TryGetProperty("key", out JsonElement propKeyEl) && propKeyEl.TryGetGuid(out Guid propKey))
-                    {
-                        propertyType.Key = propKey;
-                    }
-
-                    contentType.AddPropertyType(propertyType, groupAlias, groupName);
-                }
-
-                PropertyGroup? createdGroup = contentType.PropertyGroups.FirstOrDefault(g =>
-                    string.Equals(g.Alias, groupAlias, StringComparison.Ordinal));
-                if (createdGroup is not null
-                    && group.TryGetProperty("key", out JsonElement groupKeyEl)
-                    && groupKeyEl.TryGetGuid(out Guid groupKey))
-                {
-                    createdGroup.Key = groupKey;
-                }
-            }
-        }
-
-        if (root.TryGetProperty("compositions", out JsonElement compositions) && compositions.ValueKind == JsonValueKind.Array)
-        {
-            var compositionTypes = new List<IContentTypeComposition>();
-            foreach (JsonElement c in compositions.EnumerateArray())
-            {
-                Guid? ck = c.TryGetProperty("key", out JsonElement ckEl) && ckEl.TryGetGuid(out Guid ckg) ? ckg : null;
-                string? ca = c.TryGetProperty("alias", out JsonElement caEl) ? caEl.GetString() : null;
-                IContentType? composition = ck is Guid id ? _contentTypes.Get(id) : null;
-                composition ??= !string.IsNullOrWhiteSpace(ca) ? _contentTypes.Get(ca) : null;
-                if (composition is not null)
-                {
-                    compositionTypes.Add(composition);
-                }
-            }
-
-            if (compositionTypes.Count > 0)
-            {
-                contentType.ContentTypeComposition = compositionTypes;
-            }
-        }
-
-        if (root.TryGetProperty("allowedTemplates", out JsonElement templates) && templates.ValueKind == JsonValueKind.Array)
-        {
-            var allowed = new List<ITemplate>();
-            foreach (JsonElement templateElement in templates.EnumerateArray())
-            {
-                ITemplate? template = null;
-                if (templateElement.TryGetProperty("key", out JsonElement templateKeyEl)
-                    && templateKeyEl.TryGetGuid(out Guid templateKey))
-                {
-                    template = await _templates.GetAsync(templateKey).ConfigureAwait(false);
-                }
-
-                if (template is null
-                    && templateElement.TryGetProperty("alias", out JsonElement templateAliasEl)
-                    && templateAliasEl.GetString() is string templateAlias)
-                {
-                    template = await _templates.GetAsync(templateAlias).ConfigureAwait(false);
-                }
-
-                if (template is not null)
-                {
-                    allowed.Add(template);
-                }
-            }
-
-            contentType.AllowedTemplates = allowed;
-        }
-
-        if (root.TryGetProperty("defaultTemplateAlias", out JsonElement defaultTemplateEl)
-            && defaultTemplateEl.GetString() is string defaultTemplateAlias)
-        {
-            ITemplate? defaultTemplate = await _templates.GetAsync(defaultTemplateAlias).ConfigureAwait(false);
-            if (defaultTemplate is not null)
-            {
-                contentType.SetDefaultTemplate(defaultTemplate);
-            }
-        }
-
-        Attempt<ContentTypeOperationStatus> create =
-            await _scopes.WriteAsync(() => _contentTypes.CreateAsync(contentType, Constants.Security.SuperUserKey)).ConfigureAwait(false);
-        if (!create.Success)
-        {
-            throw new InvalidOperationException($"ContentType CreateAsync failed: {create.Result}");
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-    }
-
-    private async Task UpdateContentTypeAsync(
-        SnapshotItemKind kind,
-        string identity,
-        string? logicalAlias,
-        string canonicalData,
-        CancellationToken cancellationToken)
-    {
-        Guid? key = TryParseKey(identity);
-        IContentType? contentType = key is Guid k ? _contentTypes.Get(k) : null;
-        contentType ??= !string.IsNullOrWhiteSpace(logicalAlias) ? _contentTypes.Get(logicalAlias) : null;
-        if (contentType is null)
-        {
-            throw new InvalidOperationException("ContentType not found for update.");
-        }
-
-        using var doc = JsonDocument.Parse(canonicalData);
-        JsonElement root = doc.RootElement;
-        if (root.TryGetProperty("name", out JsonElement nameEl))
-        {
-            contentType.Name = nameEl.GetString() ?? contentType.Name;
-        }
-
-        void ApplyProps(JsonElement props)
-        {
-            foreach (JsonElement prop in props.EnumerateArray())
-            {
-                string? alias = prop.TryGetProperty("alias", out JsonElement a) ? a.GetString() : null;
-                if (string.IsNullOrWhiteSpace(alias))
-                {
-                    continue;
-                }
-
-                IPropertyType? property = contentType.PropertyTypes.FirstOrDefault(p =>
-                    string.Equals(p.Alias, alias, StringComparison.Ordinal));
-                if (property is null)
-                {
-                    continue;
-                }
-
-                if (prop.TryGetProperty("mandatory", out JsonElement man))
-                {
-                    property.Mandatory = man.GetBoolean();
-                }
-
-                if (prop.TryGetProperty("mandatoryMessage", out JsonElement mm))
-                {
-                    property.MandatoryMessage = mm.ValueKind == JsonValueKind.String ? mm.GetString() : null;
-                }
-
-                if (prop.TryGetProperty("name", out JsonElement pn) && pn.GetString() is string propName)
-                {
-                    property.Name = propName;
-                }
-
-                if (prop.TryGetProperty("key", out JsonElement propKeyEl)
-                    && propKeyEl.TryGetGuid(out Guid propKey)
-                    && property.Key != propKey)
-                {
-                    property.Key = propKey;
-                }
-            }
-        }
-
-        if (root.TryGetProperty("propertyGroups", out JsonElement groups) && groups.ValueKind == JsonValueKind.Array)
-        {
-            foreach (JsonElement group in groups.EnumerateArray())
-            {
-                if (group.TryGetProperty("alias", out JsonElement groupAliasEl)
-                    && groupAliasEl.GetString() is string groupAlias
-                    && group.TryGetProperty("key", out JsonElement groupKeyEl)
-                    && groupKeyEl.TryGetGuid(out Guid groupKey))
-                {
-                    PropertyGroup? existingGroup = contentType.PropertyGroups.FirstOrDefault(g =>
-                        string.Equals(g.Alias, groupAlias, StringComparison.Ordinal));
-                    if (existingGroup is not null && existingGroup.Key != groupKey)
-                    {
-                        existingGroup.Key = groupKey;
-                    }
-                }
-
-                if (group.TryGetProperty("properties", out JsonElement props) && props.ValueKind == JsonValueKind.Array)
-                {
-                    ApplyProps(props);
-                }
-            }
-        }
-
-        if (root.TryGetProperty("orphanProperties", out JsonElement orphans) && orphans.ValueKind == JsonValueKind.Array)
-        {
-            ApplyProps(orphans);
-        }
-
-        Attempt<ContentTypeOperationStatus> update =
-            await _scopes.WriteAsync(() => _contentTypes.UpdateAsync(contentType, Constants.Security.SuperUserKey)).ConfigureAwait(false);
-        if (!update.Success)
-        {
-            throw new InvalidOperationException($"ContentType UpdateAsync failed: {update.Result}");
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-        _ = kind;
-    }
-
     private async Task DeleteContentTypeAsync(string identity, string? logicalAlias, CancellationToken cancellationToken)
     {
-        Guid? key = TryParseKey(identity);
-        IContentType? contentType = key is Guid k ? _contentTypes.Get(k) : null;
-        contentType ??= !string.IsNullOrWhiteSpace(logicalAlias) ? _contentTypes.Get(logicalAlias) : null;
+        IContentType? contentType = FindContentType(identity, logicalAlias);
         if (contentType is null)
         {
             return;
@@ -874,7 +468,7 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
             ? ik.GetString() ?? throw new InvalidOperationException("itemKey")
             : root.GetProperty("name").GetString() ?? throw new InvalidOperationException("name");
 
-        var item = new DictionaryItem(itemKey) { Key = key };
+        var item = new DictionaryItem(await FindDictionaryParentAsync(root).ConfigureAwait(false), itemKey) { Key = key };
         item.Translations = await ReadDictionaryTranslationsAsync(root).ConfigureAwait(false);
 
         Attempt<IDictionaryItem, DictionaryItemOperationStatus> create =
@@ -900,6 +494,24 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         using (var doc = JsonDocument.Parse(canonicalData))
         {
             item.Translations = await ReadDictionaryTranslationsAsync(doc.RootElement).ConfigureAwait(false);
+            if (doc.RootElement.TryGetProperty("itemKey", out JsonElement itemKey) && itemKey.GetString() is { Length: > 0 } renamed)
+            {
+                item.ItemKey = renamed;
+            }
+
+            Guid? parent = await FindDictionaryParentAsync(doc.RootElement).ConfigureAwait(false);
+            if (item.ParentId != parent)
+            {
+                Attempt<IDictionaryItem, DictionaryItemOperationStatus> move = await _scopes
+                    .WriteAsync(() => _dictionary.MoveAsync(item, parent, Constants.Security.SuperUserKey))
+                    .ConfigureAwait(false);
+                if (!move.Success)
+                {
+                    throw new InvalidOperationException($"Dictionary MoveAsync failed: {move.Status}");
+                }
+
+                item = move.Result;
+            }
         }
 
         Attempt<IDictionaryItem, DictionaryItemOperationStatus> update =
@@ -910,6 +522,18 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         }
 
         cancellationToken.ThrowIfCancellationRequested();
+    }
+
+    private async Task<Guid?> FindDictionaryParentAsync(JsonElement root)
+    {
+        if (!root.TryGetProperty("parentId", out JsonElement value) || value.ValueKind != JsonValueKind.String || !value.TryGetGuid(out Guid parent))
+        {
+            return null;
+        }
+
+        return await _dictionary.GetAsync(parent).ConfigureAwait(false) is not null
+            ? parent
+            : throw new InvalidOperationException("The dictionary item it belongs under is not on this site. Deploy that as well.");
     }
 
     private async Task<IReadOnlyList<IDictionaryTranslation>> ReadDictionaryTranslationsAsync(JsonElement root)
@@ -967,32 +591,9 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
     {
         using var doc = JsonDocument.Parse(canonicalData);
         JsonElement root = doc.RootElement;
-        string iso = root.TryGetProperty("isoCode", out JsonElement isoEl)
-            ? isoEl.GetString() ?? throw new InvalidOperationException("isoCode")
-            : throw new InvalidOperationException("isoCode");
-        string cultureName = root.TryGetProperty("cultureName", out JsonElement cultureEl) && cultureEl.ValueKind == JsonValueKind.String
-            ? cultureEl.GetString() ?? iso
-            : iso;
-        var language = new Language(iso, cultureName);
-        if (root.TryGetProperty("key", out JsonElement keyEl) && keyEl.TryGetGuid(out Guid key))
-        {
-            language.Key = key;
-        }
-
-        if (root.TryGetProperty("isDefault", out JsonElement defaultEl) && defaultEl.ValueKind is JsonValueKind.True or JsonValueKind.False)
-        {
-            language.IsDefault = defaultEl.GetBoolean();
-        }
-
-        if (root.TryGetProperty("isMandatory", out JsonElement mandatoryEl) && mandatoryEl.ValueKind is JsonValueKind.True or JsonValueKind.False)
-        {
-            language.IsMandatory = mandatoryEl.GetBoolean();
-        }
-
-        if (root.TryGetProperty("fallbackIsoCode", out JsonElement fallbackEl) && fallbackEl.ValueKind == JsonValueKind.String)
-        {
-            language.FallbackIsoCode = fallbackEl.GetString();
-        }
+        string iso = root.GetProperty("isoCode").GetString() ?? throw new InvalidOperationException("isoCode");
+        var language = new Language(iso, iso);
+        Fill(language, root);
 
         Attempt<ILanguage, LanguageOperationStatus> create =
             await _scopes.WriteAsync(() => _languages.CreateAsync(language, Constants.Security.SuperUserKey)).ConfigureAwait(false);
@@ -1006,9 +607,13 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
 
     private async Task UpdateLanguageAsync(string identity, string? logicalAlias, string canonicalData, CancellationToken cancellationToken)
     {
-        string iso = logicalAlias ?? identity;
-        ILanguage? language = await _languages.GetAsync(iso).ConfigureAwait(false)
+        ILanguage language = await FindLanguageAsync(identity, logicalAlias).ConfigureAwait(false)
             ?? throw new InvalidOperationException("Language not found.");
+        using (var doc = JsonDocument.Parse(canonicalData))
+        {
+            Fill(language, doc.RootElement);
+        }
+
         Attempt<ILanguage, LanguageOperationStatus> update =
             await _scopes.WriteAsync(() => _languages.UpdateAsync(language, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!update.Success)
@@ -1017,13 +622,23 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        _ = canonicalData;
+    }
+
+    private static void Fill(ILanguage language, JsonElement root)
+    {
+        if (root.TryGetProperty("cultureName", out JsonElement name) && name.GetString() is { Length: > 0 } cultureName)
+        {
+            language.CultureName = cultureName;
+        }
+
+        language.IsDefault = root.TryGetProperty("isDefault", out JsonElement isDefault) && isDefault.ValueKind == JsonValueKind.True;
+        language.IsMandatory = root.TryGetProperty("isMandatory", out JsonElement mandatory) && mandatory.ValueKind == JsonValueKind.True;
+        language.FallbackIsoCode = root.TryGetProperty("fallbackIsoCode", out JsonElement fallback) ? fallback.GetString() : null;
     }
 
     private async Task DeleteLanguageAsync(string identity, string? logicalAlias, CancellationToken cancellationToken)
     {
-        string iso = logicalAlias ?? identity;
-        ILanguage? language = await _languages.GetAsync(iso).ConfigureAwait(false);
+        ILanguage? language = await FindLanguageAsync(identity, logicalAlias).ConfigureAwait(false);
         if (language is null)
         {
             return;
@@ -1037,6 +652,36 @@ public sealed class LocalUmbracoSchemaMutationAdapter : ISchemaMutationAdapter
         }
 
         cancellationToken.ThrowIfCancellationRequested();
+    }
+
+    private IContentType? FindContentType(string identity, string? logicalAlias)
+    {
+        string? alias = NormalizeAlias(logicalAlias) ?? NormalizeAlias(identity);
+        return (TryParseKey(identity) is Guid key ? _contentTypes.Get(key) : null)
+            ?? (alias is null ? null : _contentTypes.Get(alias));
+    }
+
+    private async Task<IDataType?> FindDataTypeAsync(string identity, string? logicalAlias)
+    {
+        if (TryParseKey(identity) is Guid key && await _dataTypes.GetAsync(key).ConfigureAwait(false) is { } byKey)
+        {
+            return byKey;
+        }
+
+        string? name = NormalizeAlias(logicalAlias) ?? NormalizeAlias(identity);
+        return name is null
+            ? null
+            : (await _dataTypes.GetAllAsync(Array.Empty<Guid>()).ConfigureAwait(false))
+                .FirstOrDefault(d => string.Equals(d.Name, name, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async Task<ILanguage?> FindLanguageAsync(string identity, string? logicalAlias)
+    {
+        Guid? key = TryParseKey(identity);
+        string? iso = NormalizeAlias(logicalAlias) ?? NormalizeAlias(identity);
+        return (await _languages.GetAllAsync().ConfigureAwait(false)).FirstOrDefault(l =>
+            string.Equals(l.IsoCode, iso, StringComparison.OrdinalIgnoreCase)
+            || LanguageSnapshotCollector.StableLanguageKey(l.IsoCode) == key);
     }
 
     private static Guid? TryParseKey(string identity)

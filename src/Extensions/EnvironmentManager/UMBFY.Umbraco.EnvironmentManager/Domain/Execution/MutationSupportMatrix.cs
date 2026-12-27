@@ -30,6 +30,7 @@ public static class MutationSupportMatrix
             (SnapshotItemKind.Language, PlanOperation.Create) => true,
             (SnapshotItemKind.Language, PlanOperation.Update) => true,
             (SnapshotItemKind.Language, PlanOperation.Delete) => true,
+            (SnapshotItemKind.Content or SnapshotItemKind.Media, PlanOperation.Create or PlanOperation.Update or PlanOperation.Delete) => true,
             (_, PlanOperation.NoOp) => true,
             _ => false,
         };
@@ -45,6 +46,8 @@ public static class MutationSupportMatrix
             SnapshotItemKind.DictionaryItem => "SchemaMutation.DictionaryItem",
             SnapshotItemKind.Language => "SchemaMutation.Language",
             SnapshotItemKind.Domain => "SchemaMutation.Domain",
+            SnapshotItemKind.Content => "ContentMutation.Content",
+            SnapshotItemKind.Media => "ContentMutation.Media",
             _ => "SchemaMutation.Unsupported",
         };
 }

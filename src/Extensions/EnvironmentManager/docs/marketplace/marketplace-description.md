@@ -1,9 +1,10 @@
 # UMBFY Environment Manager
 
-Compare, plan, approve, promote, verify, and recover Umbraco schema across Local, Dev, Staging, and Production — with deny-by-default mutation and logical-environment licensing.
+Push and pull Umbraco schema, content and media, with preview, approval, verification and rollback, across Local, Dev, Staging, and Production — with deny-by-default mutation and logical-environment licensing.
 
 ## What it does
 
+- Push or pull pages, media and document types from their menu, with what they need
 - Register environments and test secure peer connectivity
 - Capture schema snapshots and compare environments
 - Detect drift, map dependencies, and assess promotion impact
@@ -33,7 +34,7 @@ Paid features require a valid RS256 signed license. Hub unavailability never gra
 
 ## Non-goals
 
-Does not sync content or media, deploy application binaries, or perform full database restore. Hub is not required for Free capabilities.
+Does not deploy members, users or application binaries, or perform full database restore. Hub is not required for Free capabilities.
 
 ## Documentation & support
 

@@ -20,7 +20,11 @@ public sealed record DeployPreview(
     EnvironmentComparison? Comparison,
     IReadOnlyList<EnvironmentDifference> Differences,
     DeploymentRule Rule,
-    string? RefusalReason);
+    string? RefusalReason)
+{
+    /// <summary>What to know before overwriting an item, by the stable key of its difference.</summary>
+    public IReadOnlyDictionary<string, string> Warnings { get; init; } = new Dictionary<string, string>();
+}
 
 /// <param name="ComparisonId">The preview the person looked at.</param>
 /// <param name="DifferenceKeys">What they ticked.</param>

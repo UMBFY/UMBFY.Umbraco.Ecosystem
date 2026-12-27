@@ -5,6 +5,7 @@ using UMBFY.Umbraco.EnvironmentManager.Api.Models;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Comparison;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
+using UMBFY.Umbraco.EnvironmentManager.Security;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
 using Umbraco.Cms.Core.Security;
@@ -22,13 +23,16 @@ namespace UMBFY.Umbraco.EnvironmentManager.Api;
 public sealed class ComparisonsController : ManagementApiControllerBase
 {
     private readonly IEnvironmentComparisonService _comparisons;
+    private readonly ContentScopeAccess _contentAccess;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
 
     public ComparisonsController(
         IEnvironmentComparisonService comparisons,
+        ContentScopeAccess contentAccess,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor)
     {
         _comparisons = comparisons;
+        _contentAccess = contentAccess;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
     }
 
@@ -125,7 +129,8 @@ public sealed class ComparisonsController : ManagementApiControllerBase
         [FromQuery] int take = 50,
         CancellationToken cancellationToken = default)
     {
-        if (CurrentUser() is null)
+        var user = CurrentUser();
+        if (user is null)
         {
             return Unauthorized();
         }
@@ -149,6 +154,11 @@ public sealed class ComparisonsController : ManagementApiControllerBase
             ComparisonDetailPage page = await _comparisons
                 .GetDifferencesAsync(comparisonId, stateFilter, kindFilter, search, skip, take, cancellationToken)
                 .ConfigureAwait(false);
+
+            if (!_contentAccess.MayRead(user, page.Comparison))
+            {
+                return PermissionResults.ContentOutOfReach();
+            }
 
             return Ok(new ComparisonDetailResponseModel
             {

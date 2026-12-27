@@ -24,7 +24,8 @@ public sealed class RecoveryPlanEngine
         string createdBy,
         RecoveryMode mode = RecoveryMode.FullManagedState,
         IReadOnlySet<string>? selectedStableKeys = null,
-        Guid? planId = null)
+        Guid? planId = null,
+        DependencyAnalysis? baselineDependencies = null)
     {
         Ensure.NotNull(assessment, nameof(assessment));
         Ensure.NotNull(deployment, nameof(deployment));
@@ -56,6 +57,13 @@ public sealed class RecoveryPlanEngine
             topoIndex[topoOrder[i]] = i;
         }
 
+        // What was deleted is not in the observed graph, only in that of the state to go back to.
+        Dictionary<string, int> restoreIndex = baselineDependencies is null
+            ? topoIndex
+            : baselineDependencies.Order.OrderedStableKeys
+                .Select((key, index) => (key, index))
+                .ToDictionary(k => k.key, k => k.index, StringComparer.Ordinal);
+
         List<RecoveryRecommendedOperation> candidates = assessment.RecommendedOperations
             .Where(o => o.Operation is RecoveryOperation.RestoreDeleted
                 or RecoveryOperation.RestoreModified
@@ -74,7 +82,7 @@ public sealed class RecoveryPlanEngine
         // Restore* first (dependency order: dependencies before dependents), then RemoveCreated (reverse).
         List<RecoveryRecommendedOperation> restores = candidates
             .Where(o => o.Operation is RecoveryOperation.RestoreDeleted or RecoveryOperation.RestoreModified)
-            .OrderBy(o => TopoOrOriginal(o.StableKey, topoIndex, originalSequence, ascending: true))
+            .OrderBy(o => TopoOrOriginal(o.StableKey, restoreIndex, originalSequence, ascending: true))
             .ThenBy(o => o.StableKey, StringComparer.Ordinal)
             .ToList();
 

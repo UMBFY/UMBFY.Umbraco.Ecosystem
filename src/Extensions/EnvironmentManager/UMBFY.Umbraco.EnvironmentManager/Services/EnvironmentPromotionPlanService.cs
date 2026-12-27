@@ -201,11 +201,17 @@ public sealed class EnvironmentPromotionPlanService : IEnvironmentPromotionPlanS
             return mismatch;
         }
 
+        EnvironmentSnapshot? plannedSource = await _snapshots
+            .GetBySnapshotIdAsync(plan.SourceSnapshotId, cancellationToken)
+            .ConfigureAwait(false);
+        EnvironmentSnapshot? plannedTarget = await _snapshots
+            .GetBySnapshotIdAsync(plan.TargetSnapshotId, cancellationToken)
+            .ConfigureAwait(false);
         EnvironmentSnapshot? latestSource = await _snapshots
-            .GetLatestSuccessfulAsync(plan.SourceEnvironmentId, cancellationToken)
+            .GetLatestSuccessfulAsync(plan.SourceEnvironmentId, plannedSource?.Scope, cancellationToken)
             .ConfigureAwait(false);
         EnvironmentSnapshot? latestTarget = await _snapshots
-            .GetLatestSuccessfulAsync(plan.TargetEnvironmentId, cancellationToken)
+            .GetLatestSuccessfulAsync(plan.TargetEnvironmentId, plannedTarget?.Scope, cancellationToken)
             .ConfigureAwait(false);
 
         string? currentSourceFp = latestSource?.StateFingerprint;

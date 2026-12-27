@@ -7,11 +7,14 @@ public interface ISnapshotCaptureService
 {
     Task<EnvironmentSnapshot> CaptureAsync(Guid environmentId, string? actor = null, CancellationToken cancellationToken = default);
 
+    /// <summary>Captures the content and media of <paramref name="scope"/> as well as the schema.</summary>
+    Task<EnvironmentSnapshot> CaptureAsync(Guid environmentId, ContentScope? scope, string? actor, CancellationToken cancellationToken);
+
     /// <summary>
     /// Builds a read-only snapshot of the current local Umbraco installation without persistence.
     /// Used by the remote protocol GET /snapshot endpoint.
     /// </summary>
-    Task<EnvironmentSnapshot> BuildLocalInstallSnapshotAsync(CancellationToken cancellationToken = default);
+    Task<EnvironmentSnapshot> BuildLocalInstallSnapshotAsync(ContentScope? scope = null, CancellationToken cancellationToken = default);
 
     Task<EnvironmentSnapshot?> GetAsync(Guid environmentId, Guid snapshotId, CancellationToken cancellationToken = default);
 

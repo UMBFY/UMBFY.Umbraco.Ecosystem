@@ -1,4 +1,5 @@
 using UMBFY.Umbraco.EnvironmentManager.Domain.Deploy;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
 
 namespace UMBFY.Umbraco.EnvironmentManager.Contracts;
 
@@ -8,11 +9,15 @@ namespace UMBFY.Umbraco.EnvironmentManager.Contracts;
 /// </summary>
 public interface IEnvironmentDeployService
 {
-    /// <summary>Reads both sites as they are now and lists what differs. Changes nothing.</summary>
+    /// <summary>
+    /// Reads both sites as they are now and lists what differs. Changes nothing. Without <paramref name="content"/> that
+    /// is the schema; with it, those documents and media, and only the schema they need.
+    /// </summary>
     Task<DeployPreview> PreviewAsync(
         Guid sourceEnvironmentId,
         Guid targetEnvironmentId,
         DeployActor actor,
+        ContentScope? content = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>

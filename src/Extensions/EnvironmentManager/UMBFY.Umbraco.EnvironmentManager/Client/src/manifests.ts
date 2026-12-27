@@ -1,3 +1,4 @@
+import { DEPLOY_ENTITY_TYPES } from "./ui/deploy-item.js";
 import { UMBFY_EM_PERMISSIONS, UMBFY_ENVIRONMENT_MANAGER_SECTION_ALIAS } from "./constants.js";
 
 const sectionCondition = {
@@ -220,7 +221,36 @@ export const manifests: Array<UmbExtensionManifest> = [
       description: `#environmentManager_permission${verb}Description`,
     },
   }) as UmbExtensionManifest),
+  {
+    type: "condition",
+    alias: "UMBFY.EnvironmentManager.Condition.CanDeploy",
+    name: "Environment Manager Can Deploy Condition",
+    api: () => import("./conditions/can-deploy.condition.js"),
+  } as unknown as UmbExtensionManifest,
+  // On documents, media and document types: in the tree, and under Actions in the editor.
+  ...(["push", "pull"] as const).map((direction, index) => ({
+    type: "entityAction",
+    kind: "default",
+    alias: `UMBFY.EnvironmentManager.EntityAction.${direction === "push" ? "Push" : "Pull"}`,
+    name: `Environment Manager ${direction} Entity Action`,
+    weight: 60 - index,
+    forEntityTypes: [...DEPLOY_ENTITY_TYPES],
+    api: () => import("./actions/deploy.action.js"),
+    meta: {
+      icon: direction === "push" ? "icon-cloud-upload" : "icon-download-alt",
+      label: `#environmentManager_${direction}`,
+      additionalOptions: true,
+      direction,
+    },
+    conditions: [{ alias: "UMBFY.EnvironmentManager.Condition.CanDeploy" }],
+  }) as unknown as UmbExtensionManifest),
   // Modals
+  {
+    type: "modal",
+    alias: "UMBFY.EnvironmentManager.Modal.DeployItem",
+    name: "Environment Manager Deploy Item Modal",
+    element: () => import("./modals/deploy-item.modal.element.js"),
+  },
   {
     type: "modal",
     alias: "UMBFY.EnvironmentManager.Modal.DifferenceDetails",

@@ -1,10 +1,11 @@
 # UMBFY Environment Manager — quick start
 
-Compare Umbraco **schema** between environments, plan a promotion, have it approved, execute it, and verify the
-result afterwards. Document types, element types, data types, templates, dictionary items and languages.
+Compare Umbraco **schema, content and media** between environments, plan a promotion, have it approved, execute it, and verify the
+result afterwards. Document types, element types, data types, templates, dictionary items and languages; pages and media with **Push to…** and **Pull from…** in their menu
+([how that works](../../../src/Extensions/EnvironmentManager/docs/operations/content.md)).
 
 > **Release candidate (`1.0.0-rc.1`).** Not published to nuget.org and not claiming Marketplace approval or cloud
-> certification. It mutates schema on real environments: try it between Local and Dev before you point it at
+> certification. It changes real environments: try it between Local and Dev before you point it at
 > anything that matters.
 
 | | |
@@ -15,8 +16,7 @@ result afterwards. Document types, element types, data types, templates, diction
 
 ### What it deliberately does not do
 
-Content and media sync, application or NuGet deployment, and database backup/restore are all **out of scope**. It
-moves schema only.
+Members and users, application or NuGet deployment, and database backup/restore are all **out of scope**.
 
 ## 1. Install on every environment
 

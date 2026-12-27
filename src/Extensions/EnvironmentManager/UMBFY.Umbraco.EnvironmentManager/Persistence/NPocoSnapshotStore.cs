@@ -50,7 +50,7 @@ public sealed class NPocoSnapshotStore : ISnapshotStore
 
         if (snapshot.IsSuccessful)
         {
-            ApplyRetention(scope, snapshot.EnvironmentId);
+            ApplyRetention(scope, snapshot.EnvironmentId, snapshot.Scope is not null);
         }
 
         scope.Complete();
@@ -101,24 +101,31 @@ public sealed class NPocoSnapshotStore : ISnapshotStore
 
     public Task<EnvironmentSnapshot?> GetLatestSuccessfulAsync(
         Guid environmentId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        GetLatestSuccessfulAsync(environmentId, scope: null, cancellationToken);
+
+    public Task<EnvironmentSnapshot?> GetLatestSuccessfulAsync(
+        Guid environmentId,
+        ContentScope? scope,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
-        SnapshotDto? header = scope.Database.FirstOrDefault<SnapshotDto>(
+        using IScope database = _scopeProvider.CreateScope(autoComplete: true);
+        SnapshotDto? header = database.Database.FirstOrDefault<SnapshotDto>(
             $"""
              SELECT * FROM {EnvironmentManagerConstants.SnapshotsTableName}
-             WHERE environmentId = @0 AND status = @1
+             WHERE environmentId = @0 AND status = @1 AND {(scope is null ? "contentScope IS NULL" : "contentScope = @2")}
              ORDER BY capturedUtc DESC
              """,
             environmentId,
-            (int)SnapshotCaptureStatus.Completed);
+            (int)SnapshotCaptureStatus.Completed,
+            scope?.Serialize() ?? string.Empty);
         if (header is null)
         {
             return Task.FromResult<EnvironmentSnapshot?>(null);
         }
 
-        List<SnapshotItemDto> items = scope.Database.Fetch<SnapshotItemDto>(
+        List<SnapshotItemDto> items = database.Database.Fetch<SnapshotItemDto>(
             $"SELECT * FROM {EnvironmentManagerConstants.SnapshotItemsTableName} WHERE snapshotId = @0",
             header.Id);
         return Task.FromResult<EnvironmentSnapshot?>(FromDto(header, items));
@@ -139,7 +146,7 @@ public sealed class NPocoSnapshotStore : ISnapshotStore
         List<SnapshotDto> rows = scope.Database.Fetch<SnapshotDto>(
             $"""
              SELECT * FROM {EnvironmentManagerConstants.SnapshotsTableName}
-             WHERE environmentId = @0
+             WHERE environmentId = @0 AND contentScope IS NULL
              ORDER BY capturedUtc DESC
              """,
             environmentId);
@@ -157,12 +164,13 @@ public sealed class NPocoSnapshotStore : ISnapshotStore
         cancellationToken.ThrowIfCancellationRequested();
         using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
         int count = scope.Database.ExecuteScalar<int>(
-            $"SELECT COUNT(*) FROM {EnvironmentManagerConstants.SnapshotsTableName} WHERE environmentId = @0",
+            $"SELECT COUNT(*) FROM {EnvironmentManagerConstants.SnapshotsTableName} WHERE environmentId = @0 AND contentScope IS NULL",
             environmentId);
         return Task.FromResult(count);
     }
 
-    private void ApplyRetention(IScope scope, Guid environmentId)
+    // Content snapshots have their own count, so that deploying pages does not push out the schema history.
+    private void ApplyRetention(IScope scope, Guid environmentId, bool withContent)
     {
         int retain = _options.CurrentValue.SnapshotRetentionCount;
         if (retain <= 0)
@@ -174,7 +182,7 @@ public sealed class NPocoSnapshotStore : ISnapshotStore
         List<SnapshotDto> successful = scope.Database.Fetch<SnapshotDto>(
             $"""
              SELECT * FROM {EnvironmentManagerConstants.SnapshotsTableName}
-             WHERE environmentId = @0 AND status = @1
+             WHERE environmentId = @0 AND status = @1 AND contentScope {(withContent ? "IS NOT NULL" : "IS NULL")}
              ORDER BY capturedUtc DESC
              """,
             environmentId,
@@ -283,6 +291,7 @@ public sealed class NPocoSnapshotStore : ISnapshotStore
             CollectorDurationsJson = snapshot.CollectorDurationsMs.Count == 0
                 ? null
                 : JsonSerializer.Serialize(snapshot.CollectorDurationsMs, JsonOptions),
+            ContentScope = snapshot.Scope?.Serialize(),
         };
 
     private static SnapshotItemDto ToItemDto(Guid snapshotId, SnapshotItem item) =>
@@ -356,7 +365,8 @@ public sealed class NPocoSnapshotStore : ISnapshotStore
             header.StateFingerprint,
             header.ErrorCode,
             header.ErrorMessage,
-            durations);
+            durations,
+            ContentScope.Deserialize(header.ContentScope));
     }
 }
 
@@ -380,7 +390,7 @@ public sealed class InMemorySnapshotStore : ISnapshotStore
         if (retain > 0 && snapshot.IsSuccessful)
         {
             List<EnvironmentSnapshot> successful = _snapshots.Values
-                .Where(s => s.EnvironmentId == snapshot.EnvironmentId && s.IsSuccessful)
+                .Where(s => s.EnvironmentId == snapshot.EnvironmentId && s.IsSuccessful && s.Scope is null == snapshot.Scope is null)
                 .OrderByDescending(s => s.CapturedUtc)
                 .ToList();
             foreach (EnvironmentSnapshot obsolete in successful.Skip(retain))
@@ -418,11 +428,17 @@ public sealed class InMemorySnapshotStore : ISnapshotStore
 
     public Task<EnvironmentSnapshot?> GetLatestSuccessfulAsync(
         Guid environmentId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        GetLatestSuccessfulAsync(environmentId, scope: null, cancellationToken);
+
+    public Task<EnvironmentSnapshot?> GetLatestSuccessfulAsync(
+        Guid environmentId,
+        ContentScope? scope,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         EnvironmentSnapshot? latest = _snapshots.Values
-            .Where(s => s.EnvironmentId == environmentId && s.IsSuccessful)
+            .Where(s => s.EnvironmentId == environmentId && s.IsSuccessful && s.Scope?.Serialize() == scope?.Serialize())
             .OrderByDescending(s => s.CapturedUtc)
             .FirstOrDefault();
         return Task.FromResult(latest);

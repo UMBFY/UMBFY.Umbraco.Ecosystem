@@ -7,6 +7,8 @@
 - **Turn on "Accept deployments" on every site you deploy to** (Settings, or
   `UMBFY:EnvironmentManager:AllowInboundDeployments`). It is off by default, also on a site that took deployments
   before. Upgrade the target as well: an older target cannot say that it accepts deployments.
+- **Upgrade both sites together.** Snapshots hold more now, so a site cannot compare with an older version, and
+  deployments made with an older version cannot be rolled back.
 - **Give user groups the new permissions** if people other than administrators use the package. Managing environments,
   approving and rejecting now need one.
 
@@ -17,6 +19,17 @@
   `ManageEnvironments` or `ApprovePromotion`.
 - The key to compare with a site could also change it. There are now two keys: one compares, one also deploys, and a
   site only takes deployments while it accepts them.
+
+### Fixed: deploying schema
+
+- **Updating a data type or document type only changed its name and a few property fields.** Settings, groups,
+  compositions, templates, allowed types, icon, and added or removed properties were not carried over. They are now.
+- A new data type arrived without its settings, and as a Label when the target did not have its editor. It is refused
+  now, with the name of the missing editor.
+- Updating a language did nothing, and a dictionary item lost its parent.
+- A template and a document type with the same alias could be deployed with each other's data.
+- **Rolling back a deployment to another site changed the local site.** It changes the target now.
+- Deleting or rolling back types that allow each other below them, or that have a composition, stopped half way.
 
 ### Changed
 
@@ -43,6 +56,9 @@
 
 ### Added
 
+- **Push and pull content and media.** "Push to…" and "Pull from…" on pages, media and document types, with what is below
+  them, the media they use and the schema they need. See [Push and pull](docs/operations/content.md).
+- A warning when an item was edited on the target since it was last deployed there.
 - **Permissions for user groups**: manage environments, deploy, approve, verify and roll back.
 - A connection code says whether the other site may only compare or also deploy.
 - `POST /deploy/preview`, `POST /deploy`, `POST /deploy/approved/{id}` and `GET /deploy/pending`.
