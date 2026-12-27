@@ -118,6 +118,8 @@ Until then, items referenced only by that editor look unreferenced — worth kno
 | **Professional** | + Safe Delete *RequireConfirmation* / *Block*, **Publish Guard**, **Content Health**, **Impact** |
 | **Agency** | + multilingual validation, custom reference providers, reporting |
 
+On a development host (`localhost`, `*.localhost`, `*.local`, `*.test`) every feature works without a licence.
+
 Licensing **downgrades, it never blocks**. On a Free site, a configured `Block` policy behaves as
 `Warn` and Publish Guard stands down, so deleting and publishing keep working — your site is never
 held hostage to a licence. Paid screens show what the feature needs and a link to the plans, rather

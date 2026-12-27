@@ -5,6 +5,10 @@
 
 ### Changed
 
+- **Every feature works without a licence on development hosts** (`localhost`, loopback, `*.localhost`, `*.local`,
+  `*.test`), as the Hub says and as the Starter Kit and Content Studio do. Publish Guard and a Safe Delete mode set to
+  confirm or block now also apply there. Live sites need a licence as before.
+
 - **Content Health stands under UMBFY › Content Guard** instead of as a tab in Content (Hub 1.1.0 or newer). Old links lead
   there. People who may open Content but have no UMBFY item in the top bar keep the tab.
 

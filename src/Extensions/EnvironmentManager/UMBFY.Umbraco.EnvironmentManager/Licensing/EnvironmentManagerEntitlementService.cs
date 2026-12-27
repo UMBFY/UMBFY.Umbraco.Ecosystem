@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.EnvironmentManager.Licensing;
 /// <summary>
 /// Capability entitlement evaluator for Environment Manager.
 /// Free capabilities work without Hub connectivity. Paid capabilities require a valid signed license
-/// (or Hub-reported usable license with mapped edition). Hub unavailability never grants paid access.
+/// (or Hub-reported usable license with mapped edition), except on development hosts, which have everything. Hub unavailability never grants paid access.
 /// </summary>
 public sealed class EnvironmentManagerEntitlementService : IUmbfyEntitlementService
 {
@@ -15,17 +15,20 @@ public sealed class EnvironmentManagerEntitlementService : IUmbfyEntitlementServ
     private readonly ISignedLicenseValidator _validator;
     private readonly IEnvironmentManagerLicenseStore _store;
     private readonly ILogger<EnvironmentManagerEntitlementService> _logger;
+    private readonly EnvironmentManagerDevelopmentHost? _development;
 
     public EnvironmentManagerEntitlementService(
         IUmbfyLicenseContext licenseContext,
         ISignedLicenseValidator validator,
         IEnvironmentManagerLicenseStore store,
-        ILogger<EnvironmentManagerEntitlementService> logger)
+        ILogger<EnvironmentManagerEntitlementService> logger,
+        EnvironmentManagerDevelopmentHost? development = null)
     {
         _licenseContext = licenseContext;
         _validator = validator;
         _store = store;
         _logger = logger;
+        _development = development;
     }
 
     public async Task<EntitlementDecision> EvaluateAsync(
@@ -54,6 +57,17 @@ public sealed class EnvironmentManagerEntitlementService : IUmbfyEntitlementServ
                 EnvironmentManagerEntitlementPolicy.EditionFree,
                 UmbfyLicenseState.Active,
                 "Free edition capability.");
+        }
+
+        if (_development?.IsCurrent == true
+            && EnvironmentManagerCapabilities.All.Contains(cap, StringComparer.OrdinalIgnoreCase))
+        {
+            return EntitlementDecision.Allow(
+                packageId,
+                cap,
+                EnvironmentManagerDevelopmentHost.Edition,
+                UmbfyLicenseState.Active,
+                "Development host: no licence needed.");
         }
 
         // Prefer locally activated signed license (offline-capable).

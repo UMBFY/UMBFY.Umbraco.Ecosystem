@@ -1,5 +1,8 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using UMBFY.Umbraco.Shared.Licensing;
+using UMBFY.Umbraco.Shared.Licensing.Entitlements;
+using IHostingEnvironment = Umbraco.Cms.Core.Hosting.IHostingEnvironment;
 
 namespace UMBFY.Umbraco.ContentGuard.Licensing;
 
@@ -30,6 +33,11 @@ public sealed class ContentGuardLicenseGate : IContentGuardLicenseGate
 
     public Task<UmbfyLicenseInfo> EvaluateAsync(CancellationToken cancellationToken = default)
     {
+        if (IsDevelopmentHost())
+        {
+            return Task.FromResult(DevelopmentHost());
+        }
+
         // Hub is optional. Requiring IUmbfyLicenseContext in the constructor broke
         // standalone Content Guard installs (no Hub) at DI validation / boot.
         IUmbfyLicenseContext? licenses = _services.GetService<IUmbfyLicenseContext>();
@@ -40,6 +48,26 @@ public sealed class ContentGuardLicenseGate : IContentGuardLicenseGate
 
         return licenses.GetAsync(ContentGuardConstants.PackageId, cancellationToken);
     }
+
+    /// <summary>
+    /// The address in the browser, or of the website when nobody asked. Work without any known address is not
+    /// "development": that would make background work on a live site free.
+    /// </summary>
+    private bool IsDevelopmentHost() =>
+        UmbfyLicenseHosts.IsDevelopment(
+            _services.GetService<IHttpContextAccessor>()?.HttpContext?.Request.Host.Host
+            ?? _services.GetService<IHostingEnvironment>()?.ApplicationMainUrl?.Host);
+
+    /// <summary>Development hosts have every feature with no licence (ADR-0009), with or without the Hub.</summary>
+    private static UmbfyLicenseInfo DevelopmentHost() =>
+        new()
+        {
+            PackageId = ContentGuardConstants.PackageId,
+            State = UmbfyLicenseState.Active,
+            IsUsable = true,
+            PlanName = "Development",
+            Edition = ContentGuardEntitlementPolicy.EditionEnterprise,
+        };
 
     /// <summary>
     /// No Hub, so no licence context. Content Guard still runs, but on the Free

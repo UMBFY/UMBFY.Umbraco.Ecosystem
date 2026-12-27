@@ -24,19 +24,22 @@ public sealed class EnvironmentManagerLicenseService : IEnvironmentManagerLicens
     private readonly IEnvironmentManagerLicenseStore _store;
     private readonly IUmbfyLicenseContext _hub;
     private readonly ILogger<EnvironmentManagerLicenseService> _logger;
+    private readonly EnvironmentManagerDevelopmentHost? _development;
 
     public EnvironmentManagerLicenseService(
         IUmbfyEntitlementService entitlements,
         ISignedLicenseValidator validator,
         IEnvironmentManagerLicenseStore store,
         IUmbfyLicenseContext hub,
-        ILogger<EnvironmentManagerLicenseService> logger)
+        ILogger<EnvironmentManagerLicenseService> logger,
+        EnvironmentManagerDevelopmentHost? development = null)
     {
         _entitlements = entitlements;
         _validator = validator;
         _store = store;
         _hub = hub;
         _logger = logger;
+        _development = development;
     }
 
     public async Task<EnvironmentManagerLicenseStatus> GetStatusAsync(CancellationToken cancellationToken = default)
@@ -61,8 +64,10 @@ public sealed class EnvironmentManagerLicenseService : IEnvironmentManagerLicens
         }
 
         UmbfyLicenseInfo hub = await SafeHubAsync(cancellationToken).ConfigureAwait(false);
-        string edition = payload?.Edition
-            ?? EnvironmentManagerEntitlementPolicy.NormalizeEdition(hub.Edition, hub.PlanName);
+        bool development = _development?.IsCurrent == true;
+        string edition = development
+            ? EnvironmentManagerDevelopmentHost.Edition
+            : payload?.Edition ?? EnvironmentManagerEntitlementPolicy.NormalizeEdition(hub.Edition, hub.PlanName);
 
         var granted = new List<string>();
         var restricted = new List<string>();
@@ -97,7 +102,7 @@ public sealed class EnvironmentManagerLicenseService : IEnvironmentManagerLicens
             PolicyVersion: EnvironmentManagerEntitlementPolicy.Version,
             LicensedSiteAllowance: payload?.LicensedSiteAllowance,
             SiteCountingModel: "LogicalEnvironment — application nodes in a load-balanced site do not consume additional licenses.",
-            Warnings: BuildWarnings(payload, hub, signedError));
+            Warnings: BuildWarnings(payload, hub, signedError, development));
     }
 
     public async Task<LicenseActivationResult> ActivateAsync(
@@ -147,7 +152,8 @@ public sealed class EnvironmentManagerLicenseService : IEnvironmentManagerLicens
     private static IReadOnlyList<string> BuildWarnings(
         SignedLicensePayload? payload,
         UmbfyLicenseInfo hub,
-        string? signedError)
+        string? signedError,
+        bool development)
     {
         var warnings = new List<string>();
         if (signedError is not null)
@@ -155,7 +161,7 @@ public sealed class EnvironmentManagerLicenseService : IEnvironmentManagerLicens
             warnings.Add("Stored signed license failed validation: " + signedError);
         }
 
-        if (payload is null && !hub.IsUsable)
+        if (payload is null && !hub.IsUsable && !development)
         {
             warnings.Add("Running in Free edition. Paid operations require a valid signed license.");
         }

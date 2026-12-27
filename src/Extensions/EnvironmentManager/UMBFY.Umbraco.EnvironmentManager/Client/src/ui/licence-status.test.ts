@@ -23,6 +23,11 @@ describe("licence-status", () => {
     expect(describeLicenceStatus(true, true).label).toBe("Active — signed licence");
   });
 
+  it("needs no licence on a development site", () => {
+    expect(describeLicenceStatus(false, false, "Development").status).toBe("Healthy");
+    expect(describeLicenceStatus(false, false, "Free").status).toBe("Warning");
+  });
+
   it("warns only when neither route licenses the site", () => {
     expect(describeLicenceStatus(false, false)).toEqual({
       status: "Warning",

@@ -4,6 +4,9 @@
 
 ### Changed
 
+- **Every feature works without a licence on development hosts** (`localhost`, loopback, `*.localhost`, `*.local`,
+  `*.test`), as the Hub says. The licence page then shows "Development site". Live sites need a licence as before.
+
 - **Environment Manager stands in the side navigation of the UMBFY section** when the Hub is 1.1.0 or newer.
   Old links lead there, and user groups stay as they are.
 

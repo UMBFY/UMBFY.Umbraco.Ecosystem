@@ -262,9 +262,70 @@ public sealed class EntitlementPolicyAndSignedLicenseTests
         Assert.Equal("UMBFY.Umbraco.EnvironmentManager", EnvironmentManagerConstants.PackageId);
     }
 
+    [Theory]
+    // In a request the address in the browser decides.
+    [InlineData("localhost:44321", null, true)]
+    [InlineData("127.0.0.1", null, true)]
+    [InlineData("shop.test", null, true)]
+    [InlineData("shop.example", null, false)]
+    [InlineData("localhost.example", null, false)]
+    [InlineData("staging.shop.example", null, false)]
+    [InlineData("shop.example", "https://localhost/", false)]
+    // Without a request the address of the website does; no known address is never "development".
+    [InlineData(null, "https://localhost:44321/", true)]
+    [InlineData(null, "https://shop.example/", false)]
+    [InlineData(null, null, false)]
+    public async Task Development_Hosts_Need_No_License(string? browser, string? site, bool free)
+    {
+        var hosting = System.Reflection.DispatchProxy
+            .Create<global::Umbraco.Cms.Core.Hosting.IHostingEnvironment, HostingProxy>();
+        ((HostingProxy)(object)hosting).MainUrl = site is null ? null : new Uri(site);
+        var http = new Microsoft.AspNetCore.Http.HttpContextAccessor();
+        if (browser is not null)
+        {
+            http.HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext
+            {
+                Request = { Host = new Microsoft.AspNetCore.Http.HostString(browser) },
+            };
+        }
+
+        var development = new EnvironmentManagerDevelopmentHost(http, hosting);
+        UmbfyLicenseInfo hub = UmbfyLicenseInfo.Unlicensed(EnvironmentManagerConstants.PackageId);
+        var store = new MemoryLicenseStore(null);
+        EnvironmentManagerEntitlementService sut = CreateService(hub, store, development);
+        foreach (string capability in EnvironmentManagerCapabilities.All)
+        {
+            EntitlementDecision d = await sut.EvaluateAsync(EnvironmentManagerConstants.PackageId, capability);
+            Assert.Equal(free || EnvironmentManagerEntitlementPolicy.IsFreeCapability(capability), d.Allowed);
+        }
+
+        Assert.False((await sut.EvaluateAsync(EnvironmentManagerConstants.PackageId, "Made.Up")).Allowed);
+
+        LoadTestRsa(out string publicPem);
+        EnvironmentManagerLicenseStatus status = await new EnvironmentManagerLicenseService(
+            sut,
+            new RsaSignedLicenseValidator([new TrustedPublicKey(EnvironmentManagerTrustedKeys.TestKeyId, publicPem)]),
+            store,
+            new StubHub(hub),
+            NullLogger<EnvironmentManagerLicenseService>.Instance,
+            development).GetStatusAsync();
+        Assert.Equal(free ? "Development" : "Free", status.Edition);
+        Assert.Equal(free, status.RestrictedCapabilities.Count == 0);
+        Assert.Equal(free, status.Warnings.Count == 0);
+    }
+
+    public class HostingProxy : System.Reflection.DispatchProxy
+    {
+        public Uri? MainUrl { get; set; }
+
+        protected override object? Invoke(System.Reflection.MethodInfo? targetMethod, object?[]? args) =>
+            targetMethod?.Name == "get_ApplicationMainUrl" ? MainUrl : throw new NotSupportedException(targetMethod?.Name);
+    }
+
     private static EnvironmentManagerEntitlementService CreateService(
         UmbfyLicenseInfo hub,
-        IEnvironmentManagerLicenseStore? store = null)
+        IEnvironmentManagerLicenseStore? store = null,
+        EnvironmentManagerDevelopmentHost? development = null)
     {
         RSA rsa = LoadTestRsa(out string publicPem);
         var validator = new RsaSignedLicenseValidator(
@@ -273,7 +334,8 @@ public sealed class EntitlementPolicyAndSignedLicenseTests
             new StubHub(hub),
             validator,
             store ?? new MemoryLicenseStore(null),
-            NullLogger<EnvironmentManagerEntitlementService>.Instance);
+            NullLogger<EnvironmentManagerEntitlementService>.Instance,
+            development);
     }
 
     private static ISignedLicenseValidator CreateValidator(RSA rsa)

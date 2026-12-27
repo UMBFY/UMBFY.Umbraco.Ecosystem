@@ -87,6 +87,8 @@ Activating a licence does not grant remote access. Rotating an API key does not 
 | **Agency** | + advanced governance |
 | **Enterprise** | + enterprise integration hooks |
 
+On a development host (`localhost`, `*.localhost`, `*.local`, `*.test`) every feature works without a licence.
+
 To activate: **Environment Manager → Settings**, as a backoffice **administrator**, paste the signed licence envelope
 JSON. Once activated it keeps working **offline until it expires**. A Hub outage never grants paid access, and
 clearing the licence returns the site to Free.
