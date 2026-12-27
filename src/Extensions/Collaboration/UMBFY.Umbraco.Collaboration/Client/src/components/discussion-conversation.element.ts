@@ -3,7 +3,8 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { requestDiscussion, resourcePath, type DiscussionThread, type DiscussionReply, type DiscussionPage } from "../services/discussions-api.js";
 import { actionLabel, fieldLink, requestTypeLabel, statusLabel } from "../services/property-discussion.model.js";
-import "./editorial-task-form.element.js";
+import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
+import { EDITORIAL_TASK_MODAL } from "../services/editorial-task-modal.token.js";
 import { taskStatus, taskPriority, isOverdue } from "../services/editorial-task.model.js";
 import { discussionLink, type DiscussionTarget } from "../services/discussion-inbox.model.js";
 import "./discussion-mention-picker.element.js";
@@ -18,7 +19,6 @@ export class DiscussionConversationElement extends UmbLitElement {
   @state() private _body = "";
   @state() private _mentions: DiscussionMention[] = [];
   @state() private _busy = false;
-  @state() private _editTask = false;
   @state() private _loading = false;
   @state() private _error = "";
   #request?: AbortController;
@@ -33,7 +33,6 @@ export class DiscussionConversationElement extends UmbLitElement {
       this._body = "";
       this._mentions = [];
       this._busy = false;
-      this._editTask = false;
       void this.refresh();
     }
   }
@@ -152,6 +151,21 @@ export class DiscussionConversationElement extends UmbLitElement {
     } finally { if (generation === this.#generation) this._busy = false; }
   }
 
+  async #editTask(): Promise<void> {
+    const thread = this._thread, target = this.target;
+    if (!thread?.task?.canEdit || !target || this._busy) return;
+    const generation = this.#generation;
+    try {
+      await umbOpenModal(this, EDITORIAL_TASK_MODAL, { data: {
+        resource: { kind: target.resourceKind, key: target.resourceKey, name: target.resourceName },
+        task: thread.task, version: thread.version, threadKey: thread.threadKey,
+      } });
+      if (generation !== this.#generation) return;
+      await this.refresh();
+      this.dispatchEvent(new CustomEvent("discussion-updated", { bubbles: true, composed: true }));
+    } catch { /* Closing the native task editor is normal. */ }
+  }
+
   #message(item: DiscussionThread | DiscussionReply, type: string) {
     return html`<article class="entry ${item.isAuthor ? "own" : ""}">
       <div class="meta"><strong>${item.authorName}</strong><span>${type}</span></div>
@@ -172,7 +186,7 @@ export class DiscussionConversationElement extends UmbLitElement {
       <section class="conversation" aria-label="Discussion activity">
         <div class="top">
           <div><strong>${this.target.resourceName}</strong>
-            <p class="caption">${field ? field.propertyName + " · " + requestTypeLabel(property!.requestType) : (this.target.resourceKind === "content" ? "Content" : "Media") + " discussion"}</p>
+            <p class="caption">${field ? field.propertyName + " · " + requestTypeLabel(property!.requestType) : (this.target.resourceKind === "content" ? "Content" : "Media") + (task ? " task" : " discussion")}</p>
             ${field ? html`<p class="caption">${field.culture ?? "All languages"}${property?.assigneeName ? " · Assigned to " + property.assigneeName : ""}</p>
               ${field.orphaned ? html`<uui-tag color="warning">Original field unavailable</uui-tag>` : nothing}` : nothing}</div>
           <div class="actions">
@@ -186,11 +200,8 @@ export class DiscussionConversationElement extends UmbLitElement {
         ${thread ? html`
           ${task ? html`<div>${task.title !== thread.body ? html`<strong>${task.title}</strong>` : nothing}<p class="caption">${taskStatus(task.status)} · ${taskPriority(task.priority)} priority · Assigned to ${task.assigneeName}</p>
           ${task.dueDate ? html`<p class="caption">Due ${task.dueDate} ${isOverdue(task) ? html`<uui-tag color="danger">Overdue</uui-tag>` : nothing}</p>` : nothing}
-          ${task.canEdit ? html`<uui-button label="Edit task details" @click=${() => { this._editTask = !this._editTask; }}>Edit task details</uui-button>` : nothing}
-          ${this._editTask && task.canEdit ? html`<umbfy-editorial-task-form .path=${resourcePath(this.target.resourceKind, this.target.resourceKey)}
-            .task=${task} .threadKey=${this.target.threadKey} .version=${thread.version}
-            @task-saved=${() => { this._editTask = false; void this.refresh(); this.dispatchEvent(new CustomEvent("discussion-updated", {bubbles:true, composed:true})); }}
-            @task-form-cancel=${() => { this._editTask = false; }}></umbfy-editorial-task-form>` : nothing}</div>` : nothing}
+          ${task.canEdit ? html`<uui-button label="Edit task details" ?disabled=${this._busy}
+            @click=${() => void this.#editTask()}>Edit task details</uui-button>` : nothing}</div>` : nothing}
           <div class="timeline">
             ${this.#message(thread, property ? requestTypeLabel(property.requestType) : "Discussion started")}
             ${this._skip > 0 ? html`<uui-button label="Earlier replies" ?disabled=${this._loading} @click=${() => void this.refresh(true)}>Earlier replies</uui-button>` : nothing}

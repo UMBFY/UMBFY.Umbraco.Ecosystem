@@ -195,7 +195,7 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
                     <uui-tag color="warning">${statusLabel(item.task?.status ?? item.property?.status ?? "open")}</uui-tag>
                   </button>`)}
                   ${!this._requests.length && !this._loading && !error ? html`<div class="empty"><strong>No pending tasks and changes</strong></div>` : nothing}
-                  ${this._requestMore ? html`<small>More requests are available in Discussions.</small>` : nothing}
+                  ${this._requestMore ? html`<small>More requests are available in Collaboration.</small>` : nothing}
                 ` : html`
                 ${groups.map(group => html`<button type="button" class="message-row" @click=${() => void this.#openConversation(group)}>
                   <span class="avatar"><uui-icon name=${group.latest.resourceKind === "media" ? "icon-picture" : "icon-document"}></uui-icon></span>
@@ -207,8 +207,8 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
                 ${!groups.length && !this._loading && !error ? html`<div class="empty"><uui-icon name="icon-chat"></uui-icon><strong>You're all caught up.</strong><span>Discussion mentions and replies appear here.</span></div>` : nothing}
                 `}
               </div>
-              <div class="footer"><uui-button look="secondary" label=${requestsOnly ? "Open all discussions" : "Open full collaboration inbox"}
-                href=${"/umbraco/section/" + section + "/dashboard/" + (requestsOnly ? "collaboration-discussions" : "collaboration-inbox")}>${requestsOnly ? "View discussions" : "Open full inbox"}</uui-button>
+              <div class="footer"><uui-button look="secondary" label=${requestsOnly ? "Open collaboration dashboard" : "Open full collaboration inbox"}
+                href=${"/umbraco/section/" + section + "/dashboard/" + (requestsOnly ? "collaboration-discussions" : "collaboration-inbox")}>${requestsOnly ? "Collaboration" : "Open full inbox"}</uui-button>
                 ${requestsOnly ? html`<uui-button label="Open task dashboard" href=${"/umbraco/section/" + section + "/dashboard/collaboration-discussions#tasks"}>Tasks</uui-button>` : ""}</div>
             `}
       </section>`;

@@ -8,7 +8,7 @@ export class DiscussionCatalogModalElement extends UmbModalBaseElement<Discussio
   #updated = false;
   override render() {
     if (!this.data) return nothing;
-    return html`<umb-body-layout headline="Discussion details">
+    return html`<umb-body-layout headline=${this.data.task ? "Task details" : "Discussion details"}>
       <div class="body"><umbfy-discussion-conversation .target=${this.data}
         @discussion-updated=${() => { this.#updated = true; }}></umbfy-discussion-conversation></div>
       <uui-button slot="actions" look="primary" label="Close discussion" @click=${() => {

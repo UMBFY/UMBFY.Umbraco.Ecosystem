@@ -102,7 +102,7 @@ Replaces the previous header tabs with a native UUI button group: three equal-wi
 
 The pre-existing validation-host header logo did not render. No credentials, logs or database are included.
 
-## Editorial task management — local Umbraco 18.4.0 evidence (27 December 2026)
+## Editorial task management (initial inline UI) — local Umbraco 18.4.0 evidence (27 December 2026)
 
 - Version 2.0.0-preview.2, actual Chromium screen captures at 1440 × 900 in the disposable host. Upgraded a copy of the previous SQLite validation DB; all three prior discussion rows (including stable field anchors) were retained and the three nullable task columns added. The new two-editor task journey passed (41.3 seconds).
 - Created and assigned a resource task through the workspace. Verified assignee dashboard list, overdue date, keyboard-operable board cards, submitted review, creator metadata update and resolution. The task shares the discussion timeline and identity.
@@ -116,3 +116,19 @@ The pre-existing validation-host header logo did not render. No credentials, log
 | Review activity | [Task sidebar](umbraco-18-task-activity.png) |
 
 The pre-existing validation host logo is unavailable. The host uses synthetic CI data; no credentials, logs or database are included. Automated due-date reminders, full SQL Server/clean-install and Redis/multi-node validation remain pending.
+
+## Collaboration task sidebars — local Umbraco 18.4.0 evidence (27 December 2026)
+
+The public dashboard and content/media workspace labels are now **Collaboration**; the existing route and extension aliases remain compatible. New and Edit task use the native sidebar, with contextual resource, visible assignee search, connected priority buttons and fixed footer actions. The dashboard's New task also uses Umbraco's native document/media pickers.
+
+- Actual Chromium at 1440 × 900, disposable project-reference host, synthetic SQLite validation database. Final two-editor Playwright test passed (46.8 seconds; 48.7 seconds total). Verified required-field gating, workspace creation, assigned/overdue list and board, review, edit, resolution, native content picker search and selection, dashboard task submission and automatic list refresh. The media picker is implemented but not covered by this local browser test.
+- Typecheck, lint, build, 76 Vitest tests, and 27 targeted backend tests per channel passed; package architecture tests passed (6/6). Full local verify was incomplete (15/18 integration passed; 3 failed with Redis absent; run timed out). Full CI on both channels is still required.
+
+| State | Real browser screenshot |
+| --- | --- |
+| New task from the workspace | [Create task sidebar](umbraco-18-task-create-sidebar.png) |
+| Edit existing task | [Edit task sidebar](umbraco-18-task-edit-sidebar.png) |
+| New task from dashboard | [Dashboard task sidebar](umbraco-18-dashboard-task-sidebar.png) |
+| Refreshed tasks dashboard | [Collaboration dashboard](umbraco-18-collaboration-tasks-dashboard.png) |
+
+The existing validation-host header logo is unavailable. No credentials, logs, or database are included.

@@ -14,8 +14,8 @@ test("Collaboration discussions persist across a reload", async ({ page }, testI
   expect(entrypoint.status(), "published Collaboration bundle must be served").toBe(200);
   await login(page);
   await openDocument(page, seed.articleKey);
-  const tab = page.getByRole("tab", { name: "Discussions", exact: true });
-  await expect(tab, "native Discussions workspace tab must be registered").toBeVisible();
+  const tab = page.getByRole("tab", { name: "Collaboration", exact: true });
+  await expect(tab, "native Collaboration workspace tab must be registered").toBeVisible();
   await tab.click();
 
   const view = page.locator("umbfy-collaboration-discussions");
@@ -77,7 +77,7 @@ test("Collaboration mentions and replies reach the correct inbox", async ({ page
   expect(changed.ok(), "set disposable editor password").toBe(true);
 
   await openDocument(page, seed.articleKey);
-  await page.getByRole("tab", { name: "Discussions", exact: true }).click();
+  await page.getByRole("tab", { name: "Collaboration", exact: true }).click();
   const view = page.locator("umbfy-collaboration-discussions");
   const message = "Please validate the updated article.";
   await view.locator('uui-textarea[label="Start a discussion"] textarea').fill(message);
@@ -337,20 +337,25 @@ test("Editorial tasks reuse discussions and support assignment, list and board v
   })).ok()).toBe(true);
   const title = "Update homepage introduction";
   await openDocument(page, seed.articleKey);
-  await page.getByRole("tab", { name: "Discussions", exact: true }).click();
+  await page.getByRole("tab", { name: "Collaboration", exact: true }).click();
   const view = page.locator("umbfy-collaboration-discussions");
-  await view.locator('uui-button[label="New editorial task"]').click();
-  const form = view.locator("umbfy-editorial-task-form");
+  const newTask = view.locator('uui-button[label="New editorial task"]');
+  await expect(newTask).not.toHaveAttribute("disabled", "");
+  await newTask.getByRole("button").click();
+  const form = page.locator("umbfy-editorial-task-form");
+  await expect(form).toBeVisible();
+  await expect(view.locator("umbfy-editorial-task-form")).toHaveCount(0);
+  await expect(form.getByText(seed.articleName, { exact: true })).toBeVisible();
+  await expect(form.locator('uui-button[label="Create task"]')).toHaveAttribute("disabled", "");
   await form.locator('uui-input[label="Task title"] input').fill(title);
   await form.locator('uui-textarea[label="Task description"] textarea').fill("Check the current introduction and update the description.");
-  await form.getByLabel("Task priority").selectOption("high");
+  await form.locator('uui-button[label="High priority"]').click();
   await form.getByLabel("Task due date").fill("2025-01-01");
   const picker = form.locator("umbfy-discussion-mention-picker");
-  await picker.locator("summary").click();
   await picker.locator('uui-input[label="Search editors by name"] input').fill("CI Task Editor");
   await picker.locator('uui-button[label="Search editors"]').click();
   await picker.locator('uui-button[label="Assign CI Task Editor"]').first().click();
-  await capture(page, testInfo, "task-create");
+  await capture(page, testInfo, "task-create-sidebar");
   const posted = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/tasks"));
   await form.locator('uui-button[label="Create task"]').click();
   const response = await posted;
@@ -359,6 +364,7 @@ test("Editorial tasks reuse discussions and support assignment, list and board v
   expect(task.task.title).toBe(title);
   expect(task.task.dueDate).toBe("2025-01-01");
   expect(task.property).toBeNull();
+  await expect(form).toHaveCount(0);
   const editorContext = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL });
   try {
     const editor = await editorContext.newPage();
@@ -390,14 +396,49 @@ test("Editorial tasks reuse discussions and support assignment, list and board v
     await ownCatalog.locator("button.title").filter({ hasText: title }).click();
     const ownDetails = page.locator("umbfy-discussion-catalog-modal");
     await ownDetails.locator('uui-button[label="Edit task details"]').click();
-    const edit = ownDetails.locator("umbfy-editorial-task-form");
+    const edit = page.locator("umbfy-editorial-task-form");
+    await expect(edit).toBeVisible();
     // Changing details leaves the request state intact; reassigning resets it.
-    await edit.getByLabel("Task priority").selectOption("normal");
+    await edit.locator('uui-button[label="Normal priority"]').click();
+    await capture(page, testInfo, "task-edit-sidebar");
     await edit.locator('uui-button[label="Save task details"]').click();
     await expect(ownDetails.getByText("Task details updated.", { exact: true })).toBeVisible();
     await ownDetails.locator('uui-button[label="Resolve"]').click();
     await expect(ownDetails.getByText("Resolved", { exact: true })).toBeVisible();
     await expect(ownDetails.getByText("Request resolved.", { exact: true })).toBeVisible();
+    await ownDetails.locator('uui-button[label="Close discussion"]').click();
+
+    // Global task creation uses the same sidebar; the native picker selects a saved item.
+    const ownBoard = ownCatalog.locator("umbfy-editorial-task-board");
+    await ownBoard.locator('uui-button[label="New editorial task"]').click();
+    const globalForm = page.locator("umbfy-editorial-task-form");
+    await expect(globalForm.locator('uui-button[label="Create task"]')).toHaveAttribute("disabled", "");
+    await globalForm.locator('uui-button[label="Select content"]').click();
+    const tree = page.locator("umb-document-picker-modal, umb-tree-picker-modal");
+    await expect(tree).toBeVisible();
+    // Newer Umbraco versions expose a separate Search tab; older versions show the field directly.
+    const searchTab = tree.getByRole("tab", { name: "Search", exact: true });
+    const searchInput = tree.locator("umb-picker-search-field uui-input input");
+    await expect(searchTab.or(tree.locator("umb-picker-search-field uui-input input:visible")).first()).toBeVisible();
+    if (await searchTab.isVisible()) await searchTab.click();
+    await searchInput.fill(seed.homeName, { timeout: 15000 });
+    await tree.locator(`umb-picker-search-result uui-ref-node[name=${JSON.stringify(seed.homeName)}]`).click({ timeout: 15000 });
+    await tree.getByRole("button", { name: "Select", exact: true }).click();
+    await expect(tree).toHaveCount(0);
+    await expect(globalForm.getByText(seed.homeName, { exact: true })).toBeVisible();
+    await globalForm.locator('uui-input[label="Task title"] input').fill("Check homepage content");
+    await globalForm.locator('uui-textarea[label="Task description"] textarea').fill("Review the homepage information.");
+    const globalPicker = globalForm.locator("umbfy-discussion-mention-picker");
+    await globalPicker.locator('uui-input[label="Search editors by name"] input').fill("CI Task Editor");
+    await globalPicker.getByRole("button", { name: "Search editors", exact: true }).click({ timeout: 15000 });
+    await globalPicker.locator('uui-button[label="Assign CI Task Editor"]').first().click({ timeout: 15000 });
+    await capture(page, testInfo, "dashboard-task-sidebar");
+    const globalPost = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/tasks"));
+    await globalForm.locator('uui-button[label="Create task"]').click();
+    expect((await globalPost).ok()).toBe(true);
+    await expect(globalForm).toHaveCount(0);
+    await expect(ownBoard.getByText("Check homepage content", { exact: true })).toBeVisible();
+    await capture(page, testInfo, "collaboration-tasks-dashboard");
   } finally {
     await editorContext.close();
   }

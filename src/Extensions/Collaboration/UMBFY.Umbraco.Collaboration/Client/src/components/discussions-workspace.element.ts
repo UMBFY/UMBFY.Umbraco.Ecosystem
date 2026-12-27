@@ -12,7 +12,8 @@ import { CollaborationResourceContextService } from "../services/collaboration-r
 import { actionLabel, fieldLink, requestTypeLabel, statusLabel } from "../services/property-discussion.model.js";
 
 import "./discussion-mention-picker.element.js";
-import "./editorial-task-form.element.js";
+import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
+import { EDITORIAL_TASK_MODAL } from "../services/editorial-task-modal.token.js";
 import { taskStatus, taskPriority } from "../services/editorial-task.model.js";
 import type { DiscussionMention } from "./discussion-mention-picker.element.js";
 
@@ -32,8 +33,6 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
   @state() private _busy = false;
   @state() private _error = "";
   @state() private _newBody = "";
-  @state() private _newTask = false;
-  @state() private _editTask = false;
   @state() private _replyBody = "";
   @state() private _newMentions: DiscussionMention[] = [];
   @state() private _replyMentions: DiscussionMention[] = [];
@@ -77,7 +76,6 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
     this._skip = 0;
     this._replySkip = 0;
     this._newBody = "";
-    this._newTask = false; this._editTask = false;
     this._replyBody = "";
     this._newMentions = [];
     this._replyMentions = [];
@@ -207,7 +205,6 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
   #selectThread(thread: DiscussionThread): void {
     if (this._busy) return;
     this._selected = thread.threadKey;
-    this._editTask = false;
     this._replySkip = 0;
     this._replyBody = "";
     this._replyMentions = [];
@@ -292,6 +289,21 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
     </nav>`;
   }
 
+  async #openTask(thread?: DiscussionThread): Promise<void> {
+    if (!this._resource || this._busy) return;
+    const generation = this.#generation;
+    try {
+      await umbOpenModal(this, EDITORIAL_TASK_MODAL, { data: {
+        resource: { ...this._resource }, ...(thread?.task ? { task: thread.task, threadKey: thread.threadKey, version: thread.version } : {}),
+      } });
+      if (generation !== this.#generation) return;
+      this._filter = thread ? this._filter : "open";
+      this._skip = 0;
+      await this.#loadThreads();
+      if (generation === this.#generation && this._selected) await this.#loadReplies();
+    } catch { /* Dismissing the form leaves tasks unchanged. */ }
+  }
+
   #renderThread(thread: DiscussionThread) {
     const path = "/" + thread.threadKey;
     const field = thread.property?.target;
@@ -304,11 +316,8 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
         ${(thread.task?.availableActions ?? thread.property?.availableActions)?.map(action => html`<uui-button label=${actionLabel(action)} ?disabled=${this._busy} @click=${() => void this.#mutate(path + "/request-status", "PUT", { version: thread.version, status: action })}>${actionLabel(action)}</uui-button>`)}
         ${thread.task ? html`<p>${thread.task.title !== thread.body ? html`<strong>${thread.task.title}</strong> · ` : nothing}${taskStatus(thread.task.status)} · ${taskPriority(thread.task.priority)} priority</p>
           <p class="caption">Assigned to ${thread.task.assigneeName}${thread.task.dueDate ? " · Due " + thread.task.dueDate : ""}</p>
-          ${thread.task.canEdit ? html`<uui-button label="Edit task details" @click=${() => { this._editTask = !this._editTask; }}>Edit task details</uui-button>` : nothing}
-          ${this._editTask && thread.task.canEdit ? html`<umbfy-editorial-task-form .path=${resourcePath(this._resource!.kind, this._resource!.key)}
-            .threadKey=${thread.threadKey} .version=${thread.version} .task=${thread.task}
-            @task-saved=${() => { this._editTask = false; void this.#loadThreads().then(() => this.#loadReplies()); }}
-            @task-form-cancel=${() => { this._editTask = false; }}></umbfy-editorial-task-form>` : nothing}` : nothing}
+          ${thread.task.canEdit ? html`<uui-button label="Edit task details" ?disabled=${this._busy}
+            @click=${() => void this.#openTask(thread)}>Edit task details</uui-button>` : nothing}` : nothing}
         <p class="caption">${thread.authorName} · ${new Date(thread.createdUtc).toLocaleString()}</p>
         <p class="comment">${thread.deleted ? "This comment was removed." : thread.body}</p>
         ${thread.isAuthor && !thread.deleted ? html`
@@ -347,11 +356,13 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
 
   override render() {
     const selected = this._threads?.items.find((thread) => thread.threadKey === this._selected);
-    if (!this._resource) return html`<uui-box headline="Discussions">Save this item before starting a discussion.</uui-box>`;
+    if (!this._resource) return html`<uui-box headline="Collaboration">Save this item before starting a discussion or assigning a task.</uui-box>`;
     return html`
       <div class="layout">
-        <uui-box headline="Discussions">
-          <p>Discuss this item with editors who have access. Comments do not change or publish content.</p>
+        <uui-box headline="Collaboration">
+          <uui-button slot="header-actions" look="primary" label="New editorial task" ?disabled=${this._busy || !this._threads}
+            @click=${() => void this.#openTask()}><uui-icon name="icon-add"></uui-icon> New task</uui-button>
+          <p>Discuss this item or assign changes to editors with access.</p>
           <div class="actions">
             <div class="filters" role="group" aria-label="Discussion status">
               ${["open", "resolved", "all"].map(value => html`
@@ -377,10 +388,6 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
             this._skip = skip; this._selected = undefined; this._replies = undefined; this.#replyRequest?.abort();
             this._replyLoading = false; void this.#loadThreads();
           }) : nothing}
-          <uui-button look="secondary" label="New editorial task" @click=${() => { this._newTask = !this._newTask; }}>New task</uui-button>
-          ${this._newTask ? html`<umbfy-editorial-task-form .path=${resourcePath(this._resource.kind, this._resource.key)}
-            @task-saved=${() => { this._newTask = false; this._filter = "open"; this._skip = 0; void this.#loadThreads(); }}
-            @task-form-cancel=${() => { this._newTask = false; }}></umbfy-editorial-task-form>` : nothing}
           <h3>New discussion</h3>
           <uui-textarea label="Start a discussion" .value=${this._newBody} maxlength="4000"
             @input=${(event: Event) => { this._newBody = this.#bodyInput(event); }}></uui-textarea>
@@ -391,7 +398,7 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
             @click=${() => void this.#mutate("", "POST", this.#postBody(this._newBody, this._newMentions),
               () => { this._newBody = ""; this._newMentions = []; this._filter = "open"; this._skip = 0; })}>Start discussion</uui-button>
         </uui-box>
-        ${selected ? this.#renderThread(selected) : html`<uui-box headline="Discussion details">Select a discussion to see its replies.</uui-box>`}
+        ${selected ? this.#renderThread(selected) : html`<uui-box headline="Activity">Select a discussion or task to view its activity.</uui-box>`}
       </div>`;
   }
 

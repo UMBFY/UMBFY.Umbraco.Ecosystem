@@ -3,6 +3,7 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import { requestDiscussion } from "../services/discussions-api.js";
+import { EDITORIAL_TASK_MODAL } from "../services/editorial-task-modal.token.js";
 import { DISCUSSION_CATALOG_MODAL } from "../services/discussion-catalog-modal.token.js";
 import { localDate, isOverdue, taskStatus, taskPriority, type EditorialTask } from "../services/editorial-task.model.js";
 import type { DiscussionTarget } from "../services/discussion-inbox.model.js";
@@ -57,6 +58,17 @@ export class EditorialTaskBoardElement extends UmbLitElement {
     catch { /* Sidebar dismissal is normal. */ }
     if (this.isConnected) await this.#load();
   }
+  async #create(): Promise<void> {
+    try {
+      await umbOpenModal(this, EDITORIAL_TASK_MODAL, { data: {} });
+      if (!this.isConnected) return;
+      this._scope = "created";
+      this._status = "active";
+      this._overdue = false;
+      this._search = "";
+      await this.#load(true);
+    } catch { /* Dismissed without creation. */ }
+  }
   #due(task: EditorialTask) {
     return task.dueDate ? html`${task.dueDate} ${isOverdue(task) ? html`<uui-tag color="danger">Overdue</uui-tag>` : nothing}` : "No due date";
   }
@@ -72,12 +84,13 @@ export class EditorialTaskBoardElement extends UmbLitElement {
     return html`<div class="toolbar">
       <uui-button-group role="group" aria-label="Task ownership">
         ${[["assigned", "My tasks"], ["created", "Assigned by me"], ["all", "Both"]].map(([value,label]) =>
-          html`<uui-button look=${this._scope === value ? "primary" : "outline"} label=${label} @click=${() => { this._scope = value; void this.#load(true); }}>${label}</uui-button>`)}
+          html`<uui-button look=${this._scope === value ? "primary" : "outline"} label=${label} aria-pressed=${String(this._scope === value)} @click=${() => { this._scope = value; void this.#load(true); }}>${label}</uui-button>`)}
       </uui-button-group>
-      <uui-button-group role="group" aria-label="Task layout">
-        ${["list","board"].map(value => html`<uui-button look=${this._layout === value ? "primary" : "outline"} label=${value === "list" ? "List view" : "Board view"}
+      <div class="view-actions"><uui-button-group role="group" aria-label="Task layout">
+        ${["list","board"].map(value => html`<uui-button look=${this._layout === value ? "primary" : "outline"} label=${value === "list" ? "List view" : "Board view"} aria-pressed=${String(this._layout === value)}
           @click=${() => { this._layout = value; }}>${value === "list" ? "List" : "Board"}</uui-button>`)}
       </uui-button-group>
+      <uui-button look="primary" label="New editorial task" @click=${() => void this.#create()}><uui-icon name="icon-add"></uui-icon> New task</uui-button></div>
     </div>
     <div class="filters">
       <label>Status<select aria-label="Task status filter" .value=${this._status} @change=${(e: Event) => { this._status = (e.target as HTMLSelectElement).value; void this.#load(true); }}>
@@ -91,7 +104,7 @@ export class EditorialTaskBoardElement extends UmbLitElement {
       <label class="check"><input type="checkbox" .checked=${this._overdue} @change=${(e: Event) => { this._overdue = (e.target as HTMLInputElement).checked; void this.#load(true); }}> Overdue only</label>
       <uui-button label="Refresh tasks" ?disabled=${this._loading} @click=${() => void this.#load()}><uui-icon name="icon-refresh"></uui-icon> Refresh</uui-button>
     </div>
-    <p class="hint">Create tasks from a saved content or media item's Discussions view, or assign a change on a specific field.</p>
+
     <div role="status">${this._error}</div>
     ${this._loading ? html`<uui-loader-bar></uui-loader-bar>` : nothing}
     ${!this._loading && !this._error && this._page.items.length === 0 ? html`<p>No tasks match these filters.</p>` : nothing}
@@ -121,7 +134,7 @@ export class EditorialTaskBoardElement extends UmbLitElement {
   }
   static override styles = css`
     :host { display:block; }
-    .toolbar,.filters,.pagination { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+    .toolbar,.view-actions,.filters,.pagination { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
     .toolbar { justify-content:space-between; margin-bottom:14px; }
     .filters { align-items:flex-end; }
     label { display:grid; gap:4px; }

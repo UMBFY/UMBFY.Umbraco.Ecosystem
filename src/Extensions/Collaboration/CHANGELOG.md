@@ -4,6 +4,8 @@
 
 ### Added (V2 development preview)
 
+- **Collaboration workspace and dashboard:** renamed the Discussions entry to Collaboration (existing internal aliases and URLs stay compatible). Task creation and metadata editing open a native sidebar with resource context, visible assignee search, grouped priority choices, optional due date and fixed Create/Cancel actions. The Tasks view also creates tasks globally using native content/media pickers.
+
 - Editorial task slice (`2.0.0-preview.2`): create an assigned task from a saved content/media Discussions workspace; existing assigned field requests are automatically tasks, not duplicated records. Title, priority, optional calendar due date, creator-only detail updates/reassignment, cancellation, optimistic versions, and immutable task update events.
 - Discussions dashboard includes grouped Discussions / Tasks views, ownership/status/search/overdue filters, paged list and keyboard-operable board, and the existing activity sidebar. Changes in the header includes resource tasks and field requests after their notifications are read.
 - Additive nullable task metadata columns; existing discussion and inbox records remain unchanged. Resource tasks are resource-wide; property requests retain their existing culture permissions. Automated due reminders and revision-bound approvals remain pending.

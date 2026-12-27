@@ -68,10 +68,10 @@ export class DiscussionCatalogElement extends UmbLitElement {
 
   override render() {
     return html`
-      <uui-box headline="Discussions">
+      <uui-box headline="Collaboration">
         <uui-button-group role="group" aria-label="Collaboration dashboard view" class="view-switch">
           ${["discussions", "tasks"].map(view => html`<uui-button look=${this._view === view ? "primary" : "outline"}
-            label=${view === "tasks" ? "Tasks" : "Discussions"} @click=${() => { this._view = view; if (view === "discussions") void this.#load(); }}>
+            label=${view === "tasks" ? "Tasks" : "Discussions"} aria-pressed=${String(this._view === view)} @click=${() => { this._view = view; if (view === "discussions") void this.#load(); }}>
             ${view === "tasks" ? "Tasks" : "Discussions"}</uui-button>`)}
         </uui-button-group>
         ${this._view === "tasks" ? html`<umbfy-editorial-task-board></umbfy-editorial-task-board>` : html`

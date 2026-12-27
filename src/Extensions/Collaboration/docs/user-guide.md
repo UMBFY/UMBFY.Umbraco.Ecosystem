@@ -62,9 +62,9 @@ Editors do not configure Redis. Ask your administrator to enable distributed mod
 
 ## Editorial tasks (V2 preview)
 
-1. Open a saved content/media item and select **Discussions → New task**. Enter title, description, priority, optional due date and an editor with access. Resource-wide tasks do not target a specific culture.
+1. Open a saved content/media item and select **Collaboration → New task**. Enter title, description, priority, optional due date and an editor with access. Resource-wide tasks do not target a specific culture.
 2. For a specific field, use **Field discussions / request change**. Existing assigned field requests appear in Tasks automatically, retaining their exact resource and property link.
-3. Open the **Discussions** dashboard and choose **Tasks**. Use **My tasks**, **Assigned by me**, or **Both**; filter by status, search or overdue. List and Board display the same paginated result. Board counts reflect only the current page.
+3. Open the **Collaboration** dashboard and choose **Tasks**. Select **New task** to choose a saved content or media item using the native picker. Creation and editing open a sidebar, with the selected resource, assignee picker, priority buttons, optional due date and actions at the bottom. Use **My tasks**, **Assigned by me**, or **Both**; filter by status, search or overdue. List and Board display the same paginated result. Board counts reflect only the current page.
 4. Open a task to see its activity and use permitted actions. The assignee starts or submits work for review; the creator may resolve, request further changes, cancel, reopen, or edit active task details. Reassigning resets the task to To do. No task action saves or publishes content.
 5. Assignment and committed status/detail updates are available in Messages; active requests also appear in Changes independently of read status. Due dates are local calendar dates. Overdue is evaluated against the current user's local day. Automatic scheduled reminders are not implemented yet.
 
