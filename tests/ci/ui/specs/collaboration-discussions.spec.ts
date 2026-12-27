@@ -329,7 +329,10 @@ test("Field discussions and assigned content requests preserve the exact propert
     await expect(header.locator("[data-discussion-scope]")).toContainText("Shared field");
     await expect(header.locator('uui-button[label="Open property"]')).toBeVisible();
     await header.locator('uui-button[label="Back to messages"]').click();
+    // The header polls this list: it must ask for this editor's own tasks, not for every discussion on the site.
+    const pending = editor.waitForResponse(r => r.url().includes("/umbfy/collaboration/tasks?scope=all&status=active"));
     await header.locator('uui-button-group.collaboration-view-switcher uui-button[data-view="changes"]').click();
+    expect((await pending).ok()).toBe(true);
     await expect(header.locator('uui-button-group.collaboration-view-switcher uui-button[data-view="changes"]')).toHaveAttribute("aria-pressed", "true");
     await expect(header.getByText("Pending tasks and changes", { exact: true })).toBeVisible();
     await expect(header.getByText("Assigned to you", { exact: true })).toBeVisible();

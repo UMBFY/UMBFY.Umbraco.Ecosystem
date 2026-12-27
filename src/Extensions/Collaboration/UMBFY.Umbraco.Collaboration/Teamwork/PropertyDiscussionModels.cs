@@ -35,11 +35,11 @@ public static class PropertyDiscussionRules
         (input.RequestType == "note" && input.AssigneeKey is null ||
          input.RequestType == "change-request" && input.AssigneeKey is Guid key && key != Guid.Empty);
 
-    public static IReadOnlyList<string> Actions(DiscussionThread thread, Guid actor)
+    public static IReadOnlyList<string> Actions(DiscussionThread thread, Guid actor, bool managesTasks = false)
     {
         if (thread.Deleted || EditorialTaskRules.For(thread) is not { } task)
             return [];
-        bool author = thread.AuthorKey == actor;
+        bool author = managesTasks || thread.AuthorKey == actor;
         bool assignee = task.AssigneeKey == actor;
         List<string> actions = [];
         if (thread.Resolved)
@@ -81,12 +81,12 @@ internal static class PropertyDiscussionProjection
     }
 
     public static async Task<PropertyDiscussionView?> ViewAsync(IDiscussionPropertyAccess? properties, Guid actor,
-        DiscussionResource resource, DiscussionThread thread, CancellationToken cancellationToken)
+        DiscussionResource resource, DiscussionThread thread, CancellationToken cancellationToken, bool managesTasks = false)
     {
         if (thread.Property is not { } property || properties is null)
             return null;
         return new(await properties.DescribeAsync(actor, resource, property, cancellationToken).ConfigureAwait(false),
             property.RequestType, property.AssigneeName, property.AssigneeKey == actor, thread.Status,
-            PropertyDiscussionRules.Actions(thread, actor));
+            PropertyDiscussionRules.Actions(thread, actor, managesTasks));
     }
 }

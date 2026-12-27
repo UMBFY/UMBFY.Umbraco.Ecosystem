@@ -119,6 +119,25 @@ public sealed class DiscussionAssigneeDirectoryTests
         Assert.IsType<NotFoundResult>(await denied.Assignees(Resource.Kind, Resource.Key));
     }
 
+    [Fact]
+    public async Task Administrator_is_not_offered_the_creator_of_a_field_request_but_is_for_a_task()
+    {
+        TestResourceAccess resources = new();
+        resources.Administrators.Add(_sender);
+        TestPropertyAccess fields = new();
+        TestDiscussionStore store = new();
+        IUser creator = User("Creator"), other = User("Other");
+        DiscussionThread request = store.CreateThread(Resource, new(creator.Key, "Creator"), "Request", [],
+            new(fields.Key, "Title", "en-GB", "change-request", other.Key, "Other", "open"));
+        DiscussionThread task = store.CreateTask(Resource, new(creator.Key, "Creator"), "Task", new(other.Key, "Other", "open"), []);
+        DiscussionsController controller = new(store, resources,
+            new UmbracoDiscussionMentionDirectory(Users([creator, other]), resources), null, fields)
+        { ControllerContext = PropertyDiscussionSecurityTests.Principal(_sender) };
+
+        Assert.Equal([other.Key], Page(await controller.Assignees(Resource.Kind, Resource.Key, threadKey: request.ThreadKey)).Items.Select(item => item.Key));
+        Assert.Equal([creator.Key, other.Key], Page(await controller.Assignees(Resource.Kind, Resource.Key, threadKey: task.ThreadKey)).Items.Select(item => item.Key));
+    }
+
     private static DiscussionAssigneePage Page(IActionResult result) =>
         Assert.IsType<DiscussionAssigneePage>(Assert.IsType<OkObjectResult>(result).Value);
 

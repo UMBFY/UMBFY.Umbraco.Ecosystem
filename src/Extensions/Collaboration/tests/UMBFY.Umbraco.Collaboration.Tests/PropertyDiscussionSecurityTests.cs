@@ -105,7 +105,9 @@ public sealed class PropertyDiscussionSecurityTests
 internal sealed class TestResourceAccess : IDiscussionResourceAccess
 {
     public HashSet<Guid> Denied { get; } = [];
+    public HashSet<Guid> Administrators { get; } = [];
     public Task<bool> CanAccessAsync(Guid actorKey, DiscussionResource resource, CancellationToken cancellationToken) => Task.FromResult(!Denied.Contains(actorKey));
+    public Task<bool> CanManageTasksAsync(Guid actorKey, CancellationToken cancellationToken) => Task.FromResult(Administrators.Contains(actorKey));
 }
 
 internal sealed class TestPropertyAccess : IDiscussionPropertyAccess
@@ -176,7 +178,7 @@ internal sealed class TestDiscussionStore : IDiscussionStore, IDiscussionCatalog
         EditorialTask task, bool reassigned, IReadOnlyList<DiscussionNotificationRecipient> recipients)
     {
         int index = Threads.FindIndex(row => row.Resource == resource && row.Thread.ThreadKey == threadKey &&
-            row.Thread.AuthorKey == actor.Key && row.Thread.Version == version && !row.Thread.Resolved);
+            (actor.ManagesTasks || row.Thread.AuthorKey == actor.Key) && row.Thread.Version == version && !row.Thread.Resolved);
         if (index < 0) return false;
         DiscussionThread old = Threads[index].Thread;
         Threads[index] = new(resource, old with { Version = version + 1, Task = task,

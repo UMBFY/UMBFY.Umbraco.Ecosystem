@@ -13,6 +13,30 @@ UMBFY Collaboration is an **awareness** product for Umbraco teams, not employee 
 - No navigation history, editing-duration analytics, or productivity metrics.
 - Presence is ephemeral (TTL / disconnect cleanup).
 
+## Stored discussions and tasks (V2 preview)
+
+Unlike presence, these are kept in the site's own database (`umbfyCollaborationThreads`, `umbfyCollaborationComments`,
+`umbfyCollaborationNotifications`) until they are removed:
+
+| Stored | Contents |
+| --- | --- |
+| Discussions, replies, tasks | Text, title, priority, due date, status, times, the item and field they belong to, and the user key and display name of author and assignee |
+| Notifications | Recipient key, the item and discussion, event type, time, read/dismissed. No text and no email address |
+
+| Event | What happens |
+| --- | --- |
+| An author removes a comment | Its text is cleared; author name and times stay, to keep the conversation readable |
+| An item goes to the recycle bin | Its discussions are hidden and kept, because the item can be restored |
+| An item is deleted for good, or the recycle bin is emptied | Its discussions, replies, tasks and notifications are deleted |
+| A user is disabled or deleted | Their text and display name stay. An administrator can finish or reassign their tasks |
+
+Cleanup runs after Umbraco has deleted the item. If it fails, the delete still stands and the error is logged with the
+item keys; it is not retried, so those rows need manual removal. There is no age-based expiry yet, and no removal of one
+person's text across all items: take this into account in the site's own retention policy.
+
+Administrators can act for the creator of a task on items they may access. They cannot change or remove another
+person's text.
+
 ## Privacy options
 
 | Option | Default | Effect |
