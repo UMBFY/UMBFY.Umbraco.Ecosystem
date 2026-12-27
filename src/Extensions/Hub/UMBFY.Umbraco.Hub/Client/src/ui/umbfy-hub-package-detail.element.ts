@@ -11,9 +11,9 @@ import {
   type HubPackageDto,
   type HubRatingDto,
 } from "../api/hub.api.js";
-import { formatChecked, packageInitials, packageLicence, packageStatus, packageUpdate } from "../api/dashboard.js";
+import { formatChecked, packageLicence, packageStatus, packageUpdate } from "../api/dashboard.js";
 
-type DetailTab = "overview" | "configuration" | "health" | "documentation" | "support";
+type DetailTab = "overview" | "configuration" | "documentation" | "support";
 
 @customElement("umbfy-hub-package-detail")
 export class UmbfyHubPackageDetailElement extends UmbLitElement {
@@ -79,43 +79,19 @@ export class UmbfyHubPackageDetailElement extends UmbLitElement {
     }
 
     return html`
-      <section class="detail" aria-labelledby="hub-detail-title">
-        <div class="toolbar">
-          <uui-button
-            look="secondary"
-            label=${this.localize.term("umbfyHub_backToPackages")}
-            @click=${() => this.#back()}
-          >
-            ${this.localize.term("umbfyHub_backToPackages")}
-          </uui-button>
-        </div>
-
-        <header class="header">
-          ${pkg.icon
-            ? html`<img class="icon" src=${pkg.icon} alt="" width="48" height="48" decoding="async" />`
-            : html`<span class="icon icon--initials" aria-hidden="true">${packageInitials(pkg.name)}</span>`}
-          <div>
-            <h2 id="hub-detail-title">${pkg.name}</h2>
-            <p>${pkg.description}</p>
-          </div>
-        </header>
-
-        <div class="tabs" role="tablist" aria-label=${pkg.name}>
+      <section class="detail" aria-label=${pkg.name}>
+        <uui-tab-group>
           ${this.#tabButton("overview", "umbfyHub_overviewTab")}
           ${this.#hasConfigurationCapability
             ? this.#tabButton("configuration", "umbfyHub_configurationTab")
             : nothing}
-          ${this.#tabButton("health", "umbfyHub_healthTab")}
           ${this.#tabButton("documentation", "umbfyHub_documentationTab")}
           ${this.#tabButton("support", "umbfyHub_supportTab")}
-        </div>
+        </uui-tab-group>
 
-        <div class="panel" role="tabpanel">
+        <div class="panel">
           ${this._tab === "overview" ? this.#renderOverview(pkg) : nothing}
           ${this._tab === "configuration" ? this.#renderConfiguration() : nothing}
-          ${this._tab === "health"
-            ? html`<p>${this.localize.term("umbfyHub_healthUnavailable")}</p>`
-            : nothing}
           ${this._tab === "documentation" ? this.#renderDocs(pkg) : nothing}
           ${this._tab === "support" ? this.#renderSupport(pkg) : nothing}
         </div>
@@ -124,13 +100,10 @@ export class UmbfyHubPackageDetailElement extends UmbLitElement {
   }
 
   #tabButton(tab: DetailTab, labelKey: string) {
-    const selected = this._tab === tab;
     return html`
-      <uui-button
-        role="tab"
-        look=${selected ? "primary" : "secondary"}
-        aria-selected=${selected ? "true" : "false"}
+      <uui-tab
         label=${this.localize.term(labelKey)}
+        ?active=${this._tab === tab}
         @click=${() => {
           this._tab = tab;
           if (tab === "configuration") {
@@ -140,9 +113,7 @@ export class UmbfyHubPackageDetailElement extends UmbLitElement {
             void this.#loadRating();
           }
         }}
-      >
-        ${this.localize.term(labelKey)}
-      </uui-button>
+      ></uui-tab>
     `;
   }
 
@@ -588,14 +559,6 @@ export class UmbfyHubPackageDetailElement extends UmbLitElement {
     `;
   }
 
-  #back() {
-    this.dispatchEvent(
-      new CustomEvent("umbfy-package-back", {
-        bubbles: true,
-        composed: true,
-      }),
-    );
-  }
 
   static override styles = css`
     :host {
@@ -610,29 +573,6 @@ export class UmbfyHubPackageDetailElement extends UmbLitElement {
       border: 1px solid var(--uui-color-border);
       border-radius: var(--uui-border-radius);
       background: var(--uui-color-surface);
-    }
-
-    .header {
-      display: flex;
-      gap: var(--uui-size-space-4);
-      align-items: flex-start;
-    }
-
-    .header h2 {
-      margin: 0 0 var(--uui-size-space-2);
-    }
-
-    .header p {
-      margin: 0;
-      color: var(--uui-color-text-alt);
-      max-width: 48rem;
-    }
-
-    .icon {
-      width: 48px;
-      height: 48px;
-      border-radius: var(--uui-border-radius);
-      object-fit: cover;
     }
 
     .tabs {
@@ -730,21 +670,6 @@ export class UmbfyHubPackageDetailElement extends UmbLitElement {
       .facts {
         grid-template-columns: 1fr;
       }
-    }
-
-    .icon--initials {
-      display: grid;
-      place-items: center;
-      width: 48px;
-      height: 48px;
-      border-radius: 10px;
-      font-size: 16px;
-      font-weight: 700;
-      color: var(--uui-color-interactive);
-      background: var(--uui-color-surface-alt);
-      border: 1px solid var(--uui-color-border);
-      box-sizing: border-box;
-      flex-shrink: 0;
     }
   `;
 }

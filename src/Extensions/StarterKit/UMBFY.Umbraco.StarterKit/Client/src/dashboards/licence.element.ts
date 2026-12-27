@@ -150,7 +150,7 @@ export class UmbfyLicenceElement extends UmbLitElement {
   }
 
   #renderSubscription(sub: PortalSubscription) {
-    return html`<uui-box headline="UMBFY subscription">
+    return html`<uui-box headline="Subscription">
       <div class="notice notice--${sub.usable ? "positive" : "warning"}" role="status">
         ${sub.usable
           ? html`<strong>${sub.plan ?? "Subscription"}</strong> (${sub.state}) through the UMBFY Hub:

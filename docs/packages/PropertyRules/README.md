@@ -52,7 +52,7 @@ In **Settings → Document Types** (or an Element Type), open the content type a
 5. **Try it** — enter test values and see what the rule would do. This runs the same
    evaluator the editor runs, so the preview cannot drift from the real behaviour.
 
-**Settings → Property Rules** lists every problem across every stored rule in one place,
+**Settings → Property Rules** (with the UMBFY Hub installed: **UMBFY → Property Rules**) lists every problem across every stored rule in one place,
 because rules otherwise live on the content type they belong to.
 
 ## The acceptance scenario

@@ -101,20 +101,23 @@ export class UmbfyPropertyRulesOverviewElement extends UmbLitElement {
     const warnings = this._diagnostics.length - errors;
 
     return html`
-      <uui-box headline=${this.localize.term("umbfyPropertyRules_overviewHeadline")}>
-        <p class="hint"><umb-localize key="umbfyPropertyRules_overviewHint"></umb-localize></p>
-
+      <header>
+        <div>
+          <h1>${this.localize.term("umbfyPropertyRules_overviewHeadline")}</h1>
+          <p>${this.localize.term("umbfyPropertyRules_overviewHint")}</p>
+        </div>
+        <uui-button
+          look="outline"
+          label=${this.localize.term("umbfyPropertyRules_refresh")}
+          @click=${() => void this.#load()}
+        ></uui-button>
+      </header>
+      <uui-box>
         ${this._loading
           ? html`<uui-loader></uui-loader>`
           : this._failed
             ? html`<p><umb-localize key="umbfyPropertyRules_loadFailed"></umb-localize></p>`
             : this.#renderBody(errors, warnings)}
-
-        <uui-button
-          look="secondary"
-          label=${this.localize.term("umbfyPropertyRules_refresh")}
-          @click=${() => void this.#load()}
-        ></uui-button>
       </uui-box>
     `;
   }
@@ -169,9 +172,33 @@ export class UmbfyPropertyRulesOverviewElement extends UmbLitElement {
   static override styles = [
     UmbTextStyles,
     css`
-      .hint {
+      :host {
+        display: block;
+        box-sizing: border-box;
+        max-width: 80rem;
+        margin-inline: auto;
+        padding: var(--uui-size-space-6);
+      }
+
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--uui-size-space-4);
+        margin-bottom: var(--uui-size-space-5);
+      }
+
+      h1 {
+        margin: 0;
+        font-size: var(--uui-type-h3-size);
+        line-height: 1.3;
+      }
+
+      header p {
+        margin: var(--uui-size-space-1) 0 0;
+        max-width: 48rem;
         color: var(--uui-color-text-alt);
-        margin: 0 0 var(--uui-size-space-3);
       }
 
       .counts {
@@ -181,6 +208,7 @@ export class UmbfyPropertyRulesOverviewElement extends UmbLitElement {
       }
 
       .ok {
+        margin: 0;
         display: flex;
         align-items: center;
         gap: var(--uui-size-space-2);

@@ -164,14 +164,13 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
 
   override render() {
     return html`
-      <uui-box>
-        <div class="intro">
-          <div>
-            <h2>Starter Sites</h2>
-            <p>Create a complete, ready-to-edit website in one click — pages, header, footer, images and a working contact form. Everything can be changed afterwards.</p>
-          </div>
+      <header class="intro">
+        <div>
+          <h1>Starter Sites</h1>
+          <p>Create a complete website in one click: pages, header, footer, images and a working contact form. You can change everything afterwards.</p>
         </div>
-        <uui-tab-group>
+      </header>
+      <uui-tab-group>
           <uui-tab label="Create a website" ?active=${this._tab === "create"} @click=${() => this.#switchTab("create")}>Create a website</uui-tab>
           <uui-tab label="Clone a website" ?active=${this._tab === "clone"} @click=${() => this.#switchTab("clone")}>Clone a website</uui-tab>
           <uui-tab label="Form submissions" ?active=${this._tab === "submissions"} @click=${() => this.#switchTab("submissions")}>Form submissions</uui-tab>
@@ -182,7 +181,6 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
             ? html`<uui-tab label="Installation" ?active=${this._tab === "installation"} @click=${() => this.#switchTab("installation")}>Installation</uui-tab>`
             : nothing}
         </uui-tab-group>
-      </uui-box>
       ${this._tab === "create"
         ? this.#renderCreate()
         : this._tab === "clone"
@@ -414,9 +412,11 @@ export class UmbfyStarterSitesDashboardElement extends UmbLitElement {
   }
 
   static override styles = css`
-    :host { display: grid; gap: var(--uui-size-layout-1); padding: var(--uui-size-layout-1); }
+    :host { display: grid; gap: var(--uui-size-space-5); box-sizing: border-box; max-width: 80rem; margin-inline: auto; padding: var(--uui-size-space-6); }
     h2 { margin: 0 0 var(--uui-size-space-2); }
-    .intro p { margin: 0 0 var(--uui-size-space-4); max-width: 70ch; color: var(--uui-color-text-alt); }
+    .intro { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--uui-size-space-4); }
+    .intro h1 { margin: 0; font-size: var(--uui-type-h3-size); line-height: 1.3; }
+    .intro p { margin: var(--uui-size-space-1) 0 0; max-width: 48rem; color: var(--uui-color-text-alt); }
     .muted { color: var(--uui-color-text-alt); }
     .meta { font-size: var(--uui-type-small-size); color: var(--uui-color-text-alt); }
     .error { color: var(--uui-color-danger); }

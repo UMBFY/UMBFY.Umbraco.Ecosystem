@@ -139,6 +139,9 @@ export const contentStudioPageStyles = css`
   }
 
   .fact {
+    display: flex;
+    flex-direction: column;
+    gap: var(--uui-size-space-1);
     padding: var(--uui-size-space-4) var(--uui-size-space-5);
     border: 1px solid var(--uui-color-divider-standalone);
     border-radius: var(--uui-border-radius);
@@ -152,6 +155,8 @@ export const contentStudioPageStyles = css`
   }
 
   .fact span {
+    order: -1;
+    font-weight: 600;
     color: var(--uui-color-text-alt);
     font-size: var(--uui-type-small-size);
   }

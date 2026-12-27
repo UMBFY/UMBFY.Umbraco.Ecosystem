@@ -257,8 +257,7 @@ export class ContentGuardDashboardElement extends UmbLitElement {
       <umbfy-feature-shell>
         <umbfy-package-header
           mode="page"
-          .title=${this.localize.term("contentGuard_brand_packageName")}
-          .feature=${this.localize.term("contentGuard_health_title")}
+          .heading=${this.localize.term("contentGuard_health_title")}
           .subtitle=${this.localize.term("contentGuard_health_intro")}
         ></umbfy-package-header>
         ${this.#renderBody()}
@@ -335,7 +334,7 @@ export class ContentGuardDashboardElement extends UmbLitElement {
     const state = license.state || "Unlicensed";
     const reason =
       license.reason ||
-      "Content Guard premium features require an active license.";
+      "Content Guard premium features require an active licence.";
     const manage = license.manageSubscriptionUrl
       ? html`<p class="license-manage">
           <a href=${license.manageSubscriptionUrl} target="_blank" rel="noopener noreferrer"
@@ -346,7 +345,7 @@ export class ContentGuardDashboardElement extends UmbLitElement {
 
     return html`<umbfy-status-alert
       tone="warning"
-      .title=${`License: ${state}`}
+      .title=${`Licence: ${state}`}
       .message=${reason}
     ></umbfy-status-alert>
     ${manage}`;
@@ -1036,9 +1035,10 @@ export class ContentGuardDashboardElement extends UmbLitElement {
   static override readonly styles = css`
     :host {
       display: block;
-      min-height: 100%;
       box-sizing: border-box;
-      padding: var(--uui-size-layout-1);
+      max-width: 80rem;
+      margin-inline: auto;
+      padding: var(--uui-size-space-6);
     }
 
     .list {

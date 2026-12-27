@@ -1052,7 +1052,6 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
             : nothing}
           <uui-button
             look="primary"
-            color="positive"
             data-testid="cs-ai-wizard-next"
             .state=${this._busy ? "waiting" : undefined}
             @click=${() => void this.#goNext()}

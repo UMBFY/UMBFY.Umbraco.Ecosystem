@@ -5,7 +5,7 @@ import { fetchHubPackages, fetchHubSummary, type HubPackageDto, type HubSummaryD
 import { packageLicenceDetails, sortPackages } from "../api/dashboard.js";
 import { UMBFY_HUB_PACKAGE_ID } from "../constants.js";
 import "../ui/umbfy-hub-header.element.js";
-import "../ui/umbfy-hub-footer.element.js";
+import { hubPageStyles } from "../ui/page.js";
 import "../ui/umbfy-hub-account.element.js";
 
 /** The licences of every UMBFY package on this site, and the account they come from. */
@@ -53,7 +53,7 @@ export class UmbfyHubLicencesElement extends UmbLitElement {
     return html`
       <div class="page">
         <umbfy-hub-header
-          title=${this.localize.term("umbfyHub_navLicences")}
+          heading=${this.localize.term("umbfyHub_navLicences")}
           subtitle=${this.localize.term("umbfyHub_licencesSubtitle")}
         ></umbfy-hub-header>
         ${this._loading && !this._summary ? html`<uui-loader-bar></uui-loader-bar>` : nothing}
@@ -69,7 +69,6 @@ export class UmbfyHubLicencesElement extends UmbLitElement {
               <umbfy-hub-account .summary=${this._summary} @umbfy-connected=${() => void this.#load()}></umbfy-hub-account>
             </div>`
           : nothing}
-        <umbfy-hub-footer></umbfy-hub-footer>
       </div>
     `;
   }
@@ -117,18 +116,9 @@ export class UmbfyHubLicencesElement extends UmbLitElement {
     `;
   }
 
-  static override styles = css`
-    :host {
-      display: block;
-      min-height: 100%;
-      box-sizing: border-box;
-      padding: var(--uui-size-layout-1);
-    }
-    .page {
-      display: grid;
-      gap: var(--uui-size-space-5);
-      max-width: 1400px;
-    }
+  static override styles = [
+    hubPageStyles,
+    css`
     .columns {
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
@@ -182,7 +172,8 @@ export class UmbfyHubLicencesElement extends UmbLitElement {
         grid-template-columns: minmax(0, 1fr);
       }
     }
-  `;
+  `,
+  ];
 }
 
 export default UmbfyHubLicencesElement;

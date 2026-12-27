@@ -16,7 +16,7 @@ import {
 } from "../api/hub.api.js";
 import { packageInitials } from "../api/dashboard.js";
 import "../ui/umbfy-hub-header.element.js";
-import "../ui/umbfy-hub-footer.element.js";
+import { hubPageStyles } from "../ui/page.js";
 
 @customElement("umbfy-hub-configuration")
 export class UmbfyHubConfigurationElement extends UmbLitElement {
@@ -164,9 +164,21 @@ export class UmbfyHubConfigurationElement extends UmbLitElement {
     return html`
       <div class="page">
         <umbfy-hub-header
-          title=${this.localize.term("umbfyHub_navConfiguration")}
-          subtitle=${this.localize.term("umbfyHub_configurationSubtitle")}
-        ></umbfy-hub-header>
+          heading=${this._detail?.title ?? this.localize.term("umbfyHub_navConfiguration")}
+          subtitle=${this._detail ? (this._detail.description ?? "") : this.localize.term("umbfyHub_configurationSubtitle")}
+        >
+          ${this._selectedId
+            ? html`<uui-button
+                slot="actions"
+                look="outline"
+                label=${this.localize.term("umbfyHub_back")}
+                @click=${() => {
+                  this._selectedId = undefined;
+                  this._detail = undefined;
+                }}
+              ></uui-button>`
+            : nothing}
+        </umbfy-hub-header>
 
         ${this._loading ? html`<uui-loader-bar></uui-loader-bar>` : nothing}
         ${this._error
@@ -181,7 +193,6 @@ export class UmbfyHubConfigurationElement extends UmbLitElement {
             : this.#renderList()
           : nothing}
 
-        <umbfy-hub-footer></umbfy-hub-footer>
       </div>
     `;
   }
@@ -200,9 +211,7 @@ export class UmbfyHubConfigurationElement extends UmbLitElement {
       <uui-box class="list-box">
         <ul class="list" aria-label=${this.localize.term("umbfyHub_navConfiguration")}>
           ${this._items.map((item) => {
-            const icon = item.icon
-              ? html`<img class="item-icon" src=${item.icon} alt="" width="32" height="32" decoding="async" />`
-              : html`<span class="item-icon item-icon--initials" aria-hidden="true">${packageInitials(item.name)}</span>`;
+            const icon = html`<span class="item-icon item-icon--initials" aria-hidden="true">${packageInitials(item.name)}</span>`;
             const text = html`<span class="text"><span class="name">${item.name}</span><span class="desc">${item.description ?? ""}</span></span>`;
             return html`<li>
               ${item.canConfigure
@@ -288,24 +297,6 @@ export class UmbfyHubConfigurationElement extends UmbLitElement {
 
     return html`
       <section class="detail">
-        <div class="toolbar">
-          <uui-button
-            look="secondary"
-            label=${this.localize.term("umbfyHub_backToConfiguration")}
-            @click=${() => {
-              this._selectedId = undefined;
-              this._detail = undefined;
-            }}
-          >
-            ${this.localize.term("umbfyHub_backToConfiguration")}
-          </uui-button>
-        </div>
-
-        <header>
-          <h2>${detail.title}</h2>
-          ${detail.description ? html`<p>${detail.description}</p>` : nothing}
-        </header>
-
         ${detail.categories.map(
           (category) => html`
             <uui-box headline=${category.name}>
@@ -418,21 +409,9 @@ export class UmbfyHubConfigurationElement extends UmbLitElement {
     `;
   }
 
-  static override styles = css`
-    :host {
-      display: block;
-      height: 100%;
-      box-sizing: border-box;
-      padding: var(--uui-size-layout-1);
-    }
-
-    .page {
-      display: flex;
-      flex-direction: column;
-      gap: var(--uui-size-space-5);
-      min-height: 100%;
-      max-width: 1100px;
-    }
+  static override styles = [
+    hubPageStyles,
+    css`
 
     .list {
       list-style: none;
@@ -554,11 +533,6 @@ export class UmbfyHubConfigurationElement extends UmbLitElement {
       gap: var(--uui-size-space-5);
     }
 
-    .detail header h2 {
-      margin: 0 0 var(--uui-size-space-2);
-    }
-
-    .detail header p,
     .cat-desc {
       margin: 0 0 var(--uui-size-space-3);
       color: var(--uui-color-text-alt);
@@ -582,7 +556,6 @@ export class UmbfyHubConfigurationElement extends UmbLitElement {
 
     select {
       max-width: 24rem;
-      padding: var(--uui-size-space-2);
     }
 
     .preview summary {
@@ -598,7 +571,8 @@ export class UmbfyHubConfigurationElement extends UmbLitElement {
       overflow: auto;
       font-size: var(--uui-type-small-size);
     }
-  `;
+  `,
+  ];
 }
 
 export default UmbfyHubConfigurationElement;

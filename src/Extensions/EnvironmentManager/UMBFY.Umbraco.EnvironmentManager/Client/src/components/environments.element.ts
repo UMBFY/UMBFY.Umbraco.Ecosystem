@@ -540,14 +540,14 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
         >
           <div slot="actions">
             <uui-button
+              look="outline"
+              label=${this.localize.term("environmentManager_shareThisEnvironment")}
+              @click=${() => void this.#openConnect("share")}
+            ></uui-button>
+            <uui-button
               look="primary"
               label=${this.localize.term("environmentManager_connectEnvironment")}
               @click=${() => this.#openConnect("paste")}
-            ></uui-button>
-            <uui-button
-              look="secondary"
-              label=${this.localize.term("environmentManager_shareThisEnvironment")}
-              @click=${() => void this.#openConnect("share")}
             ></uui-button>
           </div>
         </umbfy-em-page-header>
@@ -1118,6 +1118,13 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
     }
     .table-wrap {
       overflow-x: auto;
+      padding: var(--uui-size-space-3) var(--uui-size-space-5);
+      border: 1px solid var(--uui-color-divider-standalone);
+      border-radius: var(--uui-border-radius);
+      background: var(--uui-color-surface);
+    }
+    .env-table tbody tr:last-child td {
+      border-bottom: 0;
     }
     .env-table {
       width: 100%;
@@ -1237,9 +1244,9 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
       gap: var(--uui-size-space-2);
       margin-top: var(--uui-size-space-5);
       padding: var(--uui-size-space-5);
-      border: 1px dashed var(--uui-color-border);
+      border: 1px solid var(--uui-color-divider-standalone);
       border-radius: var(--uui-border-radius);
-      background: var(--uui-color-surface-alt, transparent);
+      background: var(--uui-color-surface);
     }
 
     .next-step p {

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Changed
+
+- **Environment Manager stands in the side navigation of the UMBFY section** when the Hub is 1.1.0 or newer.
+  Old links lead there, and user groups stay as they are.
+
+- Its pages have the layout of the UMBFY section: titles as in the navigation, no package icon and version above the
+  Overview, and the same width, tiles and empty states.
+
+### Fixed
+
+- **Sync & Deploy** has its icon.
+
 ### Added
 
 - **Backoffice-owned settings.** Identity, environment type, node identity, transport policy,

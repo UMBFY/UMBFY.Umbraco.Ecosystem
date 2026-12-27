@@ -223,9 +223,8 @@ export class ContentGuardWhereUsedElement extends UmbLitElement {
     return html`
       <umbfy-feature-shell>
         <umbfy-package-header
-          mode="page"
-          .title=${this.localize.term("contentGuard_brand_packageName")}
-          .feature=${this.localize.term("contentGuard_whereUsed_title")}
+          mode="compact"
+          .heading=${this.localize.term("contentGuard_whereUsed_title")}
           .subtitle=${this.localize.term("contentGuard_whereUsed_intro")}
         ></umbfy-package-header>
         ${this.#renderBody()}

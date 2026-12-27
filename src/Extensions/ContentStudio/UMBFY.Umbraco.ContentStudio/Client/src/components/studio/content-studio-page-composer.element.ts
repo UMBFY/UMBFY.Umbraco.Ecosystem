@@ -708,7 +708,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
                     label=${this.localize.term("contentStudio_aiOpenConnectors")}
                   ></uui-button>`
               : html`<p>${this.localize.term("contentStudio_pageComposerNeedsAi")}</p>
-                  <uui-button look="primary" color="positive" href=${`${CONTENT_STUDIO_SECTION_PATH}/view/onboarding`}
+                  <uui-button look="primary" href=${`${CONTENT_STUDIO_SECTION_PATH}/view/onboarding`}
                     >${this.localize.term("contentStudio_studioConnectAi")}</uui-button
                   >`}
           </uui-box>
@@ -895,7 +895,6 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
           <div class="actions">
             <uui-button
               look="primary"
-              color="positive"
               data-testid="cs-page-composer-generate"
               ?disabled=${this._busy || !this._model || !this._documentTypeKey || !this._parentOrDocumentKey}
               @click=${() => {
@@ -922,9 +921,6 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
     contentStudioPageStyles,
     contentStudioSelectStyles,
     css`
-      .page {
-        max-width: 60rem;
-      }
       .place {
         display: flex;
         flex-wrap: wrap;

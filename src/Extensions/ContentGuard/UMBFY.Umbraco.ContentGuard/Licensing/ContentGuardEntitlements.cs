@@ -77,7 +77,7 @@ public sealed class ContentGuardEntitlements : IContentGuardEntitlements
                 ? null
                 : license.IsUsable
                     ? $"The {edition} edition does not include this feature."
-                    : license.Reason ?? "No usable UMBFY licence was found for Content Guard.",
+                    : license.Reason ?? "No usable licence was found for Content Guard.",
             ManageSubscriptionUrl = license.ManageSubscriptionUrl,
         };
     }

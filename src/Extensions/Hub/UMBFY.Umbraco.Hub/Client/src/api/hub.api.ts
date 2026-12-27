@@ -152,11 +152,13 @@ async function hubFetch<T>(
   return (await response.json()) as T;
 }
 
-export function fetchHubPackages(
+export async function fetchHubPackages(
   getConfig: HubAuthConfigProvider,
   signal?: AbortSignal,
 ): Promise<HubPackagesResponseDto> {
-  return hubFetch<HubPackagesResponseDto>(getConfig, "packages", { signal });
+  const packages = await hubFetch<HubPackagesResponseDto>(getConfig, "packages", { signal });
+  // Every page already stands under UMBFY, so "UMBFY Hub" reads "Hub".
+  return { ...packages, items: packages.items.map((p) => ({ ...p, name: p.name.replace(/^UMBFY\s+/i, "") })) };
 }
 
 export function fetchHubPackage(

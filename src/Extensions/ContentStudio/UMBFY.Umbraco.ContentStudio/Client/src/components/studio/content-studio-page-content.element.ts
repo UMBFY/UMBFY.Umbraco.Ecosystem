@@ -539,7 +539,6 @@ export class ContentStudioPageContentElement extends UmbLitElement {
       <div>
         <uui-button
           look="primary"
-          color="positive"
           data-testid="cs-page-content-create"
           ?disabled=${this._busy || ![...included].some((id) => id !== "$page")}
           label=${this.localize.term("contentStudio_pageContentCreate")}

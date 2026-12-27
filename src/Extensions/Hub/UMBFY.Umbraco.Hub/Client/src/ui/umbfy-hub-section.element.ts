@@ -15,6 +15,7 @@ import {
 } from "@umbraco-cms/backoffice/extension-api";
 import { umbExtensionsRegistry } from "@umbraco-cms/backoffice/extension-registry";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
+import type { ManifestDashboard } from "@umbraco-cms/backoffice/dashboard";
 import type { ManifestSection, UmbSectionElement } from "@umbraco-cms/backoffice/section";
 import { UmbDefaultSectionContext } from "@umbraco-cms/backoffice/section";
 import type { ManifestSectionView } from "@umbraco-cms/backoffice/section";
@@ -156,8 +157,8 @@ export class UmbfyHubSectionElement extends UmbLitElement implements UmbSectionE
             element.sectionAlias = this.manifest?.alias;
           },
         }
-      : this._packages[0] && { path: "**", redirectTo: this._packages[0].section.meta.pathname };
-    this._routes = [...this.#sectionRoutes, ...this._packages.map((p) => this.#packageRoute(p)), ...(home ? [home] : [])];
+      : this._packages[0] && { path: "**", redirectTo: this._packages[0].pathname };
+    this._routes = [...this.#sectionRoutes, ...this._packages.flatMap((p) => this.#packageRoutes(p)), ...(home ? [home] : [])];
   }
 
   /** The Hub's own section also allows changing its settings, so someone without it only gets their packages. */
@@ -165,10 +166,35 @@ export class UmbfyHubSectionElement extends UmbLitElement implements UmbSectionE
     return this.manifest?.alias === UMBFY_HUB_SECTION_ALIAS;
   }
 
+  #packageRoutes(hosted: UmbfyHostedPackage): Array<Record<string, unknown>> {
+    const { pathname, dashboards } = hosted;
+    if (!dashboards) return [this.#sectionRoute(hosted)];
+    const pages = Object.entries(dashboards);
+    return [
+      ...pages.map(([path, dashboard]) => ({ path: `${pathname}/${path}`, component: () => this.#createDashboard(dashboard) })),
+      { path: pathname, redirectTo: `${pathname}/${pages[0][0]}` },
+    ];
+  }
+
+  /** In the same layout as in Umbraco's sections, which is what scrolls. */
+  async #createDashboard(manifest: ManifestDashboard): Promise<HTMLElement> {
+    const element = (await createExtensionElement(manifest)) as (HTMLElement & { manifest?: ManifestDashboard }) | undefined;
+    const layout = document.createElement("umb-body-layout");
+    layout.toggleAttribute("main-no-padding", true);
+    if (element) {
+      element.manifest = manifest;
+      // The layout takes the top padding off its direct child, and dashboards bring their own.
+      const page = document.createElement("div");
+      page.append(element);
+      layout.append(page);
+    }
+    return layout;
+  }
+
   /** The same steps as Umbraco's own section host. */
-  #packageRoute({ section }: UmbfyHostedPackage): Record<string, unknown> {
+  #sectionRoute({ section, pathname }: UmbfyHostedPackage): Record<string, unknown> {
     return {
-      path: section.meta.pathname,
+      path: pathname,
       component: () => createExtensionElement(section, "umb-section-default"),
       setup: async (element: UmbSectionElement & HTMLElement & { umbfyHosted?: boolean }) => {
         element.umbfyHosted = true;
@@ -192,15 +218,15 @@ export class UmbfyHubSectionElement extends UmbLitElement implements UmbSectionE
       : [];
     return [
       ...(home ? [{ id: "home", base, links: [home] }] : []),
-      ...this._packages.map(({ navigation, section }) => ({
-        id: section.alias,
+      ...this._packages.map(({ id, navigation, pathname }) => ({
+        id,
         label: navigation.meta.label,
-        base: `${base}/${section.meta.pathname}`,
+        base: `${base}/${pathname}`,
         links: navigation.meta.items.map((item) => ({
           label: item.label,
           icon: item.icon,
           heading: item.heading,
-          href: `${base}/${section.meta.pathname}/${item.path}`,
+          href: `${base}/${pathname}/${item.path}`,
         })),
       })),
       ...(account.length ? [{ id: "account", label: "#umbfyHub_navGroupAccount", base: `${base}/view`, links: account }] : []),

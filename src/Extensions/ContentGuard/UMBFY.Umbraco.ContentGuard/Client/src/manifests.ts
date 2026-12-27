@@ -16,6 +16,22 @@ export const manifests: Array<UmbExtensionManifest> = [
     },
     js: () => import("./lang/en.js"),
   },
+  // The Hub reads this and shows Content Guard inside the UMBFY section (docs/architecture/adr/0005). Without such a
+  // Hub nothing reads it, and the dashboard stays in Content.
+  {
+    type: "umbfyPackageNavigation",
+    alias: "UMBFY.ContentGuard.Navigation",
+    name: "Content Guard Navigation",
+    weight: 70,
+    meta: {
+      label: "Content Guard",
+      section: "Umb.Section.Content",
+      pathname: "content-guard",
+      items: [
+        { label: "Content Health", icon: "icon-medical-emergency", path: "dashboard", dashboard: "UMBFY.ContentGuard.Dashboard" },
+      ],
+    },
+  } as unknown as UmbExtensionManifest,
   {
     type: "dashboard",
     alias: "UMBFY.ContentGuard.Dashboard",

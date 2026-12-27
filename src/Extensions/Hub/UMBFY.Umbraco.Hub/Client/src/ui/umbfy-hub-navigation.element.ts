@@ -1,4 +1,4 @@
-import { css, html, nothing, customElement, property, state } from "@umbraco-cms/backoffice/external/lit";
+import { css, html, nothing, customElement, property, repeat, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { activeItem } from "../shell/navigation.js";
 import "./umbfy-hub-section-brand.element.js";
@@ -64,6 +64,18 @@ export class UmbfyHubNavigationElement extends UmbLitElement {
     }
   }
 
+  /** The groups are longer than most screens: a page opened by its address must not have its link out of sight. */
+  override updated(): void {
+    const active = this.renderRoot.querySelector("a.active");
+    // Packages arrive one by one and move the link, so look again when there are more.
+    const shown = `${active?.getAttribute("href")} ${this.groups.length}`;
+    if (shown === this.#shown) return;
+    this.#shown = shown;
+    active?.scrollIntoView({ block: "nearest" });
+  }
+
+  #shown?: string;
+
   override render() {
     const active = activeItem(
       this._location,
@@ -71,7 +83,11 @@ export class UmbfyHubNavigationElement extends UmbLitElement {
     );
     return html`
       <umbfy-hub-section-brand></umbfy-hub-section-brand>
-      <nav aria-label="UMBFY" data-testid="umbfy-navigation">${this.groups.map((group) => this.#renderGroup(group, active))}</nav>
+      <nav aria-label="UMBFY" data-testid="umbfy-navigation">${repeat(
+        this.groups,
+        (group) => group.id,
+        (group) => this.#renderGroup(group, active),
+      )}</nav>
     `;
   }
 
@@ -94,7 +110,8 @@ export class UmbfyHubNavigationElement extends UmbLitElement {
   }
 
   #renderLinks(links: UmbfyNavigationLink[], active?: string) {
-    return links.map((link, index) => {
+    // By address: an icon loads on its own time, so an element reused for another link can end up with the wrong one.
+    return repeat(links, (link) => link.href, (link, index) => {
       const heading = link.heading && link.heading !== links[index - 1]?.heading ? link.heading : undefined;
       const current = link.href === active;
       return html`

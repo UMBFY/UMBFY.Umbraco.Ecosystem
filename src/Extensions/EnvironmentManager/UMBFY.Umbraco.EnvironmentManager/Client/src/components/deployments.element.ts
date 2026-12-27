@@ -252,7 +252,7 @@ export class UmbfyEnvironmentManagerDeploymentsElement extends UmbLitElement {
               ? html`<span class="live" role="status">${this.localize.term("environmentManager_deploymentsPolling")}</span>`
               : nothing}
             <uui-button
-              look="secondary"
+              look="outline"
               label=${this.localize.term("environmentManager_deploymentsRefresh")}
               @click=${() => this.#load()}
             ></uui-button>

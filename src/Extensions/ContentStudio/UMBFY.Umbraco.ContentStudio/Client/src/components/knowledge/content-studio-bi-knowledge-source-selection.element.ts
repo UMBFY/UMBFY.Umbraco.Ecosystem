@@ -225,7 +225,6 @@ export class ContentStudioBiKnowledgeSourceSelectionElement extends UmbLitElemen
           ? html`<uui-button
               slot="actions"
               look="primary"
-              color="positive"
               label=${this.localize.term("contentStudio_biSaveKnowledge")}
               ?disabled=${this.busy || !(page ? form.contentKey : form.manualText.trim())}
               @click=${() => this.#fire("umbfy-bi-knowledge-save")}

@@ -204,7 +204,7 @@ export default {
     studioTaskTranslateBody: "Find the page and choose Translate.",
     studioTaskHealthTitle: "Check your content",
     studioTaskHealthBody: "See what is missing or weak, without AI.",
-    onboardingTitle: "Setup",
+    onboardingTitle: "Setup guide",
     onboardingTagline:
       "AI needs two things: a website and a connection to your AI service. Everything else is optional and makes the text fit your business better.",
     onboardingProgress: "%0% of %1% needed steps done",
@@ -225,7 +225,7 @@ export default {
     onboardingStep_brand_identity: "Brand identity",
     onboardingStep_ai_connection: "AI connection",
     onboardingStep_website_knowledge: "Website knowledge",
-    onboardingStep_semantic_mappings: "Content Mapping",
+    onboardingStep_semantic_mappings: "Content mapping",
     onboardingStep_summary: "Finish",
     onboardingWebsiteBody:
       "Choose the website and language you want to work on. You can switch any time in the bar at the top.",
@@ -288,7 +288,7 @@ export default {
     readyAiConnectionTitle: "AI connection",
     readyKeyRingTitle: "Safe key storage",
     readyConsentTitle: "Consent to send content",
-    readyMappingsTitle: "Content Mapping",
+    readyMappingsTitle: "Content mapping",
     ready_website_ready: "An authorized website is selected.",
     ready_website_incomplete: "Select an authorized website in the Studio toolbar or this step.",
     ready_website_blocked: "No authorized website roots are available for this user.",
@@ -386,7 +386,7 @@ export default {
     aiWorkspaceContinue: "Continue",
     aiWorkspaceBack: "Back",
     aiWorkspaceNeedsWebsite: "Choose a website in the bar at the top first.",
-    pageComposerTitle: "Create a page",
+    pageComposerTitle: "Create page",
     pageComposerTagline:
       "Describe the page. AI plans it with the blocks your site already has. You review the plan, then the text and pictures, before a draft is made.",
     pageComposerBrief: "What is the page about?",
@@ -754,7 +754,7 @@ export default {
     statusUnknown: "Unknown",
     statusPermissionRestricted: "Restricted",
     statusEvaluationError: "Error",
-    mappingsTitle: "Content Mapping",
+    mappingsTitle: "Content mapping",
     mappingsTagline:
       "What each field of a page type is for. This is worked out for you; here you can see it and change it.",
     mappingsScopeInstallationWide: "This applies to all websites.",

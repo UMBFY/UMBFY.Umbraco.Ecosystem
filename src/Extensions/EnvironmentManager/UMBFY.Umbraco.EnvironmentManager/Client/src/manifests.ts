@@ -29,6 +29,25 @@ export const manifests: Array<UmbExtensionManifest> = [
       pathname: "environment-manager",
     },
   },
+  // The Hub reads this and shows the Environment Manager inside the UMBFY section (docs/architecture/adr/0005). Without such a
+  // Hub nothing reads it, and it keeps its own section.
+  {
+    type: "umbfyPackageNavigation",
+    alias: "UMBFY.EnvironmentManager.Navigation",
+    name: "Environment Manager Navigation",
+    weight: 80,
+    meta: {
+      label: "#environmentManager_sectionLabel",
+      section: UMBFY_ENVIRONMENT_MANAGER_SECTION_ALIAS,
+      items: [
+        { label: "#environmentManager_navOverview", icon: "icon-home", path: "view/overview" },
+        { label: "#environmentManager_navEnvironments", icon: "icon-globe", path: "view/environments" },
+        { label: "#environmentManager_navSyncDeploy", icon: "icon-arrivals", path: "view/sync-deploy" },
+        { label: "#environmentManager_navActivity", icon: "icon-activity", path: "view/activity" },
+        { label: "#environmentManager_navSettings", icon: "icon-settings", path: "view/settings" },
+      ],
+    },
+  } as unknown as UmbExtensionManifest,
   // —— Primary navigation (exactly four) ——
   {
     type: "sectionView",
@@ -65,7 +84,7 @@ export const manifests: Array<UmbExtensionManifest> = [
     meta: {
       label: "#environmentManager_navSyncDeploy",
       pathname: "sync-deploy",
-      icon: "icon-arrival",
+      icon: "icon-arrivals",
     },
     conditions: [sectionCondition],
   },

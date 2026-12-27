@@ -67,4 +67,15 @@ describe("manifests", () => {
   it("does not register the legacy History alias as a separate nav item", () => {
     expect(manifests.some((m) => m.alias === "UMBFY.EnvironmentManager.SectionView.History")).toBe(false);
   });
+
+  it("joins the UMBFY section with pages that exist", () => {
+    const navigation = manifests.find((m) => (m.type as string) === "umbfyPackageNavigation") as unknown as {
+      meta: { section: string; items: Array<{ path: string; dashboard?: string }> };
+    };
+    expect(navigation.meta.items.length).toBeGreaterThan(0);
+    for (const item of navigation.meta.items) {
+      expect(manifests.some((m) => m.type === "sectionView" && `view/${m.meta.pathname}` === item.path)).toBe(true);
+    }
+    expect(navigation.meta.section).toBe(UMBFY_ENVIRONMENT_MANAGER_SECTION_ALIAS);
+  });
 });

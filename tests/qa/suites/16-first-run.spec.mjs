@@ -110,7 +110,6 @@ test.describe("First-run setup and Help (#267)", () => {
     const dashboards = [
       ["getting-started", "umbfy-sk-getting-started"],
       ["starter-sites", "umbfy-starter-sites-dashboard"],
-      ["component-playground", "umbfy-component-playground"],
     ];
 
     for (const [pathname, tag] of dashboards) {

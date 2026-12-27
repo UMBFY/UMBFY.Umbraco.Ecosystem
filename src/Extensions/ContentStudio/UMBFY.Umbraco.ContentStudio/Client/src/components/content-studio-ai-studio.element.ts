@@ -703,7 +703,6 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
         <div class="actions">
           <uui-button
             look="primary"
-            color="positive"
             label=${this.localize.term("contentStudio_aiStudioGenerate")}
             ?disabled=${this._busy || !this._model || !this.#selectedItems().length}
             .state=${this._busy ? "waiting" : undefined}

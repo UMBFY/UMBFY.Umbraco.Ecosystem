@@ -669,7 +669,7 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
             this._contentSearch = (e.target as HTMLInputElement).value;
           }}
         ></uui-input>
-        <uui-button look="secondary" @click=${() => void this.#loadContent()}
+        <uui-button look="outline" @click=${() => void this.#loadContent()}
           >${this.localize.term("contentStudio_refresh")}</uui-button
         >
       </div>
@@ -771,7 +771,7 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
               )}
             </select>
           </label>
-          <uui-button look="secondary" @click=${() => void this.#loadDiscovery()}
+          <uui-button look="outline" @click=${() => void this.#loadDiscovery()}
             >${this.localize.term("contentStudio_refresh")}</uui-button
           >
         </div>

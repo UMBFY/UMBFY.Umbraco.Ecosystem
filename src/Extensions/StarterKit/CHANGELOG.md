@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Removed
+
+- **Component Playground**, the tab in Content. Blocks are chosen in the page editor. The API behind it stays, because the
+  automatic checks render every block and style with it.
+
+### Changed
+
+- Starter Sites and Getting Started have the same title, width and spacing.
+
 ### Added
 
 - **Free plans with limits.** The portal's free plan (billing type Free) works for the Starter Kit: its features are

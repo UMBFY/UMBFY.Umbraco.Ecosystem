@@ -415,7 +415,6 @@ export class ContentStudioTranslationElement extends UmbLitElement {
       <div>
         <uui-button
           look="primary"
-          color="positive"
           data-testid="cs-translation-save"
           ?disabled=${this._busy || acceptedTextIds(view, this._excluded).length === 0}
           label=${this.localize.term("contentStudio_translationSave")}

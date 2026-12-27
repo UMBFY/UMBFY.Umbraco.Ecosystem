@@ -785,7 +785,6 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
             : html`<p class="muted">${this.localize.term("contentStudio_aiWorkspaceSelectContentHint")}</p>`}
           <uui-button
             look="primary"
-            color="positive"
             data-testid="cs-ai-continue-operation"
             ?disabled=${!this._selected}
             @click=${() => void this.#goToStep("operate")}
@@ -831,7 +830,6 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
         >
         <uui-button
           look="primary"
-          color="positive"
           data-testid="cs-ai-continue-context"
           @click=${() => void this.#goToStep("context")}
           >${this.localize.term("contentStudio_aiWorkspaceContinue")}</uui-button
@@ -1021,7 +1019,6 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
         >
         <uui-button
           look="primary"
-          color="positive"
           data-testid="cs-ai-continue-generate"
           @click=${() => void this.#goToStep("generate")}
           >${this.localize.term("contentStudio_aiWorkspaceContinue")}</uui-button
@@ -1119,7 +1116,6 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
         >
         <uui-button
           look="primary"
-          color="positive"
           data-testid="cs-ai-generate"
           label=${this.localize.term("contentStudio_aiStudioGenerate")}
           ?disabled=${this._busy ||

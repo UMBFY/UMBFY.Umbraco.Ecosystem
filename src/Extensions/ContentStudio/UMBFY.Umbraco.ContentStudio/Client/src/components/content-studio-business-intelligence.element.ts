@@ -645,7 +645,6 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
         ${this._can.canManageBusinessProfiles
           ? html`<uui-button
               look="primary"
-              color="positive"
               data-testid="cs-profile-create"
               label=${this.#term("biCreate")}
               ?disabled=${this._busy}
@@ -821,7 +820,6 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
           : nothing}
         <uui-button
           look="primary"
-          color="positive"
           data-testid="cs-profile-save"
           label=${this.#term("bpSave")}
           ?disabled=${this._busy || !dirty}
@@ -871,7 +869,6 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
       ${next
         ? html`<uui-button
             look="primary"
-            color=${last ? "positive" : "default"}
             data-testid=${last ? "cs-profile-activate" : "cs-profile-next"}
             label=${last ? this.#term("bpDraftButton") : this.#term("bpNextUp", this.#term(next.title))}
             ?disabled=${this._busy}

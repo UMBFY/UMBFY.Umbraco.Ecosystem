@@ -58,7 +58,6 @@ export class ContentStudioBusinessProfileCreateModalElement extends UmbModalBase
           <uui-button look="secondary" label=${this.localize.term("contentStudio_bpCancel")} @click=${() => this.modalContext?.reject()}></uui-button>
           <uui-button
             look="primary"
-            color="positive"
             data-testid="cs-profile-create-confirm"
             label=${this.localize.term("contentStudio_bpCreateButton")}
             @click=${() => this.#submit()}

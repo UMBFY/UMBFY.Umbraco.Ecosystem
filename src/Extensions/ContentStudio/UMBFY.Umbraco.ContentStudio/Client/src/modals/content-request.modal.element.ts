@@ -342,7 +342,6 @@ export class ContentStudioRequestModalElement extends UmbModalBaseElement<Conten
         ? html`<uui-button
             slot="actions"
             look="primary"
-            color="positive"
             data-testid="cs-request-start"
             ?disabled=${this._busy}
             label=${this.localize.term("contentStudio_requestStart")}

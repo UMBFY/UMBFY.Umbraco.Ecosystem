@@ -1668,10 +1668,13 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
       display: block;
       padding: var(--uui-size-layout-1);
     }
+    :host([embedded]) {
+      padding: 0;
+    }
     .shell {
       display: grid;
       gap: var(--uui-size-space-5);
-      max-width: 72rem;
+      max-width: 80rem;
     }
     header h1 {
       margin: 0;
@@ -1698,9 +1701,9 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
       justify-items: start;
       gap: var(--uui-size-space-2);
       padding: var(--uui-size-space-5);
-      border: 1px dashed var(--uui-color-border);
+      border: 1px solid var(--uui-color-divider-standalone);
       border-radius: var(--uui-border-radius);
-      background: var(--uui-color-surface-alt, transparent);
+      background: var(--uui-color-surface);
     }
 
     .needs-peer p {

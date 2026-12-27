@@ -114,7 +114,6 @@ export class ContentStudioAiModelsModalElement extends UmbModalBaseElement<AiMod
           >
           <uui-button
             look="primary"
-            color="positive"
             data-testid="cs-ai-models-save"
             .state=${this._saving ? "waiting" : undefined}
             ?disabled=${this._loading}

@@ -6,6 +6,12 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- On a site with the UMBFY Hub, the page with rule problems stands under **UMBFY › Property Rules** instead of as a tab in
+  Settings. Without the Hub nothing changes, and the package still does not need it.
+- That page has a title, a description and Refresh at the top, and the width of the other pages.
+
 ## [0.1.0] - 2026-12-07
 
 First public release. Free, standalone and MIT: no UMBFY Hub, no licence, no account, no

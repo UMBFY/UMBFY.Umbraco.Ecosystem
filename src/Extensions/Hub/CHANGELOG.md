@@ -7,8 +7,17 @@ Version 1.1.0. Needs `UMBFY.Umbraco.Shared` 1.2.0, so publish that first.
 ### Changed
 
 - **One UMBFY section with a side navigation**, like Settings: Dashboard, a group per package that can be folded, and
-  Account. Packages that support it (Content Studio first) no longer have their own item in the top bar. People see only the
-  packages their user group may open; user groups do not change. Old addresses lead to the new ones.
+  Account. Content Studio and Environment Manager no longer have their own item in the top bar, and the pages of Content
+  Guard and Property Rules no longer stand as tabs in Content and Settings. People see only the packages their
+  user group may open; user groups do not change. Old addresses lead to the new ones.
+- Someone who may open Content or Settings but neither the Hub, Content Studio nor Environment Manager has no UMBFY item
+  and keeps those tabs.
+
+- **All pages in the section have one layout** (docs/packages/Hub/PAGE-LAYOUT.md): title, one line of text, actions on the
+  right, the same width. The logo stands once, above the side navigation; "Powered by UMBFY" and "UMBFY" in titles are gone.
+- A package opens as its own page with Back at the top. Its empty Health tab and the Help box on the Dashboard, which
+  repeated the side navigation, are gone.
+- The side navigation scrolls to the page that is open.
 
 ### Added
 
