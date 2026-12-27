@@ -173,7 +173,7 @@ public sealed class AiMappingHostTests(ContentStudioHost host)
             host.Admin.Key);
         text = await host.DataTypeAsync(text.Key);
         text.ConfigurationData = new Dictionary<string, object> { ["maxChars"] = 70 };
-        Assert.True((await host.Get<IDataTypeService>().UpdateAsync(text, host.Admin.Key)).Success);
+        await host.UpdateDataTypeAsync(text);
 
         SemanticMappingView mapping = await EffectiveAsync(type, SemanticRole.SeoTitle);
         Assert.Equal((SemanticMappingStatus.Valid, true), (mapping.Status, mapping.IsWriteEligible));
