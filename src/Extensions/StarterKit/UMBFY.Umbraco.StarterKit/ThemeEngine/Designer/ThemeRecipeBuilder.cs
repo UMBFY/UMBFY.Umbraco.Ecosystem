@@ -294,11 +294,23 @@ public static class ThemeRecipeBuilder
             4.5);
         string heading = c.Heading ?? text;
 
-        string link = ColorMath.EnsureContrast(primary, page, 4.5);
+        // The primary colour as text (links, eyebrows, outline buttons), also on the subtle section surface and on a
+        // band tinted with the primary itself.
+        string OnSurfaces(string colour)
+        {
+            foreach (string behind in new[] { page, surface, surfaceSecondary, ColorMath.Mix(page, primary, 0.08) })
+            {
+                colour = ColorMath.EnsureContrast(colour, behind, 4.5);
+            }
+
+            return colour;
+        }
+
+        string link = OnSurfaces(primary);
         string secondary = c.Secondary ?? ColorMath.Mix(primary, text, 0.55);
         string accent = c.Accent ?? c.Secondary ?? ColorMath.Mix(primary, "#F59E0B", 0.35);
         string primaryHover = c.PrimaryHover ?? ColorMath.Shade(primary, 0.14);
-        string linkHover = c.LinkHover ?? ColorMath.EnsureContrast(ColorMath.Shade(link, 0.18), page, 4.5);
+        string linkHover = c.LinkHover ?? OnSurfaces(ColorMath.Shade(link, 0.18));
 
         string dark = c.Dark ?? ColorMath.EnsureContrast(ColorMath.Mix(primary, NearBlack, 0.72), "#FFFFFF", 12);
         string onDark = ColorMath.EnsureContrast("#F8FAFC", dark, 7);
