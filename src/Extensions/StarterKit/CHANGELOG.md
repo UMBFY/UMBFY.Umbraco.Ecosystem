@@ -27,6 +27,12 @@
 
 ### Added
 
+- **A picture for every item too.** The entries a block holds (a Logo, Feature, Card, Step, Question, Testimonial,
+  Statistic, Pricing plan, Gallery image, Tab, Team member, Session, Case study, Social link, Button, Menu item and
+  link, Footer column, the hero's forms, and the Theme designer's button styles, section styles, fonts and type roles)
+  show a drawing in the same style in their "Add content" picker. 22 new SVGs, and the hero form reuses the Contact Form
+  and Newsletter pictures. A picture or card colour a site chose for one of these lists is kept, and an agency's own
+  item type in a package list is left alone. Existing sites get them at the next Starter Kit version.
 - **A picture for every block in the "Add section or block" picker.** All 35 page blocks show a drawing of how they
   are laid out (a hero beside its image, three cards, an open question, a raised price plan…) in UMBFY navy and blue,
   so editors find the right block at a glance. The pictures are SVGs of 2 to 5 KB in

@@ -466,6 +466,12 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 diagnostics.Add("demo-document-types:skipped");
             }
 
+            // 0.106: a picture for every item a block holds, after every step that creates or rebuilds a Block List.
+            foreach (Guid listKey in BlockListThumbnails.All.Select(x => x.DataType).Distinct())
+            {
+                await _dataTypes.EnsureBlockListThumbnailsAsync(listKey, created, cancellationToken).ConfigureAwait(false);
+            }
+
             // SK-10: remove what earlier versions installed but nothing renders (only when unused).
             await _retirement.RetireAsync(created, diagnostics, cancellationToken).ConfigureAwait(false);
 
