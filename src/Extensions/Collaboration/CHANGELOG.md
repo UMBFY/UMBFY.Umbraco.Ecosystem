@@ -4,11 +4,13 @@
 
 ### Added (V2 development preview)
 
+- Unified Collaboration header: one icon, unread-message badge, Messages / Changes / Team tabs, persistent field requests and live Team Pulse. Conflict alerts and review actions remain visible across tabs; messages keep refreshing while Team is open.
+
 - Native field discussion actions on installed content/media property editor UIs. Notes and assigned change requests use a server-resolved stable property GUID and saved culture; the same discussion timeline, header notifications and catalog display the property context.
-- Field requests support Open, In progress, Awaiting review and Resolved, with creator/assignee roles, optimistic transitions, immutable status events and notifications on assignment/status updates. The header Requests view keeps pending requests visible independently of notification read state.
+- Field requests support Open, In progress, Awaiting review and Resolved, with creator/assignee roles, optimistic transitions, immutable status events and notifications on assignment/status updates. The header Changes tab keeps pending requests visible independently of notification read state.
 - Additive nullable field/request/activity metadata migration; existing page discussions remain unchanged. Variant permissions are rechecked before lists, unread counts, replies and mutations. Removed or incompatible properties retain an orphaned history marker.
 
-- Global Collaboration messages header app with unread badge, native new-message peek, grouped conversations and inline replies. Recipient-only, metadata-free SignalR invalidation is backed by periodic authorized refreshes.
+- Collaboration Messages tab with unread badge, native new-message peek, grouped conversations and inline replies. Recipient-only, metadata-free SignalR invalidation is backed by periodic authorized refreshes.
 - Permission-filtered Discussions dashboard listing content/media, author, status and last activity; native sidebar for discussion/reply timeline, reply composer and current status. Replaced the workspace HTML dropdown with native status buttons.
 - Reply events now include existing permitted participants (thread owner, up to 50 previous commenters or mentioned editors), with sender exclusion and mention precedence.
 

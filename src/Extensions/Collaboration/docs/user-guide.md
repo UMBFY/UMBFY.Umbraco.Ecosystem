@@ -18,9 +18,17 @@ Teammates may see Viewing, Editing, or Unsaved changes indicators for the curren
 
 If someone else saves a change to the resource you have open, Collaboration can surface a remote-change or conflict-risk notice so you can review before overwriting.
 
-## Team Pulse
+## Collaboration header
 
-The header Team Pulse view lists current collaborators, prioritizing people on your current resource. You can open conflict review actions when a risk is shown. Dismissing a notice does not delete server history — Collaboration does not keep a durable history to delete.
+Open the single Collaboration icon in the backoffice header. A red badge shows unread messages (not the number of online users).
+
+- **Messages:** mentions, replies and request notifications, with All / Unread filters and inline replies.
+- **Changes:** active field change requests you assigned or received, even after their notifications have been read. Open a request to update its status or navigate to its property.
+- **Team:** live Team Pulse, with online users and current-resource collaborators prioritized.
+
+A remote change or conflict warning appears above all three tabs with Review latest and Dismiss actions. Dismissing a notice only hides the local conflict alert; it does not change content or erase discussion history. Clicking a resource-focused Team Pulse entry opens the Team tab.
+
+Field requests track editorial feedback; they do not automatically edit or publish content.
 
 ## Multiple tabs
 

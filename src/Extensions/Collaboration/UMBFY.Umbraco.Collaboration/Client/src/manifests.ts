@@ -11,13 +11,6 @@ export const manifests: Array<UmbExtensionManifest> = [
     element: () => import("./components/property-discussion-modal.element.js"),
   },
   {
-    type: "headerApp",
-    alias: "UMBFY.Collaboration.Messages.HeaderApp",
-    name: "Collaboration messages",
-    element: () => import("./components/discussion-message-header.element.js"),
-    weight: 845,
-  },
-  {
     type: "dashboard",
     alias: "UMBFY.Collaboration.Discussions.Catalog",
     name: "Collaboration discussions",

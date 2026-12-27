@@ -21,7 +21,6 @@ import {
   buildTeamPulseViewModel,
   COLLABORATION_HEADER_ICON,
   initialsFor,
-  type TeamPulseAttention,
   type TeamPulseUserRow,
   type TeamPulseViewModel,
 } from "../services/collaboration-team-pulse.model.js";
@@ -29,6 +28,16 @@ import { normalizeResourceKey } from "../services/collaboration-resource-presenc
 import {
   COLLABORATION_HEADER_TRIGGER_CLASS,
 } from "./collaboration-header-app.styles.js";
+
+import {
+  headerAttention,
+  headerLabel,
+  preferredHeaderTab,
+  unreadBadge,
+  type CollaborationHeaderTab,
+  type HeaderAttention,
+} from "../services/collaboration-header.model.js";
+import "./collaboration-discussion-panel.element.js";
 
 const POPOVER_ID = "umbfy-collaboration-team-pulse";
 
@@ -70,6 +79,12 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
   @state()
   private _focusCollaborators: readonly ResourceCollaborator[] = [];
 
+  @state()
+  private _tab: CollaborationHeaderTab = "messages";
+
+  @state()
+  private _unread?: number;
+
   #unsubs: Array<() => void> = [];
 
   connectedCallback(): void {
@@ -109,6 +124,7 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
         this.#syncFocusCollaborators();
       }),
       collaborationRealtimeClient.onTeamPulseOpenRequest((request) => {
+        this._tab = "team";
         this._focusResourceKey = request.resourceKey;
         this._focusResourceLabel = request.displayName;
         this.#syncFocusCollaborators();
@@ -184,7 +200,7 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
       | (HTMLElement & { showPopover?: () => void })
       | null;
     if (popover && typeof popover.showPopover === "function") {
-      popover.showPopover();
+      if (!popover.matches(":popover-open")) popover.showPopover();
       return;
     }
     const button = this.shadowRoot?.querySelector(
@@ -194,11 +210,21 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
   };
 
   #onHeaderTriggerClick = (): void => {
-    // Global header open: current resource + team (clear any tree/resource filter).
+    if (this.shadowRoot?.getElementById(POPOVER_ID)?.matches(":popover-open")) return;
+    // Global header open: clear a focused resource and surface actionable notifications.
+    this._tab = preferredHeaderTab(this._tab, headerAttention(this.#viewModel), this._unread);
     this._focusResourceKey = undefined;
     this._focusResourceLabel = undefined;
     this._focusCollaborators = [];
     collaborationRealtimeClient.clearTeamPulseFocus();
+    const panel = this.shadowRoot?.querySelector("umbfy-collaboration-discussion-panel");
+    if (this._tab === "messages" && this._unread) panel?.showList();
+    void panel?.refresh();
+  };
+
+  #close = (): void => {
+    const popover = this.shadowRoot?.getElementById(POPOVER_ID);
+    if (popover?.matches(":popover-open")) popover.hidePopover();
   };
 
   #dismissConflict = (): void => {
@@ -211,56 +237,61 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
 
   render() {
     const model = this.#viewModel;
+    const attention = headerAttention(model);
     return html`
       <uui-button
         look="primary"
         compact
         popovertarget=${POPOVER_ID}
-        label=${model.accessibleLabel}
-        class=${`${COLLABORATION_HEADER_TRIGGER_CLASS} ${this.#buttonClass(model.attention)}`.trim()}
+        label=${headerLabel(this._unread, attention)}
+        class=${COLLABORATION_HEADER_TRIGGER_CLASS}
         @click=${this.#onHeaderTriggerClick}>
         <span class="trigger-inner">
           <uui-icon name=${COLLABORATION_HEADER_ICON}></uui-icon>
-          ${this.#renderBadge(model)}
-          ${this.#renderAttentionDot(model.attention)}
+          ${this.#renderBadge()}
+          ${this.#renderAttentionDot(attention)}
         </span>
       </uui-button>
-      <uui-popover-container id=${POPOVER_ID} placement="bottom-end">
+      <uui-popover-container id=${POPOVER_ID} placement="bottom-end" margin="8">
         <umb-popover-layout>
-          ${this.#renderTeamPulse(model)}
+          <section class="collaboration-panel" role="dialog" aria-label="Collaboration">
+            <header class="panel-header">
+              <strong>Collaboration</strong>
+              <uui-button compact label="Close collaboration" @click=${this.#close}>Close</uui-button>
+            </header>
+            <uui-tab-group>
+              <uui-tab label="Messages" ?active=${this._tab === "messages"} @click=${() => { this._tab = "messages"; }}>
+                <span class="tab-label">Messages ${this._unread ? html`<span class="tab-count unread-count">${unreadBadge(this._unread)}</span>` : nothing}</span>
+              </uui-tab>
+              <uui-tab label="Changes" ?active=${this._tab === "changes"} @click=${() => { this._tab = "changes"; }}><span class="tab-label">Changes</span></uui-tab>
+              <uui-tab label="Team" ?active=${this._tab === "team"} @click=${() => { this._tab = "team"; }}>
+                <span class="tab-label">Team ${model.presenceReady ? html`<span class="tab-count">${model.onlineCountLabel}</span>` : nothing}</span>
+              </uui-tab>
+            </uui-tab-group>
+            ${this.#renderConflict(model)}
+            <div class="panel-body">
+              <umbfy-collaboration-discussion-panel
+                role="tabpanel"
+                aria-label=${this._tab === "changes" ? "Changes" : "Messages"}
+                .tab=${this._tab}
+                ?hidden=${this._tab === "team"}
+                @collaboration-unread-count=${(event: CustomEvent<number | undefined>) => { this._unread = event.detail; }}
+              ></umbfy-collaboration-discussion-panel>
+              ${this._tab === "team" ? this.#renderTeamPulse(model) : nothing}
+            </div>
+          </section>
         </umb-popover-layout>
       </uui-popover-container>
     `;
   }
 
-  #buttonClass(attention: TeamPulseAttention): string {
-    if (attention === "unavailable" || attention === "reconnecting") {
-      return "state-degraded";
-    }
-    return "";
+  #renderBadge() {
+    const label = unreadBadge(this._unread);
+    return label ? html`<uui-badge color="danger">${label}</uui-badge>` : nothing;
   }
 
-  #renderBadge(model: TeamPulseViewModel) {
-    if (model.isInitializing) {
-      return html`<uui-loader-circle class="loader"></uui-loader-circle>`;
-    }
-    if (!model.presenceReady) {
-      return nothing;
-    }
-    return html`
-          <uui-badge
-            class=${model.attention === "conflict"
-              ? "badge-conflict"
-              : model.attention === "remote"
-                ? "badge-remote"
-                : ""}
-            >${model.onlineCountLabel}</uui-badge
-          >
-    `;
-  }
-
-  #renderAttentionDot(attention: TeamPulseAttention) {
-    if (attention !== "conflict" && attention !== "remote") {
+  #renderAttentionDot(attention: HeaderAttention) {
+    if (attention !== "conflict" && attention !== "remote" && attention !== "editing") {
       return nothing;
     }
     return html`<span
@@ -268,17 +299,8 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
       aria-hidden="true"></span>`;
   }
 
-  #renderTeamPulse(model: TeamPulseViewModel) {
-    return html`
-      <div class="pulse" role="dialog" aria-label="Team Pulse">
-        <header class="pulse-header">
-          <div class="pulse-title">Team Pulse</div>
-          <div class="pulse-count">
-            ${model.presenceStatusLabel}
-          </div>
-        </header>
-
-        ${model.conflictMessage
+  #renderConflict(model: TeamPulseViewModel) {
+    return model.conflictMessage
           ? html`
               <section class="conflict" role="alert">
                 <div class="conflict-row">
@@ -308,7 +330,16 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
                 </div>
               </section>
             `
-          : nothing}
+          : nothing;
+  }
+
+  #renderTeamPulse(model: TeamPulseViewModel) {
+    return html`
+      <div class="pulse" role="tabpanel" aria-label="Team">
+        <header class="pulse-header">
+          <div class="pulse-title">Team Pulse</div>
+          <div class="pulse-count">${model.presenceStatusLabel}</div>
+        </header>
 
         ${this._editingWarning && !model.conflictMessage && !model.isResourceFiltered
           ? html`<div class="inline-warning" role="status">${this._editingWarning}</div>`
@@ -416,10 +447,6 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
         );
       }
 
-      .state-degraded {
-        opacity: 0.72;
-      }
-
       .trigger-inner {
         position: relative;
         display: inline-flex;
@@ -427,27 +454,11 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
         gap: 0.15rem;
       }
 
-      .loader {
-        width: 0.85rem;
-        height: 0.85rem;
-        margin-left: 0.15rem;
-      }
-
-      uui-badge {
+      .trigger-inner uui-badge {
         position: absolute;
-        top: -0.45rem;
-        right: -0.7rem;
-        font-size: 0.65rem;
-        min-width: 1.1rem;
+        left: 65%;
+        bottom: 55%;
         pointer-events: none;
-      }
-
-      .badge-conflict {
-        --uui-badge-background: var(--uui-color-danger);
-      }
-
-      .badge-remote {
-        --uui-badge-background: var(--uui-color-warning);
       }
 
       .attention-dot {
@@ -465,7 +476,51 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
       }
 
       umb-popover-layout {
-        width: min(400px, 92vw);
+        width: min(435px, calc(100vw - 40px));
+      }
+
+      .collaboration-panel {
+        display: flex;
+        flex-direction: column;
+        max-height: min(78vh, 720px);
+        color: var(--uui-color-text);
+      }
+
+      .panel-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 12px;
+      }
+
+      uui-tab-group { flex-shrink: 0; }
+      uui-tab { flex: 1; }
+      .tab-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        white-space: nowrap;
+      }
+      .tab-count {
+        display: inline-grid;
+        place-items: center;
+        min-width: 18px;
+        height: 18px;
+        padding-inline: 4px;
+        box-sizing: border-box;
+        border-radius: 10px;
+        font-size: .75rem;
+        background: var(--uui-color-surface-alt);
+        color: var(--uui-color-text);
+      }
+      .unread-count {
+        background: var(--uui-color-danger);
+        color: var(--uui-color-danger-contrast);
+      }
+      .panel-body {
+        overflow: auto;
+        min-height: 0;
       }
 
       .pulse {

@@ -1,5 +1,5 @@
-import { css, html, nothing, customElement, state } from "@umbraco-cms/backoffice/external/lit";
-import { UmbHeaderAppButtonElement } from "@umbraco-cms/backoffice/components";
+import { css, html, nothing, customElement, property, state, type PropertyValues } from "@umbraco-cms/backoffice/external/lit";
+import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
@@ -10,19 +10,20 @@ import { statusLabel } from "../services/property-discussion.model.js";
 import "./discussion-conversation.element.js";
 import type { DiscussionConversationElement } from "./discussion-conversation.element.js";
 
-const POPOVER = "umbfy-discussion-messages";
+import type { CollaborationHeaderTab } from "../services/collaboration-header.model.js";
 
-@customElement("umbfy-discussion-messages-header")
-export class DiscussionMessageHeaderElement extends UmbHeaderAppButtonElement {
+@customElement("umbfy-collaboration-discussion-panel")
+export class CollaborationDiscussionPanelElement extends UmbLitElement {
+  @property({ attribute: false }) tab: CollaborationHeaderTab = "messages";
   @state() private _items: InboxItem[] = [];
   @state() private _count?: number;
   @state() private _selected?: DiscussionTarget;
   @state() private _requests: DiscussionTarget[] = [];
-  @state() private _requestsOnly = false;
   @state() private _requestMore = false;
   @state() private _unreadOnly = false;
   @state() private _loading = false;
   @state() private _error = "";
+  @state() private _requestError = "";
   #previous?: InboxItem[];
   #request?: AbortController;
   #unsubs: Array<() => void> = [];
@@ -34,7 +35,7 @@ export class DiscussionMessageHeaderElement extends UmbHeaderAppButtonElement {
     super();
     this.consumeContext(UMB_NOTIFICATION_CONTEXT, notifications => {
       this.#peek = notifications ? () => notifications.peek("default", {
-        data: { headline: "New collaboration message", message: "Open Collaboration messages in the header to read and reply." },
+        data: { headline: "New collaboration message", message: "Open Collaboration in the header to read and reply." },
       }) : undefined;
     });
   }
@@ -57,11 +58,38 @@ export class DiscussionMessageHeaderElement extends UmbHeaderAppButtonElement {
     window.clearInterval(this.#timer);
     document.removeEventListener("visibilitychange", this.#onVisibility);
     this.#previous = undefined;
+    this.#refreshAgain = false;
+    this._loading = false;
+    this._count = undefined;
     this._items = [];
     this._requests = [];
     this._selected = undefined;
     super.disconnectedCallback();
   }
+  protected override willUpdate(changed: PropertyValues): void {
+    if (changed.has("tab")) {
+      this.showList();
+      if (this.tab === "changes") {
+        this._requests = [];
+        this._requestMore = false;
+        this._requestError = "";
+      }
+      if (this.tab !== "team" && changed.get("tab") !== undefined) void this.refresh();
+    }
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    if (changed.has("_count")) {
+      this.dispatchEvent(new CustomEvent("collaboration-unread-count", {
+        detail: this._count, bubbles: true, composed: true,
+      }));
+    }
+  }
+
+  showList(): void { this._selected = undefined; }
+
+  refresh(): Promise<void> { return this.#load(false); }
+
   #onVisibility = (): void => { if (!document.hidden) void this.#load(true); };
 
   async #api<T>(path: string, method: "GET" | "PUT" = "GET", body?: unknown, signal?: AbortSignal): Promise<T> {
@@ -78,34 +106,43 @@ export class DiscussionMessageHeaderElement extends UmbHeaderAppButtonElement {
     this.#request = request;
     this._loading = true;
     try {
-      const page = await this.#api<InboxPage>(INBOX_PATH + "?take=50", "GET", undefined, request.signal);
-      const count = await this.#api<{ count: number }>(INBOX_PATH + "/unread-count", "GET", undefined, request.signal);
-      if (request.signal.aborted) return;
-      const incoming = newUnreadEvents(this.#previous, page.items);
-      this.#previous = page.items;
-      this._items = page.items;
-      this._count = count.count;
-      if (this._requestsOnly) {
-        const requests = await this.#api<{ items: DiscussionTarget[]; hasMore: boolean }>(
-          "umbfy/collaboration/discussion-catalog?mine=true&status=open&take=25", "GET", undefined, request.signal);
+      // An unavailable request catalog must not hide working messages, and vice versa.
+      try {
+        const page = await this.#api<InboxPage>(INBOX_PATH + "?take=50", "GET", undefined, request.signal);
+        const count = await this.#api<{ count: number }>(INBOX_PATH + "/unread-count", "GET", undefined, request.signal);
         if (request.signal.aborted) return;
-        this._requests = requests.items;
-        this._requestMore = requests.hasMore;
-      }
-      this._error = "";
-      if (notify && incoming.length && !document.hidden) this.#peek?.();
-      // An invalidation or focus refresh rechecks the open discussion before rendering old text.
-      if (this._selected) {
-        await this.shadowRoot?.querySelector<DiscussionConversationElement>("umbfy-discussion-conversation")?.refresh();
-      }
-    } catch {
-      if (!request.signal.aborted) {
+        const incoming = newUnreadEvents(this.#previous, page.items);
+        this.#previous = page.items;
+        this._items = page.items;
+        this._count = count.count;
+        this._error = "";
+        if (notify && incoming.length && !document.hidden) this.#peek?.();
+      } catch {
+        if (request.signal.aborted) return;
         this._items = [];
-        this._requests = [];
-        this._requestMore = false;
         this._count = undefined;
-        this._selected = undefined;
+        if (this.tab === "messages") this._selected = undefined;
         this._error = "Messages unavailable. Try refreshing.";
+      }
+      if (this.tab === "changes") {
+        try {
+          const requests = await this.#api<{ items: DiscussionTarget[]; hasMore: boolean }>(
+            "umbfy/collaboration/discussion-catalog?mine=true&status=open&take=25", "GET", undefined, request.signal);
+          if (request.signal.aborted) return;
+          this._requests = requests.items;
+          this._requestMore = requests.hasMore;
+          this._requestError = "";
+        } catch {
+          if (request.signal.aborted) return;
+          this._requests = [];
+          this._requestMore = false;
+          if (this.tab === "changes") this._selected = undefined;
+          this._requestError = "Change requests unavailable. Try refreshing.";
+        }
+      }
+      // Invalidation rechecks an open discussion instead of leaving old text visible.
+      if (this._selected && !request.signal.aborted) {
+        await this.shadowRoot?.querySelector<DiscussionConversationElement>("umbfy-discussion-conversation")?.refresh();
       }
     } finally {
       if (!request.signal.aborted) {
@@ -124,49 +161,40 @@ export class DiscussionMessageHeaderElement extends UmbHeaderAppButtonElement {
     } catch { await this.#load(false); }
   }
 
-  #close(): void {
-    const container = this.shadowRoot?.getElementById(POPOVER);
-    if (container?.matches(":popover-open")) container.hidePopover();
-  }
-
   override render() {
+    const requestsOnly = this.tab === "changes";
+    const error = requestsOnly ? this._requestError : this._error;
     const groups = groupConversations(this._items).filter(group => !this._unreadOnly || group.unread > 0);
+    const section = location.pathname.includes("/section/media") ? "media" : "content";
     return html`
-      <uui-button compact look="primary" class="message-trigger" popovertarget=${POPOVER}
-        label=${"Collaboration messages" + (this._count ? " (" + this._count + " unread)" : "")}
-        @click=${() => { void this.#load(false); }}>
-        <span class="trigger"><uui-icon name="icon-chat"></uui-icon>
-          ${this._count ? html`<uui-badge color="danger">${this._count > 99 ? "99+" : this._count}</uui-badge>` : nothing}</span>
-      </uui-button>
-      <uui-popover-container id=${POPOVER} placement="bottom-end" margin="8">
-        <umb-popover-layout>
-          <section class="panel" role="dialog" aria-label="Collaboration messages">
-            <header class="panel-header"><div class="heading">
-              ${this._selected ? html`<uui-button compact label="Back to messages" @click=${() => { this._selected = undefined; }}><uui-icon name="icon-arrow-left"></uui-icon></uui-button>` : nothing}
-              <strong>${this._selected ? "Discussion" : "Collaboration messages"}</strong></div>
-              <uui-button compact label="Close messages" @click=${() => this.#close()}>Close</uui-button>
-            </header>
-            ${this._selected ? html`<umbfy-discussion-conversation .target=${this._selected}
-              @discussion-updated=${() => void this.#load(false)}></umbfy-discussion-conversation>` : html`
+      <section class="panel">
+        ${this._selected ? html`
+          <div class="conversation-header">
+            <uui-button compact label=${requestsOnly ? "Back to changes" : "Back to messages"} @click=${() => { this._selected = undefined; }}>
+              <uui-icon name="icon-arrow-left"></uui-icon></uui-button>
+            <strong>Discussion</strong>
+          </div>
+          <umbfy-discussion-conversation .target=${this._selected}
+            @discussion-updated=${() => void this.refresh()}></umbfy-discussion-conversation>
+        ` : html`
               <div class="action-bar">
-                <uui-button compact look=${this._unreadOnly || this._requestsOnly ? "secondary" : "primary"} label="All messages" @click=${() => { this._unreadOnly = false; this._requestsOnly = false; }}>All</uui-button>
-                <uui-button compact look=${this._unreadOnly && !this._requestsOnly ? "primary" : "secondary"} label="Unread messages" @click=${() => { this._unreadOnly = true; this._requestsOnly = false; }}>Unread${this._count ? " (" + this._count + ")" : ""}</uui-button>
-                <uui-button compact look=${this._requestsOnly ? "primary" : "secondary"} label="Pending field requests" @click=${() => {
-                  this._requestsOnly = true; this._unreadOnly = false; void this.#load(false);
-                }}>Requests</uui-button>
-                <uui-button compact label="Refresh messages" ?disabled=${this._loading} @click=${() => void this.#load(false)}><uui-icon name="icon-refresh"></uui-icon></uui-button>
+                ${requestsOnly ? html`<strong>Pending field requests</strong>` : html`
+                  <uui-button compact look=${this._unreadOnly ? "secondary" : "primary"} label="All messages" @click=${() => { this._unreadOnly = false; }}>All</uui-button>
+                  <uui-button compact look=${this._unreadOnly ? "primary" : "secondary"} label="Unread messages" @click=${() => { this._unreadOnly = true; }}>Unread${this._count ? " (" + this._count + ")" : ""}</uui-button>
+                `}
+                <uui-button class="refresh" compact label=${requestsOnly ? "Refresh changes" : "Refresh messages"} ?disabled=${this._loading} @click=${() => void this.refresh()}><uui-icon name="icon-refresh"></uui-icon></uui-button>
               </div>
-              <div role="status">${this._error}</div>
+              ${error ? html`<div role="status">${error}</div>` : nothing}
               ${this._loading ? html`<uui-loader-bar></uui-loader-bar>` : nothing}
               <div class="rows">
-                ${this._requestsOnly ? html`
+                ${requestsOnly ? html`
                   ${this._requests.map(item => html`<button type="button" class="message-row" @click=${() => { this._selected = item; }}>
                     <span class="avatar"><uui-icon name="icon-chat"></uui-icon></span>
                     <span class="row-copy"><strong>${item.resourceName}</strong><span>${item.property?.target.propertyName}</span>
                     <small>${item.property?.isAssignee ? "Assigned to you" : "Requested by you"}</small></span>
                     <uui-tag color="warning">${statusLabel(item.property?.status ?? "open")}</uui-tag>
                   </button>`)}
-                  ${!this._requests.length && !this._loading && !this._error ? html`<div class="empty"><strong>No pending field requests</strong></div>` : nothing}
+                  ${!this._requests.length && !this._loading && !error ? html`<div class="empty"><strong>No pending field requests</strong></div>` : nothing}
                   ${this._requestMore ? html`<small>More requests are available in Discussions.</small>` : nothing}
                 ` : html`
                 ${groups.map(group => html`<button type="button" class="message-row" @click=${() => void this.#openConversation(group)}>
@@ -176,29 +204,25 @@ export class DiscussionMessageHeaderElement extends UmbHeaderAppButtonElement {
                     <small>${new Date(group.latest.createdUtc).toLocaleString()}${group.latest.property ? " · " + statusLabel(group.latest.property.status) : ""}</small></span>
                   ${group.unread ? html`<span class="row-unread" aria-label=${group.unread + " unread messages"}>${group.unread}</span>` : nothing}
                 </button>`)}
-                ${!groups.length && !this._loading && !this._error ? html`<div class="empty"><uui-icon name="icon-chat"></uui-icon><strong>You're all caught up.</strong><span>Discussion mentions and replies appear here.</span></div>` : nothing}
+                ${!groups.length && !this._loading && !error ? html`<div class="empty"><uui-icon name="icon-chat"></uui-icon><strong>You're all caught up.</strong><span>Discussion mentions and replies appear here.</span></div>` : nothing}
                 `}
               </div>
-              <div class="footer"><uui-button look="secondary" label="Open full collaboration inbox"
-                href=${"/umbraco/section/" + (location.pathname.includes("/section/media") ? "media" : "content") + "/dashboard/collaboration-inbox"}>Open full inbox</uui-button></div>
+              <div class="footer"><uui-button look="secondary" label=${requestsOnly ? "Open all discussions" : "Open full collaboration inbox"}
+                href=${"/umbraco/section/" + section + "/dashboard/" + (requestsOnly ? "collaboration-discussions" : "collaboration-inbox")}>${requestsOnly ? "View discussions" : "Open full inbox"}</uui-button></div>
             `}
-          </section>
-        </umb-popover-layout>
-      </uui-popover-container>`;
+      </section>`;
   }
 
   static override styles = [
     UmbTextStyles,
     css`
-      :host { display: inline-flex; align-items: center; }
-      .message-trigger { font-size: 19px; --uui-button-background-color: var(--umb-header-app-button-background-color, transparent);
-        --uui-button-background-color-hover: var(--umb-header-app-button-background-color-hover, var(--uui-color-emphasis)); }
-      .trigger { display: inline-flex; align-items: center; position: relative; }
-      .trigger uui-badge { position: absolute; left: 65%; bottom: 55%; }
-      .panel { display: grid; gap: 12px; width: min(420px, calc(100vw - 46px)); padding: 12px; box-sizing: border-box; color: var(--uui-color-text); }
-      .panel-header, .heading, .action-bar { display: flex; align-items: center; gap: 6px; }
-      .panel-header { justify-content: space-between; border-bottom: 1px solid var(--uui-color-border); padding-bottom: 9px; }
-      .panel-header strong { font-size: 1.02rem; }
+      :host { display: block; min-width: 0; }
+      :host([hidden]) { display: none; }
+      .panel { display: grid; gap: 12px; padding: 12px; box-sizing: border-box; color: var(--uui-color-text); }
+      .conversation-header, .action-bar { display: flex; align-items: center; gap: 6px; }
+      .conversation-header { padding-bottom: 6px; }
+      .action-bar .refresh { margin-inline-start: auto; }
+      .action-bar strong { font-size: var(--uui-type-small-size); }
       .rows { display: grid; gap: 3px; max-height: 48vh; overflow: auto; }
       .message-row { border: 0; background: var(--uui-color-surface); color: var(--uui-color-text); border-radius: 8px;
         padding: 10px; display: flex; align-items: center; gap: 10px; text-align: left; cursor: pointer; }
@@ -213,5 +237,8 @@ export class DiscussionMessageHeaderElement extends UmbHeaderAppButtonElement {
       .footer { display: flex; justify-content: center; border-top: 1px solid var(--uui-color-border); padding-top: 10px; }
     `];
 }
-export default DiscussionMessageHeaderElement;
-export { DiscussionMessageHeaderElement as element };
+declare global {
+  interface HTMLElementTagNameMap {
+    "umbfy-collaboration-discussion-panel": CollaborationDiscussionPanelElement;
+  }
+}

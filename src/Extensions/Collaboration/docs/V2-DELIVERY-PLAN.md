@@ -30,7 +30,7 @@ Approved changes to previously locked behaviour must document the superseding de
 ## Functional requirements
 
 ### COL-V2-01 — Reliable presence and editing awareness
-Preserve Team Pulse and current-resource priority, viewing/editing/unsaved/away states, transport status, session TTL,
+Use a single Collaboration header app with Messages, Changes and Team tabs, an unread-only badge, and persistent conflict actions. Preserve Team Pulse and current-resource priority, viewing/editing/unsaved/away states, transport status, session TTL,
 same-user multi-tab distinction, and server-resolved identity. Improve supported culture/variant awareness when version
 compatibility is proven; aggregate only users the caller may see. No tree-item override, DOM patch or polling of keystrokes.
 An own save/publish must not trigger a reload prompt in the actor's clean tab; dirty secondary tabs still see genuine risk.
