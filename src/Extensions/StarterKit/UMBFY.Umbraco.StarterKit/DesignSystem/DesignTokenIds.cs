@@ -60,6 +60,8 @@ public static class DesignTokenIds
     public const string ColorButtonSecondaryBg = "color.button.secondary.bg";
     public const string ColorButtonSecondaryFg = "color.button.secondary.fg";
     public const string ColorButtonOutlineBorder = "color.button.outline.border";
+    public const string ColorButtonOutlineFg = "color.button.outline.fg";
+    public const string ColorButtonOutlineHover = "color.button.outline.hover";
     public const string ColorButtonDisabledBg = "color.button.disabled.bg";
     public const string ColorButtonDisabledFg = "color.button.disabled.fg";
 
@@ -170,7 +172,7 @@ public static class DesignTokenIds
         ColorStatusSuccess, ColorStatusWarning, ColorStatusError, ColorStatusInfo,
         ColorButtonPrimaryBg, ColorButtonPrimaryFg, ColorButtonPrimaryHover,
         ColorButtonSecondaryBg, ColorButtonSecondaryFg, ColorButtonOutlineBorder,
-        ColorButtonDisabledBg, ColorButtonDisabledFg,
+        ColorButtonOutlineFg, ColorButtonOutlineHover, ColorButtonDisabledBg, ColorButtonDisabledFg,
         FontFamilySans, FontFamilyDisplay, FontFamilyBody, FontFamilyHeading, FontFamilyMono,
         FontSizeBase, FontSizeLg, FontSizeXl, FontWeightRegular, FontWeightBold, LineHeightBase,
         TypeDisplayXl, TypeDisplayL, TypeH1, TypeH2, TypeH3, TypeH4, TypeH5, TypeH6,

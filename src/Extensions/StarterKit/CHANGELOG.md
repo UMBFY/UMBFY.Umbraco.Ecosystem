@@ -9,6 +9,20 @@
   started without them. The pages now come first.
 - **Creating or copying a website works behind a proxy with small header limits** (nginx). Umbraco repeated one message
   per page in a response header of 12 KB and more.
+- **Text is readable on every section colour (WCAG AA).** On a dark, brand or image section the cards, frames and form
+  fields of ten blocks stayed white under white text: Card Grid, Statistics, Team, Process, Schedule, Countdown, Icon
+  List, Safe Embed, Contact Form and Newsletter. Cards are translucent there now, and form fields keep dark text. Small
+  text is no longer faded on a coloured section, and ghost and text buttons take the section's colours.
+- **Themes with a light primary colour** (orange, teal, rose): small accent text, links and outline buttons use a darker
+  shade of it where the colour itself cannot be read, and a section on the primary colour takes the theme's own text
+  colour for it, dark or light. Themes that were readable keep their colours.
+- A feature or card with a colour scheme of its own shows it in the Bordered and Minimal styles too.
+- A heading set to "Follow section" is centred under a theme that centres its section headings.
+- The Brand style of the page banner uses the theme's primary colour; it was always blue.
+
+### Added
+
+- Design tokens `color.button.outline.fg` and `color.button.outline.hover`: the text of an outline button.
 
 ### Removed
 

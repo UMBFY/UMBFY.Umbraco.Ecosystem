@@ -109,9 +109,9 @@ public sealed class SectionStyleBlockTests
         BlockAppearance look = Map(Active(), ("sectionStyle", Value(Id(DarkKey))));
         Assert.Contains(SectionStyleCatalog.ClassFor(Id(DarkKey)), look.Classes);
         Assert.Contains("umbfy-scheme--dark", look.Classes);
-        // A dark band switches text to the theme's inverse colour, as a dark background does.
+        // The text colour is the scheme's own (0.107), which is readable on it in every theme.
         Assert.Contains("umbfy-on-dark", look.Classes);
-        Assert.Equal("color:var(--umbfy-color-text-inverse);", look.InlineStyle);
+        Assert.Null(look.InlineStyle);
     }
 
     [Fact]

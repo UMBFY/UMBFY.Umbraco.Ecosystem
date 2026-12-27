@@ -149,7 +149,7 @@ public sealed class Sk097EmbedCodeTests
         Assert.Contains("<span class=\"umbfy-code__line\">&lt;script&gt;alert(&#39;x&#39;)&lt;/script&gt;</span>\n<span class=\"umbfy-code__line\">  if (a &lt; b &amp;&amp; c &gt; d) { }</span></code></pre>", html, StringComparison.Ordinal);
         Assert.Contains("<figure class=\"umbfy-code umbfy-code--dark umbfy-code--numbers\">", html, StringComparison.Ordinal);
         Assert.Contains("<span class=\"umbfy-code__file\">index.html</span><span class=\"umbfy-code__language\">HTML</span>", html, StringComparison.Ordinal);
-        Assert.Contains("<pre class=\"umbfy-code__pre\" tabindex=\"0\" aria-label=\"index.html (HTML)\"><code class=\"language-html\">", html, StringComparison.Ordinal);
+        Assert.Contains("<pre class=\"umbfy-code__pre\" role=\"group\" tabindex=\"0\" aria-label=\"index.html (HTML)\"><code class=\"language-html\">", html, StringComparison.Ordinal);
         Assert.Contains("data-umbfy-copy data-umbfy-copied=\"Copied\"", html, StringComparison.Ordinal);
         Assert.Contains("role=\"status\" data-umbfy-copy-status", html, StringComparison.Ordinal);
     }
