@@ -8,12 +8,15 @@ import { signIn, ensureSiteUnderTest, assertDisposable } from "../lib/backoffice
  */
 function pendingLoginPage({ fail = false } = {}) {
   let passwordPresent = false;
+  let userName = "";
   let requestListener;
   let requestWaiter;
   const origin = "http://fixture.umbfy.test";
   const passwordField = {
     first: () => passwordField,
     fill: async (value) => { passwordPresent = Boolean(value); },
+    // Only ever compared, never returned: an empty value or a placeholder that is not the password.
+    inputValue: async () => (passwordPresent ? undefined : ""),
     press: async () => {
       const request = { method: () => "POST", url: () => origin + "/umbraco/login", headers: () => ({}) };
       expect(passwordPresent).toBe(true);
@@ -22,9 +25,11 @@ function pendingLoginPage({ fail = false } = {}) {
   };
   const page = {
     goto: async () => {},
+    url: () => origin + "/umbraco/login",
     on: (event, listener) => { if (event === "request") requestListener = listener; },
     locator: (selector) => selector.includes("#password-input")
-      ? passwordField : { first: () => ({ fill: async () => {} }) },
+      ? passwordField
+      : { first: () => ({ fill: async (value) => { userName = value; }, inputValue: async () => userName }) },
     waitForRequest: (predicate) => new Promise(resolve => { requestWaiter = { predicate, resolve }; }),
     waitForURL: async (_url, options) => {
       // The form is still mounted while the login request is in flight.
@@ -49,7 +54,7 @@ test("QA login helper preserves the form through authenticated navigation", asyn
 
 test("QA login helper clears the form before failure evidence", async () => {
   const fixture = pendingLoginPage({ fail: true });
-  await expect(signIn(fixture.page)).rejects.toThrow("Simulated login navigation failure");
+  await expect(signIn(fixture.page, { timeout: 3_000 })).rejects.toThrow("Simulated login navigation failure");
   expect(fixture.hasPassword()).toBe(false);
 });
 
