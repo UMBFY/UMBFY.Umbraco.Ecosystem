@@ -26,6 +26,12 @@
     <SkipClientBuild Condition="'$(SkipClientBuild)' == ''">false</SkipClientBuild>
   </PropertyGroup>
 
+  <!-- Compile the same Umbraco-specific guard into each independently installed extension.
+       The Shared contracts assembly remains Umbraco-free; there is no runtime sibling dependency. -->
+  <ItemGroup>
+    <Compile Include="$(RepoRoot)src/Shared/Umbraco/SqliteWriterFirstRelations.cs" Link="Persistence/SqliteWriterFirstRelations.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" />
     <PackageReference Include="Microsoft.IdentityModel.Tokens" />

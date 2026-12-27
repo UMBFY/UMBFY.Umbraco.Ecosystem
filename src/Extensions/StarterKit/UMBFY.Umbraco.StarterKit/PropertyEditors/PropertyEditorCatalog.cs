@@ -110,6 +110,7 @@ public static class PropertyEditorCatalog
     /// differ only in how the value is stored.
     /// </summary>
     public const string SchemePicker = "Umbfy.StarterKit.PropertyEditorUi.SchemePicker";
+    public const string SectionSurfacePicker = "Umbfy.StarterKit.PropertyEditorUi.SectionSurfacePicker";
 
     public static IReadOnlyList<PropertyEditorDescriptor> All { get; } =
     [
@@ -153,6 +154,7 @@ public static class PropertyEditorCatalog
         new(StyleIdPicker, "Design Picker", GroupTheme, "icon-palette", "styleId", "One of this theme's own styles — a button, a band or a font — with a preview of each."),
         new(FontPicker, "Font Picker", GroupTheme, "icon-font", "fontId", "Choose a font: system, Google Fonts or a font of your own, each drawn in itself."),
         new(ThemeColor, "Theme Colour", GroupTheme, "icon-colorpicker", "color", "A theme colour: a swatch, its hex value and the palette's own colours to pick from."),
+        new(SectionSurfacePicker, "Section Surface Colours", GroupTheme, "icon-colorpicker", "dropdown", "Select a theme or custom colour and one of its shades."),
         new(SchemePicker, "Design Picker (list value)", GroupTheme, "icon-colorpicker", "dropdown", "The same picker on a drop-down field: by default a colour scheme of this theme, drawn in its own colours."),
         new(DefaultOnToggle, "Default-On Toggle", GroupAdvanced, "icon-checkbox", "defaultOnToggle", "A switch that reads an empty value as on, for a field added to content that already behaved that way."),
     ];

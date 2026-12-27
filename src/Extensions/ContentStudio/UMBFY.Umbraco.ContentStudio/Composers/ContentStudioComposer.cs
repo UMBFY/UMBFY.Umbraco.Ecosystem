@@ -33,6 +33,7 @@ using UMBFY.Umbraco.ContentStudio.Pictures;
 using UMBFY.Umbraco.ContentStudio.Proposals;
 using UMBFY.Umbraco.ContentStudio.Semantics;
 using UMBFY.Umbraco.Shared.DependencyInjection;
+using UMBFY.Umbraco.Internal.Persistence;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Notifications;
@@ -44,6 +45,9 @@ public sealed class ContentStudioComposer : IComposer
     public void Compose(IUmbracoBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
+
+        // Protect ordinary Umbraco saves on SQLite as well as Content Studio's own writer scopes.
+        SqliteWriterFirstRelations.Register(builder.Services);
 
         builder.Services.TryAddSingleton<IContentStudioModule, ContentStudioModule>();
         builder.Services.AddUmbfyPackage<ContentStudioUmbfyPackage>();

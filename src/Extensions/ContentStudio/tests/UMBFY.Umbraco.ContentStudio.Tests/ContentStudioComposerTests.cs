@@ -20,9 +20,12 @@ using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Proposals;
 using UMBFY.Umbraco.ContentStudio.HubDiagnostics;
 using UMBFY.Umbraco.ContentStudio.HubRegistration;
+using UMBFY.Umbraco.Internal.Persistence;
 using UMBFY.Umbraco.Shared.Diagnostics;
 using UMBFY.Umbraco.Shared.PackageRegistry;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Events;
+using Umbraco.Cms.Core.Notifications;
 using Xunit;
 
 namespace UMBFY.Umbraco.ContentStudio.Tests;
@@ -121,7 +124,7 @@ public sealed class ContentStudioComposerTests
     }
 
     [Fact]
-    public void Compose_RegistersGenerationJobServicesAndHostedWorker_WithoutNotificationHandlers()
+    public void Compose_RegistersGenerationJobServicesAndHostedWorker_WithoutGenerationNotificationHandlers()
     {
         ServiceCollection services = Compose(times: 2);
 
@@ -149,7 +152,12 @@ public sealed class ContentStudioComposerTests
         Assert.Contains(services, d =>
             d.ImplementationType == typeof(GenerationJobWorker)
             || d.ServiceType == typeof(GenerationJobWorker));
-        Assert.DoesNotContain(services, d => d.ServiceType.Name.Contains("NotificationHandler", StringComparison.Ordinal));
+        // Keep generation opt-in: the only newly registered notification handler is the SQLite guard's
+        // startup diagnostic. It neither generates content nor reacts to content changes.
+        ServiceDescriptor notificationHandler = Assert.Single(services, d =>
+            d.ServiceType.Name.Contains("NotificationHandler", StringComparison.Ordinal));
+        Assert.Equal(typeof(INotificationHandler<UmbracoApplicationStartingNotification>), notificationHandler.ServiceType);
+        Assert.Equal(typeof(SqliteWriterFirstRelationsStatus.Reporter), notificationHandler.ImplementationType);
         Assert.DoesNotContain(services, d => d.ServiceType.Name.Contains("RecurringBackgroundJob", StringComparison.Ordinal));
     }
 
