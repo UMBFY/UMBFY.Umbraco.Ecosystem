@@ -2,7 +2,7 @@ namespace UMBFY.Umbraco.ContentGuard.Licensing;
 
 /// <summary>
 /// Versioned commercial entitlement matrix for Content Guard. Mirrors the shape of
-/// <c>EnvironmentManagerEntitlementPolicy</c> so both packages behave the same way.
+/// <c>SiteTransferEntitlementPolicy</c> so both packages behave the same way.
 ///
 /// Free covers the features an evaluator needs to see the value — knowing where
 /// something is used, and being warned before deleting it. Paid covers enforcement
@@ -69,7 +69,7 @@ public static class ContentGuardEntitlementPolicy
     /// This fallback is load-bearing rather than defensive. The Hub licence context copies
     /// <c>PlanName</c> and <c>Capabilities</c> from the portal but never populates
     /// <c>Edition</c>, so reading <c>Edition</c> alone resolves every connected, paid licence to
-    /// Free - the customer pays and receives nothing. Environment Manager already normalizes the
+    /// Free - the customer pays and receives nothing. Site Transfer already normalizes the
     /// same way; this keeps the two packages consistent.
     ///
     /// An unrecognised value still resolves to Free: never invent paid access.

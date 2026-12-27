@@ -1,7 +1,7 @@
 #requires -Version 7.2
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateSet('Hub', 'MediaOrder', 'Collaboration', 'ContentGuard', 'EnvironmentManager', 'StarterKit')]
+    [Parameter(Mandatory)][ValidateSet('Hub', 'MediaOrder', 'Collaboration', 'ContentGuard', 'SiteTransfer', 'StarterKit')]
     [string]$Name,
     [switch]$Execute
 )

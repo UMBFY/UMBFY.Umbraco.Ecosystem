@@ -4,8 +4,8 @@ using UMBFY.Umbraco.Collaboration;
 using UMBFY.Umbraco.Collaboration.HubRegistration;
 using UMBFY.Umbraco.ContentGuard;
 using UMBFY.Umbraco.ContentGuard.HubRegistration;
-using UMBFY.Umbraco.EnvironmentManager;
-using UMBFY.Umbraco.EnvironmentManager.HubRegistration;
+using UMBFY.Umbraco.SiteTransfer;
+using UMBFY.Umbraco.SiteTransfer.HubRegistration;
 using UMBFY.Umbraco.Hub.Api;
 using UMBFY.Umbraco.Hub.Api.Models;
 using UMBFY.Umbraco.Hub.Configuration;
@@ -33,14 +33,14 @@ public sealed class HubControllerTests
 
         HubPackageResponseModel package = Assert.Single(
             body.Items,
-            item => item.Id == EnvironmentManagerConstants.PackageId);
+            item => item.Id == SiteTransferConstants.PackageId);
 
         // With no subscription to manage, nobody has bought this. The link used to go to /licenses,
         // which is an empty page for exactly the person most likely to want to buy. The portal
         // resolves the package id because the product page is addressed by product id and a package
         // only knows its own id.
         Assert.Equal(
-            "https://portal.umbfy.test/products/by-package/UMBFY.Umbraco.EnvironmentManager",
+            "https://portal.umbfy.test/products/by-package/UMBFY.Umbraco.SiteTransfer",
             package.ManageSubscriptionUrl);
     }
 
@@ -55,7 +55,7 @@ public sealed class HubControllerTests
         Assert.Contains(body.Items, item => item.Id == MediaOrderConstants.PackageId);
         Assert.Contains(body.Items, item => item.Id == CollaborationConstants.PackageId);
         Assert.Contains(body.Items, item => item.Id == ContentGuardConstants.PackageId);
-        Assert.Contains(body.Items, item => item.Id == EnvironmentManagerConstants.PackageId);
+        Assert.Contains(body.Items, item => item.Id == SiteTransferConstants.PackageId);
         Assert.Contains(body.Items, item => item.Id == HubConstants.PackageId);
         Assert.Equal(
             body.Items.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
@@ -128,7 +128,7 @@ public sealed class HubControllerTests
             new MediaOrderUmbfyPackage(),
             new CollaborationUmbfyPackage(),
             new ContentGuardUmbfyPackage(),
-            new EnvironmentManagerUmbfyPackage(),
+            new SiteTransferUmbfyPackage(),
             new HubUmbfyPackage(),
         ];
 
@@ -136,12 +136,12 @@ public sealed class HubControllerTests
         Assert.Equal(MediaOrderConstants.PackageId, registry.GetById(MediaOrderConstants.PackageId)!.Id);
         Assert.Equal(CollaborationConstants.PackageId, registry.GetById(CollaborationConstants.PackageId)!.Id);
         Assert.Equal(ContentGuardConstants.PackageId, registry.GetById(ContentGuardConstants.PackageId)!.Id);
-        Assert.Equal(EnvironmentManagerConstants.PackageId, registry.GetById(EnvironmentManagerConstants.PackageId)!.Id);
+        Assert.Equal(SiteTransferConstants.PackageId, registry.GetById(SiteTransferConstants.PackageId)!.Id);
         Assert.True(registry.GetById(MediaOrderConstants.PackageId)!.HasCapability(UmbfyPackageCapabilities.Documentation));
         Assert.True(registry.GetById(MediaOrderConstants.PackageId)!.HasCapability(UmbfyPackageCapabilities.Configuration));
         Assert.True(registry.GetById(CollaborationConstants.PackageId)!.HasCapability(UmbfyPackageCapabilities.Configuration));
         Assert.True(registry.GetById(ContentGuardConstants.PackageId)!.HasCapability(UmbfyPackageCapabilities.Configuration));
-        Assert.True(registry.GetById(EnvironmentManagerConstants.PackageId)!.HasCapability(UmbfyPackageCapabilities.Configuration));
+        Assert.True(registry.GetById(SiteTransferConstants.PackageId)!.HasCapability(UmbfyPackageCapabilities.Configuration));
         Assert.False(string.IsNullOrWhiteSpace(registry.GetById(MediaOrderConstants.PackageId)!.Version));
     }
 
@@ -208,7 +208,7 @@ public sealed class HubControllerTests
             new MediaOrderUmbfyPackage(),
             new CollaborationUmbfyPackage(),
             new ContentGuardUmbfyPackage(),
-            new EnvironmentManagerUmbfyPackage(),
+            new SiteTransferUmbfyPackage(),
             new HubUmbfyPackage(),
         ]);
 
@@ -217,7 +217,7 @@ public sealed class HubControllerTests
                 new StubConfigurationProvider(MediaOrderConstants.PackageId),
                 new StubConfigurationProvider(CollaborationConstants.PackageId),
                 new StubConfigurationProvider(ContentGuardConstants.PackageId),
-                new StubConfigurationProvider(EnvironmentManagerConstants.PackageId),
+                new StubConfigurationProvider(SiteTransferConstants.PackageId),
             ],
             registry);
 

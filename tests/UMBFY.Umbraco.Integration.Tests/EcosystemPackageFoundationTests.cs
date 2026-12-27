@@ -5,9 +5,9 @@ using UMBFY.Umbraco.Collaboration.HubRegistration;
 using UMBFY.Umbraco.ContentGuard;
 using UMBFY.Umbraco.ContentGuard.Composers;
 using UMBFY.Umbraco.ContentGuard.HubRegistration;
-using UMBFY.Umbraco.EnvironmentManager;
-using UMBFY.Umbraco.EnvironmentManager.Composers;
-using UMBFY.Umbraco.EnvironmentManager.HubRegistration;
+using UMBFY.Umbraco.SiteTransfer;
+using UMBFY.Umbraco.SiteTransfer.Composers;
+using UMBFY.Umbraco.SiteTransfer.HubRegistration;
 using UMBFY.Umbraco.Hub;
 using UMBFY.Umbraco.Hub.Composers;
 using UMBFY.Umbraco.Hub.HubRegistration;
@@ -63,13 +63,13 @@ public sealed class EcosystemPackageFoundationTests
     }
 
     [Fact]
-    public void EnvironmentManagerComposer_IsDiscoverableFromThePackageAssembly()
+    public void SiteTransferComposer_IsDiscoverableFromThePackageAssembly()
     {
-        Type[] composers = typeof(EnvironmentManagerComposer).Assembly.GetTypes()
+        Type[] composers = typeof(SiteTransferComposer).Assembly.GetTypes()
             .Where(type => typeof(IComposer).IsAssignableFrom(type) && type is { IsAbstract: false, IsInterface: false })
             .ToArray();
 
-        Assert.Contains(typeof(EnvironmentManagerComposer), composers);
+        Assert.Contains(typeof(SiteTransferComposer), composers);
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public sealed class EcosystemPackageFoundationTests
         Assert.Contains("UMBFY.Umbraco.MediaOrder", referenced);
         Assert.Contains("UMBFY.Umbraco.Collaboration", referenced);
         Assert.Contains("UMBFY.Umbraco.ContentGuard", referenced);
-        Assert.Contains("UMBFY.Umbraco.EnvironmentManager", referenced);
+        Assert.Contains("UMBFY.Umbraco.SiteTransfer", referenced);
         Assert.Contains("UMBFY.Umbraco.Hub", referenced);
     }
 
@@ -94,7 +94,7 @@ public sealed class EcosystemPackageFoundationTests
             new MediaOrderUmbfyPackage(),
             new CollaborationUmbfyPackage(),
             new ContentGuardUmbfyPackage(),
-            new EnvironmentManagerUmbfyPackage(),
+            new SiteTransferUmbfyPackage(),
             new HubUmbfyPackage(),
         ]);
 
@@ -102,7 +102,7 @@ public sealed class EcosystemPackageFoundationTests
         Assert.NotNull(registry.GetById(MediaOrderConstants.PackageId));
         Assert.NotNull(registry.GetById(CollaborationConstants.PackageId));
         Assert.NotNull(registry.GetById(ContentGuardConstants.PackageId));
-        Assert.NotNull(registry.GetById(EnvironmentManagerConstants.PackageId));
+        Assert.NotNull(registry.GetById(SiteTransferConstants.PackageId));
         Assert.NotNull(registry.GetById(HubConstants.PackageId));
         Assert.All(registry.GetAll(), package => Assert.False(string.IsNullOrWhiteSpace(package.Version)));
     }
@@ -125,11 +125,11 @@ public sealed class EcosystemPackageFoundationTests
     }
 
     [Fact]
-    public void EnvironmentManagerMarketplaceMetadata_MatchesPackageIdentity()
+    public void SiteTransferMarketplaceMetadata_MatchesPackageIdentity()
     {
-        string path = Path.Combine(RepoRoot.Find(), "src", "Extensions", "EnvironmentManager", "umbraco-marketplace.json");
+        string path = Path.Combine(RepoRoot.Find(), "src", "Extensions", "SiteTransfer", "umbraco-marketplace.json");
         using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
-        Assert.Equal(EnvironmentManagerConstants.PackageTitle, document.RootElement.GetProperty("Title").GetString());
+        Assert.Equal(SiteTransferConstants.PackageTitle, document.RootElement.GetProperty("Title").GetString());
     }
 
     [Fact]
@@ -153,23 +153,23 @@ public sealed class EcosystemPackageFoundationTests
     }
 
     [Fact]
-    public void EnvironmentManagerPackageJson_UsesRequiredStaticAssetPath()
+    public void SiteTransferPackageJson_UsesRequiredStaticAssetPath()
     {
         string path = Path.Combine(
             RepoRoot.Find(),
             "src",
             "Extensions",
-            "EnvironmentManager",
-            "UMBFY.Umbraco.EnvironmentManager",
+            "SiteTransfer",
+            "UMBFY.Umbraco.SiteTransfer",
             "Client",
             "public",
             "umbraco-package.json");
 
         using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
-        Assert.Equal(EnvironmentManagerConstants.PackageId, document.RootElement.GetProperty("id").GetString());
+        Assert.Equal(SiteTransferConstants.PackageId, document.RootElement.GetProperty("id").GetString());
         JsonElement bundle = document.RootElement.GetProperty("extensions")[0];
         Assert.Equal("bundle", bundle.GetProperty("type").GetString());
-        Assert.Equal("/App_Plugins/UMBFY.EnvironmentManager/umbfy-environment-manager.js", bundle.GetProperty("js").GetString());
+        Assert.Equal("/App_Plugins/UMBFY.SiteTransfer/umbfy-site-transfer.js", bundle.GetProperty("js").GetString());
     }
 
     [Fact]

@@ -58,7 +58,7 @@ public sealed class ContentGuardEntitlements : IContentGuardEntitlements
             : ContentGuardEntitlementPolicy.EditionFree;
 
         // An explicit capability list from the portal is authoritative for a usable licence, the
-        // way Environment Manager treats it; the edition matrix is the fallback. Neither path can
+        // way Site Transfer treats it; the edition matrix is the fallback. Neither path can
         // grant anything on an unusable licence.
         IReadOnlySet<string> granted = license.IsUsable && license.Capabilities is { Count: > 0 }
             ? new HashSet<string>(license.Capabilities, StringComparer.OrdinalIgnoreCase)

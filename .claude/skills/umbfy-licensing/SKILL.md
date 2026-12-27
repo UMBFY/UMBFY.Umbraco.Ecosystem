@@ -22,7 +22,7 @@ the Hub. Unlicensed content is hidden from visitors and not offered in the backo
 | Starter Kit catalogue | `src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Licensing/UmbfyFeatureCatalog.cs` |
 | Starter Kit public keys | `…/StarterKit/UMBFY.Umbraco.StarterKit/Licensing/Keys/{keyId}.public.pem` (embedded) |
 | Content Studio catalogue and plan check | `src/Extensions/ContentStudio/UMBFY.Umbraco.ContentStudio/Licensing/` (`ContentStudioFeatures.cs`, `PlanCheckedJobStore.cs`) |
-| Environment Manager trust rules | `src/Extensions/EnvironmentManager/UMBFY.Umbraco.EnvironmentManager/Licensing/EnvironmentManagerTrustedKeys.cs` |
+| Site Transfer trust rules | `src/Extensions/SiteTransfer/UMBFY.Umbraco.SiteTransfer/Licensing/SiteTransferTrustedKeys.cs` |
 | Platform signing | `src/Ecosystem/UMBFY.Ecosystem.Infrastructure/Licensing/LicenceSigning.cs` (Key Vault) |
 | Docs | `docs/packages/StarterKit/LICENSING.md`, `docs/packages/ContentStudio/LICENSING.md`, `docs/ecosystem/LICENSE-OFFLINE-POLICY.md` |
 

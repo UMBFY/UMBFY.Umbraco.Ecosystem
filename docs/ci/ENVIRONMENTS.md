@@ -21,7 +21,7 @@ Channel JSON is applied before this overlay, so the overlay sets the public URL,
 
 ## Two environments
 
-Start the script twice with `-Role A` and `-Role B`. They do not share the workspace, database or port. Environment Manager transfer assertions are not executed. Preparing two processes is not a transfer test.
+Start the script twice with `-Role A` and `-Role B`. They do not share the workspace, database or port. Site Transfer transfer assertions are not executed. Preparing two processes is not a transfer test.
 
 ## Cleanup
 

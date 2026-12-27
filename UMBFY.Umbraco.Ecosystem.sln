@@ -99,17 +99,17 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Ecosystem", "Ecosystem", "{
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UMBFY.Ecosystem.Admin", "src\Ecosystem\UMBFY.Ecosystem.Admin\UMBFY.Ecosystem.Admin.csproj", "{3DDD2DAA-A22F-4A7B-9EA9-8B7D6247BDE0}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "EnvironmentManager", "EnvironmentManager", "{DC064D4F-68DE-73C7-2E5F-E8BAAFA0562B}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "SiteTransfer", "SiteTransfer", "{DC064D4F-68DE-73C7-2E5F-E8BAAFA0562B}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UMBFY.Umbraco.EnvironmentManager", "src\Extensions\EnvironmentManager\UMBFY.Umbraco.EnvironmentManager\UMBFY.Umbraco.EnvironmentManager.csproj", "{CC0056F7-D3D6-436A-A186-FC43C011648A}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UMBFY.Umbraco.SiteTransfer", "src\Extensions\SiteTransfer\UMBFY.Umbraco.SiteTransfer\UMBFY.Umbraco.SiteTransfer.csproj", "{CC0056F7-D3D6-436A-A186-FC43C011648A}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{4A5D09BE-997A-A8F4-1E2C-7635AC411B80}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UMBFY.Umbraco.EnvironmentManager.Tests", "src\Extensions\EnvironmentManager\tests\UMBFY.Umbraco.EnvironmentManager.Tests\UMBFY.Umbraco.EnvironmentManager.Tests.csproj", "{C3D2A602-3647-4E93-BD24-763CA0E68A6A}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UMBFY.Umbraco.SiteTransfer.Tests", "src\Extensions\SiteTransfer\tests\UMBFY.Umbraco.SiteTransfer.Tests\UMBFY.Umbraco.SiteTransfer.Tests.csproj", "{C3D2A602-3647-4E93-BD24-763CA0E68A6A}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UMBFY.Umbraco.EnvironmentManager.ArchitectureTests", "src\Extensions\EnvironmentManager\tests\UMBFY.Umbraco.EnvironmentManager.ArchitectureTests\UMBFY.Umbraco.EnvironmentManager.ArchitectureTests.csproj", "{04899680-48CF-4645-9EF6-CEAC471F0FC0}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UMBFY.Umbraco.SiteTransfer.ArchitectureTests", "src\Extensions\SiteTransfer\tests\UMBFY.Umbraco.SiteTransfer.ArchitectureTests\UMBFY.Umbraco.SiteTransfer.ArchitectureTests.csproj", "{04899680-48CF-4645-9EF6-CEAC471F0FC0}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UMBFY.Umbraco.EnvironmentManager.Umbraco17.Tests", "src\Extensions\EnvironmentManager\tests\UMBFY.Umbraco.EnvironmentManager.Umbraco17.Tests\UMBFY.Umbraco.EnvironmentManager.Umbraco17.Tests.csproj", "{B789F233-CE0A-4333-B457-835E642DBFD5}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UMBFY.Umbraco.SiteTransfer.Umbraco17.Tests", "src\Extensions\SiteTransfer\tests\UMBFY.Umbraco.SiteTransfer.Umbraco17.Tests\UMBFY.Umbraco.SiteTransfer.Umbraco17.Tests.csproj", "{B789F233-CE0A-4333-B457-835E642DBFD5}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "StarterKit", "StarterKit", "{E6677DA4-FD27-BB76-FB63-8CDDA330F7EE}"
 EndProject

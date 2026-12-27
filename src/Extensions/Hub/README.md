@@ -43,7 +43,7 @@ Hub `1.x` stays compatible with UMBFY packages `1.x` that use the Shared `IUmbfy
 ## Dependencies
 
 - Requires `UMBFY.Umbraco.Shared` (`[1.1.0,2.0.0)`).
-- Every UMBFY package (Collaboration, Content Guard, Environment Manager, Media Order, Starter Kit) depends on Hub
+- Every UMBFY package (Collaboration, Content Guard, Site Transfer, Media Order, Starter Kit) depends on Hub
   (`[1.0.0,2.0.0)`), so installing any of them installs Hub. Remove `UMBFY.Umbraco.Hub` last if you uninstall them all.
 
 ## Backoffice branding

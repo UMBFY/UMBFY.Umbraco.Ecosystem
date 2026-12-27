@@ -16,6 +16,6 @@ Every page in the UMBFY section looks the same, whichever package it comes from.
 
 UMBFY is named where it matters who is meant: what is sent to UMBFY, and the UMBFY account.
 
-Where the rules are: Hub `ui/page.ts` and `ui/umbfy-hub-header.element.ts`, Content Studio `ui/page.ts`, Environment Manager
+Where the rules are: Hub `ui/page.ts` and `ui/umbfy-hub-header.element.ts`, Content Studio `ui/page.ts`, Site Transfer
 `ui/shared-styles.ts` and `ui/page-header.element.ts`, Content Guard `ui/umbfy-package-header.element.ts`, Property Rules
 `dashboards/overview.element.ts`. The Starter Kit's tabs in Content follow the same rules.

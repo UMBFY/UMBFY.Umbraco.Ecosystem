@@ -59,7 +59,7 @@ $hostGraphProjects = @(
     'src/Extensions/MediaOrder/UMBFY.Umbraco.MediaOrder',
     'src/Extensions/Collaboration/UMBFY.Umbraco.Collaboration',
     'src/Extensions/ContentGuard/UMBFY.Umbraco.ContentGuard',
-    'src/Extensions/EnvironmentManager/UMBFY.Umbraco.EnvironmentManager',
+    'src/Extensions/SiteTransfer/UMBFY.Umbraco.SiteTransfer',
     'src/Extensions/ContentStudio/UMBFY.Umbraco.ContentStudio',
     'src/Extensions/Hub/UMBFY.Umbraco.Hub'
 )
@@ -106,13 +106,13 @@ if ($Unattended) {
     $env:Umbraco__CMS__Unattended__UnattendedUserEmail = 'admin@local.test'
     $env:Umbraco__CMS__Unattended__UnattendedUserPassword = $adminPassword
     $env:Umbraco__CMS__Unattended__UnattendedTelemetryLevel = 'Minimal'
-    $env:UMBFY__EnvironmentManager__Enabled = 'true'
-    $env:UMBFY__EnvironmentManager__LocalIdentity = $LocalIdentity
-    $env:UMBFY__EnvironmentManager__LocalEnvironmentType = 'Local'
-    $env:UMBFY__EnvironmentManager__RemoteApiKey = $RemoteApiKey
-    $env:UMBFY__EnvironmentManager__AllowInboundDeployments = 'true'
-    $env:UMBFY__EnvironmentManager__AllowHttpForLocalhost = 'true'
-    $env:UMBFY__EnvironmentManager__LiveValidation__Enabled = 'true'
+    $env:UMBFY__SiteTransfer__Enabled = 'true'
+    $env:UMBFY__SiteTransfer__LocalIdentity = $LocalIdentity
+    $env:UMBFY__SiteTransfer__LocalEnvironmentType = 'Local'
+    $env:UMBFY__SiteTransfer__RemoteApiKey = $RemoteApiKey
+    $env:UMBFY__SiteTransfer__AllowInboundDeployments = 'true'
+    $env:UMBFY__SiteTransfer__AllowHttpForLocalhost = 'true'
+    $env:UMBFY__SiteTransfer__LiveValidation__Enabled = 'true'
 
     Write-Host "Unattended validation mode enabled."
     Write-Host "  LocalIdentity=$LocalIdentity"

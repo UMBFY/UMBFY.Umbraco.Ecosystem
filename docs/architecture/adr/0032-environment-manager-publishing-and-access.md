@@ -35,4 +35,4 @@ approval ceremony whatever the target was.
 
 `InboundAccessTests`, `LocalSettingsServiceTests`, `EnvironmentDeployServiceTests`, `ManagementEndpointPermissionTests`,
 `ContentDeploymentTests`, `RemoteMutationSafetyTests` and `UmbracoBinaryCompatibilityTests` in
-`src/Extensions/EnvironmentManager/tests/UMBFY.Umbraco.EnvironmentManager.Tests`.
+`src/Extensions/SiteTransfer/tests/UMBFY.Umbraco.EnvironmentManager.Tests`.

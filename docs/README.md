@@ -25,14 +25,14 @@ Documentation for **UMBFY Ecosystem** (also referred to as **UMBFY Enterprise**)
 Each product package has its own guide under `docs/packages/<Name>/`. Start with the [packages index](packages/README.md),
 or go straight to a per-package quick start: [Hub](packages/Hub/QUICKSTART.md) ·
 [Content Guard](packages/ContentGuard/QUICKSTART.md) · [Collaboration](packages/Collaboration/QUICKSTART.md) ·
-[Media Order](packages/MediaOrder/QUICKSTART.md) · [Environment Manager](packages/EnvironmentManager/QUICKSTART.md) ·
+[Media Order](packages/MediaOrder/QUICKSTART.md) · [Site Transfer](packages/SiteTransfer/QUICKSTART.md) ·
 [Starter Kit](packages/StarterKit/QUICKSTART.md).
 
 | Package | NuGet | Guide |
 | --- | --- | --- |
 | UMBFY Hub | `UMBFY.Umbraco.Hub` | [Hub README](../src/Extensions/Hub/README.md) |
 | UMBFY Starter Kit | `UMBFY.Umbraco.StarterKit` | [packages/StarterKit](packages/StarterKit/README.md) |
-| UMBFY Environment Manager | `UMBFY.Umbraco.EnvironmentManager` | [Environment Manager README](../src/Extensions/EnvironmentManager/README.md) |
+| UMBFY Site Transfer | `UMBFY.Umbraco.SiteTransfer` | [Site Transfer README](../src/Extensions/SiteTransfer/README.md) |
 | Content Guard | `UMBFY.Umbraco.ContentGuard` | [Content Guard README](../src/Extensions/ContentGuard/README.md) |
 | Collaboration for Umbraco | `UMBFY.Umbraco.Collaboration` | [Collaboration README](../src/Extensions/Collaboration/README.md) |
 | Media Order for Umbraco | `UMBFY.Umbraco.MediaOrder` | [packages/MediaOrder](packages/MediaOrder/README.md) |

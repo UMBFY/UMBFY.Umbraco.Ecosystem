@@ -67,8 +67,8 @@ jobs:
       - run: pwsh ./scripts/Validate-Package.ps1 -Name Collaboration
       - run: pwsh ./scripts/Pack-Extension.ps1 -Name ContentGuard
       - run: pwsh ./scripts/Validate-Package.ps1 -Name ContentGuard
-      - run: pwsh ./scripts/Pack-Extension.ps1 -Name EnvironmentManager
-      - run: pwsh ./scripts/Validate-Package.ps1 -Name EnvironmentManager
+      - run: pwsh ./scripts/Pack-Extension.ps1 -Name SiteTransfer
+      - run: pwsh ./scripts/Validate-Package.ps1 -Name SiteTransfer
       - run: pwsh ./scripts/Pack-Extension.ps1 -Name StarterKit
       - run: pwsh ./scripts/Validate-Package.ps1 -Name StarterKit
       - run: pwsh ./scripts/Pack-Extension.ps1 -Name PropertyRules
@@ -278,7 +278,7 @@ jobs:
           path: artifacts/packages/ContentStudio*/
           retention-days: 7
 
-  environment-manager-live-validation:
+  site-transfer-live-validation:
     if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
     runs-on: windows-latest
     timeout-minutes: 45
@@ -297,4 +297,4 @@ jobs:
           global-json-file: global.json
 
       - name: ENV-02.1 live validation (SQLite dual-host)
-        run: pwsh ./scripts/Validate-EnvironmentManager-Live.ps1 -Channel 18 -StartupTimeoutSeconds 240
+        run: pwsh ./scripts/Validate-SiteTransfer-Live.ps1 -Channel 18 -StartupTimeoutSeconds 240

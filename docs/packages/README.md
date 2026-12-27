@@ -15,7 +15,7 @@ problems people actually hit. Written for whoever is setting the package up.
 | Content Guard | [ContentGuard/QUICKSTART.md](ContentGuard/QUICKSTART.md) | Yes |
 | Collaboration | [Collaboration/QUICKSTART.md](Collaboration/QUICKSTART.md) | Yes |
 | Media Order | [MediaOrder/QUICKSTART.md](MediaOrder/QUICKSTART.md) | Yes |
-| Environment Manager | [EnvironmentManager/QUICKSTART.md](EnvironmentManager/QUICKSTART.md) | Not yet (release candidate) |
+| Site Transfer | [SiteTransfer/QUICKSTART.md](SiteTransfer/QUICKSTART.md) | Not yet (release candidate) |
 | Starter Kit | [StarterKit/QUICKSTART.md](StarterKit/QUICKSTART.md) | Not yet (pre-release) |
 | Property Rules | [PropertyRules/README.md](PropertyRules/README.md) | Not yet (pre-release) |
 
@@ -41,7 +41,7 @@ docs.umbfy.com is a separate step in [UMBFY-Packages](https://github.com/UMBFY/U
 | Media Order | `UMBFY.Umbraco.MediaOrder` | Media Order for Umbraco | [`src/Extensions/MediaOrder`](../../src/Extensions/MediaOrder) | [docs.umbfy.com/media-order](https://docs.umbfy.com/media-order/) | [UMBFY-Packages/packages/…](https://github.com/UMBFY/UMBFY-Packages/blob/main/packages/UMBFY.Umbraco.MediaOrder/README.md) |
 | Collaboration | `UMBFY.Umbraco.Collaboration` | UMBFY Collaboration for Umbraco | [`src/Extensions/Collaboration`](../../src/Extensions/Collaboration) | [docs.umbfy.com/collaboration](https://docs.umbfy.com/collaboration/) | [UMBFY-Packages/packages/…](https://github.com/UMBFY/UMBFY-Packages/blob/main/packages/UMBFY.Umbraco.Collaboration/README.md) |
 | Content Guard | `UMBFY.Umbraco.ContentGuard` | UMBFY Content Guard | [`src/Extensions/ContentGuard`](../../src/Extensions/ContentGuard) | [docs.umbfy.com/content-guard](https://docs.umbfy.com/content-guard/) | [UMBFY-Packages/packages/…](https://github.com/UMBFY/UMBFY-Packages/blob/main/packages/UMBFY.Umbraco.ContentGuard/README.md) |
-| Environment Manager | `UMBFY.Umbraco.EnvironmentManager` | UMBFY Environment Manager | [`src/Extensions/EnvironmentManager`](../../src/Extensions/EnvironmentManager) | [docs.umbfy.com/environment-manager](https://docs.umbfy.com/environment-manager/) | [package README](../../src/Extensions/EnvironmentManager/README.md) |
+| Site Transfer | `UMBFY.Umbraco.SiteTransfer` | UMBFY Site Transfer | [`src/Extensions/SiteTransfer`](../../src/Extensions/SiteTransfer) | [docs.umbfy.com/site-transfer](https://docs.umbfy.com/site-transfer/) | [package README](../../src/Extensions/SiteTransfer/README.md) |
 | Starter Kit | `UMBFY.Umbraco.StarterKit` | UMBFY Starter Kit for Umbraco | [`src/Extensions/StarterKit`](../../src/Extensions/StarterKit) | [docs/packages/StarterKit](StarterKit/README.md) | [package README](../../src/Extensions/StarterKit/README.md) |
 | Property Rules | `UMBFY.Umbraco.PropertyRules` | UMBFY Property Rules | [`src/Extensions/PropertyRules`](../../src/Extensions/PropertyRules) | [docs/packages/PropertyRules](PropertyRules/README.md) | [package README](../../src/Extensions/PropertyRules/README.md) |
 

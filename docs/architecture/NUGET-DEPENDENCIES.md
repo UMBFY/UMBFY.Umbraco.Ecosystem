@@ -10,7 +10,7 @@ UMBFY.Umbraco.Hub (1.0.0)
   ├─ UMBFY.Umbraco.Shared [1.1.0,2.0.0)
   └─ Umbraco.Cms.* [17.0.0,19.0.0)
 
-UMBFY.Umbraco.Collaboration / ContentGuard / EnvironmentManager / MediaOrder / StarterKit
+UMBFY.Umbraco.Collaboration / ContentGuard / SiteTransfer / MediaOrder / StarterKit
   ├─ UMBFY.Umbraco.Shared [1.1.0,2.0.0)
   ├─ UMBFY.Umbraco.Hub [1.0.0,2.0.0)
   └─ Umbraco.Cms.* [17.0.0,19.0.0) (+ package-specific deps)
@@ -40,7 +40,7 @@ Installing any UMBFY package installs the **UMBFY Hub**: the UMBFY backoffice se
 
 1. `Shared/v1.1.0`
 2. `Hub/v1.0.0`
-3. Extensions (`Collaboration/v1.1.0`, `ContentGuard/v1.1.0`, `MediaOrder/v0.2.0`, `EnvironmentManager/…`, `StarterKit/…`)
+3. Extensions (`Collaboration/v1.1.0`, `ContentGuard/v1.1.0`, `MediaOrder/v0.2.0`, `SiteTransfer/…`, `StarterKit/…`)
 4. Content Studio: `ContentStudio.AI.Abstractions/v0.3.1`, then `ContentStudio/…`, `ContentStudio.AI.OpenAI/…`,
    `ContentStudio.AI.OpenAICompatible/…` and `ContentStudio.AI.OpenRouter/…`
 

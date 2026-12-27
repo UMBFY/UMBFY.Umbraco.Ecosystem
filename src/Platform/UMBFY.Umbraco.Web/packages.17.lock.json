@@ -1828,7 +1828,7 @@
           "Umbraco.Cms.Core": "[17.9.0, )"
         }
       },
-      "umbfy.umbraco.environmentmanager": {
+      "umbfy.umbraco.sitetransfer": {
         "type": "Project",
         "dependencies": {
           "UMBFY.Umbraco.Hub": "[1.1.0, )",

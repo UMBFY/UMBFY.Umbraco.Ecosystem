@@ -4,8 +4,8 @@ using UMBFY.Umbraco.Collaboration;
 using UMBFY.Umbraco.Collaboration.HubRegistration;
 using UMBFY.Umbraco.ContentGuard;
 using UMBFY.Umbraco.ContentGuard.HubRegistration;
-using UMBFY.Umbraco.EnvironmentManager;
-using UMBFY.Umbraco.EnvironmentManager.HubRegistration;
+using UMBFY.Umbraco.SiteTransfer;
+using UMBFY.Umbraco.SiteTransfer.HubRegistration;
 using UMBFY.Umbraco.Hub.Configuration;
 using UMBFY.Umbraco.Shared.DependencyInjection;
 using UMBFY.Umbraco.Hub.HubRegistration;
@@ -36,7 +36,7 @@ public sealed class HubRegistrationExactlyOnceTests
         services.AddUmbfyPackage<MediaOrderUmbfyPackage>();
         services.AddUmbfyPackage<CollaborationUmbfyPackage>();
         services.AddUmbfyPackage<ContentGuardUmbfyPackage>();
-        services.AddUmbfyPackage<EnvironmentManagerUmbfyPackage>();
+        services.AddUmbfyPackage<SiteTransferUmbfyPackage>();
 
         // Duplicate package registration attempts must remain exactly-once via TryAddEnumerable.
         services.AddUmbfyPackage<HubUmbfyPackage>();
@@ -59,7 +59,7 @@ public sealed class HubRegistrationExactlyOnceTests
             {
                 CollaborationConstants.PackageId,
                 ContentGuardConstants.PackageId,
-                EnvironmentManagerConstants.PackageId,
+                SiteTransferConstants.PackageId,
                 HubConstants.PackageId,
                 MediaOrderConstants.PackageId,
             }.OrderBy(id => id, StringComparer.OrdinalIgnoreCase),

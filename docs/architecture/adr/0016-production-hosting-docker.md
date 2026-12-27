@@ -24,7 +24,7 @@ Sites built on the packages need a repeatable, secure production deployment on a
 ## Consequences
 
 - A package that writes to a new path at runtime must add it to the writable list.
-- The Environment Manager Docker harness (`tests/EnvironmentManager/Docker`) is test-only and never production.
+- The Environment Manager Docker harness (`tests/SiteTransfer/Docker`) is test-only and never production.
 
 ## Enforced by
 

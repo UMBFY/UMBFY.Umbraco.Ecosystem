@@ -55,13 +55,13 @@ const PACKAGES = [
     ],
   },
   {
-    folder: "environment-manager",
+    folder: "site-transfer",
     shots: [
-      { name: "overview", path: "/umbraco/section/environment-manager/view/overview", wait: 2500 },
-      { name: "environments", path: "/umbraco/section/environment-manager/view/environments", wait: 2500 },
-      { name: "sync-deploy", path: "/umbraco/section/environment-manager/view/sync-deploy", wait: 2500 },
-      { name: "activity", path: "/umbraco/section/environment-manager/view/activity", wait: 2500 },
-      { name: "settings", path: "/umbraco/section/environment-manager/view/settings", wait: 2500 },
+      { name: "overview", path: "/umbraco/section/site-transfer/view/overview", wait: 2500 },
+      { name: "environments", path: "/umbraco/section/site-transfer/view/environments", wait: 2500 },
+      { name: "sync-deploy", path: "/umbraco/section/site-transfer/view/sync-deploy", wait: 2500 },
+      { name: "activity", path: "/umbraco/section/site-transfer/view/activity", wait: 2500 },
+      { name: "settings", path: "/umbraco/section/site-transfer/view/settings", wait: 2500 },
     ],
   },
   {
@@ -138,16 +138,16 @@ async function login() {
 }
 
 
-// Environment Manager registers its section unconditionally but, unlike Hub (see
+// Site Transfer registers its section unconditionally but, unlike Hub (see
 // HubSectionAccessHandler, which grants itself to the Administrators group once after install), does
 // not grant itself. On a fresh install the section is absent from the navigation and every one of its
 // routes renders an empty page - which looks exactly like a successful capture. This checks for the
 // section first so that gap is reported instead of producing blank images.
 //
-// Remedy, as docs/environment-manager/installation.md describes it:
-//   Users > Groups > Administrators > Sections > tick Environment Manager > Save
-async function environmentManagerOpens() {
-  await page.goto(`${base}/umbraco/section/environment-manager`, { waitUntil: "domcontentloaded" });
+// Remedy, as docs/site-transfer/installation.md describes it:
+//   Users > Groups > Administrators > Sections > tick Site Transfer > Save
+async function siteTransferOpens() {
+  await page.goto(`${base}/umbraco/section/site-transfer`, { waitUntil: "domcontentloaded" });
   return page
     .locator("umbfy-em-section")
     .waitFor({ timeout: 20_000 })
@@ -155,7 +155,7 @@ async function environmentManagerOpens() {
 }
 
 
-// Environment Manager registers its section unconditionally but, unlike Hub (see
+// Site Transfer registers its section unconditionally but, unlike Hub (see
 // HubSectionAccessHandler), does not grant itself to the Administrators group. On a fresh install the
 // section is therefore invisible and its routes render blank. This performs the grant the installation
 // docs describe - Users > Groups > Administrators > Sections - so those pages can be captured at all.
@@ -207,22 +207,22 @@ await login();
 mkdirSync(join(out, "_shared"), { recursive: true });
 await page.screenshot({ path: join(out, "_shared", "backoffice-sections.png") });
 
-// Environment Manager's routes render blank unless its section is granted, so check before capturing.
-let skipEnvironmentManager = false;
-if (!only.length || only.includes("environment-manager")) {
-  if (!(await environmentManagerOpens())) {
-    skipEnvironmentManager = true;
+// Site Transfer's routes render blank unless its section is granted, so check before capturing.
+let skipSiteTransfer = false;
+if (!only.length || only.includes("site-transfer")) {
+  if (!(await siteTransferOpens())) {
+    skipSiteTransfer = true;
     console.error(
-      "SKIP environment-manager: its section is not in the navigation, so every route would capture\n" +
+      "SKIP site-transfer: its section is not in the navigation, so every route would capture\n" +
         "      an empty page. Grant it first - Users > Groups > Administrators > Sections >\n" +
-        "      tick Environment Manager > Save - then re-run.",
+        "      tick Site Transfer > Save - then re-run.",
     );
   }
 }
 
 for (const pkg of PACKAGES) {
   if (only.length && !only.includes(pkg.folder)) continue;
-  if (pkg.folder === "environment-manager" && skipEnvironmentManager) {
+  if (pkg.folder === "site-transfer" && skipSiteTransfer) {
     report.skipped = (report.skipped ?? []).concat(pkg.shots.map((sh) => `${pkg.folder}/${sh.name}`));
     continue;
   }

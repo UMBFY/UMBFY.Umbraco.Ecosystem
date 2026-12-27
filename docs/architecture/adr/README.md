@@ -39,7 +39,8 @@ where it came from and what enforces it.
 | [0029](0029-content-studio-business-brand-intelligence.md) | Business and brand intelligence: structured profiles, site assignment, culture overrides, knowledge provenance — **Accepted** for M3.9.1 foundations 2026-12-05 (OD-17/OD-18) | Content Studio |
 | [0030](0030-content-studio-provider-package-hosts.md) | Installing a Content Studio provider package allows the fixed host of its service — **Accepted** 2026-12-24 | Content Studio AI family |
 | [0031](0031-content-studio-ai-routing-and-fallback.md) | AI models for each kind of work, and chosen models that continue when a limit is reached — **Accepted** 2026-12-24 | Content Studio AI family |
-| [0032](0032-environment-manager-publishing-and-access.md) | Environment Manager publishes content and media, with separate read and deploy access and a deploy rule per target — **Proposed** 2026-12-27 | Environment Manager |
+| [0032](0032-environment-manager-publishing-and-access.md) | Site Transfer publishes content and media, with separate read and deploy access and a deploy rule per target — **Proposed** 2026-12-27 | Site Transfer |
+| [0033](0033-environment-manager-renamed-site-transfer.md) | Environment Manager is renamed Site Transfer; stored names and issued licences keep working — **Proposed** 2026-12-27 | Site Transfer |
 
 Content Studio ADRs 0026–0029 were numbered 0019–0022 until that branch met `develop`, and 0024 was 0023.
 

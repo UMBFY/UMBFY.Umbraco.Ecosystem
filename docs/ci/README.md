@@ -24,7 +24,7 @@ validation job runs on a GitHub-hosted runner:
 | Runner | Jobs |
 | --- | --- |
 | `ubuntu-latest` | `ci` (with a Redis service: packing Collaboration runs its Redis suites), `starter-kit-cms-validation`, `qa / starter-kit-qa`, `ci-redis`, `ecosystem`, `ecosystem-sqlserver`, the release and Collaboration jobs |
-| `windows-latest` | `environment-manager-live-validation`, the Environment Manager release candidate, `package.yml`, and the manual backend / UI smoke / regression / visual baseline workflows |
+| `windows-latest` | `site-transfer-live-validation`, the Site Transfer release candidate, `package.yml`, and the manual backend / UI smoke / regression / visual baseline workflows |
 
 Linux is the default for new jobs. On the first hosted run (24 December 2026), `windows-latest` could not run
 `ci` at all (no Docker services, so no Redis) and ran `starter-kit-cms-validation` for over 25 minutes. On
@@ -55,7 +55,7 @@ Organisation customer self-hosted runner labels:
 runs-on: [self-hosted, Windows, umbfy-ci]
 ```
 
-Primary CI (`ci.yml` build/test, Starter Kit CMS validation, Environment Manager live validation, package pack, Environment Manager RC, collaboration frontend) targets those labels. Jobs that need GitHub Actions `services:` Docker containers (Redis, SQL Server) stay on `ubuntu-latest` — Windows runners cannot host those service containers. Redis COL-08 suites run as `ci-redis`; SQL Server persistence stays as `ecosystem-sqlserver`.
+Primary CI (`ci.yml` build/test, Starter Kit CMS validation, Site Transfer live validation, package pack, Site Transfer RC, collaboration frontend) targets those labels. Jobs that need GitHub Actions `services:` Docker containers (Redis, SQL Server) stay on `ubuntu-latest` — Windows runners cannot host those service containers. Redis COL-08 suites run as `ci-redis`; SQL Server persistence stays as `ecosystem-sqlserver`.
 
 Before `actions/setup-dotnet` on Windows self-hosted jobs, set:
 

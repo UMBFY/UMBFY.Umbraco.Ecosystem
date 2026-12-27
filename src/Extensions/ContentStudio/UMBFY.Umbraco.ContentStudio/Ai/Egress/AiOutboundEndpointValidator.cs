@@ -7,7 +7,7 @@ using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Registration;
 namespace UMBFY.Umbraco.ContentStudio.Ai.Egress;
 
 /// <summary>
-/// SSRF gate for administrator-supplied provider endpoints (patterns from Environment Manager's
+/// SSRF gate for administrator-supplied provider endpoints (patterns from Site Transfer's
 /// <c>RemoteEndpointValidator</c>, tightened for AI egress): HTTPS only, no userinfo, deployment allowlist with explicit
 /// ports, metadata and link-local always blocked, private networks and loopback only behind explicit deployment flags.
 /// Hostnames are re-checked against resolved addresses at connect time (<see cref="AiEgressConnectionGuard"/>).

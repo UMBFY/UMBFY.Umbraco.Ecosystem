@@ -115,7 +115,7 @@ neutral theme, layout, forms, hero, text section and site map — so a site with
 renders. The sellable 35 group as Blocks (25), Modules (2), Looks (4) and Starter kits (4).
 
 **Content Studio ships one too** (6 keys, 1 core); see [its licensing page](../packages/ContentStudio/LICENSING.md). Plans for
-Hub, MediaOrder, Collaboration, ContentGuard or Environment Manager have no generated key list to pick from.
+Hub, MediaOrder, Collaboration, ContentGuard or Site Transfer have no generated key list to pick from.
 
 ## 4. The entitlement reaches a site
 

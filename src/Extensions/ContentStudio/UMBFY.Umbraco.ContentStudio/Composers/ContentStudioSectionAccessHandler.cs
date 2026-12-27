@@ -15,7 +15,7 @@ namespace UMBFY.Umbraco.ContentStudio.Composers;
 /// that a section exists; Umbraco shows it when the user's group is allowed it.
 ///
 /// Runs once per site (key-value stamp). An administrator who later removes the section from the
-/// group keeps that choice. Mirrors Hub / Environment Manager handlers.
+/// group keeps that choice. Mirrors Hub / Site Transfer handlers.
 /// </summary>
 public sealed class ContentStudioSectionAccessHandler
     : INotificationAsyncHandler<UmbracoApplicationStartedNotification>

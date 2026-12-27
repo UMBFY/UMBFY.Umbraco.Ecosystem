@@ -17,7 +17,7 @@
     "build:collaboration": "npm run build --workspace @umbfy/umbraco-collaboration",
     "build:content-guard": "npm run build --workspace @umbfy/umbraco-content-guard",
     "build:content-studio": "npm run build --workspace @umbfy/umbraco-content-studio",
-    "build:environment-manager": "npm run build --workspace @umbfy/umbraco-environment-manager",
+    "build:site-transfer": "npm run build --workspace @umbfy/umbraco-site-transfer",
     "build:hub": "npm run build --workspace @umbfy/umbraco-hub",
     "build:property-rules": "npm run build --workspace @umbfy/umbraco-property-rules",
     "build:starter-kit": "npm run build --workspace @umbfy/umbraco-starter-kit",
