@@ -14,7 +14,8 @@ import { actionLabel, fieldLink, requestTypeLabel, statusLabel } from "../servic
 import "./discussion-mention-picker.element.js";
 import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import { EDITORIAL_TASK_MODAL } from "../services/editorial-task-modal.token.js";
-import { taskStatus, taskPriority } from "../services/editorial-task.model.js";
+import { taskStatus, taskPriority, taskDeadline } from "../services/editorial-task.model.js";
+import { renderTaskDeadline, TaskDeadlineClock, taskDeadlineStyles } from "../services/task-deadline.presentation.js";
 import type { DiscussionMention } from "./discussion-mention-picker.element.js";
 
 const PAGE_SIZE = 25;
@@ -42,6 +43,7 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
   #generation = 0;
   #listRequest?: AbortController;
   #replyRequest?: AbortController;
+  #deadlineClock = new TaskDeadlineClock(this);
 
   constructor() {
     super();
@@ -315,7 +317,8 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
           ${fieldHref ? html`<uui-button label="Open property" href=${fieldHref}>Open property</uui-button>` : nothing}` : nothing}
         ${(thread.task?.availableActions ?? thread.property?.availableActions)?.map(action => html`<uui-button label=${actionLabel(action)} ?disabled=${this._busy} @click=${() => void this.#mutate(path + "/request-status", "PUT", { version: thread.version, status: action })}>${actionLabel(action)}</uui-button>`)}
         ${thread.task ? html`<p>${thread.task.title !== thread.body ? html`<strong>${thread.task.title}</strong> · ` : nothing}${taskStatus(thread.task.status)} · ${taskPriority(thread.task.priority)} priority</p>
-          <p class="caption">Assigned to ${thread.task.assigneeName}${thread.task.dueDate ? " · Due " + thread.task.dueDate : ""}</p>
+          <p class="caption">Assigned to ${thread.task.assigneeName}</p>
+          ${thread.task.dueDate ? html`<p class="task-due-detail caption" data-task-deadline=${taskDeadline(thread.task, this.#deadlineClock.today)?.kind ?? nothing}>Due ${renderTaskDeadline(thread.task, this.#deadlineClock.today)}</p>` : nothing}
           ${thread.task.canEdit ? html`<uui-button label="Edit task details" ?disabled=${this._busy}
             @click=${() => void this.#openTask(thread)}>Edit task details</uui-button>` : nothing}` : nothing}
         <p class="caption">${thread.authorName} · ${new Date(thread.createdUtc).toLocaleString()}</p>
@@ -376,11 +379,12 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
           <div role="status" aria-live="polite">${this._error}</div>
           ${this._loading ? html`<uui-loader></uui-loader>` : nothing}
           ${this._threads?.items.map((thread) => html`
-            <button type="button" class="thread" aria-pressed=${this._selected === thread.threadKey}
+            <button type="button" class="thread" data-task-deadline=${taskDeadline(thread.task, this.#deadlineClock.today)?.kind ?? nothing} aria-pressed=${this._selected === thread.threadKey}
               ?disabled=${this._busy} @click=${() => this.#selectThread(thread)}>
               <strong>${thread.authorName}</strong>
               ${thread.property ? html`<small>${thread.property.target.propertyName} · ${requestTypeLabel(thread.property.requestType)}</small>` : nothing}
               <span>${thread.deleted ? "Removed comment" : thread.task?.title ?? thread.body}</span>
+              ${thread.task?.dueDate ? renderTaskDeadline(thread.task, this.#deadlineClock.today) : nothing}
               <small>${statusLabel(thread.deleted ? "removed" : thread.task?.status ?? (thread.resolved ? "resolved" : thread.property?.status ?? "open"))} · ${new Date(thread.updatedUtc).toLocaleString()}</small>
             </button>`) ?? nothing}
           ${this._threads?.total === 0 ? html`<p>No discussions match this filter.</p>` : nothing}
@@ -402,7 +406,7 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
       </div>`;
   }
 
-  static override styles = css`
+  static override styles = [taskDeadlineStyles, css`
     :host { display: block; padding: var(--uui-size-layout-1); }
     .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: var(--uui-size-space-4); }
     .filters { display: flex; gap: 5px; flex-wrap: wrap; }
@@ -410,13 +414,16 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
     .thread { display: grid; width: 100%; gap: 4px; text-align: left; padding: 12px; color: inherit;
       background: var(--uui-color-surface); border: 1px solid var(--uui-color-border); border-radius: 4px; margin: 6px 0; cursor: pointer; }
     .thread[aria-pressed="true"] { border-color: var(--uui-color-focus); background: var(--uui-color-surface-alt); }
-    .thread span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .thread[data-task-deadline] { background:var(--deadline-tint); border-inline-start:3px solid var(--deadline-accent); }
+    .thread[aria-pressed="true"][data-task-deadline] { outline:1px solid var(--uui-color-focus); }
+    .task-due-detail[data-task-deadline] { background:var(--deadline-tint); border-inline-start:3px solid var(--deadline-accent); padding:8px; border-radius:4px; }
+    .thread > span:not(.task-deadline) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .caption, small { color: var(--uui-color-text-alt); font-size: 0.85rem; }
     .comment { white-space: pre-wrap; overflow-wrap: anywhere; }
     .reply, .confirm { padding: 12px 0; border-top: 1px solid var(--uui-color-border); }
     uui-textarea { display: block; width: 100%; margin: 8px 0; }
     @media (max-width: 800px) { .layout { grid-template-columns: minmax(0, 1fr); } }
-  `;
+  `];
 }
 
 export default CollaborationDiscussionsElement;

@@ -7,6 +7,8 @@ import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
 import { requestDiscussion } from "../services/discussions-api.js";
 import { INBOX_PATH, groupConversations, newUnreadEvents, inboxEventLabel, type InboxItem, type InboxPage, type InboxConversation, type DiscussionTarget } from "../services/discussion-inbox.model.js";
 import { collaborationRealtimeClient } from "../services/collaboration-realtime.client.js";
+import { taskDeadline } from "../services/editorial-task.model.js";
+import { renderTaskDeadline, TaskDeadlineClock, taskDeadlineStyles } from "../services/task-deadline.presentation.js";
 import { statusLabel } from "../services/property-discussion.model.js";
 import "./discussion-conversation.element.js";
 import type { DiscussionConversationElement } from "./discussion-conversation.element.js";
@@ -26,6 +28,7 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
   @state() private _error = "";
   @state() private _requestError = "";
   #previous?: InboxItem[];
+  #deadlineClock = new TaskDeadlineClock(this);
   #request?: AbortController;
   #unsubs: Array<() => void> = [];
   #timer?: number;
@@ -195,19 +198,21 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
               ${this._loading ? html`<uui-loader-bar></uui-loader-bar>` : nothing}
               <div class="rows">
                 ${requestsOnly ? html`
-                  ${this._requests.map(item => html`<button type="button" class="message-row" @click=${() => { this._selected = item; }}>
+                  ${this._requests.map(item => html`<button type="button" class="message-row" data-task-deadline=${taskDeadline(item.task, this.#deadlineClock.today)?.kind ?? nothing} @click=${() => { this._selected = item; }}>
                     <span class="avatar"><uui-icon name="icon-chat"></uui-icon></span>
                     <span class="row-copy"><strong>${item.resourceName}</strong><span>${item.property?.target.propertyName ?? item.task?.title}</span>
+                    ${item.task?.dueDate ? renderTaskDeadline(item.task, this.#deadlineClock.today) : nothing}
                     <small>${(item.task?.isAssignee ?? item.property?.isAssignee) ? "Assigned to you" : "Requested by you"}</small></span>
                     <uui-tag color="warning">${statusLabel(item.task?.status ?? item.property?.status ?? "open")}</uui-tag>
                   </button>`)}
                   ${!this._requests.length && !this._loading && !error ? html`<div class="empty"><strong>No pending tasks and changes</strong></div>` : nothing}
                   ${this._requestMore ? html`<small>More requests are available in Collaboration.</small>` : nothing}
                 ` : html`
-                ${groups.map(group => html`<button type="button" class="message-row" @click=${() => void this.#openConversation(group)}>
+                ${groups.map(group => html`<button type="button" class="message-row" data-task-deadline=${taskDeadline(group.latest.task, this.#deadlineClock.today)?.kind ?? nothing} @click=${() => void this.#openConversation(group)}>
                   <span class="avatar"><uui-icon name=${group.latest.resourceKind === "media" ? "icon-picture" : "icon-document"}></uui-icon></span>
                   <span class="row-copy"><strong>${group.latest.resourceName}</strong>
                     <span>${inboxEventLabel(group.latest.eventType)}${group.latest.property ? " · " + group.latest.property.target.propertyName : group.latest.task ? " · " + group.latest.task.title : ""}</span>
+                    ${group.latest.task?.dueDate ? renderTaskDeadline(group.latest.task, this.#deadlineClock.today) : nothing}
                     <small>${new Date(group.latest.createdUtc).toLocaleString()}${group.latest.property ? " · " + statusLabel(group.latest.property.status) : ""}</small></span>
                   ${group.unread ? html`<span class="row-unread" aria-label=${group.unread + " unread messages"}>${group.unread}</span>` : nothing}
                 </button>`)}
@@ -223,6 +228,7 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
 
   static override styles = [
     UmbTextStyles,
+    taskDeadlineStyles,
     css`
       :host { display: block; min-width: 0; }
       :host([hidden]) { display: none; }
@@ -232,8 +238,9 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
       .action-bar .refresh { margin-inline-start: auto; }
       .action-bar strong { font-size: var(--uui-type-small-size); }
       .rows { display: grid; gap: 3px; max-height: 48vh; overflow: auto; }
-      .message-row { border: 0; background: var(--uui-color-surface); color: var(--uui-color-text); border-radius: 8px;
+      .message-row { border: 0; border-inline-start:3px solid transparent; background: var(--uui-color-surface); color: var(--uui-color-text); border-radius: 8px;
         padding: 10px; display: flex; align-items: center; gap: 10px; text-align: left; cursor: pointer; }
+      .message-row[data-task-deadline] { background: var(--deadline-tint); border-inline-start-color:var(--deadline-accent); }
       .message-row:hover, .message-row:focus-visible { background: var(--uui-color-surface-alt); }
       .avatar { background: var(--uui-color-surface-alt); border-radius: 50%; width: 38px; height: 38px; display: grid; place-items: center; flex: 0 0 auto; }
       .row-unread { flex: 0 0 auto; min-width: 20px; height: 20px; border-radius: 10px; padding: 0 5px; display: grid; place-items: center; box-sizing: border-box; color: var(--uui-color-danger-contrast); background: var(--uui-color-danger); font-size: .75rem; font-weight: 600; }

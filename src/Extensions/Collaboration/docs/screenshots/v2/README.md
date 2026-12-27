@@ -179,3 +179,22 @@ The existing Collaboration Inbox and header Messages view now display upcoming a
 | Live deadline notification | [Reminder peek](umbraco-18-task-reminders-peek.png) |
 
 The pre-existing validation-host logo did not render. No credentials, logs or database are included.
+
+## Task deadline highlighting — local Umbraco 18.4.0 evidence (27 December 2026)
+
+Active tasks now use a shared deadline presentation: red for overdue, stronger amber for due today, and lighter amber for tomorrow or within the next three calendar days. Explicit text badges accompany the colors. Completed, cancelled, undated and later tasks retain the neutral presentation. The visual window follows the editor's local calendar and does not change the existing configurable server reminder schedule or notification permissions.
+
+- Actual Chromium, 1440 × 900, disposable project-reference host with synthetic SQLite data. Both focused Playwright journeys passed (42.4 seconds for reminder regression, 33.3 seconds for deadline presentation; 1.3 minutes total). Verified list, board, task sidebar, header Changes and Messages, Inbox and content workspace, including neutral future, undated and completed tasks.
+- Client typecheck, lint, build and all 87 Vitest tests passed. Targeted backend tests passed (41 per Umbraco 17 and 18 channel), hygiene and package architecture checks (6/6) passed. Broader local verification was incomplete (162/173 package unit and 15/18 integration tests on Umbraco 18, Redis unavailable; overall run timed out). Full new-head CI and Umbraco 17 browser acceptance remain required.
+
+| View | Real browser screenshot |
+| --- | --- |
+| Task list | [Deadline list](umbraco-18-task-deadline-list.png) |
+| Board | [Deadline board](umbraco-18-task-deadline-board.png) |
+| Task detail | [Deadline sidebar](umbraco-18-task-deadline-sidebar.png) |
+| Header Changes | [Deadline changes](umbraco-18-task-deadline-header-changes.png) |
+| Header Messages | [Deadline messages](umbraco-18-task-deadline-header-messages.png) |
+| Notification Inbox | [Deadline inbox](umbraco-18-task-deadline-inbox.png) |
+| Content workspace | [Deadline workspace](umbraco-18-task-deadline-workspace.png) |
+
+The existing validation-host header logo did not render. No credentials, logs or host database are included.

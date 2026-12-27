@@ -5,7 +5,8 @@ import { requestDiscussion, resourcePath, type DiscussionThread, type Discussion
 import { actionLabel, fieldLink, requestTypeLabel, statusLabel } from "../services/property-discussion.model.js";
 import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import { EDITORIAL_TASK_MODAL } from "../services/editorial-task-modal.token.js";
-import { taskStatus, taskPriority, isOverdue } from "../services/editorial-task.model.js";
+import { taskStatus, taskPriority, taskDeadline } from "../services/editorial-task.model.js";
+import { renderTaskDeadline, TaskDeadlineClock, taskDeadlineStyles } from "../services/task-deadline.presentation.js";
 import { discussionLink, type DiscussionTarget } from "../services/discussion-inbox.model.js";
 import "./discussion-mention-picker.element.js";
 import type { DiscussionMention } from "./discussion-mention-picker.element.js";
@@ -22,6 +23,7 @@ export class DiscussionConversationElement extends UmbLitElement {
   @state() private _loading = false;
   @state() private _error = "";
   #request?: AbortController;
+  #deadlineClock = new TaskDeadlineClock(this);
   #generation = 0;
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -199,7 +201,7 @@ export class DiscussionConversationElement extends UmbLitElement {
         ${this._loading ? html`<uui-loader-bar></uui-loader-bar>` : nothing}
         ${thread ? html`
           ${task ? html`<div>${task.title !== thread.body ? html`<strong>${task.title}</strong>` : nothing}<p class="caption">${taskStatus(task.status)} · ${taskPriority(task.priority)} priority · Assigned to ${task.assigneeName}</p>
-          ${task.dueDate ? html`<p class="caption">Due ${task.dueDate} ${isOverdue(task) ? html`<uui-tag color="danger">Overdue</uui-tag>` : nothing}</p>` : nothing}
+          ${task.dueDate ? html`<p class="task-due-detail caption" data-task-deadline=${taskDeadline(task, this.#deadlineClock.today)?.kind ?? nothing}>Due ${renderTaskDeadline(task, this.#deadlineClock.today)}</p>` : nothing}
           ${task.canEdit ? html`<uui-button label="Edit task details" ?disabled=${this._busy}
             @click=${() => void this.#editTask()}>Edit task details</uui-button>` : nothing}</div>` : nothing}
           <div class="timeline">
@@ -228,7 +230,7 @@ export class DiscussionConversationElement extends UmbLitElement {
       </section>`;
   }
 
-  static override styles = css`
+  static override styles = [taskDeadlineStyles, css`
     :host { display: block; color: var(--uui-color-text); min-width: 0; }
     .conversation { display: grid; gap: 10px; }
     .top { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--uui-color-border); }
@@ -241,8 +243,9 @@ export class DiscussionConversationElement extends UmbLitElement {
     .bubble { margin: 4px 0; padding: 10px 14px; background: var(--uui-color-surface-alt); color: var(--uui-color-text);
       border-radius: 4px 12px 12px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
     .own .bubble { background: var(--uui-color-selected, var(--uui-color-surface-alt)); color: var(--uui-color-selected-contrast, var(--uui-color-text)); border-radius: 12px 4px 12px 12px; }
+    .task-due-detail[data-task-deadline] { background:var(--deadline-tint); border-inline-start:3px solid var(--deadline-accent); padding:8px; border-radius:4px; }
     .caption { color: var(--uui-color-text-alt); margin: 3px 0; font-size: .85rem; }
     .footer { border-top: 1px solid var(--uui-color-border); padding-top: 6px; }
     uui-textarea { display: block; width: 100%; }
-  `;
+  `];
 }

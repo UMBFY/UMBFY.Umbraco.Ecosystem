@@ -80,3 +80,12 @@ Tasks with a due date automatically receive an in-app reminder when approaching 
 The current assignee sees **Task due soon** or **Task overdue**, the task title and due date in Inbox; the header Messages app opens the same task conversation, and an online recipient receives a deadline notification peek.
 Mark reminders read/unread or dismiss them like other notifications. Dismissed reminders do not reappear for that same deadline and stage.
 Completing, cancelling, reassigning or rescheduling the task removes stale reminders from the inbox. Site administrators can configure the lead time, time zone and enablement in [Configuration](configuration.md).
+
+### Deadline highlights
+
+Active tasks with past deadlines have a red **Overdue** indicator; tasks due on the current calendar day have an amber
+**Due today** indicator, and those due within the next three days display **Due tomorrow** or **Due in 2/3 days**.
+The list, board, Inbox, header Messages/Changes, the content/media workspace and task details use a subtle tinted surface and explicit labels.
+Completed or cancelled tasks, those without a date, and deadlines more than three days away remain neutral.
+The display uses the editor’s local calendar (like the overdue filter); the configurable site-wide notification
+schedule is separate and has not changed. The display refreshes when an open view crosses into a new calendar day.

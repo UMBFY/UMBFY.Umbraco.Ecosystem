@@ -4,6 +4,8 @@
 
 ### Added (V2 development preview)
 
+- **Task deadline highlights:** active overdue tasks are red, while due-today and upcoming (next three calendar days) tasks are amber with explicit relative-date labels. The list, board, Inbox, header Messages/Changes, the content/media workspace and task activity sidebar reuse the same browser-local deadline presentation. Completed and cancelled tasks remain neutral; long-lived views refresh at calendar rollover. No changes to reminder emission or permissions.
+
 - **Automatic task reminders:** one upcoming and one overdue in-app event per task/assignee/deadline, using the existing recipient inbox, permissions and durable event-key index. Site-wide enablement, calendar time zone, lead days and scan interval are configurable; completed, reassigned or rescheduled reminders are hidden. No additional schema or native content writes.
 
 - **Unified Collaboration dashboard:** one native dashboard per Content/Media section with native Inbox, Discussions and Tasks navigation tabs above the content. The selected view survives a refresh; the existing inbox URL redirects to the Inbox view, and the header shortcuts open the appropriate navigation tab.

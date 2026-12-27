@@ -568,6 +568,9 @@ test("Editorial task reminders reach the assignee once per deadline and stage", 
     const overdueRow = inbox.locator("article.notification").filter({ hasText: "Task overdue" });
     await expect(upcomingRow.getByText("Review article heading", { exact: true })).toBeVisible();
     await expect(overdueRow.getByText("Check overdue introduction", { exact: true })).toBeVisible();
+    await expect(upcomingRow).toHaveAttribute("data-task-deadline", "soon");
+    await expect(overdueRow).toHaveAttribute("data-task-deadline", "overdue");
+    await expect(upcomingRow.getByText("Due tomorrow", { exact: true })).toBeVisible();
     // Wait for the recipient-only live reminder peek, then let notifications close before capturing the dashboard.
     const reminderPeek = editor.getByText("Open Collaboration in the header to review your assigned tasks.", { exact: true });
     await expect(reminderPeek.first()).toBeVisible({ timeout: 45_000 });
@@ -579,7 +582,8 @@ test("Editorial task reminders reach the assignee once per deadline and stage", 
     const header = editor.locator("umbfy-collaboration-header-app");
     await header.locator("uui-button.header-trigger").click();
     await expect(header.locator("button.message-row").filter({ hasText: "Task overdue" })).toBeVisible();
-    await expect(header.locator("button.message-row").filter({ hasText: "Task due soon" })).toBeVisible();
+    await expect(header.locator("button.message-row").filter({ hasText: "Task due soon" })).toHaveAttribute("data-task-deadline", "soon");
+    await expect(header.locator("button.message-row").filter({ hasText: "Task overdue" })).toHaveAttribute("data-task-deadline", "overdue");
     await capture(editor, testInfo, "task-reminders-header");
     await header.locator('uui-button[label="Close collaboration"]').click();
 
@@ -614,4 +618,114 @@ test("Editorial task reminders reach the assignee once per deadline and stage", 
   } finally {
     await editorContext.close();
   }
+});
+
+test("Task deadlines highlight overdue, due today and upcoming work", async ({ page }, testInfo) => {
+  const seed = await readSeed();
+  await login(page);
+  const headers = { Authorization: "Bearer " + readRememberedBearer(page) };
+  const email = "ci-deadlines-" + randomUUID().slice(0, 8) + "@umbfy.test";
+  const created = await page.request.post("/umbraco/management/api/v1/user", {
+    headers, data: { email, userName: email, name: "CI Deadline Editor",
+      userGroupIds: [{ id: "44dc260e-b4d4-4dd9-9081-eec5598f1641" }] },
+  });
+  expect(created.ok()).toBe(true);
+  const assigneeKey = created.headers()["umb-generated-resource"];
+  expect(assigneeKey).toBeTruthy();
+  expect((await page.request.post("/umbraco/management/api/v1/user/" + assigneeKey + "/change-password", {
+    headers, data: { newPassword: "Ci!9a" + randomUUID() },
+  })).ok()).toBe(true);
+
+  // The UI compares the editor's calendar, not UTC timestamps or elapsed hours.
+  const dates = await page.evaluate(() => [-2, 0, 1, 3, 7].map(offset => {
+    const value = new Date();
+    value.setDate(value.getDate() + offset);
+    return [value.getFullYear(), String(value.getMonth() + 1).padStart(2, "0"),
+      String(value.getDate()).padStart(2, "0")].join("-");
+  }));
+  const endpoint = "/umbraco/management/api/v1/umbfy/collaboration/discussions/content/" + seed.articleKey;
+  const tasks = [
+    { title: "Deadline review: introduction", date: dates[0], kind: "overdue", label: "Overdue" },
+    { title: "Deadline review: homepage heading", date: dates[1], kind: "today", label: "Due today" },
+    { title: "Deadline review: images", date: dates[2], kind: "soon", label: "Due tomorrow" },
+    { title: "Deadline review: page metadata", date: dates[3], kind: "soon", label: "Due in 3 days" },
+    { title: "Deadline review: future updates", date: dates[4] },
+    { title: "Deadline review: ideas", date: null },
+    { title: "Deadline review: completed", date: dates[0] },
+  ];
+  // Create urgent tasks last so the existing recently-updated ordering makes all urgency levels visible in the evidence.
+  for (const task of [...tasks].reverse()) {
+    const response = await page.request.post(endpoint + "/tasks", {
+      headers, data: { title: task.title, body: "Review the current article.", priority: "normal", dueDate: task.date, assigneeKey },
+    });
+    expect(response.ok()).toBe(true);
+    if (task.title.endsWith("completed")) {
+      const thread = await response.json();
+      expect((await page.request.put(endpoint + "/" + thread.threadKey + "/request-status", {
+        headers, data: { status: "resolved", version: thread.version },
+      })).status()).toBe(204);
+    }
+  }
+  await page.goto("/umbraco/section/content/dashboard/collaboration-discussions#tasks");
+  const board = page.locator("umbfy-editorial-task-board");
+  await board.locator('uui-button[label="Assigned by me"]').click();
+  await board.locator('uui-input[label="Search tasks"] input').fill("Deadline review:");
+  await board.locator('uui-button[label="Search task list"]').click();
+  const row = (title: string) => board.locator("uui-table-row").filter({ hasText: title });
+  for (const task of tasks.slice(0, 6)) {
+    await expect(row(task.title)).toBeVisible();
+    if (task.kind) {
+      await expect(row(task.title)).toHaveAttribute("data-task-deadline", task.kind);
+      await expect(row(task.title).getByText(task.label!, { exact: true })).toBeVisible();
+    } else {
+      await expect(row(task.title)).not.toHaveAttribute("data-task-deadline", /.+/);
+    }
+  }
+  const overdue = row(tasks[0].title);
+  const normal = row(tasks[4].title);
+  expect(await overdue.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(
+    await normal.evaluate(el => getComputedStyle(el).backgroundColor));
+  await capture(page, testInfo, "task-deadline-list");
+
+  await row(tasks[1].title).locator("button.title").click();
+  const sidebar = page.locator("umbfy-discussion-catalog-modal");
+  await expect(sidebar.locator('[data-task-deadline="today"]').getByText("Due today", { exact: true })).toBeVisible();
+  await capture(page, testInfo, "task-deadline-sidebar");
+  await sidebar.locator('uui-button[label="Close discussion"]').click();
+
+  await board.locator('uui-button[label="Board view"]').click();
+  for (const task of tasks.slice(0, 6)) {
+    const card = board.locator("button.task-card").filter({ hasText: task.title });
+    await expect(card).toBeVisible();
+    if (task.kind) {
+      await expect(card).toHaveAttribute("data-task-deadline", task.kind);
+      await expect(card.getByText(task.label!, { exact: true })).toBeVisible();
+    } else {
+      await expect(card).not.toHaveAttribute("data-task-deadline", /.+/);
+    }
+  }
+  await capture(page, testInfo, "task-deadline-board");
+  await board.locator('uui-button[label="List view"]').click();
+  await board.getByLabel("Task status filter").selectOption("all");
+  await expect(row(tasks[6].title)).toBeVisible();
+  await expect(row(tasks[6].title)).not.toHaveAttribute("data-task-deadline", /.+/);
+  await expect(row(tasks[6].title).getByText("Completed", { exact: true })).toBeVisible();
+
+  const header = page.locator("umbfy-collaboration-header-app");
+  await header.locator("uui-button.header-trigger").click();
+  await header.locator('uui-button[data-view="changes"]').click();
+  const todayRow = header.locator("button.message-row").filter({ hasText: tasks[1].title });
+  await expect(todayRow).toHaveAttribute("data-task-deadline", "today");
+  await expect(todayRow.getByText("Due today", { exact: true })).toBeVisible();
+  await capture(page, testInfo, "task-deadline-header-changes");
+  await header.locator('uui-button[label="Close collaboration"]').click();
+
+  await openDocument(page, seed.articleKey);
+  await page.getByRole("tab", { name: "Collaboration", exact: true }).click();
+  const workspace = page.locator("umbfy-collaboration-discussions");
+  const thread = workspace.locator("button.thread").filter({ hasText: tasks[0].title });
+  await expect(thread).toHaveAttribute("data-task-deadline", "overdue");
+  await thread.click();
+  await expect(workspace.locator('.task-due-detail[data-task-deadline="overdue"]').getByText("Overdue", { exact: true })).toBeVisible();
+  await capture(page, testInfo, "task-deadline-workspace");
 });

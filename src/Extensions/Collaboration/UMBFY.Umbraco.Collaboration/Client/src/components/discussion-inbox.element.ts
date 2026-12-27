@@ -1,9 +1,11 @@
-import { css, html, customElement, state } from "@umbraco-cms/backoffice/external/lit";
+import { css, html, customElement, state, nothing } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { requestDiscussion } from "../services/discussions-api.js";
 
 import { discussionLink, inboxEventLabel, INBOX_PATH as PATH, type InboxItem, type InboxPage } from "../services/discussion-inbox.model.js";
+import { taskDeadline } from "../services/editorial-task.model.js";
+import { renderTaskDeadline, TaskDeadlineClock, taskDeadlineStyles } from "../services/task-deadline.presentation.js";
 import { fieldLink, statusLabel } from "../services/property-discussion.model.js";
 
 @customElement("umbfy-collaboration-inbox")
@@ -17,6 +19,7 @@ export class DiscussionInboxElement extends UmbLitElement {
   @state() private _error = "";
   @state() private _busy = false;
   #request?: AbortController;
+  #deadlineClock = new TaskDeadlineClock(this);
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -99,12 +102,12 @@ export class DiscussionInboxElement extends UmbLitElement {
         ${this._loading ? html`<uui-loader></uui-loader>` : ""}
         ${this._loaded && !this._items.length && !this._loading ? html`<p>You're all caught up.</p>` : ""}
         ${this._items.map(item => html`
-          <article class="notification">
+          <article class="notification" data-task-deadline=${taskDeadline(item.task, this.#deadlineClock.today)?.kind ?? nothing}>
             <div>
               <strong>${inboxEventLabel(item.eventType)}</strong>
               ${!item.read ? html`<uui-tag color="positive">Unread</uui-tag>` : ""}
-              ${item.task && (item.eventType === "task-due" || item.eventType === "task-overdue") ? html`
-                <p><strong>${item.task.title}</strong> · Due ${item.task.dueDate}</p>` : ""}
+              ${item.task && item.task.dueDate ? html`
+                <p class="notification-task"><strong>${item.task.title}</strong> ${renderTaskDeadline(item.task, this.#deadlineClock.today)}</p>` : ""}
               <p>${item.resourceName} · ${item.resourceKind === "content" ? "Content" : "Media"}${item.property ? " · " + item.property.target.propertyName : ""}</p>
               ${item.property ? html`<uui-tag>${statusLabel(item.property.status)}</uui-tag>` : ""}
               <small>${new Date(item.createdUtc).toLocaleString()}</small>
@@ -125,15 +128,18 @@ export class DiscussionInboxElement extends UmbLitElement {
     `;
   }
 
-  static override styles = css`
+  static override styles = [taskDeadlineStyles, css`
     :host { display: block; }
     .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .notification { display: flex; gap: 16px; justify-content: space-between; align-items: center; flex-wrap: wrap;
-      border-top: 1px solid var(--uui-color-border); padding: 16px 0; }
+      border-top: 1px solid var(--uui-color-border); border-inline-start:3px solid transparent; padding: 16px 10px; }
+    .notification[data-task-deadline] { background: var(--deadline-tint); border-inline-start-color: var(--deadline-accent); }
+    .notification-task { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
     p { margin: 8px 0; }
     small { color: var(--uui-color-text-alt); }
     uui-tag { margin-left: 8px; }
-  `;
+    .task-deadline uui-tag { margin-left:0; }
+  `];
 }
 export default DiscussionInboxElement;
 export { DiscussionInboxElement as element };

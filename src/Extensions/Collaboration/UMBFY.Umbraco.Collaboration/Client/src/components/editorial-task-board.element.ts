@@ -5,7 +5,8 @@ import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import { requestDiscussion } from "../services/discussions-api.js";
 import { EDITORIAL_TASK_MODAL } from "../services/editorial-task-modal.token.js";
 import { DISCUSSION_CATALOG_MODAL } from "../services/discussion-catalog-modal.token.js";
-import { localDate, isOverdue, taskStatus, taskPriority, type EditorialTask } from "../services/editorial-task.model.js";
+import { localDate, taskDeadline, taskStatus, taskPriority, type EditorialTask } from "../services/editorial-task.model.js";
+import { renderTaskDeadline, TaskDeadlineClock, taskDeadlineStyles } from "../services/task-deadline.presentation.js";
 import type { DiscussionTarget } from "../services/discussion-inbox.model.js";
 
 interface TaskItem extends DiscussionTarget { task: EditorialTask; authorName: string; }
@@ -25,6 +26,7 @@ export class EditorialTaskBoardElement extends UmbLitElement {
   @state() private _loading = false;
   @state() private _error = "";
   #request?: AbortController;
+  #deadlineClock = new TaskDeadlineClock(this);
 
   override connectedCallback(): void { super.connectedCallback(); void this.#load(); }
   override disconnectedCallback(): void { this.#request?.abort(); super.disconnectedCallback(); }
@@ -70,10 +72,10 @@ export class EditorialTaskBoardElement extends UmbLitElement {
     } catch { /* Dismissed without creation. */ }
   }
   #due(task: EditorialTask) {
-    return task.dueDate ? html`${task.dueDate} ${isOverdue(task) ? html`<uui-tag color="danger">Overdue</uui-tag>` : nothing}` : "No due date";
+    return renderTaskDeadline(task, this.#deadlineClock.today);
   }
   #card(item: TaskItem) {
-    return html`<button type="button" class="task-card" @click=${() => void this.#open(item)}>
+    return html`<button type="button" class="task-card" data-task-deadline=${taskDeadline(item.task, this.#deadlineClock.today)?.kind ?? nothing} @click=${() => void this.#open(item)}>
       <strong>${item.task.title}</strong>
       <span>${item.resourceName}${item.property ? " · " + item.property.target.propertyName : ""}</span>
       <span>${item.task.assigneeName} · ${taskPriority(item.task.priority)}</span>
@@ -111,7 +113,7 @@ export class EditorialTaskBoardElement extends UmbLitElement {
     ${this._page.items.length && this._layout === "list" ? html`<div class="table-scroll"><uui-table>
       <uui-table-head><uui-table-head-cell>Task</uui-table-head-cell><uui-table-head-cell>Resource</uui-table-head-cell><uui-table-head-cell>Assignee</uui-table-head-cell>
         <uui-table-head-cell>Priority</uui-table-head-cell><uui-table-head-cell>Due date</uui-table-head-cell><uui-table-head-cell>Status</uui-table-head-cell></uui-table-head>
-      ${this._page.items.map(item => html`<uui-table-row>
+      ${this._page.items.map(item => html`<uui-table-row data-task-deadline=${taskDeadline(item.task, this.#deadlineClock.today)?.kind ?? nothing}>
         <uui-table-cell><button class="title" type="button" @click=${() => void this.#open(item)}>${item.task.title}</button></uui-table-cell>
         <uui-table-cell>${item.resourceName}${item.property ? html`<small>${item.property.target.propertyName}</small>` : nothing}</uui-table-cell>
         <uui-table-cell>${item.task.assigneeName}</uui-table-cell>
@@ -132,7 +134,7 @@ export class EditorialTaskBoardElement extends UmbLitElement {
       <uui-button label="Next tasks" ?disabled=${!this._page.hasMore || this._loading} @click=${() => { this._skip += PAGE_SIZE; void this.#load(); }}>Next</uui-button>
     </nav>`;
   }
-  static override styles = css`
+  static override styles = [taskDeadlineStyles, css`
     :host { display:block; }
     .toolbar,.view-actions,.filters,.pagination { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
     .toolbar { justify-content:space-between; margin-bottom:14px; }
@@ -147,8 +149,11 @@ export class EditorialTaskBoardElement extends UmbLitElement {
     .column { flex:1 0 210px; min-width:210px; background:var(--uui-color-surface-alt); padding:12px; border-radius:6px; }
     h3 { display:flex; justify-content:space-between; align-items:center; font-size:1rem; margin:0 0 10px; }
     .task-card { display:grid; gap:6px; box-sizing:border-box; text-align:left; width:100%; padding:12px; margin-bottom:10px; border:1px solid var(--uui-color-border); border-radius:6px; background:var(--uui-color-surface); color:var(--uui-color-text); font:inherit; cursor:pointer; overflow-wrap:anywhere; }
+    uui-table-row[data-task-deadline] { background: var(--deadline-tint); }
+    uui-table-row[data-task-deadline] uui-table-cell:first-child { box-shadow: inset 3px 0 0 var(--deadline-accent); }
+    .task-card[data-task-deadline] { background:var(--deadline-tint); border-inline-start:3px solid var(--deadline-accent); }
     .task-card:hover,.title:hover { text-decoration:underline; }
     .task-card span { font-size:.82rem; color:var(--uui-color-text-alt); }
     .pagination { justify-content:flex-end; margin-top:12px; }
-  `;
+  `];
 }
