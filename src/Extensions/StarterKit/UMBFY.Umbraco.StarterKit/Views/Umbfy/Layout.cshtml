@@ -15,7 +15,7 @@
     @RenderSection("head", required: false)
 </head>
 <body class="umbfy-site" data-umbfy-theme="@site.Render.ThemeScope">
-    <a class="umbfy-skip-link" href="#umbfy-main">Skip to content</a>
+    <a class="umbfy-skip-link" href="#umbfy-main">@site.Render.Texts[UMBFY.Umbraco.StarterKit.SiteBuilder.Forms.FormTexts.SkipToContent]</a>
     @await Html.UmbfyHeaderAsync()
     @if (crumbs.Placement == BreadcrumbPlacement.AfterHeader)
     {

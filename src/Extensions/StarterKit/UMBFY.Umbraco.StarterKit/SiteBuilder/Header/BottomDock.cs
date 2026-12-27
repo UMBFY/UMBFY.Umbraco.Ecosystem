@@ -3,6 +3,7 @@ using System.Text;
 using UMBFY.Umbraco.StarterKit.Components.Global;
 using UMBFY.Umbraco.StarterKit.Components.Links;
 using UMBFY.Umbraco.StarterKit.Components.Rendering;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 
 namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Header;
 
@@ -125,7 +126,7 @@ public static class BottomDock
             sb.Append(" rtl");
         }
 
-        sb.Append("\" aria-label=\"Quick links\" data-umbfy-dock data-umbfy-theme=\"").Append(E(header.ThemeScopeAttribute)).Append("\">");
+        sb.Append("\" aria-label=\"").Append(VisitorTexts.Html(FormTexts.QuickLinks)).Append("\" data-umbfy-dock data-umbfy-theme=\"").Append(E(header.ThemeScopeAttribute)).Append("\">");
         sb.Append("<ul class=\"umbfy-dock__list\">");
         // The highlighted entry sits in the middle, where a thumb finds it.
         int middle = action is null ? -1 : entries.Count / 2;
@@ -147,7 +148,7 @@ public static class BottomDock
             sb.Append("<li class=\"umbfy-dock__item umbfy-dock__item--menu\">")
                 .Append("<button type=\"button\" class=\"umbfy-dock__link\" aria-expanded=\"false\" aria-controls=\"umbfy-mobile-nav\" data-umbfy-nav-toggle>");
             AppendIcon(sb, "menu", labels);
-            sb.Append("<span class=\"").Append(LabelClass(labels)).Append("\">Menu</span></button></li>");
+            sb.Append("<span class=\"").Append(LabelClass(labels)).Append("\">").Append(VisitorTexts.Html(FormTexts.Menu)).Append("</span></button></li>");
         }
 
         return sb.Append("</ul></nav>").ToString();
@@ -161,7 +162,7 @@ public static class BottomDock
                 && header.Cta?.Buttons.FirstOrDefault(b => b.Link.CanRender) is { } button:
                 return new DockEntry(button.Link.Label, button.Link, button.Icon ?? GuessIcon(button.Link.Label, button.Link.Href), false, false);
             case "phone" when TelephoneHref(phone) is { } tel:
-                return new DockEntry("Call", new UmbfyLink(UmbfyLinkKind.External, "Call", tel, AriaLabel: "Call " + phone!.Trim()), "phone", false, false);
+                return new DockEntry(VisitorTexts.Current[FormTexts.Call], new UmbfyLink(UmbfyLinkKind.External, VisitorTexts.Current[FormTexts.Call], tel, AriaLabel: VisitorTexts.Current.Format(FormTexts.CallNumber, phone!.Trim())), "phone", false, false);
             default:
                 return null;
         }

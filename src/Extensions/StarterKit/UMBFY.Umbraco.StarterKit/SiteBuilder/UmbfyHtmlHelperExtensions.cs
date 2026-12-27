@@ -318,6 +318,7 @@ public static class UmbfyHtmlHelperExtensions
     public static async Task<IHtmlContent> UmbfyHeaderAsync(this IHtmlHelper html)
     {
         UmbfySiteContext site = await html.UmbfySiteAsync().ConfigureAwait(false);
+        using IDisposable texts = VisitorTexts.Use(site.Render.Texts);
         IFoundationMarkupRenderer markup = html.ViewContext.HttpContext.RequestServices.GetRequiredService<IFoundationMarkupRenderer>();
         if (site.HeaderLayout is { } layout && site.MenuFor is { } menuFor)
         {
@@ -342,6 +343,7 @@ public static class UmbfyHtmlHelperExtensions
     public static async Task<IHtmlContent> UmbfyBreadcrumbsAsync(this IHtmlHelper html, bool inBanner = false)
     {
         UmbfySiteContext site = await html.UmbfySiteAsync().ConfigureAwait(false);
+        using IDisposable texts = VisitorTexts.Use(site.Render.Texts);
         // A transparent header overlays the opening Hero; "After header" crumbs would sit underneath it.
         // In-banner / after-banner / before-footer placements still render.
         bool underTransparentHeader = site.Header.Configuration.Transparent
@@ -382,6 +384,7 @@ public static class UmbfyHtmlHelperExtensions
     public static async Task<IHtmlContent> UmbfyFooterAsync(this IHtmlHelper html)
     {
         UmbfySiteContext site = await html.UmbfySiteAsync().ConfigureAwait(false);
+        using IDisposable texts = VisitorTexts.Use(site.Render.Texts);
         IFoundationMarkupRenderer markup = html.ViewContext.HttpContext.RequestServices.GetRequiredService<IFoundationMarkupRenderer>();
         if (site.FooterLayout is { } layout)
         {
@@ -422,7 +425,7 @@ public static class UmbfyHtmlHelperExtensions
         return new HtmlString(UmbfyConsentMarkup.Render(
             settings,
             site.IsNonPublic,
-            html.ViewContext.HttpContext.RequestServices.GetService<IUmbfyFormTexts>()?.For()));
+            site.Render.Texts));
     }
 
     /// <summary>
@@ -433,6 +436,7 @@ public static class UmbfyHtmlHelperExtensions
     /// </summary>
     public static IHtmlContent UmbfyScripts(this IHtmlHelper html) =>
         new HtmlString(
+            VisitorTexts.ScriptData(CachedSite(html)?.Render.Texts ?? FormTexts.Default) +
             "<script type=\"module\" src=\"" + StarterKitAssets.Url("umbfy-mobile-nav.js") + "\"></script>\n" +
             "<script type=\"module\" src=\"" + StarterKitAssets.Url("umbfy-back-to-top.js") + "\"></script>\n" +
             "<script type=\"module\" src=\"" + StarterKitAssets.Url("umbfy-enhance.js") + "\"></script>\n");
@@ -478,6 +482,10 @@ public static class UmbfyHtmlHelperExtensions
     /// </summary>
     private static string Integrity(string? integrity) =>
         string.IsNullOrWhiteSpace(integrity) ? string.Empty : " integrity=\"" + E(integrity) + "\" crossorigin=\"anonymous\"";
+
+    /// <summary>The page's site context when something on the page already asked for it.</summary>
+    private static UmbfySiteContext? CachedSite(IHtmlHelper? html) =>
+        html?.ViewContext.HttpContext.Items.TryGetValue(SiteContextKey, out object? cached) == true ? cached as UmbfySiteContext : null;
 
     private static IUmbfyBlockRenderer Renderer(IHtmlHelper html) =>
         html.ViewContext.HttpContext.RequestServices.GetRequiredService<IUmbfyBlockRenderer>();

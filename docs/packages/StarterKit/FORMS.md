@@ -31,7 +31,8 @@ and card styles show them in two columns.
 ## Translating the forms
 
 Every visitor-facing text of both forms has a Dictionary item under **Translation › Umbfy.Forms**: field labels,
-button defaults, success messages, validation messages and status messages (35 items).
+button defaults, success messages, validation messages and status messages. The same folder holds the cookie banner, the map and embed texts, and every other word the Starter Kit writes
+itself: menus, search, carousels, video controls, the picture viewer, pricing, countdown and article labels.
 
 - On install or upgrade the items are created with the English text in the default language. Existing items are
   never changed, so your translations survive upgrades.

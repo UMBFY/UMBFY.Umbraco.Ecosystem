@@ -315,6 +315,12 @@ publish a theme where body text or dark-section text fails contrast checks.
   if email is not set up yet.
 - Spam protection is built in; there is nothing to configure.
 
+### Websites in more than one language
+
+Words you did not type yourself, such as "Open menu", "Search", "Next" or "min read", are in
+**Translation › Umbfy.Forms**. Add your languages there once; an empty translation shows the English text. Many of them
+are only heard by visitors who use a screen reader, so do translate them.
+
 ## 8. Page not found, search engines and sharing
 
 - **Site search:** add a page called e.g. "Search" with a **Search Results** block (tick **Hide From Search

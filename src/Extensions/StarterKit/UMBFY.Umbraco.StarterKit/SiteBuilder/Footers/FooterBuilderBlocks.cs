@@ -9,6 +9,7 @@ using UMBFY.Umbraco.StarterKit.Components.Site;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Site;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 using Umbraco.Cms.Core.Models.PublishedContent;
 
 namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Footers;
@@ -189,7 +190,7 @@ public sealed class FooterBuilderBlockMapper : IUmbfyBlockMapper
                 }
 
                 bool inline = FooterBuilderChoices.Pick(FooterBuilderChoices.LinkLayouts, PublishedValues.Text(c, "layout")) == "inline";
-                FooterLinksRenderModel model = new(frame, title, title ?? (menu is null ? null : PublishedContentCompat.DisplayName(menu)) ?? "Footer", links, inline);
+                FooterLinksRenderModel model = new(frame, title, title ?? (menu is null ? null : PublishedContentCompat.DisplayName(menu)) ?? VisitorTexts.Current[FormTexts.Footer], links, inline);
                 return View("FooterLinks", model, () => FooterBuilderMarkup.RenderLinks(model));
             }
 
@@ -509,7 +510,7 @@ public static class FooterBuilderMarkup
 
         if (model.Links.Count > 0)
         {
-            sb.Append("<nav class=\"umbfy-footer__legal\" aria-label=\"Legal\"><ul>");
+            sb.Append("<nav class=\"umbfy-footer__legal\" aria-label=\"").Append(VisitorTexts.Html(FormTexts.Legal)).Append("\"><ul>");
             foreach (UmbfyLink link in model.Links)
             {
                 sb.Append("<li>");

@@ -74,8 +74,8 @@ public sealed class Sk084TestimonialsTests
         string html = Render("carousel");
 
         Assert.Contains("<div class=\"umbfy-carousel\" data-umbfy-carousel><ul class=\"umbfy-testimonials__list umbfy-testimonials__list--carousel\" tabindex=\"0\"", html, StringComparison.Ordinal);
-        Assert.Contains("<div class=\"umbfy-carousel__controls\" hidden><button type=\"button\" class=\"umbfy-carousel__button\" data-umbfy-carousel-prev aria-label=\"Previous testimonials\">", html, StringComparison.Ordinal);
-        Assert.Contains("data-umbfy-carousel-next aria-label=\"Next testimonials\"", html, StringComparison.Ordinal);
+        Assert.Contains("<div class=\"umbfy-carousel__controls\" hidden><button type=\"button\" class=\"umbfy-carousel__button\" data-umbfy-carousel-prev aria-label=\"Previous: Testimonials\">", html, StringComparison.Ordinal);
+        Assert.Contains("data-umbfy-carousel-next aria-label=\"Next: Testimonials\"", html, StringComparison.Ordinal);
 
         // One quote: nothing to scroll, no buttons.
         Assert.DoesNotContain("data-umbfy-carousel", Render("carousel", items: 1), StringComparison.Ordinal);

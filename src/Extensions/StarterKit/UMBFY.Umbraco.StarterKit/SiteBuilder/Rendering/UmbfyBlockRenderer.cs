@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Site;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 using Umbraco.Cms.Core.Models.Blocks;
 using Umbraco.Cms.Core.Models.PublishedContent;
 
@@ -58,8 +59,11 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
         _entitlements = entitlements;
     }
 
-    public async Task<IHtmlContent> RenderGridAsync(IHtmlHelper html, IEnumerable<BlockGridItem>? items, UmbfyRenderContext context) =>
-        new HtmlString(await RenderGridItemsAsync(html, items, context, depth: 0).ConfigureAwait(false));
+    public async Task<IHtmlContent> RenderGridAsync(IHtmlHelper html, IEnumerable<BlockGridItem>? items, UmbfyRenderContext context)
+    {
+        using IDisposable texts = VisitorTexts.Use(context.Texts);
+        return new HtmlString(await RenderGridItemsAsync(html, items, context, depth: 0).ConfigureAwait(false));
+    }
 
     public async Task<IHtmlContent> RenderListAsync(IHtmlHelper html, IEnumerable<BlockListItem>? items, UmbfyRenderContext context)
     {
@@ -68,6 +72,7 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
             return HtmlString.Empty;
         }
 
+        using IDisposable texts = VisitorTexts.Use(context.Texts);
         StringBuilder sb = new();
         foreach (BlockListItem item in items)
         {
@@ -84,8 +89,11 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
         return new HtmlString(sb.ToString());
     }
 
-    public async Task<IHtmlContent> RenderItemAsync(IHtmlHelper html, BlockGridItem item, UmbfyRenderContext context) =>
-        new HtmlString(await RenderGridItemAsync(html, item, context, depth: 0).ConfigureAwait(false));
+    public async Task<IHtmlContent> RenderItemAsync(IHtmlHelper html, BlockGridItem item, UmbfyRenderContext context)
+    {
+        using IDisposable texts = VisitorTexts.Use(context.Texts);
+        return new HtmlString(await RenderGridItemAsync(html, item, context, depth: 0).ConfigureAwait(false));
+    }
 
     private async Task<string> RenderGridItemsAsync(IHtmlHelper html, IEnumerable<BlockGridItem>? items, UmbfyRenderContext context, int depth)
     {

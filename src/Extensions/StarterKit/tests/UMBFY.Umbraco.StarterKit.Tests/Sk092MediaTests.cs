@@ -122,8 +122,8 @@ public sealed class Sk092MediaTests
     {
         string html = Gallery("carousel");
         Assert.Contains("<div class=\"umbfy-carousel\" data-umbfy-carousel>", html, StringComparison.Ordinal);
-        Assert.Contains("aria-label=\"Previous images\"", html, StringComparison.Ordinal);
-        Assert.Contains("aria-label=\"Next images\"", html, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Previous: Images\"", html, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Next: Images\"", html, StringComparison.Ordinal);
         Assert.Contains("tabindex=\"0\" aria-label=\"Images (scroll sideways)\"", html, StringComparison.Ordinal);
 
         Assert.DoesNotContain("data-umbfy-carousel", Gallery("carousel", items: [Images[0]]), StringComparison.Ordinal);
