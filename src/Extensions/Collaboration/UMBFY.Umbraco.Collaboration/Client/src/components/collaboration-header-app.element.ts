@@ -6,6 +6,7 @@ import {
   state,
 } from "@umbraco-cms/backoffice/external/lit";
 import { UmbHeaderAppButtonElement } from "@umbraco-cms/backoffice/components";
+import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
 import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { CollaborationConflictGuard } from "../services/collaboration-conflict.service.js";
 import { CollaborationEditingContextService } from "../services/collaboration-editing-context.service.js";
@@ -225,7 +226,10 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
 
   #reviewLatest = async (): Promise<void> => {
     this.#close();
-    await collaborationRealtimeClient.requestConflictReview();
+    if (!await collaborationRealtimeClient.requestConflictReview()) {
+      const notifications = await this.getContext(UMB_NOTIFICATION_CONTEXT);
+      notifications?.peek("warning", { data: { headline: "Collaboration", message: "Open the affected content or media item to review its saved changes." } });
+    }
   };
 
   render() {

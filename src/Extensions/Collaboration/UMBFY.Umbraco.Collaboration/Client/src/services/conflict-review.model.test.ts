@@ -52,5 +52,11 @@ describe("read-only conflict review", () => {
     expect(compareReviewSnapshots(a, b, b, null)?.fields).toEqual([]);
     const unknown = snapshot(value("complex", { value: "x".repeat(130000) }, null, "Umbraco.BlockList"));
     expect(compareReviewSnapshots(unknown, unknown, unknown, null)?.fields[0].status).toBe("manual");
+    expect(snapshotsMatch(unknown, unknown)).toBe(true);
+    // If an unknown field becomes comparable or changes editor identity, re-run the review.
+    expect(snapshotsMatch(unknown, b)).toBe(false);
+    const empty = snapshot(value("empty", undefined));
+    expect(snapshotsMatch(empty, snapshot(value("empty", undefined)))).toBe(true);
+    expect(snapshotsMatch(empty, snapshot(value("empty", null)))).toBe(false);
   });
 });

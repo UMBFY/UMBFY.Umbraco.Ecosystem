@@ -37,6 +37,7 @@ function scalar(value: unknown): value is Scalar {
 
 /** Bounded, key-order-independent equality for JSON data. Unknown/large data must not be called equal. */
 function signature(value: unknown): string | undefined {
+  if (value === undefined) return "undefined"; // Native empty value is distinct from null or a missing field.
   let count = 0;
   let text = 0;
   const visit = (v: unknown, depth: number): string => {
@@ -113,13 +114,15 @@ export function compareReviewSnapshots(original: ReviewSnapshot, mine: ReviewSna
   return { culture, fields: fields.slice(0, 100), truncated: fields.length > 100 };
 }
 
-/** Used to reject a review response if the current native workspace changed during the server read. */
+/** Reject a stale read of comparable fields; uninspectable fields remain manual-only. */
 export function snapshotsMatch(a: ReviewSnapshot, b: ReviewSnapshot | undefined): boolean {
   return !!b && a.unique.toLowerCase() === b.unique.toLowerCase() && a.entries.size === b.entries.size &&
     [...a.entries].every(([key, item]) => {
       const other = b.entries.get(key);
-      // Large/unknown values are never eligible for applying a comparison.
-      return equal(item, other) === true;
+      // Unknown values are manual-only in the read-only review. They must not
+      // prevent comparison of unrelated known fields, nor be represented as equal.
+      return equal(item, other) === true ||
+        (!!other && item.editorAlias === other.editorAlias && item.signature === undefined && other.signature === undefined);
     });
 }
 
