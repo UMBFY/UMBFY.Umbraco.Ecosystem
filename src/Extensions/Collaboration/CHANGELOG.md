@@ -4,6 +4,10 @@
 
 ### Added (V2 development preview)
 
+- **Consistent fonts:** the header popup, the item workspace and the field sidebar now use the backoffice font and text sizes everywhere. Message, change and discussion rows fell back to the browser's default font.
+
+- **Assignee sidebar:** tasks and field change requests pick their assignee in a sidebar that lists the users with access to the item, their user groups and a name search. It does not need access to the Users section. New endpoint `discussions/{kind}/{key}/assignees`; `IDiscussionMentionDirectory` gains `BrowseAssigneesAsync`.
+
 - **Administrators can finish tasks for others:** an active Umbraco administrator with access to the item can resolve, cancel, reopen, send back, edit and reassign any task or field request, so a task is not stuck when its creator leaves. The timeline shows who did it, and the creator is notified when still active. Starting and submitting the work stays with the assignee; other people's text stays theirs.
 
 - **Cleanup of deleted items:** permanently deleting a content or media item, or emptying the recycle bin, removes its discussions, replies, tasks and notifications from the database. Items in the recycle bin keep them.

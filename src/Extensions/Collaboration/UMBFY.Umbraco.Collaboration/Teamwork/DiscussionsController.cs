@@ -231,44 +231,43 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
         [FromQuery] string? culture = null, [FromQuery] Guid? threadKey = null, [FromQuery] string? resourceCulture = null)
     {
         string query = search?.Trim() ?? string.Empty;
-        if (query.Length is < 2 or > 80 || propertyAlias?.Length > 256 || culture?.Length > 80 ||
-            (culture is not null && propertyAlias is null) || !DiscussionRules.ValidCulture(resourceCulture) ||
-            (resourceCulture is not null && (threadKey.HasValue || propertyAlias is not null)))
+        if (query.Length is < 2 or > 80 || !ValidPeopleScope(propertyAlias, culture, threadKey, resourceCulture))
             return Task.FromResult<IActionResult>(BadRequest("Enter 2–80 characters and a valid scope."));
-        return WithResourceAsync(kind, resourceKey, cancellationToken, async (resource, actor) =>
-        {
-            string? fieldCulture = null;
-            if (threadKey.HasValue)
+        return WithPeopleScopeAsync(kind, resourceKey, propertyAlias, culture, threadKey, resourceCulture, cancellationToken,
+            async (resource, actor, _, canRead) =>
             {
-                DiscussionThread? thread = await ReadThreadAsync(resource, threadKey.Value, actor.Key, cancellationToken).ConfigureAwait(false);
-                if (thread is null) return NotFound();
-                fieldCulture = thread.EffectiveCulture;
-            }
-            else if (propertyAlias is not null)
-            {
-                PropertyDiscussionTarget? field = properties is null ? null :
-                    await properties.ResolveAsync(actor.Key, resource, propertyAlias, culture, cancellationToken).ConfigureAwait(false);
-                if (field is null) return NotFound();
-                fieldCulture = field.Culture;
-            }
-            else
-            {
-                DiscussionResourceLanguages? available = properties is null ? null :
-                    await properties.ResourceLanguagesAsync(actor.Key, resource, cancellationToken).ConfigureAwait(false);
-                if (available is null) return NotFound();
-                if (!available.TryResolve(resourceCulture, out fieldCulture))
-                    return BadRequest("Choose an available saved language first.");
-            }
+                IReadOnlyList<DiscussionMention> candidates = directory is null ? [] :
+                    await directory.SearchAsync(actor.Key, resource, query, cancellationToken).ConfigureAwait(false);
+                List<DiscussionMention> visible = [];
+                foreach (DiscussionMention candidate in candidates)
+                    if (await canRead(candidate.Key, cancellationToken).ConfigureAwait(false))
+                        visible.Add(candidate);
+                return Ok(visible);
+            });
+    }
 
-            IReadOnlyList<DiscussionMention> candidates = directory is null ? [] :
-                await directory.SearchAsync(actor.Key, resource, query, cancellationToken).ConfigureAwait(false);
-            List<DiscussionMention> visible = [];
-            foreach (DiscussionMention candidate in candidates)
-                if (fieldCulture is null || (properties is not null &&
-                    await properties.CanReadAsync(candidate.Key, fieldCulture, cancellationToken).ConfigureAwait(false)))
-                    visible.Add(candidate);
-            return Ok(visible);
-        });
+    /// <summary>
+    /// Users this item can be assigned to, with their user groups. Umbraco's own user list needs access to the
+    /// Users section, which most editors do not have.
+    /// </summary>
+    [HttpGet("assignees")]
+    public Task<IActionResult> Assignees(string kind, Guid resourceKey, [FromQuery] string? search = null,
+        [FromQuery] Guid? after = null, [FromQuery] int take = 25, CancellationToken cancellationToken = default,
+        [FromQuery] string? propertyAlias = null, [FromQuery] string? culture = null, [FromQuery] Guid? threadKey = null,
+        [FromQuery] string? resourceCulture = null)
+    {
+        string query = search?.Trim() ?? string.Empty;
+        if (query.Length > 80 || !DiscussionRules.ValidPage(0, take) ||
+            !ValidPeopleScope(propertyAlias, culture, threadKey, resourceCulture))
+            return Task.FromResult<IActionResult>(BadRequest("Invalid search, paging or scope."));
+        return WithPeopleScopeAsync(kind, resourceKey, propertyAlias, culture, threadKey, resourceCulture, cancellationToken,
+            async (resource, actor, thread, canRead) => Ok(directory is null
+                ? new DiscussionAssigneePage([], null, false)
+                : await directory.BrowseAssigneesAsync(actor.Key, resource, query, after, take,
+                    // A field request cannot be assigned to its creator, also when an administrator edits it.
+                    async (user, token) => !(thread?.Property is not null && user == thread.AuthorKey) &&
+                        await canRead(user, token).ConfigureAwait(false),
+                    cancellationToken).ConfigureAwait(false)));
     }
 
     [HttpGet("{threadKey:guid}/replies")]
@@ -448,6 +447,46 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
         bool managesTasks = await access.CanManageTasksAsync(actorKey, cancellationToken).ConfigureAwait(false);
         return await action(resource, new DiscussionActor(actorKey, name, managesTasks)).ConfigureAwait(false);
     }
+
+    private static bool ValidPeopleScope(string? propertyAlias, string? culture, Guid? threadKey, string? resourceCulture) =>
+        !(propertyAlias?.Length > 256) && !(culture?.Length > 80) && (culture is null || propertyAlias is not null) &&
+        DiscussionRules.ValidCulture(resourceCulture) &&
+        (resourceCulture is null || (!threadKey.HasValue && propertyAlias is null));
+
+    /// <summary>Resolve the field, thread or item language people are picked for, and who may read its language.</summary>
+    private Task<IActionResult> WithPeopleScopeAsync(string kind, Guid resourceKey, string? propertyAlias, string? culture,
+        Guid? threadKey, string? resourceCulture, CancellationToken cancellationToken,
+        Func<DiscussionResource, DiscussionActor, DiscussionThread?, Func<Guid, CancellationToken, Task<bool>>, Task<IActionResult>> action) =>
+        WithResourceAsync(kind, resourceKey, cancellationToken, async (resource, actor) =>
+        {
+            string? fieldCulture = null;
+            DiscussionThread? thread = null;
+            if (threadKey.HasValue)
+            {
+                thread = await ReadThreadAsync(resource, threadKey.Value, actor.Key, cancellationToken).ConfigureAwait(false);
+                if (thread is null) return NotFound();
+                fieldCulture = thread.EffectiveCulture;
+            }
+            else if (propertyAlias is not null)
+            {
+                PropertyDiscussionTarget? field = properties is null ? null :
+                    await properties.ResolveAsync(actor.Key, resource, propertyAlias, culture, cancellationToken).ConfigureAwait(false);
+                if (field is null) return NotFound();
+                fieldCulture = field.Culture;
+            }
+            else
+            {
+                DiscussionResourceLanguages? available = properties is null ? null :
+                    await properties.ResourceLanguagesAsync(actor.Key, resource, cancellationToken).ConfigureAwait(false);
+                if (available is null) return NotFound();
+                if (!available.TryResolve(resourceCulture, out fieldCulture))
+                    return BadRequest("Choose an available saved language first.");
+            }
+
+            return await action(resource, actor, thread, async (user, token) => fieldCulture is null ||
+                (properties is not null && await properties.CanReadAsync(user, fieldCulture, token).ConfigureAwait(false)))
+                .ConfigureAwait(false);
+        });
 
     private static bool ValidMentions(IReadOnlyList<Guid>? keys) =>
         keys is null || (keys.Count <= DiscussionRules.MaximumMentions && keys.All(key => key != Guid.Empty));

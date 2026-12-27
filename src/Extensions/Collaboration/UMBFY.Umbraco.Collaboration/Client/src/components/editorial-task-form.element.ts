@@ -4,8 +4,8 @@ import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { requestDiscussion, resourcePath, DiscussionApiError, type DiscussionThread, type ResourceKind } from "../services/discussions-api.js";
 import type { EditorialTaskModalData, EditorialTaskModalValue, TaskResource } from "../services/editorial-task-modal.token.js";
 import { isResourceCultureReady, languageOptionLabel, resourceCultureQuery, selectResourceCulture, type ResourceLanguages } from "../services/resource-language.model.js";
-import "./discussion-mention-picker.element.js";
-import type { DiscussionMention } from "./discussion-mention-picker.element.js";
+import "./assignee-input.element.js";
+import type { Assignee } from "../services/assignee-picker-modal.token.js";
 
 @customElement("umbfy-editorial-task-form")
 export class EditorialTaskFormElement extends UmbModalBaseElement<EditorialTaskModalData, EditorialTaskModalValue> {
@@ -14,7 +14,7 @@ export class EditorialTaskFormElement extends UmbModalBaseElement<EditorialTaskM
   @state() private _body = "";
   @state() private _priority = "normal";
   @state() private _due = "";
-  @state() private _selected: DiscussionMention[] = [];
+  @state() private _selected?: Assignee;
   @state() private _saving = false;
   @state() private _picking = false;
   @state() private _error = "";
@@ -33,7 +33,7 @@ export class EditorialTaskFormElement extends UmbModalBaseElement<EditorialTaskM
       this._body = "";
       this._priority = this.data.task?.priority ?? "normal";
       this._due = this.data.task?.dueDate ?? "";
-      this._selected = [];
+      this._selected = undefined;
       this._error = "";
       this._saving = false;
       this.#languageRequest?.abort();
@@ -53,7 +53,7 @@ export class EditorialTaskFormElement extends UmbModalBaseElement<EditorialTaskM
     this.#languageRequest = request;
     this._languages = undefined;
     this._culture = undefined;
-    this._selected = [];
+    this._selected = undefined;
     this._languageLoading = true;
     this._languageError = "";
     try {
@@ -72,7 +72,7 @@ export class EditorialTaskFormElement extends UmbModalBaseElement<EditorialTaskM
 
   #changeLanguage(value: string): void {
     this._culture = this._languages?.cultures.includes(value) ? value : undefined;
-    this._selected = [];
+    this._selected = undefined;
     this._error = "";
   }
 
@@ -119,7 +119,7 @@ export class EditorialTaskFormElement extends UmbModalBaseElement<EditorialTaskM
       if (generation !== this.#generation || !key) return;
       // Assignees are scoped to the target resource; don't carry a selection to a new resource.
       this._resource = { kind, key };
-      this._selected = [];
+      this._selected = undefined;
       this._error = "";
       void this.#describeResource(this._resource);
       void this.#loadLanguages(this._resource);
@@ -129,7 +129,7 @@ export class EditorialTaskFormElement extends UmbModalBaseElement<EditorialTaskM
 
   get #valid(): boolean {
     return !!this._resource && this.#scopeReady && !!this._title.trim() &&
-      (!!this.data?.task || (!!this._body.trim() && this._selected.length === 1));
+      (!!this.data?.task || (!!this._body.trim() && !!this._selected));
   }
 
   async #save(): Promise<void> {
@@ -146,7 +146,7 @@ export class EditorialTaskFormElement extends UmbModalBaseElement<EditorialTaskM
         resourcePath(resource.kind, resource.key) + (task ? "/" + this.data?.threadKey + "/task" : "/tasks"),
         task ? "PUT" : "POST", {
           title: this._title.trim(), priority: this._priority, dueDate: this._due || null,
-          assigneeKey: this._selected[0]?.key ?? null,
+          assigneeKey: this._selected?.key ?? null,
           ...(task ? { version: this.data?.version } : { body: this._body.trim(), resourceCulture: this._culture ?? null }),
         });
       if (generation === this.#generation) {
@@ -202,12 +202,12 @@ export class EditorialTaskFormElement extends UmbModalBaseElement<EditorialTaskM
         <section class="form-section">
           <h3>Assignment</h3>
           ${task ? html`<small>Current assignee: <strong>${task.assigneeName}</strong></small>` : html`<label>Assignee <span class="required">*</span></label>`}
-          ${resource && this.#scopeReady ? html`<umbfy-discussion-mention-picker .path=${resourcePath(resource.kind, resource.key)}
+          ${resource && this.#scopeReady ? html`<umbfy-assignee-input .path=${resourcePath(resource.kind, resource.key)}
             .query=${this.data?.threadKey ? "threadKey=" + encodeURIComponent(this.data.threadKey) : resourceCultureQuery(this._culture)}
-            .selected=${this._selected} assignment inline ?disabled=${disabled}
-            @mentions-change=${(e: CustomEvent<DiscussionMention[]>) => { this._selected = e.detail; }}></umbfy-discussion-mention-picker>`
-            : html`<small>${resource ? "Select an available language to find editors with access." : "Choose a resource to find editors with access."}</small>`}
-          ${task && this._selected.length ? html`<small>Reassigning resets this task to To do.</small>` : nothing}
+            .selected=${this._selected} ?reassign=${!!task} ?disabled=${disabled}
+            @assignee-change=${(e: CustomEvent<Assignee | undefined>) => { this._selected = e.detail; }}></umbfy-assignee-input>`
+            : html`<small>${resource ? "Select an available language first to see who can be assigned." : "Choose a resource first to see who can be assigned."}</small>`}
+          ${task && this._selected ? html`<small>Reassigning resets this task to To do.</small>` : nothing}
           <div class="schedule">
             <div><label>Priority</label><uui-button-group role="group" aria-label="Task priority">
               ${[["low", "Low"], ["normal", "Normal"], ["high", "High"]].map(([value, label]) => html`

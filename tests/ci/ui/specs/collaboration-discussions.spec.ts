@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { login, openDocument, readRememberedBearer } from "../helpers/backoffice.js";
 import { capture, readSeed, type SeedManifest } from "../helpers/evidence.js";
 
@@ -72,6 +72,45 @@ test("Collaboration discussions persist across a reload", async ({ page }, testI
   await capture(page, testInfo, "resolved");
 });
 
+/** Native buttons fall back to the browser font unless they inherit it, so check all text, shadow roots included. */
+async function expectBackofficeFont(host: Locator) {
+  const other = await host.evaluate(element => {
+    const expected = getComputedStyle(document.body).fontFamily;
+    const found: string[] = [];
+    const visit = (node: Element) => {
+      const text = [...node.childNodes].filter(child => child.nodeType === Node.TEXT_NODE).map(child => child.textContent?.trim()).join("");
+      if (text && node.checkVisibility() && getComputedStyle(node).fontFamily !== expected)
+        found.push(node.tagName + ": " + text + " → " + getComputedStyle(node).fontFamily);
+      // Header app buttons are enlarged for their icon; that must not reach the buttons inside the popup.
+      if (node.matches(".collaboration-panel uui-button") && getComputedStyle(node).fontSize !== "14px")
+        found.push("Button: " + node.getAttribute("label") + " → " + getComputedStyle(node).fontSize);
+      for (const child of [...node.children, ...(node.shadowRoot?.children ?? [])])
+        if (!["STYLE", "SCRIPT"].includes(child.tagName)) visit(child);
+    };
+    visit(element);
+    return found;
+  });
+  expect(other).toEqual([]);
+}
+
+async function chooseAssignee(page: Page, name: string, opened?: () => Promise<unknown>, group = "Editors") {
+  const picker = page.locator("umbfy-assignee-picker-modal");
+  const user = picker.locator(`uui-ref-node-user[name=${JSON.stringify(name)}]`);
+  const choose = picker.locator('uui-button[label="Choose assignee"]');
+  // The list is there before any search, with each user's groups.
+  await expect(user).toContainText(group);
+  await expect(choose).toHaveAttribute("disabled", "");
+  await picker.locator('uui-input[label="Search users by name"] input').fill("no such user");
+  await expect(picker.getByText("No matching users with access to this item.")).toBeVisible();
+  await picker.locator('uui-input[label="Search users by name"] input').fill(name);
+  await expect(picker.locator("uui-ref-node-user")).toHaveCount(1);
+  await user.click();
+  await expect(user).toHaveAttribute("selected", "");
+  await opened?.();
+  await choose.click();
+  await expect(picker).toHaveCount(0);
+}
+
 test("Collaboration mentions and replies reach the correct inbox", async ({ page, browser }, testInfo) => {
   const seed = await readSeed();
   await login(page);
@@ -114,6 +153,7 @@ test("Collaboration mentions and replies reach the correct inbox", async ({ page
       .toBeGreaterThan(700);
     await capture(editor, testInfo, "message-header");
     await capture(editor, testInfo, "unified-header-messages");
+    await expectBackofficeFont(messageHeader);
     const viewSwitcher = messageHeader.locator("uui-button-group.collaboration-view-switcher");
     await expect(viewSwitcher.locator('uui-button[data-view="messages"]')).toHaveAttribute("aria-pressed", "true");
     const activeColors = await viewSwitcher.getByRole("button", { name: /Messages.*selected/ }).evaluate(element => {
@@ -129,6 +169,7 @@ test("Collaboration mentions and replies reach the correct inbox", async ({ page
     await expect(messageHeader.getByText("You were mentioned", { exact: true })).not.toBeVisible();
     await expect(messageHeader.getByText("You", { exact: true })).toBeVisible();
     await capture(editor, testInfo, "unified-header-team");
+    await expectBackofficeFont(messageHeader);
     await messageHeader.locator('uui-button-group.collaboration-view-switcher uui-button[data-view="messages"]').click();
     await expect(messageHeader.getByText("You were mentioned", { exact: true })).toBeVisible();
     await messageHeader.locator('uui-button[label="Close collaboration"]').click();
@@ -169,6 +210,7 @@ test("Collaboration mentions and replies reach the correct inbox", async ({ page
     const chat = adminHeader.locator("umbfy-discussion-conversation");
     await expect(chat.getByText("The article has been validated.", { exact: true })).toBeVisible();
     await capture(page, testInfo, "chat-conversation");
+    await expectBackofficeFont(adminHeader);
     const editorHeader = editor.locator("umbfy-collaboration-header-app");
     await editorHeader.locator("uui-button.header-trigger").click();
     await editorHeader.locator('uui-button-group.collaboration-view-switcher uui-button[data-view="team"]').click();
@@ -238,15 +280,14 @@ test("Field discussions and assigned content requests preserve the exact propert
   await sidebar.locator('uui-button[label="Back to field discussions"]').click();
   await expect(sidebar.getByText(note, { exact: true })).toBeVisible();
   await capture(page, testInfo, "field-notes");
+  await expectBackofficeFont(sidebar);
   await capture(page, testInfo, "discussion-scope-field");
   await sidebar.locator('uui-button[label="Request change"]').click();
   const message = "Update the article summary with the approved introduction.";
   await sidebar.locator('uui-textarea[label="Field discussion message"] textarea').fill(message);
-  const picker = sidebar.locator("umbfy-discussion-mention-picker");
-  await picker.locator("summary").click();
-  await picker.locator('uui-input[label="Search editors by name"] input').fill("CI Field Editor");
-  await picker.locator('uui-button[label="Search editors"]').click();
-  await picker.locator('uui-button[label="Assign CI Field Editor"]').click();
+  await sidebar.locator('umbfy-assignee-input uui-button[label="Add assignee"]').click();
+  await chooseAssignee(page, "CI Field Editor");
+  await expect(sidebar.locator('umbfy-assignee-input uui-ref-node-user[name="CI Field Editor"]')).toBeVisible();
   await expect(sidebar.locator('uui-button[label="Create field discussion"]')).toBeEnabled();
   await capture(page, testInfo, "field-request-form");
   const posted = page.waitForResponse(r => r.request().method() === "POST" && r.url() === new URL(path, page.url()).href);
@@ -295,6 +336,7 @@ test("Field discussions and assigned content requests preserve the exact propert
     await expect(header.locator('uui-button-group.collaboration-view-switcher uui-button[data-view="changes"]')).toHaveAttribute("aria-pressed", "true");
     await expect(header.getByText("Pending tasks and changes", { exact: true })).toBeVisible();
     await expect(header.getByText("Assigned to you", { exact: true })).toBeVisible();
+    await expectBackofficeFont(header);
     await expect(header.locator("button.message-row").filter({ hasText: "Assigned to you" }).locator("[data-discussion-scope]")).toHaveText("Shared field");
     await capture(editor, testInfo, "pending-field-requests");
     await capture(editor, testInfo, "unified-header-changes");
@@ -354,10 +396,9 @@ test("Editorial tasks reuse discussions and support assignment, list and board v
   await form.locator('uui-textarea[label="Task description"] textarea').fill("Check the current introduction and update the description.");
   await form.locator('uui-button[label="High priority"]').click();
   await form.getByLabel("Task due date").fill("2025-01-01");
-  const picker = form.locator("umbfy-discussion-mention-picker");
-  await picker.locator('uui-input[label="Search editors by name"] input').fill("CI Task Editor");
-  await picker.locator('uui-button[label="Search editors"]').click();
-  await picker.locator('uui-button[label="Assign CI Task Editor"]').first().click();
+  await form.locator('umbfy-assignee-input uui-button[label="Add assignee"]').click();
+  await chooseAssignee(page, "CI Task Editor", () => capture(page, testInfo, "assignee-picker"));
+  await expect(form.locator('umbfy-assignee-input uui-ref-node-user[name="CI Task Editor"]')).toContainText("Editors");
   await capture(page, testInfo, "task-create-sidebar");
   const posted = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/tasks"));
   await form.locator('uui-button[label="Create task"]').click();
@@ -434,10 +475,8 @@ test("Editorial tasks reuse discussions and support assignment, list and board v
     await expect(globalForm.getByText(seed.homeName, { exact: true })).toBeVisible();
     await globalForm.locator('uui-input[label="Task title"] input').fill("Check homepage content");
     await globalForm.locator('uui-textarea[label="Task description"] textarea').fill("Review the homepage information.");
-    const globalPicker = globalForm.locator("umbfy-discussion-mention-picker");
-    await globalPicker.locator('uui-input[label="Search editors by name"] input').fill("CI Task Editor");
-    await globalPicker.getByRole("button", { name: "Search editors", exact: true }).click({ timeout: 15000 });
-    await globalPicker.locator('uui-button[label="Assign CI Task Editor"]').first().click({ timeout: 15000 });
+    await globalForm.locator('umbfy-assignee-input uui-button[label="Add assignee"]').click();
+    await chooseAssignee(page, "CI Task Editor");
     await capture(page, testInfo, "dashboard-task-sidebar");
     const globalPost = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/tasks"));
     await globalForm.locator('uui-button[label="Create task"]').click();
@@ -762,10 +801,11 @@ test("Multilingual Collaboration keeps whole-page discussions and editorial task
   await expect(taskLanguage).toHaveValue(arabicCulture);
   await form.locator('uui-input[label="Task title"] input').fill("Review Arabic introduction");
   await form.locator('uui-textarea[label="Task description"] textarea').fill("Check the translated introduction.");
-  const picker = form.locator("umbfy-discussion-mention-picker");
-  await picker.locator('uui-input[label="Search editors by name"] input').fill("CI Arabic Editor");
-  await picker.getByRole("button", { name: "Search editors", exact: true }).click();
-  await picker.locator('uui-button[label="Assign CI Arabic Editor"]').first().click();
+  await form.locator('umbfy-assignee-input uui-button[label="Add assignee"]').click();
+  // Only editors who can read the chosen language are offered.
+  await expect(page.locator('umbfy-assignee-picker-modal uui-ref-node-user[name="CI Arabic Editor"]')).toBeVisible();
+  await expect(page.locator('umbfy-assignee-picker-modal uui-ref-node-user[name="CI English Editor"]')).toHaveCount(0);
+  await chooseAssignee(page, "CI Arabic Editor", undefined, "CI Arabic collaboration");
   await capture(page, testInfo, "language-task-sidebar");
   const taskPosted = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith(endpoint + "/tasks"));
   await form.locator('uui-button[label="Create task"]').click();

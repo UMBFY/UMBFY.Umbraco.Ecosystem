@@ -7,6 +7,13 @@ public sealed record DiscussionInboxResponse(Guid Key, string ResourceKind, Guid
     string EventType, DateTime CreatedUtc, bool Read, string ResourceName, PropertyDiscussionView? Property = null, EditorialTaskView? Task = null, string? ResourceCulture = null);
 public sealed record DiscussionInboxPage(IReadOnlyList<DiscussionInboxResponse> Items, Guid? Next);
 public sealed record DiscussionMention(Guid Key, string DisplayName);
+public sealed record DiscussionAssignee(Guid Key, string DisplayName, IReadOnlyList<string> UserGroups);
+
+/// <summary>
+/// Next is the key of the last returned user when more follow; pass it back to continue. Truncated means the
+/// scan limit was reached, so later users are only reachable through a search.
+/// </summary>
+public sealed record DiscussionAssigneePage(IReadOnlyList<DiscussionAssignee> Items, Guid? Next, bool Truncated);
 
 public static class DiscussionNotificationRules
 {
@@ -31,4 +38,11 @@ public interface IDiscussionMentionDirectory
 {
     Task<IReadOnlyList<DiscussionMention>> SearchAsync(Guid sender, DiscussionResource resource, string search,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Page through the active users, other than the sender, who can open the resource and pass
+    /// <paramref name="canRead"/>. Neither the result nor its cursor reveals that other users exist.
+    /// </summary>
+    Task<DiscussionAssigneePage> BrowseAssigneesAsync(Guid sender, DiscussionResource resource, string search,
+        Guid? after, int take, Func<Guid, CancellationToken, Task<bool>> canRead, CancellationToken cancellationToken);
 }

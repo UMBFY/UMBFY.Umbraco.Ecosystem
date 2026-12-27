@@ -11,8 +11,6 @@ export class DiscussionMentionPickerElement extends UmbLitElement {
   @property({ attribute: false }) selected: DiscussionMention[] = [];
   @property({ type: Boolean }) disabled = false;
   @property({ type: String }) query = "";
-  @property({ type: Boolean }) assignment = false;
-  @property({ type: Boolean }) inline = false;
   @state() private _query = "";
   @state() private _results: DiscussionMention[] = [];
   @state() private _status = "";
@@ -72,28 +70,26 @@ export class DiscussionMentionPickerElement extends UmbLitElement {
         </div>
         <div role="status">${this._loading ? "Searching…" : this._status}</div>
         ${this._results.filter(item => !this.selected.some(selected => selected.key === item.key)).map(item => html`
-          <uui-button label=${(this.assignment ? "Assign " : "Mention ") + item.displayName} ?disabled=${this.disabled || (!this.assignment && this.selected.length >= 10)}
-            @click=${() => this.#change(this.assignment ? [item] : [...this.selected, item])}>${this.assignment ? "" : "@"}${item.displayName}</uui-button>
+          <uui-button label=${"Mention " + item.displayName} ?disabled=${this.disabled || this.selected.length >= 10}
+            @click=${() => this.#change([...this.selected, item])}>@${item.displayName}</uui-button>
         `)}
     `;
   }
   override render() {
     return html`
-      ${this.inline ? this.#renderSearch() : html`<details>
-        <summary>${this.assignment ? "Assign to editor" : "Mention an editor"} ${this.selected.length ? "(" + this.selected.length + ")" : ""}</summary>
+      <details>
+        <summary>Mention an editor ${this.selected.length ? "(" + this.selected.length + ")" : ""}</summary>
         ${this.#renderSearch()}
-      </details>`}
+      </details>
       ${this.selected.map(item => html`
-        <uui-button label=${(this.assignment ? "Remove assignee " : "Remove mention ") + item.displayName} ?disabled=${this.disabled}
-          @click=${() => this.#change(this.selected.filter(selected => selected.key !== item.key))}>${this.assignment ? "" : "@"}${item.displayName} ×</uui-button>
+        <uui-button label=${"Remove mention " + item.displayName} ?disabled=${this.disabled}
+          @click=${() => this.#change(this.selected.filter(selected => selected.key !== item.key))}>@${item.displayName} ×</uui-button>
       `)}
     `;
   }
 
   static override styles = css`
     :host { display: block; margin: 8px 0; }
-    :host([inline]) { margin:0; }
-    :host([inline]) .search { margin:0 0 6px; }
     summary { cursor: pointer; }
     .search { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
     uui-input { flex: 1; min-width: 0; }

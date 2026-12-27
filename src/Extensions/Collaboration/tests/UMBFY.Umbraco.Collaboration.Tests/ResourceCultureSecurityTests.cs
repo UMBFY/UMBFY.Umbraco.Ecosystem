@@ -61,6 +61,15 @@ public sealed class ResourceCultureSecurityTests
             await author.Mentions(_resource.Kind, _resource.Key, "Editor", resourceCulture: "ar-SA")).Value);
         Assert.Equal(_arabic, Assert.Single(names).Key);
         Assert.IsType<BadRequestObjectResult>(await author.Mentions(_resource.Kind, _resource.Key, "Editor"));
+
+        foreach (var (assignees, expected) in new[]
+        {
+            (await author.Assignees(_resource.Kind, _resource.Key, resourceCulture: "ar-SA"), _arabic),
+            (await author.Assignees(_resource.Kind, _resource.Key, threadKey: en.ThreadKey), _english),
+        })
+            Assert.Equal(expected, Assert.Single(Assert.IsType<DiscussionAssigneePage>(Assert.IsType<OkObjectResult>(assignees).Value).Items).Key);
+        Assert.IsType<BadRequestObjectResult>(await author.Assignees(_resource.Kind, _resource.Key));
+        Assert.IsType<BadRequestObjectResult>(await author.Assignees(_resource.Kind, _resource.Key, threadKey: en.ThreadKey, resourceCulture: "en-GB"));
         Assert.IsType<NotFoundResult>(await english.Find(_resource.Kind, _resource.Key, ar.ThreadKey));
     }
 
@@ -155,6 +164,16 @@ public sealed class ResourceCultureSecurityTests
     {
         public Task<IReadOnlyList<DiscussionMention>> SearchAsync(Guid sender, DiscussionResource resource, string search, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<DiscussionMention>>([new(english, "English Editor"), new(arabic, "Arabic Editor")]);
+
+        public async Task<DiscussionAssigneePage> BrowseAssigneesAsync(Guid sender, DiscussionResource resource, string search,
+            Guid? after, int take, Func<Guid, CancellationToken, Task<bool>> canRead, CancellationToken cancellationToken)
+        {
+            List<DiscussionAssignee> items = [];
+            foreach (Guid key in new[] { english, arabic })
+                if (await canRead(key, cancellationToken))
+                    items.Add(new(key, "Editor", []));
+            return new(items, null, false);
+        }
     }
 
     private sealed class Names : ICollaborationResourceDisplayNameLookup
