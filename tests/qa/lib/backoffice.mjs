@@ -20,7 +20,7 @@ const isSignIn = (request) => request.method() === "POST" && new URL(request.url
  * Signs in and returns a caller for the Management API. The token is read from the backoffice's own
  * requests, so the suites never mint one of their own and never hold a password beyond the sign-in form.
  */
-export async function signIn(page) {
+export async function signIn(page, { timeout = 90_000 } = {}) {
   const origin = backofficeOrigin();
   const { user, password } = credentials();
   let authorization = "";
@@ -32,21 +32,26 @@ export async function signIn(page) {
   });
 
   await page.goto(`${origin}/umbraco/login`, { waitUntil: "domcontentloaded" });
-  await page.locator("#username-input input, input[name=username], input[type=email]").first().fill(user);
+  const name = page.locator("#username-input input, input[name=username], input[type=email]").first();
   const secret = page.locator("#password-input input, input[name=password], input[type=password]").first();
+  const signedIn = /\/umbraco\/section\//;
   let authenticated = false;
   try {
-    await secret.fill(password);
-    // Umbraco's form listens for Enter only after its script has found the form, and an earlier Enter is lost.
+    // Umbraco's login element can initialise after the fields were filled and clear them, and it listens for
+    // Enter only once it has found the form, so an early Enter is lost. Every attempt therefore fills both
+    // fields again (an emptied password only ever showed "Please fill in a password" until the 60 s ran out),
+    // submits, and counts only once the backoffice has opened, so a submission the form swallowed is retried.
     await expect(async () => {
+      if (signedIn.test(page.url())) return;
+      if ((await name.inputValue({ timeout: 2_000 })) !== user) await name.fill(user, { timeout: 2_000 });
+      if ((await secret.inputValue({ timeout: 2_000 })) !== password) await secret.fill(password, { timeout: 2_000 });
       const sent = page.waitForRequest(isSignIn, { timeout: 2_000 });
-      await Promise.all([sent, secret.press("Enter")]);
-    }).toPass({ timeout: 60_000 });
+      await Promise.all([sent, secret.press("Enter", { timeout: 2_000 })]);
+      await page.waitForURL(signedIn, { timeout: 20_000, waitUntil: "domcontentloaded" });
+    }).toPass({ timeout });
 
-    // An outgoing POST does not mean Umbraco has finished processing the form. In WebKit,
-    // clearing the still-mounted input can trigger required-field validation during sign-in.
-    // Wait for the authenticated section and its Management API traffic, not ancillary asset loads.
-    await page.waitForURL(/\/umbraco\/section\//, { timeout: 60_000, waitUntil: "domcontentloaded" });
+    // An outgoing POST does not mean Umbraco has finished processing the form; wait for the authenticated
+    // section's own Management API traffic, not ancillary asset loads.
     await expect.poll(() => authorization, { timeout: 60_000, message: "no Management API token was issued" })
       .not.toBe("");
     authenticated = true;
