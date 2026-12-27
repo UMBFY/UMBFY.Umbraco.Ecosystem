@@ -159,7 +159,8 @@ public sealed class DesignEditorTests
     {
         BlockAppearance look = Map(("background", $$"""{"schemaVersion":"{{Pev}}","mode":"preset","kind":"scheme","schemeId":"brand"}"""));
         Assert.Equal(["umbfy-scheme", "umbfy-scheme--brand", "umbfy-has-bg", "umbfy-on-dark"], look.Classes);
-        Assert.Equal("color:var(--umbfy-color-text-inverse);", look.InlineStyle);
+        // Not the theme's inverse text: a theme with a light accent or brand colour has dark text on it.
+        Assert.Null(look.InlineStyle);
 
         BlockAppearance custom = Map(("background", $$"""{"schemaVersion":"{{Pev}}","mode":"preset","kind":"scheme","schemeId":"forest"}"""));
         Assert.Contains("umbfy-scheme--custom", custom.Classes);

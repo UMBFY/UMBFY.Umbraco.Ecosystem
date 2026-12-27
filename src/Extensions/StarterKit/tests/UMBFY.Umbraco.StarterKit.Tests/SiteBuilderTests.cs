@@ -206,10 +206,11 @@ public sealed class SiteBuilderTests
         string legacyText = Json(("mode", "preset"), ("tokenId", "color.text.primary")).ToJsonString();
 
         BlockAppearance dark = services.Appearance.Map(null, Fake.Element("settings",
-            ("background", Json(("mode", "preset"), ("kind", "scheme"), ("schemeId", "brand")).ToJsonString()),
+            ("background", Json(("mode", "preset"), ("kind", "semantic"), ("colorTokenId", "color.primary")).ToJsonString()),
             ("textToken", legacyText)));
         Assert.Contains("umbfy-on-dark", dark.Classes);
-        Assert.Contains("color:var(--umbfy-color-text-inverse)", dark.InlineStyle, StringComparison.Ordinal);
+        // The text colour the theme pairs with its primary colour: dark text when that is a light orange or teal.
+        Assert.Contains(";color:var(--umbfy-scheme-brand-fg,var(--umbfy-color-text-inverse));", dark.InlineStyle, StringComparison.Ordinal);
         Assert.DoesNotContain("--umbfy-color-text-primary", dark.InlineStyle, StringComparison.Ordinal);
 
         // 0.78: a stored Text Colour does nothing on light backgrounds either (it made white-on-light text).

@@ -87,6 +87,10 @@ Activating a licence does not grant remote access. Rotating an API key does not 
 | **Agency** | + advanced governance |
 | **Enterprise** | + enterprise integration hooks |
 
+On a development host (`localhost`, `*.localhost`, `*.local`, `*.test`) every feature works without a licence, as long as
+the target is on a development host too. Deploying, setting up or recovering any other target (staging included) needs a
+licence on the site you start it from.
+
 To activate: **Environment Manager → Settings**, as a backoffice **administrator**, paste the signed licence envelope
 JSON. Once activated it keeps working **offline until it expires**. A Hub outage never grants paid access, and
 clearing the licence returns the site to Free.
@@ -100,7 +104,7 @@ environment, not four.
 | --- | --- |
 | "Unknown license signing key id" on Production | The repository *test* key is never trusted in Production. Use a real signed licence. |
 | Test connection fails | Wrong `RemoteApiKey` on the destination, HTTP without `AllowHttpForLocalhost`, or the peer is unreachable. |
-| A paid action is refused | Free edition, or no usable licence. Check **Settings** / `GET …/licensing/status`. |
+| A paid action is refused | Free edition, no usable licence, or a target that is not on localhost or `*.test`. Check **Settings** / `GET …/licensing/status`. |
 | Plan will not execute | It needs approval, and the fingerprint must still match. Re-plan if the schema moved underneath it. |
 
 ## Next

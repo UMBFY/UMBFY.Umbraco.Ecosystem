@@ -85,10 +85,10 @@ public sealed record ButtonStylePreset(
         DisplayName = "Outline",
         Variant = VariantOutline,
         BackgroundTokenId = DesignTokenIds.ColorSurfacePrimary,
-        ForegroundTokenId = DesignTokenIds.ColorPrimary,
+        ForegroundTokenId = DesignTokenIds.ColorButtonOutlineFg,
         BorderTokenId = DesignTokenIds.ColorButtonOutlineBorder,
         HoverBackgroundTokenId = DesignTokenIds.ColorSurfaceSecondary,
-        HoverForegroundTokenId = DesignTokenIds.ColorPrimaryHover,
+        HoverForegroundTokenId = DesignTokenIds.ColorButtonOutlineHover,
     };
 
     public static ButtonStylePreset Ghost { get; } = Primary with

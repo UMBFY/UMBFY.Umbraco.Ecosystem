@@ -24,12 +24,12 @@ namespace UMBFY.Umbraco.EnvironmentManager.Api;
 public sealed class BootstrapController : ManagementApiControllerBase
 {
     private readonly IEnvironmentBootstrapService _bootstrap;
-    private readonly IUmbfyEntitlementService _entitlements;
+    private readonly IEnvironmentManagerTargetEntitlements _entitlements;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
 
     public BootstrapController(
         IEnvironmentBootstrapService bootstrap,
-        IUmbfyEntitlementService entitlements,
+        IEnvironmentManagerTargetEntitlements entitlements,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor)
     {
         _bootstrap = bootstrap;
@@ -94,8 +94,8 @@ public sealed class BootstrapController : ManagementApiControllerBase
             return BadRequest();
         }
 
-        EntitlementDecision entitlement = await EntitlementResponses
-            .EvaluateSafeAsync(_entitlements, EnvironmentManagerCapabilities.BootstrapExecute, cancellationToken)
+        EntitlementDecision entitlement = await _entitlements
+            .EvaluateAsync(EnvironmentManagerCapabilities.BootstrapExecute, request.TargetEnvironmentId, cancellationToken)
             .ConfigureAwait(false);
         IActionResult? entitlementDenied = EntitlementResponses.DenyIfNotAllowed(entitlement);
         if (entitlementDenied is not null)

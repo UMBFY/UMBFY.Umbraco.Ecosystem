@@ -2178,7 +2178,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             .Append("<button type=\"button\" class=\"umbfy-code__copy\" data-umbfy-copy data-umbfy-copied=\"").Append(E(texts.Copied)).Append("\">")
             .Append("<span data-icon=\"file\" aria-hidden=\"true\"></span><span class=\"umbfy-code__copy-label\">").Append(E(texts.Copy)).Append("</span></button>")
             .Append("<span class=\"umbfy-visually-hidden\" role=\"status\" data-umbfy-copy-status></span></figcaption>")
-            .Append("<pre class=\"umbfy-code__pre\" tabindex=\"0\" aria-label=\"").Append(E(label)).Append("\"><code class=\"language-").Append(language).Append("\">");
+            .Append("<pre class=\"umbfy-code__pre\" role=\"group\" tabindex=\"0\" aria-label=\"").Append(E(label)).Append("\"><code class=\"language-").Append(language).Append("\">");
         for (int i = 0; i < c.Lines.Count; i++)
         {
             sb.Append("<span class=\"umbfy-code__line\">").Append(E(c.Lines[i])).Append("</span>");

@@ -62,7 +62,7 @@ export class UmbfyEnvironmentManagerLicensingElement extends UmbLitElement {
     const s = this._status;
     const granted = humanizeCapabilities(s?.grantedCapabilities);
     const restricted = humanizeCapabilities(s?.restrictedCapabilities);
-    const licenceStatus = describeLicenceStatus(s?.activated, s?.hubUsable);
+    const licenceStatus = describeLicenceStatus(s?.activated, s?.hubUsable, s?.edition);
 
     return html`
       <section class="environment-manager-page" data-testid="em-licensing">

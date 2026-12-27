@@ -120,7 +120,8 @@ public sealed record HeadingValue(
     {
         "center" => "umbfy-heading--align-center",
         "end" => "umbfy-heading--align-end",
-        _ => "umbfy-heading--align-start",
+        // Follow section, and the section leaves it to the theme: the stylesheet takes the theme's heading alignment.
+        _ => FollowsSection ? "umbfy-heading--align-start umbfy-heading--follow" : "umbfy-heading--align-start",
     };
 
     /// <summary>

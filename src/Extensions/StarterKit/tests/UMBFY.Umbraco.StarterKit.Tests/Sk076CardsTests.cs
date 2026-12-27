@@ -123,7 +123,7 @@ public sealed class Sk076CardsTests
         Assert.Contains(":is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan)[class*=\"umbfy-cd--preset-\"]:not(.umbfy-scheme)", Css, StringComparison.Ordinal);
         // A styled quote is one card, not a card in a card.
         Assert.Contains("[class*=\"umbfy-cd--shadow-\"]) > .umbfy-testimonial__figure {", Css, StringComparison.Ordinal);
-        Assert.Contains(".umbfy-card--media-background .umbfy-badge {", Css, StringComparison.Ordinal);
+        Assert.Contains(".umbfy-card--media-background:not(.umbfy-scheme) .umbfy-badge,", Css, StringComparison.Ordinal);
     }
 
     private static string Root()

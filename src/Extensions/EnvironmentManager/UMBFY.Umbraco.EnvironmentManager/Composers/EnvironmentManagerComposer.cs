@@ -184,7 +184,10 @@ public sealed class EnvironmentManagerComposer : IComposer
 
             return new RsaSignedLicenseValidator(trusted);
         });
-        builder.Services.AddSingleton<IUmbfyEntitlementService, EnvironmentManagerEntitlementService>();
+        builder.Services.AddSingleton<EnvironmentManagerDevelopmentHost>();
+        builder.Services.AddSingleton<EnvironmentManagerEntitlementService>();
+        builder.Services.AddSingleton<IUmbfyEntitlementService>(sp => sp.GetRequiredService<EnvironmentManagerEntitlementService>());
+        builder.Services.AddSingleton<IEnvironmentManagerTargetEntitlements, EnvironmentManagerTargetEntitlements>();
         builder.Services.AddSingleton<IEnvironmentManagerLicenseService, EnvironmentManagerLicenseService>();
 
         builder.Services.AddTransient<SameHostRedirectHandler>();

@@ -232,6 +232,24 @@ public sealed class StarterSitesTests
         Assert.Contains(result.Errors, e => e.Contains("nowhere", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void CreatingAWebsite_LeavesOutUmbracosMessageHeader()
+    {
+        // Filters run in this order before the action and in reverse after it, so a lower order has the last word.
+        object[] filters = typeof(Api.StarterSitesController).GetCustomAttributes(inherit: true);
+        Api.WithoutEventMessagesAttribute filter = Assert.Single(filters.OfType<Api.WithoutEventMessagesAttribute>());
+        var umbraco = Assert.Single(
+            filters.OfType<Microsoft.AspNetCore.Mvc.Filters.IOrderedFilter>(),
+            f => f.GetType().Name == "AppendEventMessagesAttribute");
+        Assert.True(umbraco.Order > filter.Order);
+
+        Microsoft.AspNetCore.Http.DefaultHttpContext http = new();
+        http.Response.Headers[Api.WithoutEventMessagesAttribute.Header] = "[]";
+        filter.OnActionExecuted(new(
+            new(http, new(), new()), [], controller: null!));
+        Assert.False(http.Response.Headers.ContainsKey(Api.WithoutEventMessagesAttribute.Header));
+    }
+
     // ------------------------------------------------------------------ value conversion
 
     private static readonly Guid HeroKey = Guid.NewGuid();

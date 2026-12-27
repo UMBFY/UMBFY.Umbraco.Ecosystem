@@ -18,7 +18,13 @@ export interface LicenceStatusDisplay {
 export function describeLicenceStatus(
   activated: boolean | undefined,
   hubUsable: boolean | undefined,
+  edition?: string,
 ): LicenceStatusDisplay {
+  // Localhost and *.test have every feature (EnvironmentManagerDevelopmentHost).
+  if (edition === "Development") {
+    return { status: "Healthy", label: "Development site — no licence needed" };
+  }
+
   // A pasted envelope is reported first: it is what keeps a site licensed with no connectivity, so
   // when one is present it is the thing the administrator needs to know about.
   if (activated) {

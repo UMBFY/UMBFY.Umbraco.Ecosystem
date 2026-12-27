@@ -68,8 +68,8 @@ public sealed class Sk082FeatureGridTests
         Assert.DoesNotContain("variant-featured-first .umbfy-feature-grid__item:first-child", Css, StringComparison.Ordinal);
         // Bordered cards on a dark / image section stay readable.
         Assert.Contains(".umbfy-on-dark.umbfy-component--variant-bordered .umbfy-feature-grid__item", Css, StringComparison.Ordinal);
-        // Icons and badges take the section's text colour on dark / brand / image sections.
-        Assert.Contains(":is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-feature-grid__item:not(.umbfy-scheme, [class*=\"umbfy-cd--preset-\"]) .umbfy-badge {", Css, StringComparison.Ordinal);
+        // Icons take the section's text colour on dark / brand / image sections.
+        Assert.Contains(":is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-feature-grid__item:not(.umbfy-scheme, [class*=\"umbfy-cd--preset-\"]) .umbfy-feature-grid__icon { color: inherit; }", Css, StringComparison.Ordinal);
         // Icon Left / Minimal: no empty icon column for a feature without an icon.
         Assert.Contains(".umbfy-component--variant-icon-left .umbfy-feature-grid__item:has(> .umbfy-feature-grid__icon) { grid-template-columns: auto 1fr;", Css, StringComparison.Ordinal);
         Assert.Contains("variant-minimal .umbfy-feature-grid__item:has(> .umbfy-feature-grid__icon) { grid-template-columns: auto 1fr; }", Css, StringComparison.Ordinal);
