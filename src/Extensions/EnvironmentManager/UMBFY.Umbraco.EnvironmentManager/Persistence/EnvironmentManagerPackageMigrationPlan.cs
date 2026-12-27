@@ -29,7 +29,23 @@ public sealed class EnvironmentManagerPackageMigrationPlan : PackageMigrationPla
             .To<CreateEnvironmentManagerRecoveryTables>("environment-manager-recovery-v12")
             .To<CreateEnvironmentManagerDashboardTables>("environment-manager-dashboard-v13")
             .To<CreateEnvironmentManagerClusterTables>("environment-manager-cluster-v14")
-            .To<CreateEnvironmentManagerLocalSettingsTable>("environment-manager-local-settings-v15");
+            .To<CreateEnvironmentManagerLocalSettingsTable>("environment-manager-local-settings-v15")
+            .To<AddSnapshotContentScope>("environment-manager-content-scope-v16");
+    }
+}
+
+/// <summary>Snapshots can hold content and media besides the schema.</summary>
+public sealed class AddSnapshotContentScope(IMigrationContext context) : AsyncMigrationBase(context)
+{
+    protected override Task MigrateAsync()
+    {
+        // A new install already has the column: the table is created from the current model.
+        if (!ColumnExists(EnvironmentManagerConstants.SnapshotsTableName, "contentScope"))
+        {
+            AddColumn<SnapshotDto>(EnvironmentManagerConstants.SnapshotsTableName, "contentScope");
+        }
+
+        return Task.CompletedTask;
     }
 }
 

@@ -21,7 +21,8 @@ public sealed class EnvironmentSnapshot
         string? stateFingerprint = null,
         string? errorCode = null,
         string? errorMessage = null,
-        IReadOnlyDictionary<string, long>? collectorDurationsMs = null)
+        IReadOnlyDictionary<string, long>? collectorDurationsMs = null,
+        ContentScope? scope = null)
     {
         if (snapshotId == Guid.Empty)
         {
@@ -34,6 +35,7 @@ public sealed class EnvironmentSnapshot
         }
 
         SnapshotId = snapshotId;
+        Scope = scope;
         EnvironmentId = environmentId;
         CapturedUtc = capturedUtc;
         SchemaVersion = Ensure.NotEmpty(schemaVersion, nameof(schemaVersion));
@@ -72,6 +74,9 @@ public sealed class EnvironmentSnapshot
     public Guid SnapshotId { get; }
 
     public Guid EnvironmentId { get; }
+
+    /// <summary>The content and media it holds besides the schema; null when it holds schema only.</summary>
+    public ContentScope? Scope { get; }
 
     public DateTimeOffset CapturedUtc { get; }
 

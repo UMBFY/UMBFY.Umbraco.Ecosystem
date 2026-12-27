@@ -8,6 +8,8 @@ using UMBFY.Umbraco.EnvironmentManager.Domain.Credentials;
 using UMBFY.Umbraco.EnvironmentManager.Services;
 using Xunit;
 
+using UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
+
 namespace UMBFY.Umbraco.EnvironmentManager.Tests.Remote;
 
 /// <summary>One key used to read and to change a site. Which of the two it does is now the receiving site's decision.</summary>
@@ -63,6 +65,26 @@ public sealed class InboundAccessTests
         Assert.Equal(expected, ((RemoteCapabilitiesResponseModel)ok.Value!).Capabilities.Contains("AcceptDeployments"));
     }
 
+    [Theory]
+    [InlineData("nobody", true, 401)]
+    [InlineData("read", true, 403)]
+    [InlineData("deploy", false, 403)]
+    public async Task PutContentFile_TakesADeployKeyOnASiteThatAcceptsDeployments(string key, bool allowDeployments, int expected)
+    {
+        IActionResult result = await Controller(key, allowDeployments).PutContentFile("a/b.jpg", "00");
+
+        Assert.Equal(expected, (result as ObjectResult)?.StatusCode ?? (result as StatusCodeResult)?.StatusCode);
+    }
+
+    [Fact]
+    public async Task Content_IsNeverReadWithoutAKey()
+    {
+        RemoteProtocolController controller = Controller("nobody", allowDeployments: true);
+
+        Assert.IsType<UnauthorizedResult>(await controller.GetContentSnapshot(new ContentScope()));
+        Assert.IsType<UnauthorizedResult>(await controller.GetContentFile(SnapshotItemKind.Media, Guid.NewGuid(), "a/b.jpg"));
+    }
+
     private static InboundAccessResolver Resolver(bool allowDeployments) => new(
         new StubCredentials(),
         EnvironmentManagerOptionsFor(Options(allowDeployments)));
@@ -80,7 +102,8 @@ public sealed class InboundAccessTests
             null!,
             null!,
             Resolver(allowDeployments),
-            EnvironmentManagerOptionsFor(Options(allowDeployments)))
+            EnvironmentManagerOptionsFor(Options(allowDeployments)),
+            null!)
         {
             ControllerContext = new ControllerContext { HttpContext = context },
         };

@@ -12,7 +12,11 @@ public interface ISnapshotStore
     /// <summary>ENV-05: resolve a snapshot by id when the caller does not have environmentId.</summary>
     Task<EnvironmentSnapshot?> GetBySnapshotIdAsync(Guid snapshotId, CancellationToken cancellationToken = default);
 
+    /// <summary>The latest one that holds schema only.</summary>
     Task<EnvironmentSnapshot?> GetLatestSuccessfulAsync(Guid environmentId, CancellationToken cancellationToken = default);
+
+    /// <summary>The latest one with exactly this scope.</summary>
+    Task<EnvironmentSnapshot?> GetLatestSuccessfulAsync(Guid environmentId, ContentScope? scope, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<SnapshotListEntry>> ListAsync(
         Guid environmentId,

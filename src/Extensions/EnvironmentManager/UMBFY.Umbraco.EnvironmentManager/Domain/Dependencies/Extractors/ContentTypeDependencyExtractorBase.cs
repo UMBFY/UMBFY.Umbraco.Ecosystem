@@ -35,6 +35,19 @@ public abstract class ContentTypeDependencyExtractorBase : IDependencyExtractor
         ExtractTemplates(item, root, refs);
         ExtractProperties(item, root, "propertyGroups", refs);
         ExtractOrphanProperties(item, root, refs);
+        if (SnapshotCanonicalReader.GetGuid(root, "listView") is Guid listView)
+        {
+            refs.Add(new DependencyReference(
+                item.StableKey,
+                item.Kind,
+                DependencyType.DataType,
+                DependencyRequirement.Optional,
+                "listView",
+                targetKey: listView,
+                expectedTargetKind: SnapshotItemKind.DataType,
+                targetStableKeyHint: SnapshotItemFactory.BuildKeyIdentity(SnapshotItemKind.DataType, listView)));
+        }
+
         return refs;
     }
 

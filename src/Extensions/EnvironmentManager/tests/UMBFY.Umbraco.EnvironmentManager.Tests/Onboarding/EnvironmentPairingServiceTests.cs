@@ -329,7 +329,7 @@ public sealed class EnvironmentPairingServiceTests
         public Task<RemoteCapabilitiesResponse> GetCapabilitiesAsync(RemoteConnectionRequest request, CancellationToken cancellationToken = default) =>
             Task.FromResult(new RemoteCapabilitiesResponse(ProtocolVersion.Current, ["Health", "Identity", "CapabilityDiscovery"]));
 
-        public Task<EnvironmentSnapshot> GetSnapshotAsync(RemoteConnectionRequest request, CancellationToken cancellationToken = default) =>
+        public Task<EnvironmentSnapshot> GetSnapshotAsync(RemoteConnectionRequest request, ContentScope? scope = null, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException("Pairing never reads a snapshot.");
     }
 

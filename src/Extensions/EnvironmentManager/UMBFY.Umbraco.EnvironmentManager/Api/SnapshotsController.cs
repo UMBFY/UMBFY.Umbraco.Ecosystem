@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using UMBFY.Umbraco.EnvironmentManager.Api.Models;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
+using UMBFY.Umbraco.EnvironmentManager.Security;
 using UMBFY.Umbraco.EnvironmentManager.Services;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
@@ -23,15 +24,18 @@ public sealed class SnapshotsController : ManagementApiControllerBase
 {
     private readonly EnvironmentRegistryService _environments;
     private readonly ISnapshotCaptureService _snapshots;
+    private readonly ContentScopeAccess _contentAccess;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
 
     public SnapshotsController(
         EnvironmentRegistryService environments,
         ISnapshotCaptureService snapshots,
+        ContentScopeAccess contentAccess,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor)
     {
         _environments = environments;
         _snapshots = snapshots;
+        _contentAccess = contentAccess;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
     }
 
@@ -155,9 +159,14 @@ public sealed class SnapshotsController : ManagementApiControllerBase
         EnvironmentSnapshot? snapshot = await _snapshots
             .GetAsync(environmentId, snapshotId, cancellationToken)
             .ConfigureAwait(false);
-        return snapshot is null
-            ? NotFound()
-            : Ok(SnapshotMapper.MapDetail(snapshot, includeCanonicalData));
+        if (snapshot is null)
+        {
+            return NotFound();
+        }
+
+        return _contentAccess.MayRead(CurrentUser()!, snapshot)
+            ? Ok(SnapshotMapper.MapDetail(snapshot, includeCanonicalData))
+            : PermissionResults.ContentOutOfReach();
     }
 
     private bool IsAuthorized() => CurrentUser() is not null;

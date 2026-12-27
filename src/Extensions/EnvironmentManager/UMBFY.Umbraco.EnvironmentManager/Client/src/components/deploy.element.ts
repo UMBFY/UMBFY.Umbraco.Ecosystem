@@ -1,4 +1,4 @@
-import { css, html, nothing, customElement, state } from "@umbraco-cms/backoffice/external/lit";
+import { css, html, nothing, customElement, property, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { umbConfirmModal, umbOpenModal } from "@umbraco-cms/backoffice/modal";
@@ -20,6 +20,7 @@ import type { GetConfig } from "../api/request.js";
 import { UMBFY_EM_SECTION_PATH } from "../constants.js";
 import { UMBFY_EM_CONNECT_ENVIRONMENT_MODAL } from "../modals/connect-environment.modal.token.js";
 import { UMBFY_EM_DIFFERENCE_DETAILS_MODAL } from "../modals/difference-details.modal.token.js";
+import { isContent, isFor, isRoot, toContent, type DeployItem } from "../ui/deploy-item.js";
 import { defaultSelection, groupByKind, isDeployable } from "../ui/deploy-selection.js";
 import { kindLabel } from "../ui/kind-labels.js";
 import { emShellStyles } from "../ui/shared-styles.js";
@@ -32,6 +33,11 @@ const POLL_MS = 1500;
 /** Pick a target, look at the changes, deploy. Everything in between is the server's work. */
 @customElement("umbfy-environment-manager-deploy")
 export class UmbfyEnvironmentManagerDeployElement extends UmbLitElement {
+  /** Set when opened from a tree: deploys that item instead of the whole schema. */
+  @property({ attribute: false }) item?: DeployItem;
+
+  @state() private _descendants = false;
+  @state() private _linkedMedia = true;
   @state() private _environments?: EnvironmentDto[];
   @state() private _source = "";
   @state() private _target = "";
@@ -74,9 +80,16 @@ export class UmbfyEnvironmentManagerDeployElement extends UmbLitElement {
         ({ items } = await fetchEnvironments(this.#getConfig));
       }
       this._environments = items.filter((e) => e.isEnabled);
-      this._source ||= (this._environments.find((e) => e.type === "Local") ?? this._environments[0])?.id ?? "";
-      const others = this._environments.filter((e) => e.id !== this._source);
-      if (others.length === 1) this._target ||= others[0].id;
+      const here = (this._environments.find((e) => e.type === "Local") ?? this._environments[0])?.id ?? "";
+      const others = this._environments.filter((e) => e.id !== here);
+      const only = others.length === 1 ? others[0].id : "";
+      if (this.item?.direction === "pull") {
+        this._target ||= here;
+        this._source ||= only;
+      } else {
+        this._source ||= here;
+        this._target ||= only;
+      }
     } catch (error) {
       this._environments = [];
       this.#fail(error);
@@ -120,8 +133,13 @@ export class UmbfyEnvironmentManagerDeployElement extends UmbLitElement {
       const preview = await previewDeploy(this.#getConfig, {
         sourceEnvironmentId: this._source,
         targetEnvironmentId: this._target,
+        content: this.item && toContent(this.item, this._descendants, this._linkedMedia),
       });
       if (comparison !== this.#comparison) return;
+      if (this.item && !isContent(this.item)) {
+        // A document type is part of the schema: the same comparison, showing that one. What it needs is added on deploy.
+        preview.differences = preview.differences.filter((d) => isFor(d, this.item!));
+      }
       this._preview = preview;
       this._selected = defaultSelection(preview.differences);
     } catch (error) {
@@ -266,7 +284,8 @@ export class UmbfyEnvironmentManagerDeployElement extends UmbLitElement {
     }
 
     return html`
-      ${this.#renderPending()} ${this.#renderPicker()} ${this.#renderError()}
+      ${this.item ? this.#renderItemPicker(this.item) : html`${this.#renderPending()} ${this.#renderPicker()}`}
+      ${this.#renderError()}
       <div aria-live="polite">${this.#renderOutcome()}</div>
       ${this._busy === "deploying" ? this.#renderProgress() : this.#renderChanges()}
     `;
@@ -309,6 +328,55 @@ export class UmbfyEnvironmentManagerDeployElement extends UmbLitElement {
           ?disabled=${locked || !this._target || this._busy === "comparing"}
           @click=${() => this.#compare()}
         ></uui-button>
+        ${this._preview
+          ? html`<p class="em-meta rule">${this.#t(`deployRule${this._preview.rule}`, this.#name(this._target))}</p>`
+          : nothing}
+      </div>
+    `;
+  }
+
+  /** From a tree there is one thing left to pick: the other site. */
+  #renderItemPicker(item: DeployItem) {
+    const pull = item.direction === "pull";
+    const others = this._environments!.filter((e) => e.id !== (pull ? this._target : this._source));
+    const value = pull ? this._source : this._target;
+    const locked = this._busy === "deploying";
+    const option = (label: string, checked: boolean, set: (on: boolean) => void) => html`
+      <label class="check">
+        <input
+          type="checkbox"
+          .checked=${checked}
+          ?disabled=${locked}
+          @change=${(e: Event) => {
+            set((e.target as HTMLInputElement).checked);
+            this._outcome = undefined;
+            void this.#compare();
+          }}
+        />
+        <span>${label}</span>
+      </label>
+    `;
+    return html`
+      <div class="em-panel options">
+        <label class="other">
+          <span>${this.#t(pull ? "deployFrom" : "deployTo")}</span>
+          <select
+            ?disabled=${locked}
+            @change=${(e: Event) => {
+              const other = (e.target as HTMLSelectElement).value;
+              this.#pick(pull ? other : this._source, pull ? this._target : other);
+            }}
+          >
+            ${value ? nothing : html`<option value="" selected>${this.#t("deployChoose")}</option>`}
+            ${others.map((e) => html`<option value=${e.id} ?selected=${e.id === value}>${e.name} (${e.type})</option>`)}
+          </select>
+        </label>
+        ${isContent(item) && !isRoot(item)
+          ? option(this.#t("deployDescendants"), this._descendants, (on) => (this._descendants = on))
+          : nothing}
+        ${item.entityType.startsWith("document") && isContent(item)
+          ? option(this.#t("deployLinkedMedia"), this._linkedMedia, (on) => (this._linkedMedia = on))
+          : nothing}
         ${this._preview
           ? html`<p class="em-meta rule">${this.#t(`deployRule${this._preview.rule}`, this.#name(this._target))}</p>`
           : nothing}
@@ -361,7 +429,13 @@ export class UmbfyEnvironmentManagerDeployElement extends UmbLitElement {
     }
 
     const preview = this._preview;
-    if (!preview) return this._target ? nothing : html`<p class="em-muted">${this.#t("deployChooseTarget")}</p>`;
+    if (!preview) {
+      return this._source && this._target
+        ? nothing
+        : html`<p class="em-muted">
+            ${this.#t(this.item?.direction === "pull" ? "deployChooseSource" : "deployChooseTarget")}
+          </p>`;
+    }
     const refusal = preview.refusalReason
       ? html`<p class="em-panel refusal" role="note">${preview.refusalReason}</p>`
       : nothing;
@@ -370,7 +444,9 @@ export class UmbfyEnvironmentManagerDeployElement extends UmbLitElement {
       return html`${refusal}
         <umbfy-em-empty-state
           heading=${this.#t("deployInSyncTitle")}
-          detail=${this.#t("deployInSyncDetail", preview.unchangedCount)}
+          detail=${this.item
+            ? this.#t("deployItemInSync", this.item.name)
+            : this.#t("deployInSyncDetail", preview.unchangedCount)}
         ></umbfy-em-empty-state>`;
     }
 
@@ -412,7 +488,7 @@ export class UmbfyEnvironmentManagerDeployElement extends UmbLitElement {
         <ul class="items">
           ${items.map(
             (item) => html`
-              <li>
+              <li class=${this._preview?.warnings?.[item.stableKey] ? "warned" : ""}>
                 <label class="check">
                   <input
                     type="checkbox"
@@ -430,6 +506,9 @@ export class UmbfyEnvironmentManagerDeployElement extends UmbLitElement {
                   @click=${() => this.#showDetails(item)}
                   >${this.#t("deployDetails")}</uui-button
                 >
+                ${this._preview?.warnings?.[item.stableKey]
+                  ? html`<p class="warning">⚠ ${this._preview.warnings[item.stableKey]}</p>`
+                  : nothing}
               </li>
             `,
           )}
@@ -501,6 +580,8 @@ export class UmbfyEnvironmentManagerDeployElement extends UmbLitElement {
     emShellStyles,
     css`
       :host {
+        /* Keeps the bar below dialogs. */
+        isolation: isolate;
         display: grid;
         gap: var(--uui-size-space-5, 18px);
         padding: 0;
@@ -543,6 +624,24 @@ export class UmbfyEnvironmentManagerDeployElement extends UmbLitElement {
         align-items: center;
         gap: var(--uui-size-space-3);
         padding: var(--uui-size-space-2) 0;
+      }
+
+      .items li.warned {
+        flex-wrap: wrap;
+      }
+
+      .warning {
+        flex-basis: 100%;
+        margin: 0;
+        padding-left: calc(13px + var(--uui-size-space-3));
+        font-size: var(--uui-type-small-size);
+        font-weight: 600;
+      }
+
+      .other {
+        display: grid;
+        gap: var(--uui-size-space-1);
+        font-weight: 600;
       }
 
       .items li + li {

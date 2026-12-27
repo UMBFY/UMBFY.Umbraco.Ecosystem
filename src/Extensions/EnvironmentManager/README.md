@@ -1,6 +1,6 @@
 # UMBFY Environment Manager
 
-Compare, plan, approve, promote, verify, and recover Umbraco schema across environments — with deny-by-default mutation, logical-environment licensing, and multi-node awareness.
+Compare, plan, approve, promote, verify, and recover Umbraco schema, content and media across environments — with deny-by-default mutation, logical-environment licensing, and multi-node awareness.
 
 Publisher: **UMBFY** · NuGet: `UMBFY.Umbraco.EnvironmentManager` · Version: **1.0.0-rc.1** · Licence: [commercial](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/LICENSE-COMMERCIAL.txt)
 
@@ -11,6 +11,7 @@ Publisher: **UMBFY** · NuGet: `UMBFY.Umbraco.EnvironmentManager` · Version: **
 
 ## What it does
 
+- Push and pull pages, media and document types from their menu ([how it works](docs/operations/content.md))
 - Register Local / Dev / Staging / Production peers and test secure connectivity
 - Capture schema snapshots and compare environments
 - Detect drift, map dependencies, and assess promotion impact
@@ -25,7 +26,6 @@ Publisher: **UMBFY** · NuGet: `UMBFY.Umbraco.EnvironmentManager` · Version: **
 
 Environment Manager does **not**:
 
-- Sync content or media yet (planned, see ADR-0032)
 - Deploy application binaries or NuGet packages
 - Perform full database restore / backup restore
 - Require UMBFY Hub for Free edition capabilities

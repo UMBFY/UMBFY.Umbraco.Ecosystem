@@ -28,6 +28,7 @@ public sealed class SnapshotCaptureService : ISnapshotCaptureService
     private readonly IEnvironmentManagerModule _module;
     private readonly IUmbracoVersion _umbracoVersion;
     private readonly SnapshotIntegrityValidator _integrity;
+    private readonly ContentSnapshotReader _content;
     private readonly ILogger<SnapshotCaptureService> _logger;
 
     public SnapshotCaptureService(
@@ -40,6 +41,7 @@ public sealed class SnapshotCaptureService : ISnapshotCaptureService
         IEnvironmentManagerModule module,
         IUmbracoVersion umbracoVersion,
         SnapshotIntegrityValidator integrity,
+        ContentSnapshotReader content,
         ILogger<SnapshotCaptureService> logger)
     {
         _registry = Ensure.NotNull(registry, nameof(registry));
@@ -51,13 +53,21 @@ public sealed class SnapshotCaptureService : ISnapshotCaptureService
         _module = Ensure.NotNull(module, nameof(module));
         _umbracoVersion = Ensure.NotNull(umbracoVersion, nameof(umbracoVersion));
         _integrity = Ensure.NotNull(integrity, nameof(integrity));
+        _content = Ensure.NotNull(content, nameof(content));
         _logger = Ensure.NotNull(logger, nameof(logger));
     }
 
-    public async Task<EnvironmentSnapshot> CaptureAsync(
+    public Task<EnvironmentSnapshot> CaptureAsync(
         Guid environmentId,
         string? actor = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        CaptureAsync(environmentId, scope: null, actor, cancellationToken);
+
+    public async Task<EnvironmentSnapshot> CaptureAsync(
+        Guid environmentId,
+        ContentScope? scope,
+        string? actor,
+        CancellationToken cancellationToken)
     {
         ManagedEnvironment environment = await _registry.GetByIdAsync(environmentId, cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException($"Environment '{environmentId}' was not found.");
@@ -71,8 +81,8 @@ public sealed class SnapshotCaptureService : ISnapshotCaptureService
         {
             bool local = IsLocalTarget(environment);
             EnvironmentSnapshot snapshot = local
-                ? await CaptureLocalAsync(environment, cancellationToken).ConfigureAwait(false)
-                : await CaptureRemoteAsync(environment, cancellationToken).ConfigureAwait(false);
+                ? await CaptureLocalAsync(environment, scope, cancellationToken).ConfigureAwait(false)
+                : await CaptureRemoteAsync(environment, scope, cancellationToken).ConfigureAwait(false);
 
             if (snapshot.IsSuccessful)
             {
@@ -107,7 +117,9 @@ public sealed class SnapshotCaptureService : ISnapshotCaptureService
     public Task<int> CountAsync(Guid environmentId, CancellationToken cancellationToken = default) =>
         _store.CountAsync(environmentId, cancellationToken);
 
-    public async Task<EnvironmentSnapshot> BuildLocalInstallSnapshotAsync(CancellationToken cancellationToken = default)
+    public async Task<EnvironmentSnapshot> BuildLocalInstallSnapshotAsync(
+        ContentScope? scope = null,
+        CancellationToken cancellationToken = default)
     {
         // Sentinel environment id for ephemeral local install snapshots (not persisted by this method).
         var localEnvironment = new ManagedEnvironment(
@@ -122,7 +134,7 @@ public sealed class SnapshotCaptureService : ISnapshotCaptureService
             updatedBy: null,
             EnvironmentConnectionState.Empty);
 
-        return await CaptureLocalAsync(localEnvironment, cancellationToken).ConfigureAwait(false);
+        return await CaptureLocalAsync(localEnvironment, scope, cancellationToken).ConfigureAwait(false);
     }
 
     private bool IsLocalTarget(ManagedEnvironment environment)
@@ -152,6 +164,7 @@ public sealed class SnapshotCaptureService : ISnapshotCaptureService
 
     private async Task<EnvironmentSnapshot> CaptureLocalAsync(
         ManagedEnvironment environment,
+        ContentScope? scope,
         CancellationToken cancellationToken)
     {
         var items = new List<SnapshotItem>();
@@ -212,6 +225,20 @@ public sealed class SnapshotCaptureService : ISnapshotCaptureService
             }
         }
 
+        if (scope is not null)
+        {
+            var sw = Stopwatch.StartNew();
+            try
+            {
+                items.AddRange(await _content.ReadAsync(scope, cancellationToken).ConfigureAwait(false));
+                timings["Content"] = sw.ElapsedMilliseconds;
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Fail(environment, "ContentNotRead", ex.Message);
+            }
+        }
+
         total.Stop();
         timings["__total"] = total.ElapsedMilliseconds;
         _logger.LogInformation(
@@ -230,11 +257,13 @@ public sealed class SnapshotCaptureService : ISnapshotCaptureService
             _options.CurrentValue.LocalIdentity,
             _umbracoVersion.Version.ToString(3),
             _module.Version,
-            collectorDurationsMs: timings);
+            collectorDurationsMs: timings,
+            scope: scope);
     }
 
     private async Task<EnvironmentSnapshot> CaptureRemoteAsync(
         ManagedEnvironment environment,
+        ContentScope? scope,
         CancellationToken cancellationToken)
     {
         if (environment.Endpoint is null)
@@ -288,7 +317,7 @@ public sealed class SnapshotCaptureService : ISnapshotCaptureService
                     $"Expected {environment.Connection.VerifiedRemoteIdentity}, detected {identity.Identity}.");
             }
 
-            EnvironmentSnapshot remote = await _remoteClient.GetSnapshotAsync(request, cancellationToken)
+            EnvironmentSnapshot remote = await _remoteClient.GetSnapshotAsync(request, scope, cancellationToken)
                 .ConfigureAwait(false);
 
             // Re-bind to local registration id while preserving remote identity + state fingerprint.
@@ -305,7 +334,8 @@ public sealed class SnapshotCaptureService : ISnapshotCaptureService
                 remote.StateFingerprint,
                 remote.ErrorCode,
                 remote.ErrorMessage,
-                remote.CollectorDurationsMs);
+                remote.CollectorDurationsMs,
+                scope);
 
             SnapshotIntegrityValidator.ValidationResult validation = _integrity.Validate(
                 rebound,

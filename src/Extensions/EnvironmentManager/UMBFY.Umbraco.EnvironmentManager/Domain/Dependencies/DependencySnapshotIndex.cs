@@ -36,7 +36,7 @@ public sealed class DependencySnapshotIndex
 
             if (!string.IsNullOrWhiteSpace(item.LogicalAlias))
             {
-                var kindKey = (item.Kind, item.LogicalAlias);
+                var kindKey = (item.Kind, Normalize(item.Kind, item.LogicalAlias));
                 if (!_byKindAlias.TryGetValue(kindKey, out List<SnapshotItem>? byKind))
                 {
                     byKind = [];
@@ -78,7 +78,7 @@ public sealed class DependencySnapshotIndex
     {
         if (expectedKind is not null)
         {
-            return _byKindAlias.TryGetValue((expectedKind.Value, alias), out List<SnapshotItem>? list)
+            return _byKindAlias.TryGetValue((expectedKind.Value, Normalize(expectedKind.Value, alias)), out List<SnapshotItem>? list)
                 ? list
                 : Array.Empty<SnapshotItem>();
         }
@@ -102,6 +102,10 @@ public sealed class DependencySnapshotIndex
             ? any
             : Array.Empty<SnapshotItem>();
     }
+
+    /// <summary>ISO codes are the same in any case: content has them in lower case.</summary>
+    private static string Normalize(SnapshotItemKind kind, string alias) =>
+        kind == SnapshotItemKind.Language ? alias.ToLowerInvariant() : alias;
 
     private static bool TryParseKey(string stableKey, out Guid key)
     {

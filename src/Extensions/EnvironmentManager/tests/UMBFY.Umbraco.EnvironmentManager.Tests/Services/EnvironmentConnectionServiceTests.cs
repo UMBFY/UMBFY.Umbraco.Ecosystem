@@ -194,7 +194,7 @@ public sealed class EnvironmentConnectionServiceTests
             return Task.FromResult(_capabilities!);
         }
 
-        public Task<EnvironmentSnapshot> GetSnapshotAsync(RemoteConnectionRequest request, CancellationToken cancellationToken = default)
+        public Task<EnvironmentSnapshot> GetSnapshotAsync(RemoteConnectionRequest request, ContentScope? scope = null, CancellationToken cancellationToken = default)
         {
             if (_exception is not null)
             {

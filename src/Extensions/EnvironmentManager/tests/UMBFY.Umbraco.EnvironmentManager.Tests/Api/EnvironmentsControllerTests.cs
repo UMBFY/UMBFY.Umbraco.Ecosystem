@@ -223,7 +223,7 @@ public sealed class EnvironmentsControllerTests
         public Task<RemoteCapabilitiesResponse> GetCapabilitiesAsync(RemoteConnectionRequest request, CancellationToken cancellationToken = default) =>
             Task.FromResult(new RemoteCapabilitiesResponse(1, ["Health", "Identity", "CapabilityDiscovery", "Snapshot"]));
 
-        public Task<EnvironmentSnapshot> GetSnapshotAsync(RemoteConnectionRequest request, CancellationToken cancellationToken = default) =>
+        public Task<EnvironmentSnapshot> GetSnapshotAsync(RemoteConnectionRequest request, ContentScope? scope = null, CancellationToken cancellationToken = default) =>
             Task.FromResult(new EnvironmentSnapshot(
                 Guid.NewGuid(),
                 Guid.NewGuid(),

@@ -1,4 +1,6 @@
+using UMBFY.Umbraco.EnvironmentManager.Domain.Comparison;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Deploy;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
 
 namespace UMBFY.Umbraco.EnvironmentManager.Api.Models;
 
@@ -7,6 +9,24 @@ public sealed class DeployPreviewRequestModel
     public Guid SourceEnvironmentId { get; set; }
 
     public Guid TargetEnvironmentId { get; set; }
+
+    /// <summary>The content and media to deploy. Without it the schema of the two sites is compared.</summary>
+    public DeployContentRequestModel? Content { get; set; }
+}
+
+public sealed class DeployContentRequestModel
+{
+    /// <summary>Keys of documents. The empty key is the root of the tree.</summary>
+    public IReadOnlyList<Guid> Documents { get; set; } = [];
+
+    /// <summary>Keys of media. The empty key is the root of the tree.</summary>
+    public IReadOnlyList<Guid> Media { get; set; } = [];
+
+    /// <summary>Everything below them as well.</summary>
+    public bool Descendants { get; set; }
+
+    /// <summary>The media the documents use as well.</summary>
+    public bool LinkedMedia { get; set; }
 }
 
 public sealed class DeployRequestModel
@@ -35,6 +55,9 @@ public sealed class DeployPreviewResponseModel
     public int UnchangedCount { get; set; }
 
     public IReadOnlyList<ComparisonDifferenceResponseModel> Differences { get; set; } = [];
+
+    /// <summary>What to know before overwriting an item, by the stable key of its difference.</summary>
+    public IReadOnlyDictionary<string, string> Warnings { get; set; } = new Dictionary<string, string>();
 }
 
 public sealed class DeployOutcomeResponseModel
@@ -84,12 +107,25 @@ public sealed class PendingDeploymentResponseModel
 
 public static class DeployMapper
 {
+    /// <summary>Null when nothing was picked.</summary>
+    public static ContentScope? Map(DeployContentRequestModel? content) =>
+        content is null || (content.Documents.Count == 0 && content.Media.Count == 0)
+            ? null
+            : new ContentScope
+            {
+                Documents = content.Documents,
+                Media = content.Media,
+                Descendants = content.Descendants,
+                LinkedMedia = content.LinkedMedia,
+            };
+
     public static DeployPreviewResponseModel Map(DeployPreview preview) => new()
     {
         ComparisonId = preview.Comparison?.Id,
         Rule = preview.Rule.ToString(),
         RefusalReason = preview.RefusalReason,
-        UnchangedCount = (preview.Comparison?.Differences.Count ?? 0) - preview.Differences.Count,
+        UnchangedCount = preview.Comparison?.Differences.Count(d => d.State == DifferenceState.Unchanged) ?? 0,
+        Warnings = preview.Warnings,
         Differences = preview.Differences.Select(ComparisonMapper.MapDifference).ToArray(),
     };
 

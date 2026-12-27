@@ -11,7 +11,7 @@ Bootstrap a **near-empty** target from a source environment using comparison + p
 
 ## Honesty
 
-- Does **not** sync content/media
+- Does **not** bring content or media; [push](content.md) those afterwards
 - Composition / Domain standalone mutation remains unsupported
 - Same-host live proof may use a synthetic empty target for preview/plan only
 - Full execute against a second empty host is a dual-host scenario

@@ -21,6 +21,7 @@ public interface IRemoteEnvironmentClient
 
     Task<EnvironmentSnapshot> GetSnapshotAsync(
         RemoteConnectionRequest request,
+        ContentScope? scope = null,
         CancellationToken cancellationToken = default);
 }
 

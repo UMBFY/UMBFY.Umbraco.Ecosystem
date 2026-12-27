@@ -31,6 +31,7 @@ public sealed class RemoteProtocolController : ControllerBase
     private readonly IOptionsMonitor<EnvironmentManagerOptions> _options;
     private readonly IEnvironmentClusterProvider? _cluster;
     private readonly ILocalNodeIdentity? _localNode;
+    private readonly ContentFileStore _files;
 
     public RemoteProtocolController(
         LocalEnvironmentHealthService local,
@@ -39,6 +40,7 @@ public sealed class RemoteProtocolController : ControllerBase
         IDeploymentStore deployments,
         InboundAccessResolver access,
         IOptionsMonitor<EnvironmentManagerOptions> options,
+        ContentFileStore files,
         IEnvironmentClusterProvider? cluster = null,
         ILocalNodeIdentity? localNode = null)
     {
@@ -48,6 +50,7 @@ public sealed class RemoteProtocolController : ControllerBase
         _deployments = deployments;
         _access = access;
         _options = options;
+        _files = files;
         _cluster = cluster;
         _localNode = localNode;
     }
@@ -181,7 +184,59 @@ public sealed class RemoteProtocolController : ControllerBase
     [ProducesResponseType(typeof(RemoteSnapshotResponseModel), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
-    public async Task<IActionResult> GetSnapshot(CancellationToken cancellationToken = default)
+    public Task<IActionResult> GetSnapshot(CancellationToken cancellationToken = default) =>
+        SnapshotAsync(scope: null, cancellationToken);
+
+    /// <summary>As above, with the content and media of <paramref name="scope"/>. Changes nothing.</summary>
+    [HttpPost("snapshot")]
+    [ProducesResponseType(typeof(RemoteSnapshotResponseModel), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> GetContentSnapshot(
+        [FromBody] ContentScope scope,
+        CancellationToken cancellationToken = default) =>
+        // Content always takes a key: AllowUnauthenticatedRemoteReads was only ever about the schema.
+        await ResolveAccessAsync().ConfigureAwait(false) == InboundAccess.None
+            ? Unauthorized()
+            : await SnapshotAsync(scope, cancellationToken).ConfigureAwait(false);
+
+    /// <summary>A file that the given item uses.</summary>
+    [HttpGet(ContentFileTransfer.FileRoute)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetContentFile(SnapshotItemKind kind, Guid key, string path)
+    {
+        if (await ResolveAccessAsync().ConfigureAwait(false) == InboundAccess.None)
+        {
+            return Unauthorized();
+        }
+
+        Stream? file = await _files.OpenAsync(kind, key, path).ConfigureAwait(false);
+        return file is null ? NotFound() : File(file, "application/octet-stream");
+    }
+
+    /// <summary>Stores a file for an item that is deployed next. Follows the upload rules of this site.</summary>
+    [HttpPut(ContentFileTransfer.FileRoute)]
+    [DisableRequestSizeLimit]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> PutContentFile(string path, string sha256, CancellationToken cancellationToken = default)
+    {
+        if (DenyChange(await ResolveAccessAsync().ConfigureAwait(false)) is { } denied)
+        {
+            return denied;
+        }
+
+        string? problem = await _files.SaveAsync(path, sha256, Request.Body, cancellationToken).ConfigureAwait(false);
+        return problem is null
+            ? NoContent()
+            : new ContentResult { StatusCode = StatusCodes.Status422UnprocessableEntity, Content = problem, ContentType = "text/plain" };
+    }
+
+    private async Task<IActionResult> SnapshotAsync(ContentScope? scope, CancellationToken cancellationToken)
     {
         if (!await IsRemoteAuthorizedAsync().ConfigureAwait(false))
         {
@@ -194,7 +249,7 @@ public sealed class RemoteProtocolController : ControllerBase
         }
 
         EnvironmentSnapshot snapshot = await _snapshots
-            .BuildLocalInstallSnapshotAsync(cancellationToken)
+            .BuildLocalInstallSnapshotAsync(scope, cancellationToken)
             .ConfigureAwait(false);
 
         RemoteIdentityPayload identity = _local.GetIdentity();
@@ -240,20 +295,9 @@ public sealed class RemoteProtocolController : ControllerBase
         [FromBody] RemoteMutationStepRequestModel request,
         CancellationToken cancellationToken = default)
     {
-        switch (await ResolveAccessAsync().ConfigureAwait(false))
+        if (DenyChange(await ResolveAccessAsync().ConfigureAwait(false)) is { } denied)
         {
-            case InboundAccess.None:
-                return Unauthorized();
-            case InboundAccess.Read:
-                return StatusCode(
-                    StatusCodes.Status403Forbidden,
-                    new
-                    {
-                        errorCode = InboundAccessResolver.NotAcceptedErrorCode,
-                        message = _options.CurrentValue.AllowInboundDeployments
-                            ? "This key can only compare. Create a connection code that allows deployments on the target site."
-                            : "The target site does not accept deployments. Turn on \"Accept deployments\" in its Environment Manager settings.",
-                    });
+            return denied;
         }
 
         if (!_options.CurrentValue.Enabled || request is null)
@@ -332,6 +376,22 @@ public sealed class RemoteProtocolController : ControllerBase
             Replay = false,
         });
     }
+
+    /// <summary>Null when the caller may change this site.</summary>
+    private IActionResult? DenyChange(InboundAccess access) => access switch
+    {
+        InboundAccess.Deploy => null,
+        InboundAccess.None => Unauthorized(),
+        _ => StatusCode(
+            StatusCodes.Status403Forbidden,
+            new
+            {
+                errorCode = InboundAccessResolver.NotAcceptedErrorCode,
+                message = _options.CurrentValue.AllowInboundDeployments
+                    ? "This key can only compare. Create a connection code that allows deployments on the target site."
+                    : "The target site does not accept deployments. Turn on \"Accept deployments\" in its Environment Manager settings.",
+            }),
+    };
 
     private async Task<bool> IsRemoteAuthorizedAsync()
     {

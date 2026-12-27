@@ -12,6 +12,16 @@ export type DeployPreviewDto = {
   refusalReason?: string | null;
   unchangedCount: number;
   differences: ComparisonDifferenceDto[];
+  /** What to know before overwriting an item, by the stable key of its difference. */
+  warnings?: Record<string, string>;
+};
+
+/** Documents and media to deploy, by key. The empty key is the root of the tree. */
+export type DeployContentDto = {
+  documents: string[];
+  media: string[];
+  descendants: boolean;
+  linkedMedia: boolean;
 };
 
 export type DeployStatus =
@@ -52,7 +62,7 @@ const post = <T>(getConfig: GetConfig, path: string, body: unknown, signal?: Abo
 /** Reads both sites as they are now. Changes nothing. */
 export function previewDeploy(
   getConfig: GetConfig,
-  body: { sourceEnvironmentId: string; targetEnvironmentId: string },
+  body: { sourceEnvironmentId: string; targetEnvironmentId: string; content?: DeployContentDto },
   signal?: AbortSignal,
 ): Promise<DeployPreviewDto> {
   return post(getConfig, "deploy/preview", body, signal);

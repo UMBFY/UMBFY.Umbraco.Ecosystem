@@ -26,9 +26,10 @@ const difference = (name: string, state: string, kind = "DocumentType") => ({
 let answers: Record<string, unknown>;
 let calls: Array<{ path: string; body?: Record<string, unknown> }>;
 
-async function mount(): Promise<HTMLElement & { updateComplete: Promise<unknown> }> {
+async function mount(properties: object = {}): Promise<HTMLElement & { updateComplete: Promise<unknown> }> {
   const element = new UmbfyEnvironmentManagerDeployElement();
   Object.assign(element, {
+    ...properties,
     getContext: async () => ({ getOpenApiConfiguration: () => ({ token: async () => "token" }) }),
   });
   document.body.append(element);
@@ -171,5 +172,64 @@ describe("deploy screen", () => {
       destructiveAcknowledged: true,
       criticalRiskAcknowledged: false,
     });
+  });
+});
+
+describe("deploying from a tree", () => {
+  const item = (more: object = {}) => ({
+    item: { direction: "push", entityType: "document", key: "page", name: "this content", ...more },
+  });
+  const previews = () => calls.filter((c) => c.path === "deploy/preview").map((c) => c.body!);
+
+  it("compares only the picked document, with the media it uses", async () => {
+    await mount(item());
+    expect(previews()).toEqual([
+      {
+        sourceEnvironmentId: "local",
+        targetEnvironmentId: "live",
+        content: { documents: ["page"], media: [], descendants: false, linkedMedia: true },
+      },
+    ]);
+  });
+
+  it("pulls into this site", async () => {
+    await mount(item({ direction: "pull", entityType: "media" }));
+    expect(previews()[0]).toMatchObject({
+      sourceEnvironmentId: "live",
+      targetEnvironmentId: "local",
+      content: { documents: [], media: ["page"], linkedMedia: false },
+    });
+  });
+
+  it("compares again with everything below it", async () => {
+    const element = await mount(item());
+    const below = find<HTMLInputElement>(element, ".options input[type=checkbox]")!;
+    below.checked = true;
+    below.dispatchEvent(new Event("change"));
+    await settle(element);
+    expect(previews()[1]).toMatchObject({ content: { descendants: true } });
+  });
+
+  it("takes the whole tree from the root", async () => {
+    await mount(item({ entityType: "document-root", key: null }));
+    expect(previews()[0].content).toMatchObject({ documents: ["00000000-0000-0000-0000-000000000000"], descendants: true });
+  });
+
+  it("shows only the picked document type", async () => {
+    answers["deploy/preview"] = {
+      comparisonId: "comparison",
+      rule: "Direct",
+      unchangedCount: 0,
+      differences: [difference("documenttype:page", "Modified"), difference("documenttype:other", "Modified")],
+    };
+    const element = await mount(item({ entityType: "document-type" }));
+    expect(previews()[0].content).toBeUndefined();
+    expect([...element.shadowRoot!.querySelectorAll(".group li")]).toHaveLength(1);
+  });
+
+  it("warns about edits on the target", async () => {
+    Object.assign(answers["deploy/preview"] as object, { warnings: { News: "Edited on Live since it was last deployed there." } });
+    const element = await mount(item());
+    expect(find(element, ".warning")?.textContent).toContain("Edited on Live");
   });
 });

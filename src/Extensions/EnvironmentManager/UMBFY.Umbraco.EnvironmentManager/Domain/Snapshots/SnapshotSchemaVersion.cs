@@ -5,9 +5,9 @@ namespace UMBFY.Umbraco.EnvironmentManager.Domain.Snapshots;
 /// </summary>
 public static class SnapshotSchemaVersion
 {
-    public const int Current = 1;
+    public const int Current = 2;
 
-    public const string CurrentLabel = "1";
+    public const string CurrentLabel = "2";
 
     public static bool IsCompatible(int remoteSchemaVersion) =>
         remoteSchemaVersion == Current;

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using UMBFY.Umbraco.EnvironmentManager.Api;
+using UMBFY.Umbraco.EnvironmentManager.Api.Models;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
 using UMBFY.Umbraco.EnvironmentManager.Tests.Helpers;
 using Umbraco.Cms.Core.Models.Membership;
@@ -32,6 +33,7 @@ public sealed class ManagementEndpointPermissionTests
         { "approvals/reject", EnvironmentManagerPermissions.ApprovePromotion },
         { "approvals/cancel", EnvironmentManagerPermissions.ExecutePromotion },
         { "deployments/cancel", EnvironmentManagerPermissions.ExecutePromotion },
+        { "deploy/content", EnvironmentManagerPermissions.ExecutePromotion },
         { "deploy/approved", EnvironmentManagerPermissions.ExecutePromotion },
     };
 
@@ -102,7 +104,9 @@ public sealed class ManagementEndpointPermissionTests
             "approvals/approve" => approvals.Approve(id, null),
             "approvals/reject" => approvals.Reject(id, null),
             "approvals/cancel" => approvals.Cancel(id, null),
-            "deploy/approved" => new DeployController(null!, null!, null!, null!, null!, security).DeployApproved(id),
+            "deploy/approved" => new DeployController(null!, null!, null!, null!, null!, null!, security).DeployApproved(id),
+            "deploy/content" => new DeployController(null!, null!, null!, null!, null!, null!, security).Preview(
+                new DeployPreviewRequestModel { Content = new DeployContentRequestModel { Documents = [id] } }),
             "deployments/cancel" => new DeploymentsController(null!, null!, null!, null!, security).Cancel(id),
             _ => throw new ArgumentOutOfRangeException(nameof(endpoint)),
         };

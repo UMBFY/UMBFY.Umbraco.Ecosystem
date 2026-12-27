@@ -63,6 +63,12 @@ public sealed class SnapshotDto
     [NullSetting(NullSetting = NullSettings.Null)]
     [SpecialDbType(SpecialDbTypes.NVARCHARMAX)]
     public string? CollectorDurationsJson { get; set; }
+
+    /// <summary>The content scope as JSON; null for a snapshot of the schema.</summary>
+    [Column("contentScope")]
+    [NullSetting(NullSetting = NullSettings.Null)]
+    [SpecialDbType(SpecialDbTypes.NVARCHARMAX)]
+    public string? ContentScope { get; set; }
 }
 
 /// <summary>Normalized snapshot items belonging to a snapshot.</summary>

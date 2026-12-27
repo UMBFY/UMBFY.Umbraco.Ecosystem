@@ -16,11 +16,13 @@ Supported V1 schema kinds for promotion / recovery:
 
 - Document Types, Element Types, Data Types, Templates, Dictionary Items, Languages
 
+Content and media, with their files: see [Push and pull](operations/content.md).
+
 Composition relationships apply via owning type updates. Standalone Domain CUD is unsupported in V1.
 
 ## What is not managed
 
-- Content and media synchronization
+- Members, users, media types, hostnames and public access
 - Application binary / NuGet deployment
 - Full database backup or restore
 - Undocumented Umbraco cache invalidation APIs

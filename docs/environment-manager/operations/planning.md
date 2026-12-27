@@ -15,4 +15,4 @@ Later execution accepts only the plan id. The server loads the persisted plan; c
 
 ## Unsupported operations
 
-Composition standalone CUD and Domain CUD remain blocked (never faked). Content/media are out of scope.
+Composition standalone CUD and Domain CUD remain blocked (never faked). Content and media are planned like schema; see [Push and pull](content.md).

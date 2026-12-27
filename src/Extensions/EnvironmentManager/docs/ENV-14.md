@@ -19,7 +19,7 @@ ENV-14 packages Environment Manager as **1.0.0-rc.1** with commercial licensing,
 - No Marketplace approval claim
 - No public NuGet publication claim
 - No live cloud certification claim
-- No content/media sync, app binary deploy, or full DB restore
+- No app binary deploy, or full DB restore
 - Hub not required for Free capabilities
 
 ## Credential separation

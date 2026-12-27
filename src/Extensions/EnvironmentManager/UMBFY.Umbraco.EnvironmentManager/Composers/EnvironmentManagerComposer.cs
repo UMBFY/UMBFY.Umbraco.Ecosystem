@@ -92,6 +92,13 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<IRemoteMutationGateway, DenyRemoteMutationGateway>();
         builder.Services.AddSingleton<IRemoteMutationStepClient, HttpRemoteMutationStepClient>();
         builder.Services.AddSingleton<ISchemaMutationAdapter, LocalUmbracoSchemaMutationAdapter>();
+        builder.Services.AddSingleton<TargetStepApplier>();
+        builder.Services.AddSingleton<LocalSchemaMutations>();
+        builder.Services.AddSingleton<LocalContentMutations>();
+        builder.Services.AddSingleton<ContentSnapshotReader>();
+        builder.Services.AddSingleton<ContentFileStore>();
+        builder.Services.AddSingleton<ContentScopeAccess>();
+        builder.Services.AddSingleton<IContentFileTransfer, ContentFileTransfer>();
         builder.Services.AddSingleton<RemoteEndpointValidator>();
         builder.Services.AddSingleton<ISensitiveConfigurationFilter, SensitiveConfigurationFilter>();
         builder.Services.AddSingleton<SnapshotIntegrityValidator>();
@@ -113,6 +120,7 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<IDependencyExtractor, DictionaryDependencyExtractor>();
         builder.Services.AddSingleton<IDependencyExtractor, LanguageDependencyExtractor>();
         builder.Services.AddSingleton<IDependencyExtractor, DomainDependencyExtractor>();
+        builder.Services.AddSingleton<IDependencyExtractor, ContentDependencyExtractor>();
         builder.Services.AddSingleton<DependencyAnalysisEngine>();
         builder.Services.AddSingleton<IEnvironmentDependencyService, EnvironmentDependencyService>();
         builder.Services.AddSingleton<IImpactRule, ChangeNatureRiskRule>();

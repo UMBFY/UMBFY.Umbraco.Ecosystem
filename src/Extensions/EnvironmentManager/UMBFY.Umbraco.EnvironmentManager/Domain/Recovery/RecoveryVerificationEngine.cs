@@ -121,7 +121,7 @@ public sealed class RecoveryVerificationEngine
                 ? byStable
                 : observed.Items.FirstOrDefault(i =>
                     string.Equals(i.StableKey, step.Identity, StringComparison.Ordinal)
-                    || (!string.IsNullOrWhiteSpace(i.LogicalAlias)
+                    || (i.Kind == step.Kind
                         && string.Equals(i.LogicalAlias, step.Identity, StringComparison.OrdinalIgnoreCase)));
 
             StepVerificationStatus status;

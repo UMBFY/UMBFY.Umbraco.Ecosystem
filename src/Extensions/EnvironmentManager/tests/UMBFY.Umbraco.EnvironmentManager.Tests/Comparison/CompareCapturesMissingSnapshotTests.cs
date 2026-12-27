@@ -194,6 +194,12 @@ public sealed class CompareCapturesMissingSnapshotTests
 
         public Task<EnvironmentSnapshot?> GetLatestSuccessfulAsync(
             Guid environmentId,
+            ContentScope? scope,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<EnvironmentSnapshot?> GetLatestSuccessfulAsync(
+            Guid environmentId,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(Latest.TryGetValue(environmentId, out EnvironmentSnapshot? s) ? s : null);
 
@@ -264,6 +270,13 @@ public sealed class CompareCapturesMissingSnapshotTests
 
         public Task<EnvironmentSnapshot> CaptureAsync(
             Guid environmentId,
+            ContentScope? scope,
+            string? actor,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<EnvironmentSnapshot> CaptureAsync(
+            Guid environmentId,
             string? actor = null,
             CancellationToken cancellationToken = default)
         {
@@ -272,7 +285,7 @@ public sealed class CompareCapturesMissingSnapshotTests
             return Task.FromResult(Result(environmentId));
         }
 
-        public Task<EnvironmentSnapshot> BuildLocalInstallSnapshotAsync(CancellationToken cancellationToken = default) =>
+        public Task<EnvironmentSnapshot> BuildLocalInstallSnapshotAsync(ContentScope? scope = null, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
         public Task<EnvironmentSnapshot?> GetAsync(

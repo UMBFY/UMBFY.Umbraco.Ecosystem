@@ -35,6 +35,7 @@ public sealed class DependencyAnalysisEngine
         new DictionaryDependencyExtractor(),
         new LanguageDependencyExtractor(),
         new DomainDependencyExtractor(),
+        new ContentDependencyExtractor(),
     ];
 
     public DependencyAnalysis AnalyzeSnapshot(
