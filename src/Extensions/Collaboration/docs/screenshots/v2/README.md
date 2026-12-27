@@ -53,3 +53,22 @@ The local host's existing header logo did not render; the native workspace and i
 | Native status buttons in workspace | [Discussion filters](umbraco-18-discussion-filters.png) |
 
 The local host's existing header logo did not render. These captures do not establish clean NuGet install, media/culture variants, SQL Server, Redis/multi-node or U17 browser acceptance for this new slice. Field notes/requests and review/approval workflows remain future work. No credentials, logs or database included.
+
+## Field-level notes and assigned requests — local Umbraco 18.4.0 evidence (27 December 2026)
+
+- Source: `6f5c3c768c66be91a8a968e2c5621beefdafff5f`; typed status activity mapping and regression assertions: `2daec45781004e373cff0b35b2d8525afea73616`.
+- First five screenshots: fresh SQLite disposable project-reference host, Chromium 1440 × 900, 1 browser test passed (1.4 minutes).
+- Last two screenshots: same host on an upgraded copy of the prior chat-validation SQLite database, rebuilt Collaboration assembly, 1 browser test passed (2.0 minutes). Both legacy discussion rows remained intact with null property anchors after migration; the new nullable activity column was present.
+- Backend: targeted discussion tests passed on Umbraco 17 and 18 (20 per channel); client typecheck/lint/build and 69 frontend tests passed. Browser assertions include exact property isolation, invalid field rejection, assigned recipient notifications, active requests after reading, start/submit/review/resolve, property navigation, typed status activity, persistence across reload.
+
+| State | Screenshot |
+| --- | --- |
+| Native field action | [Field action](umbraco-18-field-action.png) |
+| Field-specific notes | [Notes](umbraco-18-field-notes.png) |
+| Assign a change request | [Request form](umbraco-18-field-request-form.png) |
+| Recipient notification | [Notification](umbraco-18-assigned-field-notification.png) |
+| Pending requests after reading messages | [Requests](umbraco-18-pending-field-requests.png) |
+| Submitted for review | [Awaiting review](umbraco-18-field-awaiting-review.png) |
+| Resolved request and typed history | [Activity](umbraco-18-field-resolved-activity.png) |
+
+The first five captures precede the status-label mapping correction; that correction is visible in the final two captures. The pre-existing missing host header logo is unchanged. U17 browser and SQL Server, clean NuGet install, media/variant browser coverage, load and multi-node acceptance remain release gates. Full local verification was stopped because Redis was unavailable; targeted suites and architecture checks passed. Field requests are editorial feedback, not revision-bound publish approvals. No credentials, tokens, logs or database are included.
