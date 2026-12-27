@@ -40,6 +40,7 @@ describe("site builder editors", () => {
       "Umbraco.TrueFalse",
       "Umbraco.ColorPicker.EyeDropper",
       "Umbraco.DropDown.Flexible",
+      "Umbfy.StarterKit.SectionSurfaceColour",
     ]);
   });
 

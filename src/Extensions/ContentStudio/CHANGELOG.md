@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Next
+- **Fixed:** ordinary Umbraco saves use a writer-first guard on SQLite to avoid the automatic-relations read-to-write lock race that interrupted the Content Studio host tests. Content Studio and Starter Kit now share the existing writer-first guard, registered once when both are installed; there is no sibling package dependency or additional SQL statement on SQL Server.
 - **Changed:** Business & Brand is new. Every question says what it is for and shows an example, the seven answers that matter
   most are listed first, and everything is saved with one button. The page says whether AI uses the profile, on which websites,
   and which answers AI never gets (contact details, legal name, logos, colours, fonts and notes).

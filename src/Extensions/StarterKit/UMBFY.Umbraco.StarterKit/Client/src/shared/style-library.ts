@@ -1,3 +1,4 @@
+import { resolveSectionSurface } from "./section-surface-colours.js";
 import { contrastRatio, type DesignPalette } from "../api/design.api.js";
 
 /**
@@ -285,13 +286,17 @@ export function sectionLook(own: Record<string, unknown>, base: Record<string, u
   };
 
   const schemeId = str("scheme");
-  const scheme = palette?.schemes.find((s) => s.id === schemeId);
+  const gradientFrom = str("gradientFrom");
+  const gradientTo = str("gradientTo");
+  const generatedGradient = !schemeId && gradientTo && (gradientFrom.startsWith("#") || gradientFrom.startsWith("shade:"));
+  const scheme = resolveSectionSurface(schemeId || (generatedGradient ? gradientFrom : ""), palette);
+  const generated = schemeId.startsWith("#") || schemeId.startsWith("shade:") || !!generatedGradient;
   const surface = scheme?.background ?? "#ffffff";
   const ink = scheme?.foreground ?? "#1f2937";
 
   let background = surface;
-  const from = paintColour(get("gradientFrom"), palette, true);
-  const to = paintColour(get("gradientTo"), palette, true);
+  const from = resolveSectionSurface(gradientFrom, palette)?.background;
+  const to = resolveSectionSurface(gradientTo, palette)?.background;
   if (from && to) background = gradientCss(get("gradientType"), get("gradientAngle"), from, to);
 
   const text = paintColour(get("textColor"), palette, false) ?? ink;
@@ -308,12 +313,12 @@ export function sectionLook(own: Record<string, unknown>, base: Record<string, u
 
   return {
     background,
-    heading: paintColour(get("headingColor"), palette, false) ?? text,
+    heading: paintColour(get("headingColor"), palette, false) ?? (generated ? ink : text),
     text,
     muted: paintColour(get("mutedColor"), palette, false) ?? scheme?.muted ?? text,
-    eyebrow: paintColour(get("eyebrowColor"), palette, false) ?? link,
+    eyebrow: paintColour(get("eyebrowColor"), palette, false) ?? (generated ? ink : link),
     link,
-    linkHover: paintColour(get("linkHoverColor"), palette, false) ?? scheme?.hover ?? link,
+    linkHover: paintColour(get("linkHoverColor"), palette, false) ?? (generated ? ink : scheme?.hover) ?? link,
     marker: paintColour(get("markerColor"), palette, false) ?? link,
     highlight: paintColour(get("highlightColor"), palette, true) ?? "rgba(250,204,21,.45)",
     highlightText: paintColour(get("highlightTextColor"), palette, false) ?? text,

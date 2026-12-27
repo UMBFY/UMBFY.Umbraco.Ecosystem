@@ -19,6 +19,10 @@
 
 ### Fixed
 
+- **Fresh-site provisioning could fail after creating a document type.** Concurrent background readers could repopulate
+  Umbraco’s content-type caches before the schema write committed. The installer now invalidates the composition and
+  document-type caches after a successful write and performs a bounded, identity-checked reload if necessary.
+
 - **"database is locked" when a website is created on SQLite (RELEASE-GATES §26, root cause).**
   - Cause: after each save, Umbraco updates the item's automatic relations in a transaction of its own that reads, then deletes, and takes no lock. Umbraco opens SQLite transactions as deferred, and SQLite cannot make a transaction that has read into a writer once another connection has committed since (`SQLITE_BUSY_SNAPSHOT`, reported as "database is locked"). Umbraco's distributed background-job runner commits to `umbracoDistributedJob` every five seconds on every site, so any save could fail, and a website with the Component Showcase (forty-odd saves) often did. It failed Starter Kit QA's first step in CI.
   - Fix: on SQLite the Starter Kit wraps that Umbraco handler so its transaction starts as the writer (a write that matches no row, as Content Studio's job store does). A writer waits for the lock instead of failing. Same handler, same notifications, same phase; on other databases nothing changes. A startup warning names the handler if a future Umbraco renames it, and a test pins it on Umbraco 17 and 18.
@@ -34,6 +38,28 @@
   - Showcase removal commits each delete on its own for the same reason. It hung the same way in CI. A removal that stops part-way is finished by removing again.
   - Schema: the Starter Kit's data type saves take Umbraco's content-type write lock before they read. Umbraco's data type save takes no lock, and it hung the same way when the schema was installed during website creation.
   - Verified on a Production-mode SQLite host (Umbraco 18): 6 of 6 website creations succeeded in 40–45 s. Before the fix, about 5 of 6 hung.
+
+## 0.106.2
+
+### Changed
+
+- **Heading-style section colour picker.** Section backgrounds and gradient stops now reuse Heading colour's compact editable swatch, HEX field, Clear action and small colour swatches, with eleven dynamically generated shade choices.
+
+### Fixed
+
+- **Dynamic section colours publish successfully.** The section-colour data type keeps its key and single
+  string-array storage but uses a dedicated editor schema that accepts valid colour references and HEX shades,
+  rather than the fixed dropdown membership validator. Existing section selections are preserved on upgrade;
+  other dropdowns continue to validate against their own configured option lists.
+
+## 0.106.1
+
+### Added
+
+- **Section background colours and shades.** Base and named sections now reuse the visual colour swatches for
+  a theme scheme or editable HEX colour, with eleven tints and shades, automatic foreground colours, and a
+  live preview. Theme-linked shades follow changes to the theme; literal custom bases remain fixed. Gradient
+  endpoints use the same picker. Existing section scheme selections and data type keys remain unchanged.
 
 ## 0.106.0
 

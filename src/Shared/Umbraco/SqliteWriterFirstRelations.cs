@@ -6,7 +6,7 @@ using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Infrastructure.Scoping;
 
-namespace UMBFY.Umbraco.StarterKit.Core.Persistence;
+namespace UMBFY.Umbraco.Internal.Persistence;
 
 /// <summary>
 /// Makes Umbraco's automatic-relations update safe on SQLite.
@@ -35,6 +35,21 @@ internal static class SqliteWriterFirstRelations
 
     /// <summary>A write that matches no row: it makes the transaction the writer and changes nothing.</summary>
     internal const string BecomeWriter = $"DELETE FROM {Constants.DatabaseSchema.Tables.Lock} WHERE id IS NULL";
+
+    /// <summary>
+    /// Install the guard once, even when both extensions compile this source into their own assemblies.
+    /// Type identity differs between those assemblies, so the assembly-independent status type name is the marker.
+    /// </summary>
+    internal static void Register(IServiceCollection services)
+    {
+        if (services.Any(d => d.ServiceType.FullName == typeof(SqliteWriterFirstRelationsStatus).FullName))
+        {
+            return;
+        }
+
+        services.AddSingleton(new SqliteWriterFirstRelationsStatus(Wrap(services)));
+        services.AddTransient<INotificationHandler<UmbracoApplicationStartingNotification>, SqliteWriterFirstRelationsStatus.Reporter>();
+    }
 
     /// <summary>
     /// Replaces each registration of Umbraco's relations handler with the wrapper around it. Returns how many
@@ -133,12 +148,12 @@ internal sealed record SqliteWriterFirstRelationsStatus(int Wrapped)
             if (_status.Wrapped > 0)
             {
                 Microsoft.Extensions.Logging.LoggerExtensions.LogDebug(
-                    _logger, "UMBFY Starter Kit: Umbraco's relations update starts as the writer on SQLite ({Count} handlers)", _status.Wrapped);
+                    _logger, "UMBFY: Umbraco's relations update starts as the writer on SQLite ({Count} handlers)", _status.Wrapped);
             }
             else
             {
                 Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(
-                    _logger, "UMBFY Starter Kit: Umbraco's relations handler {Type} was not found, so saves on SQLite are not protected from \"database is locked\"", SqliteWriterFirstRelations.UmbracoHandlerTypeName);
+                    _logger, "UMBFY: Umbraco's relations handler {Type} was not found, so saves on SQLite are not protected from \"database is locked\"", SqliteWriterFirstRelations.UmbracoHandlerTypeName);
             }
         }
     }
