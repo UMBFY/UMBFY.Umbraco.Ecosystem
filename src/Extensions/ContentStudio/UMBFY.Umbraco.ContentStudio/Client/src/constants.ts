@@ -3,6 +3,10 @@ export const CONTENT_STUDIO_ALIAS_PREFIX = "Umbfy.ContentStudio";
 /** Dedicated backoffice section (M3.10.1). Must match ContentStudioConstants.SectionAlias. */
 export const CONTENT_STUDIO_SECTION_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Section`;
 
+/** Joins the UMBFY section (one side navigation for every package). */
+export const CONTENT_STUDIO_NAVIGATION_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Navigation`;
+
+/** The section's own address. Inside the UMBFY section the Hub leads it to `/umbraco/section/umbfy/content-studio`. */
 export const CONTENT_STUDIO_SECTION_PATH = "/umbraco/section/content-studio";
 export const CONTENT_STUDIO_AI_CONNECTORS_HREF = `${CONTENT_STUDIO_SECTION_PATH}/view/ai-connectors`;
 
@@ -41,6 +45,8 @@ export type ContentStudioNavItem = {
   labelKey: string;
   icon: string;
   group: ContentStudioNavGroup;
+  /** The section its management endpoints ask for; without it the page can only say "no access". */
+  requiresSection?: string;
 };
 
 /** Ordered Studio destinations. Keep in sync with manifests.ts sectionViews. */
@@ -128,6 +134,7 @@ export const CONTENT_STUDIO_NAV_ITEMS: readonly ContentStudioNavItem[] = [
     labelKey: "contentStudio_navAiConnectors",
     icon: "icon-plugin",
     group: "manage",
+    requiresSection: "Umb.Section.Settings",
   },
   {
     alias: CONTENT_STUDIO_VIEW_SETTINGS_ALIAS,
@@ -135,6 +142,7 @@ export const CONTENT_STUDIO_NAV_ITEMS: readonly ContentStudioNavItem[] = [
     labelKey: "contentStudio_navSettings",
     icon: "icon-settings",
     group: "manage",
+    requiresSection: "Umb.Section.Settings",
   },
 ] as const;
 

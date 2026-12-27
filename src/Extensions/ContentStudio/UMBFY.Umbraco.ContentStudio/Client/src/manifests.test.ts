@@ -28,6 +28,7 @@ import {
   CONTENT_STUDIO_LOCALIZATION_ALIAS,
   CONTENT_STUDIO_MAPPINGS_PATH,
   CONTENT_STUDIO_NAV_ITEMS,
+  CONTENT_STUDIO_NAVIGATION_ALIAS,
   CONTENT_STUDIO_PROPOSAL_REVIEW_MODAL_ALIAS,
   CONTENT_STUDIO_SECTION_ALIAS,
   CONTENT_STUDIO_VIEW_OVERVIEW_ALIAS,
@@ -43,6 +44,17 @@ describe("Content Studio manifests", () => {
       pathname: "content-studio",
       label: "#contentStudio_sectionLabel",
     });
+  });
+
+  it("joins the UMBFY section with an item for every Studio view", () => {
+    const navigation = bundleManifests.find((m) => m.alias === CONTENT_STUDIO_NAVIGATION_ALIAS) as unknown as {
+      type: string;
+      meta: { section: string; items: Array<{ path: string; requiresSection?: string }> };
+    };
+    expect(navigation.type).toBe("umbfyPackageNavigation");
+    expect(navigation.meta.section).toBe(CONTENT_STUDIO_SECTION_ALIAS);
+    expect(navigation.meta.items.map((i) => i.path)).toEqual(CONTENT_STUDIO_NAV_ITEMS.map((i) => `view/${i.pathname}`));
+    expect(navigation.meta.items.filter((i) => i.requiresSection).map((i) => i.path)).toEqual(["view/ai-connectors", "view/settings"]);
   });
 
   it("registers the grouped Studio section views", () => {

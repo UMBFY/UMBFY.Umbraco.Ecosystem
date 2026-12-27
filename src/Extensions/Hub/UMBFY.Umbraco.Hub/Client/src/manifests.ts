@@ -1,4 +1,5 @@
-import { UMBFY_HUB_SECTION_ALIAS } from "./constants.js";
+import { UMBFY_HUB_SECTION_ALIAS, UMBFY_SECTION_PATHNAME } from "./constants.js";
+import { UMBFY_IN_UMBFY_SECTION_CONDITION } from "./shell/hosted-packages.js";
 
 const sectionCondition = {
   alias: "Umb.Condition.SectionAlias",
@@ -17,6 +18,12 @@ export const manifests: Array<UmbExtensionManifest> = [
     js: () => import("./lang/en.js"),
   },
   {
+    type: "condition",
+    alias: UMBFY_IN_UMBFY_SECTION_CONDITION,
+    name: "Shown In UMBFY Section Condition",
+    api: () => import("./shell/shown-in-umbfy-section.condition.js"),
+  },
+  {
     type: "section",
     alias: UMBFY_HUB_SECTION_ALIAS,
     name: "UMBFY Section",
@@ -24,7 +31,7 @@ export const manifests: Array<UmbExtensionManifest> = [
     element: () => import("./ui/umbfy-hub-section.element.js"),
     meta: {
       label: "#umbfyHub_sectionLabel",
-      pathname: "umbfy",
+      pathname: UMBFY_SECTION_PATHNAME,
     },
   },
   {
@@ -50,6 +57,19 @@ export const manifests: Array<UmbExtensionManifest> = [
       label: "#umbfyHub_navPackages",
       pathname: "packages",
       icon: "icon-box",
+    },
+    conditions: [sectionCondition],
+  },
+  {
+    type: "sectionView",
+    alias: "UMBFY.Hub.SectionView.Licences",
+    name: "UMBFY Hub Licences",
+    element: () => import("./components/hub-licences.element.js"),
+    weight: 85,
+    meta: {
+      label: "#umbfyHub_navLicences",
+      pathname: "licences",
+      icon: "icon-certificate",
     },
     conditions: [sectionCondition],
   },

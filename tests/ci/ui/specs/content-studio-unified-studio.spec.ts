@@ -4,6 +4,7 @@ import { openAiStudio } from "../helpers/content-studio.js";
 import {
   expectOverviewReady,
   expectStudioNavVisible,
+  STUDIO_NAV,
   openStudioSection,
   selectStudioCulture,
   selectStudioWebsite,
@@ -107,7 +108,7 @@ test.describe("Content Studio M3.10.1 Unified Studio", () => {
     await shot(page, "04-studio-ai-workspace");
 
     await page
-      .locator("umbfy-content-studio-section-main-views a")
+      .locator(`${STUDIO_NAV} a`)
       .filter({ hasText: /Health/i })
       .first()
       .click();

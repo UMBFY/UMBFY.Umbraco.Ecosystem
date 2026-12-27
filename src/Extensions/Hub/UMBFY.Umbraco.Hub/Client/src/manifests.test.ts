@@ -11,6 +11,7 @@ describe("UMBFY Hub manifests", () => {
     expect(views.map((view) => view.alias)).toEqual([
       "UMBFY.Hub.SectionView.Overview",
       "UMBFY.Hub.SectionView.Packages",
+      "UMBFY.Hub.SectionView.Licences",
       "UMBFY.Hub.SectionView.Configuration",
       "UMBFY.Hub.SectionView.Support",
     ]);

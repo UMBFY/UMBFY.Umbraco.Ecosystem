@@ -11,6 +11,9 @@ import {
   CONTENT_STUDIO_DOCUMENT_WORKSPACE_ALIAS,
   CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
   CONTENT_STUDIO_LOCALIZATION_ALIAS,
+  CONTENT_STUDIO_NAV_GROUP_LABELS,
+  CONTENT_STUDIO_NAV_ITEMS,
+  CONTENT_STUDIO_NAVIGATION_ALIAS,
   CONTENT_STUDIO_PROPOSAL_REVIEW_MODAL_ALIAS,
   CONTENT_STUDIO_REQUEST_ENTITY_ACTION_ALIAS,
   CONTENT_STUDIO_REQUEST_MODAL_ALIAS,
@@ -61,6 +64,26 @@ export const manifests: Array<UmbExtensionManifest> = [
       pathname: "content-studio",
     },
   },
+
+  // The Hub reads this and shows Content Studio inside the UMBFY section (docs/architecture/adr/0005). Without such a
+  // Hub nothing reads it, and Content Studio keeps its own section.
+  {
+    type: "umbfyPackageNavigation",
+    alias: CONTENT_STUDIO_NAVIGATION_ALIAS,
+    name: "Content Studio Navigation",
+    weight: 100,
+    meta: {
+      label: "#contentStudio_sectionLabel",
+      section: CONTENT_STUDIO_SECTION_ALIAS,
+      items: CONTENT_STUDIO_NAV_ITEMS.map((item) => ({
+        label: `#${item.labelKey}`,
+        icon: item.icon,
+        path: `view/${item.pathname}`,
+        heading: `#${CONTENT_STUDIO_NAV_GROUP_LABELS[item.group]}`,
+        requiresSection: item.requiresSection,
+      })),
+    },
+  } as unknown as UmbExtensionManifest,
 
   // —— Studio section views (grouped navigation) ——
   {

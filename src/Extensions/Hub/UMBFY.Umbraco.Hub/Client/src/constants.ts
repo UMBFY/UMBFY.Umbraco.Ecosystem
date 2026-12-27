@@ -1,5 +1,8 @@
 export const UMBFY_HUB_SECTION_ALIAS = "UMBFY.Hub.Section";
 
+/** The address of the one UMBFY section: `/umbraco/section/umbfy`. */
+export const UMBFY_SECTION_PATHNAME = "umbfy";
+
 /** Hex mark used in Hub content headers/cards. */
 export const UMBFY_LOGO_SRC = "/App_Plugins/UMBFY.Hub/assets/umbfy-logo.png";
 

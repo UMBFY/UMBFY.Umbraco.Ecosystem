@@ -21,14 +21,19 @@ dotnet add package UMBFY.Umbraco.Hub
 
 Restart the site. No Node.js, no build step — the package ships compiled assets.
 
-## 2. Give your editors access to the section
+## 2. Choose who sees what
 
-**This is the step people miss.** A new Umbraco section is not visible until it is granted to a user group:
+There is one **UMBFY** item in the top bar. What stands in its side navigation depends on the person's user group:
 
-**Users → Groups →** pick a group **→ Sections →** tick **UMBFY → Save**.
+**Users → Groups →** pick a group **→ Sections →** tick what the group may use **→ Save**.
 
-Until then the UMBFY section is invisible, even to the user who installed the package. Administrators usually have it
-already; editor groups do not.
+| Section in the user group | What the group gets |
+| --- | --- |
+| A package, for example **Content Studio** | The UMBFY item with that package only. This is what editors need. |
+| **UMBFY** | Dashboard, Packages, Licences, Settings and Support. It also allows changing Hub settings, so keep it for administrators. |
+
+Administrators get both when a package is installed. Pages that need Umbraco's Settings, such as AI connectors, are only
+listed for people who have that section.
 
 ## 3. What you get
 
@@ -36,6 +41,7 @@ already; editor groups do not.
 | --- | --- |
 | **Dashboard** | Start here. Health, updates and account tiles, a **Needs attention** list (errors, warnings, available updates, licence problems, account not connected) and every installed UMBFY package in one table. |
 | **Packages** | One card per package: status, version, whether an update is available, licence state, and a link to its documentation. Problems sort to the top. |
+| **Licences** | Plan, status and covered sites of every package, and the UMBFY account they come from. |
 | **Settings** | Packages that have settings, each with **Open settings**; plus **About this installation** (Hub version, package count, account, installation id). |
 | **Support** | Report a bug, request a feature or send feedback — with your previous submissions listed. |
 
@@ -87,7 +93,8 @@ Environment-variable form works too: `UMBFY__Hub__Branding__Enabled=true`.
 
 | Symptom | Cause |
 | --- | --- |
-| No **UMBFY** section | The section is not granted to your user group — see step 2. |
+| No **UMBFY** section | Your user group has neither the UMBFY section nor that of a package: see step 2. |
+| Another UMBFY package still has its own item in the top bar | That package does not support the shared navigation yet. It works as before. |
 | Everything says "Not checked" | The UMBFY account is not connected. Expected; free features are unaffected. |
 | A package is missing from the list | It did not register. Check the site started cleanly and that the package's own assembly loaded. |
 | Removing packages leaves Hub behind | Hub is a dependency of the others. Uninstall `UMBFY.Umbraco.Hub` last. |

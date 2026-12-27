@@ -28,6 +28,9 @@ import UmbfyContentStudioSectionMainViewsElement from "./umbfy-content-studio-se
 export class UmbfyContentStudioSectionElement extends UmbLitElement implements UmbSectionElement {
   manifest?: ManifestSection;
 
+  /** Set by the Hub when it shows Content Studio inside the UMBFY section, which has the navigation already. */
+  umbfyHosted = false;
+
   #studioContext = new ContentStudioStudioContext(this);
 
   @state()
@@ -120,6 +123,7 @@ export class UmbfyContentStudioSectionElement extends UmbLitElement implements U
         component: UmbfyContentStudioSectionMainViewsElement,
         setup: (element: UmbfyContentStudioSectionMainViewsElement) => {
           element.sectionAlias = this.manifest?.alias;
+          element.hosted = this.umbfyHosted;
         },
       },
     ];
