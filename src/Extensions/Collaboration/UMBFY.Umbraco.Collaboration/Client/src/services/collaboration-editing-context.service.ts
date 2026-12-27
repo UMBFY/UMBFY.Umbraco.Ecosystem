@@ -122,6 +122,32 @@ export class CollaborationEditingDirtyTracker {
 }
 
 /**
+ * Dirty-to-clean alone may be Undo, navigation, or discard. Advance the editing baseline
+ * only when native persisted variant metadata actually changes in the same workspace.
+ */
+export class NativePersistenceTracker {
+  #key?: string;
+  #stamp?: string;
+  #pending = false;
+
+  reset(): void { this.#key = undefined; this.#stamp = undefined; this.#pending = false; }
+
+  evaluate(key: string | undefined, persisted: unknown, armed: boolean, clean: boolean): boolean {
+    if (key !== this.#key) { this.reset(); this.#key = key; }
+    if (!key || !persisted || typeof persisted !== "object") return false;
+    const data = persisted as { unique?: string; variants?: Array<{ culture?: string; segment?: string; updateDate?: string; publishDate?: string; state?: string }> };
+    if (data.unique?.toLowerCase() !== key.toLowerCase() || !Array.isArray(data.variants) || !data.variants.length) return false;
+    if (!data.variants.some(v => v.updateDate || v.publishDate)) return false;
+    const stamp = JSON.stringify(data.variants.map(v => [v.culture ?? null, v.segment ?? null, v.updateDate ?? null, v.publishDate ?? null, v.state ?? null]));
+    if (this.#stamp !== undefined && this.#stamp !== stamp && armed) this.#pending = true;
+    this.#stamp = stamp;
+    if (!armed || !clean || !this.#pending) return false;
+    this.#pending = false;
+    return true;
+  }
+}
+
+/**
  * Maps Umbraco workspace dirty state into Collaboration resource activity.
  * Isolated so Umbraco APIs do not leak into generic Collaboration state.
  */
@@ -189,6 +215,7 @@ export class CollaborationEditingContextService {
 export class CollaborationEditingWorkspaceContext extends UmbControllerBase {
   #activity: ResourceActivity = "Viewing";
   #tracker = new CollaborationEditingDirtyTracker();
+  #persistence = new NativePersistenceTracker();
   #warnedForResourceKey?: string;
   #dataUnsub?: () => void;
   #persistedUnsub?: () => void;
@@ -306,6 +333,12 @@ export class CollaborationEditingWorkspaceContext extends UmbControllerBase {
         hasUnpersistedChanges: dirty,
       });
       void this.#setActivity(next);
+      const persisted = typeof workspace.getPersistedData === "function" ? workspace.getPersistedData() : this.#latestPersisted;
+      if (this.#persistence.evaluate(resourceKey, persisted, this.#tracker.armed, !dirty) &&
+          resourceKey && collaborationRealtimeClient.currentResourceKey?.toLowerCase().endsWith(":" + resourceKey.toLowerCase())) {
+        collaborationRealtimeClient.markOwnPersistGrace();
+        void collaborationRealtimeClient.refreshBaseline();
+      }
     };
 
     this.#dataUnsub = subscribeObservable(workspace.data, (value) => {
@@ -330,6 +363,7 @@ export class CollaborationEditingWorkspaceContext extends UmbControllerBase {
         this.#latestPersisted = undefined;
         // Keep last known isNew — workspace may not re-emit on sibling navigation.
         this.#tracker.reset(next);
+        this.#persistence.reset();
         void this.#setActivity("Viewing");
       }
       this.#latestUnique = next;
@@ -352,6 +386,7 @@ export class CollaborationEditingWorkspaceContext extends UmbControllerBase {
     this.#latestIsNew = undefined;
     this.#latestUnique = undefined;
     this.#tracker.reset();
+    this.#persistence.reset();
     this.#warnedForResourceKey = undefined;
   }
 
@@ -359,17 +394,10 @@ export class CollaborationEditingWorkspaceContext extends UmbControllerBase {
     if (this.#activity === activity) {
       return;
     }
-    const previous = this.#activity;
     this.#activity = activity;
     await collaborationRealtimeClient.setActivity(activity);
 
-    // After a successful own save/publish the workspace typically becomes clean.
-    // Refresh this tab's baseline and open a short grace window so late
-    // ConflictRisk / RemoteChangeAvailable pushes from our own write settle quietly.
-    if (previous === "UnsavedChanges" && activity !== "UnsavedChanges") {
-      collaborationRealtimeClient.markOwnPersistGrace();
-      await collaborationRealtimeClient.refreshBaseline();
-    }
+
   }
 }
 

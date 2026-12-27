@@ -198,3 +198,14 @@ Active tasks now use a shared deadline presentation: red for overdue, stronger a
 | Content workspace | [Deadline workspace](umbraco-18-task-deadline-workspace.png) |
 
 The existing validation-host header logo did not render. No credentials, logs or host database are included.
+
+## Multilingual page collaboration — dual-channel CI (27 December 2026)
+
+The previous scope slice in PR #560 was merged after CI, Starter Kit QA and both Collaboration browser jobs passed.
+The following six actual 1440 × 900 Chromium screenshots were extracted from [the successful browser run 52120437137](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/52120437137), head commit `64ab323062e6e71ce5486d2871be1464682bfe95`. They show one independently selected Arabic page scope, task assignment and the authorized Arabic editor's activity. These validate multilingual collaboration, not the new conflict-review feature.
+
+| View | Umbraco 17 | Umbraco 18 |
+| --- | --- | --- |
+| Language-specific workspace | [Screenshot](umbraco-17-language-workspace.png) | [Screenshot](umbraco-18-language-workspace.png) |
+| Task language and assignee | [Screenshot](umbraco-17-language-task-sidebar.png) | [Screenshot](umbraco-18-language-task-sidebar.png) |
+| Arabic editor activity | [Screenshot](umbraco-17-language-assignee-activity.png) | [Screenshot](umbraco-18-language-assignee-activity.png) |

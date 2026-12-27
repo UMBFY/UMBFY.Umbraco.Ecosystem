@@ -142,16 +142,8 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
   }
 
   get #viewModel(): TeamPulseViewModel {
-    const suppressOwnWritePrompt =
-      collaborationRealtimeClient.isInOwnPersistGrace() ||
-      collaborationRealtimeClient.isSoloEditorOnCurrentResource();
-    const conflictForUi =
-      suppressOwnWritePrompt &&
-      (this._conflict?.state === "ConflictRisk" ||
-        this._conflict?.state === "RemoteChangeAvailable")
-        ? undefined
-        : this._conflict;
-
+    // Presence cannot prove that another tab or a departed editor did not save.
+    const conflictForUi = this._conflict;
     return buildTeamPulseViewModel({
       users: this._users,
       locations: this._locations,
@@ -232,7 +224,8 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
   };
 
   #reviewLatest = async (): Promise<void> => {
-    await collaborationRealtimeClient.requestReloadLatest();
+    this.#close();
+    await collaborationRealtimeClient.requestConflictReview();
   };
 
   render() {
@@ -319,7 +312,7 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
                     <div class="conflict-copy">
                       ${model.conflict?.state === "ConflictRisk"
                         ? "Your unsaved changes are still here."
-                        : "Reload when you are ready to see the latest version."}
+                        : "Compare the latest saved changes before reloading."}
                     </div>
                   </div>
                 </div>
@@ -331,7 +324,7 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
                       : "default"}
                     label="Review latest"
                     @click=${this.#reviewLatest}
-                    >Review latest</uui-button
+                    >Review changes</uui-button
                   >
                   <uui-button look="secondary" label="Dismiss" @click=${this.#dismissConflict}
                     >Dismiss</uui-button

@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { login, openDocument, readRememberedBearer } from "../helpers/backoffice.js";
+import { login, openDocument, readRememberedBearer, summaryField } from "../helpers/backoffice.js";
 import { capture, readSeed, type SeedManifest } from "../helpers/evidence.js";
 
 function scenarioEditor(seed: SeedManifest, scenario: string) {
@@ -858,5 +858,67 @@ test("Multilingual Collaboration keeps whole-page discussions and editorial task
         await capture(translator, testInfo, "language-assignee-activity");
       }
     } finally { await context.close(); }
+  }
+});
+
+test("Conflict review compares another editor's saved changes without discarding the current draft", async ({ page, browser }, testInfo) => {
+  test.setTimeout(180_000);
+  const seed = await readSeed();
+  const editor = scenarioEditor(seed, "mentions");
+  const otherContext = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL });
+  try {
+    const other = await otherContext.newPage();
+    await login(page);
+    await openDocument(page, seed.articleKey);
+    const original = await summaryField(page).inputValue();
+    await login(other, { email: editor.email, password: editor.password });
+    await openDocument(other, seed.articleKey);
+    const header = page.locator("umbfy-collaboration-header-app");
+    const trigger = header.locator("uui-button.header-trigger");
+    await trigger.click();
+    await header.locator('uui-button[data-view="team"]').click();
+    await expect(header.getByText("CI Collaboration Editor", { exact: true }).first()).toBeVisible();
+    await header.locator('uui-button[label="Close collaboration"]').click();
+    const mine = "My unsaved article summary.";
+    const latest = "Another editor saved this summary.";
+    await summaryField(page).fill(mine);
+
+    // Save with the other authenticated editor via the same native Management API the workspace uses.
+    const endpoint = "/umbraco/management/api/v1/document/" + seed.articleKey;
+    const headers = { Authorization: "Bearer " + readRememberedBearer(other) };
+    const response = await other.request.get(endpoint, { headers });
+    expect(response.ok()).toBe(true);
+    const document = await response.json();
+    const values = document.values.map((v: { alias: string; value: unknown }) => v.alias === "summary" ? { ...v, value: latest } : v);
+    const saved = await other.request.put(endpoint, { headers, data: { template: document.template, values, variants: document.variants } });
+    expect(saved.ok()).toBe(true);
+    await expect(trigger).toHaveAttribute("label", /conflict risk/i, { timeout: 30_000 });
+    await otherContext.close(); // The warning must survive the remote editor leaving.
+    await expect(trigger).toHaveAttribute("label", /conflict risk/i);
+    await trigger.click();
+    await header.locator('uui-button[label="Review latest"]').click();
+
+    const review = page.locator("umbfy-conflict-review-modal");
+    const overlap = review.locator('[data-review-status="overlap"]').filter({ hasText: "summary" });
+    await expect(overlap).toBeVisible({ timeout: 30_000 });
+    await expect(overlap.getByText(original, { exact: true })).toBeVisible();
+    await expect(overlap.getByText(mine, { exact: true })).toBeVisible();
+    await expect(overlap.getByText(latest, { exact: true })).toBeVisible();
+    await capture(page, testInfo, "conflict-review-overlap");
+
+    // Returning and declining a destructive reload both preserve the local draft.
+    await review.locator('uui-button[label="Return to editing"]').click();
+    await expect(review).toHaveCount(0);
+    await expect(summaryField(page)).toHaveValue(mine);
+    await trigger.click();
+    await header.locator('uui-button[label="Review latest"]').click();
+    await expect(review.locator('[data-review-status="overlap"]')).toBeVisible();
+    page.once("dialog", dialog => void dialog.dismiss());
+    await review.locator('uui-button[label="Reload saved version"]').click();
+    await expect(review).toBeVisible();
+    await review.locator('uui-button[label="Return to editing"]').click();
+    await expect(summaryField(page)).toHaveValue(mine);
+  } finally {
+    await otherContext.close().catch(() => undefined);
   }
 });

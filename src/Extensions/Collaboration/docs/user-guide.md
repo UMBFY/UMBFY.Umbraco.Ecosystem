@@ -91,3 +91,9 @@ The list, board, Inbox, header Messages/Changes, the content/media workspace and
 Completed or cancelled tasks, those without a date, and deadlines more than three days away remain neutral.
 The display uses the editor’s local calendar (like the overdue filter); the configurable site-wide notification
 schedule is separate and has not changed. The display refreshes when an open view crosses into a new calendar day.
+
+### Reviewing saved changes
+
+When another editor saves a currently open item, Collaboration highlights the **Changes** tab in the header. Select **Review changes** to open a sidebar: the original saved field, your draft and the latest saved field are shown together when supported. Both-edited fields appear first; shared fields and the selected permitted language are included. A complex editor, segment, missing field or oversized value is marked for manual review rather than interpreted or overwritten. The panel does not compare every native metadata change, block or language.
+
+Use **Copy your text** when you need to preserve a supported text edit, then **Return to editing** to manually reconcile in the original field. **Reload saved version** is optional and requires explicit confirmation if the workspace is dirty. Opening, refreshing or closing the sidebar does not save or discard anything. If the item, language, revision, or workspace changes during review, refresh the comparison. Native save and publish remain available; this is advisory, not a lock or automatic merge.

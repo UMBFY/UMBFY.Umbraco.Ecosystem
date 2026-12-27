@@ -8,6 +8,8 @@
 
 ### Added (V2 development preview)
 
+- **Saved-change review:** a native Collaboration sidebar compares the original, unsaved and latest saved top-level property values on the current authorized page/media scope. Identifies overlapping, identical, remote-only and local-only changes. Supported text, number and boolean editors can be reviewed; complex, missing or segmented fields are manual-only. No automatic merge or save; copy local text or return to editing, with explicit confirmation before a dirty reload. Conflict warnings no longer disappear because another editor left or used the same account; a native persisted-data change, not clearing a dirty flag, establishes own-workspace persistence evidence. No schema or server contract changes.
+
 - **Consistent fonts:** the header popup, the item workspace and the field sidebar now use the backoffice font and text sizes everywhere. Message, change and discussion rows fell back to the browser's default font.
 
 - **Assignee sidebar:** tasks and field change requests pick their assignee in a sidebar that lists the users with access to the item, their user groups and a name search. It does not need access to the Users section. New endpoint `discussions/{kind}/{key}/assignees`; `IDiscussionMentionDirectory` gains `BrowseAssigneesAsync`.
