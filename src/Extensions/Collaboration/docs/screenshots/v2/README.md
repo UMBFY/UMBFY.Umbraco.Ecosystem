@@ -148,3 +148,19 @@ The separate Inbox dashboard has been removed from both Content and Media. One C
 | Media section | [Media Collaboration](umbraco-18-unified-dashboard-media.png) |
 
 The pre-existing validation host header logo did not render. No credentials, logs or database are included.
+
+## Native Collaboration dashboard navigation — local Umbraco 18.4.0 evidence (27 December 2026)
+
+Replaces the pill-shaped dashboard view switch with a full-width native Umbraco tab strip. Inbox, Discussions and Tasks have a native active underline above the content card. Grouped controls within each view and the existing sidebar actions remain unchanged.
+
+- Actual Chromium, 1440 × 900, disposable project-reference host using synthetic SQLite data. Focused Playwright navigation journey passed (34.9 seconds; 39.3 seconds total), verifying one Collaboration dashboard in both Content and Media, native tabs, keyboard activation, reload retention, accessible tab panels, legacy Inbox bookmarks and header shortcuts.
+- Client typecheck, lint, 78 Vitest tests and build passed. Targeted backend discussion/task tests passed (27 per channel); Collaboration architecture tests passed (6/6). Broader local verification requires Redis, unavailable in this host; full dual-channel CI remains necessary.
+
+| View | Real browser screenshot |
+| --- | --- |
+| Inbox | [Inbox navigation](umbraco-18-dashboard-navigation-inbox.png) |
+| Discussions | [Discussions navigation](umbraco-18-dashboard-navigation-discussions.png) |
+| Tasks | [Tasks navigation](umbraco-18-dashboard-navigation-tasks.png) |
+| Media section | [Media navigation](umbraco-18-dashboard-navigation-media.png) |
+
+The pre-existing validation host header logo did not render. The Discussions screenshot preserves visible keyboard focus. No credentials, logs or database are included.

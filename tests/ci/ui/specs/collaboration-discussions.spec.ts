@@ -371,7 +371,7 @@ test("Editorial tasks reuse discussions and support assignment, list and board v
     await login(editor, { email, password });
     await editor.goto("/umbraco/section/content/dashboard/collaboration-discussions");
     const catalog = editor.locator("umbfy-collaboration-discussion-catalog");
-    await catalog.locator('uui-button[label="Tasks"]').click();
+    await catalog.locator('uui-tab[label="Tasks"]').click();
     const board = catalog.locator("umbfy-editorial-task-board");
     await expect(board.getByText(title, { exact: true })).toBeVisible();
     await expect(board.getByText("Overdue", { exact: true })).toBeVisible();
@@ -391,7 +391,7 @@ test("Editorial tasks reuse discussions and support assignment, list and board v
     await details.locator('uui-button[label="Close discussion"]').click();
     await page.goto("/umbraco/section/content/dashboard/collaboration-discussions");
     const ownCatalog = page.locator("umbfy-collaboration-discussion-catalog");
-    await ownCatalog.locator('uui-button[label="Tasks"]').click();
+    await ownCatalog.locator('uui-tab[label="Tasks"]').click();
     await ownCatalog.locator('uui-button[label="Assigned by me"]').click();
     await ownCatalog.locator("button.title").filter({ hasText: title }).click();
     const ownDetails = page.locator("umbfy-discussion-catalog-modal");
@@ -444,10 +444,10 @@ test("Editorial tasks reuse discussions and support assignment, list and board v
   }
 });
 
-test("Collaboration dashboard groups Inbox, Discussions and Tasks in both sections", async ({ page }, testInfo) => {
+test("Collaboration dashboard navigates Inbox, Discussions and Tasks in both sections", async ({ page }, testInfo) => {
   await login(page);
   const catalog = page.locator("umbfy-collaboration-discussion-catalog");
-  const group = catalog.getByRole("group", { name: "Collaboration dashboard view" });
+  const group = catalog.locator("uui-tab-group.view-switch");
   for (const section of ["content", "media"]) {
     const dashboard = "/umbraco/section/" + section + "/dashboard/collaboration-discussions";
     // Previous inbox bookmarks must redirect to the same dashboard without a duplicate tab.
@@ -455,36 +455,39 @@ test("Collaboration dashboard groups Inbox, Discussions and Tasks in both sectio
     await expect(page).toHaveURL(new RegExp(dashboard + "#inbox$"));
     await expect(page.getByRole("tab", { name: "Collaboration", exact: true })).toHaveCount(1);
     await expect(page.getByRole("tab", { name: "Collaboration inbox", exact: true })).toHaveCount(0);
-    await expect(group.locator("uui-button")).toHaveCount(3);
-    await expect(group.locator('uui-button[label="Inbox"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(group.locator("uui-tab")).toHaveCount(3);
+    await expect(group.locator('uui-tab[label="Inbox"]')).toHaveAttribute("active", "");
     await expect(catalog.locator("umbfy-collaboration-inbox")).toBeVisible();
+    await expect(catalog.getByRole("tabpanel", { name: "Inbox" })).toBeVisible();
     await expect(catalog.locator("umbfy-editorial-task-board")).toHaveCount(0);
     await expect(catalog.locator('uui-button[label="Refresh inbox"]')).toBeVisible();
     await expect(catalog.locator("umbfy-collaboration-inbox uui-loader")).toHaveCount(0);
-    if (section === "content") await capture(page, testInfo, "unified-dashboard-inbox");
+    if (section === "content") await capture(page, testInfo, "dashboard-navigation-inbox");
 
-    await group.getByRole("button", { name: "Discussions", exact: true }).press("Enter");
-    await expect(group.locator('uui-button[label="Discussions"]')).toHaveAttribute("aria-pressed", "true");
+    await group.getByRole("tab", { name: "Discussions", exact: true }).press("Enter");
+    await expect(group.locator('uui-tab[label="Discussions"]')).toHaveAttribute("active", "");
+    await expect(catalog.getByRole("tabpanel", { name: "Discussions" })).toBeVisible();
     await expect(catalog.locator('uui-button[label="Refresh discussion list"]')).toBeVisible();
     await expect(catalog.locator("umbfy-collaboration-inbox")).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(dashboard + "#discussions$"));
     await expect(catalog.locator("uui-loader-bar")).toHaveCount(0);
-    if (section === "content") await capture(page, testInfo, "unified-dashboard-discussions");
+    if (section === "content") await capture(page, testInfo, "dashboard-navigation-discussions");
 
-    await group.getByRole("button", { name: "Tasks", exact: true }).click();
+    await group.getByRole("tab", { name: "Tasks", exact: true }).click();
     await expect(catalog.locator("umbfy-editorial-task-board")).toBeVisible();
-    await expect(group.locator('uui-button[label="Tasks"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(group.locator('uui-tab[label="Tasks"]')).toHaveAttribute("active", "");
+    await expect(catalog.getByRole("tabpanel", { name: "Tasks" })).toBeVisible();
     await expect(page).toHaveURL(new RegExp(dashboard + "#tasks$"));
     await page.reload();
     await expect(catalog.locator("umbfy-editorial-task-board")).toBeVisible();
-    await expect(group.locator('uui-button[label="Tasks"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(group.locator('uui-tab[label="Tasks"]')).toHaveAttribute("active", "");
     await expect(catalog.locator('uui-button[label="New editorial task"]')).toBeVisible();
     const board = catalog.locator("umbfy-editorial-task-board");
     await board.getByRole("button", { name: "Assigned by me", exact: true }).click();
     await expect(board.locator('uui-button[label="Assigned by me"]')).toHaveAttribute("aria-pressed", "true");
     await expect(board.locator("uui-loader-bar")).toHaveCount(0);
-    if (section === "content") await capture(page, testInfo, "unified-dashboard-tasks");
-    else await capture(page, testInfo, "unified-dashboard-media");
+    if (section === "content") await capture(page, testInfo, "dashboard-navigation-tasks");
+    else await capture(page, testInfo, "dashboard-navigation-media");
 
     const header = page.locator("umbfy-collaboration-header-app");
     await header.locator("uui-button.header-trigger").click();

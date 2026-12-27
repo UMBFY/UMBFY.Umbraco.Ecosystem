@@ -96,14 +96,15 @@ export class DiscussionCatalogElement extends UmbLitElement {
 
   override render() {
     return html`
-      <uui-box headline="Collaboration">
-        <uui-button-group role="group" aria-label="Collaboration dashboard view" class="view-switch">
-          ${DASHBOARD_VIEWS.map(view => {
-            const label = view === "inbox" ? "Inbox" : view === "tasks" ? "Tasks" : "Discussions";
-            return html`<uui-button look=${this._view === view ? "primary" : "outline"} label=${label}
-              aria-pressed=${String(this._view === view)} @click=${() => this.#selectView(view)}>${label}</uui-button>`;
-          })}
-        </uui-button-group>
+      <uui-tab-group aria-label="Collaboration navigation" class="view-switch">
+        ${DASHBOARD_VIEWS.map(view => {
+          const label = view === "inbox" ? "Inbox" : view === "tasks" ? "Tasks" : "Discussions";
+          return html`<uui-tab label=${label} ?active=${this._view === view}
+            @click=${() => this.#selectView(view)}>${label}</uui-tab>`;
+        })}
+      </uui-tab-group>
+      <div class="page" role="tabpanel" aria-label=${this._view === "inbox" ? "Inbox" : this._view === "tasks" ? "Tasks" : "Discussions"}>
+        <uui-box>
         ${this._view === "inbox" ? html`<umbfy-collaboration-inbox></umbfy-collaboration-inbox>` :
           this._view === "tasks" ? html`<umbfy-editorial-task-board></umbfy-editorial-task-board>` : html`
         <div class="toolbar">
@@ -147,11 +148,17 @@ export class DiscussionCatalogElement extends UmbLitElement {
           <uui-button label="Next discussions" ?disabled=${!this._more || this._loading}
             @click=${() => { this._skip += 25; void this.#load(); }}>Next</uui-button>
         </div>
-      `}</uui-box>`;
+      `}</uui-box>
+      </div>`;
   }
   static override styles = css`
-    :host { display: block; padding: var(--uui-size-layout-1); }
-    .view-switch { margin-bottom:16px; }
+    :host { display: block; }
+    .view-switch {
+      background: var(--uui-color-surface);
+      border-bottom: 1px solid var(--uui-color-border);
+      padding: 0 var(--uui-size-layout-1);
+    }
+    .page { padding: var(--uui-size-layout-1); }
     .toolbar, .filters, .pagination { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
     .toolbar { justify-content: space-between; margin-bottom: 16px; }
     .pagination { justify-content: flex-end; margin-top: 16px; }

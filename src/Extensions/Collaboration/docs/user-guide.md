@@ -62,7 +62,7 @@ Editors do not configure Redis. Ask your administrator to enable distributed mod
 
 ## Collaboration dashboard (V2 preview)
 
-Open **Collaboration** in Content or Media. Use the grouped **Inbox**, **Discussions** and **Tasks** buttons to switch within the same dashboard. Inbox shows your notifications; Discussions lists accessible threads; Tasks shows assignments and the task board. The selected view is retained on refresh. Older Collaboration inbox bookmarks redirect automatically.
+Open **Collaboration** in Content or Media. Use the **Inbox**, **Discussions** and **Tasks** navigation tabs to switch within the same dashboard. Inbox shows your notifications; Discussions lists accessible threads; Tasks shows assignments and the task board. The selected view is retained on refresh. Older Collaboration inbox bookmarks redirect automatically.
 
 ## Editorial tasks (V2 preview)
 
