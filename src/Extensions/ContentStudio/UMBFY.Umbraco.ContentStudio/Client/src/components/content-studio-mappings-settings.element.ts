@@ -450,7 +450,7 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
             )}
           </select>
         </label>
-        <uui-button look="secondary" @click=${() => void this.#reload()}>
+        <uui-button look="outline" @click=${() => void this.#reload()}>
           ${this.localize.term("contentStudio_refresh")}
         </uui-button>
       </section>`}

@@ -90,7 +90,6 @@ export class ContentStudioAiPreflightModalElement extends UmbModalBaseElement<
           >
           <uui-button
             look="primary"
-            color="positive"
             label=${this.localize.term("contentStudio_aiPreflightConfirm")}
             @click=${() => this.#confirm()}
             >${this.localize.term("contentStudio_aiPreflightConfirm")}</uui-button

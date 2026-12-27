@@ -209,7 +209,6 @@ export class ContentStudioAiDefaultsElement extends UmbLitElement {
             <div class="save">
               <uui-button
                 look="primary"
-                color="positive"
                 data-testid="cs-ai-defaults-save"
                 label=${this.localize.term("contentStudio_aiDefaultsSave")}
                 ?disabled=${!changed || this._busy}

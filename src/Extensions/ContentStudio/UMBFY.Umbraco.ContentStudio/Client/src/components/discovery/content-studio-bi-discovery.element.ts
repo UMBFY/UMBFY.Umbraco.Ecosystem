@@ -376,7 +376,6 @@ export class ContentStudioBiDiscoveryElement extends UmbLitElement {
         : html`<p class="muted">${this.#term("bpAiSentTo", receiver, this._check?.destinationHost ?? this._connection.endpointHost)}</p>
             <uui-button
               look="primary"
-              color="positive"
               data-testid="cs-profile-ai-start"
               label=${this.#term("bpAiRun")}
               ?disabled=${!this._check || !this._wanted.size}

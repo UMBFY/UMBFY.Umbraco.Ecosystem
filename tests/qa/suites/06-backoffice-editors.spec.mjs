@@ -12,7 +12,6 @@ test.describe("Backoffice", () => {
   const dashboards = [
     ["getting-started", "umbfy-sk-getting-started"],
     ["starter-sites", "umbfy-starter-sites-dashboard"],
-    ["component-playground", "umbfy-component-playground"],
   ];
 
   test("the Starter Kit dashboards load inside Umbraco @critical", async ({ page }) => {

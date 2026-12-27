@@ -294,7 +294,6 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
                     </div>
                     <uui-button
                       look="primary"
-                      color="positive"
                       data-testid="cs-studio-get-started"
                       href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_ONBOARDING_ALIAS)}
                       >${this.localize.term("contentStudio_studioConnectAi")}</uui-button

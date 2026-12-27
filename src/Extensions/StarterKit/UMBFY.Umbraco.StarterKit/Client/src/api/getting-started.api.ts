@@ -74,7 +74,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     points: [
       "Open a page, choose Add block and pick one from the groups; drag blocks to reorder them.",
       "Each block has Content (what it says) and Settings (style, colours, spacing, width).",
-      "See every block and its styles in Content › Component Playground before you add it.",
+      "Settings › Style shows the other designs of a block; try one and preview the page.",
       "Save and preview; Publish makes the change visible to visitors.",
     ],
   },

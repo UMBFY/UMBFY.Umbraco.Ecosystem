@@ -1,6 +1,6 @@
 export default {
   contentGuard: {
-    licence_requiredTitle: "UMBFY licence required",
+    licence_requiredTitle: "Licence required",
     licence_requiredDetail:
       "This Content Guard feature is not included in your current plan. Where Used and delete warnings stay available.",
     licence_manage: "View plans",
@@ -250,8 +250,6 @@ export default {
     impact_dashboardHint:
       "Open a content or media item and use the Impact workspace view to inspect inbound and outbound dependency impact.",
     displayName_thisItem: "this item",
-    brand_packageName: "UMBFY Content Guard",
     brand_tagline: "Protect your content relationships and publishing safety.",
-    brand_poweredBy: "Powered by UMBFY",
   },
 };

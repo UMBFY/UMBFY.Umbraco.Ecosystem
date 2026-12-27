@@ -138,7 +138,7 @@ Appearance (columns, gap, radius, hover, section width) uses Theme Designer toke
 - Pages never call Instagram: they render the cached or saved snapshot. Until the first sync, a feed with a Follow
   username shows the heading and the Follow button; with nothing to show at all (no posts, no curated URLs, no Follow
   link) the block is hidden on the site, like every other empty block. The "No Instagram posts" notice is only
-  seen in the component playground.
+  seen in the sample from the component catalogue API.
 - Snapshots persist under `umbraco/Data/UMBFY.StarterKit/instagram/snapshots/`.
 - Memory cache + stale serve during temporary API failures (default **72** hours retention).
 - Disconnect / revocation deletes tokens and snapshots.

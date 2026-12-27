@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Next
+- **Changed:** pages have the background, buttons and figures of the other pages in the UMBFY section, and the titles "Create
+  page" and "Setup guide" match the navigation.
 - **Changed:** Content Studio stands in the side navigation of the UMBFY section, together with the other UMBFY packages. Old
   links and bookmarks lead there. Who may use it stays the same: the Content Studio section in the user group.
 - **Changed:** AI connectors and Settings are listed only for people who may open Umbraco's Settings; for others these pages

@@ -91,7 +91,7 @@ What the package does with it:
 
 `AssetDependencies` is a different thing: logical keys describing which packaged stylesheets a layout depends on,
 merged into the component's own and deduplicated (component's order first, yours after). They are metadata — the
-backoffice reads them in the component playground — and are **not** turned into `<link>` elements. Use
+component catalogue API returns them — and are **not** turned into `<link>` elements. Use
 `Stylesheet` for a file to load.
 
 A worked example of both ships in the validation host: `SampleCustomLayoutComposer` registers `sample.split-hero`

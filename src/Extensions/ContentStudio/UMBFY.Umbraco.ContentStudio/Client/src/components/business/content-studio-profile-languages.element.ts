@@ -148,7 +148,6 @@ export class ContentStudioProfileLanguagesElement extends UmbLitElement {
       <uui-button
         slot="actions"
         look="primary"
-        color="positive"
         label=${this.localize.term("contentStudio_bpSave")}
         ?disabled=${this.busy || !this.dirty}
         @click=${() => this.#save()}

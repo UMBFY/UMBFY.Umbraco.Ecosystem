@@ -107,7 +107,6 @@ export class ContentStudioProfileSuggestionsElement extends UmbLitElement {
             <uui-button look="secondary" label=${this.#term("bpSuggestionsDismiss")} ?disabled=${this.busy} @click=${() => this.#dismiss()}></uui-button>
             <uui-button
               look="primary"
-              color="positive"
               data-testid="cs-profile-suggestions-add"
               label=${count ? this.#term("bpSuggestionsAdd", count) : this.#term("bpSuggestionsChoose")}
               ?disabled=${this.busy || !count || !complete}

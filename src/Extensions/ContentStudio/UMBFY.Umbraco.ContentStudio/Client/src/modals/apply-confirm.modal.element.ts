@@ -63,7 +63,6 @@ export class ContentStudioApplyConfirmModalElement extends UmbModalBaseElement<
           >
           <uui-button
             look="primary"
-            color="positive"
             label=${this.localize.term("contentStudio_applyConfirmAction")}
             ?disabled=${blocked}
             @click=${() => this.#confirm()}

@@ -146,22 +146,12 @@ async function login() {
 //
 // Remedy, as docs/environment-manager/installation.md describes it:
 //   Users > Groups > Administrators > Sections > tick Environment Manager > Save
-async function sectionIsAvailable(label) {
+async function environmentManagerOpens() {
+  await page.goto(`${base}/umbraco/section/environment-manager`, { waitUntil: "domcontentloaded" });
   return page
-    .evaluate((wanted) => {
-      const seen = [];
-      const walk = (root, depth = 0) => {
-        if (depth > 8) return;
-        for (const el of root.querySelectorAll?.("*") ?? []) {
-          const t = (el.getAttribute?.("label") || "").trim();
-          if (t) seen.push(t);
-          if (el.shadowRoot) walk(el.shadowRoot, depth + 1);
-        }
-      };
-      walk(document);
-      return seen.some((t) => t.toLowerCase() === wanted.toLowerCase());
-    }, label)
-    .catch(() => false);
+    .locator("umbfy-em-section")
+    .waitFor({ timeout: 20_000 })
+    .then(() => true, () => false);
 }
 
 
@@ -220,7 +210,7 @@ await page.screenshot({ path: join(out, "_shared", "backoffice-sections.png") })
 // Environment Manager's routes render blank unless its section is granted, so check before capturing.
 let skipEnvironmentManager = false;
 if (!only.length || only.includes("environment-manager")) {
-  if (!(await sectionIsAvailable("Environment Manager"))) {
+  if (!(await environmentManagerOpens())) {
     skipEnvironmentManager = true;
     console.error(
       "SKIP environment-manager: its section is not in the navigation, so every route would capture\n" +

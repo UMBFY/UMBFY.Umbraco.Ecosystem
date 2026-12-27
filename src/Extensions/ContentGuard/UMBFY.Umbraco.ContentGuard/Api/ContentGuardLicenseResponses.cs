@@ -41,7 +41,7 @@ internal static class ContentGuardLicenseResponses
                 capability = entitlement.Capability,
                 edition = entitlement.Edition,
                 manageSubscriptionUrl = entitlement.ManageSubscriptionUrl,
-                title = "UMBFY licence required",
+                title = "Licence required",
                 detail = entitlement.Reason ?? "This Content Guard feature needs a licence that includes it.",
             })
         {

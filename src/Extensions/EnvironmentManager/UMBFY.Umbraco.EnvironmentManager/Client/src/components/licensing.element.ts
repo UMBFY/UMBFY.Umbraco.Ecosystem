@@ -71,7 +71,7 @@ export class UmbfyEnvironmentManagerLicensingElement extends UmbLitElement {
           subtitle="Edition status and enabled features. Remote API credentials are managed separately in Settings."
         >
           <div slot="actions">
-            <uui-button look="secondary" label="Refresh" @click=${() => this.#load()}></uui-button>
+            <uui-button look="outline" label="Refresh" @click=${() => this.#load()}></uui-button>
             <uui-button look="primary" label="Activate license" @click=${() => this.#openActivate()}></uui-button>
           </div>
         </umbfy-em-page-header>

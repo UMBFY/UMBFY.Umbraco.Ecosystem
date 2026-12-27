@@ -401,7 +401,6 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
       <uui-button
         slot="header-actions"
         look=${this._connections.length ? "secondary" : "primary"}
-        color=${this._connections.length ? "default" : "positive"}
         data-testid="cs-ai-connection-add"
         label=${this.localize.term("contentStudio_aiConnectionAdd")}
         @click=${() => void this.#addConnection()}

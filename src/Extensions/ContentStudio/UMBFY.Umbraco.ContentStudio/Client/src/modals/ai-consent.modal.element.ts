@@ -192,7 +192,6 @@ export class ContentStudioAiConsentModalElement extends UmbModalBaseElement<
             : nothing}
           <uui-button
             look="primary"
-            color="positive"
             .state=${this._saving ? "waiting" : undefined}
             @click=${() => void this.#grant()}
             >${this.localize.term("contentStudio_aiConsentGrant")}</uui-button

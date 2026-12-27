@@ -134,12 +134,12 @@ export class UmbfyEnvironmentManagerActivityElement extends UmbLitElement {
         >
           <div slot="actions">
             <uui-button
-              look="secondary"
+              look="outline"
               label=${this.localize.term("environmentManager_deploymentsRefresh")}
               @click=${() => this.#load()}
             ></uui-button>
             <uui-button
-              look="secondary"
+              look="outline"
               href=${`${UMBFY_EM_SECTION_PATH}/view/sync-deploy`}
               label=${this.localize.term("environmentManager_navSyncDeploy")}
             ></uui-button>

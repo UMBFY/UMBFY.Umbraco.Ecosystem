@@ -343,7 +343,7 @@ export class ContentStudioContentExplorerElement extends UmbLitElement {
               )}
             </select>
           </label>
-          <uui-button look="secondary" @click=${() => this.#applyFilters()}>
+          <uui-button look="outline" @click=${() => this.#applyFilters()}>
             ${this.localize.term("contentStudio_refresh")}
           </uui-button>
         </div>

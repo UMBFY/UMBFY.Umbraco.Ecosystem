@@ -322,7 +322,7 @@ export class ContentStudioHealthWorkspaceElement extends UmbLitElement {
                     if (e.key === "Enter") this.#applyFilters();
                   }}
                 ></uui-input>
-                <uui-button look="secondary" @click=${() => this.#applyFilters()}>
+                <uui-button look="outline" @click=${() => this.#applyFilters()}>
                   ${this.localize.term("contentStudio_refresh")}
                 </uui-button>
               </div>

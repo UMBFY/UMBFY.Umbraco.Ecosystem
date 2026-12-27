@@ -56,8 +56,8 @@ export default {
     saveConflict: "Somebody else saved this rule while you were editing it. Close the editor and open the rule again to see their version.",
     loadFailed: "The rules could not be loaded.",
 
-    overviewHeadline: "Property rule problems",
-    overviewHint: "Every problem found across all stored rules. Rules are configured on the content type they belong to; nothing here changes or removes a rule.",
+    overviewHeadline: "Rule problems",
+    overviewHint: "Problems found in your property rules. You change a rule on the content type it belongs to.",
     noProblems: "No problems found in any rule.",
     refresh: "Refresh",
 

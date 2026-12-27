@@ -13,7 +13,7 @@ import {
   type HubSupportOptionsDto,
 } from "../api/hub.api.js";
 import "../ui/umbfy-hub-header.element.js";
-import "../ui/umbfy-hub-footer.element.js";
+import { hubPageStyles } from "../ui/page.js";
 
 type SupportView = "home" | "form" | "submissions";
 
@@ -175,9 +175,22 @@ export class UmbfyHubSupportElement extends UmbLitElement {
     return html`
       <div class="page">
         <umbfy-hub-header
-          title=${this.localize.term("umbfyHub_navSupport")}
-          subtitle=${this.localize.term("umbfyHub_supportSubtitle")}
-        ></umbfy-hub-header>
+          heading=${this._view === "home"
+            ? this.localize.term("umbfyHub_navSupport")
+            : this._view === "form"
+              ? this.#formHeading()
+              : this.localize.term("umbfyHub_mySubmissions")}
+          subtitle=${this._view === "home" ? this.localize.term("umbfyHub_supportSubtitle") : ""}
+        >
+          ${this._view === "home"
+            ? nothing
+            : html`<uui-button
+                slot="actions"
+                look="outline"
+                label=${this.localize.term("umbfyHub_back")}
+                @click=${() => (this._view = "home")}
+              ></uui-button>`}
+        </umbfy-hub-header>
 
         ${this._loading
           ? html`<p role="status">${this.localize.term("umbfyHub_loading")}</p>`
@@ -197,7 +210,6 @@ export class UmbfyHubSupportElement extends UmbLitElement {
               : this.#renderSubmissions()
           : nothing}
 
-        <umbfy-hub-footer></umbfy-hub-footer>
       </div>
     `;
   }
@@ -261,19 +273,7 @@ export class UmbfyHubSupportElement extends UmbLitElement {
   #renderForm() {
     const packages = this._options?.packages ?? [];
     return html`
-      <div class="form-wrap">
-        <uui-button
-          look="secondary"
-          label=${this.localize.term("umbfyHub_backToSupport")}
-          @click=${() => {
-            this._view = "home";
-          }}
-        >
-          ${this.localize.term("umbfyHub_backToSupport")}
-        </uui-button>
-
-        <h2>${this.#formHeading()}</h2>
-
+      <uui-box><div class="form-wrap">
         ${this._successMessage
           ? html`<p class="success" role="status">${this._successMessage}</p>`
           : nothing}
@@ -529,23 +529,13 @@ export class UmbfyHubSupportElement extends UmbLitElement {
               : this.localize.term("umbfyHub_submitFeedback")}
           </uui-button>
         </form>
-      </div>
+      </div></uui-box>
     `;
   }
 
   #renderSubmissions() {
     return html`
       <div class="form-wrap">
-        <uui-button
-          look="secondary"
-          label=${this.localize.term("umbfyHub_backToSupport")}
-          @click=${() => {
-            this._view = "home";
-          }}
-        >
-          ${this.localize.term("umbfyHub_backToSupport")}
-        </uui-button>
-        <h2>${this.localize.term("umbfyHub_mySubmissions")}</h2>
         ${this._submissionsLoading
           ? html`<p role="status">${this.localize.term("umbfyHub_submissionsLoading")}</p>`
           : this._submissions.length === 0
@@ -727,20 +717,9 @@ export class UmbfyHubSupportElement extends UmbLitElement {
     }
   }
 
-  static override styles = css`
-    :host {
-      display: block;
-      height: 100%;
-      box-sizing: border-box;
-      padding: var(--uui-size-layout-1);
-    }
-
-    .page {
-      display: flex;
-      flex-direction: column;
-      gap: var(--uui-size-space-6);
-      min-height: 100%;
-    }
+  static override styles = [
+    hubPageStyles,
+    css`
 
     .actions {
       display: flex;
@@ -838,7 +817,6 @@ export class UmbfyHubSupportElement extends UmbLitElement {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
       gap: var(--uui-size-space-4);
-      max-width: 1100px;
     }
 
     .card {
@@ -898,7 +876,8 @@ export class UmbfyHubSupportElement extends UmbLitElement {
       font-weight: 600;
       padding: 0 var(--uui-size-space-2);
     }
-  `;
+  `,
+  ];
 }
 
 export default UmbfyHubSupportElement;

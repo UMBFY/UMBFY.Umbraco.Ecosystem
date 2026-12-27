@@ -409,7 +409,6 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
                 >
                 <uui-button
                   look="primary"
-                  color="positive"
                   label=${this.localize.term("contentStudio_applyToDraft")}
                   ?disabled=${this._busy || !canApply}
                   @click=${() => void this.#applyToDraft()}

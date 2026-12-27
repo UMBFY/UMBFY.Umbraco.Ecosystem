@@ -114,7 +114,7 @@ export function attentionItems(packages: HubPackageDto[], summary?: HubSummaryDt
     items.push({
       id: "account",
       tone: "default",
-      title: "Connect your UMBFY account",
+      title: "Connect your account",
       detail: "Connecting brings in your licences and update checks. Nothing is sent until you connect.",
       action: "connect",
     });
@@ -146,7 +146,7 @@ export function dashboardTiles(packages: HubPackageDto[], summary?: HubSummaryDt
     },
     {
       id: "account",
-      label: "UMBFY account",
+      label: "Account",
       value: summary?.isConnected ? "Connected" : "Not connected",
       detail: summary?.isConnected ? "Licences and updates sync automatically" : "Works offline; connect for licences and updates",
       tone: summary?.isConnected ? "positive" : "default",

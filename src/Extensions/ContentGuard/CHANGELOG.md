@@ -3,6 +3,13 @@
 
 ## Unreleased
 
+### Changed
+
+- **Content Health stands under UMBFY › Content Guard** instead of as a tab in Content (Hub 1.1.0 or newer). Old links lead
+  there. People who may open Content but have no UMBFY item in the top bar keep the tab.
+
+- Content Health, Where Used and Impact no longer show the UMBFY logo, "UMBFY Content Guard" and "Powered by UMBFY".
+
 ### Fixed
 
 - **The first start no longer hangs now and then on SQLite.** The index tables are created while the site is already

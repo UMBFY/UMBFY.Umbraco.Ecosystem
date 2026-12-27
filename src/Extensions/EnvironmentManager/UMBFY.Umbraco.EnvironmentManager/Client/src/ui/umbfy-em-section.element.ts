@@ -28,6 +28,9 @@ import UmbfyEmSectionMainViewsElement from "./umbfy-em-section-main-views.elemen
 export class UmbfyEmSectionElement extends UmbLitElement implements UmbSectionElement {
   manifest?: ManifestSection;
 
+  /** Set by the Hub: the UMBFY section has the navigation, so this section leaves its own out. */
+  umbfyHosted = false;
+
   @state()
   private _routes?: Array<Record<string, unknown>>;
 
@@ -113,6 +116,7 @@ export class UmbfyEmSectionElement extends UmbLitElement implements UmbSectionEl
         component: UmbfyEmSectionMainViewsElement,
         setup: (element: UmbfyEmSectionMainViewsElement) => {
           element.sectionAlias = this.manifest?.alias;
+          element.hosted = this.umbfyHosted;
         },
       },
     ];

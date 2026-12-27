@@ -37,6 +37,10 @@ export class UmbfyEmSectionMainViewsElement extends UmbLitElement {
   @property({ type: String, attribute: "section-alias" })
   sectionAlias?: string;
 
+  /** Shown inside the UMBFY section, which has the navigation. */
+  @property({ type: Boolean })
+  hosted = false;
+
   @state()
   private _views: EmSectionViewManifest[] = [];
 
@@ -141,11 +145,13 @@ export class UmbfyEmSectionMainViewsElement extends UmbLitElement {
     return this._routes.length > 0
       ? html`
           <umb-body-layout main-no-padding>
-            <div slot="header" class="brand-slot">
-              <img src=${UMBFY_EM_ICON_SRC} width="22" height="22" alt="" aria-hidden="true" />
-              <span class="brand-label">Environment Manager</span>
-            </div>
-            ${this.#renderViews(primary)}
+            ${this.hosted
+              ? nothing
+              : html`<div slot="header" class="brand-slot">
+                    <img src=${UMBFY_EM_ICON_SRC} width="22" height="22" alt="" aria-hidden="true" />
+                    <span class="brand-label">Environment Manager</span>
+                  </div>
+                  ${this.#renderViews(primary)}`}
             <umb-router-slot
               .routes=${this._routes}
               @init=${(event: CustomEvent & { target: { absoluteRouterPath?: string } }) => {

@@ -24,7 +24,8 @@ export class UmbfyEmEmptyStateElement extends UmbLitElement {
       display: grid;
       gap: var(--uui-size-space-2);
       padding: var(--uui-size-space-5);
-      border: 1px dashed var(--uui-color-border);
+      border: 1px solid var(--uui-color-divider-standalone);
+      background: var(--uui-color-surface);
       border-radius: var(--uui-border-radius);
       text-align: left;
     }

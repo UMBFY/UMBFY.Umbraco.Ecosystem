@@ -23,9 +23,7 @@ export class UmbfyHubPackageCardElement extends UmbLitElement {
     return html`
       <article class="card" aria-labelledby=${`pkg-${pkg.id}-name`}>
         <div class="top">
-          ${pkg.icon
-            ? html`<img class="icon" src=${pkg.icon} alt="" width="40" height="40" decoding="async" />`
-            : html`<span class="icon icon--initials" aria-hidden="true">${packageInitials(pkg.name)}</span>`}
+          <span class="icon icon--initials" aria-hidden="true">${packageInitials(pkg.name)}</span>
           <div class="meta">
             <h3 id=${`pkg-${pkg.id}-name`} class="name">${pkg.name}</h3>
             <span class="version">${pkg.version}</span>

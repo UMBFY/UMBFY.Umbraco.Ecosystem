@@ -745,25 +745,25 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
           : nothing}
 
         <footer class="footer">
-          <uui-button look="secondary" data-testid="cs-onboarding-exit" href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_OVERVIEW_ALIAS)}
+          <uui-button look="outline" data-testid="cs-onboarding-exit" href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_OVERVIEW_ALIAS)}
             >${this.localize.term("contentStudio_onboardingExit")}</uui-button
           >
           <div class="footer-actions">
             ${this.#stepIndex() > 0
-              ? html`<uui-button look="secondary" data-testid="cs-onboarding-back" @click=${() => this.#go(-1)}
+              ? html`<uui-button look="outline" data-testid="cs-onboarding-back" @click=${() => this.#go(-1)}
                   >${this.localize.term("contentStudio_onboardingBack")}</uui-button
                 >`
               : nothing}
             ${!(this._step in NEEDED_SETUP_STEPS) && this._step !== "summary"
-              ? html`<uui-button look="secondary" data-testid="cs-onboarding-skip" @click=${() => this.#skipCurrent()}
+              ? html`<uui-button look="outline" data-testid="cs-onboarding-skip" @click=${() => this.#skipCurrent()}
                   >${this.localize.term("contentStudio_onboardingSkip")}</uui-button
                 >`
               : nothing}
             ${this._step !== "summary"
-              ? html`<uui-button look="primary" color="positive" data-testid="cs-onboarding-next" @click=${() => this.#go(1)}
+              ? html`<uui-button look="primary" data-testid="cs-onboarding-next" @click=${() => this.#go(1)}
                   >${this.localize.term("contentStudio_onboardingNext")}</uui-button
                 >`
-              : html`<uui-button look="primary" color="positive" data-testid="cs-onboarding-finish" href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_OVERVIEW_ALIAS)}
+              : html`<uui-button look="primary" data-testid="cs-onboarding-finish" href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_OVERVIEW_ALIAS)}
                   >${this.localize.term("contentStudio_onboardingFinish")}</uui-button
                 >`}
           </div>
@@ -945,7 +945,6 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
               <p>${this.localize.term("contentStudio_onboardingAiReady")}</p>
               <uui-button
                 look="primary"
-                color="positive"
                 data-testid="cs-onboarding-create-page"
                 href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_CREATE_PAGE_ALIAS)}
                 >${this.localize.term("contentStudio_studioCreateFirstPage")}</uui-button
@@ -1043,7 +1042,6 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
               <p>${this.localize.term("contentStudio_onboardingFirstProposalBody")}</p>
               <uui-button
                 look="primary"
-                color="positive"
                 data-testid="cs-onboarding-create-page"
                 href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_CREATE_PAGE_ALIAS)}
                 >${this.localize.term("contentStudio_studioCreateFirstPage")}</uui-button

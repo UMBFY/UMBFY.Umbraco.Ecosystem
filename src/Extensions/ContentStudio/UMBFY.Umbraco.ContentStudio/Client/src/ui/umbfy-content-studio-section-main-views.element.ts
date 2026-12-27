@@ -233,7 +233,7 @@ export class UmbfyContentStudioSectionMainViewsElement extends UmbLitElement {
         grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
         height: 100%;
         min-height: 0;
-        background: var(--uui-color-surface);
+        background: var(--uui-color-background);
         color: var(--uui-color-text);
       }
 

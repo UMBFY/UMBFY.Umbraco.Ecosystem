@@ -10,7 +10,7 @@ import {
 } from "../api/dashboard.api.js";
 import { ensureLocalEnvironment } from "../api/environments.api.js";
 import { getDeployment, listDeployments, type DeploymentDto } from "../api/deployments.api.js";
-import { UMBFY_EM_PACKAGE_VERSION, UMBFY_EM_SECTION_PATH } from "../constants.js";
+import { UMBFY_EM_SECTION_PATH } from "../constants.js";
 import { emShellStyles } from "../ui/shared-styles.js";
 import {
   formatLocalTimestamp,
@@ -258,8 +258,6 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
     return html`
       <section class="environment-manager-page" data-testid="em-overview">
         <umbfy-em-page-header
-          show-brand
-          package-version=${data?.packageVersion || UMBFY_EM_PACKAGE_VERSION}
           heading=${this.localize.term("environmentManager_overviewTitle")}
           subtitle=${this.localize.term("environmentManager_overviewSubtitle")}
           refreshed-at=${this._refreshedAt}
@@ -267,7 +265,7 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
           <div slot="actions">
             ${this.#readinessBadge(readiness)}
             <uui-button
-              look="secondary"
+              look="outline"
               label=${this.localize.term("environmentManager_deploymentsRefresh")}
               @click=${() => this.#load()}
             ></uui-button>
@@ -351,21 +349,18 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
 
                   <div class="metrics" data-testid="overview-metrics">
                     <umbfy-em-metric-card
-                      icon="icon-globe"
                       label=${this.localize.term("environmentManager_overviewEnvSummary")}
                       value=${String(data.environments.total)}
                       meta=${`${data.environments.healthy} healthy`}
                       href=${`${UMBFY_EM_SECTION_PATH}/view/environments`}
                     ></umbfy-em-metric-card>
                     <umbfy-em-metric-card
-                      icon="icon-truck"
                       label=${this.localize.term("environmentManager_overviewMetricActiveOps")}
                       value=${String(data.deployments.active)}
                       meta=${this.localize.term("environmentManager_overviewMetricActiveOpsMeta")}
                       href=${`${UMBFY_EM_SECTION_PATH}/view/activity`}
                     ></umbfy-em-metric-card>
                     <umbfy-em-metric-card
-                      icon="icon-alert"
                       label=${this.localize.term("environmentManager_overviewMetricAttention")}
                       value=${String(this.#needsAttention(data))}
                       meta=${data.approvals.pending

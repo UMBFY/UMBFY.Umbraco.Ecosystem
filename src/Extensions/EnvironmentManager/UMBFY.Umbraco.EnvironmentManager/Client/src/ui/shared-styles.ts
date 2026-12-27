@@ -6,7 +6,7 @@ export const emShellStyles = css`
     display: block;
     width: 100%;
     min-width: 0;
-    padding: clamp(16px, 2vw, 32px);
+    padding: var(--uui-size-space-6);
     color: var(--uui-color-text);
     box-sizing: border-box;
   }
@@ -18,14 +18,14 @@ export const emShellStyles = css`
   }
 
   /*
-   * Content width matches the rest of the UMBFY backoffice (Hub caps around 1100px).
+   * The same width as every page of the UMBFY section (docs/packages/Hub/PAGE-LAYOUT.md).
    * At 1600px a form row stretched the full monitor, so labels and their fields ended up
    * a screen apart and nothing read as a group.
    */
   .em-shell,
   .environment-manager-page {
     width: 100%;
-    max-width: 1180px;
+    max-width: calc(80rem - 2 * var(--uui-size-space-6));
     margin-inline: auto;
     display: grid;
     gap: var(--uui-size-space-5, 18px);
@@ -111,19 +111,20 @@ export const emShellStyles = css`
   }
 
   .em-panel {
-    border: 1px solid var(--uui-color-border);
-    border-radius: calc(var(--uui-border-radius) + 2px);
-    background: var(--uui-color-surface, #fff);
+    border: 1px solid var(--uui-color-divider-standalone);
+    border-radius: var(--uui-border-radius);
+    background: var(--uui-color-surface);
     padding: var(--uui-size-space-5);
     display: grid;
     gap: var(--uui-size-space-4);
     min-width: 0;
   }
 
+  /* The head of a uui-box: the panels stand next to them. */
   .em-panel h2 {
     margin: 0;
     font-size: var(--uui-type-h5-size);
-    font-weight: 650;
+    font-weight: 400;
   }
 
   .em-panel-head {
@@ -132,6 +133,9 @@ export const emShellStyles = css`
     align-items: center;
     gap: var(--uui-size-space-3);
     flex-wrap: wrap;
+    margin: calc(-1 * var(--uui-size-space-5)) calc(-1 * var(--uui-size-space-5)) 0;
+    padding: var(--uui-size-space-3) var(--uui-size-space-5);
+    border-bottom: 1px solid var(--uui-color-divider-standalone);
   }
 
   @media (max-width: 599px) {
