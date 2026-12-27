@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.EnvironmentManager.Configuration;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Capabilities;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Connection;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Execution;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Health;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Planning;
@@ -25,7 +27,7 @@ public sealed class RemoteProtocolController : ControllerBase
     private readonly ISnapshotCaptureService _snapshots;
     private readonly ISchemaMutationAdapter _mutations;
     private readonly IDeploymentStore _deployments;
-    private readonly ICredentialAdministrationService _credentials;
+    private readonly InboundAccessResolver _access;
     private readonly IOptionsMonitor<EnvironmentManagerOptions> _options;
     private readonly IEnvironmentClusterProvider? _cluster;
     private readonly ILocalNodeIdentity? _localNode;
@@ -35,7 +37,7 @@ public sealed class RemoteProtocolController : ControllerBase
         ISnapshotCaptureService snapshots,
         ISchemaMutationAdapter mutations,
         IDeploymentStore deployments,
-        ICredentialAdministrationService credentials,
+        InboundAccessResolver access,
         IOptionsMonitor<EnvironmentManagerOptions> options,
         IEnvironmentClusterProvider? cluster = null,
         ILocalNodeIdentity? localNode = null)
@@ -44,7 +46,7 @@ public sealed class RemoteProtocolController : ControllerBase
         _snapshots = snapshots;
         _mutations = mutations;
         _deployments = deployments;
-        _credentials = credentials;
+        _access = access;
         _options = options;
         _cluster = cluster;
         _localNode = localNode;
@@ -115,7 +117,9 @@ public sealed class RemoteProtocolController : ControllerBase
         return Ok(new RemoteCapabilitiesResponseModel
         {
             ProtocolVersion = Domain.Connection.ProtocolVersion.Current,
-            Capabilities = EnvironmentCapabilityCatalog.LocalCapabilityNames.ToArray(),
+            Capabilities = await ResolveAccessAsync().ConfigureAwait(false) == InboundAccess.Deploy
+                ? [.. EnvironmentCapabilityCatalog.LocalCapabilityNames, nameof(EnvironmentCapabilityKind.AcceptDeployments)]
+                : EnvironmentCapabilityCatalog.LocalCapabilityNames.ToArray(),
         });
     }
 
@@ -230,14 +234,26 @@ public sealed class RemoteProtocolController : ControllerBase
     [HttpPost("mutation/step")]
     [ProducesResponseType(typeof(RemoteMutationStepResponseModel), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ExecuteMutationStep(
         [FromBody] RemoteMutationStepRequestModel request,
         CancellationToken cancellationToken = default)
     {
-        if (!await IsRemoteMutationAuthorizedAsync().ConfigureAwait(false))
+        switch (await ResolveAccessAsync().ConfigureAwait(false))
         {
-            return Unauthorized();
+            case InboundAccess.None:
+                return Unauthorized();
+            case InboundAccess.Read:
+                return StatusCode(
+                    StatusCodes.Status403Forbidden,
+                    new
+                    {
+                        errorCode = InboundAccessResolver.NotAcceptedErrorCode,
+                        message = _options.CurrentValue.AllowInboundDeployments
+                            ? "This key can only compare. Create a connection code that allows deployments on the target site."
+                            : "The target site does not accept deployments. Turn on \"Accept deployments\" in its Environment Manager settings.",
+                    });
         }
 
         if (!_options.CurrentValue.Enabled || request is null)
@@ -325,29 +341,10 @@ public sealed class RemoteProtocolController : ControllerBase
             return true;
         }
 
-        return await HasValidApiKeyAsync().ConfigureAwait(false);
+        return await ResolveAccessAsync().ConfigureAwait(false) != InboundAccess.None;
     }
 
-    private Task<bool> IsRemoteMutationAuthorizedAsync() => HasValidApiKeyAsync();
-
-    private async Task<bool> HasValidApiKeyAsync()
-    {
-        string? provided = ReadProvidedApiKey();
-        if (string.IsNullOrWhiteSpace(provided))
-        {
-            return false;
-        }
-
-        EnvironmentManagerOptions options = _options.CurrentValue;
-        if (!string.IsNullOrWhiteSpace(options.RemoteApiKey)
-            && string.Equals(provided, options.RemoteApiKey, StringComparison.Ordinal))
-        {
-            return true;
-        }
-
-        // Also accept inbound credential generated via ENV-12 local/credentials/generate.
-        return await _credentials.ValidateInboundApiKeyAsync(provided).ConfigureAwait(false);
-    }
+    private Task<InboundAccess> ResolveAccessAsync() => _access.ResolveAsync(ReadProvidedApiKey());
 
     private string? ReadProvidedApiKey()
     {

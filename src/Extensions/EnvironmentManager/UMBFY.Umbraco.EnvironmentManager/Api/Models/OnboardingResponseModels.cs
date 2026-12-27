@@ -35,6 +35,15 @@ public sealed class LocalSettingsResponseModel
 
     public bool RequireConfirmedClusterTopologyForMutation { get; set; }
 
+    /// <summary>Whether other sites may deploy to this one.</summary>
+    public bool AllowInboundDeployments { get; set; }
+
+    /// <summary>Whether whoever asked for a deployment may approve it too.</summary>
+    public bool RequesterCanApproveOwnPlan { get; set; }
+
+    /// <summary>Direct, Confirm or Approval, per environment type.</summary>
+    public IReadOnlyDictionary<string, string> DeploymentRules { get; set; } = new Dictionary<string, string>();
+
     /// <summary>Identity to offer a site that has not been named yet.</summary>
     public string SuggestedIdentity { get; set; } = string.Empty;
 
@@ -48,11 +57,16 @@ public sealed class LocalSettingsResponseModel
 
     public string? UpdatedBy { get; set; }
 
-    /// <summary>True when an inbound API key exists (configured or generated). Never the key itself.</summary>
+    /// <summary>True when a read-only inbound key exists. Never the key itself.</summary>
+    public bool HasInboundReadKey { get; set; }
+
+    /// <summary>True when an inbound key that can deploy exists (configured or generated). Never the key itself.</summary>
     public bool HasInboundKey { get; set; }
 }
 
-/// <summary>Settings an administrator submits. Omitted (null) members are left unchanged.</summary>
+/// <summary>
+/// Settings an administrator submits. Omitted (null) members are left unchanged; an empty string clears a text value.
+/// </summary>
 public sealed class SaveLocalSettingsRequestModel
 {
     public string? DisplayName { get; set; }
@@ -72,6 +86,13 @@ public sealed class SaveLocalSettingsRequestModel
     public int? SnapshotRetentionCount { get; set; }
 
     public bool? RequireConfirmedClusterTopologyForMutation { get; set; }
+
+    public bool? AllowInboundDeployments { get; set; }
+
+    public bool? RequesterCanApproveOwnPlan { get; set; }
+
+    /// <summary>Only the types to change.</summary>
+    public Dictionary<string, string>? DeploymentRules { get; set; }
 }
 
 /// <summary>Issued pairing code. The code embeds a live credential — show once, never log it.</summary>
@@ -96,6 +117,11 @@ public sealed class IssuePairingCodeRequestModel
 {
     /// <summary>Public base URL peers should call. Defaults to this request's origin.</summary>
     public string? BaseUrl { get; set; }
+
+    /// <summary>
+    /// Whether the code lets the other site deploy here, not just compare. Also makes this site accept deployments.
+    /// </summary>
+    public bool AllowDeployments { get; set; }
 
     /// <summary>Validity window in minutes (1–1440). Defaults to 60.</summary>
     public int? LifetimeMinutes { get; set; }

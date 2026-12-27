@@ -20,4 +20,7 @@ public enum EnvironmentCapabilityKind
     Recovery = 14,
     Dashboard = 15,
     Cluster = 16,
+
+    /// <summary>The key we hold may deploy to the environment, and it accepts deployments now.</summary>
+    AcceptDeployments = 17,
 }

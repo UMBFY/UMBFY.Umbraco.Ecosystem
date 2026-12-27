@@ -32,10 +32,17 @@ public sealed class EnvironmentManagerOptions
     public HostingProvider HostingProvider { get; set; } = HostingProvider.Unknown;
 
     /// <summary>
-    /// Incoming API key accepted by the read-only remote protocol API.
+    /// Incoming API key accepted by the remote protocol API. It reads, and deploys here while
+    /// <see cref="AllowInboundDeployments"/> is on.
     /// Supply via configuration / user-secrets / environment variables — never store in package tables as plaintext.
     /// </summary>
     public string? RemoteApiKey { get; set; }
+
+    /// <summary>
+    /// Whether other sites may change this one. Off by default: a site is read-only to its peers until someone
+    /// here decides otherwise, whatever key they hold.
+    /// </summary>
+    public bool AllowInboundDeployments { get; set; }
 
     /// <summary>When true, localhost HTTP endpoints are permitted for development only.</summary>
     public bool AllowHttpForLocalhost { get; set; } = true;
@@ -81,6 +88,9 @@ public sealed class EnvironmentManagerOptions
     /// When true (default), multi-node environments with only Partial topology confidence block promotion.
     /// </summary>
     public bool RequireConfirmedClusterTopologyForMutation { get; set; } = true;
+
+    /// <summary>What has to happen before a deployment runs, per type of target.</summary>
+    public DeploymentRuleOptions DeploymentRules { get; set; } = new();
 
     /// <summary>
     /// How promotion plans are approved. Defaults keep the existing behaviour: one approval, and the
@@ -146,6 +156,10 @@ public sealed class LicenseSigningKeyOptions
 /// </remarks>
 public sealed class ApprovalOptions
 {
+    /// <summary>Configuration key of <see cref="RequesterCanApproveOwnPlan"/>, relative to the options section.</summary>
+    internal const string RequesterCanApproveOwnPlanKey =
+        nameof(EnvironmentManagerOptions.Approval) + ":" + nameof(RequesterCanApproveOwnPlan);
+
     /// <summary>
     /// Whether the person who requested a promotion may also approve it.
     /// </summary>

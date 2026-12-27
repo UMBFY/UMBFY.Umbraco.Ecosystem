@@ -110,6 +110,11 @@ public sealed class HttpRemoteMutationStepClient : IRemoteMutationStepClient
                 }
             }
 
+            if (response.StatusCode is HttpStatusCode.Forbidden && !string.IsNullOrWhiteSpace(parsed?.Message))
+            {
+                return Fail(step, DeploymentFailureCode.PlanInvalid, parsed.Message);
+            }
+
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
             {
                 return Fail(step, DeploymentFailureCode.PlanInvalid, "Remote mutation was rejected. The API key was not accepted.");

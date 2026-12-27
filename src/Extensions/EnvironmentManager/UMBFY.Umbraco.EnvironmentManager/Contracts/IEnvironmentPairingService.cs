@@ -24,7 +24,10 @@ public interface IEnvironmentPairingService
 
 /// <param name="BaseUrl">Public base URL peers should call. Falls back to the current request origin.</param>
 /// <param name="Lifetime">Validity window; defaults to <see cref="PairingCode.DefaultLifetime" />.</param>
-public sealed record PairingIssueRequest(Uri? BaseUrl = null, TimeSpan? Lifetime = null);
+/// <param name="AllowDeployments">
+/// Hand out a key that can deploy here, and turn on accepting deployments. Otherwise the key only compares.
+/// </param>
+public sealed record PairingIssueRequest(Uri? BaseUrl = null, TimeSpan? Lifetime = null, bool AllowDeployments = false);
 
 /// <param name="Code">The token to copy into the managing environment.</param>
 /// <param name="Identity">Logical identity advertised by this environment.</param>

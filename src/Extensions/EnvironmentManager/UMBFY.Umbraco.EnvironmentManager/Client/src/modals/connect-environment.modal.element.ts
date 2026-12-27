@@ -42,6 +42,7 @@ export class UmbfyEmConnectEnvironmentModalElement extends UmbModalBaseElement<
 
   @state() private _shareBaseUrl = "";
   @state() private _shareLifetime = 60;
+  @state() private _shareDeploy = false;
   @state() private _issued?: PairingCodeDto;
   @state() private _copied = false;
 
@@ -104,6 +105,7 @@ export class UmbfyEmConnectEnvironmentModalElement extends UmbModalBaseElement<
       this._issued = await issuePairingCode(getConfig, {
         baseUrl: this._shareBaseUrl.trim() || undefined,
         lifetimeMinutes: this._shareLifetime,
+        allowDeployments: this._shareDeploy,
       });
       this.value = { connected: false, sharedCode: true };
     } catch (error) {
@@ -268,7 +270,7 @@ export class UmbfyEmConnectEnvironmentModalElement extends UmbModalBaseElement<
           />
           <span>Allow promoting from the new environment to this one</span>
         </label>
-        <p class="meta">Routes can be changed later in Settings. Without a route, promotion is refused.</p>
+        <p class="meta">Routes can be changed later in Settings.</p>
       </fieldset>
     `;
   }
@@ -299,6 +301,33 @@ export class UmbfyEmConnectEnvironmentModalElement extends UmbModalBaseElement<
           @input=${(e: Event) => (this._shareLifetime = Number((e.target as HTMLInputElement).value) || 60)}
         ></uui-input>
       </label>
+      <fieldset>
+        <legend>The other site may</legend>
+        ${[
+          { deploy: false, label: "Compare with this site", hint: "It can read the schema here, and change nothing." },
+          {
+            deploy: true,
+            label: "Compare and deploy to this site",
+            hint: "Also turns on “Accept deployments” in the settings of this site.",
+          },
+        ].map(
+          (option) => html`
+            <label class="check">
+              <input
+                type="radio"
+                name="access"
+                .checked=${this._shareDeploy === option.deploy}
+                @change=${() => {
+                  this._shareDeploy = option.deploy;
+                  // The code on screen was made for the other choice.
+                  this._issued = undefined;
+                }}
+              />
+              <span>${option.label}<br /><small class="meta">${option.hint}</small></span>
+            </label>
+          `,
+        )}
+      </fieldset>
       ${this._issued
         ? html`
             <div class="code-box" data-testid="em-pairing-code">
@@ -376,7 +405,7 @@ export class UmbfyEmConnectEnvironmentModalElement extends UmbModalBaseElement<
 
     label.check {
       grid-template-columns: auto 1fr;
-      align-items: center;
+      align-items: start;
       margin-bottom: var(--uui-size-space-2);
     }
 

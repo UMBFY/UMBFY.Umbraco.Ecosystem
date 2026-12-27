@@ -41,6 +41,7 @@ services:
       UMBFY__EnvironmentManager__LocalEnvironmentType: Staging
       UMBFY__EnvironmentManager__NodeInstanceIdentity: sqlnode1
       UMBFY__EnvironmentManager__RemoteApiKey: ${STAGING_REMOTE_API_KEY}
+      UMBFY__EnvironmentManager__AllowInboundDeployments: "true"
       UMBFY__EnvironmentManager__AllowHttpForLocalhost: "true"
       UMBFY__EnvironmentManager__AllowPrivateNetworkEndpoints: "true"
       UMBFY__EnvironmentManager__LiveValidation__Enabled: "false"
@@ -72,6 +73,7 @@ services:
       UMBFY__EnvironmentManager__LocalEnvironmentType: Staging
       UMBFY__EnvironmentManager__NodeInstanceIdentity: sqlnode2
       UMBFY__EnvironmentManager__RemoteApiKey: ${STAGING_REMOTE_API_KEY}
+      UMBFY__EnvironmentManager__AllowInboundDeployments: "true"
       UMBFY__EnvironmentManager__AllowHttpForLocalhost: "true"
       UMBFY__EnvironmentManager__AllowPrivateNetworkEndpoints: "true"
       UMBFY__EnvironmentManager__LiveValidation__Enabled: "false"

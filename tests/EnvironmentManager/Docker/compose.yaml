@@ -25,6 +25,7 @@ services:
       UMBFY__EnvironmentManager__LocalIdentity: ${STAGING_IDENTITY}
       UMBFY__EnvironmentManager__LocalEnvironmentType: Staging
       UMBFY__EnvironmentManager__RemoteApiKey: ${STAGING_REMOTE_API_KEY}
+      UMBFY__EnvironmentManager__AllowInboundDeployments: "true"
       UMBFY__EnvironmentManager__AllowHttpForLocalhost: "true"
       UMBFY__EnvironmentManager__AllowUnauthenticatedRemoteReads: "false"
       UMBFY__EnvironmentManager__AllowPrivateNetworkEndpoints: "false"
@@ -62,6 +63,7 @@ services:
       UMBFY__EnvironmentManager__LocalIdentity: ${BOOTSTRAP_IDENTITY}
       UMBFY__EnvironmentManager__LocalEnvironmentType: Testing
       UMBFY__EnvironmentManager__RemoteApiKey: ${BOOTSTRAP_REMOTE_API_KEY:-}
+      UMBFY__EnvironmentManager__AllowInboundDeployments: "true"
       UMBFY__EnvironmentManager__AllowHttpForLocalhost: "true"
       UMBFY__EnvironmentManager__AllowUnauthenticatedRemoteReads: "false"
       UMBFY__EnvironmentManager__AllowPrivateNetworkEndpoints: "false"

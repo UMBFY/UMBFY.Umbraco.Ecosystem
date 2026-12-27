@@ -1,3 +1,4 @@
+import type { DeploymentRule } from "./deploy.api.js";
 import { API_ROOT, requestJson, type GetConfig } from "./request.js";
 
 /** Where an effective setting value came from. */
@@ -27,10 +28,16 @@ export type LocalSettingsDto = {
   settings: EffectiveSettingDto[];
   updatedUtc?: string | null;
   updatedBy?: string | null;
+  /** A key that can deploy here. */
   hasInboundKey: boolean;
+  hasInboundReadKey: boolean;
+  allowInboundDeployments: boolean;
+  requesterCanApproveOwnPlan: boolean;
+  /** By environment type. */
+  deploymentRules: Record<string, DeploymentRule>;
 };
 
-/** Only the members present are changed; the rest keep their current source. */
+/** Only the members present are changed; an empty string clears a text value. */
 export type SaveLocalSettingsDto = {
   displayName?: string | null;
   localIdentity?: string | null;
@@ -41,6 +48,9 @@ export type SaveLocalSettingsDto = {
   connectionTimeoutSeconds?: number | null;
   snapshotRetentionCount?: number | null;
   requireConfirmedClusterTopologyForMutation?: boolean | null;
+  allowInboundDeployments?: boolean;
+  requesterCanApproveOwnPlan?: boolean;
+  deploymentRules?: Record<string, DeploymentRule>;
 };
 
 export function fetchLocalSettings(

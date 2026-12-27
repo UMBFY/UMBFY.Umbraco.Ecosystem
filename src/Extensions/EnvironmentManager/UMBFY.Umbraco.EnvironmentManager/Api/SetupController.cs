@@ -95,13 +95,14 @@ public sealed class SetupController : ManagementApiControllerBase
     [ProducesResponseType(typeof(SetupStateResponseModel), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Save(
         [FromBody] SaveSetupStateRequestModel? request,
         CancellationToken cancellationToken = default)
     {
-        if (CurrentUser() is null)
+        if (PermissionResults.DenyUnless(CurrentUser(), EnvironmentManagerPermissions.ManageEnvironments) is { } denied)
         {
-            return Unauthorized();
+            return denied;
         }
 
         if (request?.CompletedSteps is null)

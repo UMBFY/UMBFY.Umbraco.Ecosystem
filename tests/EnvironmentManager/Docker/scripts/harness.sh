@@ -177,6 +177,10 @@ start_local() {
   export UMBFY__EnvironmentManager__LocalIdentity="${LOCAL_IDENTITY}"
   export UMBFY__EnvironmentManager__LocalEnvironmentType=Local
   export UMBFY__EnvironmentManager__RemoteApiKey="${LOCAL_REMOTE_API_KEY}"
+  export UMBFY__EnvironmentManager__AllowInboundDeployments=true
+  # The proof needs a second approver, which Staging and Testing do not ask for by default.
+  export UMBFY__EnvironmentManager__DeploymentRules__Staging=Approval
+  export UMBFY__EnvironmentManager__DeploymentRules__Testing=Approval
   export UMBFY__EnvironmentManager__AllowHttpForLocalhost=true
   export UMBFY__EnvironmentManager__AllowUnauthenticatedRemoteReads=false
   export UMBFY__EnvironmentManager__AllowPrivateNetworkEndpoints=false

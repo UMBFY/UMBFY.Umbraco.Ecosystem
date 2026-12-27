@@ -56,6 +56,40 @@ public sealed class EnvironmentPairingServiceTests
     }
 
     [Fact]
+    public async Task Issue_HandsOutAKeyThatOnlyReads_UnlessDeploymentsAreAskedFor()
+    {
+        Harness harness = Harness.Create();
+        var baseUrl = new Uri("https://staging.example.com");
+
+        PairingIssueResult read = await harness.Service.IssueAsync(new PairingIssueRequest(baseUrl), "tester");
+        Assert.Empty(harness.Settings.Saved);
+
+        PairingIssueResult deploy = await harness.Service.IssueAsync(
+            new PairingIssueRequest(baseUrl, AllowDeployments: true),
+            "tester");
+
+        Assert.NotEqual(KeyIn(read), KeyIn(deploy));
+        Assert.True(Assert.Single(harness.Settings.Saved).AllowInboundDeployments);
+        Assert.Contains(deploy.Warnings, w => w.Contains("accepts deployments", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Issue_RefusesADeployCode_WhenConfigurationKeepsDeploymentsOff()
+    {
+        Harness harness = Harness.Create(settingsError: "pinned in configuration");
+
+        InvalidOperationException refused = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            harness.Service.IssueAsync(
+                new PairingIssueRequest(new Uri("https://staging.example.com"), AllowDeployments: true),
+                "tester"));
+
+        Assert.Equal("pinned in configuration", refused.Message);
+    }
+
+    private static string KeyIn(PairingIssueResult issued) =>
+        PairingCode.TryDecode(issued.Code, DateTimeOffset.UtcNow).Payload!.ApiKey;
+
+    [Fact]
     public async Task Issue_Warns_About_Plain_Http_And_Loopback_Urls()
     {
         Harness harness = Harness.Create();
@@ -195,7 +229,9 @@ public sealed class EnvironmentPairingServiceTests
 
         public required IPromotionRouteService Routes { get; init; }
 
-        public static Harness Create()
+        public required RecordingSettingsService Settings { get; init; }
+
+        public static Harness Create(string? settingsError = null)
         {
             var registry = new InMemoryEnvironmentRegistry();
             var credentials = new InMemoryCredentialStore();
@@ -217,12 +253,14 @@ public sealed class EnvironmentPairingServiceTests
                 credentials,
                 new HealthyRemoteClient(),
                 validator);
+            var settings = new RecordingSettingsService(settingsError);
             IPromotionRouteService routes = new PromotionRouteService(new InMemoryPromotionRouteStore(), registry);
 
             return new Harness
             {
                 Registry = registry,
                 Routes = routes,
+                Settings = settings,
                 Service = new EnvironmentPairingService(
                     registryService,
                     connections,
@@ -231,6 +269,7 @@ public sealed class EnvironmentPairingServiceTests
                     routes,
                     validator,
                     options,
+                    settings,
                     new EnvironmentManagerModule(),
                     NullLogger<EnvironmentPairingService>.Instance),
             };
@@ -248,6 +287,32 @@ public sealed class EnvironmentPairingServiceTests
                     ManagingIdentity),
                 EnvironmentConnectionState.Empty,
                 "tester");
+    }
+
+    /// <summary>Remembers what was saved, or refuses it the way a value pinned in configuration is refused.</summary>
+    private sealed class RecordingSettingsService(string? error) : ILocalSettingsService
+    {
+        public List<LocalSettings> Saved { get; } = [];
+
+        public Task<LocalSettings> GetStoredAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(LocalSettings.Empty);
+
+        public EnvironmentManagerOptions GetEffectiveOptions() => new();
+
+        public IReadOnlyList<EffectiveSetting> DescribeEffectiveSettings() => [];
+
+        public string SuggestLocalIdentity() => ManagingIdentity;
+
+        public Task<LocalSettingsSaveResult> SaveAsync(LocalSettings settings, string actor, CancellationToken cancellationToken = default)
+        {
+            if (error is not null)
+            {
+                return Task.FromResult(LocalSettingsSaveResult.Fail(LocalSettings.Empty, "SettingPinnedByConfiguration", error));
+            }
+
+            Saved.Add(settings);
+            return Task.FromResult(LocalSettingsSaveResult.Ok(settings));
+        }
     }
 
     private sealed class HealthyRemoteClient : IRemoteEnvironmentClient

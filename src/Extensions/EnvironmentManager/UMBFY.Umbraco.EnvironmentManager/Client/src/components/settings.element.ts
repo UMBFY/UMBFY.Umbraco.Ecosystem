@@ -17,6 +17,7 @@ import {
   type LocalSettingsDto,
   type SaveLocalSettingsDto,
 } from "../api/settings.api.js";
+import type { DeploymentRule } from "../api/deploy.api.js";
 import { fetchReadiness, type ReadinessReportDto } from "../api/readiness.api.js";
 import type { GetConfig } from "../api/request.js";
 import { UMBFY_EM_CONNECT_ENVIRONMENT_MODAL } from "../modals/connect-environment.modal.token.js";
@@ -53,6 +54,10 @@ export class UmbfyEnvironmentManagerSettingsElement extends UmbLitElement {
   @state() private _draftAllowHttp = true;
   @state() private _draftAllowPrivate = false;
   @state() private _draftRequireTopology = true;
+
+  @state() private _draftAcceptDeployments = false;
+  @state() private _draftOwnApproval = false;
+  @state() private _draftRules: Record<string, DeploymentRule> = {};
 
   @state() private _routeSource = "";
   @state() private _routeTarget = "";
@@ -126,6 +131,9 @@ export class UmbfyEnvironmentManagerSettingsElement extends UmbLitElement {
     this._draftAllowHttp = settings.allowHttpForLocalhost;
     this._draftAllowPrivate = settings.allowPrivateNetworkEndpoints;
     this._draftRequireTopology = settings.requireConfirmedClusterTopologyForMutation;
+    this._draftAcceptDeployments = settings.allowInboundDeployments;
+    this._draftOwnApproval = settings.requesterCanApproveOwnPlan;
+    this._draftRules = { ...settings.deploymentRules };
   }
 
   #editable(key: string): boolean {
@@ -146,7 +154,7 @@ export class UmbfyEnvironmentManagerSettingsElement extends UmbLitElement {
 
     const displayName = this._draftDisplayName.trim();
     if (displayName !== (settings.displayName ?? "")) {
-      patch.displayName = displayName || null;
+      patch.displayName = displayName;
     }
 
     if (this.#editable("LocalIdentity") && this._draftIdentity.trim() !== settings.localIdentity) {
@@ -161,7 +169,7 @@ export class UmbfyEnvironmentManagerSettingsElement extends UmbLitElement {
       this.#editable("NodeInstanceIdentity") &&
       this._draftNodeIdentity.trim() !== (settings.nodeInstanceIdentity ?? "")
     ) {
-      patch.nodeInstanceIdentity = this._draftNodeIdentity.trim() || null;
+      patch.nodeInstanceIdentity = this._draftNodeIdentity.trim();
     }
 
     if (this.#editable("ConnectionTimeoutSeconds") && this._draftTimeout !== settings.connectionTimeoutSeconds) {
@@ -188,6 +196,19 @@ export class UmbfyEnvironmentManagerSettingsElement extends UmbLitElement {
       this._draftRequireTopology !== settings.requireConfirmedClusterTopologyForMutation
     ) {
       patch.requireConfirmedClusterTopologyForMutation = this._draftRequireTopology;
+    }
+
+    if (this._draftAcceptDeployments !== settings.allowInboundDeployments) {
+      patch.allowInboundDeployments = this._draftAcceptDeployments;
+    }
+
+    if (this._draftOwnApproval !== settings.requesterCanApproveOwnPlan) {
+      patch.requesterCanApproveOwnPlan = this._draftOwnApproval;
+    }
+
+    const rules = Object.entries(this._draftRules).filter(([type, rule]) => rule !== settings.deploymentRules[type]);
+    if (rules.length > 0) {
+      patch.deploymentRules = Object.fromEntries(rules);
     }
 
     return patch;
@@ -228,12 +249,12 @@ export class UmbfyEnvironmentManagerSettingsElement extends UmbLitElement {
     }
   }
 
-  async #generateInboundKey(): Promise<void> {
+  async #generateInboundKey(allowDeployments: boolean): Promise<void> {
     this._busy = true;
     this._message = "";
     this._error = "";
     try {
-      this._localSecret = await this.#withAuth((getConfig) => generateLocalCredential(getConfig));
+      this._localSecret = await this.#withAuth((getConfig) => generateLocalCredential(getConfig, allowDeployments));
       await this.#load();
     } catch (error) {
       this._error = error instanceof Error ? error.message : "The inbound key could not be generated.";
@@ -310,7 +331,7 @@ export class UmbfyEnvironmentManagerSettingsElement extends UmbLitElement {
           : html`
               ${this._error ? html`<p class="em-error" role="alert">${this._error}</p>` : nothing}
               ${this._message ? html`<p class="em-success" role="status">${this._message}</p>` : nothing}
-              ${this.#renderIdentity()} ${this.#renderAccess()} ${this.#renderRoutes()}
+              ${this.#renderIdentity()} ${this.#renderAccess()} ${this.#renderRules()} ${this.#renderRoutes()}
               ${this.#renderAdvanced()} ${this.#renderReadiness()} ${this.#renderShortcuts()}
               ${this.#hasChanges ? this.#renderSaveBar() : nothing}
             `}
@@ -420,8 +441,7 @@ export class UmbfyEnvironmentManagerSettingsElement extends UmbLitElement {
     return html`
       <uui-box headline="Connecting environments">
         <p class="lead">
-          Pairing replaces copying a URL, an identity, and a key between two sites. Generate a code on the
-          environment to be read; paste it on the environment that manages promotions.
+          Create a code on one site and paste it on the other. The code carries the address and the key.
         </p>
 
         <div class="actions">
@@ -439,19 +459,42 @@ export class UmbfyEnvironmentManagerSettingsElement extends UmbLitElement {
           ></uui-button>
         </div>
 
+        <label class="check">
+          <input
+            type="checkbox"
+            data-testid="em-accept-deployments"
+            .checked=${this._draftAcceptDeployments}
+            ?disabled=${!this.#editable("AllowInboundDeployments")}
+            @change=${(e: Event) => (this._draftAcceptDeployments = (e.target as HTMLInputElement).checked)}
+          />
+          <span>
+            Accept deployments
+            <em class="hint">
+              Sites with a deploy key can change this one. Off means every connected site can only compare.
+              ${this.#editable("AllowInboundDeployments") ? "" : `Set in ${this.#sourceLabel("AllowInboundDeployments")}.`}
+            </em>
+          </span>
+        </label>
+
         <div class="inbound">
-          <strong>Inbound access key</strong>
+          <strong>Keys to this site</strong>
           <p class="hint">
-            ${settings?.hasInboundKey
-              ? "An inbound key exists, so other environments can read this one. Rotating it invalidates the old key everywhere it is used."
-              : "No inbound key yet. Other environments cannot read this one until a key exists — sharing a pairing code creates one for you."}
+            A connection code creates the key it needs. Replacing a key disconnects every site that uses the old one.
           </p>
-          <uui-button
-            look="secondary"
-            label=${settings?.hasInboundKey ? "Rotate inbound key" : "Generate inbound key"}
-            ?disabled=${this._busy}
-            @click=${() => this.#generateInboundKey()}
-          ></uui-button>
+          <div class="actions">
+            <uui-button
+              look="secondary"
+              label=${settings?.hasInboundReadKey ? "Replace compare key" : "Create compare key"}
+              ?disabled=${this._busy}
+              @click=${() => this.#generateInboundKey(false)}
+            ></uui-button>
+            <uui-button
+              look="secondary"
+              label=${settings?.hasInboundKey ? "Replace deploy key" : "Create deploy key"}
+              ?disabled=${this._busy}
+              @click=${() => this.#generateInboundKey(true)}
+            ></uui-button>
+          </div>
           ${this._localSecret
             ? html`
                 <div class="secret-once">
@@ -466,11 +509,67 @@ export class UmbfyEnvironmentManagerSettingsElement extends UmbLitElement {
     `;
   }
 
+  #renderRules() {
+    const rules: Array<{ value: DeploymentRule; label: string }> = [
+      { value: "Direct", label: "Deploy directly" },
+      { value: "Confirm", label: "Ask to confirm" },
+      { value: "Approval", label: "Needs approval" },
+    ];
+    return html`
+      <uui-box headline="Before deploying">
+        <p class="lead">
+          What happens when someone deploys from this site, per type of target. Deletes and critical changes always
+          have to be confirmed.
+        </p>
+        <div class="grid">
+          ${Object.entries(this._draftRules).map(([type, current]) =>
+            this.#editable(`DeploymentRules:${type}`)
+              ? html`
+                  <label>
+                    <span>To ${type}</span>
+                    <select
+                      @change=${(e: Event) =>
+                        (this._draftRules = {
+                          ...this._draftRules,
+                          [type]: (e.target as HTMLSelectElement).value as DeploymentRule,
+                        })}
+                    >
+                      ${rules.map(
+                        (rule) =>
+                          html`<option value=${rule.value} ?selected=${rule.value === current}>${rule.label}</option>`,
+                      )}
+                    </select>
+                  </label>
+                `
+              : this.#renderPinned(
+                  `To ${type}`,
+                  rules.find((rule) => rule.value === current)?.label,
+                  `DeploymentRules:${type}`,
+                ),
+          )}
+        </div>
+        <label class="check">
+          <input
+            type="checkbox"
+            .checked=${this._draftOwnApproval}
+            ?disabled=${!this.#editable("Approval:RequesterCanApproveOwnPlan")}
+            @change=${(e: Event) => (this._draftOwnApproval = (e.target as HTMLInputElement).checked)}
+          />
+          <span>
+            People with the approve permission may approve their own deployment
+            <em class="hint">For a team of one. Leave off when a second person has to look.</em>
+          </span>
+        </label>
+      </uui-box>
+    `;
+  }
+
   #renderRoutes() {
     return html`
       <uui-box headline="Promotion routes">
         <p class="lead">
-          A promotion is refused unless a route allows that exact source → target direction.
+          The directions you normally deploy in. Setup and bootstrap warn when you go another way; who may deploy
+          is decided by permissions and by the rules above.
         </p>
 
         ${this._routes.length === 0

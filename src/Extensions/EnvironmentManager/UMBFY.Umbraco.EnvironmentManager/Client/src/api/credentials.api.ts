@@ -86,10 +86,11 @@ export async function revokeCredential(
 
 export async function generateLocalCredential(
   getConfig: () => Promise<OpenApiConfig>,
+  allowDeployments: boolean,
   signal?: AbortSignal,
 ): Promise<CredentialRotationDto> {
   const base = await baseUrl(getConfig);
-  const response = await fetch(`${apiRoot(base)}/local/credentials/generate`, {
+  const response = await fetch(`${apiRoot(base)}/local/credentials/generate?allowDeployments=${allowDeployments}`, {
     method: "POST",
     headers: await authHeaders(getConfig),
     signal,

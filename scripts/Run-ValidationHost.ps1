@@ -110,6 +110,7 @@ if ($Unattended) {
     $env:UMBFY__EnvironmentManager__LocalIdentity = $LocalIdentity
     $env:UMBFY__EnvironmentManager__LocalEnvironmentType = 'Local'
     $env:UMBFY__EnvironmentManager__RemoteApiKey = $RemoteApiKey
+    $env:UMBFY__EnvironmentManager__AllowInboundDeployments = 'true'
     $env:UMBFY__EnvironmentManager__AllowHttpForLocalhost = 'true'
     $env:UMBFY__EnvironmentManager__LiveValidation__Enabled = 'true'
 

@@ -29,6 +29,15 @@ public sealed class EnvironmentManagerOptionsValidator : IValidateOptions<Enviro
                 "UMBFY:EnvironmentManager:ConnectionTimeoutSeconds must be between 1 and 60.");
         }
 
+        foreach (EnvironmentType type in Enum.GetValues<EnvironmentType>())
+        {
+            if (!Enum.IsDefined(options.DeploymentRules.For(type)))
+            {
+                return ValidateOptionsResult.Fail(
+                    $"UMBFY:EnvironmentManager:{DeploymentRuleOptions.KeyFor(type)} must be Direct, Confirm or Approval.");
+            }
+        }
+
         return ValidateOptionsResult.Success;
     }
 }

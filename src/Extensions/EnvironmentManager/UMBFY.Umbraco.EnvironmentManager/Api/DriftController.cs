@@ -57,11 +57,17 @@ public sealed class DriftController : ManagementApiControllerBase
     [MapToApiVersion("1.0")]
     [ProducesResponseType(typeof(BaselineResponseModel), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> SetBaseline(
         Guid environmentId,
         [FromBody] SetBaselineRequestModel request,
         CancellationToken cancellationToken = default)
     {
+        if (PermissionResults.DenyUnless(CurrentUser(), EnvironmentManagerPermissions.ManageEnvironments) is { } denied)
+        {
+            return denied;
+        }
+
         var user = CurrentUser();
         if (user is null)
         {

@@ -38,6 +38,7 @@ Each site needs its own identity, and the environments that will *receive* a pro
       "LocalIdentity": "ENV-LOCAL-001",
       "LocalEnvironmentType": "Local",
       "RemoteApiKey": "<user secrets or environment variable>",
+      "AllowInboundDeployments": true,
       "AllowHttpForLocalhost": true,
       "ConnectionTimeoutSeconds": 15
     }
@@ -48,7 +49,9 @@ Each site needs its own identity, and the environments that will *receive* a pro
 - `LocalIdentity` must be **unique per logical environment** — it is also what licences are counted by.
 - `LocalEnvironmentType` is `Local`, `Development`, `Staging` or `Production`.
 - `RemoteApiKey` is the key *this* site accepts from peers. **Never commit it** — user secrets, environment variables
-  or your host's secret store.
+  or your host's secret store. You do not need one when you connect sites with a code (**Settings → Share this
+  environment**).
+- `AllowInboundDeployments` lets sites with that key change this one. Leave it out where others should only compare.
 - `AllowHttpForLocalhost` is for local development only. Peers otherwise require HTTPS.
 
 ## 3. Register your environments
@@ -56,18 +59,25 @@ Each site needs its own identity, and the environments that will *receive* a pro
 **Environment Manager → Environments → Add**, then **Test connection** for each peer. A setup wizard walks you
 through it the first time. Nothing can be promoted until connectivity is proven.
 
-## 4. The promotion flow
+## 4. Deploy
 
-Mutation is **deny-by-default**: the only way schema changes is through this sequence, and every step is recorded.
+**Environment Manager → Sync & Deploy**: pick the target, look at the changes, press the button.
 
-1. **Compare** — snapshot both environments and see the differences.
-2. **Plan** — build an immutable promotion plan from the differences you select.
-3. **Approve** — the plan is approved; its fingerprint is bound, so an altered plan cannot be executed.
-4. **Execute** — apply it to the destination.
-5. **Verify** — independently re-read the destination and confirm it matches what was planned.
-6. **Recover** — if something went wrong, assess and execute recovery for supported managed schema.
+| Target type | Default rule |
+| --- | --- |
+| Local, Development | Deploys directly |
+| Testing, Staging | Asks you to confirm |
+| Production, Custom | Someone else with the approve permission has to say yes |
 
-**Deployments** shows history with full paging, filters and live progress for anything still running.
+Change the rules under **Settings → Before deploying**, or pin one with
+`UMBFY:EnvironmentManager:DeploymentRules:Production`. Deletes start unticked, and deletes and critical changes always
+have to be confirmed.
+
+Every deployment still gets an immutable plan, checks, an approval on record, a lock and a verification of the target;
+they run by themselves. If either site changed after you looked, nothing is deployed and you are asked to look again.
+**Step by step** shows the dependency graph, the plan and each gate on its own.
+
+**Activity** shows history, and progress for anything still running.
 
 ## 5. Two different credentials — do not mix them up
 
@@ -103,6 +113,7 @@ environment, not four.
 | Symptom | Cause |
 | --- | --- |
 | "Unknown license signing key id" on Production | The repository *test* key is never trusted in Production. Use a real signed licence. |
+| "… only lets this site compare" | The target does not accept deployments, or you hold its compare key. Create a code there that allows deployments and paste it here. |
 | Test connection fails | Wrong `RemoteApiKey` on the destination, HTTP without `AllowHttpForLocalhost`, or the peer is unreachable. |
 | A paid action is refused | Free edition, no usable licence, or a target that is not on localhost or `*.test`. Check **Settings** / `GET …/licensing/status`. |
 | Plan will not execute | It needs approval, and the fingerprint must still match. Re-plan if the schema moved underneath it. |

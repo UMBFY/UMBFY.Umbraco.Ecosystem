@@ -64,6 +64,19 @@ describe("manifests", () => {
     expect(activity).toBeGreaterThan(settings);
   });
 
+  it("offers every permission the server asks for to user groups", () => {
+    const verbs = manifests
+      .filter((m) => m.type === "entityUserPermission")
+      .flatMap((m) => (m as unknown as { meta: { verbs: string[] } }).meta.verbs);
+    expect(verbs.sort()).toEqual([
+      "UMBFY.EnvironmentManager.ApprovePromotion",
+      "UMBFY.EnvironmentManager.ExecutePromotion",
+      "UMBFY.EnvironmentManager.ManageEnvironments",
+      "UMBFY.EnvironmentManager.RecoverPromotion",
+      "UMBFY.EnvironmentManager.VerifyPromotion",
+    ]);
+  });
+
   it("does not register the legacy History alias as a separate nav item", () => {
     expect(manifests.some((m) => m.alias === "UMBFY.EnvironmentManager.SectionView.History")).toBe(false);
   });

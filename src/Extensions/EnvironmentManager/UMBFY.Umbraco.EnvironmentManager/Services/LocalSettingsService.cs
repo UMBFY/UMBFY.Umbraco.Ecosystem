@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.EnvironmentManager.Configuration;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Approval;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Environments;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Onboarding;
 using UMBFY.Umbraco.Shared;
@@ -66,6 +67,12 @@ public sealed partial class LocalSettingsService : ILocalSettingsService
                 nameof(EnvironmentManagerOptions.RequireConfirmedClusterTopologyForMutation),
                 effective.RequireConfirmedClusterTopologyForMutation,
                 stored.RequireConfirmedClusterTopologyForMutation is not null),
+            Describe(nameof(EnvironmentManagerOptions.AllowInboundDeployments), effective.AllowInboundDeployments, stored.AllowInboundDeployments is not null),
+            Describe(ApprovalOptions.RequesterCanApproveOwnPlanKey, effective.Approval.RequesterCanApproveOwnPlan, stored.RequesterCanApproveOwnPlan is not null),
+            .. Enum.GetValues<EnvironmentType>().Select(type => Describe(
+                DeploymentRuleOptions.KeyFor(type),
+                effective.DeploymentRules.For(type).ToString(),
+                stored.DeploymentRules?.ContainsKey(type.ToString()) == true)),
         ];
     }
 
@@ -91,23 +98,42 @@ public sealed partial class LocalSettingsService : ILocalSettingsService
         Ensure.NotNull(settings, nameof(settings));
         LocalSettings current = await _store.GetAsync(cancellationToken).ConfigureAwait(false);
 
-        LocalSettings normalised = settings with
+        LocalSettings submitted = settings with
         {
             DisplayName = Trim(settings.DisplayName),
             LocalIdentity = Trim(settings.LocalIdentity),
             LocalEnvironmentType = Trim(settings.LocalEnvironmentType),
             NodeInstanceIdentity = Trim(settings.NodeInstanceIdentity),
-            UpdatedUtc = DateTimeOffset.UtcNow,
-            UpdatedBy = string.IsNullOrWhiteSpace(actor) ? "backoffice" : actor.Trim(),
+            DeploymentRules = Normalise(settings.DeploymentRules),
         };
 
-        LocalSettingsSaveResult? rejection = Validate(current, normalised);
+        LocalSettingsSaveResult? rejection = Validate(current, submitted);
         if (rejection is not null)
         {
             return rejection;
         }
 
-        LocalSettings saved = await _store.SaveAsync(normalised, cancellationToken).ConfigureAwait(false);
+        // The store keeps one row, so what was not submitted has to be carried over or it is lost.
+        LocalSettings merged = new()
+        {
+            DisplayName = Merge(settings.DisplayName, current.DisplayName),
+            LocalIdentity = Merge(settings.LocalIdentity, current.LocalIdentity),
+            LocalEnvironmentType = Merge(settings.LocalEnvironmentType, current.LocalEnvironmentType),
+            NodeInstanceIdentity = Merge(settings.NodeInstanceIdentity, current.NodeInstanceIdentity),
+            AllowHttpForLocalhost = submitted.AllowHttpForLocalhost ?? current.AllowHttpForLocalhost,
+            AllowPrivateNetworkEndpoints = submitted.AllowPrivateNetworkEndpoints ?? current.AllowPrivateNetworkEndpoints,
+            ConnectionTimeoutSeconds = submitted.ConnectionTimeoutSeconds ?? current.ConnectionTimeoutSeconds,
+            SnapshotRetentionCount = submitted.SnapshotRetentionCount ?? current.SnapshotRetentionCount,
+            RequireConfirmedClusterTopologyForMutation =
+                submitted.RequireConfirmedClusterTopologyForMutation ?? current.RequireConfirmedClusterTopologyForMutation,
+            AllowInboundDeployments = submitted.AllowInboundDeployments ?? current.AllowInboundDeployments,
+            RequesterCanApproveOwnPlan = submitted.RequesterCanApproveOwnPlan ?? current.RequesterCanApproveOwnPlan,
+            DeploymentRules = MergeRules(submitted.DeploymentRules, current.DeploymentRules),
+            UpdatedUtc = DateTimeOffset.UtcNow,
+            UpdatedBy = string.IsNullOrWhiteSpace(actor) ? "backoffice" : actor.Trim(),
+        };
+
+        LocalSettings saved = await _store.SaveAsync(merged, cancellationToken).ConfigureAwait(false);
         _overlay.Invalidate(saved);
         return LocalSettingsSaveResult.Ok(saved);
     }
@@ -169,6 +195,23 @@ public sealed partial class LocalSettingsService : ILocalSettingsService
             return LocalSettingsSaveResult.Fail(current, "InvalidSnapshotRetention", "Snapshot retention must be between 0 and 1000 (0 disables pruning).");
         }
 
+        foreach ((string typeName, string ruleName) in candidate.DeploymentRules ?? new Dictionary<string, string>())
+        {
+            if (!TryParseName(typeName, out EnvironmentType target) || !TryParseName(ruleName, out DeploymentRule _))
+            {
+                return LocalSettingsSaveResult.Fail(
+                    current,
+                    "InvalidDeploymentRule",
+                    $"'{typeName}: {ruleName}' is not a deployment rule. Use one of: {string.Join(", ", Enum.GetNames<DeploymentRule>())}.");
+            }
+
+            string ruleKey = DeploymentRuleOptions.KeyFor(target);
+            if (Pinned(ruleKey, ruleName, _options.CurrentValue.DeploymentRules.For(target).ToString()))
+            {
+                return PinnedRejection(current, ruleKey);
+            }
+        }
+
         foreach ((string key, bool changed) in new[]
         {
             (nameof(EnvironmentManagerOptions.NodeInstanceIdentity), candidate.NodeInstanceIdentity is not null),
@@ -177,6 +220,8 @@ public sealed partial class LocalSettingsService : ILocalSettingsService
             (nameof(EnvironmentManagerOptions.ConnectionTimeoutSeconds), candidate.ConnectionTimeoutSeconds is not null),
             (nameof(EnvironmentManagerOptions.SnapshotRetentionCount), candidate.SnapshotRetentionCount is not null),
             (nameof(EnvironmentManagerOptions.RequireConfirmedClusterTopologyForMutation), candidate.RequireConfirmedClusterTopologyForMutation is not null),
+            (nameof(EnvironmentManagerOptions.AllowInboundDeployments), candidate.AllowInboundDeployments is not null),
+            (ApprovalOptions.RequesterCanApproveOwnPlanKey, candidate.RequesterCanApproveOwnPlan is not null),
         })
         {
             if (changed && _configuredKeys.IsPinned(key))
@@ -212,6 +257,54 @@ public sealed partial class LocalSettingsService : ILocalSettingsService
                 : SettingSource.Default;
 
         return new EffectiveSetting(key, value, source, !pinned);
+    }
+
+    /// <summary>Null leaves the stored value alone; an empty string clears it.</summary>
+    private static string? Merge(string? submitted, string? stored) => submitted is null ? stored : Trim(submitted);
+
+    private static IReadOnlyDictionary<string, string>? MergeRules(
+        IReadOnlyDictionary<string, string>? submitted,
+        IReadOnlyDictionary<string, string>? stored)
+    {
+        if (submitted is null || stored is null)
+        {
+            return submitted ?? stored;
+        }
+
+        var merged = new Dictionary<string, string>(stored, StringComparer.OrdinalIgnoreCase);
+        foreach ((string type, string rule) in submitted)
+        {
+            merged[type] = rule;
+        }
+
+        return merged;
+    }
+
+    /// <summary>Uses the enum's own spelling, so the same type is never stored twice.</summary>
+    private static IReadOnlyDictionary<string, string>? Normalise(IReadOnlyDictionary<string, string>? rules)
+    {
+        if (rules is null)
+        {
+            return null;
+        }
+
+        var normalised = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach ((string typeName, string ruleName) in rules)
+        {
+            normalised[TryParseName(typeName, out EnvironmentType type) ? type.ToString() : typeName] =
+                TryParseName(ruleName, out DeploymentRule rule) ? rule.ToString() : ruleName;
+        }
+
+        return normalised;
+    }
+
+    /// <summary>Enum.TryParse also takes any number; only names are accepted here.</summary>
+    private static bool TryParseName<TEnum>(string? name, out TEnum value)
+        where TEnum : struct, Enum
+    {
+        value = default;
+        return Enum.GetNames<TEnum>().Contains(name?.Trim(), StringComparer.OrdinalIgnoreCase)
+            && Enum.TryParse(name, ignoreCase: true, out value);
     }
 
     private static string? Trim(string? value) =>

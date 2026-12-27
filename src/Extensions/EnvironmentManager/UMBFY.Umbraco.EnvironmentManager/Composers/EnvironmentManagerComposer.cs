@@ -97,6 +97,8 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<SnapshotIntegrityValidator>();
         builder.Services.AddSingleton<EnvironmentRegistryService>();
         builder.Services.AddSingleton<EnvironmentConnectionService>();
+        builder.Services.AddSingleton<IEnvironmentProbe>(sp => sp.GetRequiredService<EnvironmentConnectionService>());
+        builder.Services.AddSingleton<IEnvironmentDeployService, EnvironmentDeployService>();
         builder.Services.AddSingleton<LocalEnvironmentHealthService>();
         builder.Services.AddSingleton<SnapshotComparisonEngine>();
         builder.Services.AddSingleton<IEnvironmentComparisonService, EnvironmentComparisonService>();
@@ -128,12 +130,11 @@ public sealed class EnvironmentManagerComposer : IComposer
         // changed — which left a single-operator site unable to approve anything it requested.
         builder.Services.AddSingleton(sp =>
         {
-            ApprovalOptions approval = sp
-                .GetRequiredService<IOptions<EnvironmentManagerOptions>>()
-                .Value.Approval ?? new ApprovalOptions();
-
-            return new ApprovalPolicyEvaluator(approval.ToPolicy());
+            IOptionsMonitor<EnvironmentManagerOptions> options =
+                sp.GetRequiredService<IOptionsMonitor<EnvironmentManagerOptions>>();
+            return new ApprovalPolicyEvaluator(() => options.CurrentValue.Approval.ToPolicy());
         });
+        builder.Services.AddSingleton<IDeploymentRuleResolver, DeploymentRuleResolver>();
         builder.Services.AddSingleton<ApprovalRequestFactory>();
         builder.Services.AddSingleton<GovernanceEvaluator>();
         builder.Services.AddSingleton<IEnvironmentApprovalService, EnvironmentApprovalService>();
@@ -153,6 +154,7 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<IPromotionRouteService, PromotionRouteService>();
         builder.Services.AddSingleton<ISetupStateService, SetupStateService>();
         builder.Services.AddSingleton<ICredentialAdministrationService, CredentialAdministrationService>();
+        builder.Services.AddSingleton<InboundAccessResolver>();
         builder.Services.AddSingleton<IEnvironmentDashboardService, EnvironmentDashboardService>();
         builder.Services.AddSingleton<IEnvironmentDiagnosticsService, EnvironmentDiagnosticsService>();
         builder.Services.AddSingleton<IEnvironmentBootstrapService, EnvironmentBootstrapService>();

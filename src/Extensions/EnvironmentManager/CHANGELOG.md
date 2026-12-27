@@ -2,7 +2,28 @@
 
 ## Unreleased
 
+### Upgrade notes
+
+- **Turn on "Accept deployments" on every site you deploy to** (Settings, or
+  `UMBFY:EnvironmentManager:AllowInboundDeployments`). It is off by default, also on a site that took deployments
+  before. Upgrade the target as well: an older target cannot say that it accepts deployments.
+- **Give user groups the new permissions** if people other than administrators use the package. Managing environments,
+  approving and rejecting now need one.
+
+### Security
+
+- Managing environments, keys, routes and baselines, and approving or rejecting, asked only for a signed-in user. An
+  editor could create this site's key and read it, or approve a production deployment. They now need
+  `ManageEnvironments` or `ApprovePromotion`.
+- The key to compare with a site could also change it. There are now two keys: one compares, one also deploys, and a
+  site only takes deployments while it accepts them.
+
 ### Changed
+
+- **Deploying is one screen.** Pick the target, look at the changes, deploy. Planning, checks and verification run by
+  themselves. The old workflow is still there under **Step by step**.
+- **Rules per type of target**: deploy directly (Local, Development), ask to confirm (Testing, Staging) or needs
+  approval (Production, Custom). Deletes and critical changes always have to be confirmed.
 
 - **Every feature works without a licence on development hosts** (`localhost`, loopback, `*.localhost`, `*.local`,
   `*.test`), as the Hub says. The licence page then shows "Development site". Live sites need a licence as before, and so does deploying, setting up or recovering a target
@@ -16,10 +37,15 @@
 
 ### Fixed
 
+- Saving one setting cleared the other settings that were saved in the backoffice.
+- The settings page said that a promotion without a route is refused. It never was; the text now says what routes do.
 - **Sync & Deploy** has its icon.
 
 ### Added
 
+- **Permissions for user groups**: manage environments, deploy, approve, verify and roll back.
+- A connection code says whether the other site may only compare or also deploy.
+- `POST /deploy/preview`, `POST /deploy`, `POST /deploy/approved/{id}` and `GET /deploy/pending`.
 - **Backoffice-owned settings.** Identity, environment type, node identity, transport policy,
   connection timeout, snapshot retention, and the cluster-topology guard are editable in
   **Settings** and apply without an application restart. Precedence is
