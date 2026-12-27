@@ -153,7 +153,7 @@ export class PropertyDiscussionModal extends UmbModalBaseElement<FieldContext, {
     .field strong { font-size: 1.1rem; overflow-wrap: anywhere; }
     .field p, small { color: var(--uui-color-text-alt); margin: 4px 0; }
     .thread { width: 100%; border: 0; border-bottom: 1px solid var(--uui-color-border); background: transparent;
-      color: var(--uui-color-text); text-align: left; padding: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; }
+      color: var(--uui-color-text); font: inherit; text-align: left; padding: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; }
     .thread > span { min-width: 0; display: grid; gap: 4px; }
     .thread:hover, .thread:focus-visible { background: var(--uui-color-surface-alt); }
     .preview { overflow-wrap: anywhere; white-space: pre-wrap; }

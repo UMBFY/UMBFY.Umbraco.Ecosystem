@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { login, openDocument, readRememberedBearer } from "../helpers/backoffice.js";
 import { capture, readSeed, type SeedManifest } from "../helpers/evidence.js";
 
@@ -72,6 +72,24 @@ test("Collaboration discussions persist across a reload", async ({ page }, testI
   await capture(page, testInfo, "resolved");
 });
 
+/** Native buttons fall back to the browser font unless they inherit it, so check all text, shadow roots included. */
+async function expectBackofficeFont(host: Locator) {
+  const other = await host.evaluate(element => {
+    const expected = getComputedStyle(document.body).fontFamily;
+    const found: string[] = [];
+    const visit = (node: Element) => {
+      const text = [...node.childNodes].filter(child => child.nodeType === Node.TEXT_NODE).map(child => child.textContent?.trim()).join("");
+      if (text && node.checkVisibility() && getComputedStyle(node).fontFamily !== expected)
+        found.push(node.tagName + ": " + text + " → " + getComputedStyle(node).fontFamily);
+      for (const child of [...node.children, ...(node.shadowRoot?.children ?? [])])
+        if (!["STYLE", "SCRIPT"].includes(child.tagName)) visit(child);
+    };
+    visit(element);
+    return found;
+  });
+  expect(other).toEqual([]);
+}
+
 async function chooseAssignee(page: Page, name: string, opened?: () => Promise<unknown>) {
   const picker = page.locator("umbfy-assignee-picker-modal");
   const user = picker.locator(`uui-ref-node-user[name=${JSON.stringify(name)}]`);
@@ -132,6 +150,7 @@ test("Collaboration mentions and replies reach the correct inbox", async ({ page
       .toBeGreaterThan(700);
     await capture(editor, testInfo, "message-header");
     await capture(editor, testInfo, "unified-header-messages");
+    await expectBackofficeFont(messageHeader);
     const viewSwitcher = messageHeader.locator("uui-button-group.collaboration-view-switcher");
     await expect(viewSwitcher.locator('uui-button[data-view="messages"]')).toHaveAttribute("aria-pressed", "true");
     const activeColors = await viewSwitcher.getByRole("button", { name: /Messages.*selected/ }).evaluate(element => {
@@ -147,6 +166,7 @@ test("Collaboration mentions and replies reach the correct inbox", async ({ page
     await expect(messageHeader.getByText("You were mentioned", { exact: true })).not.toBeVisible();
     await expect(messageHeader.getByText("You", { exact: true })).toBeVisible();
     await capture(editor, testInfo, "unified-header-team");
+    await expectBackofficeFont(messageHeader);
     await messageHeader.locator('uui-button-group.collaboration-view-switcher uui-button[data-view="messages"]').click();
     await expect(messageHeader.getByText("You were mentioned", { exact: true })).toBeVisible();
     await messageHeader.locator('uui-button[label="Close collaboration"]').click();
@@ -187,6 +207,7 @@ test("Collaboration mentions and replies reach the correct inbox", async ({ page
     const chat = adminHeader.locator("umbfy-discussion-conversation");
     await expect(chat.getByText("The article has been validated.", { exact: true })).toBeVisible();
     await capture(page, testInfo, "chat-conversation");
+    await expectBackofficeFont(adminHeader);
     const editorHeader = editor.locator("umbfy-collaboration-header-app");
     await editorHeader.locator("uui-button.header-trigger").click();
     await editorHeader.locator('uui-button-group.collaboration-view-switcher uui-button[data-view="team"]').click();
@@ -255,6 +276,7 @@ test("Field discussions and assigned content requests preserve the exact propert
   await sidebar.locator('uui-button[label="Back to field discussions"]').click();
   await expect(sidebar.getByText(note, { exact: true })).toBeVisible();
   await capture(page, testInfo, "field-notes");
+  await expectBackofficeFont(sidebar);
   await sidebar.locator('uui-button[label="Request change"]').click();
   const message = "Update the article summary with the approved introduction.";
   await sidebar.locator('uui-textarea[label="Field discussion message"] textarea').fill(message);
@@ -302,6 +324,7 @@ test("Field discussions and assigned content requests preserve the exact propert
     await expect(header.locator('uui-button-group.collaboration-view-switcher uui-button[data-view="changes"]')).toHaveAttribute("aria-pressed", "true");
     await expect(header.getByText("Pending tasks and changes", { exact: true })).toBeVisible();
     await expect(header.getByText("Assigned to you", { exact: true })).toBeVisible();
+    await expectBackofficeFont(header);
     await capture(editor, testInfo, "pending-field-requests");
     await capture(editor, testInfo, "unified-header-changes");
     await header.locator("button.message-row").filter({ hasText: "Assigned to you" }).click();

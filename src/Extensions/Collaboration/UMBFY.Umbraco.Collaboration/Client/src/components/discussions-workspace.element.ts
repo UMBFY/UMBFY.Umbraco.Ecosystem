@@ -411,14 +411,14 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
     .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: var(--uui-size-space-4); }
     .filters { display: flex; gap: 5px; flex-wrap: wrap; }
     .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--uui-size-space-2); margin: var(--uui-size-space-3) 0; }
-    .thread { display: grid; width: 100%; gap: 4px; text-align: left; padding: 12px; color: inherit;
+    .thread { display: grid; width: 100%; gap: 4px; text-align: left; padding: 12px; color: inherit; font: inherit;
       background: var(--uui-color-surface); border: 1px solid var(--uui-color-border); border-radius: 4px; margin: 6px 0; cursor: pointer; }
     .thread[aria-pressed="true"] { border-color: var(--uui-color-focus); background: var(--uui-color-surface-alt); }
     .thread[data-task-deadline] { background:var(--deadline-tint); border-inline-start:3px solid var(--deadline-accent); }
     .thread[aria-pressed="true"][data-task-deadline] { outline:1px solid var(--uui-color-focus); }
     .task-due-detail[data-task-deadline] { background:var(--deadline-tint); border-inline-start:3px solid var(--deadline-accent); padding:8px; border-radius:4px; }
     .thread > span:not(.task-deadline) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .caption, small { color: var(--uui-color-text-alt); font-size: 0.85rem; }
+    .caption, small { color: var(--uui-color-text-alt); font-size: var(--uui-type-small-size); }
     .comment { white-space: pre-wrap; overflow-wrap: anywhere; }
     .reply, .confirm { padding: 12px 0; border-top: 1px solid var(--uui-color-border); }
     uui-textarea { display: block; width: 100%; margin: 8px 0; }

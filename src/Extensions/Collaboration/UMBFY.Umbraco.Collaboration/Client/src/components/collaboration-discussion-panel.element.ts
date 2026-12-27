@@ -238,7 +238,7 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
       .action-bar .refresh { margin-inline-start: auto; }
       .action-bar strong { font-size: var(--uui-type-small-size); }
       .rows { display: grid; gap: 3px; max-height: 48vh; overflow: auto; }
-      .message-row { border: 0; border-inline-start:3px solid transparent; background: var(--uui-color-surface); color: var(--uui-color-text); border-radius: 8px;
+      .message-row { border: 0; border-inline-start:3px solid transparent; background: var(--uui-color-surface); color: var(--uui-color-text); border-radius: 8px; font: inherit;
         padding: 10px; display: flex; align-items: center; gap: 10px; text-align: left; cursor: pointer; }
       .message-row[data-task-deadline] { background: var(--deadline-tint); border-inline-start-color:var(--deadline-accent); }
       .message-row:hover, .message-row:focus-visible { background: var(--uui-color-surface-alt); }
@@ -246,7 +246,7 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
       .row-unread { flex: 0 0 auto; min-width: 20px; height: 20px; border-radius: 10px; padding: 0 5px; display: grid; place-items: center; box-sizing: border-box; color: var(--uui-color-danger-contrast); background: var(--uui-color-danger); font-size: .75rem; font-weight: 600; }
       .row-copy { display: grid; flex: 1; min-width: 0; gap: 3px; }
       .row-copy strong { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
-      small, .row-copy span, .empty span { color: var(--uui-color-text-alt); font-size: .82rem; }
+      small, .row-copy span, .empty span { color: var(--uui-color-text-alt); font-size: var(--uui-type-small-size); }
       .empty { display: grid; justify-items: center; text-align: center; gap: 6px; padding: 30px 6px; }
       .empty uui-icon { font-size: 32px; margin-bottom: 4px; }
       .footer { display: flex; justify-content: center; border-top: 1px solid var(--uui-color-border); padding-top: 10px; }

@@ -234,17 +234,17 @@ export class DiscussionConversationElement extends UmbLitElement {
     :host { display: block; color: var(--uui-color-text); min-width: 0; }
     .conversation { display: grid; gap: 10px; }
     .top { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--uui-color-border); }
-    .top strong { font-size: 1.05rem; }
+    .top strong { font-size: var(--uui-type-default-size); }
     .actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
     .timeline { display: grid; gap: 16px; max-height: 45vh; min-height: 60px; overflow: auto; padding: 4px; }
     .entry { max-width: 90%; justify-self: start; min-width: 0; }
     .entry.own { justify-self: end; }
-    .meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; color: var(--uui-color-text-alt); font-size: .77rem; }
+    .meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; color: var(--uui-color-text-alt); font-size: var(--uui-type-small-size); }
     .bubble { margin: 4px 0; padding: 10px 14px; background: var(--uui-color-surface-alt); color: var(--uui-color-text);
       border-radius: 4px 12px 12px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
     .own .bubble { background: var(--uui-color-selected, var(--uui-color-surface-alt)); color: var(--uui-color-selected-contrast, var(--uui-color-text)); border-radius: 12px 4px 12px 12px; }
     .task-due-detail[data-task-deadline] { background:var(--deadline-tint); border-inline-start:3px solid var(--deadline-accent); padding:8px; border-radius:4px; }
-    .caption { color: var(--uui-color-text-alt); margin: 3px 0; font-size: .85rem; }
+    .caption { color: var(--uui-color-text-alt); margin: 3px 0; font-size: var(--uui-type-small-size); }
     .footer { border-top: 1px solid var(--uui-color-border); padding-top: 6px; }
     uui-textarea { display: block; width: 100%; }
   `];

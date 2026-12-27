@@ -4,6 +4,8 @@
 
 ### Added (V2 development preview)
 
+- **Consistent fonts:** the header popup, the item workspace and the field sidebar now use the backoffice font and text sizes everywhere. Message, change and discussion rows fell back to the browser's default font.
+
 - **Assignee sidebar:** tasks and field change requests pick their assignee in a sidebar that lists the users with access to the item, their user groups and a name search. It does not need access to the Users section. New endpoint `discussions/{kind}/{key}/assignees`; `IDiscussionMentionDirectory` gains `BrowseAssigneesAsync`.
 
 - **Task deadline highlights:** active overdue tasks are red, while due-today and upcoming (next three calendar days) tasks are amber with explicit relative-date labels. The list, board, Inbox, header Messages/Changes, the content/media workspace and task activity sidebar reuse the same browser-local deadline presentation. Completed and cancelled tasks remain neutral; long-lived views refresh at calendar rollover. No changes to reminder emission or permissions.
