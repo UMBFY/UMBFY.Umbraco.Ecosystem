@@ -8,6 +8,11 @@ Needs `UMBFY.Umbraco.Shared` 1.2.0, so publish that first.
 
 ### Added
 
+- **Package settings actions.** A package can add a personal settings button to its page in the Hub's
+  Configuration screen with a `umbfyPackageSettingsAction` manifest (`meta`: `packageId`, `label`, optional `title`
+  and `description`, and the `modalAlias` of the package's own sidebar modal). The Hub only shows the button and opens
+  the modal; the package's modal owns authorization and saving. Collaboration uses it for personal notification
+  preferences.
 - **UMBFY in the backoffice header.** A round teal button with the UMBFY mark sits next to Umbraco's own header
   buttons. Its badge counts what needs a person and has not been seen in this browser yet: security and critical
   updates, packages reporting a problem, licences that expired, were suspended or are in their grace period, and
@@ -58,6 +63,9 @@ Needs `UMBFY.Umbraco.Shared` 1.2.0, so publish that first.
 
 ### Fixed
 
+- Configuration: each setting's label is now the field's own accessible label instead of a wrapping `<label>`.
+  Number fields no longer cut a value down to a number: `12abc` used to be saved as 12 and `1.5` as 1. Only a whole
+  number is saved as a number now.
 - **A portal outage no longer turns licensed sites into unlicensed ones.** An error answer from the portal was read as "no
   licences". The last licence now stays for the offline window (72 hours by default), as documented.
 - **Adding the UMBFY section at the first start no longer waits for minutes on SQLite** when Umbraco writes at the same
