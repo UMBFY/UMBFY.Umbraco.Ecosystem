@@ -45,7 +45,7 @@ A 404 means never published. Compare each against the `<Version>` in its `.cspro
 | 4 | Collaboration | `Collaboration/v1.1.0` | |
 | 5 | Media Order | `MediaOrder/v2.0.0` | 0.1.1 → 2.0.0 is a large jump; see below |
 | — | Site Transfer | — | Release candidate. Do not GA yet |
-| 6 | Starter Kit | `StarterKit/v0.106.0` | Shared and Hub are public; package checks pass (below). Publish when the V1 checklist is accepted |
+| 6 | Starter Kit | `StarterKit/v1.0.0-rc.1` | Needs **Shared 1.2.0** (`Shared/v1.2.0`) and **Hub 1.1.0** (`Hub/v1.1.0`) public first: its nuspec asks for `[1.2.0,2.0.0)` and `[1.1.0,2.0.0)`. Package checks for 1.0.0-rc.1 below |
 
 > **Open before the first publication:** the licence each package ships under. An MIT grant on a published
 > version cannot be withdrawn for that version, and three packages gate paid features from inside MIT-licensed
@@ -102,6 +102,16 @@ minute or two; `Validate-ReleaseDependencies.ps1` reads the live feed, so going 
   support reports and usage statistics, so it is contacted by every installation. It degrades
   gracefully, but a dead endpoint is a poor first impression.
 - The release is cut from `main` (the workflow filter is a tag on `main`).
+
+### Starter Kit 1.0.0-rc.1, 2026-12-28 (`release/starterkit-1.0.0-rc.1`)
+
+| Check | Result |
+| --- | --- |
+| `Pack-Extension.ps1 -Name StarterKit -Version 1.0.0-rc.1` | packs (tests in Release pass first), nupkg 2.52 MB; dependencies rewritten to Hub `[1.1.0,2.0.0)`, Shared `[1.2.0,2.0.0)` |
+| `Validate-Package.ps1` | VALID |
+| `Validate-StarterKitArtifactIntegrity.ps1 -SkipRepack` | 15 of 15 PASS |
+| `Validate-StarterKitAdvisories.ps1` | PASS on Umbraco 17 and 18: installing the kit adds no advisory |
+| `Validate-ReleaseDependencies.ps1` | fails, as the order predicts: nuget.org has Shared 1.0.0/1.1.0 and Hub 1.0.0 only. Publish `Shared/v1.2.0`, then `Hub/v1.1.0`, then tag `StarterKit/v1.0.0-rc.1` |
 
 ### Starter Kit, 2026-12-24 (`develop` `5011d9e0`, version 0.105.0)
 
