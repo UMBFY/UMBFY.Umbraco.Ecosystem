@@ -275,3 +275,12 @@ Playwright exercised the real native action and two saved-block scopes; it verif
 | Required task assignment still appears in Inbox; earlier messages retained | [Screenshot](pr573-umbraco-17-preferences-required-task-assignment.png) | [Screenshot](pr573-umbraco-18-preferences-required-task-assignment.png) |
 
 The real browser test saved preferences, reloaded and reopened the sidebar, verified a new mention was suppressed and an assigned task still arrived, then restored the editor's original preferences. Age-based expiry, unread retention and receipt semantics were verified through the database host tests, not simulated in a screenshot. No secrets, logs, credentials or database files are committed.
+
+## Advisory edit reservations — Umbraco 17 and 18 (28 December 2026)
+
+Original, unmodified synthetic-host Playwright captures from [successful browser run 52290929739](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/52290929739), tested commit `8c0490cf6f7eb07253b390e6fa00b2630eeac886` (merged PR #580). Both channels passed the competing-editor, native save, release and variant-access scenario. The Hub settings capture from that run was scrolled past the reservation fields, so it is deliberately omitted; the next run scrolls the intended section into view.
+
+| State | U17 | U18 |
+| --- | --- | --- |
+| Owner may extend or release | [Screenshot](umbraco-17-edit-reservation-owner.png) | [Screenshot](umbraco-18-edit-reservation-owner.png) |
+| Other editor sees advisory status | [Screenshot](umbraco-17-edit-reservation-other-editor.png) | [Screenshot](umbraco-18-edit-reservation-other-editor.png) |
