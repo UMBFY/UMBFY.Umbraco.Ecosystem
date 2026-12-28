@@ -458,7 +458,10 @@ test("Editorial tasks reuse discussions and support assignment, list and board v
     await editor.goto("/umbraco/section/content/dashboard/collaboration-discussions#overview");
     const overview = editor.locator("umbfy-collaboration-overview");
     await expect(overview.locator('[data-queue="assigned"] button.item').filter({ hasText: title })).toBeVisible();
-    await expect(overview.locator('[data-queue="inbox"] button.item').filter({ hasText: title })).toBeVisible();
+    // An overdue task may also have a reminder in the inbox. Match the assignment event, not only its task title.
+    const assignment = overview.locator('[data-queue="inbox"] button.item')
+      .filter({ hasText: title }).filter({ hasText: "Content change requested" });
+    await expect(assignment).toBeVisible();
     await expect(overview.locator("[aria-busy=true]")).toHaveCount(0);
     await expect(overview.getByRole("alert")).toHaveCount(0);
     await capture(editor, testInfo, "team-workspace-assignee");

@@ -296,3 +296,7 @@ Unmodified Playwright screenshots from [run 52294871534](https://github.com/UMBF
 | Native task activity sidebar | [Screenshot](umbraco-17-team-workspace-task-sidebar.png) | [Screenshot](umbraco-18-team-workspace-task-sidebar.png) |
 | Media Overview | [Screenshot](umbraco-17-team-workspace-media.png) | [Screenshot](umbraco-18-team-workspace-media.png) |
 | Hub reservation settings | [Screenshot](umbraco-17-hub-edit-reservation-settings.png) | [Screenshot](umbraco-18-hub-edit-reservation-settings.png) |
+
+## Review-filter follow-up — Umbraco 18
+
+[Actual review-filter screenshot](umbraco-18-team-workspace-review-filter.png) from the [successful Umbraco 18 browser job](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/52296340035/job/161731966190) at commit `bfba02a4fae153695bacbee5d015c0c096f342a4`. All 13 tests passed, including the filtered API response and visible In review selection. The Umbraco 17 job passed 12/13; a timing-dependent overdue reminder appeared alongside the assignment notification for the same task. The follow-up changes only the browser assertion to distinguish the assignment event; no notification behavior is changed.
