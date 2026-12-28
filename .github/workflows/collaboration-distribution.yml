@@ -2,9 +2,13 @@ name: Collaboration Distribution
 
 on:
   pull_request:
-    branches: [package/collaboration]
+    branches: [develop, package/collaboration]
+    # The normal CI and browser workflow cover runtime changes. Run this expensive
+    # distribution gate when its machinery or package metadata changes, or dispatch
+    # it explicitly on the exact release candidate.
     paths:
-      - 'src/Extensions/Collaboration/**'
+      - 'src/Extensions/Collaboration/UMBFY.Umbraco.Collaboration/UMBFY.Umbraco.Collaboration.csproj'
+      - 'src/Extensions/Collaboration/UMBFY.Umbraco.Collaboration/Client/package.json'
       - 'scripts/Pack-Extension.ps1'
       - 'scripts/Validate-Package.ps1'
       - 'scripts/Validate-Collaboration-*.ps1'
@@ -21,6 +25,9 @@ on:
       - feature/collaboration-col-13-distribution
       - feature/collaboration-col-14-production-acceptance
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: collaboration-distribution-${{ github.ref }}
@@ -107,24 +114,18 @@ jobs:
         run: pwsh ./scripts/Pack-Extension.ps1 -Name Collaboration
         env:
           CI: true
-      - name: Validate package metadata + content
-        run: |
-          pwsh ./scripts/Validate-Package.ps1 -Name Collaboration
-          pwsh ./scripts/Validate-Collaboration-PackageContent.ps1
-          pwsh ./scripts/Validate-Collaboration-SecurityScan.ps1
-      - name: Clean install U17 + U18 (NuGet, not project ref)
-        run: pwsh ./scripts/Validate-Collaboration-CleanInstall.ps1
-      - name: Reproducible pack
-        run: pwsh ./scripts/Validate-Collaboration-ReproduciblePack.ps1 -Version 0.1.0
+      - name: Validate packed artifact, U17/U18 install and reproducibility
+        run: pwsh ./scripts/Validate-Collaboration-Distribution.ps1 -SkipPack
         env:
           CI: true
       - name: COL-14 docs/privacy/config/marketplace gate
         run: |
           pwsh ./scripts/Validate-Collaboration-SecurityScan.ps1
-          Test-Path src/Extensions/Collaboration/docs/PRODUCTION-ACCEPTANCE.md
-          Test-Path src/Extensions/Collaboration/docs/rollback.md
-          Test-Path src/Extensions/Collaboration/docs/support.md
-          Test-Path src/Extensions/Collaboration/docs/HUMAN-RELEASE-CHECKLIST.md
+          foreach ($name in @('PRODUCTION-ACCEPTANCE.md', 'rollback.md', 'support.md', 'HUMAN-RELEASE-CHECKLIST.md')) {
+            if (-not (Test-Path "src/Extensions/Collaboration/docs/$name")) {
+              throw "Missing Collaboration release document: $name"
+            }
+          }
         shell: pwsh
       - uses: actions/upload-artifact@v4
         with:
@@ -132,6 +133,8 @@ jobs:
           path: |
             artifacts/packages/Collaboration/*.nupkg
             artifacts/packages/Collaboration/*.snupkg
+            artifacts/packages/Collaboration/*.json
+          if-no-files-found: error
 
   # Kept on ubuntu-latest: Redis services: required for full solution tests.
   ecosystem-regression:
