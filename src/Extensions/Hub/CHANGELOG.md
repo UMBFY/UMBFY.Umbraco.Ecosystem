@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-Version 1.1.0. Needs `UMBFY.Umbraco.Shared` 1.2.0, so publish that first.
+## 1.1.0
+
+Needs `UMBFY.Umbraco.Shared` 1.2.0, so publish that first.
 
 ### Added
 
@@ -16,24 +18,6 @@ Version 1.1.0. Needs `UMBFY.Umbraco.Shared` 1.2.0, so publish that first.
 - `GET /umbraco/management/api/v1/umbfy/hub/notifications`: the header app's data. It answers from the Hub's caches
   (the update evaluation and the licence context), and treats "connected" as "has credentials", so it never waits on
   the portal. Only users with the UMBFY section may call it.
-
-### Changed
-
-- **One UMBFY section with a side navigation**, like Settings: Dashboard, a group per package that can be folded, and
-  Account. Content Studio and Environment Manager no longer have their own item in the top bar, and the pages of Content
-  Guard and Property Rules no longer stand as tabs in Content and Settings. People see only the packages their
-  user group may open; user groups do not change. Old addresses lead to the new ones.
-- Someone who may open Content or Settings but neither the Hub, Content Studio nor Environment Manager has no UMBFY item
-  and keeps those tabs.
-
-- **All pages in the section have one layout** (docs/packages/Hub/PAGE-LAYOUT.md): title, one line of text, actions on the
-  right, the same width. The logo stands once, above the side navigation; "Powered by UMBFY" and "UMBFY" in titles are gone.
-- A package opens as its own page with Back at the top. Its empty Health tab and the Help box on the Dashboard, which
-  repeated the side navigation, are gone.
-- The side navigation scrolls to the page that is open.
-
-### Added
-
 - **Licences** page: plan, status and covered sites of every package, with the UMBFY account next to it.
 - **Plan allowances.** A package can ask the UMBFY portal how much of a plan's lifetime total a website has left (for
   example "5 created pages on the free plan"), hold units before the work starts and give them back when it fails:
@@ -56,6 +40,21 @@ Version 1.1.0. Needs `UMBFY.Umbraco.Shared` 1.2.0, so publish that first.
   installed UMBFY package versions, at most weekly, from one server. No domain, user, content or licence data.
   `UMBFY:Hub:UsageStatistics:Allowed = false` removes the option. New endpoint
   `GET/PUT /umbraco/management/api/v1/umbfy/hub/usage-statistics` (Settings access to read, admin to change).
+
+### Changed
+
+- **One UMBFY section with a side navigation**, like Settings: Dashboard, a group per package that can be folded, and
+  Account. Content Studio and Environment Manager no longer have their own item in the top bar, and the pages of Content
+  Guard and Property Rules no longer stand as tabs in Content and Settings. People see only the packages their
+  user group may open; user groups do not change. Old addresses lead to the new ones.
+- Someone who may open Content or Settings but neither the Hub, Content Studio nor Environment Manager has no UMBFY item
+  and keeps those tabs.
+
+- **All pages in the section have one layout** (docs/packages/Hub/PAGE-LAYOUT.md): title, one line of text, actions on the
+  right, the same width. The logo stands once, above the side navigation; "Powered by UMBFY" and "UMBFY" in titles are gone.
+- A package opens as its own page with Back at the top. Its empty Health tab and the Help box on the Dashboard, which
+  repeated the side navigation, are gone.
+- The side navigation scrolls to the page that is open.
 
 ### Fixed
 

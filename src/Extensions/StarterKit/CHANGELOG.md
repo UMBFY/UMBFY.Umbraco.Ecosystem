@@ -2,6 +2,64 @@
 
 ## Unreleased
 
+## 1.0.0-rc.1
+
+First release candidate of V1. Requires UMBFY.Umbraco.Shared 1.2.0 and UMBFY.Umbraco.Hub 1.1.0 (or later 1.x) and
+Umbraco 17 or 18. Upgrading from 0.x is in place: the schema is additive and nothing is deleted.
+
+### Added
+
+- **A picture for every item too.** The entries a block holds (a Logo, Feature, Card, Step, Question, Testimonial,
+  Statistic, Pricing plan, Gallery image, Tab, Team member, Session, Case study, Social link, Button, Menu item and
+  link, Footer column, the hero's forms, and the Theme designer's button styles, section styles, fonts and type roles)
+  show a drawing in the same style in their "Add content" picker. 22 new SVGs, and the hero form reuses the Contact Form
+  and Newsletter pictures. A picture or card colour a site chose for one of these lists is kept, and an agency's own
+  item type in a package list is left alone. Existing sites get them at the next Starter Kit version.
+- **A picture for every block in the "Add section or block" picker.** All 35 page blocks show a drawing of how they
+  are laid out (a hero beside its image, three cards, an open question, a raised price plan…) in UMBFY navy and blue,
+  so editors find the right block at a glance. The pictures are SVGs of 2 to 5 KB in
+  `App_Plugins/UMBFY.StarterKit/block-thumbnails/`, drawn by `tools/block-thumbnails/generate.py`. A picture or card
+  colour a site set for a package block is kept; until now the schema step replaced it. Existing sites get the pictures
+  with the next version of the package (the Block Grid is reconciled when the version changes).
+- Design tokens `color.button.outline.fg` and `color.button.outline.hover`: the text of an outline button.
+- **Free plans with limits.** The portal's free plan (billing type Free) works for the Starter Kit: its features are
+  ticked in Admin like any plan, and two limits per website can be set on it, counted by the UMBFY portal:
+  `starter-kit.websites` (Create a website and Clone) and `starter-kit.pages` (new Page and Article pages, also by
+  copying). A limit applies only when the subscription lists it and no licence key is installed; plans without a
+  limit send nothing. The Licence tab shows each limit and what is used. Needs Shared 1.2.0 and Hub 1.1.0.
+  See LICENSING.md › Free plans and their limits.
+
+- **Every word the Starter Kit writes itself can be translated.** Menus, search, carousels, video controls, the picture
+  viewer, "Back to top", "min read", pricing and countdown labels used to be English on every website. They are now
+  dictionary items next to the form texts (Translation › Umbfy.Forms), also for the scripts and for screen readers.
+  Carousel buttons now read "Previous: Images" instead of "Previous images". A copied `Layout.cshtml` or `Article.cshtml`
+  keeps its own words; take the `site.Render.Texts[…]` lines from the packaged view.
+- **The cookie banner speaks the page's language.** All its texts, and the "Cookie settings" link, are dictionary items
+  (`Umbfy.Forms.Cookie…`). A **Cookie Banner Text** on the website still wins; leave it empty on multilingual websites.
+
+### Changed
+
+- Starter Sites and Getting Started have the same title, width and spacing.
+- **Form submissions, Licence and Installation are in the UMBFY section**, under Starter Kit. Starter Sites in Content keeps
+  what it is for: Create a website and Clone a website. The user's role decides what is shown: the messages need access to
+  Content; the licence and the installation status are for administrators. Someone without the UMBFY section finds the
+  messages as a tab in Content.
+- Editors no longer see "Export CSV" and "Delete" on the messages; both were refused, as they are for administrators.
+- **Google Fonts are copied to the website by default**, so visitors' browsers never contact Google. Themes that say
+  "From Google" keep doing so; themes without a choice switch over. If a font cannot be copied, the page links Google as before.
+- **YouTube and Vimeo wait for consent on websites that show the cookie banner.** A hero video starts after "Marketing"
+  consent or when the visitor presses play, a Video block starts on play, and the provider's cover image is not loaded.
+  Give these videos a poster. Websites without the banner are unchanged.
+- **Withdrawing cookie consent deletes the refused tools' cookies** on the website's domain, not only the tools.
+- **A Page Title that only repeats the page name gets the site name.** "Services" becomes "Services | Your site", as if the
+  field were empty; on the home page the title is the site name. Any other title is used exactly as written. Content Studio
+  fills an empty title with the page name, and the Component Showcase does the same.
+
+### Removed
+
+- **Component Playground**, the tab in Content. Blocks are chosen in the page editor. The API behind it stays, because the
+  automatic checks render every block and style with it.
+
 ### Fixed
 
 - **"Run upgrade", Create website, Clone and the showcase finish even if the browser goes away.** They ran on the
@@ -42,75 +100,6 @@
 - A feature or card with a colour scheme of its own shows it in the Bordered and Minimal styles too.
 - A heading set to "Follow section" is centred under a theme that centres its section headings.
 - The Brand style of the page banner uses the theme's primary colour; it was always blue.
-
-### Added
-
-- **A picture for every item too.** The entries a block holds (a Logo, Feature, Card, Step, Question, Testimonial,
-  Statistic, Pricing plan, Gallery image, Tab, Team member, Session, Case study, Social link, Button, Menu item and
-  link, Footer column, the hero's forms, and the Theme designer's button styles, section styles, fonts and type roles)
-  show a drawing in the same style in their "Add content" picker. 22 new SVGs, and the hero form reuses the Contact Form
-  and Newsletter pictures. A picture or card colour a site chose for one of these lists is kept, and an agency's own
-  item type in a package list is left alone. Existing sites get them at the next Starter Kit version.
-- **A picture for every block in the "Add section or block" picker.** All 35 page blocks show a drawing of how they
-  are laid out (a hero beside its image, three cards, an open question, a raised price plan…) in UMBFY navy and blue,
-  so editors find the right block at a glance. The pictures are SVGs of 2 to 5 KB in
-  `App_Plugins/UMBFY.StarterKit/block-thumbnails/`, drawn by `tools/block-thumbnails/generate.py`. A picture or card
-  colour a site set for a package block is kept; until now the schema step replaced it. Existing sites get the pictures
-  with the next version of the package (the Block Grid is reconciled when the version changes).
-- Design tokens `color.button.outline.fg` and `color.button.outline.hover`: the text of an outline button.
-
-### Removed
-
-- **Component Playground**, the tab in Content. Blocks are chosen in the page editor. The API behind it stays, because the
-  automatic checks render every block and style with it.
-
-### Changed
-
-- Starter Sites and Getting Started have the same title, width and spacing.
-- **Form submissions, Licence and Installation are in the UMBFY section**, under Starter Kit. Starter Sites in Content keeps
-  what it is for: Create a website and Clone a website. The user's role decides what is shown: the messages need access to
-  Content; the licence and the installation status are for administrators. Someone without the UMBFY section finds the
-  messages as a tab in Content.
-- Editors no longer see "Export CSV" and "Delete" on the messages; both were refused, as they are for administrators.
-
-### Added
-
-- **Free plans with limits.** The portal's free plan (billing type Free) works for the Starter Kit: its features are
-  ticked in Admin like any plan, and two limits per website can be set on it, counted by the UMBFY portal:
-  `starter-kit.websites` (Create a website and Clone) and `starter-kit.pages` (new Page and Article pages, also by
-  copying). A limit applies only when the subscription lists it and no licence key is installed; plans without a
-  limit send nothing. The Licence tab shows each limit and what is used. Needs Shared 1.2.0 and Hub 1.1.0.
-  See LICENSING.md › Free plans and their limits.
-
-- **Every word the Starter Kit writes itself can be translated.** Menus, search, carousels, video controls, the picture
-  viewer, "Back to top", "min read", pricing and countdown labels used to be English on every website. They are now
-  dictionary items next to the form texts (Translation › Umbfy.Forms), also for the scripts and for screen readers.
-  Carousel buttons now read "Previous: Images" instead of "Previous images". A copied `Layout.cshtml` or `Article.cshtml`
-  keeps its own words; take the `site.Render.Texts[…]` lines from the packaged view.
-- **The cookie banner speaks the page's language.** All its texts, and the "Cookie settings" link, are dictionary items
-  (`Umbfy.Forms.Cookie…`). A **Cookie Banner Text** on the website still wins; leave it empty on multilingual websites.
-
-### Security
-
-- Newsletter credentials are left out of Umbraco's Content Delivery API.
-- The enquiry and newsletter signup lists follow the user's content start nodes.
-- Assigning a website theme needs Update and Publish on that website's settings; its gallery needs access to its
-  Designs folder.
-
-### Changed
-
-- **Google Fonts are copied to the website by default**, so visitors' browsers never contact Google. Themes that say
-  "From Google" keep doing so; themes without a choice switch over. If a font cannot be copied, the page links Google as before.
-- **YouTube and Vimeo wait for consent on websites that show the cookie banner.** A hero video starts after "Marketing"
-  consent or when the visitor presses play, a Video block starts on play, and the provider's cover image is not loaded.
-  Give these videos a poster. Websites without the banner are unchanged.
-- **Withdrawing cookie consent deletes the refused tools' cookies** on the website's domain, not only the tools.
-- **A Page Title that only repeats the page name gets the site name.** "Services" becomes "Services | Your site", as if the
-  field were empty; on the home page the title is the site name. Any other title is used exactly as written. Content Studio
-  fills an empty title with the page name, and the Component Showcase does the same.
-
-### Fixed
-
 - **Fresh-site provisioning could fail after creating a document type.** Concurrent background readers could repopulate
   Umbraco’s content-type caches before the schema write committed. The installer now invalidates the composition and
   document-type caches after a successful write and performs a bounded, identity-checked reload if necessary.
@@ -130,6 +119,13 @@
   - Showcase removal commits each delete on its own for the same reason. It hung the same way in CI. A removal that stops part-way is finished by removing again.
   - Schema: the Starter Kit's data type saves take Umbraco's content-type write lock before they read. Umbraco's data type save takes no lock, and it hung the same way when the schema was installed during website creation.
   - Verified on a Production-mode SQLite host (Umbraco 18): 6 of 6 website creations succeeded in 40–45 s. Before the fix, about 5 of 6 hung.
+
+### Security
+
+- Newsletter credentials are left out of Umbraco's Content Delivery API.
+- The enquiry and newsletter signup lists follow the user's content start nodes.
+- Assigning a website theme needs Update and Publish on that website's settings; its gallery needs access to its
+  Designs folder.
 
 ## 0.106.2
 
