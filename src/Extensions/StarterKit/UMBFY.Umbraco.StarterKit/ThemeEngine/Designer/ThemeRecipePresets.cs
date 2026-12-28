@@ -118,6 +118,16 @@ public static class ThemeRecipePresets
             }),
     ];
 
+    /// <summary>
+    /// The native theme properties at least one preset sets. Picking a preset writes or clears exactly these; any
+    /// other property holds only what an editor put there.
+    /// </summary>
+    public static IReadOnlySet<string> NativeAliases { get; } = All
+        .SelectMany(p => ThemeRecipeProjection.Flatten(p.Recipe))
+        .Where(v => !string.IsNullOrWhiteSpace(v.Value))
+        .Select(v => v.Key)
+        .ToHashSet(StringComparer.Ordinal);
+
     public static ThemeRecipePreset Default => All[0];
 
     public static ThemeRecipePreset? Find(string? id) =>

@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### Fixed
+
+- **Saving a theme no longer loses its dropdown choices.** Corners, shadows, heading scale, content width, button shape
+  and every other dropdown were stored in a form the backoffice cannot read, so the next save of the theme dropped them
+  and the site fell back to the defaults. This hit new websites (Umbraco 17 and 18), designs picked under **Based on**,
+  and the named button and section styles of themes upgraded from before the style libraries. All of them are now stored
+  the way the backoffice stores its own picks.
+- **Picking another design under Based on replaces the previous one completely.** Fields the new design leaves empty are
+  cleared, so no spacing, motion or shadow setting of the previous design stays behind. This includes a value you set by
+  hand in a field that any design sets. Fields no design sets are kept: custom CSS and JavaScript, logo size and height,
+  heading and link colours, card and field corners, and your named styles. Nothing is saved until you save the theme.
+
+### Upgrading
+
+- The first start repairs existing themes once: dropdown values that are still there are rewritten in the right form, and
+  the design does not change. A theme without unpublished changes is published again; one with unpublished changes keeps
+  them as a draft.
+- **Choices already lost are not restored.** An empty field that was lost looks the same as one left empty on purpose, so
+  the upgrade leaves both empty. If a theme was saved in the backoffice on an earlier version, open it, check its choices
+  (or pick its design again under **Based on**) and publish.
+
 ## 1.0.0-rc.2
 
 Second V1 release candidate; replaces 1.0.0-rc.1, which was tagged but never published. Same requirements:
