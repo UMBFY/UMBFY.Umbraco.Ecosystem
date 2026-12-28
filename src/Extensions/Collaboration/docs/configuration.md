@@ -28,6 +28,11 @@ Invalid presence/distributed values **fail fast** at options validation (no sile
         "LeadDays": 1,
         "IntervalSeconds": 60
       },
+      "NotificationRetention": {
+        "Enabled": true,
+        "RetentionDays": 90,
+        "IntervalMinutes": 5
+      },
       "Privacy": {
         "ShowResourceNames": true,
         "ShowEditingState": true
@@ -57,6 +62,9 @@ Invalid presence/distributed values **fail fast** at options validation (no sile
 | `TaskReminders:TimeZoneId` | `UTC` | Site calendar time zone; use a time zone ID supported by the host (e.g. `Asia/Kolkata`). |
 | `TaskReminders:LeadDays` | 1 | Calendar days before a task is due, 0–30 inclusive. Zero means due day only. |
 | `TaskReminders:IntervalSeconds` | 60 | Scan cadence, 5–3600 seconds inclusive. |
+| `NotificationRetention:Enabled` | `true` | Remove only read or dismissed notifications older than the retention period. |
+| `NotificationRetention:RetentionDays` | 90 | Age since creation in UTC, 1–3650 days inclusive. |
+| `NotificationRetention:IntervalMinutes` | 5 | Bounded cleanup (up to 100 entries per tick), 1–1440 minutes inclusive. |
 
 The task reminder service runs when Umbraco is ready and Collaboration/reminders are enabled. Invalid reminder ranges
 or time zones pause the service instead of preventing CMS startup. Configure the same zone and cadence on every node.
@@ -66,7 +74,15 @@ one upcoming and one overdue event for each task/assignee/due-date combination; 
 A rescheduled deadline generates a distinct reminder when eligible, and stale reminders no longer appear in the inbox.
 Previously emitted dates remain deduplicated, even when a task is reopened or restored to the same date.
 When a site is offline through the due date, the next sweep sends only the overdue event.
-This is a site-wide preference; individual reminder settings and notification retention are not yet implemented.
+These are the site-wide settings. Each editor can independently mute future mentions, discussion replies and
+deadline reminders from the Inbox Preferences sidebar; assignments and task status updates always remain on.
+
+Notification expiry is enabled by default (90 days). It removes only read or dismissed inbox rows older than
+the configured creation age in UTC, never unread notifications or discussions, tasks, replies, or editorial history.
+An old notification becomes eligible when it is read or dismissed. Muted and expired mentions retain minimal
+participant receipts; muted and expired reminder stages retain minimal deduplication receipts. Receipts are not
+inbox entries and are removed on permanent resource deletion. Invalid retention ranges pause the cleanup worker.
+Set Enabled=false to retain inbox history indefinitely; configure the same retention policy on every node.
 
 ## Hub throttling
 

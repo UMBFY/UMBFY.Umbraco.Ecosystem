@@ -17,6 +17,7 @@ describe("Collaboration manifests", () => {
     expect(manifests.filter(m => m.type === "headerApp").map(m => m.alias)).toEqual([HEADER_APP_ALIAS]);
     expect(manifests.filter(m => m.type === "dashboard" && m.alias.includes("Catalog"))).toHaveLength(2);
     expect(manifests.some(m => m.type === "modal" && m.alias === "UMBFY.Collaboration.DiscussionDetails")).toBe(true);
+    expect(manifests.some(m => m.type === "modal" && m.alias === "UMBFY.Collaboration.NotificationPreferences")).toBe(true);
     expect(manifests.some(m => m.type === "modal" && m.alias === "UMBFY.Collaboration.EditorialTask")).toBe(true);
     expect(manifests.some(m => m.type === "blockAction" && m.alias === "UMBFY.Collaboration.BlockDiscussionAction")).toBe(true);
     expect(manifests.every((m) => m.alias.startsWith("UMBFY.Collaboration."))).toBe(true);

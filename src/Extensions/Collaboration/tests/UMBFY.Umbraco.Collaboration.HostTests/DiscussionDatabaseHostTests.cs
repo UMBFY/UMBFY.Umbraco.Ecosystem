@@ -15,6 +15,8 @@ public sealed class DiscussionDatabaseHostTests(CollaborationHost host)
     private const string Threads = "umbfyCollaborationThreads";
     private const string Replies = "umbfyCollaborationComments";
     private const string Notifications = "umbfyCollaborationNotifications";
+    private const string Preferences = "umbfyCollaborationNotificationPreferences";
+    private const string Receipts = "umbfyCollaborationNotificationReceipts";
 
     private readonly DiscussionActor _author = new(Guid.NewGuid(), "Author");
     private readonly DiscussionActor _assignee = new(Guid.NewGuid(), "Assignee");
@@ -32,7 +34,7 @@ public sealed class DiscussionDatabaseHostTests(CollaborationHost host)
         using IScope scope = host.Get<IScopeProvider>().CreateScope(autoComplete: true);
         Assert.Equal(host.UsesSqlServer, scope.Database.DatabaseType != DatabaseType.SQLite);
         string[] tables = [.. scope.SqlContext.SqlSyntax.GetTablesInSchema(scope.Database)];
-        Assert.All([Threads, Replies, Notifications], table => Assert.Contains(table, tables));
+        Assert.All([Threads, Replies, Notifications, Preferences, Receipts], table => Assert.Contains(table, tables));
     }
 
     [Fact]
@@ -241,6 +243,109 @@ public sealed class DiscussionDatabaseHostTests(CollaborationHost host)
         Assert.DoesNotContain(Inbox.List(_assignee.Key, long.MaxValue, true, 25), item => item.Key == key);
         Guid soon = EditorialTaskReminderRules.EventKey(row.Thread, _assignee.Key, EditorialTaskReminderRules.DueSoon)!.Value;
         Assert.False(reminders.TryEmit(row, _assignee.Key, EditorialTaskReminderRules.DueSoon, soon));
+    }
+
+    [Fact]
+    public async Task Upgrade_FromBlockDiscussions_PreservesExistingInboxAndDefaults()
+    {
+        DiscussionThread before = Store.CreateThread(_page, _author, "Before upgrade", [new(_assignee.Key, "mention")]);
+        Guid existing = Assert.Single(Inbox.List(_assignee.Key, long.MaxValue, false, 25)).Key;
+        using (IScope scope = host.Get<IScopeProvider>().CreateScope())
+        {
+            scope.Database.Execute($"DROP TABLE {Preferences}");
+            scope.Database.Execute($"DROP TABLE {Receipts}");
+            scope.Complete();
+        }
+
+        for (int run = 0; run < 2; run++)
+        {
+            ExecutedMigrationPlan result = await host.Get<IMigrationPlanExecutor>().ExecutePlanAsync(
+                new CollaborationPackageMigrationPlan(), "collaboration-v2-block-discussions");
+            Assert.True(result.Successful, result.Exception?.ToString());
+        }
+        Assert.Equal(before.ThreadKey, Inbox.Find(_assignee.Key, existing)!.ThreadKey);
+        Assert.Equal(DiscussionNotificationPreferences.Default, host.Get<IDiscussionNotificationPreferencesStore>().Get(_assignee.Key));
+    }
+
+    [Fact]
+    public void PersonalPreferences_MuteOnlyOptionalFutureEvents_AndRememberMentionAndReminderIdentity()
+    {
+        IDiscussionNotificationPreferencesStore preferences = host.Get<IDiscussionNotificationPreferencesStore>();
+        IEditorialTaskReminderStore reminders = host.Get<IEditorialTaskReminderStore>();
+        DiscussionThread existing = Store.CreateThread(_page, _author, "Previous mention", [new(_assignee.Key, "mention")]);
+        Assert.Equal(DiscussionNotificationPreferences.Default, preferences.Get(_assignee.Key));
+        var muted = new DiscussionNotificationPreferences(false, false, false);
+        preferences.Set(_assignee.Key, muted);
+        Assert.Equal(muted, preferences.Get(_assignee.Key));
+        Assert.Equal(DiscussionNotificationPreferences.Default, preferences.Get(_stranger.Key));
+
+        DiscussionThread mention = Store.CreateThread(_page, _author, "Muted mention", [new(_assignee.Key, "mention"), new(_stranger.Key, "mention")]);
+        Assert.Contains(_assignee.Key, Store.ListThreadParticipants(_page, mention.ThreadKey));
+        Assert.Contains(_stranger.Key, Store.ListThreadParticipants(_page, mention.ThreadKey));
+        Assert.NotNull(Store.AddReply(_page, mention.ThreadKey, _author, "Muted reply", [new(_assignee.Key, "reply")]));
+        DiscussionThread task = CreateTask("Assigned despite mute", "2026-02-01");
+        Assert.True(Tasks.UpdateTask(_page, task.ThreadKey, _author, 1, task.Task! with { Title = "Task updated" },
+            false, [new(_assignee.Key, "request-update")]));
+        Assert.True(Store.ChangeRequestStatus(_page, task.ThreadKey, _assignee, 2, "open", "in-progress", [new(_author.Key, "request-update")]));
+        DiscussionCatalogCandidate candidate = new(_page, Store.FindThread(_page, task.ThreadKey)!);
+        Guid key = EditorialTaskReminderRules.EventKey(candidate.Thread, _assignee.Key, EditorialTaskReminderRules.Overdue)!.Value;
+        Assert.False(reminders.TryEmit(candidate, _assignee.Key, EditorialTaskReminderRules.Overdue, key));
+        Assert.True(reminders.HasEmitted(_assignee.Key, key));
+        Assert.Equal(new[] { "request-update", "assignment", "mention" }, Inbox.List(_assignee.Key, long.MaxValue, false, 25).Select(x => x.EventType).ToArray());
+        Assert.Contains(Inbox.List(_assignee.Key, long.MaxValue, false, 25), x => x.ThreadKey == existing.ThreadKey);
+        Assert.Single(Inbox.List(_stranger.Key, long.MaxValue, true, 25));
+
+        preferences.Set(_assignee.Key, DiscussionNotificationPreferences.Default);
+        Assert.Equal(DiscussionNotificationPreferences.Default, preferences.Get(_assignee.Key));
+        Assert.False(reminders.TryEmit(candidate, _assignee.Key, EditorialTaskReminderRules.Overdue, key));
+        Assert.NotNull(Store.AddReply(_page, mention.ThreadKey, _author, "New reply after enabling", [new(_assignee.Key, "reply")]));
+        Assert.Contains(Inbox.List(_assignee.Key, long.MaxValue, true, 25), x => x.EventType == "reply");
+    }
+
+    [Fact]
+    public void Expiry_RemovesOnlyOldReadOrDismissedInboxEntries_AndPreservesParticipantsAndReminderKeys()
+    {
+        IDiscussionNotificationRetentionStore retention = host.Get<IDiscussionNotificationRetentionStore>();
+        IEditorialTaskReminderStore reminders = host.Get<IEditorialTaskReminderStore>();
+        DiscussionThread mention = Store.CreateThread(_page, _author, "Mention", [new(_assignee.Key, "mention")]);
+        DiscussionThread unread = Store.CreateThread(_page, _author, "Unread", [new(_assignee.Key, "mention")]);
+        DiscussionThread recent = Store.CreateThread(_page, _author, "Recent", [new(_assignee.Key, "mention")]);
+        DiscussionThread task = CreateTask("Deadline", "2026-02-01");
+        DiscussionCatalogCandidate candidate = new(_page, task);
+        Guid reminderKey = EditorialTaskReminderRules.EventKey(task, _assignee.Key, EditorialTaskReminderRules.Overdue)!.Value;
+        Assert.True(reminders.TryEmit(candidate, _assignee.Key, EditorialTaskReminderRules.Overdue, reminderKey));
+        List<DiscussionInboxItem> items = [.. Inbox.List(_assignee.Key, long.MaxValue, false, 25)];
+        Guid mentionKey = Assert.Single(items, x => x.ThreadKey == mention.ThreadKey).Key;
+        Guid unreadKey = Assert.Single(items, x => x.ThreadKey == unread.ThreadKey).Key;
+        Guid recentKey = Assert.Single(items, x => x.ThreadKey == recent.ThreadKey).Key;
+        Guid assignmentKey = Assert.Single(items, x => x.ThreadKey == task.ThreadKey && x.EventType == "assignment").Key;
+        Assert.True(Inbox.Change(_assignee.Key, mentionKey, "read"));
+        Assert.True(Inbox.Change(_assignee.Key, recentKey, "read"));
+        Assert.True(Inbox.Change(_assignee.Key, assignmentKey, "dismiss"));
+        Assert.True(Inbox.Change(_assignee.Key, reminderKey, "read"));
+        DateTime cutoff = DateTime.UtcNow.AddDays(-90);
+        using (IScope scope = host.Get<IScopeProvider>().CreateScope())
+        {
+            foreach (Guid key in new[] { mentionKey, unreadKey, assignmentKey, reminderKey })
+                scope.Database.Execute($"UPDATE {Notifications} SET createdUtc = @0 WHERE notificationKey = @1", cutoff.AddDays(-1), key);
+            scope.Complete();
+        }
+        Assert.Equal(1, retention.DeleteExpired(cutoff, 1));
+        Assert.Equal(2, retention.DeleteExpired(cutoff, 100));
+        Assert.Equal(0, retention.DeleteExpired(cutoff, 100));
+        Assert.Null(Inbox.FindCursor(_assignee.Key, mentionKey));
+        Assert.Null(Inbox.FindCursor(_assignee.Key, assignmentKey));
+        Assert.Null(Inbox.FindCursor(_assignee.Key, reminderKey));
+        Assert.NotNull(Inbox.Find(_assignee.Key, unreadKey));
+        Assert.NotNull(Inbox.Find(_assignee.Key, recentKey));
+        Assert.Contains(_assignee.Key, Store.ListThreadParticipants(_page, mention.ThreadKey));
+        Assert.True(reminders.HasEmitted(_assignee.Key, reminderKey));
+        Assert.False(reminders.TryEmit(candidate, _assignee.Key, EditorialTaskReminderRules.Overdue, reminderKey));
+        Assert.NotNull(Store.FindThread(_page, task.ThreadKey));
+        Assert.Equal(4, host.Get<IDiscussionCleanupStore>().DeleteResources(_page.Kind, [_page.Key]));
+        Assert.False(reminders.HasEmitted(_assignee.Key, reminderKey));
+        using IScope verify = host.Get<IScopeProvider>().CreateScope(autoComplete: true);
+        Assert.Equal(0, verify.Database.ExecuteScalar<int>($"SELECT COUNT(*) FROM {Receipts} WHERE threadKey = @0", mention.ThreadKey));
     }
 
     private DiscussionThread CreateTask(string title, string? due = null) => Tasks.CreateTask(_page, _author, "Description",

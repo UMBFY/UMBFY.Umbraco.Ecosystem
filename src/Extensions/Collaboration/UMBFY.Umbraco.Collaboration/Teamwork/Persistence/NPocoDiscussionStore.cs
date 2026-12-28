@@ -116,7 +116,9 @@ public sealed class NPocoDiscussionStore(IScopeProvider scopeProvider, TimeProvi
             $"SELECT participant.userKey FROM (SELECT r.authorKey AS userKey FROM {Replies} r INNER JOIN {Threads} t ON r.threadKey = t.threadKey " +
             "WHERE t.threadKey = @0 AND t.resourceKey = @1 AND t.resourceType = @2 AND r.isDeleted = @3 " +
             $"UNION SELECT n.recipientKey AS userKey FROM {DiscussionTables.Notifications} n INNER JOIN {Threads} t ON n.threadKey = t.threadKey " +
-            "WHERE t.threadKey = @0 AND t.resourceKey = @1 AND t.resourceType = @2 AND n.eventType = @4) participant ORDER BY participant.userKey",
+            "WHERE t.threadKey = @0 AND t.resourceKey = @1 AND t.resourceType = @2 AND n.eventType = @4 " +
+            $"UNION SELECT receipt.recipientKey AS userKey FROM {DiscussionTables.Receipts} receipt INNER JOIN {Threads} t ON receipt.threadKey = t.threadKey " +
+            "WHERE t.threadKey = @0 AND t.resourceKey = @1 AND t.resourceType = @2 AND receipt.eventType = @4) participant ORDER BY participant.userKey",
             threadKey, resource.Key, resource.Kind, false, "mention");
         List<Guid> result = scope.Database.SkipTake<Guid>(0, 50, query);
         scope.Complete();
@@ -209,12 +211,20 @@ public sealed class NPocoDiscussionStore(IScopeProvider scopeProvider, TimeProvi
     {
         foreach (DiscussionNotificationRecipient recipient in DiscussionNotificationRules.Deduplicate(actorKey, recipients ?? []))
         {
-            scope.Database.Insert(new DiscussionNotificationDto
+            var notification = new DiscussionNotificationDto
             {
                 NotificationKey = Guid.NewGuid(), RecipientKey = recipient.Key, EventKey = eventKey,
                 ThreadKey = threadKey, ResourceKey = resource.Key, ResourceType = resource.Kind,
                 EventType = recipient.EventType, CreatedUtc = now,
-            });
+            };
+            // Optional delivery is decided within the event transaction. Muted mentions
+            // still join the participant set without adding a visible inbox row.
+            bool enabled = recipient.EventType is not ("mention" or "reply") ||
+                NPocoDiscussionNotificationPreferencesStore.Read(scope, recipient.Key).Allows(recipient.EventType);
+            if (enabled)
+                scope.Database.Insert(notification);
+            else if (recipient.EventType == "mention")
+                NPocoDiscussionNotificationPreferencesStore.Remember(scope, notification);
         }
     }
 
@@ -322,6 +332,9 @@ public sealed class NPocoDiscussionStore(IScopeProvider scopeProvider, TimeProvi
                 kind, keys);
             scope.Database.Execute(
                 $"DELETE FROM {DiscussionTables.Notifications} WHERE resourceType = @0 AND resourceKey IN (@1)", kind, keys);
+            scope.Database.Execute(
+                $"DELETE FROM {DiscussionTables.Receipts} WHERE threadKey IN (SELECT threadKey FROM {Threads} WHERE resourceType = @0 AND resourceKey IN (@1))",
+                kind, keys);
             deleted += scope.Database.Execute(
                 $"DELETE FROM {Threads} WHERE resourceType = @0 AND resourceKey IN (@1)", kind, keys);
             scope.Complete();

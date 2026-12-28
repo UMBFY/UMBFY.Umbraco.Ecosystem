@@ -54,16 +54,22 @@ public sealed class NPocoEditorialTaskReminderStore(IScopeProvider scopeProvider
             return false;
         }
 
-        scope.Database.Insert(new DiscussionNotificationDto
+        var notification = new DiscussionNotificationDto
         {
             NotificationKey = eventKey, EventKey = eventKey, RecipientKey = recipient,
             ThreadKey = thread.ThreadKey, ResourceKey = candidate.Resource.Key, ResourceType = candidate.Resource.Kind,
             EventType = eventType, CreatedUtc = clock.GetUtcNow().UtcDateTime,
-        });
+        };
+        bool enabled = NPocoDiscussionNotificationPreferencesStore.Read(scope, recipient).TaskReminders;
+        if (enabled)
+            scope.Database.Insert(notification);
+        else
+            NPocoDiscussionNotificationPreferencesStore.Remember(scope, notification);
         scope.Complete();
-        return true;
+        return enabled;
     }
 
     private static bool HasEmitted(IScope scope, Guid recipient, Guid eventKey) => scope.Database.ExecuteScalar<int>(
-        $"SELECT COUNT(*) FROM {Notifications} WHERE recipientKey = @0 AND eventKey = @1", recipient, eventKey) > 0;
+        $"SELECT COUNT(*) FROM (SELECT eventKey FROM {Notifications} WHERE recipientKey = @0 AND eventKey = @1 " +
+        $"UNION ALL SELECT eventKey FROM {DiscussionTables.Receipts} WHERE recipientKey = @0 AND eventKey = @1) emitted", recipient, eventKey) > 0;
 }

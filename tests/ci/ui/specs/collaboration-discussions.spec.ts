@@ -1097,3 +1097,69 @@ test("Saved block discussions survive reorder and preserve orphaned history", as
   await expect(details.locator('uui-button[label="Open block field"]')).toHaveCount(0);
   await capture(page, testInfo, "block-orphaned-history");
 });
+
+test("Editors manage personal notification preferences without losing task assignments", async ({ page, browser }, testInfo) => {
+  const seed = await readSeed();
+  await login(page);
+  const headers = { Authorization: "Bearer " + readRememberedBearer(page) };
+  const { email, password, key: assigneeKey } = scenarioEditor(seed, "mentions");
+  const editorContext = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL });
+  const endpoint = "/umbraco/management/api/v1/umbfy/collaboration/inbox";
+  try {
+    const editor = await editorContext.newPage();
+    await login(editor, { email, password });
+    await editor.goto("/umbraco/section/content/dashboard/collaboration-discussions#inbox");
+    const editorHeaders = { Authorization: "Bearer " + readRememberedBearer(editor) };
+    const inbox = editor.locator("umbfy-collaboration-inbox");
+    const initial = await editor.request.get(endpoint + "/preferences", { headers: editorHeaders });
+    expect(initial.ok()).toBe(true);
+    const original = await initial.json();
+    try {
+      await inbox.locator('uui-button[label="Notification preferences"]').click();
+      const sidebar = editor.locator("umbfy-notification-preferences-modal");
+      const mentions = sidebar.locator('uui-checkbox[label="Mentions"]');
+      const replies = sidebar.locator('uui-checkbox[label="Discussion replies"]');
+      const reminders = sidebar.locator('uui-checkbox[label="Task deadline reminders"]');
+      await expect(mentions).toBeVisible();
+      await expect(sidebar.getByText("Always on", { exact: true })).toBeVisible();
+      for (const checkbox of [mentions, replies, reminders]) {
+        if (await checkbox.evaluate(element => (element as HTMLElement & { checked: boolean }).checked))
+          await checkbox.click();
+      }
+      await capture(editor, testInfo, "notification-preferences-sidebar");
+      const saved = editor.waitForResponse(response => response.url().endsWith("/inbox/preferences") && response.request().method() === "PUT");
+      await sidebar.locator('uui-button[label="Save preferences"]').click();
+      expect((await saved).ok()).toBe(true);
+      await expect(sidebar).toHaveCount(0);
+      await editor.reload();
+      await inbox.locator('uui-button[label="Notification preferences"]').click();
+      await expect(mentions).toBeVisible();
+      for (const checkbox of [mentions, replies, reminders])
+        expect(await checkbox.evaluate(element => (element as HTMLElement & { checked: boolean }).checked)).toBe(false);
+      await sidebar.locator('uui-button[label="Cancel preferences"]').click();
+      await expect(sidebar).toHaveCount(0);
+
+      const discussionPath = "/umbraco/management/api/v1/umbfy/collaboration/discussions/content/" + seed.articleKey;
+      const note = await page.request.post(discussionPath, { headers,
+        data: { body: "Muted mention in preferences test", mentionedUserKeys: [assigneeKey] } });
+      expect(note.ok()).toBe(true);
+      const thread = await note.json() as { threadKey: string };
+      const task = await page.request.post(discussionPath + "/tasks", { headers, data: {
+        title: "Task assignments remain enabled", body: "Review notification settings.", assigneeKey, priority: "normal",
+        dueDate: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
+      } });
+      expect(task.ok()).toBe(true);
+      const taskKey = (await task.json()).threadKey;
+      const response = await editor.request.get(endpoint, { headers: editorHeaders });
+      expect(response.ok()).toBe(true);
+      const notifications = (await response.json()).items as { threadKey: string; eventType: string }[];
+      expect(notifications.some(item => item.threadKey === thread.threadKey)).toBe(false);
+      expect(notifications).toEqual(expect.arrayContaining([expect.objectContaining({ threadKey: taskKey, eventType: "assignment" })]));
+      await inbox.locator('uui-button[label="Refresh inbox"]').click();
+      await expect(inbox.getByText("Task assignments remain enabled", { exact: true })).toBeVisible();
+      await capture(editor, testInfo, "preferences-required-task-assignment");
+    } finally {
+      expect((await editor.request.put(endpoint + "/preferences", { headers: editorHeaders, data: original })).ok()).toBe(true);
+    }
+  } finally { await editorContext.close(); }
+});
