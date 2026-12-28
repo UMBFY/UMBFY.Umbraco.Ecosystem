@@ -239,3 +239,22 @@ The new screenshots below come from actual Chromium 1440 × 900 captures of [run
 | Edit task | [Screenshot](pr568-workspace-umbraco-17-task-edit-sidebar.png) | [Screenshot](pr568-workspace-umbraco-18-task-edit-sidebar.png) |
 | View overdue task in item workspace | [Screenshot](pr568-workspace-umbraco-17-task-deadline-workspace.png) | [Screenshot](pr568-workspace-umbraco-18-task-deadline-workspace.png) |
 | View task from header | [Screenshot](pr568-workspace-umbraco-17-header-task-sidebar.png) | [Screenshot](pr568-workspace-umbraco-18-header-task-sidebar.png) |
+
+## PR #570 — saved block discussions (28 December 2026)
+
+- Tested source commit: `91bd466c74e3eecda23092ae2d59942e6779d01a`.
+- Workflow: [Collaboration V2 browser validation, run 52231795514](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/52231795514).
+- Umbraco 17.9.0: [successful browser job](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/52231795514/job/161521093375), 10 passed; captures 05:33:54–05:33:59 UTC.
+- Umbraco 18.4.0: [successful browser job](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/52231795514/job/161521092916), 10 passed; captures 05:33:33–05:33:38 UTC.
+- Both Collaboration SQL Server host jobs passed 15/15 tests ([17](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/52231795476/job/161521092450), [18](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/52231795476/job/161521092877)). The Redis-dependent Collaboration job passed 24 unit and 4 integration tests.
+- Original unedited Chromium screenshots, 1440 × 900; disposable CI fixture only.
+
+| State | Umbraco 17 | Umbraco 18 |
+| --- | --- | --- |
+| Native Block List action | [Screenshot](pr570-umbraco-17-block-native-action.png) | [Screenshot](pr570-umbraco-18-block-native-action.png) |
+| Block change request with existing assignee picker | [Screenshot](pr570-umbraco-17-block-change-request-sidebar.png) | [Screenshot](pr570-umbraco-18-block-change-request-sidebar.png) |
+| Activity sidebar for assigned block request | [Screenshot](pr570-umbraco-17-block-request-activity.png) | [Screenshot](pr570-umbraco-18-block-request-activity.png) |
+| Block Grid note via parent property's scope selector | [Screenshot](pr570-umbraco-17-grid-block-note-sidebar.png) | [Screenshot](pr570-umbraco-18-grid-block-note-sidebar.png) |
+| Removed block retains activity, no invalid property link | [Screenshot](pr570-umbraco-17-block-orphaned-history.png) | [Screenshot](pr570-umbraco-18-block-orphaned-history.png) |
+
+Playwright exercised the real native action and two saved-block scopes; it verified field/sibling isolation, the stored anchor, native editor assignment, reordering by the Management API, removal and orphaned history without a link to the deleted block. Existing discussion scenarios also passed. These screenshots validate the disposable project-reference hosts; they are not a clean NuGet install or production deployment, and the separate nested-editor/settings-element scope is not included. The underlying native preview's synthetic heading label is fixture-only; the sidebar uses the saved block's position and element type. No credentials or database dumps are included.
