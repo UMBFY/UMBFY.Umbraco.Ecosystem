@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+
+- **Reset for theme colours.** A colour you changed can go back to its palette's or design's own: one colour, a block
+  (Brand, Text, Page and sections) or all of them on the **Colours** tab, one colour on its own field, and one colour or
+  a block while you edit one of your own palettes.
+
 ### Fixed
 
 - **Saving a theme no longer loses its dropdown choices.** Corners, shadows, heading scale, content width, button shape
@@ -9,11 +15,11 @@
   and the site fell back to the defaults. This hit new websites (Umbraco 17 and 18), designs picked under **Based on**,
   and the named button and section styles of themes upgraded from before the style libraries. All of them are now stored
   the way the backoffice stores its own picks.
-- **Picking another design under Based on asks before it clears anything.** When the new design leaves fields empty that
-  still hold a value, a dialog lists them and asks whether to keep or clear them, because the theme cannot tell your own
-  values from ones left over from the previous design. Cancel changes nothing. Fields no design sets are always kept:
-  custom CSS and JavaScript, logo size and height, heading and link colours, card and field corners, and your named
-  styles. Nothing is saved until you save the theme.
+- **Picking another design or palette asks before it replaces your changes.** A dialog lists the values you changed, the
+  colours of the palette in use and what the previous design leaves behind, each with what it becomes. Choose Keep,
+  Replace or Cancel. Nothing is asked when only the previous design's or palette's own values are replaced, and nothing
+  is saved until you save the theme. Custom CSS and JavaScript, logo size and height, card and field corners and your
+  named styles are always kept.
 
 ### Upgrading
 

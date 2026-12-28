@@ -70,7 +70,7 @@ Website Settings
 | Type / property | Alias | Notes |
 | --- | --- | --- |
 | Theme | `umbfyTheme` | Allowed under Site Settings (Designs). Designed on its own native tabs (General, Colours, Fonts, …). |
-| Based on | `basedOn` | General tab. The **Theme Preset Picker** (`Umbfy.StarterKit.PropertyEditorUi.ThemePresetPicker`): picking a design fills in the tabs below, as ordinary unsaved property values. When fields the design leaves empty still hold a value, a dialog lists them and asks whether to **keep** or **clear** them; cancelling changes nothing. Fields no design sets (custom CSS, logo size, heading colour) are kept. |
+| Based on | `basedOn` | General tab. The **Theme Preset Picker** (`Umbfy.StarterKit.PropertyEditorUi.ThemePresetPicker`): picking a design fills in the tabs below, as ordinary unsaved property values. Before a pick replaces a value changed since the previous design, a colour of the palette in use, or a value the previous design left behind, a dialog lists each one with what it becomes and asks whether to **keep** or **replace** them; cancelling changes nothing. Other fields no design sets (custom CSS, logo size) are kept. |
 | Design | `design` | Advanced tab, **read-only** (`Umbfy.StarterKit.PropertyEditorUi.DesignSnapshot`). The *theme recipe* the tabs compile to, derived on save — see [ADR-0020](../../architecture/adr/0020-starterkit-native-theme-persistence.md). |
 | Theme (site) | `siteTheme` | On the website's Site Settings, **Design** tab. Picker limited to Theme nodes. |
 | Built-in Theme | `theme` | The pre-0.15 theme selector, now the fallback when no Theme is picked. |
@@ -275,7 +275,13 @@ where it suits.
   so the fields stay the one owner of each value: **Save and publish** saves them, **Discard changes** undoes
   them. Fonts, shapes, spacing and the button and section styles are not touched.
 - **After a pick.** Any colour can be changed by hand. The picker then says the colours were started from that
-  palette and have changed since; picking it again goes back to it.
+  palette and have changed since. Using a palette while colours are changed asks first: **Keep values** takes only
+  the other colours, **Replace values** takes them all, Cancel changes nothing.
+- **Reset.** While a colour differs from the palette or design it came from, the Colours tab lists it under "Changed
+  since …" with a reset for that colour, its block (Brand, Text, Page and sections) or all of them. The field itself
+  (Advanced › Colour values) has a **Reset** button too. In the sidebar of one of the theme's own palettes, Reset
+  goes back to the colours the palette was opened with. If a theme names both a palette and a design, the one more of
+  its colours match counts (`colourSource` in `theme-sources.ts`). A theme that names neither offers no reset.
 - **Every colour picker follows the draft.** The swatches under each colour field ("This theme's colours", then
   lighter and darker variations of primary, secondary and accent) and every colour scheme card (Page, Brand,
   Accent, Dark…) follow the colour fields as they stand on the open draft. That includes the fields inside a

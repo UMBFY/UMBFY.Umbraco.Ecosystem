@@ -90,6 +90,26 @@ export function fetchThemeDesignerOptions(
   return starterKitFetch<ThemeDesignerOptions>(getConfig, `theme-designer/options${query}`, { signal });
 }
 
+/** The designs and palettes a theme's values can come from. */
+export interface ThemeSources {
+  presets: ThemeDesignerPreset[];
+  palettes: ThemeDesignerPalette[];
+}
+
+let sources: Promise<ThemeSources> | undefined;
+
+/** Loaded once for every colour field on the page: they ship with the package and do not change while it is open. */
+export function loadThemeSources(getConfig: StarterKitAuthConfigProvider): Promise<ThemeSources> {
+  sources ??= fetchThemeDesignerOptions(getConfig, undefined).then(
+    (options) => ({ presets: options.presets ?? [], palettes: options.palettes ?? [] }),
+    (error) => {
+      sources = undefined;
+      throw error;
+    },
+  );
+  return sources;
+}
+
 /** The font catalogue on its own, for the native Font Picker fields (#434). */
 export function fetchThemeFonts(
   getConfig: StarterKitAuthConfigProvider,
