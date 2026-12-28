@@ -9,8 +9,9 @@ export interface ThemeDesignerPreset {
   recipe: ThemeRecipe;
   /**
    * ADR-0020: the preset as native theme property values, each in the form its editor takes (an array for a
-   * dropdown), or null to clear a field another preset sets and this one does not. The "Based on" picker writes
-   * these into the theme's own properties, so the properties stay the one owner of the design.
+   * dropdown), or null for a field another preset sets and this one leaves empty. The "Based on" picker asks before
+   * it clears a value there. It writes the rest into the theme's own properties, so the properties stay the one
+   * owner of the design.
    */
   values?: Record<string, string | string[] | null>;
 }
@@ -87,6 +88,26 @@ export function fetchThemeDesignerOptions(
 ): Promise<ThemeDesignerOptions> {
   const query = themeKey ? `?themeKey=${encodeURIComponent(themeKey)}` : "";
   return starterKitFetch<ThemeDesignerOptions>(getConfig, `theme-designer/options${query}`, { signal });
+}
+
+/** The designs and palettes a theme's values can come from. */
+export interface ThemeSources {
+  presets: ThemeDesignerPreset[];
+  palettes: ThemeDesignerPalette[];
+}
+
+let sources: Promise<ThemeSources> | undefined;
+
+/** Loaded once for every colour field on the page: they ship with the package and do not change while it is open. */
+export function loadThemeSources(getConfig: StarterKitAuthConfigProvider): Promise<ThemeSources> {
+  sources ??= fetchThemeDesignerOptions(getConfig, undefined).then(
+    (options) => ({ presets: options.presets ?? [], palettes: options.palettes ?? [] }),
+    (error) => {
+      sources = undefined;
+      throw error;
+    },
+  );
+  return sources;
 }
 
 /** The font catalogue on its own, for the native Font Picker fields (#434). */

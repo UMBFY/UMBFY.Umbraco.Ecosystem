@@ -4,11 +4,13 @@ import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { UMB_PROPERTY_DATASET_CONTEXT } from "@umbraco-cms/backoffice/property";
 import { serverErrorMessage, type StarterKitAuthConfigProvider } from "../api/starter-kit.api.js";
-import { fetchThemeDesignerOptions, type ThemeDesignerPalette } from "../api/theme-designer.api.js";
+import { fetchThemeDesignerOptions, type ThemeDesignerPalette, type ThemeDesignerPreset } from "../api/theme-designer.api.js";
 import { editorStyles } from "../shared/styles.js";
 import { THEME_COLOUR_FIELDS, asHex } from "../shared/theme-swatches.js";
-import { UMB_MODAL_MANAGER_CONTEXT } from "@umbraco-cms/backoffice/modal";
+import { UMB_MODAL_MANAGER_CONTEXT, umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import { UMBFY_PALETTE_MODAL } from "../modals/palette-modal.token.js";
+import { UMBFY_REPLACE_VALUES_MODAL } from "../modals/replace-values-modal.token.js";
+import { COLOUR_BLOCKS, changedColours, colourSource, coloursReplaced, type ColourSource } from "../shared/theme-sources.js";
 import {
   MAX_CUSTOM_PALETTES,
   MAX_NAME,
@@ -23,6 +25,14 @@ import {
 
 /** The colours a card draws, in the order a page shows them: brand, second, highlight, page, dark sections. */
 export const SWATCH_ALIASES = ["colorPrimary", "colorSecondary", "colorAccent", "colorBackground", "colorDark"] as const;
+
+/**
+ * What using a palette writes to a colour field: its colour, or null to leave the field alone. One of the theme's own
+ * palettes lists only the colours it had; it clears the others so the theme derives them, as when it was saved.
+ */
+export function paletteWrites(palette: { id: string; values: Record<string, string> }, alias: string): string | null {
+  return palette.values[alias] ?? (palette.id.startsWith("custom-") ? "" : null);
+}
 
 /** True when the Colours tab still holds exactly what the palette wrote. */
 export function matchesPalette(palette: Pick<ThemeDesignerPalette, "values">, current: Record<string, unknown>): boolean {
@@ -54,6 +64,7 @@ export class UmbfySkColourPalettePickerElement extends UmbLitElement {
 
   @state() private _value: PaletteFieldValue = { selected: "", custom: [] };
   @state() private _palettes: ThemeDesignerPalette[] = [];
+  @state() private _presets: ThemeDesignerPreset[] = [];
   @state() private _current: Record<string, unknown> = {};
   @state() private _error?: string;
   #getConfig?: StarterKitAuthConfigProvider;
@@ -77,6 +88,7 @@ export class UmbfySkColourPalettePickerElement extends UmbLitElement {
     try {
       const options = await fetchThemeDesignerOptions(this.#getConfig, undefined);
       this._palettes = options.palettes ?? [];
+      this._presets = options.presets ?? [];
       void this.#watchColours();
     } catch (error) {
       this._error = serverErrorMessage(error) ?? "The palettes could not be loaded. Reload the page to try again.";
@@ -87,7 +99,7 @@ export class UmbfySkColourPalettePickerElement extends UmbLitElement {
   async #watchColours(): Promise<void> {
     const dataset = this.#dataset;
     if (!dataset) return;
-    const aliases = new Set<string>([...THEME_COLOUR_FIELDS.map(([alias]) => alias), ...this._palettes.flatMap((p) => Object.keys(p.values))]);
+    const aliases = new Set<string>(["basedOn", ...THEME_COLOUR_FIELDS.map(([alias]) => alias), ...this._palettes.flatMap((p) => Object.keys(p.values))]);
     for (const alias of aliases) {
       this.observe(
         await dataset.propertyValueByAlias(alias),
@@ -99,15 +111,36 @@ export class UmbfySkColourPalettePickerElement extends UmbLitElement {
     }
   }
 
-  #pick(palette: { id: string; values: Record<string, string> }): void {
+  /** The palette or design the colours started from, once every colour of the draft is known. */
+  get #source(): ColourSource | undefined {
+    if (!THEME_COLOUR_FIELDS.every(([alias]) => alias in this._current)) return undefined;
+    return colourSource({ ...this._current, colorPalette: this.value }, this._palettes, this._presets);
+  }
+
+  /** Uses a palette on the theme. Asks first when that replaces colours changed since `source`. */
+  async #use(palette: { id: string; name: string; values: Record<string, string> }, source: ColourSource | undefined): Promise<void> {
+    const groups = coloursReplaced(this._current, source, (alias) => paletteWrites(palette, alias));
+    let keep: ReadonlySet<string> = new Set();
+    if (groups.length > 0) {
+      const result = await umbOpenModal(this, UMBFY_REPLACE_VALUES_MODAL, { data: { name: palette.name, groups } }).catch(() => undefined);
+      if (!result) return;
+      if (result.action === "keep") keep = new Set(groups.flatMap((g) => g.fields.map((f) => f.alias)));
+    }
+
+    this.#pick(palette, keep);
+  }
+
+  #reset(colours: ReadonlyArray<{ alias: string; original: string }>): void {
+    if (this.readonly) return;
+    for (const { alias, original } of colours) this.#dataset?.setPropertyValue(alias, original);
+  }
+
+  #pick(palette: { id: string; values: Record<string, string> }, keep: ReadonlySet<string>): void {
     if (this.readonly) return;
     this._value = { ...this._value, selected: palette.id };
-    // A saved palette lists only the colours it had; the others are cleared so the theme derives them, as it did
-    // when the palette was saved.
-    const own = palette.id.startsWith("custom-");
     for (const [alias] of THEME_COLOUR_FIELDS) {
-      if (alias in palette.values) this.#dataset?.setPropertyValue(alias, palette.values[alias]);
-      else if (own) this.#dataset?.setPropertyValue(alias, "");
+      const value = paletteWrites(palette, alias);
+      if (value !== null && !keep.has(alias)) this.#dataset?.setPropertyValue(alias, value);
     }
     this.dispatchEvent(new UmbChangeEvent());
   }
@@ -124,7 +157,7 @@ export class UmbfySkColourPalettePickerElement extends UmbLitElement {
     if (!result || this.readonly) return;
 
     if (result.action === "use") {
-      this.#pick(palette as { id: string; values: Record<string, string> });
+      await this.#use(palette as { id: string; name: string; values: Record<string, string> }, this.#source);
       return;
     }
 
@@ -140,8 +173,10 @@ export class UmbfySkColourPalettePickerElement extends UmbLitElement {
     }
 
     // save / save-use: an existing palette of the theme's own is updated in place, a new one is added.
+    // Saving can change the palette the colours started from, so what was changed is read first.
+    const source = this.#source;
     const saved = this.#store(isNew ? undefined : palette.id, result.name, result.values);
-    if (saved && result.action === "save-use") this.#pick(saved);
+    if (saved && result.action === "save-use") await this.#use(saved, source);
   }
 
   /** Adds a palette (no id) or updates one of the theme's own. Returns it, or undefined when the theme is full. */
@@ -204,10 +239,42 @@ export class UmbfySkColourPalettePickerElement extends UmbLitElement {
         ${selected
           ? matchesPalette(selected, this._current)
             ? html`This theme uses <strong>${selected.name}</strong>. Open a palette to see it, use it or change it.`
-            : html`Started from <strong>${selected.name}</strong>; a colour has been changed since (Advanced › Colour values). Open it and choose "Use" to go back.`
+            : html`Started from <strong>${selected.name}</strong>; a colour has been changed since. Reset it below, or change it in Advanced › Colour values.`
           : "Open a palette to see it and use it. The theme's colours come from the palette in use."}
       </p>
+      ${this.#changes()}
     `;
+  }
+
+  /** The colours changed by hand, by block, each with a way back to the palette's or design's own. */
+  #changes() {
+    const source = this.#source;
+    const changed = source ? changedColours(this._current, source) : [];
+    if (!source || changed.length === 0) return "";
+    const value = (text: string) =>
+      html`<span class="dot" style=${`background:${asHex(text) ?? "transparent"}`} aria-hidden="true"></span>${text || "empty"}`;
+    return html`<section class="changes" aria-label="Changed colours">
+      <header>
+        <h4 class="title">Changed since ${source.name}</h4>
+        <uui-button compact look="secondary" id="reset-all" label="Reset all colours" ?disabled=${this.readonly} @click=${() => this.#reset(changed)}></uui-button>
+      </header>
+      ${COLOUR_BLOCKS.map((block) => {
+        const colours = changed.filter((c) => block.aliases.includes(c.alias));
+        if (colours.length === 0) return "";
+        return html`<div class="block">
+          <header>
+            <strong>${block.title}</strong>
+            <uui-button compact look="secondary" label=${`Reset ${block.title} colours`} ?disabled=${this.readonly} @click=${() => this.#reset(colours)}>Reset block</uui-button>
+          </header>
+          ${colours.map((c) => html`<div class="change">
+            <span>${c.label}</span>
+            <span>${value(c.value)}</span>
+            <span class="was">was ${value(c.original)}</span>
+            <uui-button compact look="secondary" label=${`Reset ${c.label}`} ?disabled=${this.readonly} @click=${() => this.#reset([c])}>Reset</uui-button>
+          </div>`)}
+        </div>`;
+      })}
+    </section>`;
   }
 
   #newCard() {
@@ -324,6 +391,44 @@ export class UmbfySkColourPalettePickerElement extends UmbLitElement {
       .title {
         margin: var(--uui-size-space-5) 0 var(--uui-size-space-3);
         font-size: var(--uui-type-default-size);
+      }
+      .changes {
+        margin-top: var(--uui-size-space-5);
+        padding: var(--uui-size-space-4);
+        border: 1px solid var(--uui-color-border);
+        border-radius: var(--uui-border-radius);
+      }
+      .changes header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--uui-size-space-3);
+      }
+      .changes .title {
+        margin: 0;
+      }
+      .block {
+        margin-top: var(--uui-size-space-4);
+      }
+      .change {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr auto;
+        gap: var(--uui-size-space-3);
+        align-items: center;
+        padding: var(--uui-size-space-2) 0;
+        border-top: 1px solid var(--uui-color-divider);
+      }
+      .change .was {
+        color: var(--uui-color-text-alt);
+      }
+      .dot {
+        display: inline-block;
+        width: 0.9em;
+        height: 0.9em;
+        margin-right: 5px;
+        border-radius: 50%;
+        vertical-align: -0.1em;
+        box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25);
       }
       .own {
         position: relative;
