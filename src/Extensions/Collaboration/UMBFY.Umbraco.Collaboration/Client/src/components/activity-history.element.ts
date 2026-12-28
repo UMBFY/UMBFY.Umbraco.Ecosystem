@@ -93,7 +93,7 @@ export class ActivityHistoryElement extends UmbLitElement {
         ${this._page?.enabled && !this._page.items.length ? html`<p>No accessible activity matches these filters.</p>` : ""}
         ${this._page?.items.length ? html`<div class="scroll"><uui-table>
           <uui-table-head><uui-table-head-cell>Event</uui-table-head-cell><uui-table-head-cell>Resource</uui-table-head-cell><uui-table-head-cell>Editor</uui-table-head-cell><uui-table-head-cell>Language</uui-table-head-cell><uui-table-head-cell>Date</uui-table-head-cell><uui-table-head-cell>Details</uui-table-head-cell></uui-table-head>
-          ${this._page.items.map(item => html`<uui-table-row>
+          ${this._page.items.map(item => html`<uui-table-row data-thread-key=${item.threadKey ?? ""} data-event-type=${item.eventType}>
             <uui-table-cell><strong>${LABELS[item.eventType] ?? item.eventType}</strong></uui-table-cell>
             <uui-table-cell>${item.resourceName}<div class="muted">${item.resourceKind === "content" ? "Content" : "Media"}</div></uui-table-cell>
             <uui-table-cell>${item.editor}</uui-table-cell><uui-table-cell>${item.resourceCulture ?? "Invariant"}</uui-table-cell>

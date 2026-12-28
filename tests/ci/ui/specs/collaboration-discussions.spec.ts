@@ -1419,10 +1419,25 @@ test("Opt-in activity history shows authorized editorial events and opens discus
     const activity = page.locator("umbfy-collaboration-activity");
     await expect(activity.getByText("Activity history", { exact: true })).toBeVisible();
     await activity.getByLabel("Activity event").selectOption("discussion-created");
-    await activity.getByText("My activity only", { exact: true }).click();
-    await expect(activity.getByText("Discussion started", { exact: true }).first()).toBeVisible();
+    const filteredResponse = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return response.request().method() === "GET" && url.pathname.endsWith("/collaboration/activity") &&
+        url.searchParams.get("eventType") === "discussion-created" && url.searchParams.get("mine") === "true";
+    });
+    const mine = activity.getByRole("checkbox", { name: "My activity only" });
+    await mine.check();
+    const filtered = await filteredResponse;
+    expect(filtered.ok(), "filtered personal activity response").toBe(true);
+    expect((await filtered.json()).items.map((item: { threadKey: string }) => item.threadKey)).toContain(thread.threadKey);
+    await expect(mine).toBeChecked();
+    await expect(activity.getByLabel("Activity event")).toHaveValue("discussion-created");
+
+    // Restrict the assertion and action to the exact persisted table row, not a hidden select option.
+    const row = activity.locator(`uui-table-row[data-thread-key="${thread.threadKey}"][data-event-type="discussion-created"]`);
+    await expect(row).toHaveCount(1);
+    await expect(row.getByText("Discussion started", { exact: true })).toBeVisible();
     await capture(page, testInfo, "activity-history-dashboard");
-    await activity.locator('uui-button[label="View activity discussion"]').first().click();
+    await row.locator('uui-button[label="View activity discussion"]').click();
     const sidebar = page.locator("umbfy-discussion-catalog-modal");
     await expect(sidebar.getByText(body, { exact: true })).toBeVisible();
     await capture(page, testInfo, "activity-history-discussion-sidebar");
