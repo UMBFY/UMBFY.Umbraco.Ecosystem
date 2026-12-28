@@ -123,7 +123,8 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
                !string.Equals(_keyValues.GetValue(GlobalDefaultsRemovedStampKey), GlobalDefaultsRemovedComplete, StringComparison.Ordinal) ||
                !string.Equals(_keyValues.GetValue(CountdownDatesStampKey), CountdownDatesComplete, StringComparison.Ordinal) ||
                !string.Equals(_keyValues.GetValue(LegacyEyebrowsStampKey), LegacyEyebrowsComplete, StringComparison.Ordinal) ||
-               !string.Equals(_keyValues.GetValue(NativeThemeStampKey), NativeThemeComplete, StringComparison.Ordinal);
+               !string.Equals(_keyValues.GetValue(NativeThemeStampKey), NativeThemeComplete, StringComparison.Ordinal) ||
+               !string.Equals(_keyValues.GetValue(ThemeDropdownsStampKey), ThemeDropdownsComplete, StringComparison.Ordinal);
     }
 
     public SchemaUpgradeStatus GetStatus()
@@ -203,6 +204,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
             changes += UpgradeCountdownDates(notes);
             changes += UpgradeLegacyEyebrows(notes);
             changes += FillNativeThemeTabs(notes);
+            changes += RepairThemeDropdowns(notes);
             return new SchemaUpgradeRun(DateTimeOffset.UtcNow, true, stamp, changes, notes);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -397,14 +399,24 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
     /// upgraded site opens the new tabs on the design it already had. Runs once; the backfill itself only ever
     /// fills an empty property, so a repeat would change nothing either way.
     /// </summary>
-    private int FillNativeThemeTabs(List<string> notes)
+    private int FillNativeThemeTabs(List<string> notes) =>
+        UpdateThemes(NativeThemeStampKey, NativeThemeComplete, _nativeTheme.Run, notes);
+
+    /// <summary>
+    /// Stores the dropdown values of existing themes in the form the backoffice keeps (once). A step of its own
+    /// rather than a new stamp for the one above: running that again would fill fields an editor left empty.
+    /// </summary>
+    private int RepairThemeDropdowns(List<string> notes) =>
+        UpdateThemes(ThemeDropdownsStampKey, ThemeDropdownsComplete, _nativeTheme.RepairDropdowns, notes);
+
+    private int UpdateThemes(string stampKey, string complete, Func<NativeThemeBackfillResult> run, List<string> notes)
     {
-        if (string.Equals(_keyValues.GetValue(NativeThemeStampKey), NativeThemeComplete, StringComparison.Ordinal))
+        if (string.Equals(_keyValues.GetValue(stampKey), complete, StringComparison.Ordinal))
         {
             return 0;
         }
 
-        NativeThemeBackfillResult result = _nativeTheme.Run();
+        NativeThemeBackfillResult result = run();
         foreach (string message in result.Messages)
         {
             _logger.LogInformation("UMBFY theme tabs: {Message}", message);
@@ -417,7 +429,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
         }
         else
         {
-            _keyValues.SetValue(NativeThemeStampKey, NativeThemeComplete);
+            _keyValues.SetValue(stampKey, complete);
         }
 
         return result.ThemesUpdated;

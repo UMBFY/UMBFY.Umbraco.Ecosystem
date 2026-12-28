@@ -82,7 +82,8 @@ export class UmbfySkThemePresetPickerElement extends UmbLitElement {
         : ""}
       ${this._applied
         ? html`<p class="hint">
-            The tabs above are filled in from this design. Change anything you like, then save the theme.
+            The tabs above now hold this design's settings. What no design sets, such as your logo size and custom
+            CSS, is kept. Change anything you like, then save the theme.
           </p>`
         : ""}
     `;
@@ -175,9 +176,9 @@ declare global {
 }
 
 /**
- * The native property values a preset fills in, without its own "Based on" value: the picker writes that one
- * itself, as its property's value, so it is never written twice.
+ * The native property values a preset fills in (null clears the field), without its own "Based on" value: the picker
+ * writes that one itself, as its property's value, so it is never written twice.
  */
-export function presetEntries(preset: ThemeDesignerPreset): Array<[string, string]> {
+export function presetEntries(preset: ThemeDesignerPreset): Array<[string, string | string[] | null]> {
   return Object.entries(preset.values ?? {}).filter(([alias]) => alias !== "basedOn");
 }
