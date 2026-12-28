@@ -5,6 +5,18 @@ function Get-RepoRoot {
     return (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 }
 
+# The Umbraco host version a channel is pinned to (build/ChannelVersions.props). Scripts read it here instead of
+# keeping their own copy, which once left the validation host on 17.6.2 / 18.1.1 after the pins moved on.
+function Get-UmbracoHostVersion {
+    param([Parameter(Mandatory)][ValidateSet('17', '18')][string]$Channel)
+    $props = Join-Path (Get-RepoRoot) 'build/ChannelVersions.props'
+    [xml]$pins = Get-Content -LiteralPath $props -Raw
+    $name = "Umbraco${Channel}HostVersion"
+    $version = @($pins.Project.PropertyGroup | ForEach-Object { $_.$name } | Where-Object { $_ })[0]
+    if (-not $version) { throw "$name is missing from $props" }
+    return [string]$version
+}
+
 function Test-IsSharedPackage {
     param([Parameter(Mandatory)][string]$Name)
     return $Name -eq 'Shared'

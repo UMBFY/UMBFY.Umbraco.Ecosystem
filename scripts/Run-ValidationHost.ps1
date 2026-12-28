@@ -22,8 +22,6 @@ $project = Join-Path $repo 'src/Platform/UMBFY.Umbraco.Web/UMBFY.Umbraco.Web.csp
 $packagesProps = Join-Path $repo 'Directory.Packages.props'
 $channelVersionsProps = Join-Path $repo 'build/ChannelVersions.props'
 $channelProperty = "UmbracoChannel=$Channel"
-$hostVersion = if ($Channel -eq '17') { '17.6.2' } else { '18.1.1' }
-$hostVersionProperty = "UmbracoHostVersion=$hostVersion"
 
 $env:UMBFY_UMBRACO_CHANNEL = $Channel
 
@@ -36,6 +34,10 @@ if (-not (Test-Path $packagesProps)) {
 if (-not (Test-Path $channelVersionsProps)) {
     throw "Channel version pins missing: $channelVersionsProps"
 }
+
+# The host version comes from the repository's channel pins (build/ChannelVersions.props), never from a copy here.
+$hostVersion = Get-UmbracoHostVersion -Channel $Channel
+$hostVersionProperty = "UmbracoHostVersion=$hostVersion"
 
 $packagesText = Get-Content -LiteralPath $packagesProps -Raw
 foreach ($required in @(
@@ -61,6 +63,7 @@ $hostGraphProjects = @(
     'src/Extensions/ContentGuard/UMBFY.Umbraco.ContentGuard',
     'src/Extensions/SiteTransfer/UMBFY.Umbraco.SiteTransfer',
     'src/Extensions/ContentStudio/UMBFY.Umbraco.ContentStudio',
+    'src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit',
     'src/Extensions/Hub/UMBFY.Umbraco.Hub'
 )
 foreach ($relative in $hostGraphProjects) {
