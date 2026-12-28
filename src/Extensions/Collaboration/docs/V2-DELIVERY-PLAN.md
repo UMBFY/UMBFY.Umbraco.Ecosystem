@@ -19,8 +19,8 @@ Status: **In development — discussions and notification inbox, release validat
 | --- | --- | --- |
 | COL-OD-01: durable collaboration schema | Additive package migrations in the customer's SQL Server/SQLite database for discussion, task, review and notification records; no persistence of heartbeat, navigation or keystroke data | Approved for discussion tables; further tables follow the approved scope |
 | COL-OD-02: permissions and API contracts | Native Umbraco resource permissions on every operation; narrowly scoped additive actions for authorized team collaboration; no anonymous or unscoped access | Approved for scoped discussion operations |
-| COL-OD-03: activity history | Explicit opt-in, operational event metadata only; configurable bounded retention; disable by default | Awaiting owner direction |
-| COL-OD-04: edit reservation | Optional advisory reservations first; default off. Hard server-enforced locking requires separate owner approval and supported lifecycle proof | Awaiting owner direction |
+| COL-OD-03: activity history | Explicit opt-in, operational event metadata only; configurable bounded retention; disable by default | Approved and implemented in #585 |
+| COL-OD-04: edit reservation | Optional advisory reservations first; default off. Hard server-enforced locking requires separate owner approval and supported lifecycle proof | Advisory scope approved and implemented; hard locking not approved |
 | COL-OD-05: licensing | Entire V2 remains free/MIT initially; do not introduce licence calls or entitlement gates without approval | Proposed |
 | COL-OD-06: shared integration contracts | Design and prove an additive versioned integration interface; Shared/hub changes only if separately approved | Awaiting owner direction |
 
@@ -249,8 +249,8 @@ idempotent, permission checked again at execution, contract compatibility.
 | COL2-03 | Tasks, board, due-date notifications | Tasks, board and automatic due reminders implemented; production acceptance pending |
 | COL2-04 | Revision-bound review flow and workspace dashboard | Field request review status implemented; revision-bound approval workflow pending |
 | COL2-05 | Conflict reconciliation and culture awareness | Whole-page language scope passed both channels and merged (#560). Read-only three-way conflict review and native reload safeguards implemented; dual-channel verification pending. Per-field apply and complex merge remain. |
-| COL2-06 | Advisory reservations, optional activity, integration contracts | Not started |
-| COL2-07 | Cross-package/upgrade/load/QA, docs, release candidate | Not started |
+| COL2-06 | Advisory reservations, optional activity, integration contracts | Advisory reservations and activity implemented; integration contracts await owner direction |
+| COL2-07 | Cross-package/upgrade/load/QA, docs, release candidate | In progress: activity-history upgrade, retention, native save and restricted-language release gates |
 
 ## Release gate (not passed)
 
@@ -281,3 +281,7 @@ Owner-approved next slice: opt-in advisory reservations, default disabled, 30-mi
 ## Team Workspace Overview (development preview)
 
 COL-V2-08: native Overview tab in the existing Content/Media Collaboration dashboard. Reuse bounded authenticated task, catalog and personal inbox queries, existing scope/deadline labels, native activity sidebars and filtered list navigation. No new schema, API, access policy, global activity log or formal approval workflow. Keep old deep links and Team Pulse. Verify both channels, populated/empty and restricted editor views, keyboard navigation, partial failures and screenshot evidence before release.
+
+## V2 release hardening — activity history
+
+After #585 merged, the next approved slice is hardening existing behavior rather than creating new integration or formal approval contracts. The queue discards all pending metadata when the worker observes a disabled policy; re-enabling must not deliver a stale backlog. Tests cover the additive upgrade and retry, independent settings instances, validation, SQL/UTC boundary and bounded cleanup, preservation of discussions, native saves with history enabled, and a restricted-language reader with an inaccessible event ahead of an accessible event. These are release checks, not a change in storage schema or permission policy. Browser evidence is captured for the restricted-language dashboard. All results must be confirmed on both channels and supported databases before release; formal approvals, cross-package integrations and automatic per-property conflict application remain parked pending explicit direction and lifecycle proof.

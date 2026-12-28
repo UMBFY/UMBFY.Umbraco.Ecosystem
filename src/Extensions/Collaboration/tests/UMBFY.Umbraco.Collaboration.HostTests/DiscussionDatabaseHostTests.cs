@@ -39,7 +39,7 @@ public sealed class DiscussionDatabaseHostTests(CollaborationHost host)
         using IScope scope = host.Get<IScopeProvider>().CreateScope(autoComplete: true);
         Assert.Equal(host.UsesSqlServer, scope.Database.DatabaseType != DatabaseType.SQLite);
         string[] tables = [.. scope.SqlContext.SqlSyntax.GetTablesInSchema(scope.Database)];
-        Assert.All([Threads, Replies, Notifications, Preferences, Receipts, EditReservationDto.Table], table => Assert.Contains(table, tables));
+        Assert.All([Threads, Replies, Notifications, Preferences, Receipts, EditReservationDto.Table, ActivityHistoryRow.Table], table => Assert.Contains(table, tables));
     }
 
     [Fact]

@@ -14,8 +14,20 @@ public sealed class ActivityHistoryRecorder(TimeProvider clock)
 {
     private readonly Channel<ActivityHistoryRow> _queue = Channel.CreateBounded<ActivityHistoryRow>(
         new BoundedChannelOptions(1024) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true });
-    private volatile bool _enabled;
-    internal void SetEnabled(bool enabled) => _enabled = enabled;
+    private readonly object _gate = new();
+    private bool _enabled;
+
+    internal void SetEnabled(bool enabled)
+    {
+        // The worker owns queue reads. Synchronize the in-memory policy gate and producers so
+        // a disabled interval cannot leave a backlog that gets written after re-enabling.
+        lock (_gate)
+        {
+            _enabled = enabled;
+            if (!enabled)
+                while (_queue.Reader.TryRead(out _)) { }
+        }
+    }
     internal bool TryRead(out ActivityHistoryRow? row) => _queue.Reader.TryRead(out row);
 
     public static bool ValidEvent(string value) => value is "saved" or "published" or "unpublished" or
@@ -24,13 +36,17 @@ public sealed class ActivityHistoryRecorder(TimeProvider clock)
 
     public void Record(DiscussionResource resource, Guid actor, string eventType, DiscussionThread? thread = null)
     {
-        if (!_enabled || actor == Guid.Empty || !ValidEvent(eventType)) return;
-        _queue.Writer.TryWrite(new ActivityHistoryRow
+        if (actor == Guid.Empty || !ValidEvent(eventType)) return;
+        lock (_gate)
         {
-            ResourceKey = resource.Key, ResourceType = resource.Kind, ActorKey = actor,
-            EventType = eventType, CreatedUtc = clock.GetUtcNow().UtcDateTime,
-            Culture = thread?.EffectiveCulture, ThreadKey = thread?.ThreadKey,
-        });
+            if (!_enabled) return;
+            _queue.Writer.TryWrite(new ActivityHistoryRow
+            {
+                ResourceKey = resource.Key, ResourceType = resource.Kind, ActorKey = actor,
+                EventType = eventType, CreatedUtc = clock.GetUtcNow().UtcDateTime,
+                Culture = thread?.EffectiveCulture, ThreadKey = thread?.ThreadKey,
+            });
+        }
     }
 }
 
@@ -64,7 +80,6 @@ public sealed class ActivityHistoryWorker(ActivityHistoryRecorder recorder, Acti
                 catch (Exception ex)
                 {
                     recorder.SetEnabled(false);
-                    while (recorder.TryRead(out _)) { }
                     logger.LogWarning(ex, "Collaboration activity history unavailable; editorial operations are unaffected.");
                 }
             }
