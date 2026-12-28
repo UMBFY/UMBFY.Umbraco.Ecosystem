@@ -67,3 +67,7 @@ The assignee sidebar shows editors the display name and user groups of other act
 ## Reporting
 
 Use the UMBFY packages issue tracker: https://github.com/UMBFY/UMBFY-Packages/issues
+
+## Advisory reservations
+
+When opted in, the site database stores only a scope key (resource and culture), lease identifier, authenticated owner identifier, sanitized owner display name and expiry. The API rechecks native resource and saved-language access on every request. No owner identifier is disclosed by the reservation response. Lease identifiers are concurrency guards, not credentials. The owner or an administrator with resource/language access may release a matching lease. Expired leases are invisible and purged in bounded five-minute maintenance batches, including after disabling the feature; no reservation history is kept. Native save and publish do not consult this table.

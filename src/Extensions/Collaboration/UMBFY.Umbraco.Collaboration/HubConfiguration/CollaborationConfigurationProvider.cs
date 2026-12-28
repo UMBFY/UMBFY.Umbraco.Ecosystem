@@ -8,6 +8,7 @@ public sealed class CollaborationConfigurationProvider : IUmbfyPackageConfigurat
 {
     private readonly IOptionsMonitor<CollaborationOptions> _options;
     private readonly DiscussionNotificationRetentionSettings _retention;
+    private readonly EditReservationSettings _reservations;
     private readonly UmbfyOptionsOverrideStore<CollaborationOptions> _collaborationStore;
     private readonly UmbfyOptionsOverrideStore<PresenceOptions> _presenceStore;
     private readonly UmbfyOptionsOverrideStore<DistributedCollaborationOptions> _distributedStore;
@@ -27,7 +28,7 @@ public sealed class CollaborationConfigurationProvider : IUmbfyPackageConfigurat
         IOptionsMonitorCache<PresenceOptions> presenceCache,
         IOptionsMonitorCache<DistributedCollaborationOptions> distributedCache,
         IOptionsMonitorCache<CollaborationPrivacyOptions> privacyCache,
-        DiscussionNotificationRetentionSettings retention)
+        DiscussionNotificationRetentionSettings retention, EditReservationSettings reservations)
     {
         _options = options;
         _collaborationStore = collaborationStore;
@@ -39,6 +40,7 @@ public sealed class CollaborationConfigurationProvider : IUmbfyPackageConfigurat
         _distributedCache = distributedCache;
         _privacyCache = privacyCache;
         _retention = retention;
+        _reservations = reservations;
     }
 
     public string PackageId => CollaborationConstants.PackageId;
@@ -69,6 +71,18 @@ public sealed class CollaborationConfigurationProvider : IUmbfyPackageConfigurat
                     [
                         Bool("notificationRetention.enabled", "Automatically delete old notifications"),
                         Int("notificationRetention.retentionDays", "Keep notifications for (days)", 1, 3650),
+                    ],
+                },
+                new UmbfyConfigurationCategory
+                {
+                    Id = "editReservations",
+                    Name = "Edit reservations",
+                    Description = "Optional advisory reservations, per saved language. Never blocks native editing, saving or publishing.",
+                    Fields =
+                    [
+                        Bool("editReservations.enabled", "Enable edit reservations"),
+                        Int("editReservations.durationMinutes", "Reservation duration (minutes)", 1, 120),
+                        Bool("editReservations.autoRenew", "Renew while actively editing"),
                     ],
                 },
                 new UmbfyConfigurationCategory
@@ -137,6 +151,7 @@ public sealed class CollaborationConfigurationProvider : IUmbfyPackageConfigurat
     {
         CollaborationOptions o = _options.CurrentValue;
         DiscussionNotificationRetentionOptions retention = _retention.Get();
+        EditReservationOptions reservations = _reservations.Get();
         bool connectionStringConfigured = !string.IsNullOrWhiteSpace(o.Distributed.ConnectionString)
             || !string.IsNullOrWhiteSpace(o.Distributed.ConnectionStringName);
 
@@ -146,6 +161,9 @@ public sealed class CollaborationConfigurationProvider : IUmbfyPackageConfigurat
             Values = new Dictionary<string, object?>
             {
                 ["enabled"] = o.Enabled,
+                ["editReservations.enabled"] = reservations.Enabled,
+                ["editReservations.durationMinutes"] = reservations.DurationMinutes,
+                ["editReservations.autoRenew"] = reservations.AutoRenew,
                 ["notificationRetention.enabled"] = retention.Enabled,
                 ["notificationRetention.retentionDays"] = retention.RetentionDays,
                 ["presence.heartbeatIntervalSeconds"] = (int)o.Presence.HeartbeatInterval.TotalSeconds,
@@ -193,6 +211,9 @@ public sealed class CollaborationConfigurationProvider : IUmbfyPackageConfigurat
             _ = MapRetention(configuration.Values, _retention.Get(), errors);
         }
 
+        if (HasReservationValues(configuration.Values))
+            _ = MapReservations(configuration.Values, _reservations.Get(), errors);
+
         if (errors.Count > 0)
         {
             return Task.FromResult(UmbfyConfigurationValidationResult.Failure(errors.ToArray()));
@@ -206,6 +227,14 @@ public sealed class CollaborationConfigurationProvider : IUmbfyPackageConfigurat
         CollaborationOptions candidate = Map(configuration.Values, _options.CurrentValue);
         candidate.Presence.Validate();
         candidate.Distributed.Validate();
+
+        EditReservationOptions? reservationPolicy = null;
+        if (HasReservationValues(configuration.Values))
+        {
+            List<UmbfyConfigurationValidationError> errors = [];
+            reservationPolicy = MapReservations(configuration.Values, _reservations.Get(), errors);
+            if (errors.Count > 0) throw new InvalidOperationException("Invalid edit reservation settings.");
+        }
 
         if (HasRetentionValues(configuration.Values))
         {
@@ -223,6 +252,7 @@ public sealed class CollaborationConfigurationProvider : IUmbfyPackageConfigurat
             }
         }
 
+        if (reservationPolicy is not null) _reservations.Save(reservationPolicy);
         _collaborationStore.Set(candidate);
         _presenceStore.Set(candidate.Presence);
         _distributedStore.Set(candidate.Distributed);
@@ -234,6 +264,41 @@ public sealed class CollaborationConfigurationProvider : IUmbfyPackageConfigurat
         _privacyCache.TryRemove(Options.DefaultName);
 
         return Task.CompletedTask;
+    }
+
+    private static bool HasReservationValues(IReadOnlyDictionary<string, object?> values) =>
+        values.ContainsKey("editReservations.enabled") || values.ContainsKey("editReservations.durationMinutes") ||
+        values.ContainsKey("editReservations.autoRenew");
+
+    private static EditReservationOptions MapReservations(IReadOnlyDictionary<string, object?> values,
+        EditReservationOptions fallback, List<UmbfyConfigurationValidationError> errors)
+    {
+        bool ReadSetting(string key, bool previous)
+        {
+            bool? setting = ReadBool(values, key);
+            if (values.ContainsKey(key) && setting is null)
+                errors.Add(new UmbfyConfigurationValidationError(key, "Choose true or false."));
+            return setting ?? previous;
+        }
+
+        const string durationKey = "editReservations.durationMinutes";
+        int? duration = values.TryGetValue(durationKey, out object? raw) ? raw switch
+        {
+            int n => n,
+            long n when n is >= int.MinValue and <= int.MaxValue => (int)n,
+            string str when int.TryParse(str, out int n) => n,
+            System.Text.Json.JsonElement { ValueKind: System.Text.Json.JsonValueKind.Number } element
+                when element.TryGetInt32(out int n) => n,
+            _ => null,
+        } : fallback.DurationMinutes;
+        if (duration is null or < 1 or > 120)
+            errors.Add(new UmbfyConfigurationValidationError(durationKey, "Enter a whole number from 1 to 120 minutes."));
+        return new EditReservationOptions
+        {
+            Enabled = ReadSetting("editReservations.enabled", fallback.Enabled),
+            AutoRenew = ReadSetting("editReservations.autoRenew", fallback.AutoRenew),
+            DurationMinutes = duration ?? fallback.DurationMinutes,
+        };
     }
 
     private const string RetentionEnabledKey = "notificationRetention.enabled";

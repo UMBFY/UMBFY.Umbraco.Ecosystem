@@ -1210,3 +1210,106 @@ test("Hub Collaboration settings persist notification retention and open persona
     await save();
   }
 });
+
+
+test("Opt-in edit reservations coordinate two editors without blocking the native save", async ({ page, browser }, testInfo) => {
+  test.setTimeout(180_000);
+  const seed = await readSeed();
+  const editor = scenarioEditor(seed, "mentions");
+  await login(page);
+  const openSettings = async () => {
+    await page.goto("/umbraco/section/umbfy/view/configuration");
+    const settings = page.locator("umbfy-hub-configuration");
+    await settings.locator("button.row").filter({ hasText: "Collaboration" }).click();
+    await expect(settings.locator('uui-box[headline="Edit reservations"]')).toBeVisible();
+    return settings;
+  };
+  let settings = await openSettings();
+  const enabled = () => settings.locator('uui-toggle[label="Enable edit reservations"]');
+  const readEnabled = () => enabled().evaluate(el => (el as HTMLElement & { checked: boolean }).checked);
+  const original = await readEnabled();
+  const save = async () => {
+    const response = page.waitForResponse(r => r.url().includes("/configuration/UMBFY.Umbraco.Collaboration") &&
+      ["PUT", "POST"].includes(r.request().method()));
+    await settings.locator('uui-button[label="Save configuration"]').click();
+    expect((await response).ok()).toBe(true);
+    await expect(settings.locator('uui-button[label="Save configuration"]')).toBeEnabled();
+  };
+  const context = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL });
+  const headers = { Authorization: "Bearer " + readRememberedBearer(page) };
+  const endpoint = "/umbraco/management/api/v1/umbfy/collaboration/discussions/content/" + seed.articleKey + "/reservation";
+  try {
+    if (!original) { await enabled().click(); await save(); }
+    await capture(page, testInfo, "hub-edit-reservation-settings");
+    await openDocument(page, seed.articleKey);
+    const other = await context.newPage();
+    await login(other, { email: editor.email, password: editor.password });
+    await openDocument(other, seed.articleKey);
+    const openTeam = async (target: Page) => {
+      const header = target.locator("umbfy-collaboration-header-app");
+      await header.locator("uui-button.header-trigger").click();
+      await header.locator('uui-button[data-view="team"]').click();
+      return header.locator("umbfy-edit-reservation");
+    };
+    const mine = await openTeam(page);
+    await expect(mine.locator('uui-button[label="Reserve editing"]')).toBeVisible({ timeout: 30_000 });
+    await mine.locator('uui-button[label="Reserve editing"]').click();
+    await expect(mine.getByText(/Reserved by you/)).toBeVisible({ timeout: 30_000 });
+    await capture(page, testInfo, "edit-reservation-owner");
+
+    const theirs = await openTeam(other);
+    await expect(theirs.getByText(/Reserved by (?!you)/)).toBeVisible({ timeout: 30_000 });
+    await expect(theirs.locator('uui-button[label="Reserve editing"]')).toHaveCount(0);
+    await expect(theirs.locator('uui-button[label="Release reservation"]')).toHaveCount(0);
+    await capture(other, testInfo, "edit-reservation-other-editor");
+
+    // A competing reservation is rejected, but native content saving is unchanged.
+    const otherHeaders = { Authorization: "Bearer " + readRememberedBearer(other) };
+    expect((await other.request.post(endpoint, { headers: otherHeaders, data: { action: "acquire" } })).status()).toBe(409);
+    const documentEndpoint = "/umbraco/management/api/v1/document/" + seed.articleKey;
+    const document = await (await other.request.get(documentEndpoint, { headers: otherHeaders })).json();
+    const saved = await other.request.put(documentEndpoint, { headers: otherHeaders,
+      data: { template: document.template, values: document.values, variants: document.variants } });
+    expect(saved.ok()).toBe(true);
+
+    await mine.locator('uui-button[label="Release reservation"]').click();
+    await expect(theirs.locator('uui-button[label="Reserve editing"]')).toBeVisible({ timeout: 30_000 });
+
+    const variant = seed.collaborationVariant;
+    if (!variant) throw new Error("Missing multilingual fixture");
+    const variants = "/umbraco/management/api/v1/umbfy/collaboration/discussions/content/" + variant.key + "/reservation";
+    const en = variants + "?" + new URLSearchParams({ resourceCulture: variant.englishCulture });
+    const ar = variants + "?" + new URLSearchParams({ resourceCulture: variant.arabicCulture });
+    expect((await page.request.get(variants, { headers })).status()).toBe(404);
+    const english = scenarioEditor(seed, "english");
+    const translatorContext = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL });
+    try {
+      const translator = await translatorContext.newPage();
+      await login(translator, { email: english.email, password: english.password });
+      const translatorHeaders = { Authorization: "Bearer " + readRememberedBearer(translator) };
+      expect((await translator.request.get(ar, { headers: translatorHeaders })).status()).toBe(404);
+      expect((await translator.request.post(ar, { headers: translatorHeaders, data: { action: "acquire" } })).status()).toBe(404);
+      const englishLease = await translator.request.post(en, { headers: translatorHeaders, data: { action: "acquire" } });
+      expect(englishLease.ok()).toBe(true);
+      const englishId = (await englishLease.json()).reservation.reservationId;
+      try {
+        const arabicLease = await page.request.post(ar, { headers, data: { action: "acquire" } });
+        expect(arabicLease.ok()).toBe(true);
+        const arabicId = (await arabicLease.json()).reservation.reservationId;
+        expect(arabicId).not.toBe(englishId);
+        expect((await page.request.post(ar, { headers, data: { action: "release", reservationId: arabicId } })).ok()).toBe(true);
+      } finally {
+        expect((await page.request.post(en, { headers, data: { action: "release", reservationId: englishId } })).ok()).toBe(true);
+      }
+    } finally { await translatorContext.close(); }
+  } finally {
+    const response = await page.request.get(endpoint, { headers });
+    if (response.ok()) {
+      const lease = (await response.json()).reservation;
+      if (lease?.canRelease) await page.request.post(endpoint, { headers, data: { action: "release", reservationId: lease.reservationId } });
+    }
+    await context.close();
+    settings = await openSettings();
+    if ((await readEnabled()) !== original) { await enabled().click(); await save(); }
+  }
+});
