@@ -96,6 +96,7 @@ public sealed class CollaborationComposer : IComposer
         builder.Services.AddSingleton<IDiscussionInboxStore, NPocoDiscussionInboxStore>();
         builder.Services.AddSingleton<IDiscussionNotificationPreferencesStore, NPocoDiscussionNotificationPreferencesStore>();
         builder.Services.AddSingleton<IDiscussionNotificationRetentionStore, NPocoDiscussionNotificationRetentionStore>();
+        builder.Services.AddSingleton<DiscussionNotificationRetentionSettings>();
         builder.Services.AddSingleton<IEditorialTaskReminderStore, NPocoEditorialTaskReminderStore>();
         builder.Services.AddSingleton<EditorialTaskReminderProcessor>();
         builder.Services.AddSingleton<IDiscussionInboxInvalidation, SignalRDiscussionInboxInvalidation>();

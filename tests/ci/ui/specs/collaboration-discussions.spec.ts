@@ -1163,3 +1163,50 @@ test("Editors manage personal notification preferences without losing task assig
     }
   } finally { await editorContext.close(); }
 });
+
+
+test("Hub Collaboration settings persist notification retention and open personal preferences", async ({ page }, testInfo) => {
+  await login(page);
+  const open = async () => {
+    await page.goto("/umbraco/section/umbfy/view/configuration");
+    const settings = page.locator("umbfy-hub-configuration");
+    await settings.locator("button.row").filter({ hasText: "Collaboration" }).click();
+    await expect(settings.locator('uui-box[headline="Notification retention"]')).toBeVisible();
+    return settings;
+  };
+  let settings = await open();
+  const retention = () => settings.locator('uui-box[headline="Notification retention"]');
+  const enabled = () => retention().locator('uui-toggle[label="Automatically delete old notifications"]');
+  const days = () => retention().locator('uui-input[label="Keep notifications for (days)"] input');
+  const initialDays = await days().inputValue();
+  const initialEnabled = await enabled().evaluate(el => (el as HTMLElement & { checked: boolean }).checked);
+  const save = async () => {
+    const response = page.waitForResponse(r => r.url().includes("/configuration/UMBFY.Umbraco.Collaboration") &&
+      ["PUT", "POST"].includes(r.request().method()));
+    await settings.locator('uui-button[label="Save configuration"]').click();
+    expect((await response).ok(), "Hub configuration save").toBe(true);
+    await expect(settings.locator('uui-button[label="Save configuration"]')).toBeEnabled();
+  };
+  try {
+    if (initialEnabled) await enabled().click();
+    await days().fill("180");
+    await capture(page, testInfo, "hub-notification-retention-settings");
+    await save();
+    settings = await open();
+    await expect(days()).toHaveValue("180");
+    expect(await enabled().evaluate(el => (el as HTMLElement & { checked: boolean }).checked)).toBe(false);
+    await settings.locator('uui-button[label="Notification preferences"]').click();
+    const sidebar = page.locator("umbfy-notification-preferences-modal");
+    await expect(sidebar.locator('uui-checkbox[label="Mentions"]')).toBeVisible();
+    await expect(sidebar.getByText("Always on", { exact: true })).toBeVisible();
+    await capture(page, testInfo, "hub-notification-preferences-sidebar");
+    await sidebar.locator('uui-button[label="Cancel preferences"]').click();
+    await expect(sidebar).toHaveCount(0);
+  } finally {
+    settings = await open();
+    await days().fill(initialDays);
+    if ((await enabled().evaluate(el => (el as HTMLElement & { checked: boolean }).checked)) !== initialEnabled)
+      await enabled().click();
+    await save();
+  }
+});

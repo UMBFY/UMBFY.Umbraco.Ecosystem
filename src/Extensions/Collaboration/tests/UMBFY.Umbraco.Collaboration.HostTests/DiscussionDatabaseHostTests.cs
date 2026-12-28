@@ -1,4 +1,9 @@
+using Microsoft.Extensions.Options;
 using NPoco;
+using UMBFY.Umbraco.Collaboration.Configuration;
+using UMBFY.Umbraco.Collaboration.HubConfiguration;
+using UMBFY.Umbraco.Shared.Configuration;
+using Umbraco.Cms.Core.Services;
 using UMBFY.Umbraco.Collaboration.Teamwork;
 using UMBFY.Umbraco.Collaboration.Teamwork.Persistence;
 using Umbraco.Cms.Core.Migrations;
@@ -300,6 +305,60 @@ public sealed class DiscussionDatabaseHostTests(CollaborationHost host)
         Assert.False(reminders.TryEmit(candidate, _assignee.Key, EditorialTaskReminderRules.Overdue, key));
         Assert.NotNull(Store.AddReply(_page, mention.ThreadKey, _author, "New reply after enabling", [new(_assignee.Key, "reply")]));
         Assert.Contains(Inbox.List(_assignee.Key, long.MaxValue, true, 25), x => x.EventType == "reply");
+    }
+
+    [Fact]
+    public async Task HubRetentionSettings_PersistAndRejectInvalidValues_WithoutChangingPersonalPreferences()
+    {
+        var provider = Assert.Single(host.Get<IEnumerable<IUmbfyPackageConfigurationProvider>>()
+            .OfType<CollaborationConfigurationProvider>());
+        var settings = host.Get<DiscussionNotificationRetentionSettings>();
+        var keyValues = host.Get<IKeyValueService>();
+        var defaults = host.Get<IOptionsMonitor<DiscussionNotificationRetentionOptions>>();
+        DiscussionNotificationRetentionOptions original = settings.Get();
+        var preferences = host.Get<IDiscussionNotificationPreferencesStore>();
+        var personal = new DiscussionNotificationPreferences(false, true, false);
+        preferences.Set(_assignee.Key, personal);
+        const string enabledKey = "notificationRetention.enabled";
+        const string daysKey = "notificationRetention.retentionDays";
+
+        UmbfyPackageConfigurationValue Values(object? days, object? enabled) => new()
+        {
+            PackageId = provider.PackageId,
+            Values = new Dictionary<string, object?> { [daysKey] = days, [enabledKey] = enabled },
+        };
+
+        try
+        {
+            Assert.Equal(defaults.CurrentValue.RetentionDays, original.RetentionDays);
+            Assert.False(original.Enabled); // The disposable host disables background expiry.
+            Assert.Contains((await provider.GetDefinitionAsync()).Categories, c => c.Id == "notificationRetention");
+            foreach (object? invalid in new object?[] { null, 0, -1, 3651, 90.5, "abc", long.MaxValue,
+                System.Text.Json.JsonSerializer.SerializeToElement(30.5) })
+            {
+                var candidate = Values(invalid, false);
+                Assert.False((await provider.ValidateAsync(candidate)).IsValid);
+                await Assert.ThrowsAsync<InvalidOperationException>(() => provider.SaveAsync(candidate));
+            }
+
+            Assert.False((await provider.ValidateAsync(Values(180, "unknown"))).IsValid);
+            Assert.True((await provider.ValidateAsync(Values(180, false))).IsValid);
+            await provider.SaveAsync(Values(180, false));
+            var reopened = new DiscussionNotificationRetentionSettings(keyValues, defaults);
+            Assert.Equal(180, reopened.Get().RetentionDays);
+            Assert.False(reopened.Get().Enabled);
+            Assert.NotNull(keyValues.GetValue(DiscussionNotificationRetentionSettings.StorageKey));
+            Assert.Equal(180, (await provider.GetAsync()).Values[daysKey]);
+            Assert.Equal(personal, preferences.Get(_assignee.Key));
+            Assert.True((await provider.ValidateAsync(Values(180, true))).IsValid);
+            // A corrupt saved policy must fail closed rather than reuse the default and expire too much.
+            keyValues.SetValue(DiscussionNotificationRetentionSettings.StorageKey, """{"Enabled":false}""");
+            Assert.Throws<System.Text.Json.JsonException>(() => reopened.Get());
+        }
+        finally
+        {
+            settings.Save(original);
+        }
     }
 
     [Fact]

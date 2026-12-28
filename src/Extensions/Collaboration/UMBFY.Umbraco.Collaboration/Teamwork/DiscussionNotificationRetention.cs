@@ -15,7 +15,7 @@ public interface IDiscussionNotificationRetentionStore
 /// <summary>Bounded, non-blocking maintenance of inbox history, independent of editorial records.</summary>
 public sealed class DiscussionNotificationRetentionHostedService(IDiscussionNotificationRetentionStore store,
     IRuntimeState runtime, IOptionsMonitor<CollaborationOptions> collaboration,
-    IOptionsMonitor<DiscussionNotificationRetentionOptions> options, TimeProvider clock,
+    DiscussionNotificationRetentionSettings settings, TimeProvider clock,
     ILogger<DiscussionNotificationRetentionHostedService> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -27,14 +27,17 @@ public sealed class DiscussionNotificationRetentionHostedService(IDiscussionNoti
                 int delayMinutes = 5;
                 try
                 {
-                    DiscussionNotificationRetentionOptions current = options.CurrentValue;
-                    delayMinutes = Math.Clamp(current.IntervalMinutes, 1, 1440);
-                    if (collaboration.CurrentValue.Enabled && current.Enabled && current.IsValid && runtime.Level == RuntimeLevel.Run)
+                    delayMinutes = Math.Clamp(settings.IntervalMinutes, 1, 1440);
+                    if (runtime.Level == RuntimeLevel.Run && collaboration.CurrentValue.Enabled)
                     {
-                        DateTime cutoff = clock.GetUtcNow().UtcDateTime.AddDays(-current.RetentionDays);
-                        // A small batch per tick, even on sites with a large backlog.
-                        stoppingToken.ThrowIfCancellationRequested();
-                        store.DeleteExpired(cutoff, 100);
+                        DiscussionNotificationRetentionOptions current = settings.Get();
+                        if (current.Enabled && current.IsValid)
+                        {
+                            DateTime cutoff = clock.GetUtcNow().UtcDateTime.AddDays(-current.RetentionDays);
+                            // A small batch per tick, even on sites with a large backlog.
+                            stoppingToken.ThrowIfCancellationRequested();
+                            store.DeleteExpired(cutoff, 100);
+                        }
                     }
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { throw; }

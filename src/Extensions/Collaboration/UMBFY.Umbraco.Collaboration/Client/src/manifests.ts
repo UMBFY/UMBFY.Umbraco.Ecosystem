@@ -18,6 +18,18 @@ export const manifests: Array<UmbExtensionManifest> = [
   },
   { type: "modal", alias: NOTIFICATION_PREFERENCES_MODAL_ALIAS, name: "Notification preferences",
     element: () => import("./components/notification-preferences-modal.element.js") },
+  // Optional Hub integration; the same sidebar is available from Inbox without Hub.
+  {
+    type: "umbfyPackageSettingsAction",
+    alias: "UMBFY.Collaboration.NotificationPreferences.SettingsAction",
+    name: "Personal notification preferences",
+    meta: {
+      packageId: "UMBFY.Umbraco.Collaboration",
+      label: "Notification preferences",
+      description: "Choose which notifications you receive. These preferences apply only to your account.",
+      modalAlias: NOTIFICATION_PREFERENCES_MODAL_ALIAS,
+    },
+  } as unknown as UmbExtensionManifest,
   { type: "modal", alias: DISCUSSION_CREATE_MODAL_ALIAS, name: "New discussion",
     element: () => import("./components/discussion-create-modal.element.js") },
   { type: "modal", alias: CONFLICT_REVIEW_MODAL_ALIAS, name: "Review saved changes",
