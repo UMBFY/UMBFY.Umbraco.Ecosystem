@@ -47,6 +47,29 @@ hosted runner (`RUNNER_ENVIRONMENT=github-hosted`), which starts empty for every
 
 The rest of this page describes the self-hosted runner, which still serves those three workflows.
 
+## What a pull request runs (since 28 December 2026)
+
+`CI` (`.github/workflows/ci.yml`) starts with an `impact` job. It runs `scripts/ci/impact.sh` over the pull request's
+changed files, and the other jobs run only for the areas the change can affect.
+
+| Changed | Runs |
+| --- | --- |
+| `src/Extensions/<Package>/**`, `docs/packages/<Package>/**`, `tests/<Package>/**` | That package: its client (lint, type check, tests, build), its test projects, pack and validate, and its specialised jobs |
+| `tests/qa/**` | Starter Kit |
+| `tests/ci/ui/specs/collaboration-*`, `scripts/Validate-<Package>-*` | That package |
+| `src/Ecosystem/**`, `tests/UMBFY.Ecosystem.*` | Platform tests and `ecosystem-sqlserver` (the capability catalogue also runs Starter Kit, Site Transfer and Content Studio) |
+| Hub | Hub, plus the platform tests (the Hub ↔ platform contract) |
+| `docs/**` (outside `docs/packages`), Markdown, `.claude/**`, other workflows | Only the architecture tests |
+| `src/Shared/**`, `src/Platform/**`, `deploy/**`, `build/**`, `scripts/**` (other), `Directory.*`, `global.json`, root npm files, the solution, `ci.yml`, **any path not listed** | Everything |
+
+The architecture tests always run. A **push to `develop`** and a manual run always run everything, so a merge is
+checked in full even when its pull request was not. The rules fail safe: an unknown path runs everything.
+
+To add a rule, change `scripts/ci/impact.sh` and add a case to `scripts/ci/impact.test.sh`; the `impact` job runs
+the self-test first. To see what a branch would run: `scripts/ci/impact.sh --base origin/develop`. Separate
+workflows (`Starter Kit QA`, Collaboration browser validation, Site Transfer release candidate) keep their own
+`paths:` filters.
+
 ## Self-hosted runner routing (MADNATX)
 
 Organisation customer self-hosted runner labels:
