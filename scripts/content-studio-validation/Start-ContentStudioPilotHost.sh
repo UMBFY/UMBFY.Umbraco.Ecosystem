@@ -63,7 +63,9 @@ if command -v fuser >/dev/null 2>&1; then
 fi
 
 ADMIN_PASSWORD="${UMBFY_ENV021_ADMIN_PASSWORD:-${Umbraco__CMS__Unattended__UnattendedUserPassword:-Env02_Val!dation_P@ss1}}"
-HOST_VERSION=18.1.1
+# The Umbraco 18 pin from build/ChannelVersions.props, not a copy that drifts from it.
+HOST_VERSION="$(sed -n 's:.*<Umbraco18HostVersion>\(.*\)</Umbraco18HostVersion>.*:\1:p' "$ROOT/build/ChannelVersions.props")"
+[ -n "$HOST_VERSION" ] || { echo "Umbraco18HostVersion is missing from build/ChannelVersions.props" >&2; exit 1; }
 PROJECT="$ROOT/src/Platform/UMBFY.Umbraco.Web/UMBFY.Umbraco.Web.csproj"
 NUGET="$ROOT/NuGet.config"
 

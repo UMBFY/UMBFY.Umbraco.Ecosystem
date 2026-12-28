@@ -17,7 +17,8 @@ Set-StrictMode -Version Latest
 
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $project = Join-Path $repo 'src/Platform/UMBFY.Umbraco.Web/UMBFY.Umbraco.Web.csproj'
-$hostVersion = if ($Channel -eq '17') { '17.6.2' } else { '18.1.1' }
+. (Join-Path $repo 'scripts/common.ps1')
+$hostVersion = Get-UmbracoHostVersion -Channel $Channel
 
 New-Item -ItemType Directory -Path $KeysPath -Force | Out-Null
 if (-not $ReuseDatabase) {
