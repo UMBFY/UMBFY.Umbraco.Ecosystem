@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Changed
+
+- **The UMBFY backoffice branding comes with the Starter Kit.** A site with the Starter Kit shows the UMBFY login
+  screen (banner and logo) and the UMBFY logo in the backoffice header, with no setting of its own. Until now this
+  needed `UMBFY:Hub:Branding:Enabled = true`, which only the repository's validation host had, so a site installed
+  from NuGet kept Umbraco's own login screen. The Starter Kit supplies that value as the lowest-priority
+  configuration, so the site's own wins: set `UMBFY:Hub:Branding:Enabled` to `false` (or
+  `UMBFY__Hub__Branding__Enabled=false`) to keep Umbraco's login screen, or set Umbraco's own
+  `Umbraco:CMS:Content` images to use a client's logo. The Hub alone (or another UMBFY package without the Starter
+  Kit) still leaves the backoffice as it is.
+
 ## 1.0.0-rc.1
 
 First release candidate of V1. Requires UMBFY.Umbraco.Shared 1.2.0 and UMBFY.Umbraco.Hub 1.1.0 (or later 1.x) and

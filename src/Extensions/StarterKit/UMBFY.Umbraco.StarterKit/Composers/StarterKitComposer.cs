@@ -51,6 +51,9 @@ public sealed class StarterKitComposer : IComposer
 {
     public void Compose(IUmbracoBuilder builder)
     {
+        // UMBFY backoffice branding (login screen and header) on by default; the site's own configuration wins.
+        StarterKitHubDefaults.Apply(builder.Config);
+
         builder.Services
             .AddOptions<StarterKitOptions>()
             .Bind(builder.Config.GetSection(StarterKitOptions.SectionName))

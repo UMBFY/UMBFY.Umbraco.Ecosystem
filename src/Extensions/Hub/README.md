@@ -66,6 +66,10 @@ so installing a UMBFY package never rebrands a site on its own:
 
 or the environment variable `UMBFY__Hub__Branding__Enabled=true`. Works on Umbraco 17 and 18.
 
+**The Starter Kit turns it on.** A site with `UMBFY.Umbraco.StarterKit` gets `Enabled = true` as its lowest-priority
+configuration value, so it shows the UMBFY login screen and header logo out of the box. Setting the key to `false`
+in the site's own configuration turns it off again.
+
 It sets Umbraco's own `Umbraco:CMS:Content` images (`LoginBackgroundImage`, `LoginLogoImage`,
 `LoginLogoImageAlternative`, `BackOfficeLogo`, `BackOfficeLogoAlternative`), but only those still at Umbraco's default.
 Any value the site sets itself wins, so a client site can keep its own logo and still use the UMBFY banner:
