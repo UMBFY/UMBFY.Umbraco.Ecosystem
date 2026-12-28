@@ -499,9 +499,15 @@ test("Editorial tasks reuse discussions and support assignment, list and board v
     await expect(ownOverview.locator("[aria-busy=true]")).toHaveCount(0);
     await expect(ownOverview.getByRole("alert")).toHaveCount(0);
     await capture(page, testInfo, "team-workspace-review");
+    const reviewPage = page.waitForResponse(r => r.url().includes("/collaboration/tasks?") &&
+      new URL(r.url()).searchParams.get("scope") === "created" &&
+      new URL(r.url()).searchParams.get("status") === "awaiting-review");
     await ownOverview.locator('uui-button[label="View tasks in review"]').click();
+    expect((await reviewPage).ok()).toBe(true);
     await expect(ownCatalog.locator('uui-button[label="Assigned by me"]')).toHaveAttribute("aria-pressed", "true");
     await expect(ownCatalog.getByLabel("Task status filter")).toHaveValue("awaiting-review");
+    await expect(ownCatalog.locator("umbfy-editorial-task-board uui-loader-bar")).toHaveCount(0);
+    await capture(page, testInfo, "team-workspace-review-filter");
     await ownCatalog.locator("button.title").filter({ hasText: title }).click();
     const ownDetails = page.locator("umbfy-discussion-catalog-modal");
     await ownDetails.locator('uui-button[label="Edit task details"]').click();

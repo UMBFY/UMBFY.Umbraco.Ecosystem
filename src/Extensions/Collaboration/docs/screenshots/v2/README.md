@@ -284,3 +284,15 @@ Original, unmodified synthetic-host Playwright captures from [successful browser
 | --- | --- | --- |
 | Owner may extend or release | [Screenshot](umbraco-17-edit-reservation-owner.png) | [Screenshot](umbraco-18-edit-reservation-owner.png) |
 | Other editor sees advisory status | [Screenshot](umbraco-17-edit-reservation-other-editor.png) | [Screenshot](umbraco-18-edit-reservation-other-editor.png) |
+
+## Team Workspace Overview — first browser capture (28 December 2026)
+
+Unmodified Playwright screenshots from [run 52294871534](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/52294871534) at commit `1f3c04cc40fb7fe9584b319f7a19fea9ea9644c8`. Both channels captured the populated assignee and creator views, native task sidebar, Media overview and correctly scrolled Hub settings. Each job passed 12/13 scenarios; the task scenario failed later on the visible review-status filter (native select still showed Active instead of In review). These images document the rendered UI before that failure, not a green acceptance run. The next commit synchronizes the native select after rendering and retains the regression assertion.
+
+| View | U17 | U18 |
+| --- | --- | --- |
+| Assignee Overview | [Screenshot](umbraco-17-team-workspace-assignee.png) | [Screenshot](umbraco-18-team-workspace-assignee.png) |
+| Creator review queue | [Screenshot](umbraco-17-team-workspace-review.png) | [Screenshot](umbraco-18-team-workspace-review.png) |
+| Native task activity sidebar | [Screenshot](umbraco-17-team-workspace-task-sidebar.png) | [Screenshot](umbraco-18-team-workspace-task-sidebar.png) |
+| Media Overview | [Screenshot](umbraco-17-team-workspace-media.png) | [Screenshot](umbraco-18-team-workspace-media.png) |
+| Hub reservation settings | [Screenshot](umbraco-17-hub-edit-reservation-settings.png) | [Screenshot](umbraco-18-hub-edit-reservation-settings.png) |

@@ -1,4 +1,4 @@
-import { css, html, customElement, property, state, nothing } from "@umbraco-cms/backoffice/external/lit";
+import { css, html, customElement, property, state, nothing, type PropertyValues } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
@@ -37,6 +37,13 @@ export class EditorialTaskBoardElement extends UmbLitElement {
     void this.#load();
   }
   override disconnectedCallback(): void { this.#request?.abort(); super.disconnectedCallback(); }
+  protected override updated(changedProperties: PropertyValues): void {
+    super.updated(changedProperties);
+    // A native select assigned before its dynamic options are inserted falls back to its first option.
+    // Reconcile after Lit has committed the option nodes so the visible filter matches the API query.
+    const select = this.shadowRoot?.querySelector<HTMLSelectElement>('select[aria-label="Task status filter"]');
+    if (select && select.value !== this._status) select.value = this._status;
+  }
   async #load(reset = false): Promise<void> {
     if (reset) this._skip = 0;
     this.#request?.abort();
