@@ -1190,12 +1190,12 @@ test("Hub Collaboration settings persist notification retention and open persona
   try {
     if (initialEnabled) await enabled().click();
     await days().fill("180");
-    await capture(page, testInfo, "hub-notification-retention-settings");
     await save();
     settings = await open();
     await expect(days()).toHaveValue("180");
     expect(await enabled().evaluate(el => (el as HTMLElement & { checked: boolean }).checked)).toBe(false);
-    await settings.locator('uui-button[label="Notification preferences"]').click();
+    await capture(page, testInfo, "hub-notification-retention-settings");
+    await settings.locator('uui-button[label="Manage notification preferences"]').click();
     const sidebar = page.locator("umbfy-notification-preferences-modal");
     await expect(sidebar.locator('uui-checkbox[label="Mentions"]')).toBeVisible();
     await expect(sidebar.getByText("Always on", { exact: true })).toBeVisible();

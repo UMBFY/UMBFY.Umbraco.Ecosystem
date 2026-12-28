@@ -23,7 +23,7 @@ import { hubPageStyles } from "../ui/page.js";
 /** Optional package-owned, personal settings actions. The modal owns authorization and persistence. */
 interface PackageSettingsAction {
   alias: string;
-  meta: { packageId: string; label: string; description?: string; modalAlias: string };
+  meta: { packageId: string; title?: string; label: string; description?: string; modalAlias: string };
 }
 
 @customElement("umbfy-hub-configuration")
@@ -327,7 +327,7 @@ export class UmbfyHubConfigurationElement extends UmbLitElement {
     return html`
       <section class="detail">
         ${this._settingsActions.filter(action => action.meta.packageId === detail.packageId).map(action => html`
-          <uui-box headline=${action.meta.label}>
+          <uui-box headline=${action.meta.title ?? action.meta.label}>
             ${action.meta.description ? html`<p class="cat-desc">${action.meta.description}</p>` : nothing}
             <uui-button look="outline" label=${action.meta.label}
               @click=${() => void this.#openSettingsAction(action)}></uui-button>
@@ -369,8 +369,7 @@ export class UmbfyHubConfigurationElement extends UmbLitElement {
 
     if (type === "boolean") {
       return html`
-        <label class="field">
-          <span>${field.label}</span>
+        <div class="field">
           <uui-toggle
             label=${field.label}
             .checked=${Boolean(value)}
@@ -380,7 +379,7 @@ export class UmbfyHubConfigurationElement extends UmbLitElement {
               this._draft = { ...this._draft, [field.key]: Boolean(target.checked) };
             }}
           ></uui-toggle>
-        </label>
+        </div>
       `;
     }
 

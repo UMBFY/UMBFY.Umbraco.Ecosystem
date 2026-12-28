@@ -25,7 +25,8 @@ export const manifests: Array<UmbExtensionManifest> = [
     name: "Personal notification preferences",
     meta: {
       packageId: "UMBFY.Umbraco.Collaboration",
-      label: "Notification preferences",
+      title: "Personal notification preferences",
+      label: "Manage notification preferences",
       description: "Choose which notifications you receive. These preferences apply only to your account.",
       modalAlias: NOTIFICATION_PREFERENCES_MODAL_ALIAS,
     },

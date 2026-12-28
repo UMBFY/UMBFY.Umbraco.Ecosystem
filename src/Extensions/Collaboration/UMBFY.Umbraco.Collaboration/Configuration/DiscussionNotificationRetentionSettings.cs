@@ -5,7 +5,7 @@ using Umbraco.Cms.Core.Services;
 namespace UMBFY.Umbraco.Collaboration.Configuration;
 
 /// <summary>Site-wide retention policy persisted in Umbraco's uncached database key/value repository.
-/// Appsettings supply the defaults until an administrator saves a policy in Hub.</summary>
+/// Appsettings supply the defaults until a user with Hub settings access changes the policy.</summary>
 public sealed class DiscussionNotificationRetentionSettings(
     IKeyValueService keyValues, IOptionsMonitor<DiscussionNotificationRetentionOptions> defaults)
 {
