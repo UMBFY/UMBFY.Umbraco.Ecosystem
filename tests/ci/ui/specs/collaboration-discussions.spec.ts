@@ -576,7 +576,7 @@ test("Collaboration dashboard navigates Overview, Inbox, Discussions and Tasks i
     await expect(page).toHaveURL(new RegExp(dashboard + "#inbox$"));
     await expect(page.getByRole("tab", { name: "Collaboration", exact: true })).toHaveCount(1);
     await expect(page.getByRole("tab", { name: "Collaboration inbox", exact: true })).toHaveCount(0);
-    await expect(group.locator("uui-tab")).toHaveCount(4);
+    await expect(group.locator("uui-tab")).toHaveCount(5);
     await expect(group.locator('uui-tab[label="Inbox"]')).toHaveAttribute("active", "");
     await expect(catalog.locator("umbfy-collaboration-inbox")).toBeVisible();
     await expect(catalog.getByRole("tabpanel", { name: "Inbox" })).toBeVisible();
@@ -1363,6 +1363,87 @@ test("Opt-in edit reservations coordinate two editors without blocking the nativ
       if (lease?.canRelease) await page.request.post(endpoint, { headers, data: { action: "release", reservationId: lease.reservationId } });
     }
     await context.close();
+    settings = await openSettings();
+    if ((await readEnabled()) !== original) { await enabled().click(); await save(); }
+  }
+});
+
+
+test("Opt-in activity history shows authorized editorial events and opens discussion sidebar", async ({ page }, testInfo) => {
+  test.setTimeout(90_000);
+  const seed = await readSeed();
+  await login(page);
+  const headers = { Authorization: "Bearer " + readRememberedBearer(page) };
+  const api = "/umbraco/management/api/v1/umbfy/collaboration";
+  const openSettings = async () => {
+    await page.goto("/umbraco/section/umbfy/view/configuration");
+    const settings = page.locator("umbfy-hub-configuration");
+    await settings.locator("button.row").filter({ hasText: "Collaboration" }).click();
+    await expect(settings.locator('uui-box[headline="Activity history"]')).toBeVisible();
+    return settings;
+  };
+  let settings = await openSettings();
+  const enabled = () => settings.locator('uui-toggle[label="Enable activity history"]');
+  const readEnabled = () => enabled().evaluate(el => (el as HTMLElement & { checked: boolean }).checked);
+  const original = await readEnabled();
+  const save = async () => {
+    const response = page.waitForResponse(r => r.url().includes("/configuration/UMBFY.Umbraco.Collaboration") &&
+      ["PUT", "POST"].includes(r.request().method()));
+    await settings.locator('uui-button[label="Save configuration"]').click();
+    expect((await response).ok()).toBe(true);
+  };
+  try {
+    if (!original) {
+      const disabled = await page.request.get(api + "/activity", { headers });
+      expect(await disabled.json()).toEqual({ enabled: false, items: [], hasMore: false });
+      await enabled().click();
+      await save();
+    }
+    settings = await openSettings();
+    expect(await readEnabled()).toBe(true);
+    await settings.locator('uui-box[headline="Activity history"]').scrollIntoViewIfNeeded();
+    await capture(page, testInfo, "hub-activity-history-settings");
+
+    // The recorder reads the shared policy asynchronously; allow a complete two-second policy refresh.
+    await page.waitForTimeout(3000);
+    const body = "Activity history browser evidence discussion";
+    const posted = await page.request.post(api + "/discussions/content/" + seed.articleKey, { headers, data: { body } });
+    expect(posted.ok()).toBe(true);
+    const thread = await posted.json();
+    await expect.poll(async () => {
+      const response = await page.request.get(api + "/activity?eventType=discussion-created&mine=true", { headers });
+      if (!response.ok()) return false;
+      return (await response.json()).items.some((item: { threadKey: string }) => item.threadKey === thread.threadKey);
+    }, { timeout: 20_000 }).toBe(true);
+    await page.goto("/umbraco/section/content/dashboard/collaboration-discussions#activity");
+    const activity = page.locator("umbfy-collaboration-activity");
+    await expect(activity.getByText("Activity history", { exact: true })).toBeVisible();
+    await activity.getByLabel("Activity event").selectOption("discussion-created");
+    const filteredResponse = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return response.request().method() === "GET" && url.pathname.endsWith("/collaboration/activity") &&
+        url.searchParams.get("eventType") === "discussion-created" && url.searchParams.get("mine") === "true";
+    });
+    const mine = activity.getByRole("checkbox", { name: "My activity only" });
+    await mine.check();
+    const filtered = await filteredResponse;
+    expect(filtered.ok(), "filtered personal activity response").toBe(true);
+    expect((await filtered.json()).items.map((item: { threadKey: string }) => item.threadKey)).toContain(thread.threadKey);
+    await expect(mine).toBeChecked();
+    await expect(activity.getByLabel("Activity event")).toHaveValue("discussion-created");
+
+    // Restrict the assertion and action to the exact persisted table row, not a hidden select option.
+    const row = activity.locator(`uui-table-row[data-thread-key="${thread.threadKey}"][data-event-type="discussion-created"]`);
+    await expect(row).toHaveCount(1);
+    await expect(row.getByText("Discussion started", { exact: true })).toBeVisible();
+    await capture(page, testInfo, "activity-history-dashboard");
+    await row.locator('uui-button[label="View activity discussion"]').click();
+    const sidebar = page.locator("umbfy-discussion-catalog-modal");
+    await expect(sidebar.getByText(body, { exact: true })).toBeVisible();
+    await capture(page, testInfo, "activity-history-discussion-sidebar");
+    await sidebar.locator('uui-button[label="Close discussion"]').click();
+    await expect(sidebar).toHaveCount(0);
+  } finally {
     settings = await openSettings();
     if ((await readEnabled()) !== original) { await enabled().click(); await save(); }
   }

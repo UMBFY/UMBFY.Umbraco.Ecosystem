@@ -15,7 +15,7 @@ namespace UMBFY.Umbraco.Collaboration.Teamwork;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [RequestSizeLimit(32768)]
 public sealed class DiscussionsController(IDiscussionStore store, IDiscussionResourceAccess access, IDiscussionMentionDirectory? directory = null,
-    IDiscussionInboxInvalidation? invalidation = null, IDiscussionPropertyAccess? properties = null, IEditorialTaskStore? tasks = null) : ControllerBase
+    IDiscussionInboxInvalidation? invalidation = null, IDiscussionPropertyAccess? properties = null, IEditorialTaskStore? tasks = null, ActivityHistoryRecorder? history = null) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> List(string kind, Guid resourceKey, [FromQuery] bool? resolved = null,
@@ -182,6 +182,7 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
             if (anchor?.AssigneeKey is Guid assigned)
                 recipients = DiscussionNotificationRules.Deduplicate(actor.Key, recipients.Append(new(assigned, "assignment")));
             DiscussionThread thread = store.CreateThread(resource, actor, body, recipients, anchor, resourceCulture);
+            history?.Record(resource, actor.Key, EditorialTaskRules.For(thread) is null ? "discussion-created" : "task-created", thread);
             if (invalidation is not null)
                 await invalidation.NotifyAsync(recipients.Select(recipient => recipient.Key)).ConfigureAwait(false);
             return Ok(await MapAsync(resource, thread, actor, cancellationToken).ConfigureAwait(false));
@@ -210,6 +211,7 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
                 request.Title!.Trim(), request.Priority!, request.DueDate);
             IReadOnlyList<DiscussionNotificationRecipient> recipients = DiscussionNotificationRules.Deduplicate(actor.Key, [new(key, "assignment")]);
             DiscussionThread thread = tasks.CreateTask(resource, actor, body, task, recipients, resourceCulture);
+            history?.Record(resource, actor.Key, "task-created", thread);
             if (invalidation is not null) await invalidation.NotifyAsync(recipients.Select(r => r.Key)).ConfigureAwait(false);
             return Ok(await MapAsync(resource, thread, actor, cancellationToken).ConfigureAwait(false));
         });
@@ -243,6 +245,7 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
                 recipients.Add(new(thread.AuthorKey, "request-update"));
             var deduped = DiscussionNotificationRules.Deduplicate(actor.Key, recipients);
             bool changed = tasks.UpdateTask(resource, threadKey, actor, request.Version, task, reassigned, deduped);
+            if (changed) history?.Record(resource, actor.Key, "task-updated", thread);
             if (changed && invalidation is not null) await invalidation.NotifyAsync(deduped.Select(r => r.Key)).ConfigureAwait(false);
             return Changed(changed);
         });
@@ -373,8 +376,10 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
             if (EditorialTaskRules.For(thread) is not null)
                 return await TransitionAsync(resource, thread, actor, request.Version,
                     request.Resolved == true ? "resolved" : "open", cancellationToken).ConfigureAwait(false);
-            return Changed(store.ChangeThread(resource, threadKey, actor, request.Version,
-                request.Resolved == true ? DiscussionThreadChange.Resolve : DiscussionThreadChange.Reopen, string.Empty));
+            bool changed = store.ChangeThread(resource, threadKey, actor, request.Version,
+                request.Resolved == true ? DiscussionThreadChange.Resolve : DiscussionThreadChange.Reopen, string.Empty);
+            if (changed) history?.Record(resource, actor.Key, request.Resolved == true ? "discussion-resolved" : "discussion-reopened", thread);
+            return Changed(changed);
         })
             .ConfigureAwait(false);
     }
@@ -438,6 +443,7 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
                 recipients.Add(new(key, "request-update"));
         }
         bool changed = store.ChangeRequestStatus(resource, thread.ThreadKey, actor, version, thread.Status, status, recipients);
+        if (changed) history?.Record(resource, actor.Key, "task-status-changed", thread);
         if (changed && invalidation is not null)
             await invalidation.NotifyAsync(recipients.Select(recipient => recipient.Key)).ConfigureAwait(false);
         return Changed(changed);
