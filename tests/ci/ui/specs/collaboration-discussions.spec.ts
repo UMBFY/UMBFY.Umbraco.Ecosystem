@@ -1369,8 +1369,8 @@ test("Opt-in edit reservations coordinate two editors without blocking the nativ
 });
 
 
-test("Opt-in activity history shows authorized editorial events and opens discussion sidebar", async ({ page }, testInfo) => {
-  test.setTimeout(90_000);
+test("Opt-in activity history shows authorized editorial events and opens discussion sidebar", async ({ page, browser }, testInfo) => {
+  test.setTimeout(180_000);
   const seed = await readSeed();
   await login(page);
   const headers = { Authorization: "Bearer " + readRememberedBearer(page) };
@@ -1443,6 +1443,66 @@ test("Opt-in activity history shows authorized editorial events and opens discus
     await capture(page, testInfo, "activity-history-discussion-sidebar");
     await sidebar.locator('uui-button[label="Close discussion"]').click();
     await expect(sidebar).toHaveCount(0);
+
+    // Native invariant saves still succeed and persist while the optional recorder runs.
+    const documentEndpoint = "/umbraco/management/api/v1/document/" + seed.articleKey;
+    const documentResponse = await page.request.get(documentEndpoint, { headers });
+    expect(documentResponse.ok()).toBe(true);
+    const document = await documentResponse.json();
+    const summary = "Verified native save with optional activity history enabled.";
+    const values = document.values.map((v: { alias: string; value: unknown }) =>
+      v.alias === "summary" ? { ...v, value: summary } : v);
+    expect((await page.request.put(documentEndpoint, { headers,
+      data: { template: document.template, values, variants: document.variants } })).ok()).toBe(true);
+    const persisted = await page.request.get(documentEndpoint, { headers });
+    expect(persisted.ok()).toBe(true);
+    expect((await persisted.json()).values.find((v: { alias: string }) => v.alias === "summary")?.value).toBe(summary);
+    await expect.poll(async () => {
+      const response = await page.request.get(api + "/activity?eventType=saved&mine=true", { headers });
+      if (!response.ok()) return false;
+      return (await response.json()).items.some((item: { resourceKey: string }) => item.resourceKey === seed.articleKey);
+    }, { timeout: 20_000 }).toBe(true);
+
+    // Put the forbidden row first in the raw timeline. A language-restricted reader must still
+    // receive the permitted row on page one, without a hidden-row count or resource name.
+    const fixture = seed.collaborationVariant;
+    if (!fixture) throw new Error("Missing disposable multilingual Collaboration fixture.");
+    const variantEndpoint = api + "/discussions/content/" + fixture.key;
+    const createVariant = async (culture: string) => {
+      const created = await page.request.post(variantEndpoint, { headers, data: {
+        body: "Activity history release validation " + culture, resourceCulture: culture,
+      } });
+      expect(created.ok()).toBe(true);
+      return (await created.json()).threadKey as string;
+    };
+    const english = await createVariant(fixture.englishCulture);
+    const arabic = await createVariant(fixture.arabicCulture);
+    await expect.poll(async () => {
+      const response = await page.request.get(api + "/activity?eventType=discussion-created&take=100", { headers });
+      if (!response.ok()) return false;
+      const items = (await response.json()).items;
+      return items[0]?.threadKey === arabic && items[1]?.threadKey === english;
+    }, { timeout: 20_000 }).toBe(true);
+    const reader = scenarioEditor(seed, "english");
+    const readerContext = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL });
+    try {
+      const restricted = await readerContext.newPage();
+      await login(restricted, { email: reader.email, password: reader.password });
+      const readerHeaders = { Authorization: "Bearer " + readRememberedBearer(restricted) };
+      const result = await restricted.request.get(api + "/activity?eventType=discussion-created&take=1", { headers: readerHeaders });
+      expect(result.ok()).toBe(true);
+      expect((await result.json()).items).toEqual([expect.objectContaining({
+        threadKey: english, resourceCulture: fixture.englishCulture, resourceName: "Variant document",
+      })]);
+      const all = await restricted.request.get(api + "/activity?eventType=discussion-created&take=100", { headers: readerHeaders });
+      expect(all.ok()).toBe(true);
+      expect((await all.json()).items.map((item: { threadKey: string }) => item.threadKey)).not.toContain(arabic);
+      await restricted.goto("/umbraco/section/content/dashboard/collaboration-discussions#activity");
+      const readerActivity = restricted.locator("umbfy-collaboration-activity");
+      await expect(readerActivity.locator(`uui-table-row[data-thread-key="${english}"]`)).toBeVisible();
+      await expect(readerActivity.locator(`uui-table-row[data-thread-key="${arabic}"]`)).toHaveCount(0);
+      await capture(restricted, testInfo, "activity-history-restricted-language");
+    } finally { await readerContext.close(); }
   } finally {
     settings = await openSettings();
     if ((await readEnabled()) !== original) { await enabled().click(); await save(); }

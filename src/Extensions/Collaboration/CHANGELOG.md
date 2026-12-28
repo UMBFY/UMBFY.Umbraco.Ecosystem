@@ -4,11 +4,15 @@
 
 ### Fixed
 
+- Activity history discards its entire pending queue when a node observes the disabled policy, preventing stale backlog from being written after re-enabling.
+
 - Conflict revision identity includes the persisted update date as well as the Umbraco version id so an in-place save of an existing draft can invalidate another editor’s baseline. Existing revision tokens remain opaque.
 
 - Presence heartbeats that arrive in a burst (queued behind a server or network stall) are acknowledged without reprocessing instead of throwing `HubException: Collaboration request rate exceeded.` and logging errors.
 
 ### Added (V2 development preview)
+
+- **Optional Activity History:** permission-scoped editorial metadata with native invariant save/publish/unpublish, media save and discussion/task lifecycle events, date/resource/event/my-activity filters, and existing conversation sidebars. Disabled by default; configurable 90-day retention. Native variant save events are omitted when their exact language cannot be verified.
 
 - **Team Workspace Overview:** one native dashboard tab in Content and Media showing bounded, permission-filtered previews of assigned active tasks, tasks the editor created awaiting review, open discussions and recent personal notifications. Open existing activity sidebars or navigate to the corresponding filtered list; no new storage, permissions or publication workflow.
 

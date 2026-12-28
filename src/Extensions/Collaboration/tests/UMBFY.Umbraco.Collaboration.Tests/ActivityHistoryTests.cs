@@ -17,6 +17,30 @@ public sealed class ActivityHistoryTests
         Assert.False(new ActivityHistoryOptions { RetentionDays = 3651 }.IsValid);
     }
 
+    [Fact]
+    public void Disabling_discards_the_entire_pending_queue_before_reenabling()
+    {
+        ActivityHistoryRecorder recorder = new(TimeProvider.System);
+        DiscussionResource resource = new("content", Guid.NewGuid());
+        Guid actor = Guid.NewGuid();
+        recorder.Record(resource, actor, "saved");
+        Assert.False(recorder.TryRead(out _));
+
+        recorder.SetEnabled(true);
+        for (int i = 0; i < 1024; i++)
+            recorder.Record(resource, actor, "saved");
+
+        recorder.SetEnabled(false);
+        recorder.Record(resource, actor, "published");
+        Assert.False(recorder.TryRead(out _));
+        recorder.SetEnabled(true);
+        recorder.Record(resource, actor, "unpublished");
+        Assert.True(recorder.TryRead(out var row));
+        Assert.Equal("unpublished", row!.EventType);
+        Assert.Equal(actor, row.ActorKey);
+        Assert.False(recorder.TryRead(out _));
+    }
+
     [Theory]
     [InlineData("saved", true)]
     [InlineData("published", true)]
