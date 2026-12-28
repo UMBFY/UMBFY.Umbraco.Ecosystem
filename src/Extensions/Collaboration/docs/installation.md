@@ -20,10 +20,10 @@ dotnet add package UMBFY.Umbraco.Collaboration
 Or add a `PackageReference`:
 
 ```xml
-<PackageReference Include="UMBFY.Umbraco.Collaboration" Version="0.1.0" />
+<PackageReference Include="UMBFY.Umbraco.Collaboration" Version="1.0.2" />
 ```
 
-Restore and run your Umbraco site as usual. The package registers via Umbraco composers and ships static web assets under `/App_Plugins/UMBFY.Collaboration/`.
+The example pins the prior stable version; the V2 preview is not release-certified. Restore and run your Umbraco site as usual. The package registers via Umbraco composers and ships static web assets under `/App_Plugins/UMBFY.Collaboration/`.
 
 ## Verify
 
@@ -43,3 +43,5 @@ See [configuration.md](configuration.md). Defaults are privacy-safe and work wit
 ## Uninstall
 
 See [uninstall.md](uninstall.md).
+
+For owner-only V2 release validation, see the [packed install and upgrade gate](upgrade.md#packaged-sqlite-upgrade-and-restart-gate-v2-preview).

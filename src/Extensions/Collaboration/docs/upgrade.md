@@ -2,7 +2,7 @@
 
 ## Current durable Collaboration upgrade
 
-The discussion, task, block-anchor and inbox-preference releases introduce additive database migrations. Presence
+The discussion, task, block-anchor, inbox-preference, reservations and optional activity-history releases introduce additive database migrations. Presence
 remains ephemeral, but discussions, replies, task assignments, notification preferences and inbox history are durable.
 Do not use the historical COL-13 result below as current release evidence.
 
@@ -21,6 +21,21 @@ Do not use the historical COL-13 result below as current release evidence.
 Merged PR #573 reports migration/store host tests on both supported channels, including SQL Server, and browser
 preference/cleanup-policy validation. That is development evidence, not a previous-nupkg-to-current-nupkg upgrade
 certification. The packaged upgrade and final release approval remain pending.
+
+## Packaged SQLite upgrade and restart gate (V2 preview)
+
+Run the exact candidate artifact, not a project-reference host:
+
+```powershell
+pwsh ./scripts/Pack-Extension.ps1 -Name Collaboration
+pwsh ./scripts/Validate-Collaboration-Distribution.ps1 -SkipPack
+# Or run the new gate independently:
+pwsh ./scripts/Validate-Collaboration-PackagedHost.ps1 -NupkgPath ./artifacts/packages/Collaboration/UMBFY.Umbraco.Collaboration.2.0.0-preview.2.nupkg
+```
+
+The gate restores the released **1.0.2** from NuGet.org and the exact candidate from a mapped local feed using separate fresh package caches, with no Collaboration project reference. The previous release succeeded in [release workflow 41676045806](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/41676045806). Each channel runs five separate processes against disposable SQLite databases: candidate fresh install and restart; previous install with native content; candidate upgrade of that same database and restart. The candidate checks all V2 migration tables, existing native content, durable discussion/reply/notification/activity rows, native save and retained site history settings. V1 has no durable Collaboration discussions to migrate; V2-to-V2 additive migrations continue to be tested in the real database host suite. The script verifies the restored candidate hash and records source commit, prior/candidate SHA256 and each phase result in `artifacts/collaboration-packaged-host/evidence/`.
+
+This is a new release gate, not evidence of a successful run until both channel records pass. Actual packaged SQL Server upgrade and two-node upgrade remain separate release gates; existing SQL Server host tests do not substitute for them. No publishing is performed.
 
 ## Historical V1 evidence (not current)
 
