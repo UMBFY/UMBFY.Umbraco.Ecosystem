@@ -12,6 +12,7 @@ on:
       - 'scripts/Pack-Extension.ps1'
       - 'scripts/Validate-Package.ps1'
       - 'scripts/Validate-Collaboration-*.ps1'
+      - 'scripts/validation/CollaborationPackagedHost/**'
       - '.github/workflows/collaboration-distribution.yml'
       - 'Directory.Build.props'
       - 'Directory.Build.targets'
@@ -118,6 +119,13 @@ jobs:
         run: pwsh ./scripts/Validate-Collaboration-Distribution.ps1 -SkipPack
         env:
           CI: true
+      - name: Upload packaged-host gate evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collaboration-packaged-host-evidence
+          path: artifacts/collaboration-packaged-host/evidence/*.json
+          if-no-files-found: warn
       - name: COL-14 docs/privacy/config/marketplace gate
         run: |
           pwsh ./scripts/Validate-Collaboration-SecurityScan.ps1
