@@ -18,7 +18,8 @@ public sealed class CollaborationPackageMigrationPlan : PackageMigrationPlan
             .To<AddResourceCultureColumn>("collaboration-v2-resource-culture")
             .To<AddBlockDiscussionColumns>("collaboration-v2-block-discussions")
             .To<CreateNotificationPreferencesTables>("collaboration-v2-notification-preferences")
-            .To<CreateEditReservationTable>("collaboration-v2-edit-reservations");
+            .To<CreateEditReservationTable>("collaboration-v2-edit-reservations")
+            .To<CreateActivityHistoryTable>("collaboration-v2-activity-history");
 }
 
 public sealed class CreateDiscussionTables(IMigrationContext context) : AsyncMigrationBase(context)
@@ -127,6 +128,16 @@ public sealed class CreateEditReservationTable(IMigrationContext context) : Asyn
     {
         if (!TableExists(EditReservationDto.Table))
             Create.Table<EditReservationDto>().Do();
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class CreateActivityHistoryTable(IMigrationContext context) : AsyncMigrationBase(context)
+{
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(ActivityHistoryRow.Table))
+            Create.Table<ActivityHistoryRow>().Do();
         return Task.CompletedTask;
     }
 }

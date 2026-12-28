@@ -8,6 +8,7 @@ import { discussionTargetLabel, discussionScopeLabel, requestTypeLabel, statusLa
 import "./editorial-task-board.element.js";
 import "./discussion-inbox.element.js";
 import "./team-workspace-overview.element.js";
+import "./activity-history.element.js";
 import { WORKSPACE_TASK_FILTERS, type WorkspaceQueue, type WorkspaceTaskFilter } from "../services/team-workspace.model.js";
 import { DASHBOARD_VIEWS, DASHBOARD_LABELS, dashboardView, type CollaborationDashboardView } from "../services/collaboration-dashboard.model.js";
 import type { DiscussionTarget } from "../services/discussion-inbox.model.js";
@@ -125,6 +126,7 @@ export class DiscussionCatalogElement extends UmbLitElement {
         <uui-box>
         ${this._view === "overview" ? html`<umbfy-collaboration-overview @collaboration-overview-navigate=${this.#overviewNavigate}></umbfy-collaboration-overview>` :
           this._view === "inbox" ? html`<umbfy-collaboration-inbox></umbfy-collaboration-inbox>` :
+          this._view === "activity" ? html`<umbfy-collaboration-activity></umbfy-collaboration-activity>` :
           this._view === "tasks" ? html`<umbfy-editorial-task-board .initialFilter=${this._taskFilter}></umbfy-editorial-task-board>` : html`
         <div class="toolbar">
           <div class="filters" role="group" aria-label="Discussion status">

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { DASHBOARD_VIEWS, dashboardLink, dashboardView, legacyInboxRedirect } from "./collaboration-dashboard.model.js";
 
 describe("Collaboration dashboard navigation", () => {
-  it("has four stable views and keeps the discussions default for existing catalog URLs", () => {
-    expect(DASHBOARD_VIEWS).toEqual(["overview", "inbox", "discussions", "tasks"]);
+  it("has five stable views and keeps the discussions default for existing catalog URLs", () => {
+    expect(DASHBOARD_VIEWS).toEqual(["overview", "inbox", "discussions", "tasks", "activity"]);
     expect(dashboardView("")).toBe("discussions");
     expect(dashboardView("#other")).toBe("discussions");
     for (const view of DASHBOARD_VIEWS) expect(dashboardView("#" + view)).toBe(view);
