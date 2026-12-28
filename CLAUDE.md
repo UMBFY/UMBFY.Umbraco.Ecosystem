@@ -41,8 +41,9 @@ goal is fast, repeatable delivery of production-ready Umbraco sites for an agenc
    test keys never trusted in Production.
 6. **No secrets in git:** no private keys/PEMs, connection strings, `deploy/docker/.env`, `deploy/docker/secrets/`.
    QA credentials come from the environment and are never printed.
-7. **Git:** dedicated branch per change; Starter Kit work targets `feature/starter-kit`, everything else `develop`.
-   Never commit to `main`/`develop`, never force-push or amend pushed commits, never change git config.
+7. **Git:** dedicated branch per change; Starter Kit work targets `feature/starter-kit`; ContentStudio/AI Content Automation follows its owner-approved integration branch policy in `AGENTS.md`; Inqivo V1 branches from and targets `feature/inqivo` (task branch names such as `feature/inqivo-inq-00-foundation`); other work targets `develop`.
+   Only the owner promotes completed, validated Inqivo V1 from `feature/inqivo` to `develop` via PR. Synchronize `develop` into `feature/inqivo` via reviewed PRs as needed.
+   Never commit directly to `main`, `develop` or the Inqivo integration branch; never force-push or amend pushed commits, never change git config.
 8. **PRs:** draft, reviewer `harikrishna43`, body = Summary / Package impact / Validation / Dependency boundaries.
    **Never** merge, auto-merge, tag, publish to NuGet, or deploy; those are the owner's actions.
 9. **No AI model names** in commits, PR text, code or docs.
