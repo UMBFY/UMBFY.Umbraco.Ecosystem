@@ -15,7 +15,8 @@ public sealed class CollaborationPackageMigrationPlan : PackageMigrationPlan
             .To<CreateDiscussionNotificationTable>("collaboration-v2-inbox")
             .To<AddPropertyDiscussionColumns>("collaboration-v2-property-discussions")
             .To<AddEditorialTaskColumns>("collaboration-v2-editorial-tasks")
-            .To<AddResourceCultureColumn>("collaboration-v2-resource-culture");
+            .To<AddResourceCultureColumn>("collaboration-v2-resource-culture")
+            .To<AddBlockDiscussionColumns>("collaboration-v2-block-discussions");
 }
 
 public sealed class CreateDiscussionTables(IMigrationContext context) : AsyncMigrationBase(context)
@@ -81,6 +82,19 @@ public sealed class AddResourceCultureColumn(IMigrationContext context) : AsyncM
     {
         if (!ColumnExists(DiscussionTables.Threads, "resourceCulture"))
             AddColumn<DiscussionThreadDto>(DiscussionTables.Threads, "resourceCulture");
+        return Task.CompletedTask;
+    }
+}
+
+
+/// <summary>Optional saved block anchors; null preserves existing page and property discussions.</summary>
+public sealed class AddBlockDiscussionColumns(IMigrationContext context) : AsyncMigrationBase(context)
+{
+    protected override Task MigrateAsync()
+    {
+        foreach (string column in new[] { "blockKey", "blockTypeKey", "blockName" })
+            if (!ColumnExists(DiscussionTables.Threads, column))
+                AddColumn<DiscussionThreadDto>(DiscussionTables.Threads, column);
         return Task.CompletedTask;
     }
 }

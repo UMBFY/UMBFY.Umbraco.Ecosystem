@@ -7,6 +7,7 @@ export interface FieldContext {
   resourceName: string;
   alias: string;
   culture: string | null;
+  blockKey?: string;
 }
 export interface PropertyTarget {
   propertyKey: string;
@@ -16,6 +17,19 @@ export interface PropertyTarget {
   navigationCulture?: string | null;
   tabName?: string | null;
   orphaned: boolean;
+  blockKey?: string | null;
+  blockTypeKey?: string | null;
+  blockName?: string | null;
+  canSelectBlocks?: boolean;
+}
+export interface DiscussionBlock {
+  key: string;
+  typeKey: string;
+  name: string;
+}
+
+export function discussionTargetLabel(target: PropertyTarget): string {
+  return target.blockKey ? target.propertyName + " / " + (target.blockName || "Block") : target.propertyName;
 }
 export interface PropertyDiscussionView {
   target: PropertyTarget;
@@ -41,12 +55,14 @@ export const requestTypeLabel = (type: string): string => type === "change-reque
 export function fieldQuery(field: FieldContext): URLSearchParams {
   const query = new URLSearchParams({ propertyAlias: field.alias });
   if (field.culture) query.set("culture", field.culture);
+  if (field.blockKey) query.set("blockKey", field.blockKey);
   return query;
 }
 
 /** Scope describes the persisted anchor, never the language of the currently open workspace. */
 export function discussionScopeLabel(target?: PropertyTarget | null, resourceCulture?: string | null): string {
   if (!target) return resourceCulture ? "Language: " + resourceCulture : "Entire item";
+  if (target.blockKey) return target.culture ? "Block · Language: " + target.culture : "Shared block";
   return target.culture ? "Language: " + target.culture : "Shared field";
 }
 
@@ -66,6 +82,12 @@ export function matchesFieldAnchor(hash: URLSearchParams, resource: string, alia
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export function blockFromFieldAnchor(hash: URLSearchParams, resource: string, alias: string, culture: string | null | undefined,
+  segment: string | null | undefined): string | undefined {
+  const block = hash.get("collaborationBlock");
+  return block && GUID.test(block) && matchesFieldAnchor(hash, resource, alias, culture, segment) ? block : undefined;
+}
+
 export function fieldLink(kind: ResourceKind, key: string, target: PropertyTarget): string | undefined {
   if (!GUID.test(key) || target.orphaned || !target.propertyAlias) return undefined;
   const content = kind === "content";
@@ -76,5 +98,6 @@ export function fieldLink(kind: ResourceKind, key: string, target: PropertyTarge
   const tab = target.tabName ? "/tab/" + encodeFolderName(target.tabName) : "";
   const hash = new URLSearchParams({ collaborationField: target.propertyAlias, resource: key,
     culture: target.culture ?? "" });
+  if (target.blockKey && GUID.test(target.blockKey)) hash.set("collaborationBlock", target.blockKey);
   return base + tab + "#" + hash.toString();
 }

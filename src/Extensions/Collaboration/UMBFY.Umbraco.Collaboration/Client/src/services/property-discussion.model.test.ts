@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { discussionScopeLabel, discussionWorkspaceVariant, fieldLink, fieldQuery, matchesFieldAnchor, statusLabel, type PropertyTarget } from "./property-discussion.model.js";
+import { blockFromFieldAnchor, discussionTargetLabel, discussionScopeLabel, discussionWorkspaceVariant, fieldLink, fieldQuery, matchesFieldAnchor, statusLabel, type PropertyTarget } from "./property-discussion.model.js";
 import { inboxEventLabel } from "./discussion-inbox.model.js";
 
 const key = "d40c6c5f-b9e5-4925-b14f-59894828ee02";
@@ -13,6 +13,20 @@ describe("property discussion navigation", () => {
     expect(link).toContain("/en-GB/view/content/tab/main-content#");
     expect(link).toContain("collaborationField=summary");
     expect(link).toContain("resource=" + key);
+  });
+
+  it("labels and navigates a block without treating it as a whole-field discussion", () => {
+    const block = { ...target, blockKey: "f77db45c-5402-4bc4-b8dc-7d517d634254", blockName: "Block 2 · Text" };
+    expect(discussionTargetLabel(block)).toBe("Summary / Block 2 · Text");
+    expect(discussionScopeLabel(block)).toBe("Block · Language: en-GB");
+    expect(discussionScopeLabel({ ...block, culture: null })).toBe("Shared block");
+    const hash = new URLSearchParams(fieldLink("content", key, block)!.split("#")[1]);
+    expect(blockFromFieldAnchor(hash, key, "summary", "en-GB", null)).toBe(block.blockKey);
+    expect(blockFromFieldAnchor(hash, key, "summary", "ar-SA", null)).toBeUndefined();
+    expect(blockFromFieldAnchor(hash, key, "title", "en-GB", null)).toBeUndefined();
+    expect(fieldLink("content", key, { ...block, orphaned: true })).toBeUndefined();
+    expect(fieldQuery({ resourceKind: "content", resourceKey: key, resourceName: "Page", alias: "summary",
+      culture: "en-GB", blockKey: block.blockKey }).get("blockKey")).toBe(block.blockKey);
   });
 
   it("does not retarget orphaned or invalid fields", () => {

@@ -8,7 +8,7 @@ import { requestDiscussion } from "../services/discussions-api.js";
 import { discussionLink, inboxEventLabel, INBOX_PATH as PATH, type InboxItem, type InboxPage } from "../services/discussion-inbox.model.js";
 import { taskDeadline } from "../services/editorial-task.model.js";
 import { renderTaskDeadline, TaskDeadlineClock, taskDeadlineStyles } from "../services/task-deadline.presentation.js";
-import { discussionScopeLabel, fieldLink, statusLabel } from "../services/property-discussion.model.js";
+import { discussionTargetLabel, discussionScopeLabel, fieldLink, statusLabel } from "../services/property-discussion.model.js";
 
 @customElement("umbfy-collaboration-inbox")
 export class DiscussionInboxElement extends UmbLitElement {
@@ -121,7 +121,7 @@ export class DiscussionInboxElement extends UmbLitElement {
               ${!item.read ? html`<uui-tag color="positive">Unread</uui-tag>` : ""}
               ${item.task && item.task.dueDate ? html`
                 <p class="notification-task"><strong>${item.task.title}</strong> ${renderTaskDeadline(item.task, this.#deadlineClock.today)}</p>` : ""}
-              <p>${item.resourceName} · ${item.resourceKind === "content" ? "Content" : "Media"}${item.property ? " · " + item.property.target.propertyName : ""}</p>
+              <p>${item.resourceName} · ${item.resourceKind === "content" ? "Content" : "Media"}${item.property ? " · " + discussionTargetLabel(item.property.target) : ""}</p>
               <p data-discussion-scope>${discussionScopeLabel(item.property?.target, item.resourceCulture)}</p>
               ${item.property ? html`<uui-tag>${statusLabel(item.property.status)}</uui-tag>` : ""}
               <small>${new Date(item.createdUtc).toLocaleString()}</small>
@@ -129,7 +129,7 @@ export class DiscussionInboxElement extends UmbLitElement {
             <div class="actions">
               <uui-button look="primary" label=${item.task ? "Open task" : "Open discussion"} ?disabled=${this._busy || !discussionLink(item)}
                 @click=${() => void this.#open(item)}>${item.task ? "Open task" : "Open discussion"}</uui-button>
-              ${item.property && fieldLink(item.resourceKind, item.resourceKey, item.property.target) ? html`<uui-button label="Open property" href=${fieldLink(item.resourceKind, item.resourceKey, item.property.target)!}>Open property</uui-button>` : ""}
+              ${item.property && fieldLink(item.resourceKind, item.resourceKey, item.property.target) ? html`<uui-button label=${item.property.target.blockKey ? "Open block field" : "Open property"} href=${fieldLink(item.resourceKind, item.resourceKey, item.property.target)!}>${item.property.target.blockKey ? "Open block field" : "Open property"}</uui-button>` : ""}
               <uui-button label=${item.read ? "Mark unread" : "Mark read"} ?disabled=${this._busy}
                 @click=${() => void this.#change(item, item.read ? "unread" : "read")}>${item.read ? "Mark unread" : "Mark read"}</uui-button>
               <uui-button label="Dismiss notification" ?disabled=${this._busy}

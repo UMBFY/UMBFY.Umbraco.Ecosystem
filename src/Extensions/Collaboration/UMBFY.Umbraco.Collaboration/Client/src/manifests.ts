@@ -8,6 +8,13 @@ export const HEADER_APP_ALIAS = "UMBFY.Collaboration.HeaderApp";
 export const HEADER_APP_WEIGHT = 850;
 
 export const manifests: Array<UmbExtensionManifest> = [
+  {
+    type: "blockAction", kind: "default",
+    alias: "UMBFY.Collaboration.BlockDiscussionAction", name: "Block discussions",
+    forBlockEditor: ["block-grid", "block-list"],
+    api: () => import("./services/block-discussion-action.js"),
+    meta: { label: "Block discussions / request change", icon: "icon-chat" },
+  },
   { type: "modal", alias: DISCUSSION_CREATE_MODAL_ALIAS, name: "New discussion",
     element: () => import("./components/discussion-create-modal.element.js") },
   { type: "modal", alias: CONFLICT_REVIEW_MODAL_ALIAS, name: "Review saved changes",

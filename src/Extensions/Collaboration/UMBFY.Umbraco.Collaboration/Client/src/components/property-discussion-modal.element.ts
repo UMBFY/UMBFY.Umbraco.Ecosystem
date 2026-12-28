@@ -2,7 +2,7 @@ import { css, html, nothing, customElement, state } from "@umbraco-cms/backoffic
 import { UmbModalBaseElement } from "@umbraco-cms/backoffice/modal";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { requestDiscussion, resourcePath, type DiscussionPage, type DiscussionThread } from "../services/discussions-api.js";
-import { discussionScopeLabel, fieldQuery, requestTypeLabel, statusLabel, type FieldContext, type PropertyTarget } from "../services/property-discussion.model.js";
+import { discussionScopeLabel, discussionTargetLabel, fieldQuery, requestTypeLabel, statusLabel, type DiscussionBlock, type FieldContext, type PropertyTarget } from "../services/property-discussion.model.js";
 import "./discussion-conversation.element.js";
 import "./discussion-mention-picker.element.js";
 import type { DiscussionMention } from "./discussion-mention-picker.element.js";
@@ -12,6 +12,8 @@ import type { Assignee } from "../services/assignee-picker-modal.token.js";
 @customElement("umbfy-property-discussion-modal")
 export class PropertyDiscussionModal extends UmbModalBaseElement<FieldContext, { updated: boolean }> {
   @state() private _field?: PropertyTarget;
+  @state() private _blocks: DiscussionBlock[] = [];
+  @state() private _blockKey?: string;
   @state() private _threads: DiscussionThread[] = [];
   @state() private _selected?: string;
   @state() private _type: "note" | "change-request" = "note";
@@ -26,7 +28,7 @@ export class PropertyDiscussionModal extends UmbModalBaseElement<FieldContext, {
   #updated = false;
   #request?: AbortController;
 
-  override connectedCallback(): void { super.connectedCallback(); void this.#load(); }
+  override connectedCallback(): void { super.connectedCallback(); this._blockKey = this.data?.blockKey; void this.#load(); }
   override disconnectedCallback(): void { this.#request?.abort(); super.disconnectedCallback(); }
 
   get #path(): string { return this.data ? resourcePath(this.data.resourceKind, this.data.resourceKey) : ""; }
@@ -34,6 +36,14 @@ export class PropertyDiscussionModal extends UmbModalBaseElement<FieldContext, {
     const auth = await this.getContext(UMB_AUTH_CONTEXT);
     if (!auth) throw new Error("Not authenticated");
     return requestDiscussion<T>(await auth.getOpenApiConfiguration(), path, method, body, signal);
+  }
+
+  #selectBlock(key: string): void {
+    if (this._loading || this._saving || this._body.trim()) return;
+    this._blockKey = key || undefined;
+    this._selected = undefined; this._field = undefined; this._threads = []; this._skip = 0;
+    this._assignee = undefined; this._editors = [];
+    void this.#load();
   }
 
   async #load(): Promise<void> {
@@ -46,8 +56,17 @@ export class PropertyDiscussionModal extends UmbModalBaseElement<FieldContext, {
     try {
       const query = new URLSearchParams({ alias: this.data.alias });
       if (this.data.culture) query.set("culture", this.data.culture);
-      const field = await this.#api<PropertyTarget>(this.#path + "/property?" + query, "GET", undefined, request.signal);
-      const listQuery = fieldQuery(this.data);
+      // Load the current authorized parent and its saved block choices, not the editor's unsaved value.
+      const root = await this.#api<PropertyTarget>(this.#path + "/property?" + query, "GET", undefined, request.signal);
+      const blocks = root.canSelectBlocks
+        ? await this.#api<DiscussionBlock[]>(this.#path + "/blocks?" + query, "GET", undefined, request.signal)
+        : [];
+      if (request.signal.aborted) return;
+      this._blocks = blocks;
+      if (this._blockKey) query.set("blockKey", this._blockKey);
+      const field = this._blockKey
+        ? await this.#api<PropertyTarget>(this.#path + "/property?" + query, "GET", undefined, request.signal) : root;
+      const listQuery = fieldQuery({ ...this.data, blockKey: this._blockKey });
       listQuery.set("skip", String(this._skip)); listQuery.set("take", "25");
       const page = await this.#api<DiscussionPage<DiscussionThread>>(this.#path + "?" + listQuery, "GET", undefined, request.signal);
       if (request.signal.aborted) return;
@@ -57,7 +76,9 @@ export class PropertyDiscussionModal extends UmbModalBaseElement<FieldContext, {
     } catch {
       if (!request.signal.aborted) {
         this._field = undefined; this._threads = []; this._selected = undefined;
-        this._error = "This field is unavailable. Save the item and language variant first, or check your access.";
+        this._error = this._blockKey
+          ? "This saved block is unavailable. Save the item or select another block."
+          : "This field is unavailable. Save the item and language variant first, or check your access.";
       }
     } finally { if (!request.signal.aborted) this._loading = false; }
   }
@@ -67,14 +88,14 @@ export class PropertyDiscussionModal extends UmbModalBaseElement<FieldContext, {
   }
 
   async #create(): Promise<void> {
-    if (!this.data || !this._field || this._saving || !this._body.trim() || this.#body.length > 4000 ||
+    if (!this.data || !this._field || this._saving || this._loading || !this._body.trim() || this.#body.length > 4000 ||
         (this._type === "change-request" && !this._assignee)) return;
     this._saving = true;
     this._error = "";
     try {
       const thread = await this.#api<DiscussionThread>(this.#path, "POST", {
         body: this.#body, mentionedUserKeys: this._type === "note" ? this._editors.map(e => e.key) : [],
-        property: { alias: this.data.alias, culture: this.data.culture, requestType: this._type,
+        property: { alias: this.data.alias, culture: this.data.culture, requestType: this._type, blockKey: this._field.blockKey ?? null, blockTypeKey: this._field.blockTypeKey ?? null,
           assigneeKey: this._type === "change-request" ? this._assignee?.key : null },
       });
       this.#updated = true;
@@ -91,13 +112,24 @@ export class PropertyDiscussionModal extends UmbModalBaseElement<FieldContext, {
   override render() {
     const field = this._field;
     const selected = this._threads.find(t => t.threadKey === this._selected);
-    return html`<umb-body-layout headline="Field discussions">
+    return html`<umb-body-layout headline=${this._blockKey ? "Block discussions" : "Field discussions"}>
       <div class="body">
         <div role="status" aria-live="polite">${this._error}</div>
         ${this._loading ? html`<uui-loader-bar></uui-loader-bar>` : nothing}
+        ${(field?.canSelectBlocks || this._blocks.length || this._blockKey) && !selected ? html`
+          <uui-box headline="Discussion scope">
+            <label for="collaboration-block">Choose a saved block or the whole field</label>
+            <select id="collaboration-block" aria-label="Discussion scope" .value=${this._blockKey ?? ""}
+              ?disabled=${this._loading || this._saving || !!this._body.trim()}
+              @change=${(event: Event) => this.#selectBlock((event.target as HTMLSelectElement).value)}>
+              <option value="" ?selected=${!this._blockKey}>Entire field</option>
+              ${this._blocks.map(block => html`<option value=${block.key} ?selected=${block.key === this._blockKey}>${block.name}</option>`)}
+            </select>
+            ${!this._blocks.length && !this._loading ? html`<p>No saved blocks are available. Save the block editor before starting a block discussion.</p>` : nothing}
+          </uui-box>` : nothing}
         ${field && this.data ? html`
           <header class="field"><uui-icon name="icon-chat"></uui-icon><div>
-            <strong>${field.propertyName}</strong><p>${this.data.resourceName} · <span data-discussion-scope>${discussionScopeLabel(field)}</span></p>
+            <strong>${discussionTargetLabel(field)}</strong><p>${this.data.resourceName} · <span data-discussion-scope>${discussionScopeLabel(field)}</span></p>
           </div><uui-tag>${this._total} discussions</uui-tag></header>
           ${selected ? html`<uui-button label="Back to field discussions" @click=${() => { this._selected = undefined; void this.#load(); }}>
             <uui-icon name="icon-arrow-left"></uui-icon> Back to discussions</uui-button>
@@ -106,7 +138,7 @@ export class PropertyDiscussionModal extends UmbModalBaseElement<FieldContext, {
               @discussion-updated=${() => { this.#updated = true; }}></umbfy-discussion-conversation>
           ` : html`
             <uui-box headline="Existing discussions">
-              ${this._threads.length === 0 && !this._loading ? html`<p>No discussions for this field.</p>` : nothing}
+              ${this._threads.length === 0 && !this._loading ? html`<p>${field.blockKey ? "No discussions for this block." : "No discussions for this field."}</p>` : nothing}
               ${this._threads.map(thread => html`<button type="button" class="thread" @click=${() => { this._selected = thread.threadKey; }}>
                 <span><strong>${requestTypeLabel(thread.property?.requestType ?? "note")}</strong><span class="preview">${thread.deleted ? "Removed discussion" : thread.body}</span>
                 <small>${thread.authorName} · ${new Date(thread.updatedUtc).toLocaleString()}</small></span>
@@ -134,7 +166,7 @@ export class PropertyDiscussionModal extends UmbModalBaseElement<FieldContext, {
                 : html`<umbfy-discussion-mention-picker .path=${this.#path} .query=${fieldQuery(this.data).toString()}
                   .selected=${this._editors} .disabled=${this._saving}
                   @mentions-change=${(e: CustomEvent<DiscussionMention[]>) => { this._editors = e.detail; }}></umbfy-discussion-mention-picker>`}
-              <uui-button look="primary" label="Create field discussion" ?disabled=${this._saving || !this._body.trim() || this.#body.length > 4000 || (this._type === "change-request" && !this._assignee)}
+              <uui-button look="primary" label="Create field discussion" ?disabled=${this._saving || this._loading || !this._body.trim() || this.#body.length > 4000 || (this._type === "change-request" && !this._assignee)}
                 @click=${() => void this.#create()}>${this._type === "note" ? "Post note" : "Send change request"}</uui-button>
             </uui-box>
           `}
@@ -159,6 +191,11 @@ export class PropertyDiscussionModal extends UmbModalBaseElement<FieldContext, {
     .preview { overflow-wrap: anywhere; white-space: pre-wrap; }
     .buttons { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
     uui-textarea { width: 100%; }
+    select { display: block; width: 100%; margin: 8px 0; min-height: 36px; font: inherit;
+      color: var(--uui-color-text); background: var(--uui-color-surface);
+      border: 1px solid var(--uui-color-border); border-radius: 4px; padding: 6px 8px; }
+    select:focus-visible { outline: 2px solid var(--uui-color-focus); }
+
   `;
 }
 export default PropertyDiscussionModal;

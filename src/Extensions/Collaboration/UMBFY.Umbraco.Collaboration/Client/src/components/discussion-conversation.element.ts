@@ -2,7 +2,7 @@ import { css, html, nothing, customElement, property, state, type PropertyValues
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { requestDiscussion, resourcePath, type DiscussionThread, type DiscussionReply, type DiscussionPage } from "../services/discussions-api.js";
-import { actionLabel, discussionScopeLabel, fieldLink, requestTypeLabel, statusLabel } from "../services/property-discussion.model.js";
+import { discussionTargetLabel, actionLabel, discussionScopeLabel, fieldLink, requestTypeLabel, statusLabel } from "../services/property-discussion.model.js";
 import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import { EDITORIAL_TASK_MODAL } from "../services/editorial-task-modal.token.js";
 import { collaborationRealtimeClient } from "../services/collaboration-realtime.client.js";
@@ -263,9 +263,9 @@ export class DiscussionConversationElement extends UmbLitElement {
       <section class="conversation" aria-label="Discussion activity">
         <div class="top">
           <div><strong>${thread && this.target.resourceName ? this.target.resourceName : "Discussion activity"}</strong>
-            <p class="caption">${field ? field.propertyName + " · " + requestTypeLabel(property!.requestType) : (this.target.resourceKind === "content" ? "Content" : "Media") + (task ? " task" : " discussion")}</p>
+            <p class="caption">${field ? discussionTargetLabel(field) + " · " + requestTypeLabel(property!.requestType) : (this.target.resourceKind === "content" ? "Content" : "Media") + (task ? " task" : " discussion")}</p>
             ${thread ? html`<p class="caption" data-discussion-scope>${discussionScopeLabel(field, thread?.resourceCulture)}${property?.assigneeName ? " · Assigned to " + property.assigneeName : ""}</p>
-              ${field?.orphaned ? html`<uui-tag color="warning">Original field unavailable</uui-tag>` : nothing}` : nothing}</div>
+              ${field?.orphaned ? html`<uui-tag color="warning">${field.blockKey ? "Original block unavailable" : "Original field unavailable"}</uui-tag>` : nothing}` : nothing}</div>
           <div class="actions">
             ${thread ? html`<uui-tag color=${thread.deleted ? "default" : thread.resolved ? "positive" : "warning"}>
               ${statusLabel(thread.deleted ? "removed" : task?.status ?? (thread.resolved ? "resolved" : property?.status ?? "open"))}</uui-tag>` : nothing}
@@ -286,7 +286,7 @@ export class DiscussionConversationElement extends UmbLitElement {
             ${this._replies.map(reply => this.#message(reply, reply.activityType === "request-status" ? "Status change" : reply.activityType === "task-update" ? "Task update" : "Reply"))}
           </div>
           <div class="actions footer">
-            ${fieldHref ? html`<uui-button look="secondary" label="Open property" href=${fieldHref} @click=${this.#navigate}><uui-icon name="icon-edit"></uui-icon> Open property</uui-button>` : nothing}
+            ${fieldHref ? html`<uui-button look="secondary" label=${field?.blockKey ? "Open block field" : "Open property"} href=${fieldHref} @click=${this.#navigate}><uui-icon name="icon-edit"></uui-icon> ${field?.blockKey ? "Open block field" : "Open property"}</uui-button>` : nothing}
             ${!this.target.workspace && discussionLink({ ...this.target, property, resourceCulture: thread.resourceCulture }) ? html`<uui-button label="Open full discussion" href=${discussionLink({ ...this.target, property, resourceCulture: thread.resourceCulture })!} @click=${this.#navigate}>Open workspace</uui-button>` : nothing}
             ${(task?.availableActions ?? property?.availableActions)?.map(action => html`<uui-button look="secondary" label=${actionLabel(action)} ?disabled=${this._busy}
               @click=${() => void this.#transition(action)}>${action === "in-progress" && (task?.status ?? property?.status) === "awaiting-review" ? "Request further changes" : actionLabel(action)}</uui-button>`)}

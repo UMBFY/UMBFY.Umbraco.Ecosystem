@@ -233,7 +233,7 @@ public sealed class TranslationHostTests(ContentStudioHost host)
     public async Task Translation_IsHiddenFromAUserWithoutAccess_AndStaysOutOfOtherReviewScreens()
     {
         IContent page = CreatePage(shared: false);
-        IUser stranger = host.Get<IUserService>().CreateUserWithIdentity($"stranger {Guid.NewGuid():N}", $"{Guid.NewGuid():N}@example.invalid");
+        IUser stranger = host.CreateTestUser("stranger");
         await Assert.ThrowsAsync<PagePlanningForbiddenException>(() => Service.PreviewAsync(Request(page, ContentStudioHost.Danish), stranger));
 
         TranslationView made = await TranslateAsync(page, ContentStudioHost.Danish);

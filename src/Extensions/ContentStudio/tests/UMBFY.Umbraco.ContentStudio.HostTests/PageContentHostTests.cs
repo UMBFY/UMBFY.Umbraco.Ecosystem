@@ -293,7 +293,7 @@ public sealed class PageContentHostTests(ContentStudioHost host)
         Assert.True(publication.IsPublished(repair, ContentStudioHost.English));
 
         IUserService users = host.Get<IUserService>();
-        IUser limited = users.CreateUserWithIdentity($"limited {Guid.NewGuid():N}", $"{Guid.NewGuid():N}@example.invalid");
+        IUser limited = host.CreateTestUser("limited");
         limited.StartContentIds = [draft.Id];
         users.Save(limited);
         Assert.Empty(await library.SuggestAsync(limited, field, host.Home.Key, null, ["bicycles", "repair"]));
@@ -333,7 +333,7 @@ public sealed class PageContentHostTests(ContentStudioHost host)
         Assert.Equal([match.Key, other.Key], found.Select(s => s.MediaKey));
 
         IUserService users = host.Get<IUserService>();
-        IUser limited = users.CreateUserWithIdentity($"limited {Guid.NewGuid():N}", $"{Guid.NewGuid():N}@example.invalid");
+        IUser limited = host.CreateTestUser("limited");
         limited.StartMediaIds = [folder.Id];
         users.Save(limited);
         Assert.Equal([match.Key], (await library.SuggestAsync(limited, picker, words)).Select(s => s.MediaKey));
@@ -386,7 +386,7 @@ public sealed class PageContentHostTests(ContentStudioHost host)
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
 
-        IUser stranger = host.Get<IUserService>().CreateUserWithIdentity($"stranger {Guid.NewGuid():N}", $"{Guid.NewGuid():N}@example.invalid");
+        IUser stranger = host.CreateTestUser("stranger");
         Assert.Null(await service.GetAsync(written.ProposalId, stranger));
         Assert.Null(await service.GetFileAsync(written.ProposalId, picture.Id, stranger));
         await Assert.ThrowsAsync<PagePlanningNotFoundException>(() => service.StartAsync(written.ProposalId, request, stranger));
@@ -475,7 +475,7 @@ public sealed class PageContentHostTests(ContentStudioHost host)
         IPictureLibrary library = host.Get<IPictureLibrary>();
         Guid picker = Constants.DataTypes.Guids.MediaPicker3SingleImageGuid;
         IUserService users = host.Get<IUserService>();
-        IUser editor = users.CreateUserWithIdentity($"editor {Guid.NewGuid():N}", $"{Guid.NewGuid():N}@example.invalid");
+        IUser editor = host.CreateTestUser("editor");
         Assert.False(await library.CanAddAsync(editor, picker));
 
         IUserGroup group = (await host.Get<IUserGroupService>().GetAsync(Constants.Security.EditorGroupKey))!;
@@ -637,7 +637,7 @@ public sealed class PageContentHostTests(ContentStudioHost host)
         host.Ai.BreakSection = null;
         PageContentView written = await WriteAsync(await ApprovedPlanAsync(host.PageType));
         IPageContentService service = host.Get<IPageContentService>();
-        IUser stranger = host.Get<IUserService>().CreateUserWithIdentity($"stranger {Guid.NewGuid():N}", $"{Guid.NewGuid():N}@example.invalid");
+        IUser stranger = host.CreateTestUser("stranger");
 
         Assert.Null(await service.GetAsync(written.ProposalId, stranger));
         var request = new PageContentCreateDraftRequest { ExpectedRevision = written.ProposalRevision, AcceptedSectionIds = ["s1"] };

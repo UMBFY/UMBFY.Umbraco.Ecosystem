@@ -2,13 +2,16 @@ namespace UMBFY.Umbraco.Collaboration.Teamwork;
 
 /// <summary>Persisted field identity. The label is a snapshot; current aliases are never used as identity.</summary>
 public sealed record PropertyDiscussion(Guid PropertyKey, string PropertyName, string? Culture, string RequestType,
-    Guid? AssigneeKey = null, string? AssigneeName = null, string? RequestState = null);
+    Guid? AssigneeKey = null, string? AssigneeName = null, string? RequestState = null, Guid? BlockKey = null, Guid? BlockTypeKey = null, string? BlockName = null);
 
 public sealed record PropertyDiscussionInput(string? Alias, string? Culture, string? Segment, string? RequestType,
-    Guid? AssigneeKey = null);
+    Guid? AssigneeKey = null, Guid? BlockKey = null, Guid? BlockTypeKey = null);
 
 public sealed record PropertyDiscussionTarget(Guid PropertyKey, string PropertyName, string? Culture,
-    string? PropertyAlias, string? NavigationCulture, string? TabName, bool Orphaned = false);
+    string? PropertyAlias, string? NavigationCulture, string? TabName, bool Orphaned = false,
+    Guid? BlockKey = null, Guid? BlockTypeKey = null, string? BlockName = null, bool CanSelectBlocks = false);
+
+public sealed record DiscussionBlock(Guid Key, Guid TypeKey, string Name);
 
 public sealed record PropertyDiscussionView(PropertyDiscussionTarget Target, string RequestType, string? AssigneeName,
     bool IsAssignee, string Status, IReadOnlyList<string> AvailableActions);
@@ -19,6 +22,10 @@ public interface IDiscussionPropertyAccess
 {
     Task<PropertyDiscussionTarget?> ResolveAsync(Guid actor, DiscussionResource resource, string alias,
         string? culture, CancellationToken cancellationToken);
+    // Existing access implementations remain field-only unless they explicitly support saved blocks.
+    Task<IReadOnlyList<DiscussionBlock>?> ListBlocksAsync(Guid actor, DiscussionResource resource, string alias,
+        string? culture, CancellationToken cancellationToken, Guid? expectedPropertyKey = null) => Task.FromResult<IReadOnlyList<DiscussionBlock>?>(null);
+
     Task<bool> CanReadAsync(Guid actor, string? culture, CancellationToken cancellationToken);
     Task<DiscussionResourceLanguages?> ResourceLanguagesAsync(Guid actor, DiscussionResource resource, CancellationToken cancellationToken);
     Task<PropertyDiscussionTarget> DescribeAsync(Guid actor, DiscussionResource resource,
@@ -31,7 +38,8 @@ public static class PropertyDiscussionRules
     public static bool ValidInput(PropertyDiscussionInput input) =>
         !string.IsNullOrWhiteSpace(input.Alias) && input.Alias.Length <= 256 &&
         (input.Culture is null || (input.Culture.Length is > 0 and <= 80)) &&
-        input.Segment is null &&
+        input.Segment is null && input.BlockKey != Guid.Empty && input.BlockTypeKey != Guid.Empty &&
+        (input.BlockKey is null) == (input.BlockTypeKey is null) &&
         (input.RequestType == "note" && input.AssigneeKey is null ||
          input.RequestType == "change-request" && input.AssigneeKey is Guid key && key != Guid.Empty);
 

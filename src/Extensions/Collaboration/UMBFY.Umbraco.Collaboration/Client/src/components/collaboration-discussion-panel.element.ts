@@ -9,7 +9,7 @@ import { INBOX_PATH, groupConversations, newUnreadEvents, inboxEventLabel, type 
 import { collaborationRealtimeClient } from "../services/collaboration-realtime.client.js";
 import { taskDeadline } from "../services/editorial-task.model.js";
 import { renderTaskDeadline, TaskDeadlineClock, taskDeadlineStyles } from "../services/task-deadline.presentation.js";
-import { discussionScopeLabel, statusLabel } from "../services/property-discussion.model.js";
+import { discussionTargetLabel, discussionScopeLabel, statusLabel } from "../services/property-discussion.model.js";
 import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import { DISCUSSION_CATALOG_MODAL } from "../services/discussion-catalog-modal.token.js";
 
@@ -195,7 +195,7 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
                 ${requestsOnly ? html`
                   ${this._requests.map(item => html`<button type="button" class="message-row" data-task-deadline=${taskDeadline(item.task, this.#deadlineClock.today)?.kind ?? nothing} ?disabled=${this._opening} @click=${() => void this.#openDiscussion(item)}>
                     <span class="avatar"><uui-icon name="icon-chat"></uui-icon></span>
-                    <span class="row-copy"><strong>${item.resourceName}</strong><span>${item.property?.target.propertyName ?? item.task?.title}</span>
+                    <span class="row-copy"><strong>${item.resourceName}</strong><span>${item.property ? discussionTargetLabel(item.property.target) : item.task?.title}</span>
                      <small data-discussion-scope>${discussionScopeLabel(item.property?.target, item.resourceCulture)}</small>
                     ${item.task?.dueDate ? renderTaskDeadline(item.task, this.#deadlineClock.today) : nothing}
                     <small>${(item.task?.isAssignee ?? item.property?.isAssignee) ? "Assigned to you" : "Requested by you"}</small></span>
@@ -207,7 +207,7 @@ export class CollaborationDiscussionPanelElement extends UmbLitElement {
                 ${groups.map(group => html`<button type="button" class="message-row" data-task-deadline=${taskDeadline(group.latest.task, this.#deadlineClock.today)?.kind ?? nothing} ?disabled=${this._opening} @click=${() => void this.#openDiscussion(group.latest, group)}>
                   <span class="avatar"><uui-icon name=${group.latest.resourceKind === "media" ? "icon-picture" : "icon-document"}></uui-icon></span>
                   <span class="row-copy"><strong>${group.latest.resourceName}</strong>
-                    <span>${inboxEventLabel(group.latest.eventType)}${group.latest.property ? " · " + group.latest.property.target.propertyName : group.latest.task ? " · " + group.latest.task.title : ""}</span>
+                    <span>${inboxEventLabel(group.latest.eventType)}${group.latest.property ? " · " + discussionTargetLabel(group.latest.property.target) : group.latest.task ? " · " + group.latest.task.title : ""}</span>
                      <small data-discussion-scope>${discussionScopeLabel(group.latest.property?.target, group.latest.resourceCulture)}</small>
                     ${group.latest.task?.dueDate ? renderTaskDeadline(group.latest.task, this.#deadlineClock.today) : nothing}
                     <small>${new Date(group.latest.createdUtc).toLocaleString()}${group.latest.property ? " · " + statusLabel(group.latest.property.status) : ""}</small></span>

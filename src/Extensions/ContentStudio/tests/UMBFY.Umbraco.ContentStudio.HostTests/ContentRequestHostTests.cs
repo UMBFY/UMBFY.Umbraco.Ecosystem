@@ -377,7 +377,7 @@ public sealed class ContentRequestHostTests(ContentStudioHost host)
     }
 
     private IUser CreateStranger() =>
-        host.Get<IUserService>().CreateUserWithIdentity($"stranger {Guid.NewGuid():N}", $"{Guid.NewGuid():N}@example.invalid");
+        host.CreateTestUser("stranger");
 
     private IContent CreatePage(string name, IContent? parent = null, IContentType? type = null)
     {

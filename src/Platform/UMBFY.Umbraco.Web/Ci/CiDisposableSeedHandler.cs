@@ -10,6 +10,7 @@ using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Configuration;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Membership;
+using Umbraco.Cms.Core.PropertyEditors;
 using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Serialization;
@@ -31,6 +32,12 @@ public sealed class CiDisposableSeedHandler
     public static readonly Guid HomeKey = Guid.Parse("c1d1a001-0000-4000-8000-000000000010");
     public static readonly Guid ArticleKey = Guid.Parse("c1d1a001-0000-4000-8000-000000000011");
     private static readonly Guid VariantTypeKey = Guid.Parse("c1d1a001-0000-4000-8000-000000000004");
+    private static readonly Guid BlockElementTypeKey = Guid.Parse("c1d1a001-0000-4000-8000-000000000031");
+    private static readonly Guid BlockPageTypeKey = Guid.Parse("c1d1a001-0000-4000-8000-000000000032");
+    private static readonly Guid BlockPageKey = Guid.Parse("c1d1a001-0000-4000-8000-000000000033");
+    private static readonly Guid BlockListTypeKey = Guid.Parse("c1d1a001-0000-4000-8000-000000000034");
+    private static readonly Guid BlockGridTypeKey = Guid.Parse("c1d1a001-0000-4000-8000-000000000035");
+    private const string BlockPageAlias = "ciBlockPage";
     private static readonly Guid VariantPageKey = Guid.Parse("c1d1a001-0000-4000-8000-000000000012");
     private static readonly Guid EditorGroupKey = Guid.Parse("44dc260e-b4d4-4dd9-9081-eec5598f1641");
     private static readonly Guid EnglishEditorGroupKey = Guid.Parse("c1d1a001-0000-4000-8000-000000000021");
@@ -54,6 +61,7 @@ public sealed class CiDisposableSeedHandler
     private readonly ValidationHostMarker _host;
     private readonly IContentTypeService _contentTypes;
     private readonly IDataTypeService _dataTypes;
+    private readonly DataEditorCollection _editors;
     private readonly ITemplateService _templates;
     private readonly IContentService _content;
     private readonly IShortStringHelper _shortStringHelper;
@@ -70,6 +78,7 @@ public sealed class CiDisposableSeedHandler
         ValidationHostMarker host,
         IContentTypeService contentTypes,
         IDataTypeService dataTypes,
+        DataEditorCollection editors,
         ITemplateService templates,
         IContentService content,
         IShortStringHelper shortStringHelper,
@@ -83,6 +92,7 @@ public sealed class CiDisposableSeedHandler
         _host = host;
         _contentTypes = contentTypes;
         _dataTypes = dataTypes;
+        _editors = editors;
         _templates = templates;
         _content = content;
         _shortStringHelper = shortStringHelper;
@@ -138,7 +148,8 @@ public sealed class CiDisposableSeedHandler
         CollaborationVariantFixture? variant = string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("UMBFY_CI_COLLABORATION_EDITOR_PASSWORD"))
             ? null : await EnsureCollaborationVariantAsync(text, cancellationToken).ConfigureAwait(false);
         var collaborationEditors = await EnsureCollaborationEditorsAsync(variant, cancellationToken).ConfigureAwait(false);
-        await WriteManifestAsync(collaborationEditors, variant, cancellationToken).ConfigureAwait(false);
+        Guid? blockPage = variant is null ? null : await EnsureCollaborationBlocksAsync(text, cancellationToken).ConfigureAwait(false);
+        await WriteManifestAsync(collaborationEditors, variant, blockPage, cancellationToken).ConfigureAwait(false);
         Console.WriteLine("[UMBFY] Disposable CI content is published. Seed manifest written. Credentials are not included.");
     }
 
@@ -409,6 +420,103 @@ public sealed class CiDisposableSeedHandler
         return new(page.Key, english.IsoCode, arabic.IsoCode, englishGroup, arabicGroup);
     }
 
+    private async Task<Guid> EnsureCollaborationBlocksAsync(IDataType text, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_contentTypes.Get(BlockElementTypeKey) is null)
+        {
+            var element = new ContentType(_shortStringHelper, Constants.System.Root)
+            {
+                Key = BlockElementTypeKey, Alias = "ciTextBlock", Name = "CI Text block",
+                Icon = "icon-document", IsElement = true,
+            };
+            element.AddPropertyType(TextProperty(text, "heading", "Heading", 0), "content", "Content");
+            var created = await LockedAsync(() => _contentTypes.CreateAsync(element, Constants.Security.SuperUserKey)).ConfigureAwait(false);
+            if (!created.Success) throw new InvalidOperationException($"CI block element creation failed: {created.Result}");
+        }
+
+        IDataType list = await EnsureBlockDataTypeAsync(BlockListTypeKey, "Umbraco.BlockList", "Umb.PropertyEditorUi.BlockList", false).ConfigureAwait(false);
+        IDataType grid = await EnsureBlockDataTypeAsync(BlockGridTypeKey, "Umbraco.BlockGrid", "Umb.PropertyEditorUi.BlockGrid", true).ConfigureAwait(false);
+        if (_contentTypes.Get(BlockPageTypeKey) is null)
+        {
+            var type = new ContentType(_shortStringHelper, Constants.System.Root)
+            {
+                Key = BlockPageTypeKey, Alias = BlockPageAlias, Name = "CI Block collaboration page",
+                Icon = "icon-document", AllowedAsRoot = true,
+            };
+            type.AddPropertyType(TextProperty(text, "summary", "Summary", 0), "content", "Content");
+            type.AddPropertyType(TextProperty(list, "cards", "Cards", 1), "content", "Content");
+            type.AddPropertyType(TextProperty(grid, "sections", "Sections", 2), "content", "Content");
+            var created = await LockedAsync(() => _contentTypes.CreateAsync(type, Constants.Security.SuperUserKey)).ConfigureAwait(false);
+            if (!created.Success) throw new InvalidOperationException($"CI block page type creation failed: {created.Result}");
+        }
+#pragma warning disable CS0618
+        IContent? existing = _content.GetById(BlockPageKey);
+        if (existing is null)
+        {
+            IContent page = _content.Create("CI Block collaboration", Constants.System.Root, BlockPageAlias, Constants.Security.SuperUserId);
+            page.Key = BlockPageKey;
+            page.SetValue("summary", "Synthetic block collaboration fixture.");
+            page.SetValue("cards", SavedBlocks("Umbraco.BlockList", false));
+            page.SetValue("sections", SavedBlocks("Umbraco.BlockGrid", true));
+            var saved = await LockedAsync(() => Task.FromResult(_content.Save(page, Constants.Security.SuperUserId))).ConfigureAwait(false);
+            if (!saved.Success) throw new InvalidOperationException($"CI block page save failed: {saved.Result}");
+        }
+#pragma warning restore CS0618
+        return BlockPageKey;
+    }
+
+    private async Task<IDataType> EnsureBlockDataTypeAsync(Guid key, string editorAlias, string uiAlias, bool grid)
+    {
+        IDataType? existing = await _dataTypes.GetAsync(key).ConfigureAwait(false);
+        if (existing is not null) return existing;
+        IDataEditor editor = _editors.FirstOrDefault(candidate => candidate.Alias == editorAlias)
+            ?? throw new InvalidOperationException($"CI requires the {editorAlias} property editor.");
+        var block = new
+        {
+            contentElementTypeKey = BlockElementTypeKey,
+            settingsElementTypeKey = (Guid?)null,
+            label = "{{heading}}",
+            allowAtRoot = true,
+            allowInAreas = true,
+            columnSpanOptions = new[] { new { columnSpan = 12 } },
+            areas = Array.Empty<object>(),
+        };
+        var dataType = new DataType(editor, _serializer, Constants.System.Root)
+        {
+            Key = key, Name = grid ? "CI Block Grid" : "CI Block List",
+            DatabaseType = ValueStorageType.Ntext, EditorUiAlias = uiAlias,
+            ConfigurationData = new Dictionary<string, object>
+            {
+                ["blocks"] = JsonSerializer.SerializeToElement(new[] { block }),
+                ["validationLimit"] = JsonSerializer.SerializeToElement(new { min = (int?)null, max = (int?)null }),
+            },
+        };
+        if (grid) dataType.ConfigurationData["gridColumns"] = 12;
+        var created = await LockedAsync(() => _dataTypes.CreateAsync(dataType, Constants.Security.SuperUserKey)).ConfigureAwait(false);
+        if (!created.Success || created.Result is null) throw new InvalidOperationException($"CI block data type creation failed: {created.Status}");
+        return created.Result;
+    }
+
+    private static string SavedBlocks(string editor, bool grid)
+    {
+        Guid[] keys = [Guid.NewGuid(), Guid.NewGuid()];
+        object[] layout = keys.Select(key => grid
+            ? (object)new { contentKey = key, settingsKey = (Guid?)null, columnSpan = 12, rowSpan = 1, areas = Array.Empty<object>() }
+            : new { contentKey = key, settingsKey = (Guid?)null }).ToArray();
+        return JsonSerializer.Serialize(new
+        {
+            layout = new Dictionary<string, object[]> { [editor] = layout },
+            contentData = keys.Select((key, index) => new
+            {
+                key, contentTypeKey = BlockElementTypeKey,
+                values = new[] { new { alias = "heading", culture = (string?)null, segment = (string?)null, value = $"CI Block {index + 1}" } },
+            }),
+            settingsData = Array.Empty<object>(),
+            expose = keys.Select(key => new { contentKey = key, culture = (string?)null, segment = (string?)null }),
+        });
+    }
+
     private async Task<Guid> EnsureLanguageGroupAsync(Guid key, string name, int languageId, IUserGroup editor, int startContentId)
     {
         IUserGroup? existing = await _userGroups.GetAsync(key).ConfigureAwait(false);
@@ -519,7 +627,7 @@ public sealed class CiDisposableSeedHandler
         return editors;
     }
 
-    private async Task WriteManifestAsync(Dictionary<string, object> collaborationEditors, CollaborationVariantFixture? variant, CancellationToken cancellationToken)
+    private async Task WriteManifestAsync(Dictionary<string, object> collaborationEditors, CollaborationVariantFixture? variant, Guid? blockPage, CancellationToken cancellationToken)
     {
         string? path = Environment.GetEnvironmentVariable("UMBFY_CI_SEED_MANIFEST");
         if (string.IsNullOrWhiteSpace(path))
@@ -552,6 +660,7 @@ public sealed class CiDisposableSeedHandler
             homeSummary = HomeSummary,
             articleSummary = ArticleSummary,
             collaborationEditors,
+            collaborationBlockPage = blockPage,
             collaborationVariant = variant is null ? null : new { key = variant.Key, englishCulture = variant.EnglishCulture, arabicCulture = variant.ArabicCulture },
             packages = new[]
             {
