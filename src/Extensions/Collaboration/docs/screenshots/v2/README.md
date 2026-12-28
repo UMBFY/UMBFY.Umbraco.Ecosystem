@@ -258,3 +258,20 @@ The new screenshots below come from actual Chromium 1440 × 900 captures of [run
 | Removed block retains activity, no invalid property link | [Screenshot](pr570-umbraco-17-block-orphaned-history.png) | [Screenshot](pr570-umbraco-18-block-orphaned-history.png) |
 
 Playwright exercised the real native action and two saved-block scopes; it verified field/sibling isolation, the stored anchor, native editor assignment, reordering by the Management API, removal and orphaned history without a link to the deleted block. Existing discussion scenarios also passed. These screenshots validate the disposable project-reference hosts; they are not a clean NuGet install or production deployment, and the separate nested-editor/settings-element scope is not included. The underlying native preview's synthetic heading label is fixture-only; the sidebar uses the saved block's position and element type. No credentials or database dumps are included.
+
+
+## PR #573 — personal notification preferences and inbox expiry (28 December 2026)
+
+- Tested source commit: `0c250ff6633c70c92351bf5701686b3060f830e7`.
+- [Collaboration V2 browser validation, run 52243495229](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/52243495229).
+- Umbraco 17: [browser job](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/52243495229/job/161558150323), **11/11 passed**, captures 07:01:23–07:01:26 UTC.
+- Umbraco 18: [browser job](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/52243495229/job/161558149975), **11/11 passed**, captures 07:01:29–07:01:31 UTC.
+- SQL Server host suites: [17](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/52243495255/job/161558150800), [18](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/52243495255/job/161558150877), **18/18 each** including expiry, preference, migration and receipt tests.
+- Original unedited Chromium captures, 1440 × 900. Disposable validation host and synthetic editor/content only.
+
+| State | Umbraco 17 | Umbraco 18 |
+| --- | --- | --- |
+| Personal Preferences sidebar, all optional notifications switched off | [Screenshot](pr573-umbraco-17-notification-preferences-sidebar.png) | [Screenshot](pr573-umbraco-18-notification-preferences-sidebar.png) |
+| Required task assignment still appears in Inbox; earlier messages retained | [Screenshot](pr573-umbraco-17-preferences-required-task-assignment.png) | [Screenshot](pr573-umbraco-18-preferences-required-task-assignment.png) |
+
+The real browser test saved preferences, reloaded and reopened the sidebar, verified a new mention was suppressed and an assigned task still arrived, then restored the editor's original preferences. Age-based expiry, unread retention and receipt semantics were verified through the database host tests, not simulated in a screenshot. No secrets, logs, credentials or database files are committed.

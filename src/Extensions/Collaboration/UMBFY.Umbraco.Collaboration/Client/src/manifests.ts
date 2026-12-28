@@ -1,4 +1,5 @@
 import { DISCUSSION_CREATE_MODAL_ALIAS } from "./services/discussion-create-modal.token.js";
+import { NOTIFICATION_PREFERENCES_MODAL_ALIAS } from "./services/notification-preferences-modal.token.js";
 import { CONFLICT_REVIEW_MODAL_ALIAS } from "./services/conflict-review-modal.token.js";
 import { EDITORIAL_TASK_MODAL_ALIAS } from "./services/editorial-task-modal.token.js";
 import { ASSIGNEE_PICKER_MODAL_ALIAS } from "./services/assignee-picker-modal.token.js";
@@ -15,6 +16,21 @@ export const manifests: Array<UmbExtensionManifest> = [
     api: () => import("./services/block-discussion-action.js"),
     meta: { label: "Block discussions / request change", icon: "icon-chat" },
   },
+  { type: "modal", alias: NOTIFICATION_PREFERENCES_MODAL_ALIAS, name: "Notification preferences",
+    element: () => import("./components/notification-preferences-modal.element.js") },
+  // Optional Hub integration; the same sidebar is available from Inbox without Hub.
+  {
+    type: "umbfyPackageSettingsAction",
+    alias: "UMBFY.Collaboration.NotificationPreferences.SettingsAction",
+    name: "Personal notification preferences",
+    meta: {
+      packageId: "UMBFY.Umbraco.Collaboration",
+      title: "Personal notification preferences",
+      label: "Manage notification preferences",
+      description: "Choose which notifications you receive. These preferences apply only to your account.",
+      modalAlias: NOTIFICATION_PREFERENCES_MODAL_ALIAS,
+    },
+  } as unknown as UmbExtensionManifest,
   { type: "modal", alias: DISCUSSION_CREATE_MODAL_ALIAS, name: "New discussion",
     element: () => import("./components/discussion-create-modal.element.js") },
   { type: "modal", alias: CONFLICT_REVIEW_MODAL_ALIAS, name: "Review saved changes",

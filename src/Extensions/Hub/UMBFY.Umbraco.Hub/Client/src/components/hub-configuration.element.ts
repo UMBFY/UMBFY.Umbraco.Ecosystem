@@ -1,6 +1,8 @@
 import { css, html, nothing, customElement, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
+import { umbExtensionsRegistry } from "@umbraco-cms/backoffice/extension-registry";
+import { UmbModalToken, umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import {
   fetchHubConfiguration,
   fetchHubConfigurationList,
@@ -17,6 +19,12 @@ import {
 import { packageInitials } from "../api/dashboard.js";
 import "../ui/umbfy-hub-header.element.js";
 import { hubPageStyles } from "../ui/page.js";
+
+/** Optional package-owned, personal settings actions. The modal owns authorization and persistence. */
+interface PackageSettingsAction {
+  alias: string;
+  meta: { packageId: string; title?: string; label: string; description?: string; modalAlias: string };
+}
 
 @customElement("umbfy-hub-configuration")
 export class UmbfyHubConfigurationElement extends UmbLitElement {
@@ -53,7 +61,28 @@ export class UmbfyHubConfigurationElement extends UmbLitElement {
   @state()
   private _usageSaving = false;
 
+  @state()
+  private _settingsActions: PackageSettingsAction[] = [];
+
   #abort?: AbortController;
+
+  constructor() {
+    super();
+    // Like package navigation, this is an additive UMBFY extension type.
+    this.observe(umbExtensionsRegistry.byType("umbfyPackageSettingsAction" as "section"), (manifests) => {
+      this._settingsActions = manifests as unknown as PackageSettingsAction[];
+    });
+  }
+
+  async #openSettingsAction(action: PackageSettingsAction): Promise<void> {
+    const token = new UmbModalToken<Record<string, never>, unknown>(
+      action.meta.modalAlias, { modal: { type: "sidebar", size: "small" } });
+    try {
+      await umbOpenModal(this, token, { data: {} });
+    } catch {
+      // Closing/cancelling is normal; the package modal handles its own API errors.
+    }
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -297,6 +326,13 @@ export class UmbfyHubConfigurationElement extends UmbLitElement {
 
     return html`
       <section class="detail">
+        ${this._settingsActions.filter(action => action.meta.packageId === detail.packageId).map(action => html`
+          <uui-box headline=${action.meta.title ?? action.meta.label}>
+            ${action.meta.description ? html`<p class="cat-desc">${action.meta.description}</p>` : nothing}
+            <uui-button look="outline" label=${action.meta.label}
+              @click=${() => void this.#openSettingsAction(action)}></uui-button>
+          </uui-box>
+        `)}
         ${detail.categories.map(
           (category) => html`
             <uui-box headline=${category.name}>
@@ -333,9 +369,9 @@ export class UmbfyHubConfigurationElement extends UmbLitElement {
 
     if (type === "boolean") {
       return html`
-        <label class="field">
-          <span>${field.label}</span>
+        <div class="field">
           <uui-toggle
+            label=${field.label}
             .checked=${Boolean(value)}
             .disabled=${disabled}
             @change=${(event: Event) => {
@@ -343,7 +379,7 @@ export class UmbfyHubConfigurationElement extends UmbLitElement {
               this._draft = { ...this._draft, [field.key]: Boolean(target.checked) };
             }}
           ></uui-toggle>
-        </label>
+        </div>
       `;
     }
 
@@ -373,16 +409,17 @@ export class UmbfyHubConfigurationElement extends UmbLitElement {
           <span>${field.label}</span>
           <uui-input
             type="number"
+            label=${field.label}
             .value=${value == null ? "" : String(value)}
             .disabled=${disabled}
             min=${field.min ?? nothing}
             max=${field.max ?? nothing}
             @input=${(event: Event) => {
               const target = event.target as HTMLInputElement;
-              const parsed = Number.parseInt(target.value, 10);
+              const parsed = target.value.trim() === "" ? NaN : Number(target.value);
               this._draft = {
                 ...this._draft,
-                [field.key]: Number.isFinite(parsed) ? parsed : target.value,
+                [field.key]: Number.isSafeInteger(parsed) ? parsed : target.value,
               };
             }}
           ></uui-input>

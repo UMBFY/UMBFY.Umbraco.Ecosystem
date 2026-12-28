@@ -185,8 +185,15 @@ assignee, using existing notification table and deterministic task/assignee/date
 zone, lead days and scan interval are configurable; no additional schema, external delivery or content mutation.
 The background sweep is bounded and resumes by thread key. A conditional parent-row write serializes duplicate
 emission and guards against stale task snapshots; inbox reads/counts/actions suppress completed, reassigned or
-rescheduled reminders. Per-user preferences, age-based expiry and distributed soak remain pending; deleting an
-item removes its records, and the stores and migrations are tested on SQL Server.
+rescheduled reminders. Per-user preferences and age-based expiry slice (owner approved 28 December 2026): the native Inbox Preferences
+sidebar stores the authenticated editor's choices for new mentions, replies and due reminders, defaulting to enabled.
+Assignment and task updates remain mandatory. Existing inbox entries are unchanged by preferences.
+A bounded worker removes only read or dismissed notification rows older than 90 days from creation (UTC); unread
+entries and all discussion/task history are retained. Site operators may configure or disable this policy.
+Separate minimal mention-participant and reminder-deduplication receipts preserve participation and exactly-once
+reminders after delivery is muted or a notification expires. Receipts are not exposed through the inbox and are
+removed with permanently deleted resources. Additive migration and dedicated SQLite/SQL Server host tests cover
+preferences, expiry and upgrade. Distributed soak and release validation remain pending.
 
 ### COL-V2-08 — Team Workspace
 Native backoffice dashboard with My Tasks, Pending Reviews, Discussions and recent permitted events. Reuse Team Pulse

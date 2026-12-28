@@ -3,7 +3,8 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import { DISCUSSION_CATALOG_MODAL } from "../services/discussion-catalog-modal.token.js";
-import { requestDiscussion } from "../services/discussions-api.js";
+import { DiscussionApiError, requestDiscussion } from "../services/discussions-api.js";
+import { NOTIFICATION_PREFERENCES_MODAL } from "../services/notification-preferences-modal.token.js";
 
 import { discussionLink, inboxEventLabel, INBOX_PATH as PATH, type InboxItem, type InboxPage } from "../services/discussion-inbox.model.js";
 import { taskDeadline } from "../services/editorial-task.model.js";
@@ -58,7 +59,13 @@ export class DiscussionInboxElement extends UmbLitElement {
           if (!request.signal.aborted) this._unreadCount = count.count;
         } catch { /* Keep the list usable; do not display an unverified count. */ }
       }
-    } catch {
+    } catch (error) {
+      // An expired notification may have been the old page cursor. Start again rather than
+      // losing the whole inbox with a stale deep link.
+      if (!request.signal.aborted && after && error instanceof DiscussionApiError && error.status === 404) {
+        await this.#load();
+        return;
+      }
       if (!request.signal.aborted) {
         this._items = [];
         this._next = undefined;
@@ -87,6 +94,14 @@ export class DiscussionInboxElement extends UmbLitElement {
     }
   }
 
+  async #preferences(): Promise<void> {
+    if (this._busy || !this.isConnected) return;
+    this._busy = true;
+    try { await umbOpenModal(this, NOTIFICATION_PREFERENCES_MODAL, { data: {} }); }
+    catch { /* Closing the preferences sidebar is normal. */ }
+    finally { this._busy = false; }
+  }
+
   async #open(item: InboxItem): Promise<void> {
     if (this._busy || !this.isConnected || !discussionLink(item)) return;
     this._busy = true;
@@ -110,6 +125,8 @@ export class DiscussionInboxElement extends UmbLitElement {
           </uui-button-group>
           <uui-button label="Refresh inbox" ?disabled=${this._busy || this._loading}
             @click=${() => void this.#load()}>Refresh</uui-button>
+          <uui-button label="Notification preferences" ?disabled=${this._busy}
+            @click=${() => void this.#preferences()}><uui-icon name="icon-settings"></uui-icon> Preferences</uui-button>
         </div>
         <div role="status" aria-live="polite">${this._error}</div>
         ${this._loading ? html`<uui-loader></uui-loader>` : ""}

@@ -68,6 +68,7 @@ public sealed class CollaborationHost : IAsyncLifetime
             ["Umbraco:CMS:WebRouting:UmbracoApplicationUrl"] = "https://localhost/",
             // The tests call the reminder store themselves.
             ["UMBFY:Collaboration:TaskReminders:Enabled"] = "false",
+            ["UMBFY:Collaboration:NotificationRetention:Enabled"] = "false",
         });
         builder.WebHost.UseTestServer();
         builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(2));

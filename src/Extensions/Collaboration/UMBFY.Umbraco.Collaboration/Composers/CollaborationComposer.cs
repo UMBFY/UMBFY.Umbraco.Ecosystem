@@ -31,6 +31,8 @@ public sealed class CollaborationComposer : IComposer
 
         builder.Services.AddOptions<EditorialTaskReminderOptions>()
             .Bind(builder.Config.GetSection(EditorialTaskReminderOptions.SectionName));
+        builder.Services.AddOptions<DiscussionNotificationRetentionOptions>()
+            .Bind(builder.Config.GetSection(DiscussionNotificationRetentionOptions.SectionName));
 
         builder.Services
             .AddOptions<PresenceOptions>()
@@ -92,6 +94,9 @@ public sealed class CollaborationComposer : IComposer
         builder.Services.AddSingleton<IDiscussionCatalogStore, NPocoDiscussionStore>();
         builder.Services.AddSingleton<IDiscussionCleanupStore, NPocoDiscussionStore>();
         builder.Services.AddSingleton<IDiscussionInboxStore, NPocoDiscussionInboxStore>();
+        builder.Services.AddSingleton<IDiscussionNotificationPreferencesStore, NPocoDiscussionNotificationPreferencesStore>();
+        builder.Services.AddSingleton<IDiscussionNotificationRetentionStore, NPocoDiscussionNotificationRetentionStore>();
+        builder.Services.AddSingleton<DiscussionNotificationRetentionSettings>();
         builder.Services.AddSingleton<IEditorialTaskReminderStore, NPocoEditorialTaskReminderStore>();
         builder.Services.AddSingleton<EditorialTaskReminderProcessor>();
         builder.Services.AddSingleton<IDiscussionInboxInvalidation, SignalRDiscussionInboxInvalidation>();
@@ -115,6 +120,7 @@ public sealed class CollaborationComposer : IComposer
         builder.Services.AddSingleton<CollaborationHubRoutes>();
         builder.Services.AddHostedService<PresenceCleanupHostedService>();
         builder.Services.AddHostedService<EditorialTaskReminderHostedService>();
+        builder.Services.AddHostedService<DiscussionNotificationRetentionHostedService>();
         CollaborationHubRoutes.RegisterPipelineFilter(builder.Services);
         CollaborationDistributedRegistration.AddCollaborationSignalR(builder.Services, builder.Config);
 

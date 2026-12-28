@@ -16,7 +16,8 @@ public sealed class CollaborationPackageMigrationPlan : PackageMigrationPlan
             .To<AddPropertyDiscussionColumns>("collaboration-v2-property-discussions")
             .To<AddEditorialTaskColumns>("collaboration-v2-editorial-tasks")
             .To<AddResourceCultureColumn>("collaboration-v2-resource-culture")
-            .To<AddBlockDiscussionColumns>("collaboration-v2-block-discussions");
+            .To<AddBlockDiscussionColumns>("collaboration-v2-block-discussions")
+            .To<CreateNotificationPreferencesTables>("collaboration-v2-notification-preferences");
 }
 
 public sealed class CreateDiscussionTables(IMigrationContext context) : AsyncMigrationBase(context)
@@ -95,6 +96,26 @@ public sealed class AddBlockDiscussionColumns(IMigrationContext context) : Async
         foreach (string column in new[] { "blockKey", "blockTypeKey", "blockName" })
             if (!ColumnExists(DiscussionTables.Threads, column))
                 AddColumn<DiscussionThreadDto>(DiscussionTables.Threads, column);
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class CreateNotificationPreferencesTables(IMigrationContext context) : AsyncMigrationBase(context)
+{
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(DiscussionTables.Preferences))
+            Create.Table<DiscussionNotificationPreferencesDto>().Do();
+        if (!TableExists(DiscussionTables.Receipts))
+            Create.Table<DiscussionNotificationReceiptDto>().Do();
+        if (!IndexExists("IX_umbfyCollaborationNotifications_expiry"))
+        {
+            Create.Index("IX_umbfyCollaborationNotifications_expiry")
+                .OnTable(DiscussionTables.Notifications)
+                .OnColumn("createdUtc").Ascending()
+                .WithOptions().NonClustered()
+                .Do();
+        }
         return Task.CompletedTask;
     }
 }

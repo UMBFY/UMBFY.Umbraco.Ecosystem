@@ -8,6 +8,8 @@ internal static class DiscussionTables
     public const string Threads = "umbfyCollaborationThreads";
     public const string Replies = "umbfyCollaborationComments";
     public const string Notifications = "umbfyCollaborationNotifications";
+    public const string Preferences = "umbfyCollaborationNotificationPreferences";
+    public const string Receipts = "umbfyCollaborationNotificationReceipts";
 }
 
 [TableName(DiscussionTables.Threads)]
@@ -186,4 +188,50 @@ public sealed class DiscussionNotificationDto
 
     public DiscussionInboxItem ToDomain() => new(Id, NotificationKey, new(ResourceType, ResourceKey),
         ThreadKey, EventType, DateTime.SpecifyKind(CreatedUtc, DateTimeKind.Utc), Read);
+}
+
+[TableName(DiscussionTables.Preferences)]
+[PrimaryKey("recipientKey", AutoIncrement = false)]
+[ExplicitColumns]
+public sealed class DiscussionNotificationPreferencesDto
+{
+    [Column("recipientKey")]
+    [PrimaryKeyColumn(AutoIncrement = false, Name = "PK_umbfyCollaborationNotificationPreferences")]
+    public Guid RecipientKey { get; set; }
+
+    [Column("mentions")]
+    public bool Mentions { get; set; }
+
+    [Column("replies")]
+    public bool Replies { get; set; }
+
+    [Column("taskReminders")]
+    public bool TaskReminders { get; set; }
+
+    public DiscussionNotificationPreferences ToDomain() => new(Mentions, Replies, TaskReminders);
+}
+
+/// <summary>Minimal non-inbox state: expired or muted mentions still identify participants; reminder keys prevent re-emission.</summary>
+[TableName(DiscussionTables.Receipts)]
+[PrimaryKey("notificationKey", AutoIncrement = false)]
+[ExplicitColumns]
+public sealed class DiscussionNotificationReceiptDto
+{
+    [Column("notificationKey")]
+    [PrimaryKeyColumn(AutoIncrement = false, Name = "PK_umbfyCollaborationNotificationReceipts")]
+    public Guid NotificationKey { get; set; }
+
+    [Column("recipientKey")]
+    [Index(IndexTypes.UniqueNonClustered, Name = "IX_umbfyCollaborationNotificationReceipts_event", ForColumns = "recipientKey,eventKey")]
+    public Guid RecipientKey { get; set; }
+
+    [Column("eventKey")]
+    public Guid EventKey { get; set; }
+
+    [Column("threadKey")]
+    [Index(IndexTypes.NonClustered, Name = "IX_umbfyCollaborationNotificationReceipts_thread")]
+    public Guid ThreadKey { get; set; }
+
+    [Column("eventType"), Length(16)]
+    public string EventType { get; set; } = string.Empty;
 }
