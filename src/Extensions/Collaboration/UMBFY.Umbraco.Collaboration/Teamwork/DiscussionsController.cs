@@ -20,9 +20,10 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
     [HttpGet]
     public async Task<IActionResult> List(string kind, Guid resourceKey, [FromQuery] bool? resolved = null,
         [FromQuery] int skip = 0, [FromQuery] int take = 25, CancellationToken cancellationToken = default,
-        [FromQuery] string? propertyAlias = null, [FromQuery] string? culture = null, [FromQuery] string? resourceCulture = null)
+        [FromQuery] string? propertyAlias = null, [FromQuery] string? culture = null, [FromQuery] string? resourceCulture = null,
+        [FromQuery] Guid? blockKey = null)
     {
-        if (!DiscussionRules.ValidPage(skip, take) || (propertyAlias is null && culture is not null) ||
+        if (!DiscussionRules.ValidPage(skip, take) || (propertyAlias is null && (culture is not null || blockKey is not null)) || blockKey == Guid.Empty ||
             propertyAlias?.Length > 256 || culture?.Length > 80 || !DiscussionRules.ValidCulture(resourceCulture) ||
             (resourceCulture is not null && propertyAlias is not null))
             return BadRequest("Invalid paging, field or language.");
@@ -30,7 +31,7 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
         return await WithResourceAsync(kind, resourceKey, cancellationToken, async (resource, actor) =>
         {
             PropertyDiscussionTarget? field = propertyAlias is not null && properties is not null
-                ? await properties.ResolveAsync(actor.Key, resource, propertyAlias, culture, cancellationToken).ConfigureAwait(false)
+                ? await ResolveTargetAsync(actor.Key, resource, propertyAlias, culture, blockKey, cancellationToken).ConfigureAwait(false)
                 : null;
             if (propertyAlias is not null && field is null)
                 return NotFound();
@@ -55,6 +56,9 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
                 foreach (DiscussionThread thread in page.Items)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    // A property scope excludes block scopes; a block scope matches the exact saved element.
+                    if (field is not null && (thread.Property?.BlockKey != field.BlockKey ||
+                        thread.Property?.BlockTypeKey != field.BlockTypeKey)) continue;
                     // Shared fields and legacy item-wide threads remain visible in every selected workspace.
                     if (selected is not null && thread.EffectiveCulture is string language &&
                         !string.Equals(language, selected, StringComparison.OrdinalIgnoreCase)) continue;
@@ -88,16 +92,42 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
 
     [HttpGet("property")]
     public Task<IActionResult> Property(string kind, Guid resourceKey, [FromQuery] string alias,
+        [FromQuery] string? culture = null, CancellationToken cancellationToken = default, [FromQuery] Guid? blockKey = null)
+    {
+        if (string.IsNullOrWhiteSpace(alias) || alias.Length > 256 || culture?.Length > 80 || blockKey == Guid.Empty)
+            return Task.FromResult<IActionResult>(BadRequest("Invalid field."));
+        return WithResourceAsync(kind, resourceKey, cancellationToken, async (resource, actor) =>
+        {
+            PropertyDiscussionTarget? resolved = properties is null ? null :
+                await ResolveTargetAsync(actor.Key, resource, alias, culture, blockKey, cancellationToken).ConfigureAwait(false);
+            return resolved is null ? NotFound() : Ok(resolved);
+        });
+    }
+
+    [HttpGet("blocks")]
+    public Task<IActionResult> Blocks(string kind, Guid resourceKey, [FromQuery] string alias,
         [FromQuery] string? culture = null, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(alias) || alias.Length > 256 || culture?.Length > 80)
             return Task.FromResult<IActionResult>(BadRequest("Invalid field."));
         return WithResourceAsync(kind, resourceKey, cancellationToken, async (resource, actor) =>
         {
-            PropertyDiscussionTarget? resolved = properties is null ? null :
-                await properties.ResolveAsync(actor.Key, resource, alias, culture, cancellationToken).ConfigureAwait(false);
-            return resolved is null ? NotFound() : Ok(resolved);
+            IReadOnlyList<DiscussionBlock>? blocks = properties is null ? null :
+                await properties.ListBlocksAsync(actor.Key, resource, alias, culture, cancellationToken).ConfigureAwait(false);
+            return blocks is null ? NotFound() : Ok(blocks);
         });
+    }
+
+    private async Task<PropertyDiscussionTarget?> ResolveTargetAsync(Guid actor, DiscussionResource resource,
+        string alias, string? culture, Guid? blockKey, CancellationToken cancellationToken)
+    {
+        if (properties is null) return null;
+        PropertyDiscussionTarget? field = await properties.ResolveAsync(actor, resource, alias, culture, cancellationToken).ConfigureAwait(false);
+        if (field is null || blockKey is null) return field;
+        // A client GUID is only a selector. Its identity, type and display name come from the saved property.
+        IReadOnlyList<DiscussionBlock>? blocks = await properties.ListBlocksAsync(actor, resource, alias, field.Culture, cancellationToken, field.PropertyKey).ConfigureAwait(false);
+        DiscussionBlock? block = blocks?.SingleOrDefault(candidate => candidate.Key == blockKey);
+        return block is null ? null : field with { BlockKey = block.Key, BlockTypeKey = block.TypeKey, BlockName = block.Name };
     }
 
     [HttpPost]
@@ -116,9 +146,9 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
             string? resourceCulture = null;
             if (request.Property is { } input)
             {
-                PropertyDiscussionTarget? field = properties is null ? null : await properties.ResolveAsync(
-                    actor.Key, resource, input.Alias!, input.Culture, cancellationToken).ConfigureAwait(false);
-                if (field is null)
+                PropertyDiscussionTarget? field = properties is null ? null : await ResolveTargetAsync(
+                    actor.Key, resource, input.Alias!, input.Culture, input.BlockKey, cancellationToken).ConfigureAwait(false);
+                if (field is null || field.BlockTypeKey != input.BlockTypeKey)
                     return NotFound();
 
                 DiscussionActor? assignee = null;
@@ -132,7 +162,8 @@ public sealed class DiscussionsController(IDiscussionStore store, IDiscussionRes
                 }
 
                 anchor = new(field.PropertyKey, field.PropertyName, field.Culture, input.RequestType!,
-                    assignee?.Key, assignee?.DisplayName, input.RequestType == "change-request" ? "open" : null);
+                    assignee?.Key, assignee?.DisplayName, input.RequestType == "change-request" ? "open" : null,
+                    field.BlockKey, field.BlockTypeKey, field.BlockName);
             }
 
             else

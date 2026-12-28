@@ -43,7 +43,7 @@ public sealed class DiscussionDatabaseHostTests(CollaborationHost host)
         using (IScope scope = host.Get<IScopeProvider>().CreateScope())
         {
             foreach (string column in new[] { "propertyKey", "propertyName", "propertyCulture", "requestType", "assigneeKey",
-                "assigneeName", "requestState", "taskTitle", "taskPriority", "taskDueDate", "resourceCulture" })
+                "assigneeName", "requestState", "taskTitle", "taskPriority", "taskDueDate", "resourceCulture", "blockKey", "blockTypeKey", "blockName" })
                 scope.Database.Execute($"ALTER TABLE {Threads} DROP COLUMN {column}");
             scope.Database.Execute($"ALTER TABLE {Replies} DROP COLUMN activityType");
             scope.Database.Execute($"DROP TABLE {Notifications}");
@@ -68,6 +68,34 @@ public sealed class DiscussionDatabaseHostTests(CollaborationHost host)
         DiscussionThread arabic = Store.CreateThread(_page, _author, "Arabic", resourceCulture: "ar-SA");
         Assert.Equal("ar-SA", Store.FindThread(_page, arabic.ThreadKey)!.ResourceCulture);
         Assert.Single(Inbox.List(_assignee.Key, long.MaxValue, true, 25));
+    }
+
+    [Fact]
+    public async Task Upgrade_FromResourceCulture_KeepsFieldDiscussion_AndPersistsBlockIdentity()
+    {
+        Guid field = Guid.NewGuid(), block = Guid.NewGuid(), type = Guid.NewGuid();
+        DiscussionThread old = Store.CreateThread(_page, _author, "Existing field",
+            property: new(field, "Sections", "en-GB", "note"));
+        using (IScope scope = host.Get<IScopeProvider>().CreateScope())
+        {
+            foreach (string column in new[] { "blockKey", "blockTypeKey", "blockName" })
+                scope.Database.Execute($"ALTER TABLE {Threads} DROP COLUMN {column}");
+            scope.Complete();
+        }
+        for (int run = 0; run < 2; run++)
+        {
+            ExecutedMigrationPlan result = await host.Get<IMigrationPlanExecutor>().ExecutePlanAsync(
+                new CollaborationPackageMigrationPlan(), "collaboration-v2-resource-culture");
+            Assert.True(result.Successful, result.Exception?.ToString());
+        }
+        Assert.Null(Store.FindThread(_page, old.ThreadKey)!.Property!.BlockKey);
+        DiscussionThread created = Store.CreateThread(_page, _author, "Block change",
+            property: new(field, "Sections", "en-GB", "change-request", _assignee.Key, "Assignee", "open", block, type, "Block 2 · Text"));
+        PropertyDiscussion persisted = Store.FindThread(_page, created.ThreadKey)!.Property!;
+        Assert.Equal((block, type, "Block 2 · Text"), (persisted.BlockKey!.Value, persisted.BlockTypeKey!.Value, persisted.BlockName));
+        Assert.True(Store.ChangeRequestStatus(_page, created.ThreadKey, _assignee, 1, "open", "in-progress", []));
+        Assert.Equal(block, Store.FindThread(_page, created.ThreadKey)!.Property!.BlockKey);
+        Assert.Equal(2, Store.ListThreads(_page, null, 0, 25, field, "en-GB").Total);
     }
 
     [Fact]

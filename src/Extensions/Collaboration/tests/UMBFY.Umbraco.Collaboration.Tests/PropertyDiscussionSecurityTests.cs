@@ -85,6 +85,54 @@ public sealed class PropertyDiscussionSecurityTests
         Assert.Equal(3, _store.StatusChanges);
     }
 
+    [Fact]
+    public async Task Saved_block_scopes_are_distinct_and_missing_or_retyped_blocks_are_not_retargeted()
+    {
+        Guid block = Guid.NewGuid(), other = Guid.NewGuid(), type = Guid.NewGuid();
+        _fields.Blocks.AddRange([new(block, type, "Block 1 · Text"), new(other, type, "Block 2 · Text")]);
+        DiscussionsController author = Controller(_author);
+        var created = Assert.IsType<OkObjectResult>(await author.Create(_resource.Kind, _resource.Key,
+            new("Note on block", null, new("title", "en-GB", null, "note", BlockKey: block, BlockTypeKey: type))));
+        var response = Assert.IsType<DiscussionThreadResponse>(created.Value);
+        Assert.Equal(block, response.Property!.Target.BlockKey);
+        Assert.Equal(type, response.Property.Target.BlockTypeKey);
+        Assert.Equal("Block 1 · Text", response.Property.Target.BlockName);
+        Assert.IsType<NotFoundResult>(await author.Create(_resource.Kind, _resource.Key,
+            new("Forged key", null, new("title", "en-GB", null, "note", BlockKey: Guid.NewGuid(), BlockTypeKey: type))));
+        Assert.IsType<NotFoundResult>(await author.Create(_resource.Kind, _resource.Key,
+            new("Wrong type", null, new("title", "en-GB", null, "note", BlockKey: block, BlockTypeKey: Guid.NewGuid()))));
+        Assert.IsType<BadRequestObjectResult>(await author.Create(_resource.Kind, _resource.Key,
+            new("Incomplete anchor", null, new("title", "en-GB", null, "note", BlockKey: block))));
+        Assert.IsType<OkObjectResult>(await author.Create(_resource.Kind, _resource.Key,
+            new("Whole field", null, new("title", "en-GB", null, "note"))));
+        Assert.IsType<OkObjectResult>(await author.Create(_resource.Kind, _resource.Key,
+            new("Other block", null, new("title", "en-GB", null, "note", BlockKey: other, BlockTypeKey: type))));
+
+        async Task<DiscussionPage<DiscussionThreadResponse>> List(Guid? key) =>
+            Assert.IsType<DiscussionPage<DiscussionThreadResponse>>(Assert.IsType<OkObjectResult>(
+                await author.List(_resource.Kind, _resource.Key, take: 1, propertyAlias: "title", culture: "en-GB", blockKey: key)).Value);
+        var selected = await List(block);
+        Assert.Equal(1L, selected.Total);
+        Assert.Equal(response.ThreadKey, Assert.Single(selected.Items).ThreadKey);
+        Assert.Equal("Whole field", Assert.Single((await List(null)).Items).Body);
+        Assert.Equal("Other block", Assert.Single((await List(other)).Items).Body);
+
+        // A move changes the label, not the identity; deletion retains the original history.
+        _fields.Blocks[0] = new(block, type, "Block 3 · Text");
+        var moved = Assert.Single((await List(block)).Items);
+        Assert.Equal("Block 3 · Text", moved.Property!.Target.BlockName);
+        _fields.Blocks.RemoveAt(0);
+        Assert.IsType<NotFoundResult>(await author.List(_resource.Kind, _resource.Key, propertyAlias: "title", culture: "en-GB", blockKey: block));
+        var orphan = Assert.IsType<DiscussionThreadResponse>(Assert.IsType<OkObjectResult>(
+            await author.Find(_resource.Kind, _resource.Key, response.ThreadKey)).Value);
+        Assert.True(orphan.Property!.Target.Orphaned);
+        _fields.Denied.Add(_stranger);
+        Assert.IsType<NotFoundResult>(await Controller(_stranger).Blocks(_resource.Kind, _resource.Key, "title", "en-GB"));
+        Assert.IsType<NotFoundResult>(await Controller(_stranger).Find(_resource.Kind, _resource.Key, response.ThreadKey));
+        _access.Denied.Add(_stranger);
+        Assert.IsType<NotFoundResult>(await Controller(_stranger).Blocks(_resource.Kind, _resource.Key, "title", "en-GB"));
+    }
+
     private DiscussionThread Seed() => _store.CreateThread(_resource, new(_author, "Author"), "Request", property:
         new(_fields.Key, "Title", "en-GB", "change-request", _assignee, "Editor", "open"));
 
@@ -115,6 +163,7 @@ internal sealed class TestPropertyAccess : IDiscussionPropertyAccess
     public Guid Key { get; } = Guid.NewGuid();
     public HashSet<Guid> Denied { get; } = [];
     public string[]? VariantCultures { get; set; }
+    public List<DiscussionBlock> Blocks { get; } = [];
     public HashSet<(Guid Actor, string Culture)> DeniedCultures { get; } = [];
     public Task<bool> CanReadAsync(Guid actor, string? culture, CancellationToken cancellationToken) =>
         Task.FromResult(culture is null || (!Denied.Contains(actor) && !DeniedCultures.Contains((actor, culture))));
@@ -126,10 +175,19 @@ internal sealed class TestPropertyAccess : IDiscussionPropertyAccess
         string? culture, CancellationToken cancellationToken) =>
         Task.FromResult<PropertyDiscussionTarget?>(alias == "title" && !Denied.Contains(actor) &&
             string.Equals(culture, "en-GB", StringComparison.OrdinalIgnoreCase) ? new(Key, "Title", "en-GB", "title", "en-GB", null) : null);
+    public async Task<IReadOnlyList<DiscussionBlock>?> ListBlocksAsync(Guid actor, DiscussionResource resource, string alias,
+        string? culture, CancellationToken cancellationToken, Guid? expectedPropertyKey = null) =>
+        (expectedPropertyKey.HasValue && expectedPropertyKey.Value != Key) ||
+        await ResolveAsync(actor, resource, alias, culture, cancellationToken) is null ? null : Blocks.ToArray();
     public Task<PropertyDiscussionTarget> DescribeAsync(Guid actor, DiscussionResource resource,
-        PropertyDiscussion property, CancellationToken cancellationToken) =>
-        Task.FromResult(new PropertyDiscussionTarget(property.PropertyKey, property.PropertyName, property.Culture,
-            "title", property.Culture, null));
+        PropertyDiscussion property, CancellationToken cancellationToken)
+    {
+        DiscussionBlock? current = Blocks.FirstOrDefault(b => b.Key == property.BlockKey && b.TypeKey == property.BlockTypeKey);
+        bool orphaned = property.BlockKey.HasValue && current is null;
+        return Task.FromResult(new PropertyDiscussionTarget(property.PropertyKey, property.PropertyName, property.Culture,
+            orphaned ? null : "title", property.Culture, null, orphaned,
+            property.BlockKey, property.BlockTypeKey, current?.Name ?? property.BlockName));
+    }
     public Task<DiscussionActor?> FindAssigneeAsync(Guid actor, CancellationToken cancellationToken) =>
         Task.FromResult<DiscussionActor?>(new(actor, "Editor"));
 }

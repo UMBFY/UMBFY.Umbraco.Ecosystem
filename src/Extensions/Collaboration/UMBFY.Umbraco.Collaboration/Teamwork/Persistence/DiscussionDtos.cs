@@ -62,6 +62,15 @@ public sealed class DiscussionThreadDto
     [Column("propertyCulture"), Length(80), NullSetting(NullSetting = NullSettings.Null)]
     public string? PropertyCulture { get; set; }
 
+    [Column("blockKey"), NullSetting(NullSetting = NullSettings.Null)]
+    public Guid? BlockKey { get; set; }
+
+    [Column("blockTypeKey"), NullSetting(NullSetting = NullSettings.Null)]
+    public Guid? BlockTypeKey { get; set; }
+
+    [Column("blockName"), Length(256), NullSetting(NullSetting = NullSettings.Null)]
+    public string? BlockName { get; set; }
+
     [Column("requestType"), Length(24), NullSetting(NullSetting = NullSettings.Null)]
     public string? RequestType { get; set; }
 
@@ -86,7 +95,7 @@ public sealed class DiscussionThreadDto
     public DiscussionThread ToDomain() => new(ThreadKey, AuthorKey, AuthorName, Body, Resolved, Deleted, Version,
         DateTime.SpecifyKind(CreatedUtc, DateTimeKind.Utc), DateTime.SpecifyKind(UpdatedUtc, DateTimeKind.Utc),
         PropertyKey is Guid key ? new PropertyDiscussion(key, PropertyName ?? "Property", PropertyCulture,
-            RequestType ?? "note", AssigneeKey, AssigneeName, RequestState) : null,
+            RequestType ?? "note", AssigneeKey, AssigneeName, RequestState, BlockKey, BlockTypeKey, BlockName) : null,
         RequestType == "change-request" && AssigneeKey is Guid assigned
             ? new EditorialTask(assigned, AssigneeName ?? "Editor", RequestState ?? "open", TaskTitle,
                 TaskPriority ?? "normal", TaskDueDate) : null, ResourceCulture);

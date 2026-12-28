@@ -989,3 +989,111 @@ test("Conflict review compares another editor's saved changes without discarding
     await otherContext.close().catch(() => undefined);
   }
 });
+
+test("Saved block discussions survive reorder and preserve orphaned history", async ({ page }, testInfo) => {
+  const seed = await readSeed();
+  const key = seed.collaborationBlockPage;
+  if (!key) throw new Error("Missing disposable block collaboration fixture");
+  await login(page);
+  await openDocument(page, key);
+  const headers = { Authorization: "Bearer " + readRememberedBearer(page) };
+  const path = "/umbraco/management/api/v1/umbfy/collaboration/discussions/content/" + key;
+  const blockResponse = await page.request.get(path + "/blocks?alias=cards", { headers });
+  expect(blockResponse.ok()).toBe(true);
+  const blocks: Array<{ key: string; typeKey: string; name: string }> = await blockResponse.json();
+  expect(blocks).toHaveLength(2);
+  const first = blocks[0]!, second = blocks[1]!;
+  expect(first.key).not.toBe(second.key);
+
+  // Real native block action, not a programmatic mock or injected icon.
+  const cards = page.locator('[data-mark="property:cards"]');
+  const card = cards.locator("umb-block-list-entry").first();
+  await card.hover();
+  const action = card.locator('uui-button[data-mark="block-action:UMBFY.Collaboration.BlockDiscussionAction"]');
+  await expect(action).toBeVisible();
+  await capture(page, testInfo, "block-native-action");
+  await action.click();
+  const sidebar = page.locator("umbfy-property-discussion-modal");
+  await expect(sidebar.locator("header.field strong")).toHaveText("Cards / " + first.name);
+  await expect(sidebar.locator("select")).toHaveValue(first.key);
+  await expect(sidebar.getByText("No discussions for this block.", { exact: true })).toBeVisible();
+  await sidebar.locator('uui-button[label="Request change"]').click();
+  const body = "Please update the first saved card.";
+  await sidebar.locator('uui-textarea[label="Field discussion message"] textarea').fill(body);
+  await sidebar.locator('umbfy-assignee-input uui-button[label="Add assignee"]').click();
+  await chooseAssignee(page, "CI Field Editor");
+  await capture(page, testInfo, "block-change-request-sidebar");
+  const posted = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith(path));
+  await sidebar.locator('uui-button[label="Create field discussion"]').click();
+  const result = await posted;
+  expect(result.ok()).toBe(true);
+  const thread = await result.json();
+  expect(thread.property.target.blockKey).toBe(first.key);
+  expect(thread.property.target.blockTypeKey).toBe(first.typeKey);
+  await expect(sidebar.getByText(body, { exact: true })).toBeVisible();
+  await capture(page, testInfo, "block-request-activity");
+  await sidebar.locator('uui-button[label="Close field discussions"]').click();
+  await expect(sidebar).toHaveCount(0);
+
+  // The parent property and its sibling cannot see this discussion in their own lists.
+  for (const suffix of ["?propertyAlias=cards", "?propertyAlias=cards&blockKey=" + second.key]) {
+    const response = await page.request.get(path + suffix, { headers });
+    expect(response.ok()).toBe(true);
+    expect((await response.json()).total).toBe(0);
+  }
+
+  // A grid block can also be selected from the root field action, independent of the native preview.
+  const grid = page.locator('[data-mark="property:sections"]');
+  await grid.locator('uui-button[data-mark="open-property-actions"]').click();
+  await grid.locator('uui-menu-item[label="Field discussions / request change"]').click();
+  await expect(sidebar.locator("select option")).toHaveCount(3);
+  await sidebar.locator("select").selectOption({ index: 1 });
+  await expect(sidebar.locator("header.field strong")).toContainText("Sections / Block 1");
+  await sidebar.locator('uui-textarea[label="Field discussion message"] textarea').fill("Grid block note");
+  await capture(page, testInfo, "grid-block-note-sidebar");
+  await sidebar.locator('uui-button[label="Create field discussion"]').click();
+  await expect(sidebar.getByText("Grid block note", { exact: true })).toBeVisible();
+  await sidebar.locator('uui-button[label="Close field discussions"]').click();
+
+  // Persist the new ordering through the real Management API, then remove the first block.
+  const endpoint = "/umbraco/management/api/v1/document/" + key;
+  async function updateCards(remove: boolean) {
+    const response = await page.request.get(endpoint, { headers });
+    expect(response.ok()).toBe(true);
+    const doc = await response.json();
+    const values = doc.values.map((v: { alias: string; value: unknown }) => {
+      if (v.alias !== "cards") return v;
+      const value = typeof v.value === "string" ? JSON.parse(v.value) : v.value;
+      if (remove) {
+        value.layout["Umbraco.BlockList"] = value.layout["Umbraco.BlockList"].filter((b: { contentKey: string }) => b.contentKey !== first.key);
+        value.contentData = value.contentData.filter((b: { key: string }) => b.key !== first.key);
+        value.expose = value.expose.filter((b: { contentKey: string }) => b.contentKey !== first.key);
+      } else {
+        value.layout["Umbraco.BlockList"].reverse();
+      }
+      return { ...v, value: typeof v.value === "string" ? JSON.stringify(value) : value };
+    });
+    const saved = await page.request.put(endpoint, { headers, data: { template: doc.template, values, variants: doc.variants } });
+    expect(saved.ok()).toBe(true);
+  }
+  await updateCards(false);
+  const moved = await page.request.get(path + "/" + thread.threadKey, { headers });
+  expect(moved.ok()).toBe(true);
+  const movedThread = await moved.json();
+  expect(movedThread.property.target.blockKey).toBe(first.key);
+  expect(movedThread.property.target.blockName).toContain("Block 2");
+  expect(movedThread.property.target.orphaned).toBe(false);
+  await updateCards(true);
+  const removed = await page.request.get(path + "/" + thread.threadKey, { headers });
+  expect(removed.ok()).toBe(true);
+  expect((await removed.json()).property.target.orphaned).toBe(true);
+  expect((await page.request.get(path + "?propertyAlias=cards&blockKey=" + first.key, { headers })).status()).toBe(404);
+  await openDocument(page, key);
+  await page.getByRole("tab", { name: "Collaboration", exact: true }).click();
+  const workspace = page.locator("umbfy-collaboration-discussions");
+  await workspace.locator("button.thread").filter({ hasText: body }).click();
+  const details = page.locator("umbfy-discussion-catalog-modal");
+  await expect(details.getByText("Original block unavailable", { exact: true })).toBeVisible();
+  await expect(details.locator('uui-button[label="Open block field"]')).toHaveCount(0);
+  await capture(page, testInfo, "block-orphaned-history");
+});

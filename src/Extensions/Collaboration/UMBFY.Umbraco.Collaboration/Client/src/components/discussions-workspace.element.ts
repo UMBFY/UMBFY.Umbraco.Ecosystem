@@ -9,7 +9,7 @@ import {
 } from "../services/discussions-api.js";
 import { CollaborationResourceContextService } from "../services/collaboration-resource-context.service.js";
 
-import { discussionScopeLabel, requestTypeLabel, statusLabel } from "../services/property-discussion.model.js";
+import { discussionTargetLabel, discussionScopeLabel, requestTypeLabel, statusLabel } from "../services/property-discussion.model.js";
 
 import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import { DISCUSSION_CATALOG_MODAL } from "../services/discussion-catalog-modal.token.js";
@@ -306,7 +306,7 @@ export class CollaborationDiscussionsElement extends UmbLitElement {
             <button type="button" class="thread" data-task-deadline=${taskDeadline(thread.task, this.#deadlineClock.today)?.kind ?? nothing} aria-haspopup="dialog"
               ?disabled=${this._busy} @click=${() => void this.#openThread(thread)}>
               <strong>${thread.authorName}</strong>
-              ${thread.property ? html`<small>${thread.property.target.propertyName} · ${requestTypeLabel(thread.property.requestType)}</small>` : nothing}
+              ${thread.property ? html`<small>${discussionTargetLabel(thread.property.target)} · ${requestTypeLabel(thread.property.requestType)}</small>` : nothing}
               <small data-discussion-scope>${discussionScopeLabel(thread.property?.target, thread.resourceCulture)}</small>
               <span>${thread.deleted ? "Removed comment" : thread.task?.title ?? thread.body}</span>
               ${thread.task?.dueDate ? renderTaskDeadline(thread.task, this.#deadlineClock.today) : nothing}
