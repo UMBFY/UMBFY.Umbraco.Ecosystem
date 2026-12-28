@@ -10,9 +10,14 @@ on:
 # Jobs that need GitHub Actions services: (Redis/SQL Server Docker) stay on ubuntu-latest.
 
 jobs:
+  # Which areas this change can affect (scripts/ci/impact.sh). A pull request runs only the jobs and package steps
+  # those areas need; a push to develop, a manual run or missing history runs everything. Unknown paths, build
+  # settings, Shared, scripts, the validation host and this workflow also run everything.
   impact:
     runs-on: ubuntu-latest
     outputs:
+      full: ${{ steps.scope.outputs.full }}
+      packages: ${{ steps.scope.outputs.packages }}
       collaboration: ${{ steps.scope.outputs.collaboration }}
       starter: ${{ steps.scope.outputs.starter }}
       studio: ${{ steps.scope.outputs.studio }}
@@ -23,44 +28,30 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Determine specialised validation scope
+      - name: Self-test the scope rules
+        run: bash scripts/ci/impact.test.sh
+      - name: Determine validation scope
         id: scope
         shell: bash
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
           EVENT: ${{ github.event_name }}
         run: |
-          # Conservative first phase: only isolate Collaboration changes.
-          # All other paths, missing history and manual runs retain full validation.
-          isolated=false
-          if [[ "$EVENT" == pull_request || "$EVENT" == push ]] && [[ -n "$BASE" && -n "$HEAD" ]]; then
-            if [[ "$EVENT" == pull_request ]]; then
-              range="$BASE...$HEAD"
-            else
-              range="$BASE..$HEAD"
-            fi
-            if git diff --name-only --no-renames -z "$range" > "$RUNNER_TEMP/impact-paths"; then
-              isolated=true
-              count=0
-              while IFS= read -r -d '' path; do
-                count=$((count + 1))
-                case "$path" in
-                  src/Extensions/Collaboration/*) ;;
-                  *) isolated=false ;;
-                esac
-              done < "$RUNNER_TEMP/impact-paths"
-              if [[ "$count" == 0 ]]; then isolated=false; fi
-            fi
+          if [[ "$EVENT" == pull_request && -n "$BASE" && -n "$HEAD" ]] \
+             && git diff --name-only --no-renames "$BASE...$HEAD" > "$RUNNER_TEMP/changed"; then
+            echo "Changed files: $(wc -l < "$RUNNER_TEMP/changed")"
+            bash scripts/ci/impact.sh < "$RUNNER_TEMP/changed" | tee -a "$GITHUB_OUTPUT"
+          else
+            # Not a pull request, or its history could not be compared: run everything.
+            : > "$RUNNER_TEMP/none"
+            bash scripts/ci/impact.sh < "$RUNNER_TEMP/none" | tee -a "$GITHUB_OUTPUT"
           fi
-          echo "collaboration=true" >> "$GITHUB_OUTPUT"
-          for scope in starter studio transfer ecosystem; do
-            if [[ "$isolated" == true ]]; then
-              echo "$scope=false" >> "$GITHUB_OUTPUT"
-            else
-              echo "$scope=true" >> "$GITHUB_OUTPUT"
-            fi
-          done
+          {
+            echo "### CI scope"
+            echo
+            grep -E '^(full|packages)=' "$GITHUB_OUTPUT" | tail -2 | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # Primary build/test on GitHub-hosted Linux. Pack-Extension.ps1 runs each package's whole test project before
   # packing, and Collaboration's includes the Redis suites, so this job needs Redis: a service container, which
@@ -68,6 +59,7 @@ jobs:
   # The jobs that call scripts/ci (npm.cmd / npx.cmd, Windows x64 check) stay on windows-latest.
   # SQL Server persistence runs in ecosystem-sqlserver; the Redis suites also run on their own in ci-redis.
   ci:
+    needs: impact
     if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
     runs-on: ubuntu-latest
     services:
@@ -83,6 +75,10 @@ jobs:
     defaults:
       run:
         shell: pwsh
+    env:
+      FULL: ${{ needs.impact.outputs.full }}
+      PACKAGES: ${{ needs.impact.outputs.packages }}
+      ECOSYSTEM: ${{ needs.impact.outputs.ecosystem }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -94,10 +90,25 @@ jobs:
           cache: npm
 
       - run: npm ci
-      - run: npm run lint
-      - run: npm run check
-      - run: npm test
-      - run: npm run build
+      # Whole workspace when full, otherwise the backoffice clients of the affected packages.
+      - name: Client lint, type check, tests and build
+        run: |
+          if ($env:FULL -eq 'true') {
+            $scope = @('--workspaces', '--if-present')
+          } else {
+            $scope = @()
+            foreach ($name in ($env:PACKAGES -split ' ' | Where-Object { $_ })) {
+              $manifest = Get-ChildItem "src/Extensions/$name/UMBFY.Umbraco.$name/Client/package.json" -ErrorAction SilentlyContinue
+              if ($manifest) { $scope += @('--workspace', (Get-Content $manifest.FullName -Raw | ConvertFrom-Json).name) }
+            }
+            if ($scope.Count -eq 0) { Write-Host 'No backoffice client affected.'; exit 0 }
+            $scope += '--if-present'
+          }
+          foreach ($script in 'lint', 'check', 'test', 'build') {
+            Write-Host "npm run $script $scope"
+            npm run $script @scope
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
       - uses: actions/setup-dotnet@v4
         env:
@@ -106,30 +117,45 @@ jobs:
           global-json-file: global.json
 
       - run: dotnet restore UMBFY.Umbraco.Ecosystem.sln
-      - run: dotnet build UMBFY.Umbraco.Ecosystem.sln -c Release --no-restore
       # Exclude Redis- and SQL Server-dependent suites (covered by ubuntu-latest jobs below).
-      - run: >
-          dotnet test UMBFY.Umbraco.Ecosystem.sln -c Release --no-build
-          --filter "FullyQualifiedName!~SqlServerPersistenceTests&FullyQualifiedName!~RedisPresenceStoreTests&FullyQualifiedName!~DistributedPresenceIntegrationTests&FullyQualifiedName!~ProductionHardening"
-      - run: pwsh ./scripts/Pack-Extension.ps1 -Name Hub
-      - run: pwsh ./scripts/Validate-Package.ps1 -Name Hub
-      - run: pwsh ./scripts/Pack-Extension.ps1 -Name MediaOrder
-      - run: pwsh ./scripts/Validate-Package.ps1 -Name MediaOrder
-      - run: pwsh ./scripts/Pack-Extension.ps1 -Name Collaboration
-      - run: pwsh ./scripts/Validate-Package.ps1 -Name Collaboration
-      - run: pwsh ./scripts/Pack-Extension.ps1 -Name ContentGuard
-      - run: pwsh ./scripts/Validate-Package.ps1 -Name ContentGuard
-      - run: pwsh ./scripts/Pack-Extension.ps1 -Name SiteTransfer
-      - run: pwsh ./scripts/Validate-Package.ps1 -Name SiteTransfer
-      - run: pwsh ./scripts/Pack-Extension.ps1 -Name StarterKit
-      - run: pwsh ./scripts/Validate-Package.ps1 -Name StarterKit
-      - run: pwsh ./scripts/Pack-Extension.ps1 -Name PropertyRules
-      - run: pwsh ./scripts/Validate-Package.ps1 -Name PropertyRules
-      - run: pwsh ./scripts/Validate-StarterKit-CleanInstall.ps1 -UmbracoMajor Both
+      - name: Build and test
+        env:
+          FILTER: FullyQualifiedName!~SqlServerPersistenceTests&FullyQualifiedName!~RedisPresenceStoreTests&FullyQualifiedName!~DistributedPresenceIntegrationTests&FullyQualifiedName!~ProductionHardening
+        run: |
+          function Invoke-Checked { & dotnet @args; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
+          if ($env:FULL -eq 'true') {
+            Invoke-Checked build UMBFY.Umbraco.Ecosystem.sln -c Release --no-restore
+            Invoke-Checked test UMBFY.Umbraco.Ecosystem.sln -c Release --no-build --filter $env:FILTER
+            exit 0
+          }
+          # The solution's test projects for the affected areas, and always the architecture tests.
+          $solution = Get-Content UMBFY.Umbraco.Ecosystem.sln |
+            Select-String -Pattern '"([^"]+Tests?\.csproj)"' | ForEach-Object { $_.Matches[0].Groups[1].Value -replace '\\', '/' }
+          $prefixes = @('tests/UMBFY.Umbraco.Architecture.Tests/')
+          foreach ($name in ($env:PACKAGES -split ' ' | Where-Object { $_ })) { $prefixes += "src/Extensions/$name/tests/" }
+          if ($env:ECOSYSTEM -eq 'true') { $prefixes += @('tests/UMBFY.Ecosystem.', 'tests/UMBFY.Umbraco.Hub.Ecosystem.Tests/') }
+          $projects = @($solution | Where-Object { $p = $_; $prefixes | Where-Object { $p.StartsWith($_) } } | Sort-Object -Unique)
+          Write-Host "Test projects ($($projects.Count)):"; $projects | ForEach-Object { Write-Host "  $_" }
+          foreach ($project in $projects) { Invoke-Checked build $project -c Release --no-restore }
+          foreach ($project in $projects) { Invoke-Checked test $project -c Release --no-build --filter $env:FILTER }
+      - name: Pack and validate the affected packages
+        run: |
+          $affected = $env:PACKAGES -split ' '
+          foreach ($name in 'Hub', 'MediaOrder', 'Collaboration', 'ContentGuard', 'SiteTransfer', 'StarterKit', 'PropertyRules') {
+            if ($env:FULL -ne 'true' -and $affected -notcontains $name) { continue }
+            Write-Host "::group::$name"
+            pwsh ./scripts/Pack-Extension.ps1 -Name $name; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            pwsh ./scripts/Validate-Package.ps1 -Name $name; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Write-Host '::endgroup::'
+          }
+      - if: needs.impact.outputs.starter == 'true'
+        run: pwsh ./scripts/Validate-StarterKit-CleanInstall.ps1 -UmbracoMajor Both
 
   # Kept on ubuntu-latest: COL-08 RedisPresenceStore, DistributedPresence, and ProductionHardening
   # need Redis via GitHub Actions services: (Docker). Windows runners cannot run services: containers.
   ci-redis:
+    needs: impact
+    if: needs.impact.outputs.collaboration == 'true'
     runs-on: ubuntu-latest
     services:
       redis:
@@ -303,6 +329,8 @@ jobs:
   # Collaboration on SQL Server, for both Umbraco versions: package migrations, discussion stores and cleanup in a real
   # site. Without COLLABORATION_SQLSERVER_CONNECTION the same tests use SQLite, as in the ci job: keep it set here.
   collaboration-sqlserver:
+    needs: impact
+    if: needs.impact.outputs.collaboration == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
