@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- **"Run upgrade", Create website, Clone and the showcase finish even if the browser goes away.** They ran on the
+  request, so closing the tab, navigating away or a client timeout stopped the schema upgrade halfway
+  (`SK-07 … OperationCanceledException`, the site left upgrade-pending). They now stop only when the application shuts
+  down, and a run stopped that way is logged as a warning that resumes on the next start, not as a failure.
 - **Every choice made on the Theme reaches the website.** A choice picked in the backoffice (Button corners, Dark
   mode, Corners and every other list) is stored as a list of one, which the theme did not read: the old value stayed.
   Square button corners now give square buttons, and so on for each list on the Theme.

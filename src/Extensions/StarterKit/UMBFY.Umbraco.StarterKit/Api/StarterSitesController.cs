@@ -3,6 +3,7 @@ using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Hosting;
 using UMBFY.Umbraco.StarterKit.Composers;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
@@ -39,6 +40,7 @@ public sealed class StarterSitesController : ManagementApiControllerBase
     private readonly StarterKitProvisioningGate _gate;
     private readonly Licensing.IUmbfyLicensing _licensing;
     private readonly Licensing.IStarterKitAllowances _allowances;
+    private readonly IHostApplicationLifetime _lifetime;
 
     public StarterSitesController(
         IStarterSiteCatalog catalog,
@@ -52,8 +54,10 @@ public sealed class StarterSitesController : ManagementApiControllerBase
         IStarterKitSchemaUpgrader upgrader,
         StarterKitProvisioningGate gate,
         Licensing.IUmbfyLicensing licensing,
-        Licensing.IStarterKitAllowances allowances)
+        Licensing.IStarterKitAllowances allowances,
+        IHostApplicationLifetime lifetime)
     {
+        _lifetime = lifetime;
         _licensing = licensing;
         _allowances = allowances;
         _upgrader = upgrader;
@@ -67,6 +71,13 @@ public sealed class StarterSitesController : ManagementApiControllerBase
         _enquiries = enquiries;
         _security = security;
     }
+
+    /// <summary>
+    /// The token for work that changes the site (schema, imports, clones, showcase). It is not the request's: a
+    /// browser that closes, navigates away or times out must not stop a schema upgrade or an import halfway, which
+    /// left the site upgrade-pending or half-built. Only the application shutting down stops it.
+    /// </summary>
+    private CancellationToken SiteWork => _lifetime.ApplicationStopping;
 
     [HttpGet("")]
     [MapToApiVersion("1.0")]
@@ -138,7 +149,7 @@ public sealed class StarterSitesController : ManagementApiControllerBase
     [Authorize(Policy = AuthorizationPolicies.RequireAdminAccess)]
     [ProducesResponseType(typeof(StarterSiteImportResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(StarterSiteImportResponse), StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Create([FromBody] StarterSiteImportRequestModel model, CancellationToken cancellationToken)
+    public async Task<IActionResult> Create([FromBody] StarterSiteImportRequestModel model)
     {
         // 0.99: only kits and looks the plan includes can be used to create a site.
         Licensing.UmbfyEntitlements entitlements = _licensing.ForBackoffice(Request.Host.Host);
@@ -150,7 +161,7 @@ public sealed class StarterSitesController : ManagementApiControllerBase
 
         // A plan that limits websites (a free plan) is counted by the UMBFY portal; its pages are part of the website.
         Licensing.StarterKitAllowanceReservation website = await _allowances
-            .ReserveAsync(Licensing.StarterKitAllowanceKeys.Websites, [Guid.NewGuid().ToString("D")], cancellationToken)
+            .ReserveAsync(Licensing.StarterKitAllowanceKeys.Websites, [Guid.NewGuid().ToString("D")], SiteWork)
             .ConfigureAwait(false);
         if (!website.Allowed)
         {
@@ -163,7 +174,7 @@ public sealed class StarterSitesController : ManagementApiControllerBase
         try
         {
             result = await _importer
-                .ImportAsync(new StarterSiteImportRequest(model.KitId, model.ThemeId, model.SiteName, model.Hostname), userId, cancellationToken)
+                .ImportAsync(new StarterSiteImportRequest(model.KitId, model.ThemeId, model.SiteName, model.Hostname), userId, SiteWork)
                 .ConfigureAwait(false);
         }
         catch
@@ -178,7 +189,7 @@ public sealed class StarterSitesController : ManagementApiControllerBase
         if (result.Success && model.CreateEditorGroup && result.HomeKey is { } homeKey)
         {
             EditorGroupResult group = await _provisioning
-                .CreateEditorGroupAsync(homeKey, CurrentUserKey(_security), result.MediaFolderKey, cancellationToken)
+                .CreateEditorGroupAsync(homeKey, CurrentUserKey(_security), result.MediaFolderKey, SiteWork)
                 .ConfigureAwait(false);
             editorGroup = group.Name;
             if (!group.Success)
@@ -191,7 +202,7 @@ public sealed class StarterSitesController : ManagementApiControllerBase
         if (result.Success && model.IncludeComponentShowcase && result.HomeKey is { } showcaseHome)
         {
             ShowcaseInstallResult showcase = await _showcase
-                .InstallAsync(showcaseHome, userId, cancellationToken)
+                .InstallAsync(showcaseHome, userId, SiteWork)
                 .ConfigureAwait(false);
             showcaseInstalled = showcase.Success;
             warnings.AddRange(showcase.Warnings);
@@ -230,11 +241,11 @@ public sealed class StarterSitesController : ManagementApiControllerBase
     [Authorize(Policy = AuthorizationPolicies.RequireAdminAccess)]
     [ProducesResponseType(typeof(ShowcaseInstallResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ShowcaseInstallResult), StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> InstallShowcase(Guid homeKey, CancellationToken cancellationToken)
+    public async Task<IActionResult> InstallShowcase(Guid homeKey)
     {
         int userId = _security.BackOfficeSecurity?.CurrentUser?.Id ?? -1;
         using IDisposable demoPages = _allowances.SuppressPages(); // demonstration pages do not count as the site's pages
-        ShowcaseInstallResult result = await _showcase.InstallAsync(homeKey, userId, cancellationToken).ConfigureAwait(false);
+        ShowcaseInstallResult result = await _showcase.InstallAsync(homeKey, userId, SiteWork).ConfigureAwait(false);
         return result.Success ? Ok(result) : BadRequest(result);
     }
 
@@ -244,10 +255,10 @@ public sealed class StarterSitesController : ManagementApiControllerBase
     [Authorize(Policy = AuthorizationPolicies.RequireAdminAccess)]
     [ProducesResponseType(typeof(ShowcaseRemovalResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ShowcaseRemovalResult), StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> RemoveShowcase(Guid homeKey, CancellationToken cancellationToken)
+    public async Task<IActionResult> RemoveShowcase(Guid homeKey)
     {
         int userId = _security.BackOfficeSecurity?.CurrentUser?.Id ?? -1;
-        ShowcaseRemovalResult result = await _showcase.RemoveAsync(homeKey, userId, cancellationToken).ConfigureAwait(false);
+        ShowcaseRemovalResult result = await _showcase.RemoveAsync(homeKey, userId, SiteWork).ConfigureAwait(false);
         return result.Success ? Ok(result) : BadRequest(result);
     }
 
@@ -268,10 +279,10 @@ public sealed class StarterSitesController : ManagementApiControllerBase
     [Authorize(Policy = AuthorizationPolicies.RequireAdminAccess)]
     [ProducesResponseType(typeof(SiteCloneResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(SiteCloneResponse), StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Clone([FromBody] SiteCloneRequestModel model, CancellationToken cancellationToken)
+    public async Task<IActionResult> Clone([FromBody] SiteCloneRequestModel model)
     {
         Licensing.StarterKitAllowanceReservation website = await _allowances
-            .ReserveAsync(Licensing.StarterKitAllowanceKeys.Websites, [Guid.NewGuid().ToString("D")], cancellationToken)
+            .ReserveAsync(Licensing.StarterKitAllowanceKeys.Websites, [Guid.NewGuid().ToString("D")], SiteWork)
             .ConfigureAwait(false);
         if (!website.Allowed)
         {
@@ -287,7 +298,7 @@ public sealed class StarterSitesController : ManagementApiControllerBase
                     new SiteCloneRequest(model.SourceHomeKey, model.SiteName, model.Hostnames, model.PrimaryDomain, model.StagingDomains, model.CreateEditorGroup),
                     userId,
                     CurrentUserKey(_security),
-                    cancellationToken)
+                    SiteWork)
                 .ConfigureAwait(false);
         }
         catch
@@ -327,12 +338,12 @@ public sealed class StarterSitesController : ManagementApiControllerBase
     [Authorize(Policy = AuthorizationPolicies.RequireAdminAccess)]
     [ProducesResponseType(typeof(SchemaUpgradeRun), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(SchemaUpgradeRun), StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> RunSchemaUpgrade(CancellationToken cancellationToken)
+    public async Task<IActionResult> RunSchemaUpgrade()
     {
         _gate.Close();
         try
         {
-            SchemaUpgradeRun run = await _upgrader.RunAsync(force: true, cancellationToken).ConfigureAwait(false);
+            SchemaUpgradeRun run = await _upgrader.RunAsync(force: true, SiteWork).ConfigureAwait(false);
             return run.Success ? Ok(run) : BadRequest(run);
         }
         finally
