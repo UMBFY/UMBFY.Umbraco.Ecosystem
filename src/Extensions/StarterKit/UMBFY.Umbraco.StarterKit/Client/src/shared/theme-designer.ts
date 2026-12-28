@@ -320,7 +320,7 @@ export const LOGO_SIZES: ReadonlyArray<{ id: NonNullable<Logo["size"]>; name: st
 export const DEFAULT_RECIPE: ThemeRecipe = {
   schemaVersion: 2,
   colors: { primary: "#2563EB", background: "white" },
-  fonts: { heading: { id: "system:sans" }, body: { id: "system:sans" }, hosting: "google" },
+  fonts: { heading: { id: "system:sans" }, body: { id: "system:sans" }, hosting: "self" },
   type: { baseSize: 16, scale: "balanced", headingWeight: 700, uppercaseHeadings: false, lineHeight: "normal" },
   shape: { corners: "soft", buttons: "rounded", buttonCase: "normal", shadows: "subtle" },
   layout: { width: "standard", density: "balanced" },

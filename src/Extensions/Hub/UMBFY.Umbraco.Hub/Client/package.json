@@ -1,7 +1,7 @@
 {
   "name": "@umbfy/umbraco-hub",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('../wwwroot/App_Plugins/UMBFY.Hub',{recursive:true,force:true})\"",

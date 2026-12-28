@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using UMBFY.Umbraco.StarterKit.Components.Links;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 
 namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Privacy;
@@ -81,16 +82,17 @@ public sealed record UmbfyConsentSettings(
     string? AnalyticsId,
     string? AnalyticsHost,
     bool ShowBanner,
-    string BannerText,
+    string? BannerText,
     UmbfyLink? PolicyLink,
     string? Problem)
 {
+    /// <summary>English default of <see cref="FormTexts.CookieText"/>, used when the editor wrote no text of their own.</summary>
     public const string DefaultBannerText =
         "We use cookies to understand how our website is used and to improve it. " +
         "You can accept or reject them — the website works either way.";
 
     public static UmbfyConsentSettings Disabled { get; } =
-        new(AnalyticsProvider.None, null, null, false, DefaultBannerText, null, null);
+        new(AnalyticsProvider.None, null, null, false, null, null, null);
 
     /// <summary>Marketing and behaviour-analytics tags (Site Settings › Marketing).</summary>
     public UmbfyMarketingPixels Pixels { get; init; } = UmbfyMarketingPixels.None;
@@ -125,20 +127,28 @@ public static partial class UmbfyConsentSettingsFactory
 
         string? text = values.Text(SiteBuilderAliases.CookieBannerText);
         UmbfyMarketingPixels pixels = UmbfyMarketingPixelsFactory.Create(values);
-        bool banner = values.Bool(SiteBuilderAliases.CookieBanner) || AnalyticsProviders.RequiresConsent(provider) || pixels.Any;
         string? problems = string.Join(" ", new[] { problem }.Concat(pixels.Problems).Where(p => p is not null));
         return new UmbfyConsentSettings(
             provider,
             id,
             host,
-            banner,
-            string.IsNullOrWhiteSpace(text) ? UmbfyConsentSettings.DefaultBannerText : text.Trim(),
+            ShowsBanner(values),
+            string.IsNullOrWhiteSpace(text) ? null : text.Trim(),
             policy,
             problems.Length == 0 ? null : problems)
         {
             Pixels = pixels,
         };
     }
+
+    /// <summary>Whether visitors are asked for consent: a tool that needs it is set up, or the editor switched the banner on.</summary>
+    public static bool ShowsBanner(UmbfySettingsChain values) =>
+        values.Bool(SiteBuilderAliases.CookieBanner) ||
+        AnalyticsProviders.RequiresConsent(Validate(
+            AnalyticsProviders.Parse(values.Text(SiteBuilderAliases.AnalyticsProvider)),
+            values.Text(SiteBuilderAliases.AnalyticsId),
+            values.Text(SiteBuilderAliases.AnalyticsHost)).Provider) ||
+        UmbfyMarketingPixelsFactory.Create(values).Any;
 
     /// <summary>
     /// Checks the ID and server for the provider. Invalid values switch analytics off (and report why)
@@ -247,8 +257,9 @@ public static class UmbfyConsentMarkup
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
-    public static string Render(UmbfyConsentSettings settings, bool isPreview)
+    public static string Render(UmbfyConsentSettings settings, bool isPreview, FormTexts? texts = null)
     {
+        texts ??= FormTexts.Default;
         if (!settings.IsActive)
         {
             return isPreview && settings.Problem is { } problem ? PreviewNote(problem) : string.Empty;
@@ -298,10 +309,10 @@ public static class UmbfyConsentMarkup
 
         if (settings.ShowBanner)
         {
-            sb.Append(Banner(settings));
+            sb.Append(Banner(settings, texts));
         }
 
-        sb.Append("<script type=\"module\" src=\"").Append(ScriptPath).Append("\"></script>\n");
+        sb.Append("<script type=\"module\" src=\"").Append(StarterKitAssets.Url("umbfy-consent.js")).Append("\"></script>\n");
         return sb.ToString();
     }
 
@@ -314,13 +325,13 @@ public static class UmbfyConsentMarkup
         _ => "none",
     };
 
-    private static string Banner(UmbfyConsentSettings settings)
+    private static string Banner(UmbfyConsentSettings settings, FormTexts t)
     {
         StringBuilder sb = new();
-        sb.Append("<section class=\"umbfy-consent\" id=\"umbfy-consent\" role=\"dialog\" aria-modal=\"false\" aria-labelledby=\"umbfy-consent-title\" aria-describedby=\"umbfy-consent-text\" hidden>\n")
+        sb.Append("<section class=\"umbfy-consent\" id=\"umbfy-consent\" role=\"dialog\" aria-modal=\"false\" aria-labelledby=\"umbfy-consent-title\" aria-describedby=\"umbfy-consent-text\" data-umbfy-reopen=\"").Append(E(t[FormTexts.CookieSettings])).Append("\" hidden>\n")
           .Append("<div class=\"umbfy-consent__inner\">\n")
-          .Append("<h2 class=\"umbfy-consent__title\" id=\"umbfy-consent-title\">Cookies</h2>\n")
-          .Append("<p class=\"umbfy-consent__text\" id=\"umbfy-consent-text\">").Append(E(settings.BannerText));
+          .Append("<h2 class=\"umbfy-consent__title\" id=\"umbfy-consent-title\">").Append(E(t[FormTexts.CookieTitle])).Append("</h2>\n")
+          .Append("<p class=\"umbfy-consent__text\" id=\"umbfy-consent-text\">").Append(E(settings.BannerText ?? t[FormTexts.CookieText]));
         if (settings.PolicyLink is { } link)
         {
             sb.Append(" <a class=\"umbfy-consent__policy\" href=\"").Append(E(link.Href)).Append('"');
@@ -329,26 +340,29 @@ public static class UmbfyConsentMarkup
                 sb.Append(" target=\"").Append(E(link.Target)).Append("\" rel=\"noopener\"");
             }
 
-            sb.Append('>').Append(E(string.IsNullOrWhiteSpace(link.Label) ? "Cookie policy" : link.Label)).Append("</a>");
+            sb.Append('>').Append(E(string.IsNullOrWhiteSpace(link.Label) ? t[FormTexts.CookiePolicy] : link.Label)).Append("</a>");
         }
 
         sb.Append("</p>\n")
           .Append("<form class=\"umbfy-consent__choices\" id=\"umbfy-consent-choices\" hidden>\n")
-          .Append("<fieldset><legend class=\"umbfy-visually-hidden\">Cookie categories</legend>\n")
-          .Append("<label class=\"umbfy-consent__choice\"><input type=\"checkbox\" checked disabled /> <span><strong>Necessary</strong> — keeps the website working and secure. Always on.</span></label>\n")
-          .Append("<label class=\"umbfy-consent__choice\"><input type=\"checkbox\" name=\"analytics\" /> <span><strong>Analytics</strong> — anonymous statistics that help us improve the website.</span></label>\n")
-          .Append("<label class=\"umbfy-consent__choice\"><input type=\"checkbox\" name=\"marketing\" /> <span><strong>Marketing</strong> — personalised advertising and embedded third-party content.</span></label>\n")
+          .Append("<fieldset><legend class=\"umbfy-visually-hidden\">").Append(E(t[FormTexts.CookieCategories])).Append("</legend>\n")
+          .Append("<label class=\"umbfy-consent__choice\"><input type=\"checkbox\" checked disabled /> <span>").Append(Category(t, FormTexts.CookieNecessary, FormTexts.CookieNecessaryHelp)).Append("</span></label>\n")
+          .Append("<label class=\"umbfy-consent__choice\"><input type=\"checkbox\" name=\"analytics\" /> <span>").Append(Category(t, FormTexts.CookieAnalytics, FormTexts.CookieAnalyticsHelp)).Append("</span></label>\n")
+          .Append("<label class=\"umbfy-consent__choice\"><input type=\"checkbox\" name=\"marketing\" /> <span>").Append(Category(t, FormTexts.CookieMarketing, FormTexts.CookieMarketingHelp)).Append("</span></label>\n")
           .Append("</fieldset>\n")
           .Append("</form>\n")
           .Append("<div class=\"umbfy-consent__actions\">\n")
           // Accept and reject are equally prominent (same style, same size, same level).
-          .Append("<button type=\"button\" class=\"umbfy-btn umbfy-btn--primary umbfy-consent__button\" data-umbfy-consent=\"reject\">Reject all</button>\n")
-          .Append("<button type=\"button\" class=\"umbfy-btn umbfy-btn--primary umbfy-consent__button\" data-umbfy-consent=\"accept\">Accept all</button>\n")
-          .Append("<button type=\"button\" class=\"umbfy-btn umbfy-btn--outline umbfy-consent__button\" data-umbfy-consent=\"customise\" aria-controls=\"umbfy-consent-choices\" aria-expanded=\"false\">Customise</button>\n")
-          .Append("<button type=\"button\" class=\"umbfy-btn umbfy-btn--outline umbfy-consent__button\" data-umbfy-consent=\"save\" hidden>Save choices</button>\n")
+          .Append("<button type=\"button\" class=\"umbfy-btn umbfy-btn--primary umbfy-consent__button\" data-umbfy-consent=\"reject\">").Append(E(t[FormTexts.CookieReject])).Append("</button>\n")
+          .Append("<button type=\"button\" class=\"umbfy-btn umbfy-btn--primary umbfy-consent__button\" data-umbfy-consent=\"accept\">").Append(E(t[FormTexts.CookieAccept])).Append("</button>\n")
+          .Append("<button type=\"button\" class=\"umbfy-btn umbfy-btn--outline umbfy-consent__button\" data-umbfy-consent=\"customise\" aria-controls=\"umbfy-consent-choices\" aria-expanded=\"false\">").Append(E(t[FormTexts.CookieCustomise])).Append("</button>\n")
+          .Append("<button type=\"button\" class=\"umbfy-btn umbfy-btn--outline umbfy-consent__button\" data-umbfy-consent=\"save\" hidden>").Append(E(t[FormTexts.CookieSave])).Append("</button>\n")
           .Append("</div>\n</div>\n</section>\n");
         return sb.ToString();
     }
+
+    private static string Category(FormTexts t, string name, string help) =>
+        "<strong>" + E(t[name]) + "</strong> — " + E(t[help]);
 
     private static string PreviewNote(string problem) =>
         "<div class=\"umbfy-preview-note\" role=\"note\">Tracking settings need attention: " + E(problem) +

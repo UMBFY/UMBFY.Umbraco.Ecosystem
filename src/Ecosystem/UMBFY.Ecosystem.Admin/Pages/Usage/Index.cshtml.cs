@@ -5,7 +5,7 @@ using UMBFY.Ecosystem.Application.Contracts;
 
 namespace UMBFY.Ecosystem.Admin.Pages.Usage;
 
-/// <summary>Anonymous usage statistics from websites that opted in (aggregates only; no list of sites).</summary>
+/// <summary>Which packages websites use: connected websites by licence, and anonymous statistics from sites that opted in.</summary>
 public class IndexModel : PageModel
 {
     private readonly IAdminApiClient _api;
@@ -17,6 +17,8 @@ public class IndexModel : PageModel
 
     public AdminUsageSummaryDto? Summary { get; private set; }
 
+    public AdminConnectedUsageDto? Connected { get; private set; }
+
     public string? ErrorMessage { get; private set; }
 
     public static IReadOnlyList<int> DayOptions { get; } = [7, 30, 90, 365];
@@ -26,6 +28,7 @@ public class IndexModel : PageModel
         Days = DayOptions.Contains(Days) ? Days : 30;
         try
         {
+            Connected = await _api.GetConnectedUsageAsync(Days, cancellationToken).ConfigureAwait(false);
             Summary = await _api.GetUsageAsync(Days, cancellationToken).ConfigureAwait(false);
         }
         catch (AdminApiException ex)

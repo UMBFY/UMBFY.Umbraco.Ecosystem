@@ -20,6 +20,8 @@
  * Without JavaScript the CSS falls back to hover / focus-within dropdowns and an expanded drawer.
  */
 (() => {
+  // The website's own translations (Translation › Umbfy.Forms); without them the English texts below are used.
+  const texts = JSON.parse(document.getElementById("umbfy-texts")?.textContent || "{}");
   const root = document.documentElement;
   root.classList.add("umbfy-js");
 
@@ -136,7 +138,7 @@
       button.setAttribute("aria-expanded", open ? "true" : "false");
       // Only the header button carries "Open menu"; the dock's entry keeps its visible "Menu" label.
       const label = button.querySelector(":scope > .umbfy-visually-hidden:not(.umbfy-dock__label)");
-      if (label) label.textContent = open ? "Close menu" : "Open menu";
+      if (label) label.textContent = open ? (texts.menuClose ?? "Close menu") : (texts.menuOpen ?? "Open menu");
     });
   };
 

@@ -655,7 +655,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             return;
         }
 
-        Attempt<ContentTypeOperationStatus> update = await _contentTypes.UpdateAsync(contentType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        Attempt<ContentTypeOperationStatus> update = await UpdateTypeAsync(contentType).ConfigureAwait(false);
         if (update.Success)
         {
             created.Add(contentType.Alias + ":tabs");

@@ -22,6 +22,6 @@
     <ProjectReference Include="..\..\..\MediaOrder\UMBFY.Umbraco.MediaOrder\UMBFY.Umbraco.MediaOrder.csproj" />
     <ProjectReference Include="..\..\..\Collaboration\UMBFY.Umbraco.Collaboration\UMBFY.Umbraco.Collaboration.csproj" />
     <ProjectReference Include="..\..\..\ContentGuard\UMBFY.Umbraco.ContentGuard\UMBFY.Umbraco.ContentGuard.csproj" />
-    <ProjectReference Include="..\..\..\EnvironmentManager\UMBFY.Umbraco.EnvironmentManager\UMBFY.Umbraco.EnvironmentManager.csproj" />
+    <ProjectReference Include="..\..\..\SiteTransfer\UMBFY.Umbraco.SiteTransfer\UMBFY.Umbraco.SiteTransfer.csproj" />
   </ItemGroup>
 </Project>

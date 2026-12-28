@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Components.Links;
 using UMBFY.Umbraco.StarterKit.Components.Rendering;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Privacy;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
@@ -25,8 +26,8 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 public static class UmbfyHtmlHelperExtensions
 {
     internal const string SiteContextKey = "__umbfy_site_context";
-    private const string ComponentsStylesheet = StarterKitConstants.StaticAssetsPath + "umbfy-site.css";
-    private const string IconsStylesheet = StarterKitConstants.StaticAssetsPath + "umbfy-icons.css";
+    private static readonly string ComponentsStylesheet = StarterKitAssets.Url("umbfy-site.css");
+    private static readonly string IconsStylesheet = StarterKitAssets.Url("umbfy-icons.css");
 
     /// <summary>Site context for the current page (cached per request).</summary>
     public static async Task<UmbfySiteContext> UmbfySiteAsync(this IHtmlHelper html, IPublishedContent? page = null)
@@ -122,6 +123,12 @@ public static class UmbfyHtmlHelperExtensions
         {
             sb.Append("<link rel=\"canonical\" href=\"").Append(E(seo.CanonicalUrl)).Append("\" />\n");
             sb.Append("<meta property=\"og:url\" content=\"").Append(E(seo.CanonicalUrl)).Append("\" />\n");
+        }
+
+        // ADR-0023: each language version of the page, so search engines show visitors their own.
+        foreach (UmbfyAlternateLink alternate in seo.Alternates)
+        {
+            sb.Append("<link rel=\"alternate\" hreflang=\"").Append(E(alternate.Culture)).Append("\" href=\"").Append(E(alternate.Url)).Append("\" />\n");
         }
 
         sb.Append("<meta property=\"og:type\" content=\"").Append(E(seo.OgType)).Append("\" />\n");
@@ -311,6 +318,7 @@ public static class UmbfyHtmlHelperExtensions
     public static async Task<IHtmlContent> UmbfyHeaderAsync(this IHtmlHelper html)
     {
         UmbfySiteContext site = await html.UmbfySiteAsync().ConfigureAwait(false);
+        using IDisposable texts = VisitorTexts.Use(site.Render.Texts);
         IFoundationMarkupRenderer markup = html.ViewContext.HttpContext.RequestServices.GetRequiredService<IFoundationMarkupRenderer>();
         if (site.HeaderLayout is { } layout && site.MenuFor is { } menuFor)
         {
@@ -335,6 +343,7 @@ public static class UmbfyHtmlHelperExtensions
     public static async Task<IHtmlContent> UmbfyBreadcrumbsAsync(this IHtmlHelper html, bool inBanner = false)
     {
         UmbfySiteContext site = await html.UmbfySiteAsync().ConfigureAwait(false);
+        using IDisposable texts = VisitorTexts.Use(site.Render.Texts);
         // A transparent header overlays the opening Hero; "After header" crumbs would sit underneath it.
         // In-banner / after-banner / before-footer placements still render.
         bool underTransparentHeader = site.Header.Configuration.Transparent
@@ -375,6 +384,7 @@ public static class UmbfyHtmlHelperExtensions
     public static async Task<IHtmlContent> UmbfyFooterAsync(this IHtmlHelper html)
     {
         UmbfySiteContext site = await html.UmbfySiteAsync().ConfigureAwait(false);
+        using IDisposable texts = VisitorTexts.Use(site.Render.Texts);
         IFoundationMarkupRenderer markup = html.ViewContext.HttpContext.RequestServices.GetRequiredService<IFoundationMarkupRenderer>();
         if (site.FooterLayout is { } layout)
         {
@@ -412,7 +422,10 @@ public static class UmbfyHtmlHelperExtensions
 
         IUmbfyLinkResolver links = html.ViewContext.HttpContext.RequestServices.GetRequiredService<IUmbfyLinkResolver>();
         UmbfyConsentSettings settings = UmbfyConsentSettingsFactory.Create(site.Settings.Values, links);
-        return new HtmlString(UmbfyConsentMarkup.Render(settings, site.IsNonPublic));
+        return new HtmlString(UmbfyConsentMarkup.Render(
+            settings,
+            site.IsNonPublic,
+            site.Render.Texts));
     }
 
     /// <summary>
@@ -423,9 +436,10 @@ public static class UmbfyHtmlHelperExtensions
     /// </summary>
     public static IHtmlContent UmbfyScripts(this IHtmlHelper html) =>
         new HtmlString(
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-mobile-nav.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-back-to-top.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-enhance.js\"></script>\n");
+            VisitorTexts.ScriptData(CachedSite(html)?.Render.Texts ?? FormTexts.Default) +
+            "<script type=\"module\" src=\"" + StarterKitAssets.Url("umbfy-mobile-nav.js") + "\"></script>\n" +
+            "<script type=\"module\" src=\"" + StarterKitAssets.Url("umbfy-back-to-top.js") + "\"></script>\n" +
+            "<script type=\"module\" src=\"" + StarterKitAssets.Url("umbfy-enhance.js") + "\"></script>\n");
 
     /// <summary>
     /// True when the page's first block already provides an h1 (a Hero), so the layout does not add
@@ -468,6 +482,10 @@ public static class UmbfyHtmlHelperExtensions
     /// </summary>
     private static string Integrity(string? integrity) =>
         string.IsNullOrWhiteSpace(integrity) ? string.Empty : " integrity=\"" + E(integrity) + "\" crossorigin=\"anonymous\"";
+
+    /// <summary>The page's site context when something on the page already asked for it.</summary>
+    private static UmbfySiteContext? CachedSite(IHtmlHelper? html) =>
+        html?.ViewContext.HttpContext.Items.TryGetValue(SiteContextKey, out object? cached) == true ? cached as UmbfySiteContext : null;
 
     private static IUmbfyBlockRenderer Renderer(IHtmlHelper html) =>
         html.ViewContext.HttpContext.RequestServices.GetRequiredService<IUmbfyBlockRenderer>();

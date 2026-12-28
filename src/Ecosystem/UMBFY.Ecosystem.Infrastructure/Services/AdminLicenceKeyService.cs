@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Catalog;
 using UMBFY.Ecosystem.Application.Contracts;
+using UMBFY.Ecosystem.Application.Services;
 using UMBFY.Ecosystem.Domain.Entities;
 using UMBFY.Ecosystem.Domain.Enums;
 using UMBFY.Ecosystem.Infrastructure.Licensing;
@@ -51,9 +52,9 @@ public sealed class AdminLicenceKeyService : IAdminLicenceKeyService
         foreach (var row in plans)
         {
             IReadOnlyList<AdminCapabilityOptionDto> catalog = PackageCapabilityCatalog.For(row.product.PackageId);
-            if (catalog.Count == 0)
+            if (catalog.Count == 0 || row.plan.BillingType == BillingType.Free)
             {
-                continue; // offline keys are for products that license features per plan
+                continue; // offline keys are for paid plans of products that license features per plan
             }
 
             int optional = catalog.Count(c => !c.Core);
@@ -116,6 +117,18 @@ public sealed class AdminLicenceKeyService : IAdminLicenceKeyService
             throw new ArgumentException("Enter the production domain, e.g. example.com (local development hosts never need a licence).", nameof(request));
         }
 
+        if (plan.BillingType == BillingType.Free)
+        {
+            throw new ArgumentException("A free plan needs a connected website, so it has no offline keys.", nameof(request));
+        }
+
+        if (plan.InstallationLimit > 0 && domains.Length > plan.InstallationLimit)
+        {
+            throw new ArgumentException(
+                $"{plan.Name} covers {plan.InstallationLimit} domain{(plan.InstallationLimit == 1 ? string.Empty : "s")}, and {domains.Length} were entered. Remove some, or raise the number on the plan.",
+                nameof(request));
+        }
+
         string[] hosts = (request.NonProductionHosts ?? []).Select(UmbfyLicenseHosts.Normalize).Where(h => h.Length > 0).Distinct().ToArray();
         DateTimeOffset now = _time.GetUtcNow();
         if (request.ExpiresUtc <= now)
@@ -137,7 +150,11 @@ public sealed class AdminLicenceKeyService : IAdminLicenceKeyService
         string? customer = string.IsNullOrWhiteSpace(request.CustomerName) ? null : request.CustomerName.Trim();
 
         string key = await UmbfyLicenseKeyWriter.WriteAsync(
-                new UmbfyLicenseKeyRequest(product.PackageId, licenceId, plan.Name, capabilities, now, request.ExpiresUtc, customer, domains, hosts),
+                new UmbfyLicenseKeyRequest(product.PackageId, licenceId, plan.Name, capabilities, now, request.ExpiresUtc, customer, domains, hosts)
+                {
+                    SiteAllowance = plan.InstallationLimit > 0 ? plan.InstallationLimit : null,
+                    Limits = AllowanceRules.Parse(plan.AllowancesJson),
+                },
                 signer,
                 cancellationToken)
             .ConfigureAwait(false);

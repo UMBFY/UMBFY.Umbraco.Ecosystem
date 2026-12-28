@@ -294,11 +294,23 @@ public static class ThemeRecipeBuilder
             4.5);
         string heading = c.Heading ?? text;
 
-        string link = ColorMath.EnsureContrast(primary, page, 4.5);
+        // The primary colour as text (links, eyebrows, outline buttons), also on the subtle section surface and on a
+        // band tinted with the primary itself.
+        string OnSurfaces(string colour)
+        {
+            foreach (string behind in new[] { page, surface, surfaceSecondary, ColorMath.Mix(page, primary, 0.08) })
+            {
+                colour = ColorMath.EnsureContrast(colour, behind, 4.5);
+            }
+
+            return colour;
+        }
+
+        string link = OnSurfaces(primary);
         string secondary = c.Secondary ?? ColorMath.Mix(primary, text, 0.55);
         string accent = c.Accent ?? c.Secondary ?? ColorMath.Mix(primary, "#F59E0B", 0.35);
         string primaryHover = c.PrimaryHover ?? ColorMath.Shade(primary, 0.14);
-        string linkHover = c.LinkHover ?? ColorMath.EnsureContrast(ColorMath.Shade(link, 0.18), page, 4.5);
+        string linkHover = c.LinkHover ?? OnSurfaces(ColorMath.Shade(link, 0.18));
 
         string dark = c.Dark ?? ColorMath.EnsureContrast(ColorMath.Mix(primary, NearBlack, 0.72), "#FFFFFF", 12);
         string onDark = ColorMath.EnsureContrast("#F8FAFC", dark, 7);
@@ -352,9 +364,14 @@ public static class ThemeRecipeBuilder
         string lineHeight = t.LineHeight switch { "tight" => "1.45", "relaxed" => "1.75", _ => "1.6" };
         int bold = Math.Max(t.HeadingWeight, 600);
 
+        // Heading line height (Advanced): every level keeps its graded value, tighter or looser as a whole. The levels
+        // set their own line height, which the heading tags read before the theme-wide one, so the choice has to be
+        // applied here or it never shows.
+        double HeadingLh(double lh) => Math.Round(t.HeadingLineHeight switch { "tight" => lh * 0.92, "relaxed" => lh * 1.12, _ => lh }, 2);
+
         // Each level is one step of the modular scale, capped so the "dramatic" scale stays elegant on desktops.
         TypographyRole Heading(int step, double maxRem, double lh, string letterSpacing, double minFactor) =>
-            new(Fluid(Math.Min(basePx * Math.Pow(ratio, step), maxRem * 16), minFactor), t.HeadingWeight, Num(lh), letterSpacing, null, "none");
+            new(Fluid(Math.Min(basePx * Math.Pow(ratio, step), maxRem * 16), minFactor), t.HeadingWeight, Num(HeadingLh(lh)), letterSpacing, null, "none");
 
         Dictionary<string, TypographyRole> roles = new(TypographyScale.NeutralDefaults.ResolvedRoles, StringComparer.Ordinal)
         {
@@ -364,8 +381,8 @@ public static class ThemeRecipeBuilder
             [DesignTokenIds.TypeH2] = Heading(3, 2.5, 1.22, "-0.01em", 0.76),
             [DesignTokenIds.TypeH3] = Heading(2, 1.875, 1.3, "0", 0.86),
             [DesignTokenIds.TypeH4] = Heading(1, 1.5, 1.35, "0", 0.94),
-            [DesignTokenIds.TypeH5] = new(Rem(basePx * 1.125), t.HeadingWeight, "1.4", "0", null, "none"),
-            [DesignTokenIds.TypeH6] = new(Rem(basePx), t.HeadingWeight, "1.4", "0.04em", "uppercase", "none"),
+            [DesignTokenIds.TypeH5] = new(Rem(basePx * 1.125), t.HeadingWeight, Num(HeadingLh(1.4)), "0", null, "none"),
+            [DesignTokenIds.TypeH6] = new(Rem(basePx), t.HeadingWeight, Num(HeadingLh(1.4)), "0.04em", "uppercase", "none"),
             [DesignTokenIds.TypeBodyLarge] = new(Rem(basePx * 1.125), 400, lineHeight, "0", null, "none"),
             [DesignTokenIds.TypeBody] = new(Rem(basePx), 400, lineHeight, "0", null, "none"),
             [DesignTokenIds.TypeBodySmall] = new(Rem(basePx * 0.875), 400, "1.5", "0", null, "none"),
@@ -840,7 +857,13 @@ public static class ThemeRecipeBuilder
         }
 
         // SK-08.12: custom colour schemes (values + the class that applies them; built-ins come with every theme).
-        if (schemes?.Where(s => !s.BuiltIn).ToList() is { Count: > 0 } custom)
+        IReadOnlyList<ResolvedColorScheme> resolvedSchemes = schemes ?? [];
+        List<ResolvedColorScheme> custom =
+        [
+            .. resolvedSchemes.Where(s => !s.BuiltIn),
+            .. SectionSurfaceColours.For(r.Sections, resolvedSchemes),
+        ];
+        if (custom.Count > 0)
         {
             css.Append("[data-umbfy-theme=\"").Append(themeId).Append("\"]{").Append(ColorSchemes.Declarations(custom)).Append("}\n");
             foreach (ResolvedColorScheme scheme in custom)

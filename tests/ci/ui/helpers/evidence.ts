@@ -23,6 +23,9 @@ export interface SeedManifest {
   homeSummary: string;
   articleSummary: string;
   packages: Array<{ id: string; version: string }>;
+  collaborationEditors?: Record<string, { email: string; key: string }>;
+  collaborationBlockPage?: string | null;
+  collaborationVariant?: { key: string; englishCulture: string; arabicCulture: string } | null;
 }
 
 export function evidenceRoot(): string {
@@ -58,7 +61,7 @@ export async function capture(page: Page, testInfo: TestInfo, step: string): Pro
   const directory = path.join(evidenceRoot(), "screenshots");
   await mkdir(directory, { recursive: true });
   const imagePath = path.join(directory, fileName);
-  await page.screenshot({ path: imagePath, fullPage: true });
+  await page.screenshot({ path: imagePath, fullPage: true, animations: "disabled" });
   const metadata = {
     repository: "UMBFY/UMBFY.Umbraco.Ecosystem",
     scenario: testInfo.title,

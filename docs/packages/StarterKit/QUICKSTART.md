@@ -3,7 +3,7 @@
 A complete website foundation for Umbraco: document types, 40+ Block Grid components, a theme engine, header and
 footer builders, SEO and sitemaps. The package renders everything — you write no templates, controllers or CSS.
 
-> **Pre-release (`0.105.0`).** Not yet published to nuget.org; five of nine V1 checklist items are still open
+> **Pre-release (`0.106.0`).** Not yet published to nuget.org; five of nine V1 checklist items are still open
 > (release audit, fresh-install regression, security/accessibility/SEO gates, website pilot). Fine for building and
 > evaluating; not yet a "hand it to a client" release.
 

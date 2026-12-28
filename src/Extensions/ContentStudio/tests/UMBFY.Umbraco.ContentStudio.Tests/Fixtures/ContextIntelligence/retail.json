@@ -1,0 +1,5 @@
+{
+  "profile": { "displayName": "Corner Retail", "industry": "Retail" },
+  "objective": "improve-seo-description",
+  "expectSegmentLabels": ["knowledge:seoDescription"]
+}

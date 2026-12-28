@@ -1,8 +1,10 @@
 @* UMBFY Site Builder article (blog post / news). Copy to your site at the same path to customise. *@
 @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage
+@using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms
 @{
     Layout = UMBFY.Umbraco.StarterKit.SiteBuilder.Web.UmbfyViews.Layout;
     var site = await Html.UmbfySiteAsync();
+    var texts = site.Render.Texts;
     var article = Html.UmbfyArticle(Model);
     var blocks = await Html.UmbfyBlocksAsync(Model);
 }
@@ -29,7 +31,7 @@
                     <span>@article.Author</span>
                     <span aria-hidden="true"> · </span>
                 }
-                <span>@article.ReadingMinutes min read</span>
+                <span>@texts.Format(FormTexts.ReadingTime, article.ReadingMinutes)</span>
             </p>
         </div>
     </header>
@@ -53,7 +55,7 @@
     @if (article.ParentUrl is not null)
     {
         <footer class="umbfy-article__footer umbfy-container umbfy-container--narrow">
-            <a class="umbfy-btn umbfy-btn--outline" href="@article.ParentUrl">← Back to @article.ParentTitle</a>
+            <a class="umbfy-btn umbfy-btn--outline" href="@article.ParentUrl">← @texts.Format(FormTexts.BackTo, article.ParentTitle)</a>
         </footer>
     }
 </article>

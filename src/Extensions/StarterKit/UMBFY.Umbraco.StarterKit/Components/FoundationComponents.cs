@@ -243,8 +243,8 @@ public sealed class ColumnsComponent : IComponentDescriptor
         // "three-equal" is the separate Three Columns block. A one-column or four-column layout has no
         // block behind it, so the catalogue no longer offers one.
         new("two-equal", "Two equal", "50/50 columns."),
-        new("thirty-seventy", "30/70", "Narrow then wide."),
-        new("seventy-thirty", "70/30", "Wide then narrow."),
+        new("thirty-seventy", "33/67", "Narrow then wide."),
+        new("seventy-thirty", "67/33", "Wide then narrow."),
         new("twenty-five-seventy-five", "25/75", "A sidebar then the main column."),
         new("seventy-five-twenty-five", "75/25", "The main column then a sidebar."),
         new("three-equal", "Three equal", "Three columns (the Three Columns block)."),

@@ -2,7 +2,190 @@
 
 ## Unreleased
 
-Nothing yet.
+## 1.0.0-rc.1
+
+First release candidate of V1. Requires UMBFY.Umbraco.Shared 1.2.0 and UMBFY.Umbraco.Hub 1.1.0 (or later 1.x) and
+Umbraco 17 or 18. Upgrading from 0.x is in place: the schema is additive and nothing is deleted.
+
+### Added
+
+- **A picture for every item too.** The entries a block holds (a Logo, Feature, Card, Step, Question, Testimonial,
+  Statistic, Pricing plan, Gallery image, Tab, Team member, Session, Case study, Social link, Button, Menu item and
+  link, Footer column, the hero's forms, and the Theme designer's button styles, section styles, fonts and type roles)
+  show a drawing in the same style in their "Add content" picker. 22 new SVGs, and the hero form reuses the Contact Form
+  and Newsletter pictures. A picture or card colour a site chose for one of these lists is kept, and an agency's own
+  item type in a package list is left alone. Existing sites get them at the next Starter Kit version.
+- **A picture for every block in the "Add section or block" picker.** All 35 page blocks show a drawing of how they
+  are laid out (a hero beside its image, three cards, an open question, a raised price plan…) in UMBFY navy and blue,
+  so editors find the right block at a glance. The pictures are SVGs of 2 to 5 KB in
+  `App_Plugins/UMBFY.StarterKit/block-thumbnails/`, drawn by `tools/block-thumbnails/generate.py`. A picture or card
+  colour a site set for a package block is kept; until now the schema step replaced it. Existing sites get the pictures
+  with the next version of the package (the Block Grid is reconciled when the version changes).
+- Design tokens `color.button.outline.fg` and `color.button.outline.hover`: the text of an outline button.
+- **Free plans with limits.** The portal's free plan (billing type Free) works for the Starter Kit: its features are
+  ticked in Admin like any plan, and two limits per website can be set on it, counted by the UMBFY portal:
+  `starter-kit.websites` (Create a website and Clone) and `starter-kit.pages` (new Page and Article pages, also by
+  copying). A limit applies only when the subscription lists it and no licence key is installed; plans without a
+  limit send nothing. The Licence tab shows each limit and what is used. Needs Shared 1.2.0 and Hub 1.1.0.
+  See LICENSING.md › Free plans and their limits.
+
+- **Every word the Starter Kit writes itself can be translated.** Menus, search, carousels, video controls, the picture
+  viewer, "Back to top", "min read", pricing and countdown labels used to be English on every website. They are now
+  dictionary items next to the form texts (Translation › Umbfy.Forms), also for the scripts and for screen readers.
+  Carousel buttons now read "Previous: Images" instead of "Previous images". A copied `Layout.cshtml` or `Article.cshtml`
+  keeps its own words; take the `site.Render.Texts[…]` lines from the packaged view.
+- **The cookie banner speaks the page's language.** All its texts, and the "Cookie settings" link, are dictionary items
+  (`Umbfy.Forms.Cookie…`). A **Cookie Banner Text** on the website still wins; leave it empty on multilingual websites.
+
+### Changed
+
+- Starter Sites and Getting Started have the same title, width and spacing.
+- **Form submissions, Licence and Installation are in the UMBFY section**, under Starter Kit. Starter Sites in Content keeps
+  what it is for: Create a website and Clone a website. The user's role decides what is shown: the messages need access to
+  Content; the licence and the installation status are for administrators. Someone without the UMBFY section finds the
+  messages as a tab in Content.
+- Editors no longer see "Export CSV" and "Delete" on the messages; both were refused, as they are for administrators.
+- **Google Fonts are copied to the website by default**, so visitors' browsers never contact Google. Themes that say
+  "From Google" keep doing so; themes without a choice switch over. If a font cannot be copied, the page links Google as before.
+- **YouTube and Vimeo wait for consent on websites that show the cookie banner.** A hero video starts after "Marketing"
+  consent or when the visitor presses play, a Video block starts on play, and the provider's cover image is not loaded.
+  Give these videos a poster. Websites without the banner are unchanged.
+- **Withdrawing cookie consent deletes the refused tools' cookies** on the website's domain, not only the tools.
+- **A Page Title that only repeats the page name gets the site name.** "Services" becomes "Services | Your site", as if the
+  field were empty; on the home page the title is the site name. Any other title is used exactly as written. Content Studio
+  fills an empty title with the page name, and the Component Showcase does the same.
+
+### Removed
+
+- **Component Playground**, the tab in Content. Blocks are chosen in the page editor. The API behind it stays, because the
+  automatic checks render every block and style with it.
+
+### Fixed
+
+- **"Run upgrade", Create website, Clone and the showcase finish even if the browser goes away.** They ran on the
+  request, so closing the tab, navigating away or a client timeout stopped the schema upgrade halfway
+  (`SK-07 … OperationCanceledException`, the site left upgrade-pending). They now stop only when the application shuts
+  down, and a run stopped that way is logged as a warning that resumes on the next start, not as a failure.
+- **Every choice made on the Theme reaches the website.** A choice picked in the backoffice (Button corners, Dark
+  mode, Corners and every other list) is stored as a list of one, which the theme did not read: the old value stayed.
+  Square button corners now give square buttons, and so on for each list on the Theme.
+- **The Base Content Section styles every section.** Its colours, padding, frame, corners, shadow, alignment, eyebrow
+  (colour, position, line), buttons and mobile values applied only to a block that picked it by name. Every top-level
+  section left on "Theme default" takes it now; blocks inside a Columns or Section block do not take it a second time.
+- **"Theme default" buttons are the theme's Base Button.** They rendered as Primary, so colours, corners and size set
+  on the Base Button never showed. A button saved as Primary without a mode (older content) also counts as Theme
+  default, as the picker always showed it. New starter websites seed their main buttons as Theme default; buttons
+  an editor set to Primary stay Primary.
+- A button's own Size and Shape win over its style, and "Default" corners follow the theme (Button corners) instead of
+  being rounded. The Size chips in the button style picker are gone: the button's Size field is the one that applies.
+- A solid button style with a fill and no border colour is edged in its fill, not in the primary colour.
+- **Heading line height** (Theme, Advanced) changes every heading level. Each level kept its own line height.
+- **An enquiry is never lost without a word.** When a contact form message can be neither stored nor sent by email, the
+  visitor is asked to use email. They saw "Thanks" before.
+- **Editors of one website see all its enquiries and signups**, however many other websites and pages receive them. Above
+  2,000 pages the older ones could be missing.
+- Enquiries that arrive at the same moment no longer repeat or go missing between two pages of the list or in the export.
+- **A new website next to Content Guard is complete.** Content Guard refuses to publish something that links to an
+  unpublished page, and the settings, header and footer were published before the pages they link to: the website
+  started without them. The pages now come first.
+- **Creating or copying a website works behind a proxy with small header limits** (nginx). Umbraco repeated one message
+  per page in a response header of 12 KB and more.
+- **Text is readable on every section colour (WCAG AA).** On a dark, brand or image section the cards, frames and form
+  fields of ten blocks stayed white under white text: Card Grid, Statistics, Team, Process, Schedule, Countdown, Icon
+  List, Safe Embed, Contact Form and Newsletter. Cards are translucent there now, and form fields keep dark text. Small
+  text is no longer faded on a coloured section, and ghost and text buttons take the section's colours.
+- **Themes with a light primary colour** (orange, teal, rose): small accent text, links and outline buttons use a darker
+  shade of it where the colour itself cannot be read, and a section on the primary colour takes the theme's own text
+  colour for it, dark or light. Themes that were readable keep their colours.
+- A feature or card with a colour scheme of its own shows it in the Bordered and Minimal styles too.
+- A heading set to "Follow section" is centred under a theme that centres its section headings.
+- The Brand style of the page banner uses the theme's primary colour; it was always blue.
+- **Fresh-site provisioning could fail after creating a document type.** Concurrent background readers could repopulate
+  Umbraco’s content-type caches before the schema write committed. The installer now invalidates the composition and
+  document-type caches after a successful write and performs a bounded, identity-checked reload if necessary.
+
+- **"database is locked" when a website is created on SQLite (RELEASE-GATES §26, root cause).**
+  - Cause: after each save, Umbraco updates the item's automatic relations in a transaction of its own that reads, then deletes, and takes no lock. Umbraco opens SQLite transactions as deferred, and SQLite cannot make a transaction that has read into a writer once another connection has committed since (`SQLITE_BUSY_SNAPSHOT`, reported as "database is locked"). Umbraco's distributed background-job runner commits to `umbracoDistributedJob` every five seconds on every site, so any save could fail, and a website with the Component Showcase (forty-odd saves) often did. It failed Starter Kit QA's first step in CI.
+  - Fix: on SQLite the Starter Kit wraps that Umbraco handler so its transaction starts as the writer (a write that matches no row, as Content Studio's job store does). A writer waits for the lock instead of failing. Same handler, same notifications, same phase; on other databases nothing changes. A startup warning names the handler if a future Umbraco renames it, and a test pins it on Umbraco 17 and 18.
+  - Starter Kit QA no longer retries the showcase install on "database is locked"; a lock there is now a regression.
+- **The first start could hang on SQLite (RELEASE-GATES §26).** Creating the schema folders, the block and page types
+  and the form texts, and removing retired types, read before they wrote and took no lock. Any other write at that moment stopped the
+  installation, and the site kept answering 503. They now take Umbraco's write lock first, like the data types.
+- **Creating a website could hang for minutes on SQLite (RELEASE-GATES §26).**
+  - Cause: the starter site import and the Component Showcase saved everything in one transaction. After it commits, Umbraco updates the relations of every saved item in a second transaction that reads first and writes later, without a lock. For a whole site that took seconds. On SQLite (WAL), any other commit landing in that time makes the write fail with `SQLITE_BUSY_SNAPSHOT` on every retry, and Umbraco retries it for minutes. Umbraco's own server heartbeat or a package's background job was enough.
+  - Fix: each save and publish now commits on its own, so each relations update covers one item and takes milliseconds.
+  - Import: a failed import deletes the home page, Website Settings and media folder it created, where the outer transaction used to roll back. If that clean-up fails, the error names what to delete.
+  - Showcase: the ownership record is written as each item lands, so installing again finishes an interrupted install instead of duplicating it.
+  - Showcase removal commits each delete on its own for the same reason. It hung the same way in CI. A removal that stops part-way is finished by removing again.
+  - Schema: the Starter Kit's data type saves take Umbraco's content-type write lock before they read. Umbraco's data type save takes no lock, and it hung the same way when the schema was installed during website creation.
+  - Verified on a Production-mode SQLite host (Umbraco 18): 6 of 6 website creations succeeded in 40–45 s. Before the fix, about 5 of 6 hung.
+
+### Security
+
+- Newsletter credentials are left out of Umbraco's Content Delivery API.
+- The enquiry and newsletter signup lists follow the user's content start nodes.
+- Assigning a website theme needs Update and Publish on that website's settings; its gallery needs access to its
+  Designs folder.
+
+## 0.106.2
+
+### Changed
+
+- **Heading-style section colour picker.** Section backgrounds and gradient stops now reuse Heading colour's compact editable swatch, HEX field, Clear action and small colour swatches, with eleven dynamically generated shade choices.
+
+### Fixed
+
+- **Dynamic section colours publish successfully.** The section-colour data type keeps its key and single
+  string-array storage but uses a dedicated editor schema that accepts valid colour references and HEX shades,
+  rather than the fixed dropdown membership validator. Existing section selections are preserved on upgrade;
+  other dropdowns continue to validate against their own configured option lists.
+
+## 0.106.1
+
+### Added
+
+- **Section background colours and shades.** Base and named sections now reuse the visual colour swatches for
+  a theme scheme or editable HEX colour, with eleven tints and shades, automatic foreground colours, and a
+  live preview. Theme-linked shades follow changes to the theme; literal custom bases remain fixed. Gradient
+  endpoints use the same picker. Existing section scheme selections and data type keys remain unchanged.
+
+## 0.106.0
+
+### Added
+
+- **Languages in one website (opt-in, ADR-0023).**
+  - What it does: with `UMBFY:StarterKit:Multilingual:Enabled: true`, Home, Page and Article and the SEO and Navigation compositions vary by culture. Each language has its own name, page content, search fields and menu title; pictures, dates, switches and layouts are shared.
+  - Existing content: it becomes the default language and renders the same. Measured on 52 pages, identical apart from live countdowns.
+  - Off by default, and one-way: turning the option off later changes nothing, because going back would merge every translation.
+  - Imports: the starter sites, the Component Showcase and website copies write in the default language. See `docs/packages/StarterKit/MULTILINGUAL.md`.
+- **`hreflang` alternates.** A page published in two or more languages lists each version as `<link rel="alternate" hreflang>`.
+- `tests/qa/suites/21-variant-gallery.spec.mjs` (opt-in, `UMBFY_QA_VARIANT_GALLERY=1`): one picture of every
+  component design on the showcase plus an `index.html` contact sheet, for the human visual pass.
+
+### Fixed
+
+- Two Columns, Three Columns and Section blocks now write `data-umbfy-variant` and a real
+  `umbfy-component--variant-*` class (`two-equal`, `thirty-seventy`, …, `three-equal`, `default`) like every other
+  component. Before, they always said `variant-default`, so the designs could not be told apart in the page (#265).
+- The Columns designs are labelled 33/67 and 67/33, as stored and rendered, instead of 30/70 and 70/30. Ids
+  unchanged.
+- The Agency & Studio home page no longer asks "Have a project in mind?" twice in a row. Its call-to-action band
+  ("Let's make your next launch count", "Book an intro call") now leads into the footer's question instead of
+  repeating it. Only new websites change; an existing site keeps its content. A kit test now fails for any kit
+  page whose CTA band repeats the footer's heading.
+
+- **An upgrade reaches returning visitors at once (#268).** The kit's own front-end files (`umbfy-site.css`,
+  `umbfy-icons.css`, `umbfy-enhance.js` and every script it loads, the header menu, Back to top, consent and
+  motion) are served from fixed paths with no `Cache-Control`. A browser could keep its old copy and pair an
+  upgraded page with the previous stylesheet or script. Every tag the package writes now carries the package
+  version (`umbfy-site.css?v=0.105.0`), and `umbfy-enhance.js` gives the scripts it imports the same query, so a
+  page never reaches one script by two URLs. Sites that link these files from their own views keep working; add
+  `StarterKitAssets.Url("umbfy-site.css")` to version them as well.
+
+- **The NuGet package no longer ships source maps** (73 files, 1.8 MB with the TypeScript source). The
+  backoffice scripts are unchanged.
+
+- **`/sitemap.xml` on a website whose pages vary by culture** listed only the home page. It now lists each language's pages with their own URLs.
 
 ## 0.105.0
 

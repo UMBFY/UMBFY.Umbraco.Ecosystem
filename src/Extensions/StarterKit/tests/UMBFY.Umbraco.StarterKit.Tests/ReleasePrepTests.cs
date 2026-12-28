@@ -42,10 +42,8 @@ public sealed class ReleasePrepTests
         Assert.Contains("Umbraco 17 and 18", listing.GetProperty("Description").GetString()!, StringComparison.Ordinal);
 
         // A listing nobody can file a bug against is worse than no listing.
-        Assert.StartsWith(
-            "https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/issues",
-            listing.GetProperty("IssueTrackerUrl").GetString(),
-            StringComparison.Ordinal);
+        Assert.Equal("https://www.umbfy.com", listing.GetProperty("IssueTrackerUrl").GetString());
+        Assert.Equal("https://www.umbfy.com", listing.GetProperty("DocumentationUrl").GetString());
     }
 
     [Fact]
@@ -85,7 +83,8 @@ public sealed class ReleasePrepTests
     [Fact]
     public void ThePackageVersionAndTheChangelogAgreeOnWhatIsUnreleased()
     {
-        Assert.Matches(@"^\d+\.\d+\.\d+$", PackageVersion());
+        // SemVer, with an optional pre-release suffix (1.0.0-rc.1), as the release workflow accepts in a tag.
+        Assert.Matches(@"^\d+\.\d+\.\d+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$", PackageVersion());
 
         // This repository cuts a changelog heading when the version is bumped, not when it is published, so the
         // version being built must have one. Work started since belongs under Unreleased.

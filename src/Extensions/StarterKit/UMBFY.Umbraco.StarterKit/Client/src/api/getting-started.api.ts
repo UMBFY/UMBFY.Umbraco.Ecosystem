@@ -74,7 +74,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     points: [
       "Open a page, choose Add block and pick one from the groups; drag blocks to reorder them.",
       "Each block has Content (what it says) and Settings (style, colours, spacing, width).",
-      "See every block and its styles in Content › Component Playground before you add it.",
+      "Settings › Style shows the other designs of a block; try one and preview the page.",
       "Save and preview; Publish makes the change visible to visitors.",
     ],
   },
@@ -126,7 +126,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     title: "Forms and enquiries",
     summary: "Contact Form and Newsletter Signup blocks collect enquiries and sign-ups.",
     points: [
-      "Enquiries are saved and listed under Starter Sites › Submissions (CSV export available).",
+      "Enquiries are saved and listed under UMBFY › Starter Kit › Form submissions (administrators can export them as CSV).",
       "Set the recipient in Site Settings › Website › Form Notification Email; Umbraco's SMTP settings must be configured to send mail.",
       "Newsletter providers are configured in Site Settings › Marketing.",
     ],
@@ -156,7 +156,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     title: "Upgrades and installation status",
     summary: "Package upgrades add what the new version needs without changing your pages.",
     points: [
-      "Starter Sites › Installation shows whether the content structure matches the installed package.",
+      "UMBFY › Starter Kit › Installation shows whether the content structure matches the installed package.",
       "Administrators can run the upgrade there; it also runs automatically on start.",
       "Take a database backup before upgrading a live website.",
     ],

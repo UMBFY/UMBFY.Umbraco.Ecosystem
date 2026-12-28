@@ -14,15 +14,18 @@ public sealed class InstallationService : IInstallationService
     private readonly EcosystemDbContext _db;
     private readonly IOrganizationService _organizations;
     private readonly ICredentialHasher _hasher;
+    private readonly IFreePlanService _freePlans;
 
     public InstallationService(
         EcosystemDbContext db,
         IOrganizationService organizations,
-        ICredentialHasher hasher)
+        ICredentialHasher hasher,
+        IFreePlanService freePlans)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
         _organizations = organizations ?? throw new ArgumentNullException(nameof(organizations));
         _hasher = hasher ?? throw new ArgumentNullException(nameof(hasher));
+        _freePlans = freePlans ?? throw new ArgumentNullException(nameof(freePlans));
     }
 
     public async Task<InstallationRegistrationResult> RegisterAsync(
@@ -177,6 +180,9 @@ public sealed class InstallationService : IInstallationService
         }
 
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        // A package installed after the website was linked, or a free plan that was added since.
+        await _freePlans.EnsureAsync(installationId, cancellationToken).ConfigureAwait(false);
     }
 
     public Task<Installation?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>

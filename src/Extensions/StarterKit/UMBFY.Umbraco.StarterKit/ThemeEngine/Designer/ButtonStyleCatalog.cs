@@ -421,11 +421,13 @@ public static class ButtonStyleCatalog
             Fill(style.GradientFrom, style.GradientTo, style.BackgroundColor)
                 ?? (solid ? scheme?.Background : "transparent"),
             Paint(style.TextColor) ?? (solid ? scheme?.Foreground : scheme?.Background),
-            Paint(style.BorderColor) ?? (style.Base is "ghost" or "link" ? "transparent" : scheme?.Background),
+            Paint(style.BorderColor) ?? (solid ? Paint(style.BackgroundColor) : null)
+                ?? (style.Base is "ghost" or "link" ? "transparent" : scheme?.Background),
             Fill(style.HoverGradientFrom, style.HoverGradientTo, style.HoverBackgroundColor)
                 ?? (solid ? scheme?.Hover : scheme?.Background),
             Paint(style.HoverTextColor) ?? (solid ? scheme?.Foreground : scheme?.Foreground),
-            Paint(style.HoverBorderColor) ?? (style.Base == "link" ? "transparent" : scheme?.Background));
+            Paint(style.HoverBorderColor) ?? (solid ? Paint(style.HoverBackgroundColor) : null)
+                ?? (style.Base == "link" ? "transparent" : scheme?.Background));
     }
 
     private static DesignButtonStyle Describe(RecipeButtonStyle s, DesignButtonPreview? preview = null) =>
@@ -543,7 +545,9 @@ public static class ButtonStyleCatalog
         Declare(css, "background", Color(s.BackgroundColor));
         Declare(css, "background", Gradient(s.GradientFrom, s.GradientTo, s.GradientAngle));
         Declare(css, "color", Color(s.TextColor));
-        Declare(css, "border-color", Color(s.BorderColor));
+        // A solid button with a fill of its own and no border colour of its own is edged in its fill, not in the
+        // colour scheme's: a navy Base Button on a blue theme otherwise shows a thin blue outline.
+        Declare(css, "border-color", Color(s.BorderColor) ?? (s.Base == "solid" ? Color(s.BackgroundColor) : null));
         css.Append("}\n");
 
         // The shipped stylesheet sets the icon size on the icon itself, so the style's own size has to reach it
@@ -578,7 +582,7 @@ public static class ButtonStyleCatalog
         Declare(css, "background", Color(s.HoverBackgroundColor));
         Declare(css, "background", Gradient(s.HoverGradientFrom, s.HoverGradientTo, s.GradientAngle));
         Declare(css, "color", Color(s.HoverTextColor));
-        Declare(css, "border-color", Color(s.HoverBorderColor));
+        Declare(css, "border-color", Color(s.HoverBorderColor) ?? (s.Base == "solid" ? Color(s.HoverBackgroundColor) : null));
         css.Append("}\n");
 
         // A style's own hover colours are also its keyboard-focus and pressed colours, so an editor cannot leave
@@ -592,7 +596,7 @@ public static class ButtonStyleCatalog
         Declare(states, "background", Color(s.HoverBackgroundColor));
         Declare(states, "background", Gradient(s.HoverGradientFrom, s.HoverGradientTo, s.GradientAngle));
         Declare(states, "color", Color(s.HoverTextColor));
-        Declare(states, "border-color", Color(s.HoverBorderColor));
+        Declare(states, "border-color", Color(s.HoverBorderColor) ?? (s.Base == "solid" ? Color(s.HoverBackgroundColor) : null));
         if (states.Length > 0)
         {
             css.Append(sel).Append(":focus-visible,").Append(sel).Append(":active{")

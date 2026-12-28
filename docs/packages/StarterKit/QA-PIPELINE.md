@@ -41,8 +41,8 @@ the host the application listens on:
 `00-setup` removes the Component Showcase from the website under test and installs it again, so the run
 tests the generator's current output rather than whatever an earlier run left behind. That deletes content,
 so it is guarded: a website **this run created** is its own to empty, and any other website is refused
-unless `UMBFY_QA_ALLOW_SITE` names that exact website. On a clean host the pipeline creates "QA Pipeline"
-for itself and needs nothing. On a development host that already carries a website, name it:
+unless `UMBFY_QA_ALLOW_SITE` names that exact website. On a clean host the pipeline creates "QA Blank"
+(the Blank starter site in its own look, which is what the visual baselines show) for itself and needs nothing. On a development host that already carries a website, name it:
 
 ```bash
 UMBFY_QA_ALLOW_SITE='QA Blank' npm run qa:starter-kit
@@ -53,8 +53,11 @@ sit under, and any demonstration image still used elsewhere.
 
 Credentials come from the environment only. They are never written to a file in the repository, never
 printed, and the CI script scrubs the run's password from every artifact it uploads. The sign-in helper
-also clears the password field as soon as the form is submitted, so a failure there cannot write the
-password into Playwright's page snapshot.
+waits for authenticated navigation and Management API traffic before releasing the login form. If sign-in
+fails, it clears the remaining password field before Playwright captures evidence. The setup project checks
+both paths with a deterministic login surrogate, then authenticates against the real host as before.
+The Maps and Safe Embed suite discovers its published URLs in one authenticated context per project, so
+its rendering and sandbox assertions run as anonymous visitors without repeated sign-ins.
 
 On a development machine the website's host name has to resolve:
 
@@ -131,6 +134,10 @@ on Windows and comparing across them would fail on font rendering alone. Only th
 far, so on another platform — the Windows runner included — `15-visual-regression` reports each page as
 BLOCKED, with the command that creates its baseline, rather than failing on an absence or inventing one.
 
+The Blank starter site uses the visitor's system font, which is another font on every machine. For the pictures
+the suite sets the theme's font tokens to Inter, from the `@fontsource-variable/inter` development dependency.
+Without that, lines wrap elsewhere and every page gets another height.
+
 A changed screenshot fails the run. A baseline is written only when a person passes `--update-snapshots`
 after looking at the diff, and commits it. CI writes none at all, not even a missing one: a baseline created
 by the run it is meant to check proves nothing. To add the Windows set, run the pipeline on that machine
@@ -141,10 +148,13 @@ with `--update-snapshots`, look at every file it writes, and commit them.
 `.github/workflows/starter-kit-qa.yml` runs on a pull request that touches the package, the suites or the
 pipeline, on every push to `develop` that touches the package or the suites, nightly at 02:19 UTC, and on
 demand with a channel and an optional `--grep`. It dispatches `reusable-self-hosted-starter-kit-qa.yml`, which runs
-`scripts/ci/Invoke-StarterKitQa.ps1` on `[self-hosted, Windows, umbfy-ci]`. Each job publishes its own host,
-with its own SQLite database, its own free TCP port and its own workspace, so parallel jobs do not collide.
-A pull request from a fork never runs on the persistent runner, and one QA run at a time is allowed per
-branch and channel, because each run owns a host on that machine. The job installs all three browser engines,
+`scripts/ci/Invoke-StarterKitQa.ps1` on GitHub-hosted `ubuntu-latest` (since 24 December 2026; before, the
+self-hosted `[self-hosted, Windows, umbfy-ci]` runner). Its setup step currently times out on every platform;
+RELEASE-GATES section 26 has the cause.
+`-SkipBrowserInstall` runs it on a machine whose Playwright browsers are already installed. Each job publishes its own host, with its own SQLite
+database, its own free TCP port and its own workspace, so parallel jobs do not collide. The runner is a fresh
+image per job, so a fork's pull request runs too, with a read-only token and no secrets. One QA run at a time
+is allowed per branch and channel. The job installs all three browser engines,
 so the `@critical` projects actually run there. The evidence artifact carries the acceptance
 report, the HTML report, the JSON results and the failure screenshots, with the run's password scrubbed out.
 

@@ -20,6 +20,14 @@ UMBFY Hub discovers packages through the shared `IUmbfyPackage` registry. It nev
 
 Dates are shown as "Checked 5 minutes ago", never as raw timestamps. Packages without an icon get an initials tile.
 
+## The header app
+
+The UMBFY mark in the backoffice header shows how many things need a person: security and critical updates, upgrades
+that need manual changes (breaking releases), package problems and licence problems. Its popover lists them, each with
+a link into the UMBFY section. The same rules make the dashboard's "Needs attention" list (`attentionItems` in
+`Client/src/api/dashboard.ts`), so the two never disagree. Data comes from `umbfy/hub/notifications`, which reads only
+the Hub's caches. Only users with the UMBFY section see the button.
+
 ## Reports from sites that are not connected
 
 A site that never connects to UMBFY keeps its bug reports and suggestions on its own server. On **Support › Report
@@ -43,12 +51,13 @@ Hub `1.x` stays compatible with UMBFY packages `1.x` that use the Shared `IUmbfy
 ## Dependencies
 
 - Requires `UMBFY.Umbraco.Shared` (`[1.1.0,2.0.0)`).
-- Every UMBFY package (Collaboration, Content Guard, Environment Manager, Media Order, Starter Kit) depends on Hub
+- Every UMBFY package (Collaboration, Content Guard, Site Transfer, Media Order, Starter Kit) depends on Hub
   (`[1.0.0,2.0.0)`), so installing any of them installs Hub. Remove `UMBFY.Umbraco.Hub` last if you uninstall them all.
 
 ## Backoffice branding
 
-Puts the UMBFY logo on the Umbraco login screen (with the UMBFY banner) and in the backoffice header. Off by default,
+Puts the UMBFY logo on the Umbraco login screen (with the UMBFY banner), in the backoffice header and on the install,
+upgrade and error screens. Off by default,
 so installing a UMBFY package never rebrands a site on its own:
 
 ```json
@@ -64,6 +73,9 @@ Any value the site sets itself wins, so a client site can keep its own logo and 
 ```json
 "Umbraco": { "CMS": { "Content": { "BackOfficeLogo": "../media/client/logo-white.svg" } } }
 ```
+
+`BackOfficeLogoAlternative` is what the install, upgrade and error screens show, on a dark picture and at the image's
+own size: use a light logo of about 60 px high there.
 
 Umbraco resolves these paths relative to `/umbraco/` in the web root, hence the leading `../` for files elsewhere.
 The images ship in `/App_Plugins/UMBFY.Hub/assets/branding/`.

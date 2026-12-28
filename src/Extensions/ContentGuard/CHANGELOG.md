@@ -3,8 +3,22 @@
 
 ## Unreleased
 
+### Changed
+
+- **Every feature works without a licence on development hosts** (`localhost`, loopback, `*.localhost`, `*.local`,
+  `*.test`), as the Hub says and as the Starter Kit and Content Studio do. Publish Guard and a Safe Delete mode set to
+  confirm or block now also apply there. Live sites need a licence as before.
+
+- **Content Health stands under UMBFY › Content Guard** instead of as a tab in Content (Hub 1.1.0 or newer). Old links lead
+  there. People who may open Content but have no UMBFY item in the top bar keep the tab.
+
+- Content Health, Where Used and Impact no longer show the UMBFY logo, "UMBFY Content Guard" and "Powered by UMBFY".
+
 ### Fixed
 
+- **The first start no longer hangs now and then on SQLite.** The index tables are created while the site is already
+  running. If another package wrote at that moment, the set-up waited for minutes and the index stayed empty. It now
+  takes the lock before it reads.
 - **A fresh install no longer has its first publish cancelled as `IndexUnhealthy`.** The dependency index is built
   in the background once Umbraco reaches `RuntimeLevel.Run`, so a publish arriving before that build — which on a new
   site is exactly when a package or an editor publishes the first page — met an index that had never been built and

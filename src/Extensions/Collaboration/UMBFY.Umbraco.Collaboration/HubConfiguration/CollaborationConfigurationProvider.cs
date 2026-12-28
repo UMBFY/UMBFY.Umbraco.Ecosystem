@@ -7,6 +7,7 @@ namespace UMBFY.Umbraco.Collaboration.HubConfiguration;
 public sealed class CollaborationConfigurationProvider : IUmbfyPackageConfigurationProvider
 {
     private readonly IOptionsMonitor<CollaborationOptions> _options;
+    private readonly DiscussionNotificationRetentionSettings _retention;
     private readonly UmbfyOptionsOverrideStore<CollaborationOptions> _collaborationStore;
     private readonly UmbfyOptionsOverrideStore<PresenceOptions> _presenceStore;
     private readonly UmbfyOptionsOverrideStore<DistributedCollaborationOptions> _distributedStore;
@@ -25,7 +26,8 @@ public sealed class CollaborationConfigurationProvider : IUmbfyPackageConfigurat
         IOptionsMonitorCache<CollaborationOptions> collaborationCache,
         IOptionsMonitorCache<PresenceOptions> presenceCache,
         IOptionsMonitorCache<DistributedCollaborationOptions> distributedCache,
-        IOptionsMonitorCache<CollaborationPrivacyOptions> privacyCache)
+        IOptionsMonitorCache<CollaborationPrivacyOptions> privacyCache,
+        DiscussionNotificationRetentionSettings retention)
     {
         _options = options;
         _collaborationStore = collaborationStore;
@@ -36,6 +38,7 @@ public sealed class CollaborationConfigurationProvider : IUmbfyPackageConfigurat
         _presenceCache = presenceCache;
         _distributedCache = distributedCache;
         _privacyCache = privacyCache;
+        _retention = retention;
     }
 
     public string PackageId => CollaborationConstants.PackageId;
@@ -48,7 +51,7 @@ public sealed class CollaborationConfigurationProvider : IUmbfyPackageConfigurat
         {
             PackageId = PackageId,
             Title = "Collaboration",
-            Description = "Configure presence, distributed realtime, and privacy defaults.",
+            Description = "Configure notification history, presence, distributed realtime, and privacy defaults.",
             Categories =
             [
                 new UmbfyConfigurationCategory
@@ -56,6 +59,17 @@ public sealed class CollaborationConfigurationProvider : IUmbfyPackageConfigurat
                     Id = "general",
                     Name = "General",
                     Fields = [Bool("enabled", "Enabled")],
+                },
+                new UmbfyConfigurationCategory
+                {
+                    Id = "notificationRetention",
+                    Name = "Notification retention",
+                    Description = "Site-wide policy. Automatically removes only read or dismissed inbox notifications older than the chosen number of days (from creation). Unread notifications, discussions and tasks are never deleted. Shortening this period permanently removes eligible history on the next cleanup.",
+                    Fields =
+                    [
+                        Bool("notificationRetention.enabled", "Automatically delete old notifications"),
+                        Int("notificationRetention.retentionDays", "Keep notifications for (days)", 1, 3650),
+                    ],
                 },
                 new UmbfyConfigurationCategory
                 {
@@ -122,6 +136,7 @@ public sealed class CollaborationConfigurationProvider : IUmbfyPackageConfigurat
     public Task<UmbfyPackageConfigurationValue> GetAsync(CancellationToken cancellationToken = default)
     {
         CollaborationOptions o = _options.CurrentValue;
+        DiscussionNotificationRetentionOptions retention = _retention.Get();
         bool connectionStringConfigured = !string.IsNullOrWhiteSpace(o.Distributed.ConnectionString)
             || !string.IsNullOrWhiteSpace(o.Distributed.ConnectionStringName);
 
@@ -131,6 +146,8 @@ public sealed class CollaborationConfigurationProvider : IUmbfyPackageConfigurat
             Values = new Dictionary<string, object?>
             {
                 ["enabled"] = o.Enabled,
+                ["notificationRetention.enabled"] = retention.Enabled,
+                ["notificationRetention.retentionDays"] = retention.RetentionDays,
                 ["presence.heartbeatIntervalSeconds"] = (int)o.Presence.HeartbeatInterval.TotalSeconds,
                 ["presence.awayAfterSeconds"] = (int)o.Presence.AwayAfter.TotalSeconds,
                 ["presence.sessionExpiresAfterSeconds"] = (int)o.Presence.SessionExpiresAfter.TotalSeconds,
@@ -171,6 +188,11 @@ public sealed class CollaborationConfigurationProvider : IUmbfyPackageConfigurat
             errors.Add(new UmbfyConfigurationValidationError("distributed", ex.Message));
         }
 
+        if (HasRetentionValues(configuration.Values))
+        {
+            _ = MapRetention(configuration.Values, _retention.Get(), errors);
+        }
+
         if (errors.Count > 0)
         {
             return Task.FromResult(UmbfyConfigurationValidationResult.Failure(errors.ToArray()));
@@ -185,6 +207,22 @@ public sealed class CollaborationConfigurationProvider : IUmbfyPackageConfigurat
         candidate.Presence.Validate();
         candidate.Distributed.Validate();
 
+        if (HasRetentionValues(configuration.Values))
+        {
+            DiscussionNotificationRetentionOptions current = _retention.Get();
+            List<UmbfyConfigurationValidationError> errors = [];
+            DiscussionNotificationRetentionOptions next = MapRetention(configuration.Values, current, errors);
+            if (errors.Count > 0)
+            {
+                throw new InvalidOperationException("Invalid notification retention settings.");
+            }
+
+            if (next.Enabled != current.Enabled || next.RetentionDays != current.RetentionDays)
+            {
+                _retention.Save(next);
+            }
+        }
+
         _collaborationStore.Set(candidate);
         _presenceStore.Set(candidate.Presence);
         _distributedStore.Set(candidate.Distributed);
@@ -196,6 +234,44 @@ public sealed class CollaborationConfigurationProvider : IUmbfyPackageConfigurat
         _privacyCache.TryRemove(Options.DefaultName);
 
         return Task.CompletedTask;
+    }
+
+    private const string RetentionEnabledKey = "notificationRetention.enabled";
+    private const string RetentionDaysKey = "notificationRetention.retentionDays";
+
+    private static bool HasRetentionValues(IReadOnlyDictionary<string, object?> values) =>
+        values.ContainsKey(RetentionEnabledKey) || values.ContainsKey(RetentionDaysKey);
+
+    private static DiscussionNotificationRetentionOptions MapRetention(
+        IReadOnlyDictionary<string, object?> values, DiscussionNotificationRetentionOptions fallback,
+        List<UmbfyConfigurationValidationError> errors)
+    {
+        bool? enabled = ReadBool(values, RetentionEnabledKey);
+        if (values.ContainsKey(RetentionEnabledKey) && enabled is null)
+        {
+            errors.Add(new UmbfyConfigurationValidationError(RetentionEnabledKey, "Choose whether to automatically delete old notifications."));
+        }
+
+        int? days = values.TryGetValue(RetentionDaysKey, out object? raw) ? raw switch
+        {
+            int n => n,
+            long n when n is >= int.MinValue and <= int.MaxValue => (int)n,
+            string str when int.TryParse(str, out int n) => n,
+            System.Text.Json.JsonElement { ValueKind: System.Text.Json.JsonValueKind.Number } element
+                when element.TryGetInt32(out int n) => n,
+            _ => null,
+        } : fallback.RetentionDays;
+        if (days is null or < 1 or > 3650)
+        {
+            errors.Add(new UmbfyConfigurationValidationError(RetentionDaysKey, "Enter a whole number from 1 to 3650 days."));
+        }
+
+        return new DiscussionNotificationRetentionOptions
+        {
+            Enabled = enabled ?? fallback.Enabled,
+            RetentionDays = days ?? fallback.RetentionDays,
+            IntervalMinutes = fallback.IntervalMinutes,
+        };
     }
 
     private static CollaborationOptions Map(IReadOnlyDictionary<string, object?> values, CollaborationOptions fallback)

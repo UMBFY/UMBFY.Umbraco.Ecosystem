@@ -2,7 +2,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Migrations;
 using Umbraco.Cms.Core.Notifications;
+using Umbraco.Cms.Core.Scoping;
+using Umbraco.Cms.Core.Services;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index.Notifications;
 using Xunit;
@@ -48,6 +51,26 @@ public sealed class FreshInstallLifecycleTests
             logger: NullLogger<ContentGuardIndexSchemaInitializer>.Instance);
 
         await Assert.ThrowsAnyAsync<Exception>(() => initializer.EnsureAsync());
+    }
+
+    /// <summary>On SQLite a transaction that reads first can wait for good once another package has written.</summary>
+    [Fact]
+    public async Task SchemaInitializer_TakesTheWriteLock_BeforeItReadsAnything()
+    {
+        var calls = new List<string>();
+        var scope = Recorder.Create<ICoreScope>(calls);
+        var initializer = new ContentGuardIndexSchemaInitializer(
+            Recorder.Create<IMigrationPlanExecutor>(calls),
+            Recorder.Create<ICoreScopeProvider>(calls, scope),
+            Recorder.Create<IKeyValueService>(calls),
+            new FixedReadiness(RuntimeLevel.Run),
+            NullLogger<ContentGuardIndexSchemaInitializer>.Instance);
+
+        // The stand-ins run no migration, so the call itself may fail after the part that matters here.
+        await Record.ExceptionAsync(() => initializer.EnsureAsync());
+
+        Assert.Equal(["CreateCoreScope", "EagerWriteLock"], calls.Take(2));
+        Assert.Contains("GetValue", calls);
     }
 
     [Fact]
@@ -208,6 +231,28 @@ public sealed class FreshInstallLifecycleTests
         }
 
         throw new InvalidOperationException("Repo root not found.");
+    }
+
+    /// <summary>Stands in for an Umbraco service, notes each call, and returns the given result where it fits.</summary>
+    private class Recorder : System.Reflection.DispatchProxy
+    {
+        private List<string> _calls = [];
+        private object? _result;
+
+        public static T Create<T>(List<string> calls, object? result = null) where T : class
+        {
+            T proxy = Create<T, Recorder>();
+            var recorder = (Recorder)(object)proxy;
+            recorder._calls = calls;
+            recorder._result = result;
+            return proxy;
+        }
+
+        protected override object? Invoke(System.Reflection.MethodInfo? method, object?[]? args)
+        {
+            _calls.Add(method!.Name);
+            return method.ReturnType.IsInstanceOfType(_result) ? _result : null;
+        }
     }
 
     private sealed class FixedReadiness(RuntimeLevel level) : IContentGuardUmbracoHostReadiness

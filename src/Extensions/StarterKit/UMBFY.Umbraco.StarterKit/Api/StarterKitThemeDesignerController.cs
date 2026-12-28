@@ -11,10 +11,12 @@ using UMBFY.Umbraco.StarterKit.SiteBuilder.Themes;
 using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
+using Umbraco.Cms.Core.Actions;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Routing;
+using Umbraco.Cms.Core.Security.Authorization;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.Navigation;
 using Umbraco.Cms.Web.Common.Authorization;
@@ -44,6 +46,7 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
     private readonly IUmbfyThemeAssets _assets;
     private readonly ThemePreviewStore _previews;
     private readonly IThemeAuthorizationService _authorization;
+    private readonly IAuthorizationService _permissions;
 
     public StarterKitThemeDesignerController(
         IPublishedContentCache content,
@@ -55,7 +58,8 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
         IUmbfyMediaResolver media,
         IUmbfyThemeAssets assets,
         ThemePreviewStore previews,
-        IThemeAuthorizationService authorization)
+        IThemeAuthorizationService authorization,
+        IAuthorizationService permissions)
     {
         _content = content;
         _documents = documents;
@@ -67,7 +71,19 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
         _assets = assets;
         _previews = previews;
         _authorization = authorization;
+        _permissions = permissions;
     }
+
+    /// <summary>
+    /// The section policy only says someone works with content. Which website they may touch follows from their start
+    /// nodes and permissions on the node itself.
+    /// </summary>
+    private async Task<bool> CanAsync(Guid key, params string[] actions) =>
+        (await _permissions.AuthorizeResourceAsync(
+                User,
+                ContentPermissionResource.WithKeys(actions.ToHashSet(StringComparer.Ordinal), [key]),
+                AuthorizationPolicies.ContentPermissionByResource)
+            .ConfigureAwait(false)).Succeeded;
 
     /// <summary>Everything the designer needs to start: presets, fonts, pages to preview and site logos.</summary>
     [HttpGet("options")]
@@ -116,12 +132,18 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
     [MapToApiVersion("1.0")]
     [ProducesResponseType(typeof(ThemeDesignerGallery), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public IActionResult Gallery([FromQuery] Guid folderKey)
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> Gallery([FromQuery] Guid folderKey)
     {
         IContent? folder = _versions.ById(folderKey);
         if (folder is null || folder.ContentType.Alias != SiteBuilderAliases.DesignsFolderDocumentType)
         {
             return NotFound();
+        }
+
+        if (!await CanAsync(folder.Key, ActionBrowse.ActionLetter).ConfigureAwait(false))
+        {
+            return Forbid();
         }
 
         IContent? settings = _documents.GetParent(folder);
@@ -195,7 +217,8 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public IActionResult Assign([FromBody] ThemeDesignerGalleryAssignRequest request)
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> Assign([FromBody] ThemeDesignerGalleryAssignRequest request)
     {
         if (request.FolderKey == Guid.Empty || request.ThemeKey == Guid.Empty)
         {
@@ -214,6 +237,12 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
         if (settings is null || settings.ContentType.Alias != SiteBuilderAliases.SiteSettingsDocumentType)
         {
             return BadRequest("This Designs folder is not under Site Settings.");
+        }
+
+        // The change goes live when the settings are published, so it takes both permissions.
+        if (!await CanAsync(settings.Key, ActionUpdate.ActionLetter, ActionPublish.ActionLetter).ConfigureAwait(false))
+        {
+            return Forbid();
         }
 
         if (_documents.GetParent(theme)?.Key != folder.Key)

@@ -3,6 +3,7 @@ using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Notifications;
+using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Sync;
 
@@ -21,6 +22,7 @@ public sealed class HubSectionAccessHandler : INotificationAsyncHandler<UmbracoA
     private readonly IServerRoleAccessor _serverRole;
     private readonly IKeyValueService _keyValues;
     private readonly IUserGroupService _userGroups;
+    private readonly ICoreScopeProvider _scopes;
     private readonly ILogger<HubSectionAccessHandler> _logger;
 
     public HubSectionAccessHandler(
@@ -28,12 +30,14 @@ public sealed class HubSectionAccessHandler : INotificationAsyncHandler<UmbracoA
         IServerRoleAccessor serverRole,
         IKeyValueService keyValues,
         IUserGroupService userGroups,
+        ICoreScopeProvider scopes,
         ILogger<HubSectionAccessHandler> logger)
     {
         _runtime = runtime;
         _serverRole = serverRole;
         _keyValues = keyValues;
         _userGroups = userGroups;
+        _scopes = scopes;
         _logger = logger;
     }
 
@@ -55,7 +59,12 @@ public sealed class HubSectionAccessHandler : INotificationAsyncHandler<UmbracoA
             if (admins is not null && !admins.AllowedSections.Contains(HubConstants.SectionAlias))
             {
                 admins.AddAllowedSection(HubConstants.SectionAlias);
+                // Umbraco reads before it writes here, and SQLite never lets a transaction that has read become the writer
+                // once somebody else has written, which happens a lot at start-up. So the lock comes first.
+                using ICoreScope scope = _scopes.CreateCoreScope();
+                scope.EagerWriteLock(Constants.Locks.KeyValues);
                 var result = await _userGroups.UpdateAsync(admins, Constants.Security.SuperUserKey).ConfigureAwait(false);
+                scope.Complete();
                 if (!result.Success)
                 {
                     _logger.LogWarning("UMBFY Hub: could not add the UMBFY section to Administrators ({Status})", result.Status);

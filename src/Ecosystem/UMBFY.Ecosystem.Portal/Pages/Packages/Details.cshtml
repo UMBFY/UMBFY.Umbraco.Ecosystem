@@ -44,6 +44,10 @@ else
             {
                 <a class="btn btn-primary btn-sm" href="#installations">How to install</a>
             }
+            else if (Model.PrimaryAction == "Upgrade" && Model.Product is not null)
+            {
+                <a class="btn btn-primary btn-sm" asp-page="/Products/Details" asp-route-id="@Model.Product.Id">See plans</a>
+            }
             else if (Model.PrimaryAction == "Manage")
             {
                 <a class="btn btn-primary btn-sm" asp-page="/Licenses/Index">Manage license</a>
@@ -197,11 +201,18 @@ else
                         <h2 id="plan-heading">@(e.PlanName ?? e.ProductName ?? "Plan")</h2>
                         <partial name="_StatusBadge" model="@e.Status" />
                     </div>
+                    @if (e.IsFreePlan)
+                    {
+                        <p>Used on <strong>@active</strong> site@(active == 1 ? "" : "s"). Free covers any number of sites.</p>
+                    }
+                    else
+                    {
                     <div class="usage-head">
                         <span><strong>@active</strong> of @included site@(included == 1 ? "" : "s") in use</span>
                         <span>@Math.Max(0, included - active) available</span>
                     </div>
                     <span class="usage-bar is-block @(active >= included ? "is-full" : null)" style="--w:@percent%" role="img" aria-label="@active of @included sites in use"></span>
+                    }
                 </section>
             }
 

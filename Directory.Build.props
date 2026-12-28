@@ -20,13 +20,16 @@
     <IsPackable>false</IsPackable>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
-    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <!-- Packages link to https://www.umbfy.com only: no repository URL in the nuspec, no Source Link URLs in the
+         symbols. Sources are embedded in the symbol package instead, so debugging still works. -->
+    <PublishRepositoryUrl>false</PublishRepositoryUrl>
+    <EnableSourceLink>false</EnableSourceLink>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    <EmbedAllSources>true</EmbedAllSources>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
-    <RepositoryType>git</RepositoryType>
-    <RepositoryUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem</RepositoryUrl>
-    <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem</PackageProjectUrl>
+    <PackageProjectUrl>https://www.umbfy.com</PackageProjectUrl>
     <!-- No licence default: each packable project declares its own, MIT or the commercial file, so a new package
          cannot inherit one by accident. See docs/publishing/LICENCE-DECISION.md; LicenceDeclarationTests pins it. -->
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>

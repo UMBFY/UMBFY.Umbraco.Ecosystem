@@ -196,14 +196,14 @@ public sealed partial class SiteProvisioningService : ISiteProvisioningService
             foreach ((_, IContent copy) in settingsNodes.Concat(pages))
             {
                 RemapValues(copy, map);
-                copy.Name = Rename(copy.Name, sourceName, name);
+                CultureContent.Rename(copy, current => Rename(current, sourceName, name));
             }
 
             settings.Name = name;
             settings.SetValue(SiteBuilderAliases.SiteName, name);
             settings.SetValue(SiteBuilderAliases.PrimaryDomain, primary ?? string.Empty);
             settings.SetValue(SiteBuilderAliases.StagingDomains, string.Join('\n', staging));
-            home.Name = name;
+            CultureContent.Rename(home, _ => name);
             home.SetValue(SiteBuilderAliases.SiteSettings, WebsiteSettingsProvisioner.Udi(settings.Key));
 
             // Settings first, then Home (its settings link decides which menus and themes its pages may use), then pages.

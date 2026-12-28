@@ -21,6 +21,8 @@ public sealed record UmbfyLicenceEntry(
 /// <summary>
 /// The installation's licence from the UMBFY portal, through the UMBFY Hub package (subscription-based, bound to this
 /// installation). <see cref="Features"/> is null when the plan does not restrict features: the whole package.
+/// <see cref="Limits"/> holds the plan's lifetime totals per website (for example <c>starter-kit.pages = 10</c> on a
+/// free plan); null when the portal does not say, and a key that is not listed is not limited.
 /// </summary>
 public sealed record UmbfyHubLicence(
     string? Plan,
@@ -29,7 +31,8 @@ public sealed record UmbfyHubLicence(
     IReadOnlySet<string>? Features,
     DateTimeOffset? ValidUntil,
     string? Reason,
-    string? ManageSubscriptionUrl)
+    string? ManageSubscriptionUrl,
+    IReadOnlyDictionary<string, int>? Limits = null)
 {
     public static UmbfyHubLicence From(UmbfyLicenseInfo info) => new(
         info.PlanName ?? info.Edition,
@@ -38,7 +41,14 @@ public sealed record UmbfyHubLicence(
         info.Capabilities?.ToHashSet(StringComparer.OrdinalIgnoreCase),
         info.ValidUntil,
         info.Reason,
-        info.ManageSubscriptionUrl);
+        info.ManageSubscriptionUrl,
+        info.Limits?
+            .GroupBy(l => l.Key, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Min(l => l.Value), StringComparer.OrdinalIgnoreCase));
+
+    /// <summary>The plan's total for <paramref name="key"/>, or null when this plan does not limit it.</summary>
+    public int? Limit(string key) =>
+        Usable && Limits is not null && Limits.TryGetValue(key, out int limit) ? limit : null;
 
     /// <summary>What the subscription gives every host this install serves (when usable).</summary>
     public UmbfyEntitlements? Entitlements() => !Usable
@@ -50,7 +60,7 @@ public sealed record UmbfyHubLicence(
             ExpiresUtc: ValidUntil,
             FromSubscription: true);
 
-    internal string Signature => $"{Plan}|{State}|{Usable}|{ValidUntil:O}|{(Features is null ? "*" : string.Join(',', Features.Order(StringComparer.Ordinal)))}";
+    internal string Signature => $"{Plan}|{State}|{Usable}|{ValidUntil:O}|{(Features is null ? "*" : string.Join(',', Features.Order(StringComparer.Ordinal)))}|{(Limits is null ? "" : string.Join(',', Limits.OrderBy(l => l.Key, StringComparer.OrdinalIgnoreCase).Select(l => $"{l.Key}={l.Value}")))}";
 }
 
 /// <summary>Result of pasting a licence key in the backoffice.</summary>

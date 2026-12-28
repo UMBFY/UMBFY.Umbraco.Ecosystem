@@ -60,7 +60,7 @@ public sealed class ThemeDesignerTests
         Assert.Equal("#2563EB", recipe.Colors.Primary);
         Assert.Equal("white", recipe.Colors.Background);
         Assert.Equal(ThemeFontCatalog.DefaultId, recipe.Fonts.Heading.Id);
-        Assert.Equal("google", recipe.Fonts.Hosting);
+        Assert.Equal("self", recipe.Fonts.Hosting);
         Assert.Equal(20, recipe.Type.BaseSize);
         Assert.Equal(900, recipe.Type.HeadingWeight);
         Assert.Equal("balanced", recipe.Type.Scale);
@@ -281,7 +281,7 @@ public sealed class ThemeDesignerTests
     {
         ThemeRecipe google = new()
         {
-            Fonts = new RecipeFonts { Heading = new RecipeFont { Id = "google:playfair-display" }, Body = new RecipeFont { Id = "google:inter" } },
+            Fonts = new RecipeFonts { Hosting = "google", Heading = new RecipeFont { Id = "google:playfair-display" }, Body = new RecipeFont { Id = "google:inter" } },
             Type = new RecipeType { HeadingWeight = 800 },
         };
         ThemeBuildResult linked = ThemeRecipeBuilder.Build(google, "t", "t");

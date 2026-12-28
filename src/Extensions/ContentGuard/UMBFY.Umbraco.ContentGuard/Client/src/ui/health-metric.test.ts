@@ -11,13 +11,12 @@ function readSrc(relativePath: string): string {
 describe("umbfy-health-metric", () => {
   const metric = readSrc("ui/umbfy-health-metric.element.ts");
 
-  it("renders individual cards with label left and large value right", () => {
+  it("renders individual cards with the label above the value", () => {
     expect(metric).toContain("@customElement(\"umbfy-health-metric\")");
     expect(metric).toContain("class=\"label\"");
     expect(metric).toContain("class=\"value\"");
-    expect(metric).toContain("flex-direction: row");
-    expect(metric).toContain("justify-content: space-between");
-    expect(metric).toContain("text-align: right");
+    expect(metric).toContain("flex-direction: column");
+    expect(metric.indexOf('class="label"')).toBeLessThan(metric.indexOf('class="value"'));
     expect(metric).toContain("tone");
     expect(metric).toContain("metric--muted");
     expect(metric).toContain("metric--warning");

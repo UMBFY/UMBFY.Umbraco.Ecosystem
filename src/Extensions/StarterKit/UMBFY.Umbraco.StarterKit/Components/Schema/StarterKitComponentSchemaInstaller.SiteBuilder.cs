@@ -827,7 +827,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         }
 
         Attempt<ContentTypeOperationStatus> update =
-            await _contentTypes.UpdateAsync(contentType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await UpdateTypeAsync(contentType).ConfigureAwait(false);
         if (update.Success)
         {
             created.Add(contentType.Alias + ":labels");
@@ -846,7 +846,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
         contentType.Name = name;
         Attempt<ContentTypeOperationStatus> update =
-            await _contentTypes.UpdateAsync(contentType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await UpdateTypeAsync(contentType).ConfigureAwait(false);
         if (update.Success)
         {
             created.Add(contentType.Alias + ":renamed");
@@ -877,7 +877,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         contentType.Description = description;
         contentType.Icon = icon;
         Attempt<ContentTypeOperationStatus> update =
-            await _contentTypes.UpdateAsync(contentType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await UpdateTypeAsync(contentType).ConfigureAwait(false);
         if (update.Success)
         {
             created.Add(contentType.Alias + ":presentation");
@@ -911,7 +911,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         property.DataTypeId = target.Id;
         property.DataTypeKey = target.Key;
         Attempt<ContentTypeOperationStatus> update =
-            await _contentTypes.UpdateAsync(contentType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await UpdateTypeAsync(contentType).ConfigureAwait(false);
         if (update.Success)
         {
             created.Add(contentType.Alias + "." + propertyAlias + ":repointed");
@@ -957,7 +957,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
         current.AllowedContentTypes = allowed;
         Attempt<ContentTypeOperationStatus> update =
-            await _contentTypes.UpdateAsync(current, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await UpdateTypeAsync(current).ConfigureAwait(false);
         if (update.Success)
         {
             created.Add(current.Alias + ":structure");

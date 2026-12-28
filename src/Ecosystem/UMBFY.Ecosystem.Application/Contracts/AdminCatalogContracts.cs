@@ -102,6 +102,9 @@ public sealed class AdminPlanDetailDto
     /// <summary>The features the product's package can licence (empty when the package publishes no catalogue).</summary>
     public IReadOnlyList<AdminCapabilityOptionDto> CapabilityCatalog { get; init; } = [];
 
+    /// <summary>Lifetime totals per website; anything not listed is not limited.</summary>
+    public IReadOnlyList<AdminPlanAllowanceDto> Allowances { get; init; } = [];
+
     public IReadOnlyList<AdminPriceSummaryDto> Prices { get; init; } = [];
 
     public DateTimeOffset CreatedUtc { get; init; }

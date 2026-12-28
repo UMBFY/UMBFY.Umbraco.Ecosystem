@@ -193,15 +193,43 @@ public static class SiteEssentialsEndpoints
 
         Licensing.UmbfyEntitlements entitlements = http.RequestServices.GetService<Licensing.IUmbfyLicensing>()?.ForHost(http.Request.Host.Host)
                                                    ?? Licensing.UmbfyEntitlements.Development;
-        IReadOnlyList<Seo.UmbfySitemapPage> pages = http.RequestServices.GetRequiredService<Seo.IUmbfySitemap>().Pages(
-            root,
-            new Seo.UmbfySitemapScope(
-                Seo.UmbfySitemapKind.Xml,
-                entitlements,
-                settings.NotFoundPage?.Key,
-                settings.Domains,
-                http.Request.Scheme + "://" + http.Request.Host.Value));
-        IEnumerable<(string Url, DateTime? Modified)> urls = pages.SelectMany(p => p.Flatten()).Select(p => (p.Url, p.Modified));
+        Seo.UmbfySitemapScope scope = new(
+            Seo.UmbfySitemapKind.Xml,
+            entitlements,
+            settings.NotFoundPage?.Key,
+            settings.Domains,
+            http.Request.Scheme + "://" + http.Request.Host.Value);
+        Seo.IUmbfySitemap sitemap = http.RequestServices.GetRequiredService<Seo.IUmbfySitemap>();
+
+        // ADR-0023: no page request sets a culture here, and a page that varies by culture has no children without
+        // one. A multilingual website is listed once per language it is published in, each with its own URLs.
+        IReadOnlyList<string> cultures = Published.PublishedContentCompat.Cultures(root);
+        List<Seo.UmbfySitemapPage> pages = [];
+        if (cultures.Count == 0)
+        {
+            pages.AddRange(sitemap.Pages(root, scope));
+        }
+        else
+        {
+            IVariationContextAccessor variation = http.RequestServices.GetRequiredService<IVariationContextAccessor>();
+            VariationContext? previous = variation.VariationContext;
+            try
+            {
+                foreach (string culture in cultures.Order(StringComparer.OrdinalIgnoreCase))
+                {
+                    variation.VariationContext = new VariationContext(culture);
+                    pages.AddRange(sitemap.Pages(root, scope with { Culture = culture }));
+                }
+            }
+            finally
+            {
+                variation.VariationContext = previous;
+            }
+        }
+
+        IEnumerable<(string Url, DateTime? Modified)> urls = pages.SelectMany(p => p.Flatten())
+            .Select(p => (p.Url, p.Modified))
+            .DistinctBy(p => p.Url, StringComparer.Ordinal);
         string xml = BuildSitemap(urls);
         http.Response.Headers.CacheControl = "public, max-age=3600";
         return Results.Text(xml, "application/xml", Encoding.UTF8);

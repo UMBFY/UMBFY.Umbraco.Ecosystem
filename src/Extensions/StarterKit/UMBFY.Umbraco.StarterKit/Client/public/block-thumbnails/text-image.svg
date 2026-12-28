@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="Text + Image">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14245a"/><stop offset="1" stop-color="#0f1b3d"/></linearGradient>
+<pattern id="hx" width="27.71" height="48" patternUnits="userSpaceOnUse"><path d="M13.86 0l13.85 8v16l-13.85 8L0 24V8zM13.86 32v16" fill="none" stroke="#8fb3ff" stroke-width="1.2"/></pattern>
+<linearGradient id="hf" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".55" stop-color="#fff" stop-opacity=".25"/><stop offset=".8" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<mask id="hm"><rect width="400" height="300" fill="url(#hf)"/></mask><clipPath id="cl"><rect width="400" height="300" rx="14"/></clipPath></defs>
+<rect width="400" height="300" rx="14" fill="url(#g)"/>
+<rect width="400" height="300" rx="14" fill="url(#hx)" mask="url(#hm)" opacity=".28"/>
+<g clip-path="url(#cl)"><path d="M395.0 -115.0 L498.9 -55.0 L498.9 65.0 L395.0 125.0 L291.1 65.0 L291.1 -55.0 Z" fill="#3879ff" opacity=".3"/><path d="M395.0 -115.0 L498.9 -55.0 L498.9 65.0 L395.0 125.0 L291.1 65.0 L291.1 -55.0 Z" fill="none" stroke="#8fb3ff" stroke-width="2.5" opacity=".6"/><path d="M395.0 -71.8 L461.5 -33.4 L461.5 43.4 L395.0 81.8 L328.5 43.4 L328.5 -33.4 Z" fill="none" stroke="#8fb3ff" stroke-width="2" opacity=".35"/></g>
+<path d="M378 268l10 5.8v11.6l-10 5.8-10-5.8v-11.6z" fill="none" stroke="#3879ff" stroke-width="2.5"/>
+<rect x="36" y="60" width="50" height="6" rx="3.5" fill="#8fb3ff"/><rect x="36" y="76" width="150" height="16" rx="6" fill="#ffffff"/><rect x="36" y="106" width="160" height="7" rx="3.5" fill="#4a5a85"/><rect x="36" y="120" width="150" height="7" rx="3.5" fill="#4a5a85"/><rect x="36" y="134" width="160" height="7" rx="3.5" fill="#4a5a85"/><rect x="36" y="148" width="120" height="7" rx="3.5" fill="#4a5a85"/><rect x="36" y="176" width="70" height="22" rx="7" fill="#3879ff" stroke="#3879ff" stroke-width="2"/><rect x="212" y="44" width="156" height="196" rx="14" fill="#3879ff"/><circle cx="258.8" cy="106.7" r="14.0" fill="#ffffff" opacity=".85"/><path d="M224.5 216.5 L271.3 142.0 L302.5 185.1 L324.3 161.6 L355.5 216.5 Z" fill="#ffffff" opacity=".85"/>
+</svg>

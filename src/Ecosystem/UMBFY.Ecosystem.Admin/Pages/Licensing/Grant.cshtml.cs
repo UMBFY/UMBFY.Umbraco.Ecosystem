@@ -116,7 +116,9 @@ public class GrantModel : PageModel
                 }
 
                 plans.AddRange(detail.Plans
-                    .Where(plan => string.Equals(plan.Status, "Active", StringComparison.Ordinal))
+                    // Free plans reach connected websites by themselves.
+                    .Where(plan => string.Equals(plan.Status, "Active", StringComparison.Ordinal)
+                        && !string.Equals(plan.BillingType, "Free", StringComparison.Ordinal))
                     .Select(plan => new PlanChoice(
                         plan.Id,
                         detail.Name,

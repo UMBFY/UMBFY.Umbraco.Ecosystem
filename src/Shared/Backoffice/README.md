@@ -12,7 +12,7 @@ arithmetic, formatting rules, small guards.
 
 **Custom elements.** Each UMBFY package ships its own `App_Plugins` bundle and is versioned independently, so a
 custom element defined here would be bundled into several RCLs and the first one loaded would win
-`customElements.define` — a site with Content Guard 1.1 and Environment Manager 1.3 would silently run one
+`customElements.define` — a site with Content Guard 1.1 and Site Transfer 1.3 would silently run one
 package's element inside the other. Elements therefore live in the package that owns them, with a
 package-prefixed tag (`umbfy-list-pager`, `umbfy-em-list-pager`), and share only the logic from here.
 

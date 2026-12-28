@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
 using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
@@ -173,13 +174,21 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
 
         Guid? branchRoot = null;
         StarterSiteImportResult imported;
+
+        // RELEASE-GATES §26: no outer scope. Each save and publish commits on its own, so the relations update Umbraco
+        // runs after every commit covers one item and takes milliseconds. Wrapped in one scope, that update covered
+        // the whole site and took seconds; on SQLite any other commit landing inside it (Umbraco's own server
+        // heartbeat, a package's background job) makes its write fail on every retry, and creating a website hung
+        // for minutes. A failure no longer rolls back on its own, so what this import created is removed instead.
+        IMedia? createdFolder = null;
+        IContent? createdHome = null;
+        IContent? createdSettings = null;
         try
         {
-            using ICoreScope scope = _scopes.CreateCoreScope();
-
             // 1. Media (themed SVG illustrations, logo, avatars) in a folder named after the site.
             IMedia folder = _media.CreateMedia(siteName, Constants.System.Root, FolderMediaType, userId);
             _media.Save(folder, userId);
+            createdFolder = folder;
             foreach (BlueprintMedia item in kit.Media)
             {
                 byte[] bytes = StarterMediaFiles.IsPhoto(item.Template)
@@ -197,12 +206,22 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
             }
 
             // 2. Page tree (created first so pages can link to each other).
+            // ADR-0023: when the pages vary by culture, the kit's text is written in the default language.
+            string culture = await _languages.GetDefaultIsoCodeAsync().ConfigureAwait(false);
             List<(BlueprintPage Page, IContent Content)> created = [];
-            CreatePage(kit.Home, Constants.System.Root, siteName, userId, refs, created);
+            CreatePage(kit.Home, Constants.System.Root, siteName, culture, userId, refs, created);
 
             // 3. Website Settings: the new Home got its own settings node when it was saved.
             IContent home = created[0].Content;
+            createdHome = home;
             IContent settings = _websiteSettings.LinkedSettings(home) ?? LinkNewSettings(home, siteName, userId);
+            createdSettings = settings;
+            if (!PublishedContentCompat.IsPublished(settings))
+            {
+                // Its folders are published before it is filled in and published again (step 5).
+                _content.Publish(settings, ["*"], userId);
+            }
+
             SettingsFolders folders = _websiteSettings.EnsureFolders(settings, userId, publish: false);
             settings.SetValue(SiteBuilderAliases.SiteName, siteName);
             settings.SetValue(SiteBuilderAliases.Theme, JsonSerializer.Serialize(
@@ -257,15 +276,27 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
             // 4. Values and blocks (configuration values of the Home blueprint go to its settings).
             foreach ((BlueprintPage page, IContent content) in created)
             {
-                ApplyValues(page, content, schema, converter, refs, page.Type == BlueprintPage.HomeType ? settings : null);
+                ApplyValues(page, content, schema, converter, refs, culture, page.Type == BlueprintPage.HomeType ? settings : null);
                 _content.Save(content, userId);
             }
 
             _content.Save(settings, userId);
-            PublishResult settingsPublished = _content.Publish(settings, ["*"], userId);
-            if (!settingsPublished.Success)
+
+            // 5. Publish what is linked before what links to it: Content Guard refuses a page with a link to an
+            //    unpublished one. So the pages (parents before children), then the themes and menus, the headers
+            //    and footers that use them, and the settings that choose all of these.
+            List<IContent> published = [];
+            foreach ((BlueprintPage page, IContent content) in created)
             {
-                refs.Warnings.Add($"The site's settings were created but not published ({settingsPublished.Result}).");
+                PublishResult result = _content.Publish(content, ["*"], userId);
+                if (result.Success)
+                {
+                    published.Add(content);
+                }
+                else
+                {
+                    refs.Warnings.Add($"Page '{page.Name}' was created but not published ({result.Result}).");
+                }
             }
 
             foreach (IContent settingsFolder in new[] { folders.Navigation, folders.Designs })
@@ -281,7 +312,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
                 refs.Warnings.Add($"'{themeNode.Name}' was created in Global Configuration but not published.");
             }
 
-            foreach ((BlueprintSettingsNode node, IContent child) in settingsNodes)
+            foreach ((_, IContent child) in settingsNodes.OrderBy(n => n.Node.Type != BlueprintSettingsNode.MenuType))
             {
                 PublishResult result = _content.Publish(child, ["*"], userId);
                 if (!result.Success)
@@ -290,19 +321,10 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
                 }
             }
 
-            // 5. Publish parents before children.
-            List<IContent> published = [];
-            foreach ((BlueprintPage page, IContent content) in created)
+            PublishResult settingsPublished = _content.Publish(settings, ["*"], userId);
+            if (!settingsPublished.Success)
             {
-                PublishResult result = _content.Publish(content, ["*"], userId);
-                if (result.Success)
-                {
-                    published.Add(content);
-                }
-                else
-                {
-                    refs.Warnings.Add($"Page '{page.Name}' was created but not published ({result.Result}).");
-                }
+                refs.Warnings.Add($"The site's settings were created but not published ({settingsPublished.Result}).");
             }
 
             // Publishing through IContentService does not write the routing table that IDocumentUrlService owns, so
@@ -329,7 +351,6 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
                 }
             }
 
-            scope.Complete();
             _logger.LogInformation(
                 "Starter site {Kit} imported as {Site} ({Pages} pages, {Media} media, theme {Theme})",
                 kit.Id,
@@ -342,12 +363,14 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _logger.LogError(ex, "Starter site {Kit} could not be imported", kit.Id);
-            return StarterSiteImportResult.Failed("The site could not be created: " + ex.Message);
+            bool cleared = RemovePartialImport(createdHome, createdSettings, createdFolder, userId);
+            return StarterSiteImportResult.Failed("The site could not be created: " + ex.Message
+                + (cleared ? string.Empty : $" Part of it was left behind: delete '{siteName}' from Content, its Website Settings and its Media folder."));
         }
 
         // The router answers from a cache of those routing rows, which stays stale until it is refreshed.
-        // This runs once the write scope has closed: asked for inside it, the branch walk waits on the write
-        // lock the scope still holds and the import never finishes.
+        // This runs outside any write scope: asked for inside one, the branch walk waits on the write lock that
+        // scope holds and the import never finishes.
         if (branchRoot is { } root)
         {
             try
@@ -363,7 +386,44 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
         return imported;
     }
 
-    private void CreatePage(BlueprintPage page, int parentId, string siteName, int userId, BlueprintReferences refs, List<(BlueprintPage, IContent)> created)
+    /// <summary>
+    /// Deletes what a failed import created: the new home page and its pages, its Website Settings (with their
+    /// folders, theme and navigation) and its media folder. Only items this import made are passed in, never
+    /// anything that was on the site before. True when everything that was created is gone.
+    /// </summary>
+    private bool RemovePartialImport(IContent? home, IContent? settings, IMedia? folder, int userId)
+    {
+        bool cleared = true;
+        foreach (IContent node in new[] { home, settings }.OfType<IContent>())
+        {
+            try
+            {
+                cleared &= _content.Delete(node, userId).Success;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                _logger.LogWarning(ex, "The partly created starter site node {Key} could not be removed", node.Key);
+                cleared = false;
+            }
+        }
+
+        if (folder is not null)
+        {
+            try
+            {
+                cleared &= _media.Delete(folder, userId).Success;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                _logger.LogWarning(ex, "The partly created starter site media folder {Key} could not be removed", folder.Key);
+                cleared = false;
+            }
+        }
+
+        return cleared;
+    }
+
+    private void CreatePage(BlueprintPage page, int parentId, string siteName, string culture, int userId, BlueprintReferences refs, List<(BlueprintPage, IContent)> created)
     {
         string alias = page.Type switch
         {
@@ -373,13 +433,14 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
         };
         string name = page.Type == BlueprintPage.HomeType ? siteName : page.Name.Replace(BlueprintTokens.SiteName, siteName, StringComparison.Ordinal);
         IContent content = _content.Create(name, parentId, alias, userId);
+        CultureContent.SetName(content, name, culture);
         _content.Save(content, userId);
         refs.Pages[page.Ref] = content.Key;
         refs.PageNames[page.Ref] = name;
         created.Add((page, content));
         foreach (BlueprintPage child in page.Children)
         {
-            CreatePage(child, content.Id, siteName, userId, refs, created);
+            CreatePage(child, content.Id, siteName, culture, userId, refs, created);
         }
     }
 
@@ -409,7 +470,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
         return settings;
     }
 
-    private static void ApplyValues(BlueprintPage page, IContent content, IBlueprintSchema schema, BlueprintValueConverter converter, BlueprintReferences refs, IContent? settings = null)
+    private static void ApplyValues(BlueprintPage page, IContent content, IBlueprintSchema schema, BlueprintValueConverter converter, BlueprintReferences refs, string culture, IContent? settings = null)
     {
         BlueprintContentType? type = schema.Get(content.ContentType.Alias);
         if (type is null)
@@ -423,7 +484,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
         {
             if (type.Properties.TryGetValue(alias, out BlueprintProperty? property))
             {
-                content.SetValue(alias, converter.DocumentValue(property, value));
+                CultureContent.SetValue(content, alias, converter.DocumentValue(property, value), culture);
             }
             else if (settings is not null && settingsType is not null && settingsType.Properties.TryGetValue(alias, out BlueprintProperty? setting))
             {
@@ -437,7 +498,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
 
         if (page.Blocks.Count > 0 && type.Properties.TryGetValue(SiteBuilderAliases.BlocksProperty, out BlueprintProperty? blocks))
         {
-            content.SetValue(SiteBuilderAliases.BlocksProperty, converter.BuildGrid(blocks, page.Blocks).ToJsonString());
+            CultureContent.SetValue(content, SiteBuilderAliases.BlocksProperty, converter.BuildGrid(blocks, page.Blocks).ToJsonString(), culture);
         }
     }
 

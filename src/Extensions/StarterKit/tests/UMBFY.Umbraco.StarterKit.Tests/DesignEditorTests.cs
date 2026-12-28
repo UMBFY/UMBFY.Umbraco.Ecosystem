@@ -159,7 +159,8 @@ public sealed class DesignEditorTests
     {
         BlockAppearance look = Map(("background", $$"""{"schemaVersion":"{{Pev}}","mode":"preset","kind":"scheme","schemeId":"brand"}"""));
         Assert.Equal(["umbfy-scheme", "umbfy-scheme--brand", "umbfy-has-bg", "umbfy-on-dark"], look.Classes);
-        Assert.Equal("color:var(--umbfy-color-text-inverse);", look.InlineStyle);
+        // Not the theme's inverse text: a theme with a light accent or brand colour has dark text on it.
+        Assert.Null(look.InlineStyle);
 
         BlockAppearance custom = Map(("background", $$"""{"schemaVersion":"{{Pev}}","mode":"preset","kind":"scheme","schemeId":"forest"}"""));
         Assert.Contains("umbfy-scheme--custom", custom.Classes);
@@ -264,8 +265,45 @@ public sealed class DesignEditorTests
         ]);
 
         Assert.Equal(2, group.Buttons.Count); // an invalid style is rejected, as before
-        Assert.Equal("umbfy-btn--primary umbfy-btn--cta umbfy-btn--shape-rounded umbfy-btn--full-mobile", group.Buttons[0].CssModifier);
-        Assert.Equal("umbfy-btn--destructive umbfy-btn--shape-rounded", group.Buttons[1].CssModifier);
+        Assert.Equal("umbfy-btn--primary umbfy-btn--cta umbfy-btn--shape-theme umbfy-btn--full-mobile", group.Buttons[0].CssModifier);
+        Assert.Equal("umbfy-btn--destructive umbfy-btn--shape-theme", group.Buttons[1].CssModifier);
+    }
+
+    [Fact]
+    public void Buttons_ThemeDefaultIsTheBaseButton_AndOnlyChoicesMadeOnTheButtonOverrideIt()
+    {
+        ButtonGroupResolver resolver = new(new UmbfyLinkResolver(), new PropertyEditorValueValidator());
+        UmbfyButtonGroup group = resolver.Resolve(
+        [
+            Button("Theme default", ButtonStyleValue.Inherit()),
+            Button("No style stored", null),
+            Button("Picked", new ButtonStyleValue(Pev, StyleValueMode.Preset, Variant: "outline")) with { Shape = "square", Size = "medium" },
+        ]);
+
+        // "Theme default" (and an empty value) renders the theme's Base Button, which the Theme designer edits.
+        Assert.Equal("umbfy-btn--primary umbfy-btn--umbfy-button-default umbfy-btn--shape-theme", group.Buttons[0].CssModifier);
+        Assert.Equal(group.Buttons[0].CssModifier, group.Buttons[1].CssModifier);
+
+        // A shape and size chosen on the button are marked, so they win over the style.
+        Assert.Equal("umbfy-btn--outline umbfy-btn--shape-square umbfy-btn--sized", group.Buttons[2].CssModifier);
+    }
+
+    [Fact]
+    public void Buttons_SeededWithoutAMode_RenderWhatThePickerShows()
+    {
+        // Starter sites save {"variant":"primary"} with no mode; the picker shows that as Theme default, so the
+        // page draws the Base Button too. A seeded Secondary or Outline keeps its own look.
+        ButtonGroupResolver resolver = new(new UmbfyLinkResolver(), new PropertyEditorValueValidator());
+        UmbfyButtonGroup group = resolver.Resolve(
+        [
+            Button("Seeded primary", ButtonGroupJson.Deserialize($$$"""[{"style":{"schemaVersion":"{{{Pev}}}","variant":"primary"}}]""")[0].Style),
+            Button("Seeded secondary", ButtonGroupJson.Deserialize($$$"""[{"style":{"schemaVersion":"{{{Pev}}}","variant":"secondary"}}]""")[0].Style),
+            Button("Picked primary", new ButtonStyleValue(Pev, StyleValueMode.Preset, Variant: "primary")),
+        ]);
+
+        Assert.StartsWith("umbfy-btn--primary umbfy-btn--umbfy-button-default ", group.Buttons[0].CssModifier, StringComparison.Ordinal);
+        Assert.StartsWith("umbfy-btn--secondary ", group.Buttons[1].CssModifier, StringComparison.Ordinal);
+        Assert.DoesNotContain("umbfy-button-default", group.Buttons[2].CssModifier, StringComparison.Ordinal);
     }
 
     // ------------------------------------------------------------------ validation
@@ -349,7 +387,7 @@ public sealed class DesignEditorTests
     private static ThemeRecipe Clone(ThemeRecipe r, string darkMode) => ThemeRecipe.Parse(
         r.ToJson().Replace("\"darkMode\":\"off\"", "\"darkMode\":\"" + darkMode + "\"", StringComparison.Ordinal))!;
 
-    private static UmbfyButtonInput Button(string label, ButtonStyleValue style) =>
+    private static UmbfyButtonInput Button(string label, ButtonStyleValue? style) =>
         new(new UmbfyLinkInput(label, Url: "https://example.com/" + Uri.EscapeDataString(label)), style);
 
     private static BlockAppearance Map(params (string Alias, object? Value)[] values) => Map(new FakeMediaResolver(), values);

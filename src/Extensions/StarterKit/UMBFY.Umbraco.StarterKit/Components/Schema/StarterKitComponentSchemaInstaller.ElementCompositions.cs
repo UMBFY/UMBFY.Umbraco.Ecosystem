@@ -450,7 +450,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         }
 
         Attempt<ContentTypeOperationStatus> update =
-            await _contentTypes.UpdateAsync(element, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await UpdateTypeAsync(element).ConfigureAwait(false);
         if (update.Success)
         {
             created.Add(element.Alias + ":" + introText.Alias + ":composition");
@@ -525,7 +525,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         }
 
         Attempt<ContentTypeOperationStatus> update =
-            await _contentTypes.UpdateAsync(chrome, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await UpdateTypeAsync(chrome).ConfigureAwait(false);
         if (update.Success)
         {
             created.Add(chrome.Alias + ":tabs");
@@ -576,7 +576,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         if (removedLocal)
         {
             Attempt<ContentTypeOperationStatus> strip =
-                await _contentTypes.UpdateAsync(element, Constants.Security.SuperUserKey).ConfigureAwait(false);
+                await UpdateTypeAsync(element).ConfigureAwait(false);
             if (!strip.Success)
             {
                 _logger.LogWarning(
@@ -624,7 +624,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         }
 
         Attempt<ContentTypeOperationStatus> update =
-            await _contentTypes.UpdateAsync(element, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await UpdateTypeAsync(element).ConfigureAwait(false);
         if (update.Success)
         {
             created.Add(element.Alias + ":" + composition.Alias + ":composition");
@@ -707,7 +707,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             }
 
             Attempt<ContentTypeOperationStatus> update =
-                await _contentTypes.UpdateAsync(type, Constants.Security.SuperUserKey).ConfigureAwait(false);
+                await UpdateTypeAsync(type).ConfigureAwait(false);
             if (update.Success)
             {
                 created.Add(type.Alias + ":full-width");

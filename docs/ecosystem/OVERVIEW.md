@@ -25,7 +25,7 @@ Architecture and the decisions behind it: [ARCHITECTURE.md](../architecture/ARCH
 | --- | --- |
 | [Hub](../../src/Extensions/Hub/README.md) | The UMBFY backoffice section: package registry, portal connection, licences, update checks. Every package installs it |
 | [Starter Kit](../packages/StarterKit/README.md) | Website-building foundation: Block Grid components, Theme Designer, header/footer builders, starter sites, licensed plans |
-| [Environment Manager](../../src/Extensions/EnvironmentManager/README.md) | Compare, plan, approve, promote, verify and recover schema across environments |
+| [Site Transfer](../../src/Extensions/SiteTransfer/README.md) | Compare, plan, approve, promote, verify and recover schema across environments |
 | [Content Guard](../../src/Extensions/ContentGuard/README.md) | Where Used, Safe Delete, Publish Guard, Content Health, Impact |
 | [Collaboration](../../src/Extensions/Collaboration/README.md) | Real-time presence, editing awareness, and conflict prevention |
 | [Media Order](../packages/MediaOrder/README.md) | Newest-first Media listing with Name / Upload Date / File Size sorting |

@@ -1,15 +1,14 @@
 import { css, html, nothing, customElement, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
+import { UMBFY_HUB_OPEN_PACKAGE_EVENT } from "../header/header-app.model.js";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import {
-  fetchHubActivationStatus,
   fetchHubConfigurationList,
   fetchHubPackages,
   fetchHubSummary,
   fetchHubUsageStatistics,
   saveHubUsageStatistics,
   shouldAskForUsageStatistics,
-  startHubActivation,
   type HubUsageStatisticsDto,
   type HubAuthConfigProvider,
   type HubPackageDto,
@@ -28,8 +27,10 @@ import {
 } from "../api/dashboard.js";
 import { UMBFY_HUB_PACKAGE_ID } from "../constants.js";
 import "../ui/umbfy-hub-header.element.js";
-import "../ui/umbfy-hub-footer.element.js";
+import { hubPageStyles } from "../ui/page.js";
 import "../ui/umbfy-hub-package-detail.element.js";
+import "../ui/umbfy-hub-account.element.js";
+import type { UmbfyHubAccountElement } from "../ui/umbfy-hub-account.element.js";
 
 const TAG_COLOR: Record<HubTone, "positive" | "warning" | "danger" | "default"> = {
   positive: "positive",
@@ -50,24 +51,28 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
   @state() private _summary?: HubSummaryDto;
   @state() private _configurable = new Set<string>();
   @state() private _selectedId?: string;
-  @state() private _connecting = false;
-  @state() private _connectError?: string;
   @state() private _usage?: HubUsageStatisticsDto;
 
   #abort?: AbortController;
-  #pollTimer?: number;
   #getConfig?: HubAuthConfigProvider;
 
   override connectedCallback(): void {
     super.connectedCallback();
+    window.addEventListener(UMBFY_HUB_OPEN_PACKAGE_EVENT, this.#onOpenPackage);
     void this.#load();
   }
 
   override disconnectedCallback(): void {
+    window.removeEventListener(UMBFY_HUB_OPEN_PACKAGE_EVENT, this.#onOpenPackage);
     this.#abort?.abort();
-    this.#stopPolling();
     super.disconnectedCallback();
   }
+
+  /** The header app's link to a package, when the dashboard is already open. */
+  #onOpenPackage = (event: Event): void => {
+    const packageId = (event as CustomEvent<{ packageId?: string }>).detail?.packageId;
+    if (packageId && this._packages.some((p) => p.id === packageId)) this._selectedId = packageId;
+  };
 
   async #config(): Promise<HubAuthConfigProvider> {
     if (this.#getConfig) return this.#getConfig;
@@ -94,60 +99,14 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
       this._summary = summary;
       this._configurable = new Set(configuration.items.filter((i) => i.canConfigure).map((i) => i.packageId));
       this._usage = await fetchHubUsageStatistics(getConfig, signal).catch(() => undefined);
+      // `?package=` is how the header app links to one package.
+      const wanted = new URLSearchParams(window.location.search).get("package");
+      if (wanted && this._packages.some((p) => p.id === wanted)) this._selectedId = wanted;
     } catch (error) {
       if ((error as Error).name === "AbortError") return;
       this._error = true;
     } finally {
       this._loading = false;
-    }
-  }
-
-  async #connect(): Promise<void> {
-    this._connecting = true;
-    this._connectError = undefined;
-    try {
-      const getConfig = await this.#config();
-      const started = await startHubActivation(getConfig);
-      if (!started.activationUrl) throw new Error("Activation URL was empty.");
-      window.open(started.activationUrl, "_blank", "noopener,noreferrer");
-      this.#startPolling(getConfig);
-    } catch (error) {
-      this._connectError = error instanceof Error ? error.message : this.localize.term("umbfyHub_connectError");
-      this._connecting = false;
-    }
-  }
-
-  #startPolling(getConfig: HubAuthConfigProvider): void {
-    this.#stopPolling();
-    const startedAt = Date.now();
-    const maxMs = 16 * 60 * 1000;
-    const tick = async () => {
-      try {
-        const status = await fetchHubActivationStatus(getConfig);
-        if (status.isConnected) {
-          this.#stopPolling();
-          this._connecting = false;
-          await this.#load();
-          return;
-        }
-      } catch {
-        // keep polling until timeout
-      }
-      if (Date.now() - startedAt > maxMs) {
-        this.#stopPolling();
-        this._connecting = false;
-        this._connectError = this.localize.term("umbfyHub_connectTimeout");
-        return;
-      }
-      this.#pollTimer = window.setTimeout(() => void tick(), 2500);
-    };
-    this.#pollTimer = window.setTimeout(() => void tick(), 2500);
-  }
-
-  #stopPolling(): void {
-    if (this.#pollTimer) {
-      window.clearTimeout(this.#pollTimer);
-      this.#pollTimer = undefined;
     }
   }
 
@@ -160,9 +119,18 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
     return html`
       <div class="page">
         <umbfy-hub-header
-          title=${this.localize.term("umbfyHub_dashboardTitle")}
-          subtitle=${this.localize.term("umbfyHub_dashboardSubtitle")}
-        ></umbfy-hub-header>
+          heading=${selected?.name ?? this.localize.term("umbfyHub_dashboardTitle")}
+          subtitle=${selected?.description ?? this.localize.term("umbfyHub_dashboardSubtitle")}
+        >
+          ${selected
+            ? html`<uui-button
+                slot="actions"
+                look="outline"
+                label=${this.localize.term("umbfyHub_back")}
+                @click=${() => (this._selectedId = undefined)}
+              ></uui-button>`
+            : nothing}
+        </umbfy-hub-header>
         ${this._loading && !this._summary ? html`<uui-loader-bar></uui-loader-bar>` : nothing}
         ${this._error
           ? html`<uui-box>
@@ -172,10 +140,9 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
           : nothing}
         ${!this._error && this._summary
           ? selected
-            ? html`<umbfy-hub-package-detail .package=${selected} @umbfy-package-back=${() => (this._selectedId = undefined)}></umbfy-hub-package-detail>`
+            ? html`<umbfy-hub-package-detail .package=${selected}></umbfy-hub-package-detail>`
             : this.#renderDashboard(this._summary)
           : nothing}
-        <umbfy-hub-footer></umbfy-hub-footer>
       </div>
     `;
   }
@@ -228,8 +195,7 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
           ${this.#renderPackages()}
         </div>
         <aside class="side">
-          ${this.#renderAccount(summary)}
-          ${this.#renderHelp()}
+          <umbfy-hub-account .summary=${summary} @umbfy-connected=${() => void this.#load()}></umbfy-hub-account>
         </aside>
       </div>
     `;
@@ -250,8 +216,8 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
                       <p>${item.detail}</p>
                     </div>
                     ${item.action === "connect"
-                      ? html`<uui-button look="primary" label=${this.localize.term("umbfyHub_openPortalConnect")} .disabled=${this._connecting}
-                          @click=${() => void this.#connect()}>${this.localize.term("umbfyHub_openPortalConnect")}</uui-button>`
+                      ? html`<uui-button look="primary" label=${this.localize.term("umbfyHub_openPortalConnect")}
+                          @click=${() => void this.renderRoot.querySelector<UmbfyHubAccountElement>("umbfy-hub-account")?.connect()}>${this.localize.term("umbfyHub_openPortalConnect")}</uui-button>`
                       : item.packageId
                         ? html`<uui-button look="secondary" label=${`Details: ${item.title}`} @click=${() => (this._selectedId = item.packageId)}>Details</uui-button>`
                         : nothing}
@@ -295,9 +261,7 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
                 <tr>
                   <td>
                     <div class="pkg">
-                      ${pkg.icon
-                        ? html`<img class="pkg__icon" src=${pkg.icon} alt="" width="32" height="32" decoding="async" />`
-                        : html`<span class="pkg__icon pkg__icon--initials" aria-hidden="true">${packageInitials(pkg.name)}</span>`}
+                      <span class="pkg__icon pkg__icon--initials" aria-hidden="true">${packageInitials(pkg.name)}</span>
                       <div class="pkg__text">
                         <button type="button" class="pkg__name" @click=${() => (this._selectedId = pkg.id)}>${pkg.name}</button>
                         <span class="pkg__desc">${pkg.description}</span>
@@ -327,81 +291,9 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
     `;
   }
 
-  #renderAccount(summary: HubSummaryDto) {
-    const connected = Boolean(summary.isConnected);
-    // On a development host every feature is already on and no licence applies, so inviting someone
-    // to connect here offers to spend a site of their allowance on a machine that never needed one.
-    const developmentHost = Boolean(summary.isDevelopmentHost) && !connected;
-    return html`
-      <uui-box headline=${this.localize.term("umbfyHub_accountTitle")}>
-        <p class="account-state">
-          <span class="dot dot--${connected ? "positive" : "default"}" aria-hidden="true"></span>
-          <strong>${connected ? this.localize.term("umbfyHub_portalConnected") : this.localize.term("umbfyHub_portalNotConnected")}</strong>
-        </p>
-        <p class="muted">
-          ${connected
-            ? this.localize.term("umbfyHub_accountConnectedHint")
-            : developmentHost
-              ? this.localize.term("umbfyHub_accountDevelopmentHint")
-              : summary.portalBaseUrl
-                ? this.localize.term("umbfyHub_accountNotConnectedHint")
-                : this.localize.term("umbfyHub_accountNoPortalHint")}
-        </p>
-        ${this._connectError ? html`<p role="alert" class="error">${this._connectError}</p>` : nothing}
-        ${this._connecting ? html`<p role="status" class="muted">${this.localize.term("umbfyHub_connecting")}</p>` : nothing}
-        <div class="stack">
-          ${!connected && !developmentHost && summary.portalBaseUrl
-            ? html`<uui-button look="primary" label=${this.localize.term("umbfyHub_openPortalConnect")} .disabled=${this._connecting}
-                @click=${() => void this.#connect()}>${this.localize.term("umbfyHub_openPortalConnect")}</uui-button>`
-            : nothing}
-          ${this.#portalLink(summary.portalLicensesUrl, "umbfyHub_openPortalLicenses")}
-          ${this.#portalLink(summary.portalUpdatesUrl, "umbfyHub_openPortalUpdates")}
-        </div>
-        <dl class="facts">
-          <dt>${this.localize.term("umbfyHub_summaryHubVersion")}</dt>
-          <dd class="mono">${summary.hubVersion}</dd>
-          ${summary.installationId ? html`<dt>${this.localize.term("umbfyHub_installationId")}</dt><dd class="mono">${summary.installationId}</dd>` : nothing}
-        </dl>
-      </uui-box>
-    `;
-  }
-
-  #portalLink(url: string | null | undefined, term: string) {
-    return url
-      ? html`<uui-button look="secondary" href=${url} target="_blank" rel="noopener noreferrer" label=${this.localize.term(term)}>${this.localize.term(term)}</uui-button>`
-      : nothing;
-  }
-
-  #renderHelp() {
-    return html`
-      <uui-box headline=${this.localize.term("umbfyHub_helpTitle")}>
-        <ul class="links">
-          <li><a href=${this.#viewHref("support")}><uui-icon name="icon-bug" aria-hidden="true"></uui-icon>${this.localize.term("umbfyHub_reportIssue")}</a></li>
-          <li><a href=${this.#viewHref("support")}><uui-icon name="icon-wand" aria-hidden="true"></uui-icon>${this.localize.term("umbfyHub_requestFeature")}</a></li>
-          <li><a href=${this.#viewHref("configuration")}><uui-icon name="icon-settings" aria-hidden="true"></uui-icon>${this.localize.term("umbfyHub_navConfiguration")}</a></li>
-          ${this._summary?.portalSupportUrl
-            ? html`<li><a href=${this._summary.portalSupportUrl} target="_blank" rel="noopener noreferrer"><uui-icon name="icon-chat" aria-hidden="true"></uui-icon>${this.localize.term("umbfyHub_openPortalSupport")}</a></li>`
-            : nothing}
-        </ul>
-      </uui-box>
-    `;
-  }
-
-  static override styles = css`
-    :host {
-      display: block;
-      height: 100%;
-      box-sizing: border-box;
-      padding: var(--uui-size-layout-1);
-    }
-    .page {
-      display: flex;
-      flex-direction: column;
-      gap: var(--uui-size-space-5);
-      min-height: 100%;
-      box-sizing: border-box;
-      max-width: 1400px;
-    }
+  static override styles = [
+    hubPageStyles,
+    css`
     .tiles {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
@@ -411,22 +303,18 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
       display: grid;
       gap: var(--uui-size-space-1);
       padding: var(--uui-size-space-4) var(--uui-size-space-5);
-      border: 1px solid var(--uui-color-border);
-      border-left: 4px solid var(--uui-color-border-emphasis);
+      border: 1px solid var(--uui-color-divider-standalone);
       border-radius: var(--uui-border-radius);
       background: var(--uui-color-surface);
     }
-    .tile--positive { border-left-color: var(--uui-color-positive); }
-    .tile--warning { border-left-color: var(--uui-color-warning); }
-    .tile--danger { border-left-color: var(--uui-color-danger); }
+    .tile--warning .tile__detail { color: var(--uui-color-warning-standalone); }
+    .tile--danger .tile__detail { color: var(--uui-color-danger-standalone); }
     .tile__label {
       font-size: var(--uui-type-small-size);
       color: var(--uui-color-text-alt);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
       font-weight: 600;
     }
-    .tile__value { font-size: var(--uui-type-h4-size, 1.4rem); }
+    .tile__value { font-size: var(--uui-type-h3-size); line-height: 1.3; }
     .tile__detail { color: var(--uui-color-text-alt); font-size: var(--uui-type-small-size); }
     .columns {
       display: grid;
@@ -510,34 +398,8 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
     }
     .icon-link:hover { background: var(--uui-color-surface-alt); color: var(--uui-color-interactive); }
     .icon-link:focus-visible { outline: 2px solid var(--uui-color-focus); }
-    .account-state { display: flex; gap: var(--uui-size-space-2); align-items: center; margin: 0 0 var(--uui-size-space-2); }
-    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--uui-color-border-emphasis); }
-    .dot--positive { background: var(--uui-color-positive); }
     .muted { color: var(--uui-color-text-alt); margin: 0 0 var(--uui-size-space-4); line-height: 1.45; }
-    .error { color: var(--uui-color-danger-standalone); }
-    .stack { display: grid; gap: var(--uui-size-space-2); }
-    .facts {
-      display: grid;
-      grid-template-columns: auto 1fr;
-      gap: var(--uui-size-space-1) var(--uui-size-space-4);
-      margin: var(--uui-size-space-4) 0 0;
-      font-size: var(--uui-type-small-size);
-    }
-    .facts dt { color: var(--uui-color-text-alt); }
-    .facts dd { margin: 0; overflow-wrap: anywhere; }
     .mono { font-family: var(--uui-font-family-monospace, monospace); font-size: var(--uui-type-small-size); }
-    .links { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--uui-size-space-1); }
-    .links a {
-      display: flex;
-      gap: var(--uui-size-space-3);
-      align-items: center;
-      padding: var(--uui-size-space-2) var(--uui-size-space-3);
-      border-radius: var(--uui-border-radius);
-      color: var(--uui-color-text);
-      text-decoration: none;
-    }
-    .links a:hover { background: var(--uui-color-surface-alt); color: var(--uui-color-interactive); }
-    .links a:focus-visible { outline: 2px solid var(--uui-color-focus); }
     .prompt-actions { display: flex; gap: var(--uui-size-space-3); align-items: center; flex-wrap: wrap; }
     .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     @media (max-width: 1100px) {
@@ -549,7 +411,8 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
       .packages td { padding: 0; border: 0; }
       .packages td:first-child { grid-column: 1 / -1; }
     }
-  `;
+  `,
+  ];
 }
 
 export default UmbfyHubOverviewElement;

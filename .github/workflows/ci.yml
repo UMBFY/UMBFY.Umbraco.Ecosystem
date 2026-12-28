@@ -5,22 +5,80 @@ on:
   push:
     branches: [develop]
 
-# Persistent self-hosted runners (MADNATX): same-repo only. Fork PRs never execute there.
+# GitHub-hosted runners (the repository is public, so standard runners carry no minutes bill). They are
+# ephemeral, so a fork's pull request runs here too, with a read-only token and no secrets.
 # Jobs that need GitHub Actions services: (Redis/SQL Server Docker) stay on ubuntu-latest.
 
 jobs:
-  # Primary build/test on org customer Windows self-hosted (labels: self-hosted, Windows, umbfy-ci).
-  # No services: — Windows runners cannot host GitHub Actions Docker service containers.
-  # Redis COL-08 suites run in ci-redis; SQL Server persistence in ecosystem-sqlserver.
+  # Which areas this change can affect (scripts/ci/impact.sh). A pull request runs only the jobs and package steps
+  # those areas need; a push to develop, a manual run or missing history runs everything. Unknown paths, build
+  # settings, Shared, scripts, the validation host and this workflow also run everything.
+  impact:
+    runs-on: ubuntu-latest
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
+      packages: ${{ steps.scope.outputs.packages }}
+      collaboration: ${{ steps.scope.outputs.collaboration }}
+      starter: ${{ steps.scope.outputs.starter }}
+      studio: ${{ steps.scope.outputs.studio }}
+      transfer: ${{ steps.scope.outputs.transfer }}
+      ecosystem: ${{ steps.scope.outputs.ecosystem }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Self-test the scope rules
+        run: bash scripts/ci/impact.test.sh
+      - name: Determine validation scope
+        id: scope
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [[ "$EVENT" == pull_request && -n "$BASE" && -n "$HEAD" ]] \
+             && git diff --name-only --no-renames "$BASE...$HEAD" > "$RUNNER_TEMP/changed"; then
+            echo "Changed files: $(wc -l < "$RUNNER_TEMP/changed")"
+            bash scripts/ci/impact.sh < "$RUNNER_TEMP/changed" | tee -a "$GITHUB_OUTPUT"
+          else
+            # Not a pull request, or its history could not be compared: run everything.
+            : > "$RUNNER_TEMP/none"
+            bash scripts/ci/impact.sh < "$RUNNER_TEMP/none" | tee -a "$GITHUB_OUTPUT"
+          fi
+          {
+            echo "### CI scope"
+            echo
+            grep -E '^(full|packages)=' "$GITHUB_OUTPUT" | tail -2 | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Primary build/test on GitHub-hosted Linux. Pack-Extension.ps1 runs each package's whole test project before
+  # packing, and Collaboration's includes the Redis suites, so this job needs Redis: a service container, which
+  # only Linux runners can host. The scripts in this job are cross-platform PowerShell (pwsh is preinstalled).
+  # The jobs that call scripts/ci (npm.cmd / npx.cmd, Windows x64 check) stay on windows-latest.
+  # SQL Server persistence runs in ecosystem-sqlserver; the Redis suites also run on their own in ci-redis.
   ci:
-    if: >
-      github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem' &&
-      (github.event_name != 'pull_request' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, Windows, umbfy-ci]
+    needs: impact
+    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     defaults:
       run:
         shell: pwsh
+    env:
+      FULL: ${{ needs.impact.outputs.full }}
+      PACKAGES: ${{ needs.impact.outputs.packages }}
+      ECOSYSTEM: ${{ needs.impact.outputs.ecosystem }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,10 +90,25 @@ jobs:
           cache: npm
 
       - run: npm ci
-      - run: npm run lint
-      - run: npm run check
-      - run: npm test
-      - run: npm run build
+      # Whole workspace when full, otherwise the backoffice clients of the affected packages.
+      - name: Client lint, type check, tests and build
+        run: |
+          if ($env:FULL -eq 'true') {
+            $scope = @('--workspaces', '--if-present')
+          } else {
+            $scope = @()
+            foreach ($name in ($env:PACKAGES -split ' ' | Where-Object { $_ })) {
+              $manifest = Get-ChildItem "src/Extensions/$name/UMBFY.Umbraco.$name/Client/package.json" -ErrorAction SilentlyContinue
+              if ($manifest) { $scope += @('--workspace', (Get-Content $manifest.FullName -Raw | ConvertFrom-Json).name) }
+            }
+            if ($scope.Count -eq 0) { Write-Host 'No backoffice client affected.'; exit 0 }
+            $scope += '--if-present'
+          }
+          foreach ($script in 'lint', 'check', 'test', 'build') {
+            Write-Host "npm run $script $scope"
+            npm run $script @scope
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
       - uses: actions/setup-dotnet@v4
         env:
@@ -44,30 +117,45 @@ jobs:
           global-json-file: global.json
 
       - run: dotnet restore UMBFY.Umbraco.Ecosystem.sln
-      - run: dotnet build UMBFY.Umbraco.Ecosystem.sln -c Release --no-restore
       # Exclude Redis- and SQL Server-dependent suites (covered by ubuntu-latest jobs below).
-      - run: >
-          dotnet test UMBFY.Umbraco.Ecosystem.sln -c Release --no-build
-          --filter "FullyQualifiedName!~SqlServerPersistenceTests&FullyQualifiedName!~RedisPresenceStoreTests&FullyQualifiedName!~DistributedPresenceIntegrationTests&FullyQualifiedName!~ProductionHardening"
-      - run: pwsh ./scripts/Pack-Extension.ps1 -Name Hub
-      - run: pwsh ./scripts/Validate-Package.ps1 -Name Hub
-      - run: pwsh ./scripts/Pack-Extension.ps1 -Name MediaOrder
-      - run: pwsh ./scripts/Validate-Package.ps1 -Name MediaOrder
-      - run: pwsh ./scripts/Pack-Extension.ps1 -Name Collaboration
-      - run: pwsh ./scripts/Validate-Package.ps1 -Name Collaboration
-      - run: pwsh ./scripts/Pack-Extension.ps1 -Name ContentGuard
-      - run: pwsh ./scripts/Validate-Package.ps1 -Name ContentGuard
-      - run: pwsh ./scripts/Pack-Extension.ps1 -Name EnvironmentManager
-      - run: pwsh ./scripts/Validate-Package.ps1 -Name EnvironmentManager
-      - run: pwsh ./scripts/Pack-Extension.ps1 -Name StarterKit
-      - run: pwsh ./scripts/Validate-Package.ps1 -Name StarterKit
-      - run: pwsh ./scripts/Pack-Extension.ps1 -Name PropertyRules
-      - run: pwsh ./scripts/Validate-Package.ps1 -Name PropertyRules
-      - run: pwsh ./scripts/Validate-StarterKit-CleanInstall.ps1 -UmbracoMajor Both
+      - name: Build and test
+        env:
+          FILTER: FullyQualifiedName!~SqlServerPersistenceTests&FullyQualifiedName!~RedisPresenceStoreTests&FullyQualifiedName!~DistributedPresenceIntegrationTests&FullyQualifiedName!~ProductionHardening
+        run: |
+          function Invoke-Checked { & dotnet @args; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
+          if ($env:FULL -eq 'true') {
+            Invoke-Checked build UMBFY.Umbraco.Ecosystem.sln -c Release --no-restore
+            Invoke-Checked test UMBFY.Umbraco.Ecosystem.sln -c Release --no-build --filter $env:FILTER
+            exit 0
+          }
+          # The solution's test projects for the affected areas, and always the architecture tests.
+          $solution = Get-Content UMBFY.Umbraco.Ecosystem.sln |
+            Select-String -Pattern '"([^"]+Tests?\.csproj)"' | ForEach-Object { $_.Matches[0].Groups[1].Value -replace '\\', '/' }
+          $prefixes = @('tests/UMBFY.Umbraco.Architecture.Tests/')
+          foreach ($name in ($env:PACKAGES -split ' ' | Where-Object { $_ })) { $prefixes += "src/Extensions/$name/tests/" }
+          if ($env:ECOSYSTEM -eq 'true') { $prefixes += @('tests/UMBFY.Ecosystem.', 'tests/UMBFY.Umbraco.Hub.Ecosystem.Tests/') }
+          $projects = @($solution | Where-Object { $p = $_; $prefixes | Where-Object { $p.StartsWith($_) } } | Sort-Object -Unique)
+          Write-Host "Test projects ($($projects.Count)):"; $projects | ForEach-Object { Write-Host "  $_" }
+          foreach ($project in $projects) { Invoke-Checked build $project -c Release --no-restore }
+          foreach ($project in $projects) { Invoke-Checked test $project -c Release --no-build --filter $env:FILTER }
+      - name: Pack and validate the affected packages
+        run: |
+          $affected = $env:PACKAGES -split ' '
+          foreach ($name in 'Hub', 'MediaOrder', 'Collaboration', 'ContentGuard', 'SiteTransfer', 'StarterKit', 'PropertyRules') {
+            if ($env:FULL -ne 'true' -and $affected -notcontains $name) { continue }
+            Write-Host "::group::$name"
+            pwsh ./scripts/Pack-Extension.ps1 -Name $name; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            pwsh ./scripts/Validate-Package.ps1 -Name $name; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Write-Host '::endgroup::'
+          }
+      - if: needs.impact.outputs.starter == 'true'
+        run: pwsh ./scripts/Validate-StarterKit-CleanInstall.ps1 -UmbracoMajor Both
 
   # Kept on ubuntu-latest: COL-08 RedisPresenceStore, DistributedPresence, and ProductionHardening
-  # need Redis via GitHub Actions services: (Docker). MADNATX cannot run services: containers.
+  # need Redis via GitHub Actions services: (Docker). Windows runners cannot run services: containers.
   ci-redis:
+    needs: impact
+    if: needs.impact.outputs.collaboration == 'true'
     runs-on: ubuntu-latest
     services:
       redis:
@@ -82,12 +170,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Hub/Collaboration MSBuild RestoreNpm targets race when both see !Exists(node_modules)
+      # and run npm ci in parallel (EEXIST on @umbfy workspace symlinks). Pre-install once.
       # Six packages each run `npm ci` from a build target, guarded only by
-      # `!Exists('$(RepoRoot)node_modules')`. That is check-then-act with no lock: MSBuild builds
-      # them in parallel, several see no node_modules, and they trample each other's workspace
-      # symlinks — `npm error EEXIST ... @umbfy/umbraco-starter-kit`, then
-      # `"npm ci" exited with code 239`. Installing once up front makes the guard false for all of
-      # them, which is why the `ci` job, which has this step, builds the same solution green.
+      # `!Exists('$(RepoRoot)node_modules')`. This check-then-act race lets parallel builds
+      # trample workspace symlinks; installing once up front makes every guard false.
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -107,12 +194,11 @@ jobs:
           dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.Tests/UMBFY.Umbraco.Collaboration.Tests.csproj -c Release --no-build --filter "FullyQualifiedName~RedisPresenceStoreTests|FullyQualifiedName~ProductionHardening"
           dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.IntegrationTests/UMBFY.Umbraco.Collaboration.IntegrationTests.csproj -c Release --no-build --filter "FullyQualifiedName~DistributedPresenceIntegrationTests"
 
+  # Linux: the same script passes there in about 4.5 minutes; on windows-latest it ran past 25 minutes.
   starter-kit-cms-validation:
-    if: >
-      github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem' &&
-      (github.event_name != 'pull_request' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, Windows, umbfy-ci]
+    needs: impact
+    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem' && needs.impact.outputs.starter == 'true'
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
       run:
@@ -161,6 +247,8 @@ jobs:
 
   # Kept on ubuntu-latest: SQL Server Docker service required (services: unsupported on Windows runners).
   ecosystem-sqlserver:
+    needs: impact
+    if: needs.impact.outputs.ecosystem == 'true'
     runs-on: ubuntu-latest
     services:
       sqlserver:
@@ -191,12 +279,139 @@ jobs:
           dotnet build tests/UMBFY.Ecosystem.Infrastructure.Tests/UMBFY.Ecosystem.Infrastructure.Tests.csproj -c Release --no-restore
           dotnet test tests/UMBFY.Ecosystem.Infrastructure.Tests/UMBFY.Ecosystem.Infrastructure.Tests.csproj -c Release --no-build --filter "FullyQualifiedName~SqlServerPersistenceTests"
 
-  environment-manager-live-validation:
-    if: >
-      github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem' &&
-      (github.event_name != 'pull_request' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, Windows, umbfy-ci]
+  # Content Studio on SQL Server, for both Umbraco versions: package migrations, queue, translation and pictures in a
+  # real site. Without CONTENT_STUDIO_SQLSERVER_CONNECTION the same tests use SQLite, or do nothing: keep it set here.
+  content-studio-sqlserver:
+    needs: impact
+    if: needs.impact.outputs.studio == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        umbraco: ['17', '18']
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_SA_PASSWORD: "Your_password123"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Your_password123' -C -Q 'SELECT 1' || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+          --health-start-period 30s
+    env:
+      CONTENT_STUDIO_SQLSERVER_CONNECTION: "Server=127.0.0.1,1433;User Id=sa;Password=Your_password123;TrustServerCertificate=True;Encrypt=True"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Site tests
+        run: dotnet test src/Extensions/ContentStudio/tests/UMBFY.Umbraco.ContentStudio.HostTests -c Release -p:UmbracoChannel=${{ matrix.umbraco }}
+      - name: Table rules
+        run: dotnet test src/Extensions/ContentStudio/tests/UMBFY.Umbraco.ContentStudio.Tests -c Release -p:UmbracoChannel=${{ matrix.umbraco }} --filter "FullyQualifiedName~ContentStudioSqlServerSchemaTests"
+
+  # Collaboration on SQL Server, for both Umbraco versions: package migrations, discussion stores and cleanup in a real
+  # site. Without COLLABORATION_SQLSERVER_CONNECTION the same tests use SQLite, as in the ci job: keep it set here.
+  collaboration-sqlserver:
+    needs: impact
+    if: needs.impact.outputs.collaboration == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        umbraco: ['17', '18']
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_SA_PASSWORD: "Your_password123"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Your_password123' -C -Q 'SELECT 1' || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+          --health-start-period 30s
+    env:
+      COLLABORATION_SQLSERVER_CONNECTION: "Server=127.0.0.1,1433;User Id=sa;Password=Your_password123;TrustServerCertificate=True;Encrypt=True"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Site tests
+        run: dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.HostTests -c Release -p:UmbracoChannel=${{ matrix.umbraco }}
+
+  # The packages as a customer gets them: packed with the release scripts, checked, and installed in a new site.
+  content-studio-packages:
+    needs: impact
+    if: needs.impact.outputs.studio == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Pack and check
+        shell: pwsh
+        run: |
+          foreach ($name in 'ContentStudio.AI.Abstractions', 'ContentStudio.AI.OpenAI', 'ContentStudio.AI.OpenAICompatible', 'ContentStudio.AI.OpenRouter', 'ContentStudio') {
+            ./scripts/Pack-Extension.ps1 -Name $name
+            ./scripts/Validate-Package.ps1 -Name $name
+          }
+      - name: Install in a new Umbraco 17 and 18 site
+        run: pwsh ./scripts/Validate-ContentStudio-CleanInstall.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: content-studio-packages
+          path: artifacts/packages/ContentStudio*/
+          retention-days: 7
+
+  site-transfer-live-validation:
+    needs: impact
+    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem' && needs.impact.outputs.transfer == 'true'
+    runs-on: windows-latest
     timeout-minutes: 45
     defaults:
       run:
@@ -213,4 +428,4 @@ jobs:
           global-json-file: global.json
 
       - name: ENV-02.1 live validation (SQLite dual-host)
-        run: pwsh ./scripts/Validate-EnvironmentManager-Live.ps1 -Channel 18 -StartupTimeoutSeconds 240
+        run: pwsh ./scripts/Validate-SiteTransfer-Live.ps1 -Channel 18 -StartupTimeoutSeconds 240

@@ -22,8 +22,6 @@ $project = Join-Path $repo 'src/Platform/UMBFY.Umbraco.Web/UMBFY.Umbraco.Web.csp
 $packagesProps = Join-Path $repo 'Directory.Packages.props'
 $channelVersionsProps = Join-Path $repo 'build/ChannelVersions.props'
 $channelProperty = "UmbracoChannel=$Channel"
-$hostVersion = if ($Channel -eq '17') { '17.6.2' } else { '18.1.1' }
-$hostVersionProperty = "UmbracoHostVersion=$hostVersion"
 
 $env:UMBFY_UMBRACO_CHANNEL = $Channel
 
@@ -36,6 +34,10 @@ if (-not (Test-Path $packagesProps)) {
 if (-not (Test-Path $channelVersionsProps)) {
     throw "Channel version pins missing: $channelVersionsProps"
 }
+
+# The host version comes from the repository's channel pins (build/ChannelVersions.props), never from a copy here.
+$hostVersion = Get-UmbracoHostVersion -Channel $Channel
+$hostVersionProperty = "UmbracoHostVersion=$hostVersion"
 
 $packagesText = Get-Content -LiteralPath $packagesProps -Raw
 foreach ($required in @(
@@ -59,7 +61,9 @@ $hostGraphProjects = @(
     'src/Extensions/MediaOrder/UMBFY.Umbraco.MediaOrder',
     'src/Extensions/Collaboration/UMBFY.Umbraco.Collaboration',
     'src/Extensions/ContentGuard/UMBFY.Umbraco.ContentGuard',
-    'src/Extensions/EnvironmentManager/UMBFY.Umbraco.EnvironmentManager',
+    'src/Extensions/SiteTransfer/UMBFY.Umbraco.SiteTransfer',
+    'src/Extensions/ContentStudio/UMBFY.Umbraco.ContentStudio',
+    'src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit',
     'src/Extensions/Hub/UMBFY.Umbraco.Hub'
 )
 foreach ($relative in $hostGraphProjects) {
@@ -105,12 +109,13 @@ if ($Unattended) {
     $env:Umbraco__CMS__Unattended__UnattendedUserEmail = 'admin@local.test'
     $env:Umbraco__CMS__Unattended__UnattendedUserPassword = $adminPassword
     $env:Umbraco__CMS__Unattended__UnattendedTelemetryLevel = 'Minimal'
-    $env:UMBFY__EnvironmentManager__Enabled = 'true'
-    $env:UMBFY__EnvironmentManager__LocalIdentity = $LocalIdentity
-    $env:UMBFY__EnvironmentManager__LocalEnvironmentType = 'Local'
-    $env:UMBFY__EnvironmentManager__RemoteApiKey = $RemoteApiKey
-    $env:UMBFY__EnvironmentManager__AllowHttpForLocalhost = 'true'
-    $env:UMBFY__EnvironmentManager__LiveValidation__Enabled = 'true'
+    $env:UMBFY__SiteTransfer__Enabled = 'true'
+    $env:UMBFY__SiteTransfer__LocalIdentity = $LocalIdentity
+    $env:UMBFY__SiteTransfer__LocalEnvironmentType = 'Local'
+    $env:UMBFY__SiteTransfer__RemoteApiKey = $RemoteApiKey
+    $env:UMBFY__SiteTransfer__AllowInboundDeployments = 'true'
+    $env:UMBFY__SiteTransfer__AllowHttpForLocalhost = 'true'
+    $env:UMBFY__SiteTransfer__LiveValidation__Enabled = 'true'
 
     Write-Host "Unattended validation mode enabled."
     Write-Host "  LocalIdentity=$LocalIdentity"

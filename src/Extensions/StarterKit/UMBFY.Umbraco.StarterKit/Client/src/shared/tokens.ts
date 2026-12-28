@@ -62,6 +62,8 @@ export const COLOR_TOKEN_CATALOG: readonly ColorTokenDefinition[] = [
   { id: "color.button.secondary.bg", label: "Secondary BG", category: "button", preview: "#F1F5F9" },
   { id: "color.button.secondary.fg", label: "Secondary FG", category: "button", preview: "#0F172A" },
   { id: "color.button.outline.border", label: "Outline Border", category: "button", preview: "#2563EB" },
+  { id: "color.button.outline.fg", label: "Outline Text", category: "button", preview: "#2563EB" },
+  { id: "color.button.outline.hover", label: "Outline Text (hover)", category: "button", preview: "#1D4ED8" },
   { id: "color.button.disabled.bg", label: "Disabled BG", category: "button", preview: "#E2E8F0" },
   { id: "color.button.disabled.fg", label: "Disabled FG", category: "button", preview: "#64748B" },
 ] as const;

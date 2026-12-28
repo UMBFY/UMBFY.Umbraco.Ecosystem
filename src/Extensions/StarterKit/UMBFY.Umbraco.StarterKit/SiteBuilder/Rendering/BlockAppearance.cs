@@ -152,7 +152,17 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
             // inverse colour so headings and body stay readable. (The Text Colour of blocks saved before 0.67 is
             // no longer read anywhere since 0.78; text colours come from the background's scheme.)
             classes.Add("umbfy-on-dark");
-            AppendStyle(style, "color", "var(--umbfy-color-text-inverse)");
+
+            // A scheme's own text colour is the readable one: a theme with a light accent has dark text on it.
+            if (!classes.Contains("umbfy-scheme"))
+            {
+                // Set for every band, so a band inside another one never inherits the outer one's text colour.
+                string ink = BandScheme(settings) is { } band
+                    ? "var(" + ColorSchemes.Var(band, "fg") + ",var(--umbfy-color-text-inverse))"
+                    : "var(--umbfy-color-text-inverse)";
+                AppendStyle(style, "--umbfy-band-fg", ink);
+                AppendStyle(style, "color", ink);
+            }
         }
 
         ApplySpacing(settings, "spacing", "umbfy-pad-", classes, style);
@@ -190,7 +200,8 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
 
     /// <summary>
     /// The band style the editor picked from the theme (Theme, Sections tab), and whether its colour scheme is a
-    /// dark one. An unknown or empty id adds nothing: the block renders as the Base Content Section.
+    /// dark one. A band with no choice of its own takes the theme's Base Content Section; an unknown id adds
+    /// nothing.
     /// </summary>
     private bool ApplySectionStyle(IPublishedElement settings, List<string> classes, bool ownSurface)
     {
@@ -199,13 +210,19 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
             return false;
         }
 
+        // "Theme default" is the theme's Base Content Section. It applies to the page's bands only: a block inside
+        // another block's area sits in that band already, and header and footer rows are not content sections.
         SectionStyleValue? value = PublishedValues.Json<SectionStyleValue>(settings, "sectionStyle");
-        if (value is null || value.Mode == StyleValueMode.Inherit || string.IsNullOrWhiteSpace(value.StyleId))
+        string? styleId = value is null || value.Mode == StyleValueMode.Inherit || string.IsNullOrWhiteSpace(value.StyleId)
+            ? null
+            : value.StyleId;
+        styleId ??= _sections.ContentBand ? SectionStyleCatalog.DefaultId : null;
+        if (styleId is null)
         {
             return false;
         }
 
-        IReadOnlyList<string> styleClasses = _sections.ClassesFor(value.StyleId);
+        IReadOnlyList<string> styleClasses = _sections.ClassesFor(styleId);
         if (styleClasses.Count == 0)
         {
             return false;
@@ -236,6 +253,27 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
     {
         "brand", "brand-secondary", "accent", "dark", "success", "warning", "error",
     };
+
+    /// <summary>
+    /// The colour scheme that has a theme colour as its background, whose text colour is therefore readable on it
+    /// (a theme with an orange or teal primary has dark text there); null for other backgrounds.
+    /// </summary>
+    private static string? BandScheme(IPublishedElement settings)
+    {
+        BackgroundStyleValue? background = PublishedValues.Json<BackgroundStyleValue>(settings, "background");
+        return string.Equals(background?.Kind, BackgroundStyleValue.KindSemantic, StringComparison.OrdinalIgnoreCase)
+            ? background!.ColorTokenId?.Trim().ToLowerInvariant() switch
+            {
+                "color.primary" or "color.button.primary.bg" => "brand",
+                "color.secondary" => "brand-secondary",
+                "color.accent" => "accent",
+                "color.status.success" => "success",
+                "color.status.warning" => "warning",
+                "color.status.error" => "error",
+                _ => null,
+            }
+            : null;
+    }
 
     internal static bool IsDarkSurface(string? tokenId) => tokenId is not null && DarkSurfaceTokens.Contains(tokenId);
 

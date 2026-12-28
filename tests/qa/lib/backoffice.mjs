@@ -14,11 +14,13 @@ export const credentials = () => {
   return { user, password };
 };
 
+const isSignIn = (request) => request.method() === "POST" && new URL(request.url()).pathname.endsWith("/login");
+
 /**
  * Signs in and returns a caller for the Management API. The token is read from the backoffice's own
  * requests, so the suites never mint one of their own and never hold a password beyond the sign-in form.
  */
-export async function signIn(page) {
+export async function signIn(page, { timeout = 90_000 } = {}) {
   const origin = backofficeOrigin();
   const { user, password } = credentials();
   let authorization = "";
@@ -30,16 +32,34 @@ export async function signIn(page) {
   });
 
   await page.goto(`${origin}/umbraco/login`, { waitUntil: "domcontentloaded" });
-  await page.locator("#username-input input, input[name=username], input[type=email]").first().fill(user);
+  const name = page.locator("#username-input input, input[name=username], input[type=email]").first();
   const secret = page.locator("#password-input input, input[name=password], input[type=password]").first();
-  await secret.fill(password);
-  await page.keyboard.press("Enter");
-  // The form has the value now, and a failure here writes a page snapshot into the run's artifacts: clear the
-  // field first so no artifact can carry the password.
-  await secret.fill("").catch(() => {});
-  await page.waitForURL(/\/umbraco\/section\//, { timeout: 60_000 });
-  await expect.poll(() => authorization, { timeout: 60_000, message: "no Management API token was issued" })
-    .not.toBe("");
+  const signedIn = /\/umbraco\/section\//;
+  let authenticated = false;
+  try {
+    // Umbraco's login element can initialise after the fields were filled and clear them, and it listens for
+    // Enter only once it has found the form, so an early Enter is lost. Every attempt therefore fills both
+    // fields again (an emptied password only ever showed "Please fill in a password" until the 60 s ran out),
+    // submits, and counts only once the backoffice has opened, so a submission the form swallowed is retried.
+    await expect(async () => {
+      if (signedIn.test(page.url())) return;
+      if ((await name.inputValue({ timeout: 2_000 })) !== user) await name.fill(user, { timeout: 2_000 });
+      if ((await secret.inputValue({ timeout: 2_000 })) !== password) await secret.fill(password, { timeout: 2_000 });
+      const sent = page.waitForRequest(isSignIn, { timeout: 2_000 });
+      await Promise.all([sent, secret.press("Enter", { timeout: 2_000 })]);
+      await page.waitForURL(signedIn, { timeout: 20_000, waitUntil: "domcontentloaded" });
+    }).toPass({ timeout });
+
+    // An outgoing POST does not mean Umbraco has finished processing the form; wait for the authenticated
+    // section's own Management API traffic, not ancillary asset loads.
+    await expect.poll(() => authorization, { timeout: 60_000, message: "no Management API token was issued" })
+      .not.toBe("");
+    authenticated = true;
+  } finally {
+    // Successful navigation destroys the form. On failure, scrub any remaining input before
+    // Playwright captures evidence, without waiting for a form that is already gone.
+    if (!authenticated) await secret.fill("", { timeout: 2_000 }).catch(() => {});
+  }
 
   const api = async (path, { method = "GET", data } = {}) => {
     const response = await page.request.fetch(`${origin}/umbraco/management/api/v1/${path}`, {
@@ -62,6 +82,15 @@ export async function signIn(page) {
   return { api, origin };
 }
 
+/**
+ * Opens a backoffice page once the current one has finished loading. Navigating away earlier cancels requests that
+ * are still running, and WebKit and Firefox log each of those as an error the package did not make.
+ */
+export async function openBackoffice(page, path) {
+  await page.waitForLoadState("networkidle", { timeout: 45_000 });
+  await page.goto(`${backofficeOrigin()}/umbraco/${path}`, { waitUntil: "domcontentloaded" });
+}
+
 /** The website the front-end suites run against, and the Starter Kit nodes under it. */
 export async function siteUnderTest(api) {
   const status = await api("umbfy/starter-kit/getting-started");
@@ -73,8 +102,12 @@ export async function siteUnderTest(api) {
   return site;
 }
 
-/** The name this pipeline gives the website it creates for itself. */
-export const QA_SITE_NAME = "QA Pipeline";
+/**
+ * The website this pipeline creates for itself: the Blank starter site in the look it ships with. The visual
+ * baselines were taken of exactly this website, and its name is on every page, so changing either changes them all.
+ */
+export const QA_SITE_NAME = "QA Blank";
+const QA_KIT = "blank";
 
 /**
  * The website the whole run works on, created if the host has none. A clean CI host starts with an empty
@@ -89,16 +122,15 @@ export async function ensureSiteUnderTest(api) {
   if (existing) return { ...existing, createdByThisRun: false };
 
   const catalog = await api("umbfy/starter-kit/starter-sites");
-  const kit = catalog.body?.kits?.[0] ?? catalog.body?.items?.[0];
-  const theme = kit?.themes?.[0] ?? catalog.body?.themes?.[0];
-  if (!kit) throw new Error("the host offers no starter site to create");
+  const kit = (catalog.body?.kits ?? catalog.body?.items ?? []).find((k) => (k.id ?? k.kitId) === QA_KIT);
+  if (!kit?.defaultThemeId) throw new Error(`the host does not offer the "${QA_KIT}" starter site with a theme`);
 
   const created = await api("umbfy/starter-kit/starter-sites", {
     method: "POST",
     data: {
       kitId: kit.id ?? kit.kitId,
-      themeId: theme?.id ?? theme ?? "",
-      siteName: "QA Pipeline",
+      themeId: kit.defaultThemeId,
+      siteName: QA_SITE_NAME,
       includeComponentShowcase: true,
     },
   });
@@ -106,7 +138,29 @@ export async function ensureSiteUnderTest(api) {
     throw new Error(`creating the QA website failed: ${created.status} ${JSON.stringify(created.body)}`);
   }
 
-  return { ...(await siteUnderTest(api)), createdByThisRun: true };
+  const site = await siteUnderTest(api);
+  await putFirstAtTheRoot(api, site.homeKey);
+  return { ...site, createdByThisRun: true };
+}
+
+/**
+ * The front-end suites open "/" on the host. Without a domain, Umbraco answers "/" with the first root node, and a
+ * host can already have one: the CI host seeds a synthetic home before the run. A test host's address is not a
+ * domain Umbraco accepts, so the website this run created is sorted to the top of the root instead.
+ */
+async function putFirstAtTheRoot(api, homeKey) {
+  const roots = await api("tree/document/root?skip=0&take=100");
+  const ids = (roots.body?.items ?? []).map((item) => item.id);
+  if (ids.length < 2 || ids[0] === homeKey) return;
+
+  const order = [homeKey, ...ids.filter((id) => id !== homeKey)];
+  const sorted = await api("document/sort", {
+    method: "PUT",
+    data: { parent: null, sorting: order.map((id, sortOrder) => ({ id, sortOrder })) },
+  });
+  if (!sorted.ok) {
+    throw new Error(`sorting the QA website to the top of the content tree failed: ${sorted.status} ${JSON.stringify(sorted.body)}`);
+  }
 }
 
 /**

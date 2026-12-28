@@ -63,10 +63,10 @@ services:
       Umbraco__CMS__Unattended__UnattendedUserName: ${ADMIN_NAME:-Administrator}
       Umbraco__CMS__Unattended__UnattendedUserEmail: ${ADMIN_EMAIL:?set ADMIN_EMAIL in .env}
       ConnectionStrings__umbracoDbDSN_ProviderName: Microsoft.Data.SqlClient
-      UMBFY__EnvironmentManager__LocalIdentity: ${UMBFY_ENVIRONMENT_IDENTITY:-ENV-PRODUCTION}
-      UMBFY__EnvironmentManager__LocalEnvironmentType: ${UMBFY_ENVIRONMENT_TYPE:-Production}
-      UMBFY__EnvironmentManager__AllowHttpForLocalhost: "false"
-      UMBFY__EnvironmentManager__AllowUnauthenticatedRemoteReads: "false"
+      UMBFY__SiteTransfer__LocalIdentity: ${UMBFY_ENVIRONMENT_IDENTITY:-ENV-PRODUCTION}
+      UMBFY__SiteTransfer__LocalEnvironmentType: ${UMBFY_ENVIRONMENT_TYPE:-Production}
+      UMBFY__SiteTransfer__AllowHttpForLocalhost: "false"
+      UMBFY__SiteTransfer__AllowUnauthenticatedRemoteReads: "false"
     # Mounted at /run/secrets/<target>; the host reads them as configuration ("__" = ":").
     secrets:
       - source: web_connection_string
@@ -76,7 +76,7 @@ services:
       - source: imaging_hmac_key
         target: Umbraco__CMS__Imaging__HMACSecretKey
       - source: em_remote_api_key
-        target: UMBFY__EnvironmentManager__RemoteApiKey
+        target: UMBFY__SiteTransfer__RemoteApiKey
     volumes:
       - media:/app/wwwroot/media
       - umbraco-data:/app/umbraco/Data

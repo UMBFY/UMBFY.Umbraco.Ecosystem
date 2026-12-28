@@ -15,7 +15,7 @@ public sealed class BackofficeBundleAssetTests
         string root = FindAppPluginsRoot();
         string packageJson = File.ReadAllText(Path.Combine(root, "umbraco-package.json"));
         // Version is bumped with the package; assert a semver is present rather than pinning a release.
-        Assert.Matches("\"version\"\\s*:\\s*\"\\d+\\.\\d+\\.\\d+\"", packageJson);
+        Assert.Matches("\"version\"\\s*:\\s*\"\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z]+(\\.[0-9A-Za-z]+)*)?\"", packageJson);
 
         string bundle = Directory.EnumerateFiles(root, "bundle.manifests*.js").Single();
         string js = File.ReadAllText(bundle);

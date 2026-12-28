@@ -5,9 +5,13 @@
  *   poster underneath shows, so visitors never see the provider's play button, title or "more videos" screen.
  * - Pause / play (WCAG 2.2.2) and unmute after a visitor gesture.
  * - Visitors who ask their device for reduced motion get the still poster; they can still press play.
+ * - On a website that asks for cookie consent the player waits: nothing is requested from YouTube or Vimeo until the
+ *   visitor allows "Marketing" or presses play.
  * Without JavaScript the player shows as the browser loads it.
  */
 (() => {
+  // The website's own translations (Translation › Umbfy.Forms); without them the English texts below are used.
+  const texts = JSON.parse(document.getElementById("umbfy-texts")?.textContent || "{}");
   const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   const YOUTUBE = ["https://www.youtube-nocookie.com", "https://www.youtube.com"];
   const VIMEO = "https://player.vimeo.com";
@@ -23,14 +27,16 @@
       return;
     }
 
-    const src = iframe?.getAttribute("src") ?? "";
+    const waitingSrc = iframe?.getAttribute("data-umbfy-consent-src") ?? "";
+    const src = waitingSrc || (iframe?.getAttribute("src") ?? "");
+    let loaded = !waitingSrc;
     const provider = src.includes("youtube") ? "youtube" : src.includes("vimeo") ? "vimeo" : null;
     let unmuted = false;
-    let paused = reduceMotion;
+    let paused = reduceMotion || !loaded;
 
     // ------------------------------------------------------------ provider commands
     const send = (message, origins) => {
-      if (!iframe?.contentWindow) return;
+      if (!loaded || !iframe?.contentWindow) return;
       for (const origin of origins) iframe.contentWindow.postMessage(JSON.stringify(message), origin);
     };
     // The IFrame API's own message format: the player applies `args` with Function.apply, so it must be an array
@@ -45,6 +51,7 @@
       // A reduced-motion visitor keeps the poster even if the provider started before our pause arrived.
       if (iframe) hero.classList.toggle("umbfy-hero--video-playing", playing && !paused);
     };
+    let connect = () => {};
     if (iframe && provider) {
       hero.classList.add("umbfy-hero--video-waiting");
       let heard = false;
@@ -79,17 +86,25 @@
         else vimeo("ping");
       };
       // The player starts listening some time after its page loads: knock until it answers (like the IFrame API).
-      let tries = 0;
-      const knock = window.setInterval(() => {
-        if (heard || ++tries > 40) window.clearInterval(knock);
-        else listen();
-      }, 250);
-      iframe.addEventListener("load", listen);
-      listen();
+      connect = () => {
+        let tries = 0;
+        const knock = window.setInterval(() => {
+          if (heard || ++tries > 40) window.clearInterval(knock);
+          else listen();
+        }, 250);
+        iframe.addEventListener("load", listen);
+        listen();
+      };
+      if (loaded) connect();
     }
 
     // ------------------------------------------------------------ pause / play
     const applyPlayback = () => {
+      if (!loaded && !paused) {
+        loaded = true;
+        iframe.src = waitingSrc;
+        connect();
+      }
       if (video instanceof HTMLVideoElement) {
         if (paused) video.pause();
         else void video.play().catch(() => {});
@@ -97,12 +112,12 @@
       if (provider === "youtube") youtube(paused ? "pauseVideo" : "playVideo");
       if (provider === "vimeo") vimeo(paused ? "pause" : "play");
       if (pause) {
-        const text = paused ? "Play video" : "Pause video";
+        const text = paused ? (texts.playVideo ?? "Play video") : (texts.pauseVideo ?? "Pause video");
         pause.setAttribute("aria-pressed", paused ? "true" : "false");
         pause.setAttribute("aria-label", text);
         pause.setAttribute("title", text);
         const label = pause.querySelector("[data-umbfy-hero-pause-label]");
-        if (label) label.textContent = paused ? "Play" : "Pause";
+        if (label) label.textContent = paused ? (texts.play ?? "Play") : (texts.pause ?? "Pause");
         pause.classList.toggle("umbfy-hero__pause--paused", paused);
       }
     };
@@ -119,16 +134,22 @@
         vimeo("setMuted", !unmuted);
       }
       if (sound) {
-        const text = unmuted ? "Mute video" : "Unmute video";
+        const text = unmuted ? (texts.muteVideo ?? "Mute video") : (texts.unmuteVideo ?? "Unmute video");
         sound.setAttribute("aria-pressed", unmuted ? "true" : "false");
         sound.setAttribute("aria-label", text);
         sound.setAttribute("title", text);
         const label = sound.querySelector("[data-umbfy-hero-sound-label]");
-        if (label) label.textContent = unmuted ? "Mute" : "Unmute";
+        if (label) label.textContent = unmuted ? (texts.mute ?? "Mute") : (texts.unmute ?? "Unmute");
         sound.classList.toggle("umbfy-hero__sound--on", unmuted);
       }
     };
 
+    window.addEventListener("umbfy:consent", (event) => {
+      // Consent starts the video as it would have started without the question; reduced motion still waits for play.
+      if (loaded || reduceMotion || !event.detail?.marketing) return;
+      paused = false;
+      applyPlayback();
+    });
     pause?.addEventListener("click", () => {
       paused = !paused;
       applyPlayback();

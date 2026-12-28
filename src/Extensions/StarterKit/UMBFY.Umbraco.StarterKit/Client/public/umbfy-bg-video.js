@@ -5,6 +5,8 @@
  * JavaScript, before the video plays and, until the visitor presses play, when they ask for reduced motion.
  */
 (() => {
+  // The website's own translations (Translation › Umbfy.Forms); without them the English texts below are used.
+  const texts = JSON.parse(document.getElementById("umbfy-texts")?.textContent || "{}");
   const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
   const source = (block) => {
@@ -41,7 +43,7 @@
     toggle.type = "button";
     toggle.className = "umbfy-bg-video__toggle";
     const show = (playing) => {
-      toggle.setAttribute("aria-label", playing ? "Pause background video" : "Play background video");
+      toggle.setAttribute("aria-label", playing ? (texts.pauseBackground ?? "Pause background video") : (texts.playBackground ?? "Play background video"));
       toggle.dataset.state = playing ? "playing" : "paused";
     };
     toggle.addEventListener("click", () => {

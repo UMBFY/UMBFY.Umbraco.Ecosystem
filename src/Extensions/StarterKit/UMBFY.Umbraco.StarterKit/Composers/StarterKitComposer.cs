@@ -21,6 +21,7 @@ using UMBFY.Umbraco.StarterKit.Components.Rendering;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.Components.Site;
 using UMBFY.Umbraco.StarterKit.Core;
+using UMBFY.Umbraco.Internal.Persistence;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
 using UMBFY.Umbraco.StarterKit.HubRegistration;
 using UMBFY.Umbraco.StarterKit.Instagram;
@@ -58,6 +59,9 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<IValidateOptions<StarterKitOptions>, StarterKitOptionsValidator>();
         builder.Services.AddSingleton<IStarterKitModule, StarterKitModule>();
         builder.Services.AddUmbfyPackage<StarterKitUmbfyPackage>();
+
+        // On SQLite, Umbraco's relations update after a save can fail with "database is locked"; see the type.
+        SqliteWriterFirstRelations.Register(builder.Services);
         builder.Services.AddMemoryCache();
         builder.Services.AddSingleton<DesignTokenValidator>();
         builder.Services.AddSingleton<AppearanceResolver>();
@@ -158,8 +162,14 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddScoped<Licensing.IUmbfyRequestEntitlements, Licensing.UmbfyRequestEntitlements>();
         builder.Services.AddHostedService<Licensing.UmbfyLicenceCacheEviction>();
         builder.Services.AddHostedService<Licensing.UmbfyHubLicenceRefresh>();
+        builder.Services.AddSingleton<Licensing.IStarterKitAllowances, Licensing.StarterKitAllowances>();
+        builder.AddNotificationHandler<ContentSavingNotification, Licensing.StarterKitPageAllowanceHandler>();
+        builder.AddNotificationHandler<ContentSavedNotification, Licensing.StarterKitPageAllowanceHandler>();
+        builder.AddNotificationHandler<ContentCopyingNotification, Licensing.StarterKitPageAllowanceHandler>();
+        builder.AddNotificationHandler<ContentCopiedNotification, Licensing.StarterKitPageAllowanceHandler>();
         builder.Services.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(o => o.Filters.Add<Licensing.UmbfyBackofficeLicenceFilter>());
         builder.Services.AddSingleton<IFormSubmissionStore, NPocoFormSubmissionStore>();
+        builder.Services.AddSingleton<IEnquiryAccess, EnquiryAccess>();
         builder.Services.AddScoped<ContactFormSubmissionHandler>();
         builder.Services.AddSingleton<IUmbfySiteRootResolver, UmbfySiteRootResolver>();
         builder.Services.AddSingleton<SiteBuilder.Seo.IUmbfySitemap, SiteBuilder.Seo.UmbfySitemap>();

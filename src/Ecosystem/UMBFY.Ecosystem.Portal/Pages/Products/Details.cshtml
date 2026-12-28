@@ -18,9 +18,11 @@ else if (product is null)
 else
 {
     bool canActivate = Model.PrimaryAction == "Activate" && Model.ActivatableEntitlement is not null && Model.ActivationTarget is not null;
-    var capacityEntitlement = Model.Entitlements.FirstOrDefault(e =>
-        e.ProductId == product.Id
-        && e.Status is "Active" or "Grace" or "Trial");
+    var current = Model.Entitlements
+        .Where(e => e.ProductId == product.Id && e.Status is "Active" or "Grace" or "Trial")
+        .ToList();
+    var capacityEntitlement = current.FirstOrDefault(e => !e.IsFreePlan);
+    var freeEntitlement = capacityEntitlement is null ? current.FirstOrDefault() : null;
 
     <div class="page-header">
         <div>
@@ -61,6 +63,12 @@ else
             <p>You're on <strong>@(capacityEntitlement.PlanName ?? product.Name)</strong>: @active of @included site@(included == 1 ? "" : "s") in use, @Math.Max(0, included - active) available.</p>
         </ui-alert>
     }
+    else if (freeEntitlement is not null)
+    {
+        <ui-alert tone="info">
+            <p>You're on <strong>@(freeEntitlement.PlanName ?? "Free")</strong>, used on @freeEntitlement.AssignedQuantity site@(freeEntitlement.AssignedQuantity == 1 ? "" : "s"). Choose a plan below to get more.</p>
+        </ui-alert>
+    }
 
     <section aria-labelledby="plans-heading">
         <h2 id="plans-heading" class="section-title">Plans</h2>
@@ -76,7 +84,8 @@ else
                     var price = plan.Prices.FirstOrDefault();
                     var optional = plan.Capabilities.Where(c => !c.Core).ToList();
                     var includedOptional = optional.Where(c => c.Included).ToList();
-                    bool isCurrent = capacityEntitlement is not null && string.Equals(capacityEntitlement.PlanName, plan.Name, StringComparison.OrdinalIgnoreCase);
+                    bool isFree = plan.IsFree;
+                    bool isCurrent = (capacityEntitlement ?? freeEntitlement) is { } mine && string.Equals(mine.PlanName, plan.Name, StringComparison.OrdinalIgnoreCase);
                     <article class="plan-card @(isCurrent ? "is-current" : null)">
                         <div class="card-head">
                             <h3>@plan.Name</h3>
@@ -89,10 +98,14 @@ else
                                 <span class="status-badge status-info">@plan.TrialDays-day trial</span>
                             }
                         </div>
-                        <p class="muted">@(plan.Description ?? $"{plan.InstallationLimit} site(s) included")</p>
+                        <p class="muted">@(plan.Description ?? (isFree ? "For any number of sites." : $"{plan.InstallationLimit} site(s) included"))</p>
 
                         <p class="plan-price">
-                            @if (plan.RequiresManualProvisioning)
+                            @if (isFree)
+                            {
+                                <strong>Free</strong>
+                            }
+                            else if (plan.RequiresManualProvisioning)
                             {
                                 <strong>Custom</strong>
                             }
@@ -106,7 +119,7 @@ else
                                 <strong>—</strong>
                             }
                         </p>
-                        <p class="item-meta"><ui-icon name="server" /> @plan.InstallationLimit site@(plan.InstallationLimit == 1 ? "" : "s") included</p>
+                        <p class="item-meta"><ui-icon name="server" /> @(isFree ? "Any number of sites" : $"{plan.InstallationLimit} site{(plan.InstallationLimit == 1 ? "" : "s")} included")</p>
 
                         @if (optional.Count > 0)
                         {
@@ -140,7 +153,15 @@ else
                         }
 
                         <div class="plan-actions">
-                            @if (plan.RequiresManualProvisioning)
+                            @if (isFree)
+                            {
+                                if (!isCurrent && capacityEntitlement is null)
+                                {
+                                    <p class="small-print muted">Starts by itself when you connect a site that has the package.</p>
+                                    <a class="btn btn-secondary btn-block" asp-page="/Installations/Index">Connect a site</a>
+                                }
+                            }
+                            else if (plan.RequiresManualProvisioning)
                             {
                                 <a class="btn btn-primary btn-block" href="mailto:sales@umbfy.com?subject=@Uri.EscapeDataString($"Contact sales: {plan.Name}")">Contact sales</a>
                                 <p class="small-print muted">Sales-assisted provisioning</p>

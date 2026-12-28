@@ -82,6 +82,17 @@ public sealed class PackagePurchaseOptionTests
         Assert.Null(option.CheapestPrice);
     }
 
+    [Theory]
+    [InlineData("FreePlan", false)]
+    [InlineData("Subscription", true)]
+    public void A_free_licence_is_never_capacity_to_assign(string sourceType, bool expected)
+    {
+        var entitlement = new PortalEntitlementDto { SourceType = sourceType, Quantity = 3, AssignedQuantity = 1 };
+
+        // It covers any number of sites by itself, so "2 places free" would be a question with no answer.
+        Assert.Equal(expected, entitlement.HasFreeCapacity);
+    }
+
     private static PackagePurchaseOption Option(params PortalPlanDto[] plans) =>
         new(Guid.NewGuid(), "UMBFY Content Guard", plans);
 

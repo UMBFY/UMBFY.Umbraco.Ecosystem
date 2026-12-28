@@ -28,11 +28,8 @@ concurrency:
 
 jobs:
   frontend:
-    if: >
-      github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem' &&
-      (github.event_name != 'pull_request' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, Windows, umbfy-ci]
+    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
+    runs-on: windows-latest
     defaults:
       run:
         shell: pwsh
@@ -50,7 +47,7 @@ jobs:
       - run: npm run build --workspace @umbfy/umbraco-collaboration
 
   # Kept on ubuntu-latest: Redis via GitHub Actions services: (Docker).
-  # MADNATX Windows self-hosted cannot run services: containers.
+  # Windows runners cannot run services: containers.
   dotnet:
     runs-on: ubuntu-latest
     services:

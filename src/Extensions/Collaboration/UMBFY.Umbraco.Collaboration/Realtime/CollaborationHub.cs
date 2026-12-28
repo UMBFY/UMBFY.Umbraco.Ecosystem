@@ -186,7 +186,6 @@ public sealed class CollaborationHub : Microsoft.AspNetCore.SignalR.Hub
     {
         request ??= new PresenceHeartbeatRequest();
         PresenceHeartbeatRequest.Validate(request);
-        EnsureThrottle("Heartbeat", HeartbeatMinInterval);
 
         if (!CollaborationHubIdentity.TryCreate(Context.User, Context.ConnectionId, out CollaborationConnectionContext? context)
             || context is null)
@@ -196,6 +195,27 @@ public sealed class CollaborationHub : Microsoft.AspNetCore.SignalR.Hub
 
         bool ignoredClaim = !string.IsNullOrWhiteSpace(request.ClaimedUserKey)
             && !string.Equals(request.ClaimedUserKey.Trim(), context.UserKey, StringComparison.OrdinalIgnoreCase);
+
+        // Heartbeats sent on schedule can queue behind a stall and then execute back to back. They are
+        // idempotent, so acknowledge the surplus without touching the session instead of throwing.
+        if (!_throttle.TryAllow(Context.ConnectionId, "Heartbeat", HeartbeatMinInterval))
+        {
+            _logger.LogDebug(
+                "Collaboration heartbeat coalesced for connection {ConnectionId}.",
+                Context.ConnectionId);
+            UserPresence? presence = await _presenceService
+                .GetUserPresenceAsync(context.UserKey, Context.ConnectionAborted)
+                .ConfigureAwait(false);
+            return new PresenceHeartbeatAck
+            {
+                UserKey = context.UserKey,
+                Status = presence?.Status.ToString() ?? UserPresenceState.Offline.ToString(),
+                ActiveSessionCount = presence?.ActiveSessionCount ?? 0,
+                ServerUtc = _timeProvider.GetUtcNow(),
+                IgnoredClaimedUserKey = ignoredClaim,
+                Changed = false,
+            };
+        }
 
         if (ignoredClaim)
         {

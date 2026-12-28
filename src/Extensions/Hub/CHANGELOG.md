@@ -2,13 +2,40 @@
 
 ## Unreleased
 
+## 1.1.0
+
+Needs `UMBFY.Umbraco.Shared` 1.2.0, so publish that first.
+
 ### Added
+
+- **Package settings actions.** A package can add a personal settings button to its page in the Hub's
+  Configuration screen with a `umbfyPackageSettingsAction` manifest (`meta`: `packageId`, `label`, optional `title`
+  and `description`, and the `modalAlias` of the package's own sidebar modal). The Hub only shows the button and opens
+  the modal; the package's modal owns authorization and saving. Collaboration uses it for personal notification
+  preferences.
+- **UMBFY in the backoffice header.** A round teal button with the UMBFY mark sits next to Umbraco's own header
+  buttons. Its badge counts what needs a person and has not been seen in this browser yet: security and critical
+  updates, packages reporting a problem, licences that expired, were suspended or are in their grace period, and
+  upgrades that **need manual changes** (a breaking release, with its release notes). The badge is red when
+  something is critical. Clicking it opens a popover that lists each item and links to it in the UMBFY section; the
+  dashboard opens on that package (`?package=<id>`). Opening the popover clears the badge, and a newer version of the
+  same update counts as new again. Users without the UMBFY section see no button.
+- `GET /umbraco/management/api/v1/umbfy/hub/notifications`: the header app's data. It answers from the Hub's caches
+  (the update evaluation and the licence context), and treats "connected" as "has credentials", so it never waits on
+  the portal. Only users with the UMBFY section may call it.
+- **Licences** page: plan, status and covered sites of every package, with the UMBFY account next to it.
+- **Plan allowances.** A package can ask the UMBFY portal how much of a plan's lifetime total a website has left (for
+  example "5 created pages on the free plan"), hold units before the work starts and give them back when it fails:
+  `IUmbfyAllowanceClient` in Shared. Only ids and counts are sent, never content. No answer is not permission.
+- **The licence carries the plan's numbers** (sites covered, limited totals). Without a limit the Hub allows the work
+  itself, also while the portal is unreachable. The Dashboard shows how many sites a licence covers.
 
 - **Also send this report to UMBFY** on Support forms of sites that are not connected: one report, the editor's
   choice (off by default), optional reply e-mail, no domain or credentials; `UMBFY:Hub:PublicReports` can turn it off.
   Goes to the platform's public endpoint `POST /api/v1/public/support-reports` and appears in Admin › Support.
 - **Backoffice branding (opt-in).** `UMBFY:Hub:Branding:Enabled = true` shows the UMBFY banner and logo on the login
-  screen and the UMBFY logo in the backoffice header, on Umbraco 17 and 18. It fills only the Umbraco
+  screen and the UMBFY logo in the backoffice header, on Umbraco 17 and 18. The logos are the current ones with
+  "Technology for Growth", as SVG. The install, upgrade and error screens show the white one at a fitting size. It fills only the Umbraco
   `Umbraco:CMS:Content` image settings a site has not set itself, so a client's own logo always wins. The login
   screen also gets the UMBFY look (no decorative curves, navy heading and button, white background) through Umbraco's
   `--umb-login-*` properties (a public login-page script, registered only while
@@ -18,6 +45,31 @@
   installed UMBFY package versions, at most weekly, from one server. No domain, user, content or licence data.
   `UMBFY:Hub:UsageStatistics:Allowed = false` removes the option. New endpoint
   `GET/PUT /umbraco/management/api/v1/umbfy/hub/usage-statistics` (Settings access to read, admin to change).
+
+### Changed
+
+- **One UMBFY section with a side navigation**, like Settings: Dashboard, a group per package that can be folded, and
+  Account. Content Studio and Environment Manager no longer have their own item in the top bar, and the pages of Content
+  Guard and Property Rules no longer stand as tabs in Content and Settings. People see only the packages their
+  user group may open; user groups do not change. Old addresses lead to the new ones.
+- Someone who may open Content or Settings but neither the Hub, Content Studio nor Environment Manager has no UMBFY item
+  and keeps those tabs.
+
+- **All pages in the section have one layout** (docs/packages/Hub/PAGE-LAYOUT.md): title, one line of text, actions on the
+  right, the same width. The logo stands once, above the side navigation; "Powered by UMBFY" and "UMBFY" in titles are gone.
+- A package opens as its own page with Back at the top. Its empty Health tab and the Help box on the Dashboard, which
+  repeated the side navigation, are gone.
+- The side navigation scrolls to the page that is open.
+
+### Fixed
+
+- Configuration: each setting's label is now the field's own accessible label instead of a wrapping `<label>`.
+  Number fields no longer cut a value down to a number: `12abc` used to be saved as 12 and `1.5` as 1. Only a whole
+  number is saved as a number now.
+- **A portal outage no longer turns licensed sites into unlicensed ones.** An error answer from the portal was read as "no
+  licences". The last licence now stays for the offline window (72 hours by default), as documented.
+- **Adding the UMBFY section at the first start no longer waits for minutes on SQLite** when Umbraco writes at the same
+  moment.
 
 ## 1.0.0
 

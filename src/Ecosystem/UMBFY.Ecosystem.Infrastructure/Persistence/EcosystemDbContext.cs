@@ -103,6 +103,8 @@ public sealed class EcosystemDbContext : DbContext
 
     public DbSet<AnonymousUsageReport> AnonymousUsageReports => Set<AnonymousUsageReport>();
 
+    public DbSet<AllowanceUse> AllowanceUses => Set<AllowanceUse>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(EcosystemDbContext).Assembly);

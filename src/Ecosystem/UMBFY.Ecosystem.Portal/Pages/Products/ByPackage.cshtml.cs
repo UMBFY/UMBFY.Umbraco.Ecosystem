@@ -11,7 +11,7 @@ namespace UMBFY.Ecosystem.Portal.Pages.Products;
 /// <remarks>
 /// <para>
 /// The product page is addressed by product id, and the Umbraco backoffice knows only a package id —
-/// "UMBFY.Umbraco.EnvironmentManager". With nothing to translate between the two, the Hub could only
+/// "UMBFY.Umbraco.SiteTransfer". With nothing to translate between the two, the Hub could only
 /// link an unlicensed package to the licences list, which is empty for a customer who has bought
 /// nothing: the one place guaranteed to be useless to the person most likely to be shopping.
 /// </para>

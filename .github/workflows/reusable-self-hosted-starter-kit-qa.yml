@@ -1,4 +1,4 @@
-name: Reusable self-hosted Starter Kit QA
+name: Reusable Windows Starter Kit QA
 
 on:
   workflow_call:
@@ -19,12 +19,14 @@ permissions:
 
 jobs:
   starter-kit-qa:
-    # A fork's pull request never runs on a persistent runner: its branch could change what the runner executes.
-    if: >
-      github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem' &&
-      (github.event_name != 'pull_request' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, Windows, umbfy-ci]
+    # GitHub-hosted and ephemeral: fork pull requests run too, with a read-only token and no secrets.
+    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
+    # Linux, the faster hosted runner; scripts/ci is cross-platform, and Playwright installs its own browser
+    # dependencies with --with-deps (the runner has passwordless sudo). The setup step currently times out on
+    # every platform: the disposable host runs with Umbraco Hosting:Debug=false, and there creating the QA website
+    # with the Component Showcase blocks on a SQLite lock (RELEASE-GATES section 26). That is a product defect,
+    # so the host is not switched to Debug to hide it.
+    runs-on: ubuntu-latest
     timeout-minutes: 150
     defaults:
       run:

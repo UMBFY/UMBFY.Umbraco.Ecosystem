@@ -95,14 +95,16 @@ public class DetailsModel : PortalPageModel
 
             if (Product is not null)
             {
-                CurrentEntitlement = entitlements.FirstOrDefault(e =>
-                    e.ProductId == Product.Id
-                    && e.Status is "Active" or "Grace" or "Trial");
+                // A bought plan first; the free one only when there is no other.
+                CurrentEntitlement = entitlements
+                    .Where(e => e.ProductId == Product.Id && e.Status is "Active" or "Grace" or "Trial")
+                    .OrderBy(e => e.IsFreePlan)
+                    .FirstOrDefault();
 
                 ActivatableEntitlement = entitlements.FirstOrDefault(e =>
                     e.ProductId == Product.Id
                     && e.Status is "Active" or "Grace" or "Trial"
-                    && (e.Quantity ?? 0) > e.AssignedQuantity);
+                    && e.HasFreeCapacity);
             }
 
             ResolveContextualAction();
@@ -174,6 +176,12 @@ public class DetailsModel : PortalPageModel
                 ActivationTarget = target;
                 return;
             }
+        }
+
+        if (CurrentEntitlement is { IsFreePlan: true })
+        {
+            PrimaryAction = "Upgrade";
+            return;
         }
 
         if (CurrentEntitlement is not null || Package.HasLicense)

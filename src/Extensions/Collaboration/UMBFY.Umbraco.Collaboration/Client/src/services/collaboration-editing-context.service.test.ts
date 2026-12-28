@@ -6,6 +6,7 @@ import { CollaborationConflictGuard } from "./collaboration-conflict.service.js"
 import {
   CollaborationEditingContextService,
   CollaborationEditingDirtyTracker,
+  NativePersistenceTracker,
 } from "./collaboration-editing-context.service.js";
 import {
   collaborationRealtimeClient,
@@ -400,5 +401,29 @@ describe("Team Pulse header trigger button scoping", () => {
       }
     `;
     expect(headerAppButtonStylesTargetTriggerOnly(globalLeak)).toBe(false);
+  });
+});
+
+describe("NativePersistenceTracker", () => {
+  const data = (unique: string, updateDate: string) => ({ unique, variants: [{ updateDate }] });
+  it("does not treat undo or initial hydration as a save", () => {
+    const tracker = new NativePersistenceTracker();
+    expect(tracker.evaluate("a", data("a", "1"), false, true)).toBe(false);
+    expect(tracker.evaluate("a", data("a", "1"), true, false)).toBe(false);
+    expect(tracker.evaluate("a", data("a", "1"), true, true)).toBe(false);
+  });
+  it("uses changed native persisted metadata once after the workspace becomes clean", () => {
+    const tracker = new NativePersistenceTracker();
+    tracker.evaluate("a", data("a", "1"), true, true);
+    expect(tracker.evaluate("a", data("a", "2"), true, false)).toBe(false);
+    expect(tracker.evaluate("a", data("a", "2"), true, true)).toBe(true);
+    expect(tracker.evaluate("a", data("a", "2"), true, true)).toBe(false);
+  });
+  it("does not carry evidence from navigation or mismatched workspace data", () => {
+    const tracker = new NativePersistenceTracker();
+    tracker.evaluate("a", data("a", "1"), true, true);
+    tracker.evaluate("a", data("a", "2"), true, false);
+    expect(tracker.evaluate("b", data("a", "2"), true, true)).toBe(false);
+    expect(tracker.evaluate("b", data("b", "3"), true, true)).toBe(false);
   });
 });

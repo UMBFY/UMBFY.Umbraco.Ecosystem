@@ -13,7 +13,7 @@
     <Description>Media Library productivity suite for Umbraco: advanced sorting (name, date, size, dimensions, resolution, type), a metadata index with streaming content hashing, smart collections, duplicate detection, favorites, saved searches, folder preferences, bulk rename/move operations, media replacement, and library insights.</Description>
     <PackageTags>umbraco;umbraco-marketplace;media;sorting;backoffice;editor-tools;umbraco-v17;umbraco-v18</PackageTags>
     <!-- Marketplace loads umbraco-marketplace.json from PackageProjectUrl (extension folder, not repo root). -->
-    <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/MediaOrder</PackageProjectUrl>
+    <PackageProjectUrl>https://www.umbfy.com</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageReleaseNotes>See CHANGELOG.md</PackageReleaseNotes>
     <PackageIcon>icon.png</PackageIcon>

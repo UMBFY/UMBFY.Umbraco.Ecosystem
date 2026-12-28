@@ -59,7 +59,7 @@ public static class ThemeRecipeProjection
     {
         ArgumentNullException.ThrowIfNull(values);
 
-        NativeValues native = new(values);
+        NativeValues native = new(UnwrapChoices(values));
         ThemeRecipe prior = previous ?? new ThemeRecipe();
 
         // A property the recipe declares non-nullable has a package default; clearing it returns to that
@@ -488,9 +488,9 @@ public static class ThemeRecipeProjection
         {
             Id = StyleRegistry.SectionDefaultId,
             Name = SectionStyleCatalog.DefaultName,
-            Scheme = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseScheme, prior.Scheme),
-            GradientFrom = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseGradientFrom, prior.GradientFrom),
-            GradientTo = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseGradientTo, prior.GradientTo),
+            Scheme = native.SectionSurface(SiteBuilder.SiteBuilderAliases.SectionBaseScheme, prior.Scheme),
+            GradientFrom = native.SectionSurface(SiteBuilder.SiteBuilderAliases.SectionBaseGradientFrom, prior.GradientFrom),
+            GradientTo = native.SectionSurface(SiteBuilder.SiteBuilderAliases.SectionBaseGradientTo, prior.GradientTo),
             GradientAngle = native.Integer(
                 SiteBuilder.SiteBuilderAliases.SectionBaseGradientAngle, prior.GradientAngle),
             GradientType = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseGradientType, prior.GradientType),
@@ -870,6 +870,50 @@ public static class ThemeRecipeProjection
     }
 
     /// <summary>
+    /// A dropdown (the Visual Choice editor on <c>Umbraco.DropDown.Flexible</c>) stores its pick as a one-item JSON
+    /// array (<c>["square"]</c>), while an install, a backfill or an import writes the bare value. Every scalar
+    /// field is read as the bare value, so a pick made in the backoffice reaches the theme; an empty array is an
+    /// explicit clear. Collections, media files and free text are left exactly as stored.
+    /// </summary>
+    internal static IReadOnlyDictionary<string, string?> UnwrapChoices(IReadOnlyDictionary<string, string?> values)
+    {
+        Dictionary<string, string?>? unwrapped = null;
+        foreach ((string alias, string? stored) in values)
+        {
+            if (stored is null || !stored.TrimStart().StartsWith('[') || !IsScalar(alias))
+            {
+                continue;
+            }
+
+            string? scalar;
+            try
+            {
+                scalar = JsonNode.Parse(stored) switch
+                {
+                    JsonArray { Count: 0 } => string.Empty,
+                    JsonArray { Count: 1 } a when a[0] is JsonValue item && item.TryGetValue(out string? only) => only,
+                    _ => stored,
+                };
+            }
+            catch (JsonException)
+            {
+                continue;
+            }
+
+            unwrapped ??= new Dictionary<string, string?>(values, StringComparer.Ordinal);
+            unwrapped[alias] = scalar;
+        }
+
+        return unwrapped ?? values;
+    }
+
+    private static bool IsScalar(string alias) =>
+        NativeThemeProperties.All.FirstOrDefault(p => p.Alias == alias)?.Kind is not (null
+            or NativeThemeValueKind.Text
+            or NativeThemeValueKind.Collection
+            or NativeThemeValueKind.MediaFiles);
+
+    /// <summary>
     /// Resolves one native property against the recipe already stored, with the value semantics documented on
     /// <see cref="ThemeRecipeProjection"/>: a property the node does not declare is unmigrated, an empty one is
     /// an explicit clear once the node holds any native value at all, and anything else is a value.
@@ -893,6 +937,27 @@ public static class ThemeRecipeProjection
         /// <summary>The stored text, <see langword="null"/> for an explicit clear, or <paramref name="prior"/>.</summary>
         public string? Text(string alias, string? prior) =>
             Read(alias, prior, out string? raw) ? raw!.Trim() : raw is null ? prior : null;
+
+        /// <summary>Section surface fields use the existing single-choice editor: accept both the scalar and
+        /// its one-item JSON array representation, including an empty array meaning inherit.</summary>
+        public string? SectionSurface(string alias, string? prior)
+        {
+            string? text = Text(alias, prior);
+            if (text is null || !text.StartsWith('['))
+            {
+                return text;
+            }
+
+            try
+            {
+                return JsonNode.Parse(text) is JsonArray { Count: 1 } array &&
+                    array[0] is JsonValue item && item.TryGetValue(out string? value) ? value : null;
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+        }
 
         /// <summary>
         /// The same, for a value the recipe declares non-nullable: an explicit clear returns

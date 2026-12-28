@@ -3,17 +3,16 @@
   "AuthorDetails": {
     "Name": "UMBFY",
     "Description": "UMBFY Umbraco packages. Authors: krishparmar, UMBFY.",
-    "Url": "https://github.com/UMBFY",
-    "ImageUrl": "https://avatars.githubusercontent.com/u/300522069?s=200&v=4",
+    "Url": "https://www.umbfy.com",
     "SyncContributorsFromRepository": false,
     "Contributors": [
       {
         "Name": "krishparmar",
-        "Url": "https://www.nuget.org/profiles/krishparmar"
+        "Url": "https://www.umbfy.com"
       },
       {
         "Name": "UMBFY",
-        "Url": "https://github.com/UMBFY"
+        "Url": "https://www.umbfy.com"
       }
     ]
   },
@@ -22,11 +21,11 @@
     "Free",
     "Subscription"
   ],
-  "IssueTrackerUrl": "https://github.com/UMBFY/UMBFY-Packages/issues",
-  "DocumentationUrl": "https://docs.umbfy.com/content-guard/",
+  "IssueTrackerUrl": "https://www.umbfy.com",
+  "DocumentationUrl": "https://www.umbfy.com",
   "PackageType": "Package",
   "Title": "UMBFY Content Guard",
-  "Description": "Protect your Umbraco content before changes cause broken references. Where Used, Safe Delete, Publish Guard, Content Health, multilingual validation, and dependency impact for Umbraco CMS 17 and 18 \u2014 including automatic indexing of existing sites.",
+  "Description": "Protect your Umbraco content before changes cause broken references. Where Used, Safe Delete, Publish Guard, Content Health, multilingual validation, and dependency impact for Umbraco CMS 17 and 18 — including automatic indexing of existing sites. Freemium: the basic features are free on any number of sites; paid plans are at https://www.umbfy.com.",
   "Tags": [
     "umbraco",
     "umbraco-cms",
@@ -44,7 +43,8 @@
     "block-grid",
     "rich-text",
     "impact-analysis",
-    "content-management"
+    "content-management",
+    "freemium"
   ],
   "VersionDependencyMode": "SemVer",
   "Screenshots": []

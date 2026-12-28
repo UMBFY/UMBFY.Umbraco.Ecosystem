@@ -1,0 +1,52 @@
+{
+  "culture": "en",
+  "pages": [
+    {
+      "documentTypeAlias": "umbfySvcHome",
+      "name": "UMBFY services",
+      "values": {
+        "pageTitle": "Umbraco services that stay under your control",
+        "standfirst": "Packaged capabilities for agencies that host customer sites.",
+        "mainBody": "<p>UMBFY packages extend Umbraco without sending authored content to a UMBFY cloud.</p>",
+        "seoTitle": "UMBFY Umbraco services",
+        "metaDescription": "Independent Umbraco packages for agencies: content intelligence, environment tools and collaboration.",
+        "ogTitle": "UMBFY services",
+        "ogDescription": "Customer-hosted Umbraco extensions with explicit consent for any provider call."
+      }
+    },
+    {
+      "documentTypeAlias": "umbfySvcDetail",
+      "name": "Content Studio",
+      "values": {
+        "pageTitle": "Content Studio",
+        "supportingHeading": "Schema-driven content health and reviewed AI proposals",
+        "serviceBody": "<p>Editors review every proposed field before a draft save. Nothing publishes automatically.</p>",
+        "seoTitle": "Content Studio for Umbraco",
+        "metaDescription": "Inventory, health scoring and BYOK AI proposals inside the Umbraco backoffice.",
+        "unmappedNote": "Internal editor note — not mapped for generation."
+      }
+    },
+    {
+      "documentTypeAlias": "umbfySvcArticle",
+      "name": "Why BYOK matters",
+      "values": {
+        "headline": "Why customer-owned API keys matter",
+        "articleText": "<p>Content Studio never requires a UMBFY-operated inference service. Keys stay on the customer host.</p>",
+        "seoTitle": "BYOK for Umbraco AI workflows",
+        "metaDescription": "Keep provider credentials customer-owned with Data Protection and explicit transmission consent.",
+        "socialTitle": "BYOK for Umbraco AI",
+        "socialDescription": "Customer keys, consent and draft-only proposals."
+      }
+    },
+    {
+      "documentTypeAlias": "umbfySvcContact",
+      "name": "Contact",
+      "values": {
+        "pageTitle": "Talk to UMBFY",
+        "contactIntro": "Use the agency portal for licensing and support. This fixture never holds real contact details.",
+        "seoTitle": "Contact UMBFY",
+        "metaDescription": "Synthetic contact page for Content Studio validation fixtures."
+      }
+    }
+  ]
+}

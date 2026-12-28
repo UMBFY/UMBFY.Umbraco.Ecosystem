@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Site;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 using Umbraco.Cms.Core.Models.Blocks;
 using Umbraco.Cms.Core.Models.PublishedContent;
 
@@ -45,21 +46,31 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
     private readonly ICompositeViewEngine _viewEngine;
     private readonly ILogger<UmbfyBlockRenderer> _logger;
     private readonly Licensing.IUmbfyRequestEntitlements? _entitlements;
+    private readonly Design.IActiveSectionStyles? _sections;
 
     public UmbfyBlockRenderer(
         IUmbfyBlockMapperRegistry mappers,
         ICompositeViewEngine viewEngine,
         ILogger<UmbfyBlockRenderer> logger,
-        Licensing.IUmbfyRequestEntitlements? entitlements = null)
+        Licensing.IUmbfyRequestEntitlements? entitlements = null,
+        Design.IActiveSectionStyles? sections = null)
     {
         _mappers = mappers;
         _viewEngine = viewEngine;
         _logger = logger;
         _entitlements = entitlements;
+        _sections = sections;
     }
 
-    public async Task<IHtmlContent> RenderGridAsync(IHtmlHelper html, IEnumerable<BlockGridItem>? items, UmbfyRenderContext context) =>
-        new HtmlString(await RenderGridItemsAsync(html, items, context, depth: 0).ConfigureAwait(false));
+    /// <summary>A page band: a top-level block of the page's own content, not a header or footer row.</summary>
+    private static bool IsBand(UmbfyRenderContext context, int depth) =>
+        depth == 0 && context.Header is null && context.Footer is null;
+
+    public async Task<IHtmlContent> RenderGridAsync(IHtmlHelper html, IEnumerable<BlockGridItem>? items, UmbfyRenderContext context)
+    {
+        using IDisposable texts = VisitorTexts.Use(context.Texts);
+        return new HtmlString(await RenderGridItemsAsync(html, items, context, depth: 0).ConfigureAwait(false));
+    }
 
     public async Task<IHtmlContent> RenderListAsync(IHtmlHelper html, IEnumerable<BlockListItem>? items, UmbfyRenderContext context)
     {
@@ -68,6 +79,7 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
             return HtmlString.Empty;
         }
 
+        using IDisposable texts = VisitorTexts.Use(context.Texts);
         StringBuilder sb = new();
         foreach (BlockListItem item in items)
         {
@@ -77,15 +89,19 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
                     item.Settings,
                     item.ContentKey,
                     new Dictionary<string, string>(),
-                    context)
+                    context,
+                    IsBand(context, 0))
                 .ConfigureAwait(false));
         }
 
         return new HtmlString(sb.ToString());
     }
 
-    public async Task<IHtmlContent> RenderItemAsync(IHtmlHelper html, BlockGridItem item, UmbfyRenderContext context) =>
-        new HtmlString(await RenderGridItemAsync(html, item, context, depth: 0).ConfigureAwait(false));
+    public async Task<IHtmlContent> RenderItemAsync(IHtmlHelper html, BlockGridItem item, UmbfyRenderContext context)
+    {
+        using IDisposable texts = VisitorTexts.Use(context.Texts);
+        return new HtmlString(await RenderGridItemAsync(html, item, context, depth: 0).ConfigureAwait(false));
+    }
 
     private async Task<string> RenderGridItemsAsync(IHtmlHelper html, IEnumerable<BlockGridItem>? items, UmbfyRenderContext context, int depth)
     {
@@ -131,7 +147,8 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
             }
         }
 
-        return await RenderBlockAsync(html, item.Content, item.Settings, item.ContentKey, areas, context).ConfigureAwait(false);
+        return await RenderBlockAsync(html, item.Content, item.Settings, item.ContentKey, areas, context, IsBand(context, depth))
+            .ConfigureAwait(false);
     }
 
     private async Task<string> RenderBlockAsync(
@@ -140,7 +157,8 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
         IPublishedElement? settings,
         Guid key,
         IReadOnlyDictionary<string, string> areas,
-        UmbfyRenderContext context)
+        UmbfyRenderContext context,
+        bool band = false)
     {
         if (content is null)
         {
@@ -177,12 +195,25 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
         UmbfyBlockView? view;
         try
         {
+            // Set just before the block is mapped: its areas have been rendered already, and mapping is synchronous.
+            if (_sections is not null)
+            {
+                _sections.ContentBand = band;
+            }
+
             view = mapper.Map(new UmbfyBlockContext(content, settings, key, context, areas));
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _logger.LogError(ex, "UMBFY block {Alias} ({Key}) failed to map", alias, key);
             return PreviewNote(context, $"The “{content.ContentType.Alias}” block could not be rendered. Check its content and try again.");
+        }
+        finally
+        {
+            if (_sections is not null)
+            {
+                _sections.ContentBand = false;
+            }
         }
 
         if (view is null)

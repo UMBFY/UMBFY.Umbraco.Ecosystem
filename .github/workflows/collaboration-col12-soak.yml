@@ -8,7 +8,7 @@ on:
 
 jobs:
   # Kept on ubuntu-latest: Redis via GitHub Actions services: (Docker).
-  # MADNATX Windows self-hosted cannot run services: containers.
+  # Windows runners cannot run services: containers.
   soak:
     runs-on: ubuntu-latest
     services:

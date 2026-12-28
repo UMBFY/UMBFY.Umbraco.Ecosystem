@@ -4,6 +4,7 @@ using UMBFY.Umbraco.StarterKit.Components.Buttons;
 using UMBFY.Umbraco.StarterKit.Components.Links;
 using UMBFY.Umbraco.StarterKit.Components.Marketing;
 using UMBFY.Umbraco.StarterKit.Components.Models;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 
 namespace UMBFY.Umbraco.StarterKit.Components.Rendering;
 
@@ -186,7 +187,7 @@ public sealed class TextSectionMarkupRenderer : ITextSectionMarkupRenderer
 
     private static void AppendButtonsFallback(StringBuilder sb, UmbfyButtonGroup group)
     {
-        sb.Append("<div class=\"umbfy-text-section__actions\" role=\"group\" aria-label=\"Actions\">");
+        sb.Append("<div class=\"umbfy-text-section__actions\" role=\"group\" aria-label=\"").Append(VisitorTexts.Html(FormTexts.Actions)).Append("\">");
         foreach (UmbfyButton button in group.Buttons.Where(b => b.CanRender))
         {
             UmbfyLink link = button.Link;

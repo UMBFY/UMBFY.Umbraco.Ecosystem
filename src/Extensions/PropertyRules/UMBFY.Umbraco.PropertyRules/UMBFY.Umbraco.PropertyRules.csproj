@@ -18,14 +18,11 @@
     <Title>UMBFY Property Rules</Title>
     <Description>UMBFY Property Rules is a free, standalone no-code conditional engine for Umbraco property editors. Show, hide, disable, make read-only or conditionally require any Document Type or Element Type property based on the values of other properties, with immediate reaction in the content editor and enforcement on publish. Works in Block List, Block Grid, nested blocks, block settings and culture variants. No account, no licence key and no external service: everything runs against your own Umbraco database. For Umbraco CMS 17 and 18.</Description>
     <PackageTags>umbraco;umbraco-cms;umbraco-marketplace;umbfy;property-rules;conditional;conditional-validation;conditional-visibility;validation;property-editor;document-type;element-type;block-grid;block-list;no-code;free</PackageTags>
-    <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/PropertyRules</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem</RepositoryUrl>
-    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://www.umbfy.com</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>icon.png</PackageIcon>
     <PackageReleaseNotes>See CHANGELOG.md</PackageReleaseNotes>
     <PackageOutputPath>$(RepoRoot)artifacts/packages/PropertyRules/</PackageOutputPath>
-    <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>

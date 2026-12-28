@@ -1,5 +1,6 @@
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 using Umbraco.Cms.Core.Models.PublishedContent;
 
 namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
@@ -15,6 +16,15 @@ public sealed record UmbfyRenderContext(
     bool Rtl = false)
 {
     public string ThemeScope => Theme.ThemeId;
+
+    /// <summary>
+    /// The website asks visitors for cookie consent, so content that contacts another company by itself (a hero's
+    /// YouTube or Vimeo video) waits for "Marketing" consent or for the visitor to press play.
+    /// </summary>
+    public bool AsksConsent { get; init; }
+
+    /// <summary>The Starter Kit's own words in the page's language (Translation › Umbfy.Forms), English by default.</summary>
+    public FormTexts Texts { get; init; } = FormTexts.Default;
 
     /// <summary>
     /// Set while a custom footer (Footer Layout, SK-08.6) renders: the site's resolved footer content (brand,

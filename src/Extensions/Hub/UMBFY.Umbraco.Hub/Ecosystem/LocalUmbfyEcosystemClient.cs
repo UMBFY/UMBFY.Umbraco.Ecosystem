@@ -5,8 +5,32 @@ using UMBFY.Umbraco.Shared.Ratings;
 namespace UMBFY.Umbraco.Hub.Ecosystem;
 
 /// <summary>Default Ecosystem client: reports LocalOnly after local persistence (no remote calls).</summary>
-public sealed class LocalUmbfyEcosystemClient : IUmbfyEcosystemClient
+public sealed class LocalUmbfyEcosystemClient : IUmbfyEcosystemClient, IUmbfyAllowanceClient
 {
+    public Task<UmbfyPackageAllowances?> GetAllowancesAsync(string packageId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<UmbfyPackageAllowances?>(null);
+
+    public Task<UmbfyAllowanceReservation> ReserveAsync(
+        string packageId,
+        string key,
+        IReadOnlyCollection<string> references,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(UmbfyAllowanceReservation.Unavailable);
+
+    public Task<bool> ConfirmAsync(
+        string packageId,
+        string key,
+        IReadOnlyCollection<string> references,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(false);
+
+    public Task<bool> ReleaseAsync(
+        string packageId,
+        string key,
+        IReadOnlyCollection<string> references,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(false);
+
     public Task<UmbfyInstallationRegistrationResult> RegisterInstallationAsync(
         UmbfyInstallationRegistrationRequest request,
         CancellationToken cancellationToken = default)

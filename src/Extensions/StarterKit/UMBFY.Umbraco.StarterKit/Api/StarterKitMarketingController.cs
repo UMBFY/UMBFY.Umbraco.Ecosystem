@@ -3,9 +3,11 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Marketing;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
+using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Web.Common.Authorization;
 
 namespace UMBFY.Umbraco.StarterKit.Api;
@@ -23,12 +25,21 @@ public sealed class StarterKitMarketingController : ManagementApiControllerBase
 {
     private readonly IMarketingConnections _connections;
     private readonly INewsletterSignupStore _signups;
+    private readonly IEnquiryAccess _enquiries;
+    private readonly IBackOfficeSecurityAccessor _security;
     private readonly ILogger<StarterKitMarketingController> _logger;
 
-    public StarterKitMarketingController(IMarketingConnections connections, INewsletterSignupStore signups, ILogger<StarterKitMarketingController> logger)
+    public StarterKitMarketingController(
+        IMarketingConnections connections,
+        INewsletterSignupStore signups,
+        IEnquiryAccess enquiries,
+        IBackOfficeSecurityAccessor security,
+        ILogger<StarterKitMarketingController> logger)
     {
         _connections = connections;
         _signups = signups;
+        _enquiries = enquiries;
+        _security = security;
         _logger = logger;
     }
 
@@ -108,14 +119,15 @@ public sealed class StarterKitMarketingController : ManagementApiControllerBase
         return Ok(await LoadListsAsync(found, cancellationToken).ConfigureAwait(false));
     }
 
-    /// <summary>Most recent signups (newest first) with their delivery status.</summary>
+    /// <summary>Most recent signups (newest first) from the pages this user can open, with their delivery status.</summary>
     [HttpGet("signups")]
     [MapToApiVersion("1.0")]
     [ProducesResponseType(typeof(MarketingSignupPage), StatusCodes.Status200OK)]
     public async Task<IActionResult> Signups([FromQuery] int skip = 0, [FromQuery] int take = 50, CancellationToken cancellationToken = default)
     {
-        IReadOnlyList<NewsletterSignup> items = await _signups.ListAsync(skip, take, cancellationToken).ConfigureAwait(false);
-        int total = await _signups.CountAsync(cancellationToken).ConfigureAwait(false);
+        IReadOnlyCollection<string>? within = _enquiries.VisiblePaths(_security.BackOfficeSecurity?.CurrentUser);
+        IReadOnlyList<NewsletterSignup> items = await _signups.ListAsync(skip, take, within, cancellationToken).ConfigureAwait(false);
+        int total = await _signups.CountAsync(within, cancellationToken).ConfigureAwait(false);
         return Ok(new MarketingSignupPage(total, items));
     }
 

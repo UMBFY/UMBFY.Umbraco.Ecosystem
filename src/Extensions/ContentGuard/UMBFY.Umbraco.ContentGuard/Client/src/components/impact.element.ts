@@ -336,9 +336,8 @@ export class ContentGuardImpactElement extends UmbLitElement {
     return html`
       <umbfy-feature-shell>
         <umbfy-package-header
-          mode="page"
-          .title=${this.localize.term("contentGuard_brand_packageName")}
-          .feature=${this.localize.term("contentGuard_impact_title")}
+          mode="compact"
+          .heading=${this.localize.term("contentGuard_impact_title")}
           .subtitle=${this.localize.term("contentGuard_impact_intro")}
         ></umbfy-package-header>
         ${!this._response ? this.#renderFilters() : nothing}

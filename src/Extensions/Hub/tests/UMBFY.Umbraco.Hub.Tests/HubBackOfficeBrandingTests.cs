@@ -31,7 +31,7 @@ public sealed class HubBackOfficeBrandingTests
         Assert.Equal(UmbfyBackOfficeBrandingConfigurer.LogoOnDark, settings.LoginLogoImage);
         Assert.Equal(UmbfyBackOfficeBrandingConfigurer.LogoOnLight, settings.LoginLogoImageAlternative);
         Assert.Equal(UmbfyBackOfficeBrandingConfigurer.LogoOnDark, settings.BackOfficeLogo);
-        Assert.Equal(UmbfyBackOfficeBrandingConfigurer.LogoOnLight, settings.BackOfficeLogoAlternative);
+        Assert.Equal(UmbfyBackOfficeBrandingConfigurer.LogoOnDark, settings.BackOfficeLogoAlternative);
     }
 
     [Fact]
@@ -47,7 +47,7 @@ public sealed class HubBackOfficeBrandingTests
         Assert.Equal("/media/client/logo-white.svg", settings.LoginLogoImage);
         Assert.Equal("/media/client/logo-header.svg", settings.BackOfficeLogo);
         Assert.Equal(UmbfyBackOfficeBrandingConfigurer.LoginBackground, settings.LoginBackgroundImage);
-        Assert.Equal(UmbfyBackOfficeBrandingConfigurer.LogoOnLight, settings.BackOfficeLogoAlternative);
+        Assert.Equal(UmbfyBackOfficeBrandingConfigurer.LogoOnDark, settings.BackOfficeLogoAlternative);
     }
 
     [Fact]
@@ -93,6 +93,18 @@ public sealed class HubBackOfficeBrandingTests
             string path = Path.Combine(root, "Client", "public", relative.Replace('/', Path.DirectorySeparatorChar));
             Assert.True(File.Exists(path), $"Missing {path}");
         }
+    }
+
+    [Theory]
+    [InlineData(UmbfyBackOfficeBrandingConfigurer.LogoOnDark)]
+    [InlineData(UmbfyBackOfficeBrandingConfigurer.LogoOnLight)]
+    public void Logos_Carry_Their_Own_Size_And_No_Script(string url)
+    {
+        // The install, upgrade and error screens show the image at its own size: without one it fills the screen.
+        string svg = File.ReadAllText(Path.Combine(FindHubProjectDirectory(), "Client", "public", url["../App_Plugins/UMBFY.Hub/".Length..]));
+        Assert.StartsWith("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"249\" height=\"60\"", svg, StringComparison.Ordinal);
+        Assert.Contains("Technology for Growth", svg, StringComparison.Ordinal);
+        Assert.DoesNotContain("<script", svg, StringComparison.OrdinalIgnoreCase);
     }
 
     private static ContentSettings Resolve(Dictionary<string, string?> values)

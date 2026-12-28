@@ -30,6 +30,7 @@ public sealed class EcosystemBoundaryTests
         Assert.DoesNotContain("UMBFY.Umbraco.MediaOrder", referenced);
         Assert.DoesNotContain("UMBFY.Umbraco.Collaboration", referenced);
         Assert.DoesNotContain("UMBFY.Umbraco.ContentGuard", referenced);
+        Assert.DoesNotContain("UMBFY.Umbraco.ContentStudio", referenced);
         Assert.DoesNotContain("UMBFY.Umbraco.Web", referenced);
         Assert.DoesNotContain("UMBFY.Umbraco.Core", referenced);
         Assert.Contains("UMBFY.Ecosystem.Infrastructure", referenced);

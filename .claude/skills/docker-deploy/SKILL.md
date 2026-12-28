@@ -34,4 +34,4 @@ docker compose logs web | tail
 Check: site answers through Caddy, `/healthz` blocked publicly, container user is non-root, and a restart keeps media
 and data. Clean up local `.env`/`secrets/` copies before committing.
 
-The Environment Manager harness in `tests/EnvironmentManager/Docker` is test-only; do not reuse it for production.
+The Site Transfer harness in `tests/SiteTransfer/Docker` is test-only; do not reuse it for production.

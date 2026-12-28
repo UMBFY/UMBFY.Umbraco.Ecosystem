@@ -33,8 +33,8 @@ public sealed class UmbfyHubBrandingOptions
 public sealed class UmbfyBackOfficeBrandingConfigurer : IPostConfigureOptions<ContentSettings>
 {
     public const string LoginBackground = UmbfyHubBrandingOptions.AssetsPath + "login-background.webp";
-    public const string LogoOnDark = UmbfyHubBrandingOptions.AssetsPath + "umbfy-logo-light.png";
-    public const string LogoOnLight = UmbfyHubBrandingOptions.AssetsPath + "umbfy-logo-dark.png";
+    public const string LogoOnDark = UmbfyHubBrandingOptions.AssetsPath + "umbfy-logo-light.svg";
+    public const string LogoOnLight = UmbfyHubBrandingOptions.AssetsPath + "umbfy-logo-dark.svg";
 
     private readonly IOptions<UmbfyHubBrandingOptions> _branding;
 
@@ -54,9 +54,10 @@ public sealed class UmbfyBackOfficeBrandingConfigurer : IPostConfigureOptions<Co
         options.LoginLogoImage = Pick(options.LoginLogoImage, defaults.LoginLogoImage, LogoOnDark);
         options.LoginLogoImageAlternative = Pick(options.LoginLogoImageAlternative, defaults.LoginLogoImageAlternative, LogoOnLight);
 
-        // The header logo sits on the dark backoffice header; the alternative is shown on light surfaces.
+        // Both sit on dark: the logo on the backoffice header, the alternative on the illustration of the install,
+        // upgrade and error screens. Those screens set no size, so the SVG carries its own (249 x 60).
         options.BackOfficeLogo = Pick(options.BackOfficeLogo, defaults.BackOfficeLogo, LogoOnDark);
-        options.BackOfficeLogoAlternative = Pick(options.BackOfficeLogoAlternative, defaults.BackOfficeLogoAlternative, LogoOnLight);
+        options.BackOfficeLogoAlternative = Pick(options.BackOfficeLogoAlternative, defaults.BackOfficeLogoAlternative, LogoOnDark);
     }
 
     public static string Pick(string? current, string umbracoDefault, string umbfy) =>

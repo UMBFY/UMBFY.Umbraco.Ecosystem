@@ -20,5 +20,5 @@
 **/.dotnet
 **/.nuget
 **/wwwroot/App_Plugins
-docs/environment-manager/docker-e2e/VALIDATION-REPORT.md
+docs/site-transfer/docker-e2e/VALIDATION-REPORT.md
 deploy/docker/secrets

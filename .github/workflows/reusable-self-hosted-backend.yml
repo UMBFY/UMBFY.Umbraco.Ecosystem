@@ -1,4 +1,4 @@
-name: Reusable self-hosted backend
+name: Reusable Windows backend
 
 on:
   workflow_call:
@@ -14,12 +14,9 @@ permissions:
 
 jobs:
   backend:
-    # Same-repo only on persistent self-hosted runners (skip fork PRs).
-    if: >
-      github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem' &&
-      (github.event_name != 'pull_request' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, Windows, umbfy-ci]
+    # GitHub-hosted and ephemeral: fork pull requests run too, with a read-only token and no secrets.
+    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
+    runs-on: windows-latest
     timeout-minutes: 90
     defaults:
       run:

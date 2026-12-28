@@ -109,9 +109,9 @@ public sealed class SectionStyleBlockTests
         BlockAppearance look = Map(Active(), ("sectionStyle", Value(Id(DarkKey))));
         Assert.Contains(SectionStyleCatalog.ClassFor(Id(DarkKey)), look.Classes);
         Assert.Contains("umbfy-scheme--dark", look.Classes);
-        // A dark band switches text to the theme's inverse colour, as a dark background does.
+        // The text colour is the scheme's own (0.107), which is readable on it in every theme.
         Assert.Contains("umbfy-on-dark", look.Classes);
-        Assert.Equal("color:var(--umbfy-color-text-inverse);", look.InlineStyle);
+        Assert.Null(look.InlineStyle);
     }
 
     [Fact]
@@ -128,6 +128,56 @@ public sealed class SectionStyleBlockTests
         Assert.Empty(Map(Active(), ("sectionStyle", $$"""{"schemaVersion":"{{Pev}}","mode":"inherit"}""")).Classes);
         Assert.Empty(Map(Active(), ("sectionStyle", "not json")).Classes);
         Assert.Empty(Map(Active(), ("sectionStyle", Value(Id(Guid.NewGuid())))).Classes);
+    }
+
+    // ------------------------------------------------------------------ the theme's Base Content Section
+
+    private static ActiveSectionStyles WithEditedBase(bool band)
+    {
+        RecipeSections sections = new()
+        {
+            Styles = [new RecipeSectionStyle { Id = SectionStyleCatalog.DefaultId, Scheme = "soft", Radius = "large" }, .. Registry().Styles!],
+        };
+        ActiveSectionStyles active = new() { ContentBand = band };
+        active.Set(sections.Normalize());
+        return active;
+    }
+
+    [Fact]
+    public void ABandOnThemeDefault_TakesTheEditedBase()
+    {
+        // The setting an editor changes on the Theme (Sections, Base Content Section) has to reach every band
+        // that leaves Section style on "Theme default", not only one that picks the base by name.
+        string[] expected = [SectionStyleCatalog.ClassFor(SectionStyleCatalog.DefaultId), "umbfy-scheme", "umbfy-scheme--soft"];
+
+        Assert.Equal(expected, Map(WithEditedBase(band: true)).Classes);
+        Assert.Equal(expected, Map(WithEditedBase(band: true), ("sectionStyle", $$"""{"schemaVersion":"{{Pev}}","mode":"inherit"}""")).Classes);
+        Assert.Equal(expected, Map(WithEditedBase(band: true), ("sectionStyle", "not json")).Classes);
+    }
+
+    [Fact]
+    public void ABlockInsideAnotherBlock_DoesNotTakeTheBaseASecondTime()
+    {
+        Assert.Empty(Map(WithEditedBase(band: false)).Classes);
+        Assert.Empty(Map(WithEditedBase(band: false), ("sectionStyle", $$"""{"schemaVersion":"{{Pev}}","mode":"inherit"}""")).Classes);
+    }
+
+    [Fact]
+    public void ABandsOwnPick_StillWinsOverTheBase()
+    {
+        BlockAppearance look = Map(WithEditedBase(band: true), ("sectionStyle", Value(Id(DarkKey))));
+
+        Assert.Contains(SectionStyleCatalog.ClassFor(Id(DarkKey)), look.Classes);
+        Assert.DoesNotContain(SectionStyleCatalog.ClassFor(SectionStyleCatalog.DefaultId), look.Classes);
+    }
+
+    [Fact]
+    public void AnUntouchedBase_StillAddsNothingToABand()
+    {
+        ActiveSectionStyles active = new() { ContentBand = true };
+        active.Set(Registry().Normalize());
+
+        Assert.Empty(Map(active).Classes);
     }
 
     [Fact]

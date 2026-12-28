@@ -222,7 +222,7 @@ or a SaaS catalogue). The importer only depends on the interface.
 | Feature | How it works |
 | --- | --- |
 | **Article** document type (`umbfyArticle`) | Publish date, author, summary, header image, rich text body and optional blocks. Rendered by `~/Views/Umbfy/Article.cshtml` with reading time, Open Graph `article` tags and schema.org `Article` JSON-LD (0.102: in the page's graph in the head). Page Listing shows articles newest first with their date. |
-| **Contact Form** block (`umbfyContactForm`) | Stacked / split / card styles; optional phone, company, subject and consent fields. Submissions are validated server-side, **stored** (Starter Sites › Form submissions, CSV export) and **emailed** to the form's address, else the Home page *Notification Email*, else `UMBFY:StarterKit:Forms:DefaultRecipient`. |
+| **Contact Form** block (`umbfyContactForm`) | Stacked / split / card styles; optional phone, company, subject and consent fields. Submissions are validated server-side, **stored** (UMBFY › Starter Kit › Form submissions, CSV export) and **emailed** to the form's address, else the Home page *Notification Email*, else `UMBFY:StarterKit:Forms:DefaultRecipient`. |
 | **Per-site 404** | Website Settings › *Page Not Found*. Returned with HTTP 404. Falls back to Umbraco's own configured 404. |
 | **`/sitemap.xml`** | Per site (resolved from the request host), published pages except *Hide From Search Engines* / *Hide From XML Sitemap*, the 404 page and member-only pages, with `lastmod`; cached per site (0.102, [SEO.md](./SEO.md)). |
 | **`/robots.txt`** | Per UMBFY site, points at the sitemap and disallows `/umbraco/`. A physical `wwwroot/robots.txt` still wins. |
@@ -295,7 +295,14 @@ How it behaves:
 - **Accept all** and **Reject all** are equally prominent; **Customise** offers Analytics and Marketing.
   The decision is stored for ~6 months in the first-party cookie `umbfy_consent`.
 - A **Cookie settings** link is added to the footer automatically; any link to `#cookie-settings`
-  also reopens the banner. Withdrawing consent reloads the page so Google stops; Matomo opts out live.
+  also reopens the banner. Withdrawing consent reloads the page so Google stops; Matomo opts out live. The known
+  first-party cookies of the refused category are deleted (`_ga*`, `_gid`, `_gcl_*`, `_pk_*`, `_fbp`, `_clck`,
+  `_hj*`, `_ttp`, …). Cookies on the provider's own domain cannot be deleted by a website.
+- **Texts:** every banner text is a dictionary item (`Umbfy.Forms.Cookie…`, seeded in the default language).
+  Order: **Cookie Banner Text** on the website, then the dictionary in the page's language, then English.
+- **YouTube and Vimeo** on a website that shows the banner: a hero video keeps its address in
+  `data-umbfy-consent-src` until the visitor allows Marketing or presses play; a Video block starts as a play
+  button. The provider's cover image is left out, so pick a poster. Websites without the banner are unchanged.
 - **Plausible** is cookieless, so it loads straight away and needs no banner.
 - **Preview never tracks** editors.
 - The server HTML is identical for every visitor (the choice is applied in the browser by

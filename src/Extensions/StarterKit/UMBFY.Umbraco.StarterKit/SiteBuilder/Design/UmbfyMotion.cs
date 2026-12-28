@@ -22,5 +22,5 @@ public static class UmbfyMotion
     /// content starts in its "before" state without flashing, then reveals it. Without JavaScript the
     /// marker is never set and everything stays visible.
     /// </summary>
-    public static string ScriptTag() => "<script src=\"" + StarterKitConstants.StaticAssetsPath + ScriptFile + "\"></script>";
+    public static string ScriptTag() => "<script src=\"" + StarterKitAssets.Url(ScriptFile) + "\"></script>";
 }

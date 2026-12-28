@@ -6,7 +6,7 @@ namespace UMBFY.Ecosystem.Application.Catalog;
 
 /// <summary>
 /// The features each UMBFY package can licence, so plans can include exactly the features they sell. One file per
-/// package, <c>Catalog/{PackageId}.capabilities.json</c>, generated from the package itself (the Starter Kit's test
+/// package, <c>Catalog/{PackageId}.capabilities.json</c>, generated from the package itself (the package's test
 /// suite rewrites and checks it), so the portal and the package never disagree about keys.
 /// </summary>
 public static class PackageCapabilityCatalog

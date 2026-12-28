@@ -14,7 +14,9 @@ param(
     [ValidateSet('17', '18')][string]$Channel = '18',
     [string]$EvidenceDirectory = '',
     [ValidateSet('A', 'B')][string]$Role = 'A',
-    [string]$Grep = ''
+    [string]$Grep = '',
+    # For a machine whose Playwright browsers are already installed (a developer box); CI always installs.
+    [switch]$SkipBrowserInstall
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -49,16 +51,18 @@ try {
 
     Push-Location $repo
     try {
-        & npm.cmd ci
+        & $script:CiNpm ci
         if ($LASTEXITCODE -ne 0) { throw "npm ci failed with $LASTEXITCODE" }
         # Every engine the configuration declares projects for. Installing Chromium alone left the Firefox and
         # WebKit projects to fail on a missing browser, which is a broken run, not a cross-browser check.
-        & npx.cmd playwright install --with-deps chromium firefox webkit
-        if ($LASTEXITCODE -ne 0) { throw "playwright install failed with $LASTEXITCODE" }
+        if (-not $SkipBrowserInstall) {
+            & $script:CiNpx playwright install --with-deps chromium firefox webkit
+            if ($LASTEXITCODE -ne 0) { throw "playwright install failed with $LASTEXITCODE" }
+        }
 
         $arguments = @('playwright', 'test', '--config', 'tests/qa/playwright.config.mjs')
         if (-not [string]::IsNullOrWhiteSpace($Grep)) { $arguments += @('--grep', $Grep) }
-        & npx.cmd @arguments
+        & $script:CiNpx @arguments
         $exitCode = $LASTEXITCODE
     }
     finally { Pop-Location }

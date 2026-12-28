@@ -1,6 +1,55 @@
 # ContentStudio backoffice UX and wireframes
 
-**Status:** Proposed interaction contract. Follow Umbraco's current backoffice extension points and Hub conventions; do not replace native Content or Media sections. Ship Lit/TypeScript/Vite, accessible keyboard-first UI, responsive layouts and no external calls on front-end render.
+**Status:** Interaction contract. M3.6 (0.3.8) ships AI Studio document workspace, proposal review with Apply to draft
+and conflict-aware revert, and dashboard proposal/job history surfaces. Follow Umbraco's current backoffice extension
+points and Hub conventions; do not replace native Content or Media sections. Ship Lit/TypeScript/Vite, accessible
+keyboard-first UI, responsive layouts and no external calls on front-end render.
+
+## Rules for a first-time user
+
+These rules win where an older section below differs.
+
+1. **Two needed steps.** A website and an AI connection. Everything else is optional, says so, and never blocks a page.
+2. **Start where the work is.** Setup opens at the first unfinished needed step. Overview shows "Get started" until AI is
+   connected, then the four tasks: create a page, improve text, translate, check content.
+3. **No dead ends.** If something is missing, show one box that names it and one button that goes there. Never show a
+   button that cannot be used without saying why.
+4. **Do not ask what is known.** Hide a choice with one option, and fill in the usual answer (the website is the parent of a
+   new page).
+5. **Check for people, not by them.** The connection is checked when they continue. A failure stays on the same step with
+   the reason. An address that is not allowed shows the exact setting to add.
+6. **Plain words.** Name what a person does or sees, not how it works inside.
+7. **One dropdown.** Use `ui/select.ts` for every dropdown: a native `select` with shared styles.
+8. **One layout.** Every screen uses `ui/page.ts`: a title, one line on what the screen is for, then the content. What
+   needs attention comes first. Technical details are folded away under "Technical details" or "How the score works".
+9. **One row, one line.** In a list the page name opens the page, and the actions stand side by side at the end. Use
+   `ui/content-studio-pager.element.ts` below a list; it hides when everything fits.
+
+Consent, key storage checks, review before saving and "never publish" are not shortened by these rules.
+
+| Menu | Screens |
+| --- | --- |
+| Write | Overview, Create page, Improve text, Review |
+| Your website | Pages, Health & SEO, Blocks |
+| Manage | Setup guide, Business & Brand, Knowledge, Activity, Settings |
+
+Older documents call Pages "Content Explorer", Blocks "Component Explorer" and Review "Proposals". The addresses and
+aliases did not change.
+
+Business & Brand is one form, described once in `components/business/business-profile-steps.ts`: a field has a label, one
+sentence on what it is for, an example and a place. A test fails when a stored answer has no place in the form or a text is
+missing. What the form says about answers AI does not get rests on `ContextIntelligenceDocumentTextTests`; change both together.
+AI suggestions show in the same order and words (`content-studio-profile-suggestions`), on the profile and in Review.
+
+`business-profile-checks.ts` says what is wrong or missing. An error stops saving; a missing answer only shows, also when the
+profile is switched on. The server checks name, status and size only.
+
+Details of a row open in `<umbfy-content-studio-sidebar>` (`ui/content-studio-sidebar.element.ts`), never below the row. It is a
+native dialog, so Escape, focus and Umbraco's own windows on top of it work. Render it while it is open and drop it on
+`sidebar-close`. Every screen uses `.page` from `ui/page.ts`, which sets the width and centres it.
+
+In the page editor there is one Content Studio tab: Requests, Write now, Check this page. See
+[CONTENT-REQUESTS.md](CONTENT-REQUESTS.md).
 
 ## Navigation
 

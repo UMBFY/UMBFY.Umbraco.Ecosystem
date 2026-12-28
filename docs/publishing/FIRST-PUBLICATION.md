@@ -27,7 +27,7 @@ nuget.org does not allow re-uploading the same id and version.
 ## Check what is already public
 
 ```bash
-for p in shared hub contentguard collaboration mediaorder environmentmanager starterkit; do
+for p in shared hub contentguard collaboration mediaorder sitetransfer starterkit; do
   printf '%-20s ' "$p"
   curl -s "https://api.nuget.org/v3-flatcontainer/umbfy.umbraco.$p/index.json" | head -c 200; echo
 done
@@ -44,8 +44,8 @@ A 404 means never published. Compare each against the `<Version>` in its `.cspro
 | 3 | Content Guard | `ContentGuard/v1.1.0` | **Gate first** — see below |
 | 4 | Collaboration | `Collaboration/v1.1.0` | |
 | 5 | Media Order | `MediaOrder/v2.0.0` | 0.1.1 → 2.0.0 is a large jump; see below |
-| — | Environment Manager | — | Release candidate. Do not GA yet |
-| — | Starter Kit | — | V1 checklist still open |
+| — | Site Transfer | — | Release candidate. Do not GA yet |
+| 6 | Starter Kit | `StarterKit/v1.0.0-rc.1` | Needs **Shared 1.2.0** (`Shared/v1.2.0`) and **Hub 1.1.0** (`Hub/v1.1.0`) public first: its nuspec asks for `[1.2.0,2.0.0)` and `[1.1.0,2.0.0)`. Package checks for 1.0.0-rc.1 below |
 
 > **Open before the first publication:** the licence each package ships under. An MIT grant on a published
 > version cannot be withdrawn for that version, and three packages gate paid features from inside MIT-licensed
@@ -96,14 +96,47 @@ minute or two; `Validate-ReleaseDependencies.ps1` reads the live feed, so going 
 - `scripts/verify.sh` passes on `develop` (Umbraco 18 **and** 17).
 - The version in the `.csproj` matches the tag you are about to push.
 - `CHANGELOG.md` for that package describes the release.
-- Marketplace `DocumentationUrl` resolves. **Today Environment Manager's and Hub's do not** —
+- Marketplace `DocumentationUrl` resolves. **Today Site Transfer's and Hub's do not** —
   fix or repoint before those two go public.
 - `api.umbfy.com` is live and serving HTTPS. Hub hardcodes it as the default endpoint for public
   support reports and usage statistics, so it is contacted by every installation. It degrades
   gracefully, but a dead endpoint is a poor first impression.
 - The release is cut from `main` (the workflow filter is a tag on `main`).
 
+### Starter Kit 1.0.0-rc.1, 2026-12-28 (`release/starterkit-1.0.0-rc.1`)
+
+| Check | Result |
+| --- | --- |
+| `Pack-Extension.ps1 -Name StarterKit -Version 1.0.0-rc.1` | packs (tests in Release pass first), nupkg 2.52 MB; dependencies rewritten to Hub `[1.1.0,2.0.0)`, Shared `[1.2.0,2.0.0)` |
+| `Validate-Package.ps1` | VALID |
+| `Validate-StarterKitArtifactIntegrity.ps1 -SkipRepack` | 15 of 15 PASS |
+| `Validate-StarterKitAdvisories.ps1` | PASS on Umbraco 17 and 18: installing the kit adds no advisory |
+| `Validate-ReleaseDependencies.ps1` | fails, as the order predicts: nuget.org has Shared 1.0.0/1.1.0 and Hub 1.0.0 only. Publish `Shared/v1.2.0`, then `Hub/v1.1.0`, then tag `StarterKit/v1.0.0-rc.1` |
+
+### Starter Kit, 2026-12-24 (`develop` `5011d9e0`, version 0.105.0)
+
+Shared 1.1.0 and Hub 1.0.0 are on nuget.org, so the dependency check now passes.
+
+| Check | Result |
+| --- | --- |
+| `Pack-Extension.ps1 -Name StarterKit` | packs, source id `81d5498e…:clean`, nupkg 2.40 MB |
+| `Validate-Package.ps1 -Name StarterKit` | VALID |
+| `Validate-ReleaseDependencies.ps1` | OK: Shared `[1.1.0,2.0.0)` → 1.1.0, Hub `[1.0.0,2.0.0)` → 1.0.0 on nuget.org |
+| `Validate-StarterKitArtifactIntegrity.ps1` | PASS: no `content/` files, no build target runs in the consumer, views compiled in |
+| `Validate-StarterKitAdvisories.ps1` | PASS: installing the kit adds no advisory on Umbraco 18 |
+| Metadata | commercial licence file with acceptance required, icon, README, CHANGELOG, release notes and project URL; Umbraco `[17.0.0, 19.0.0)` |
+| Marketplace listing | `umbraco-marketplace.json` counts match the code: 36 components, 186 variants, 42 property editors |
+
+Fixed in the same check: the package shipped 73 source maps (1.8 MB), which carry the TypeScript source of a
+commercial package. The client now builds without them, as Hub and the other paid packages do, and
+`Validate-Package.ps1` fails a Starter Kit package that contains one.
+
 ## Per-package gates
+
+**Starter Kit — 0.106.0.** The version carries the multilingual option (ADR-0023), versioned asset URLs, the
+sitemap fix and the package without source maps; the check above was on 0.105.0, so re-run `Pack-Extension.ps1`
+and `Validate-Package.ps1` on the tagged commit (the release workflow does). It is commercial (`LICENSE-COMMERCIAL.txt`, acceptance required):
+check the licence text is final before the first version goes public, as for Content Guard below.
 
 **Content Guard — close the licence gate before publishing.** Entitlements are capability-based
 (`ContentGuardEntitlementPolicy`); confirm the Free/Professional/Agency split is the one you want

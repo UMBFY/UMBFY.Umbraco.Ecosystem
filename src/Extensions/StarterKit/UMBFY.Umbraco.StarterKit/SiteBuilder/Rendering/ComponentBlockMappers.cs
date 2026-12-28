@@ -10,6 +10,7 @@ using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.StarterKit.Core;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Extensions;
 
@@ -131,7 +132,7 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
                 legacyVideoUrl ?? PublishedValues.Text(c, "videoUrl"));
         }
 
-        media = media.ResolveUrls(_services.Media);
+        media = media.ResolveUrls(_services.Media, providerCover: !context.Render.AsksConsent);
 
         string? mediaUrl = media.Kind is MediaSourceKind.Image ? media.Url : media.PosterUrl;
         string? videoUrl = media.Kind is MediaSourceKind.Video ? media.Url : null;
@@ -154,7 +155,8 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
             HeadingLine: heading.EffectiveLine,
             HeadingLineWidth: heading.LineWidth,
             MediaKind: media.Kind,
-            HeadingIsParagraph: heading.Element == "p");
+            HeadingIsParagraph: heading.Element == "p",
+            EmbedWaitsForConsent: context.Render.AsksConsent);
 
         ComponentVariant variant = component.SupportedVariants.First(v => v.Id == look.VariantId);
         // Split with Form shows the embedded form (rendered into the "form" area); other styles ignore it.
@@ -354,7 +356,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     // 0.83: an optional video (file, YouTube or Vimeo) in the media's place; an image picked there
                     // stands in for an empty Image field.
                     MediaSourceValue picked = MediaSourceValue.Read(c, SiteBuilderAliases.ContentMediaVideo);
-                    MediaSourceValue video = picked.ResolveUrls(_services.Media);
+                    MediaSourceValue video = picked.ResolveUrls(_services.Media, providerCover: !context.Render.AsksConsent);
                     string? mediaUrl = image?.Url ?? (video.Kind is MediaSourceKind.Image ? video.Url : null);
 
                     // Poster: the video's own, else the Image, else the YouTube / Vimeo cover.
@@ -370,7 +372,8 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                         VideoKind: video.Kind is MediaSourceKind.Image ? MediaSourceKind.None : video.Kind,
                         VideoUrl: video.Kind is MediaSourceKind.Video ? video.Url : null,
                         EmbedUrl: video.Kind is MediaSourceKind.YouTube or MediaSourceKind.Vimeo ? video.EmbedUrl : null,
-                        PosterUrl: video.Kind is MediaSourceKind.Image ? null : ownPoster ?? mediaUrl ?? picked.ThumbnailUrl);
+                        PosterUrl: video.Kind is MediaSourceKind.Image ? null : ownPoster ?? mediaUrl ?? video.ThumbnailUrl,
+                        WaitsForConsent: context.Render.AsksConsent);
                 },
                 content => content.Heading.Length > 0 || !string.IsNullOrEmpty(content.RichTextHtml) || content.HasMedia,
                 _markup.RenderContentMedia),
@@ -444,8 +447,8 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     HeadingLevel: headingLevel,
                     Buttons: _services.ButtonGroup(c),
                     Billing: new PricingBilling(
-                        PublishedValues.Text(c, "monthlyLabel") ?? "Monthly",
-                        PublishedValues.Text(c, "yearlyLabel") ?? "Yearly",
+                        PublishedValues.Text(c, "monthlyLabel") ?? VisitorTexts.Current[FormTexts.Monthly],
+                        PublishedValues.Text(c, "yearlyLabel") ?? VisitorTexts.Current[FormTexts.Yearly],
                         PublishedValues.Text(c, "yearlyNote"),
                         PublishedValues.Bool(c, "startOnYearly"))),
                 content => content.Plans.Count > 0,
@@ -506,7 +509,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 {
                     // 0.92: "sourceUrl" uses the Video Source editor (a file from Media, YouTube or Vimeo); a link typed
                     // before 0.92 is still read as text.
-                    MediaSourceValue video = MediaSourceValue.Read(c, "sourceUrl").ResolveUrls(_services.Media);
+                    MediaSourceValue video = MediaSourceValue.Read(c, "sourceUrl").ResolveUrls(_services.Media, providerCover: !context.Render.AsksConsent);
                     bool embed = video.Kind is MediaSourceKind.YouTube or MediaSourceKind.Vimeo && !string.IsNullOrWhiteSpace(video.EmbedUrl);
                     bool file = video.Kind is MediaSourceKind.Video && MediaSourceValue.IsVideoFile(video.Url);
                     return new VideoEmbedContent(
@@ -521,7 +524,8 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                         VideoUrl: file ? video.Url : null,
                         Description: PublishedValues.Text(c, "description"),
                         Buttons: _services.ButtonGroup(c),
-                        Title: video.Alt);
+                        Title: video.Alt,
+                        WaitsForConsent: context.Render.AsksConsent);
                 },
                 content => content.HasVideo || context.Render.IsPreview,
                 _markup.RenderVideo),
@@ -570,10 +574,10 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                         eyebrow,
                         PublishedValues.Text(c, "description"),
                         PublishedValues.Text(c, "expiredMessage"),
-                        PublishedValues.Text(c, "daysLabel") ?? "Days",
-                        PublishedValues.Text(c, "hoursLabel") ?? "Hours",
-                        PublishedValues.Text(c, "minutesLabel") ?? "Minutes",
-                        PublishedValues.Text(c, "secondsLabel") ?? "Seconds",
+                        PublishedValues.Text(c, "daysLabel") ?? VisitorTexts.Current[FormTexts.CountdownDays],
+                        PublishedValues.Text(c, "hoursLabel") ?? VisitorTexts.Current[FormTexts.CountdownHours],
+                        PublishedValues.Text(c, "minutesLabel") ?? VisitorTexts.Current[FormTexts.CountdownMinutes],
+                        PublishedValues.Text(c, "secondsLabel") ?? VisitorTexts.Current[FormTexts.CountdownSeconds],
                         HeadingLevel: headingLevel,
                         Buttons: _services.ButtonGroup(c),
                         Units: CountdownLayout.Units(PublishedValues.Text(c, "units")),
@@ -616,7 +620,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     return new EmbedContent(
                         heading.Text,
                         source,
-                        PublishedValues.Text(c, "frameTitle") ?? (heading.Text.Length > 0 ? heading.Text : "Embedded content from " + source.Host),
+                        PublishedValues.Text(c, "frameTitle") ?? (heading.Text.Length > 0 ? heading.Text : VisitorTexts.Current.Format(FormTexts.EmbedFrom, source.Host)),
                         eyebrow,
                         PublishedValues.Text(c, "description"),
                         EmbedLayout.Size(PublishedValues.Text(context.Settings, "embedSize")),
@@ -643,7 +647,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                     return new HtmlEmbedContent(
                         heading.Text,
                         blocked is null ? html : null,
-                        PublishedValues.Text(c, "frameTitle") ?? (heading.Text.Length > 0 ? heading.Text : "Embedded widget"),
+                        PublishedValues.Text(c, "frameTitle") ?? (heading.Text.Length > 0 ? heading.Text : VisitorTexts.Current[FormTexts.EmbedWidget]),
                         HtmlEmbedLayout.Hosts(html),
                         eyebrow,
                         PublishedValues.Text(c, "description"),

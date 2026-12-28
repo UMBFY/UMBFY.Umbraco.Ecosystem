@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   defaultExpiry,
+  describeLimit,
   describeMode,
   groupFeatures,
   missingForKits,
@@ -56,5 +57,15 @@ describe("describeMode", () => {
 describe("defaultExpiry", () => {
   it("is one year from today", () => {
     expect(defaultExpiry(new Date(Date.UTC(2026, 9, 23)))).toBe("2027-10-23");
+  });
+});
+
+describe("describeLimit", () => {
+  it("shows what is used when the portal says", () => {
+    expect(describeLimit({ key: "starter-kit.websites", name: "New websites", limit: 1, used: 1, remaining: 0 })).toBe("1 of 1 used");
+  });
+
+  it("shows only the total when the portal could not be asked", () => {
+    expect(describeLimit({ key: "starter-kit.pages", name: "New pages", limit: 10, used: null })).toBe("up to 10");
   });
 });

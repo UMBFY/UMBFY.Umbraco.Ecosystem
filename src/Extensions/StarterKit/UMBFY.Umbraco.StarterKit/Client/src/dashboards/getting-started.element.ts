@@ -176,12 +176,11 @@ export class UmbfyGettingStartedElement extends UmbLitElement {
     return html`
       <div class="layout">
         <header class="intro">
-          <h2>Getting Started</h2>
-          <p>
-            The steps to a finished website, checked against what each website already has. Come back here any time; the list
-            updates as you work.
-          </p>
-          <uui-button look="secondary" label="Check again" ?disabled=${this._loading} .state=${this._loading ? "waiting" : undefined}
+          <div>
+            <h1>Getting Started</h1>
+            <p>The steps to a finished website, checked against what each website already has.</p>
+          </div>
+          <uui-button look="outline" label="Check again" ?disabled=${this._loading} .state=${this._loading ? "waiting" : undefined}
             @click=${() => void this.#load()}>Check again</uui-button>
         </header>
         ${this.#renderChecklists()}
@@ -287,7 +286,6 @@ export class UmbfyGettingStartedElement extends UmbLitElement {
     css`
       :host {
         display: block;
-        padding: var(--uui-size-layout-1);
       }
       .showcase {
         display: flex;
@@ -321,15 +319,14 @@ export class UmbfyGettingStartedElement extends UmbLitElement {
       .layout {
         display: grid;
         gap: var(--uui-size-space-5);
-        max-width: 960px;
+        box-sizing: border-box;
+        max-width: 80rem;
+        margin-inline: auto;
+        padding: var(--uui-size-space-6);
       }
-      .intro h2 {
-        margin: 0 0 var(--uui-size-space-2);
-      }
-      .intro p {
-        margin: 0 0 var(--uui-size-space-3);
-        max-width: 65ch;
-      }
+      .intro { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--uui-size-space-4); }
+      .intro h1 { margin: 0; font-size: var(--uui-type-h3-size); line-height: 1.3; }
+      .intro p { margin: var(--uui-size-space-1) 0 0; max-width: 48rem; color: var(--uui-color-text-alt); }
       .progress {
         height: 6px;
         border-radius: 3px;

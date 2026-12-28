@@ -3,11 +3,13 @@
 **Status:** DECIDED 2026-12-21 — **option C**, at the owner's direction, and applied. What follows is kept as the
 reasoning, with the outcome recorded at the end.
 
-This is a release gate because it is cheap now and expensive later: **nothing is on nuget.org yet**, so no grant has
-been made to anyone. An MIT grant on a published version is irrevocable for that version — a later relicence binds
-only the versions that follow it, and anyone may keep using, forking and redistributing the MIT one forever.
+This was written as a release gate before first publication. Distribution through NuGet is not the
+only way a licence grant can arise: source previously made available under MIT (including Git history,
+forks, archives and other distribution channels) may already carry valid permissions. A later licence
+change does not cancel those permissions. Review earlier source versions, releases, contributions and
+distribution terms before asserting rights in previously licensed material.
 
-## What the code actually does today
+## What the code did before the 2026-12-21 decision
 
 Every UMBFY package declares `MIT`, from `Directory.Build.props`, and the repository root carries the MIT text.
 At the same time, ADR-0009/0010 gate paid features behind RS256-signed licences, and **the gating code sits inside
@@ -131,4 +133,66 @@ licence field at all.
 
 1. **Legal review of `LICENSE-COMMERCIAL.txt`.** The notice at the top of the file must be removed by whoever
    signs it off, not by whoever drafted it.
-2. Nothing else: the mechanical work is complete and pinned by tests.
+2. The original package metadata changes were completed and pinned by tests. Recheck these on future releases.
+
+---
+
+## Public repository scope clarification — 2026-12-24 (proposed for owner review)
+
+The root [licensing notice](../../LICENSE) now explicitly scopes MIT to the five designated
+packages, points the three gated packages to the existing commercial licence, and reserves
+rights in other UMBFY-owned material unless separately licensed. This preserves option C
+and does not change any of the eight package licence declarations, existing free/development
+grants, entitlements or Marketplace metadata.
+
+A public GitHub repository remains viewable and forkable under
+[GitHub's Terms of Service](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service).
+Licence restrictions govern reuse beyond the relevant permissions; they are not a technical
+mechanism to prevent copying. Prior valid grants (including from formerly MIT-licensed source)
+and third-party rights are preserved. Do not infer that a lack of a NuGet release means no
+such grant exists.
+
+Before an additional package is published, the owner must explicitly approve a licence,
+scope its source and distribution notices, declare the corresponding NuGet licence and
+acceptance setting (if applicable), align Marketplace metadata, and extend the existing
+licence declaration tests. This applies to future packages such as ContentStudio without
+prejudging their eventual licence or changing their current architecture decisions.
+
+Outstanding:
+- Confirm UMBFY's ownership/authority for the material and review earlier MIT grants,
+  third-party notices and contributions with qualified legal counsel.
+- Obtain legal review of LICENSE-COMMERCIAL.txt and the repository licence scope, including
+  any releases already distributed, before further commercial publication.
+- Evaluate moving sensitive commercial platform/implementation source to private repositories
+  in a separate owner-approved architecture change. Public source cannot be made confidential
+  by licensing; signing secrets must remain outside Git under ADR-0010.
+
+## ContentStudio: proposed, waits for the owner
+
+The branch that adds plans to Content Studio also declares the commercial licence for `UMBFY.Umbraco.ContentStudio`, for the same
+reason as the first three: its licence check would otherwise be in an MIT assembly. The packages
+`UMBFY.Umbraco.ContentStudio.AI.*` contain no check and stay MIT.
+
+This is a **proposal in code, not an approval**. Before it is merged or published the owner decides on:
+
+- the licence itself, with the legal review that is outstanding above;
+- section 2(b) of `LICENSE-COMMERCIAL.txt`: it grants the Basic Features "without a Licence Key" on any production host. In
+  Content Studio only reading, checking and reviewing work without a plan. Work with AI needs at least the free plan and a
+  connected account, so the text should say that;
+- earlier versions of this source, which carried MIT. Those grants stay valid.
+
+## Package links and freemium labelling — 2026-12-25
+
+At the owner's direction:
+
+- Every package links to **https://www.umbfy.com**: `PackageProjectUrl`, and every URL in the Marketplace listings
+  (author, contributors, issue tracker, documentation). The Hub registrations' documentation links and the Hub logo
+  link use it too. GitHub-hosted Marketplace screenshots and avatar images were removed; they can return once they
+  are hosted on www.umbfy.com.
+- No GitHub URL is written into a package: no `RepositoryUrl`, `PublishRepositoryUrl=false`, Source Link off. Sources
+  are embedded in the symbol package (`EmbedAllSources`), so debugging still works.
+- The packed READMEs are kept as written (the owner's choice); they still contain GitHub links.
+- The four paid packages (StarterKit, ContentGuard, EnvironmentManager, ContentStudio) say they are **freemium**:
+  the `freemium` tag and a sentence in the NuGet description and the Marketplace listing, with `LicenseTypes`
+  `["Free", "Subscription"]` (the Marketplace schema has no Freemium value). They keep the commercial licence file.
+- `PackageLinkTests` (architecture tests) pin all of this.

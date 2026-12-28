@@ -44,15 +44,20 @@ body.umbfy-site {
   --umbfy-popover-bg: var(--umbfy-color-surface-primary, #fff);
 }
 /* Blocks with a dark / brand / image / video background switch to the contrasting text colour (set by the renderer).
-   Headings use --umbfy-color-text-heading, so the vars must flip — colour: inherit alone is not enough. */
+   Headings use --umbfy-color-text-heading, so the vars must flip — colour: inherit alone is not enough.
+   --umbfy-band-fg is set with a band's background when that has a text colour of its own (dark text on a light
+   accent); a photo or video over it takes the light text back. */
+:is(.umbfy-has-bg-image, .umbfy-cta-banner--backdrop, .umbfy-component--hero.umbfy-component--variant-background, .umbfy-component--hero.umbfy-hero--has-video) {
+  --umbfy-band-fg: var(--umbfy-color-text-inverse, #f8fafc) !important;
+}
 .umbfy-on-dark,
 .umbfy-has-bg-image,
 .umbfy-component--hero.umbfy-component--variant-background,
 .umbfy-component--hero.umbfy-hero--has-video {
-  --umbfy-color-text-primary: var(--umbfy-color-text-inverse, #f8fafc);
-  --umbfy-color-text-secondary: var(--umbfy-color-text-inverse, #f8fafc);
-  --umbfy-color-text-muted: var(--umbfy-color-text-inverse, #f8fafc);
-  --umbfy-color-text-heading: var(--umbfy-color-text-inverse, #f8fafc);
+  --umbfy-color-text-primary: var(--umbfy-band-fg, var(--umbfy-color-text-inverse, #f8fafc));
+  --umbfy-color-text-secondary: var(--umbfy-band-fg, var(--umbfy-color-text-inverse, #f8fafc));
+  --umbfy-color-text-muted: var(--umbfy-band-fg, var(--umbfy-color-text-inverse, #f8fafc));
+  --umbfy-color-text-heading: var(--umbfy-band-fg, var(--umbfy-color-text-inverse, #f8fafc));
 }
 /* A nested block carries data-umbfy-theme, which re-declares the theme's token values and would otherwise
    cancel the flip above for everything inside a dark band. Re-apply it to descendants that do not paint a
@@ -60,10 +65,10 @@ body.umbfy-site {
    ADR-0022 requires), and stop at the nearest such surface: everything inside a nested light band belongs to
    that band, so inverting it there would put near-white text on a light background. */
 :is(.umbfy-on-dark, .umbfy-has-bg-image) :is([data-umbfy-theme], .umbfy-block):not(.umbfy-has-bg):not(.umbfy-scheme):not(.umbfy-on-dark):not([class*="umbfy-section-style--"]):not(:is(.umbfy-has-bg, .umbfy-scheme, [class*="umbfy-section-style--"]):not(.umbfy-on-dark, .umbfy-has-bg-image) *) {
-  --umbfy-color-text-primary: var(--umbfy-color-text-inverse, #f8fafc);
-  --umbfy-color-text-secondary: var(--umbfy-color-text-inverse, #f8fafc);
-  --umbfy-color-text-muted: var(--umbfy-color-text-inverse, #f8fafc);
-  --umbfy-color-text-heading: var(--umbfy-color-text-inverse, #f8fafc);
+  --umbfy-color-text-primary: var(--umbfy-band-fg, var(--umbfy-color-text-inverse, #f8fafc));
+  --umbfy-color-text-secondary: var(--umbfy-band-fg, var(--umbfy-color-text-inverse, #f8fafc));
+  --umbfy-color-text-muted: var(--umbfy-band-fg, var(--umbfy-color-text-inverse, #f8fafc));
+  --umbfy-color-text-heading: var(--umbfy-band-fg, var(--umbfy-color-text-inverse, #f8fafc));
 }
 /* The dark band's own computed colour is inherited by everything inside it, so a nested band that paints its
    own light surface has to take its text colour back: re-declaring the tokens is not enough, because only
@@ -77,7 +82,7 @@ body.umbfy-site {
 .umbfy-has-bg-image .umbfy-eyebrow { color: var(--umbfy-eyebrow-color, inherit); }
 /* Hero lead: TipTap often stores dark inline colours — force readable text on dark/image/video heroes. */
 :is(.umbfy-on-dark, .umbfy-has-bg-image, .umbfy-component--hero.umbfy-component--variant-background, .umbfy-component--hero.umbfy-hero--has-video) :is(.umbfy-hero__description, .umbfy-hero__support, .umbfy-lead) {
-  color: var(--umbfy-color-text-inverse, #f8fafc) !important;
+  color: var(--umbfy-band-fg, var(--umbfy-color-text-inverse, #f8fafc)) !important;
 }
 :is(.umbfy-on-dark, .umbfy-has-bg-image, .umbfy-component--hero.umbfy-component--variant-background, .umbfy-component--hero.umbfy-hero--has-video) :is(.umbfy-hero__description, .umbfy-hero__support, .umbfy-lead) :where(*) {
   color: inherit !important;
@@ -316,7 +321,7 @@ body.umbfy-site {
    block still wins (ADR-0022). Nesting needs nothing extra: a nested band sets the tokens again for its own
    subtree, and a band that sets none inherits the one it sits in. */
 .umbfy-scheme {
-  background-color: var(--umbfy-s-bg); color: var(--umbfy-s-fg);
+  background-color: var(--umbfy-s-bg); color: var(--umbfy-s-fg); --umbfy-band-fg: var(--umbfy-s-fg);
   --umbfy-color-text-primary: var(--umbfy-s-fg); --umbfy-color-text-secondary: var(--umbfy-s-fg); --umbfy-color-text-muted: var(--umbfy-s-muted);
   --umbfy-color-text-heading: var(--umbfy-s-fg);
   --umbfy-color-text-link: var(--umbfy-s-link); --umbfy-color-text-link-hover: var(--umbfy-s-fg);
@@ -327,6 +332,9 @@ body.umbfy-site {
      the band itself, which is the colour it has to be told apart from. */
   --umbfy-focus-ring-color: var(--umbfy-s-fg); --umbfy-color-focus-ring: var(--umbfy-s-fg);
 }
+/* Cards on a dark section are a little lighter than it. The coloured schemes are only just dark enough for their
+   text (4.5:1), so their cards have an outline and no tint. */
+:is(.umbfy-scheme--brand, .umbfy-scheme--brand-secondary, .umbfy-scheme--accent, .umbfy-scheme--success, .umbfy-scheme--warning, .umbfy-scheme--error) { --umbfy-tint: 0; }
 /* A scheme the editor picked beats a component's own default surface (the Hero's tinted band, the theme's
    component contract and Minimal's transparent band painted over it before 0.72). */
 .umbfy-component.umbfy-scheme.umbfy-scheme { background-color: var(--umbfy-s-bg); color: var(--umbfy-s-fg); }
@@ -382,11 +390,11 @@ body.umbfy-site {
   margin: 0 0 var(--umbfy-space-2, .5rem) !important;
   font-size: var(--umbfy-type-label-size, .8rem); font-weight: var(--umbfy-type-label-weight, 600);
   letter-spacing: .08em; text-transform: uppercase;
-  color: var(--umbfy-eyebrow-color, var(--umbfy-color-primary, #2563eb));
+  color: var(--umbfy-eyebrow-color, var(--umbfy-color-text-link, #2563eb));
 }
-.umbfy-has-bg-image .umbfy-eyebrow { color: var(--umbfy-eyebrow-color, inherit); opacity: .85; }
+.umbfy-has-bg-image .umbfy-eyebrow { color: var(--umbfy-eyebrow-color, inherit); }
 .umbfy-lead { font-size: var(--umbfy-type-body-large-size, 1.2rem); color: var(--umbfy-color-text-secondary, #334155); }
-.umbfy-has-bg-image .umbfy-lead { color: inherit; opacity: .9; }
+.umbfy-has-bg-image .umbfy-lead { color: inherit; }
 /* A custom / token colour behind the block: the theme's grey lead is not guaranteed readable on it (2.9:1 on
    #ff0066); the block's own text colour is. Schemes bring their own colours, dark surfaces flip above. */
 .umbfy-has-bg:not(.umbfy-scheme):not(.umbfy-on-dark):not(.umbfy-has-bg-image) .umbfy-lead { color: inherit; }
@@ -418,11 +426,22 @@ body.umbfy-site {
    last). Outline buttons show the theme's outline border colour again; the other variants keep a border that
    matches their background. */
 .umbfy-btn.umbfy-btn--outline { border-color: var(--umbfy-button-outline-border, currentColor); }
-.umbfy-btn--small { padding: .45em 1em; font-size: .875rem; }
-@media (max-width: 39.99rem) { .umbfy-btn--full-mobile { width: 100%; } }
-.umbfy-btn--large { padding: .9em 1.8em; font-size: 1.1rem; }
-.umbfy-btn--shape-pill { border-radius: var(--umbfy-radius-pill, 999px); }
-.umbfy-btn--shape-square { border-radius: 0; }
+/* A size, shape or phone width chosen on the button itself (or by its block) beats the button's style: two
+   classes, as the theme's style rules are, and this file loads after the theme. Left empty, the button carries
+   no such class (shape "theme", no "sized"), so its style and the theme decide. */
+.umbfy-btn.umbfy-btn--small { padding: .45em 1em; font-size: .875rem; }
+.umbfy-btn.umbfy-btn--sized.umbfy-btn--medium { padding: .7em 1.4em; font-size: 1rem; }
+.umbfy-btn.umbfy-btn--large { padding: .9em 1.8em; font-size: 1.1rem; }
+@media (max-width: 39.99rem) {
+  .umbfy-btn.umbfy-btn--full-mobile { width: 100%; }
+  /* A group fills its row on phones, so a button that is full width there (the button's own choice, or its style's
+     Mobile width) is as wide as the section, not as wide as the other buttons. Buttons that are not keep their
+     size and alignment: the group's justify-content still places them. */
+  .umbfy-btn-group { align-self: stretch; justify-self: stretch; }
+}
+.umbfy-btn.umbfy-btn--shape-pill { border-radius: var(--umbfy-radius-pill, 999px); }
+.umbfy-btn.umbfy-btn--shape-square { border-radius: 0; }
+.umbfy-btn.umbfy-btn--shape-rounded { border-radius: var(--umbfy-radius-medium, .5rem); }
 .umbfy-btn__icon { --umbfy-icon-size: 1.1em; }
 .umbfy-btn-group { display: flex; flex-wrap: wrap; gap: var(--umbfy-space-3, .75rem); margin-top: var(--umbfy-space-6, 1.5rem); }
 .umbfy-btn-group--nowrap { flex-wrap: nowrap; }
@@ -476,8 +495,8 @@ body.umbfy-site {
 :where(.umbfy-component--header.umbfy-header--sticky) { transition: box-shadow var(--umbfy-motion-duration-normal, 200ms) var(--umbfy-motion-easing, ease); }
 .umbfy-nav__item { position: relative; }
 .umbfy-nav__link { display: block; padding-block: var(--umbfy-space-2, .5rem); color: var(--umbfy-header-nav, inherit) !important; text-decoration: none; font-weight: 500; }
-.umbfy-nav__link:hover { color: var(--umbfy-header-nav-hover, var(--umbfy-color-primary, #2563eb)) !important; }
-.umbfy-nav__item--active > .umbfy-nav__link, .umbfy-nav__item--ancestor > .umbfy-nav__link { color: var(--umbfy-header-nav-active, var(--umbfy-color-primary, #2563eb)) !important; }
+.umbfy-nav__link:hover { color: var(--umbfy-header-nav-hover, var(--umbfy-color-text-link, #2563eb)) !important; }
+.umbfy-nav__item--active > .umbfy-nav__link, .umbfy-nav__item--ancestor > .umbfy-nav__link { color: var(--umbfy-header-nav-active, var(--umbfy-color-text-link, #2563eb)) !important; }
 .umbfy-nav__item--active > .umbfy-nav__link { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .4em; }
 .umbfy-header__inner { position: relative; }
 :is(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav .umbfy-nav__item { display: flex; align-items: center; }
@@ -499,7 +518,7 @@ html:not(.umbfy-js) :is(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav .
   padding: 0; font: inherit; color: inherit; background: none; border: 0; border-radius: var(--umbfy-radius-small, .25rem); cursor: pointer;
 }
 .umbfy-nav__toggle--label { padding-block: var(--umbfy-space-2, .5rem); font-weight: 500; }
-.umbfy-nav__toggle:hover { color: var(--umbfy-color-primary, #2563eb); }
+.umbfy-nav__toggle:hover { color: var(--umbfy-color-text-link, #2563eb); }
 .umbfy-nav__chevron { display: inline-block; width: .45em; height: .45em; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-.15em) rotate(45deg); transition: transform var(--umbfy-motion-menu, var(--umbfy-motion-duration-fast, 150ms)); }
 .umbfy-nav__toggle[aria-expanded="true"] .umbfy-nav__chevron { transform: translateY(.1em) rotate(-135deg); }
 .umbfy-nav__text { display: grid; gap: .15em; }
@@ -520,7 +539,7 @@ html:not(.umbfy-js) :is(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav .
 /* Dropdown links take the panel's text colour, not the header link colour (light links on a dark bar would
    vanish on a white panel). Menu Design brand/dark panels (below) keep their own colours. */
 :where(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav .umbfy-nav__children .umbfy-nav__link { color: inherit !important; }
-:where(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav .umbfy-nav__children .umbfy-nav__link:hover { color: var(--umbfy-header-dropdown-hover-text, var(--umbfy-header-nav-hover, var(--umbfy-color-primary, #2563eb))) !important; }
+:where(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav .umbfy-nav__children .umbfy-nav__link:hover { color: var(--umbfy-header-dropdown-hover-text, var(--umbfy-header-nav-hover, var(--umbfy-color-text-link, #2563eb))) !important; }
 .umbfy-header__cta { margin: 0 0 0 var(--umbfy-space-4, 1rem); display: none; flex-wrap: nowrap; }
 .umbfy-header__menu-toggle {
   margin-inline-start: auto; display: inline-flex; align-items: center; justify-content: center;
@@ -1123,7 +1142,7 @@ html.umbfy-nav-open { overflow: hidden; }
   background: var(--umbfy-color-surface-muted, #f1f5f9);
   border-block-end: 1px solid var(--umbfy-color-border-subtle, #e2e8f0);
 }
-.umbfy-page-header--brand { background: var(--umbfy-color-brand, #2563eb); color: var(--umbfy-color-text-inverse, #f8fafc); }
+.umbfy-page-header--brand { background: var(--umbfy-color-primary, #2563eb); color: var(--umbfy-color-button-primary-fg, #fff); }
 .umbfy-page-header--dark { background: var(--umbfy-color-surface-inverse, #0f172a); color: var(--umbfy-color-text-inverse, #f8fafc); }
 .umbfy-page-header--centred { text-align: center; }
 .umbfy-page-header--centred .umbfy-page-header__title {
@@ -1575,8 +1594,12 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-hero__heading-block { display: grid; gap: var(--umbfy-space-2, .5rem); --umbfy-heading-line-width: var(--umbfy-heading-line-medium, 80px); }
 .umbfy-heading--align-start { text-align: start; justify-items: start; }
 .umbfy-heading--align-center { text-align: center; justify-items: center; }
+/* "Follow section" under a theme that centres its section headings: the heading goes with its intro text. */
+.umbfy-section-header > .umbfy-heading--follow { text-align: inherit; justify-items: var(--umbfy-section-header-align, start); }
+.umbfy-section-header > .umbfy-heading--follow > .umbfy-heading__eyebrow--start { text-align: inherit; }
+.umbfy-text-start .umbfy-section-header > .umbfy-heading--follow { justify-items: start; }
 .umbfy-heading--align-end { text-align: end; justify-items: end; }
-.umbfy-hero__eyebrow { margin: 0 !important; font-size: .85rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--umbfy-eyebrow-color, var(--umbfy-color-primary, #2563eb)); }
+.umbfy-hero__eyebrow { margin: 0 !important; font-size: .85rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--umbfy-eyebrow-color, var(--umbfy-color-text-link, #2563eb)); }
 .umbfy-heading__eyebrow--start { text-align: start; }
 .umbfy-heading__eyebrow--center { text-align: center; }
 .umbfy-heading__eyebrow--end { text-align: end; }
@@ -1623,6 +1646,9 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-hero__embed iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 /* The player shows only while it plays (umbfy-hero-video.js); the poster below covers loading, pause and the
    provider's own play button, title and end screen. Without JavaScript the class is never set. */
+/* Waiting for cookie consent without a poster of its own: a surface that reads as a video, not as an empty box. */
+.umbfy-hero__embed:has(> iframe[data-umbfy-consent-src]:not([src])),
+.umbfy-hero__video:has(> iframe[data-umbfy-consent-src]:not([src])) { background: linear-gradient(135deg, #1f2937, #374151); }
 .umbfy-hero--video-waiting iframe[data-umbfy-hero-player] { opacity: 0; transition: opacity .5s ease; }
 .umbfy-hero--video-waiting.umbfy-hero--video-playing iframe[data-umbfy-hero-player] { opacity: 1; }
 .umbfy-hero__embed .umbfy-hero__poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -1760,12 +1786,9 @@ html.umbfy-nav-open { overflow: hidden; }
 
 .umbfy-feature-grid__item { display: grid; gap: var(--umbfy-space-2, .5rem); align-content: start; }
 .umbfy-feature-grid__icon { --umbfy-icon-size: 2rem; color: var(--umbfy-color-primary, #2563eb); }
-/* On a dark, brand or image section, icons and badges of features without their own colours take the section's text
-   colour: a brand-coloured icon disappears on a brand band, and the light badge pill held light text (0.82). */
+/* On a dark, brand or image section, icons of features without their own colours take the section's text colour: a
+   brand-coloured icon disappears on a brand band. */
 :is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-feature-grid__item:not(.umbfy-scheme, [class*="umbfy-cd--preset-"]) .umbfy-feature-grid__icon { color: inherit; }
-:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-feature-grid__item:not(.umbfy-scheme, [class*="umbfy-cd--preset-"]) .umbfy-badge {
-  background: color-mix(in srgb, currentColor 18%, transparent); color: inherit;
-}
 .umbfy-feature-grid__title { margin: 0 !important; font-size: var(--umbfy-type-h4-size, 1.15rem) !important; }
 .umbfy-feature-grid__title a { color: inherit; }
 .umbfy-feature-grid__item p { color: var(--umbfy-color-text-secondary, #334155); }
@@ -1802,12 +1825,14 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-component--variant-icon-left .umbfy-feature-grid__icon { grid-row: 1 / span 3; }
 .umbfy-component--variant-bordered .umbfy-feature-grid__item {
   padding: var(--umbfy-card-padding, var(--umbfy-space-6, 1.5rem)); border: var(--umbfy-card-border-width, var(--umbfy-border-width, 1px)) solid var(--umbfy-color-border-subtle, #e2e8f0);
-  border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem)); background: var(--umbfy-color-surface-primary, #fff);
+  border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem));
 }
+/* Not over a scheme, background or panel of the feature itself: its text colour belongs to that. */
+.umbfy-component--variant-bordered .umbfy-feature-grid__item:not(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"]) { background: var(--umbfy-color-surface-primary, #fff); }
 /* On a dark, brand or image section a white card would carry the section's light text: use a translucent card. */
 .umbfy-on-dark.umbfy-component--variant-bordered .umbfy-feature-grid__item:not(.umbfy-scheme, [class*="umbfy-cd--preset-"]),
 .umbfy-has-bg-image.umbfy-component--variant-bordered .umbfy-feature-grid__item:not(.umbfy-scheme, [class*="umbfy-cd--preset-"]) {
-  background: rgb(255 255 255 / .06); border-color: rgb(255 255 255 / .22);
+  background: rgb(255 255 255 / var(--umbfy-tint, .06)); border-color: rgb(255 255 255 / .22);
 }
 .umbfy-component--variant-minimal .umbfy-feature-grid__icon { --umbfy-icon-size: 1.25rem; }
 /* Icons and badges follow the block's alignment (they are grid items, so text-align alone leaves them at the start). */
@@ -1821,6 +1846,7 @@ html.umbfy-nav-open { overflow: hidden; }
   border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem));
 }
 .umbfy-feature-grid__item--featured:not(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"]) { background: color-mix(in srgb, currentColor 6%, transparent); }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-feature-grid__item--featured:not(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"]) { background: rgb(255 255 255 / var(--umbfy-tint, .06)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2); }
 .umbfy-feature-grid__item--featured .umbfy-feature-grid__icon { --umbfy-icon-size: 2.75rem; }
 .umbfy-feature-grid__item--featured .umbfy-feature-grid__title:not([class*="umbfy-type-"]) { font-size: var(--umbfy-type-h3-size, 1.35rem) !important; }
 .umbfy-feature-grid__item--featured > p { font-size: var(--umbfy-type-body-large-size, 1.125rem); }
@@ -1864,9 +1890,11 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-card.umbfy-scheme .umbfy-card__icon, .umbfy-card--media-background .umbfy-card__icon { color: inherit; }
 
 /* Grid styles. Minimal: text only, no panel. Image Top: the image inset in the card (rounded, inside the padding). */
-.umbfy-component--card-grid.umbfy-component--variant-minimal .umbfy-card { border: 0; box-shadow: none; background: transparent; }
-.umbfy-component--card-grid.umbfy-component--variant-minimal .umbfy-card__body { padding: 0; }
-.umbfy-component--card-grid.umbfy-component--variant-minimal .umbfy-card__media + .umbfy-card__body,
+.umbfy-component--card-grid.umbfy-component--variant-minimal .umbfy-card { border: 0; box-shadow: none; }
+/* A card with a scheme or panel of its own keeps its background and padding: its text colour belongs to them. */
+.umbfy-component--card-grid.umbfy-component--variant-minimal .umbfy-card:not(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"]) { background: transparent; }
+.umbfy-component--card-grid.umbfy-component--variant-minimal .umbfy-card:not(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"]) .umbfy-card__body { padding: 0; }
+.umbfy-component--card-grid.umbfy-component--variant-minimal .umbfy-card:not(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"]) .umbfy-card__media + .umbfy-card__body,
 .umbfy-card--type-minimal:not(.umbfy-scheme) .umbfy-card__media + .umbfy-card__body { padding-top: var(--umbfy-space-4, 1rem); }
 .umbfy-component--card-grid.umbfy-component--variant-minimal .umbfy-card__media { border-radius: var(--umbfy-radius-medium, .5rem); }
 .umbfy-component--card-grid.umbfy-component--variant-image-top .umbfy-card__media {
@@ -2074,11 +2102,11 @@ html.umbfy-nav-open { overflow: hidden; }
   font-weight: 600; cursor: pointer; list-style: none; color: var(--umbfy-color-text-heading, inherit);
 }
 .umbfy-faq__question::-webkit-details-marker { display: none; }
-.umbfy-faq__question:hover .umbfy-faq__title { color: var(--umbfy-color-primary, #2563eb); }
+.umbfy-faq__question:hover .umbfy-faq__title { color: var(--umbfy-color-text-link, #2563eb); }
 .umbfy-faq__question:focus-visible { outline: 2px solid var(--umbfy-color-focus-ring, #2563eb); outline-offset: 4px; border-radius: 4px; }
 .umbfy-faq__title { flex: 1; min-width: 0; }
 .umbfy-faq__icon { --umbfy-icon-size: 1.25em; flex: none; color: var(--umbfy-color-primary, #2563eb); }
-.umbfy-faq__number { flex: none; min-width: 2rem; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--umbfy-color-primary, #2563eb); }
+.umbfy-faq__number { flex: none; min-width: 2rem; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--umbfy-color-text-link, #2563eb); }
 /* A plus that becomes a minus. */
 .umbfy-faq__toggle { position: relative; flex: none; width: 1.25rem; height: 1.25rem; }
 .umbfy-faq__toggle::before, .umbfy-faq__toggle::after {
@@ -2165,6 +2193,9 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-pricing__features { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--umbfy-space-2, .5rem); }
 .umbfy-pricing__features li { display: flex; gap: var(--umbfy-space-2, .5rem); }
 .umbfy-pricing__features li::before { content: "✓"; flex: none; width: 1.1em; color: var(--umbfy-color-status-success, #15803d); font-weight: 700; }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-pricing__plan:not(.umbfy-has-bg, [class*="umbfy-cd--preset-"]) .umbfy-pricing__features li::before { color: inherit; }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-pricing__compare .umbfy-pricing__mark--yes::before,
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-pricing__billing-option:not(:has(:checked)) .umbfy-pricing__save { color: inherit; }
 .umbfy-pricing__features li[data-included="false"] { color: var(--umbfy-color-text-muted, #64748b); }
 .umbfy-pricing__features li[data-included="false"]::before { content: "✕"; color: inherit; font-weight: 400; }
 .umbfy-pricing__plan > .umbfy-btn-group { margin-top: auto; }
@@ -2191,9 +2222,8 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-component--pricing:has(.umbfy-pricing__billing-input[value="yearly"]:checked) .umbfy-pricing__price > [data-billing="yearly"] { display: contents; }
 
 /* On a dark, brand or image section a white card would carry the section's light text: a translucent card instead. */
-:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-pricing__plan:not(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"]) { background: rgb(255 255 255 / .06); border-color: rgb(255 255 255 / .2); color: inherit; }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-pricing__plan:not(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"]) { background: rgb(255 255 255 / var(--umbfy-tint, .06)); border-color: rgb(255 255 255 / .2); color: inherit; }
 :is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-pricing__plan:not(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"]), .umbfy-pricing__compare) :is(.umbfy-pricing__amount, .umbfy-pricing__desc:not([class*="umbfy-type-"]), .umbfy-pricing__period, .umbfy-pricing__features li) { color: inherit; }
-:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-pricing__period { opacity: .8; }
 :is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-pricing__billing { border-color: rgb(255 255 255 / .3); }
 
 /* ---------------------------------------------------------------- gallery, video, image */
@@ -2238,7 +2268,7 @@ html.umbfy-nav-open { overflow: hidden; }
 }
 .umbfy-tabs__tab:hover { color: var(--umbfy-color-text-primary, #0f172a); }
 .umbfy-tabs__tab:focus-visible { outline: 2px solid var(--umbfy-color-focus-ring, #2563eb); outline-offset: -2px; }
-.umbfy-tabs__tab[aria-selected="true"] { color: var(--umbfy-color-primary, #2563eb); border-bottom-color: currentColor; }
+.umbfy-tabs__tab[aria-selected="true"] { color: var(--umbfy-color-text-link, #2563eb); border-bottom-color: currentColor; }
 .umbfy-tabs__icon { --umbfy-icon-size: 1.15em; }
 /* A panel hidden "until found" keeps its box (find-in-page needs it), so it must not draw padding or a frame. */
 .umbfy-tabs__panel[hidden] { padding: 0 !important; border: 0 !important; margin: 0 !important; }
@@ -2272,18 +2302,21 @@ html.umbfy-nav-open { overflow: hidden; }
   width: fit-content; max-width: 100%; margin-inline: auto; padding: .3rem; gap: .25rem; border: 0;
   border-radius: var(--umbfy-radius-pill, 999px); background: color-mix(in srgb, currentColor 7%, transparent);
 }
-.umbfy-tabs--segmented .umbfy-tabs__tab { margin: 0; border: 0; border-radius: var(--umbfy-radius-pill, 999px); padding: .5rem 1.25rem; justify-content: center; }
+/* Text on the tinted track is the normal text colour: the muted one is below 4.5:1 there. */
+.umbfy-tabs--segmented .umbfy-tabs__tab { color: var(--umbfy-color-text-primary, #0f172a); margin: 0; border: 0; border-radius: var(--umbfy-radius-pill, 999px); padding: .5rem 1.25rem; justify-content: center; }
 .umbfy-tabs--segmented .umbfy-tabs__tab[aria-selected="true"] {
   color: var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a)); background: var(--umbfy-color-surface-primary, #fff); box-shadow: 0 1px 3px rgb(15 23 42 / .15);
 }
 
 /* Dark, brand and image sections: tabs and frames take the section's light text. */
-:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-tabs__tab { color: inherit; opacity: .75; }
-:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-tabs__tab[aria-selected="true"] { opacity: 1; }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-tabs__tab { color: inherit; }
 :is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-tabs__list { border-color: rgb(255 255 255 / .22); }
 :is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-tabs--boxed .umbfy-tabs__panel, .umbfy-tabs--boxed .umbfy-tabs__tab[aria-selected="true"], .umbfy-tabs--segmented .umbfy-tabs__tab[aria-selected="true"]) {
-  background: rgb(255 255 255 / .1); border-color: rgb(255 255 255 / .22); box-shadow: none; color: inherit;
+  background: rgb(255 255 255 / var(--umbfy-tint, .1)); border-color: rgb(255 255 255 / .22); box-shadow: none; color: inherit;
 }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-tabs--segmented .umbfy-tabs__list { background: rgb(255 255 255 / var(--umbfy-tint, .06)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .22); }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-tabs--segmented .umbfy-tabs__tab[aria-selected="true"] { box-shadow: inset 0 0 0 2px currentColor; }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-tabs--vertical .umbfy-tabs__tab[aria-selected="true"] { background: rgb(255 255 255 / var(--umbfy-tint, .06)); }
 
 /* ---------------------------------------------------------------- layout blocks */
 .umbfy-columns { display: grid; gap: var(--umbfy-columns-gap, var(--umbfy-space-8, 2rem)); }
@@ -2409,7 +2442,7 @@ html.umbfy-nav-open { overflow: hidden; }
 }
 .umbfy-text-section__box > :is(.umbfy-section-header, .umbfy-text-section__body, .umbfy-text-section__actions) { max-width: 52rem; }
 .umbfy-text-center .umbfy-text-section__box > * { margin-inline: auto; }
-:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-text-section__box { background: rgb(255 255 255 / .08); }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-text-section__box { background: rgb(255 255 255 / var(--umbfy-tint, .08)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2); }
 .umbfy-article__footer { padding-block: var(--umbfy-space-8, 2rem) var(--umbfy-space-16, 4rem); }
 
 /* Article width (0.105). The text column follows the theme and the page's own Page Layout instead of the bare
@@ -2441,7 +2474,7 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-contact-form__layout { display: grid; gap: var(--umbfy-space-8, 2rem); }
 .umbfy-contact-form__heading { margin: 0 0 var(--umbfy-space-3, .75rem); font-size: var(--umbfy-type-h2-size, 1.875rem); }
 .umbfy-contact-form__description { margin: 0; color: var(--umbfy-color-text-secondary, #334155); font-size: var(--umbfy-type-body-large-size, 1.125rem); }
-.umbfy-on-dark .umbfy-contact-form__description { color: inherit; opacity: .9; }
+.umbfy-on-dark .umbfy-contact-form__description { color: inherit; }
 .umbfy-contact-form--stacked .umbfy-contact-form__layout { max-width: var(--umbfy-container-narrow, 46rem); margin-inline: auto; }
 .umbfy-contact-form--card .umbfy-contact-form__layout { max-width: var(--umbfy-container-narrow, 46rem); margin-inline: auto; }
 .umbfy-contact-form--card .umbfy-contact-form__panel {
@@ -2498,7 +2531,7 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-newsletter__layout { display: grid; gap: var(--umbfy-space-6, 1.5rem); max-width: var(--umbfy-container-narrow, 46rem); margin-inline: auto; }
 .umbfy-newsletter__heading { margin: 0 0 var(--umbfy-space-2, .5rem); font-size: var(--umbfy-type-h3-size, 1.5rem); }
 .umbfy-newsletter__description { margin: 0; color: var(--umbfy-color-text-secondary, #334155); }
-.umbfy-on-dark .umbfy-newsletter__description { color: inherit; opacity: .9; }
+.umbfy-on-dark .umbfy-newsletter__description { color: inherit; }
 .umbfy-newsletter__fields { display: grid; gap: var(--umbfy-space-3, .75rem); align-items: end; }
 .umbfy-newsletter__form .umbfy-field--check { margin-top: var(--umbfy-space-3, .75rem); font-size: var(--umbfy-type-body-small-size, .875rem); }
 .umbfy-newsletter__actions .umbfy-btn { width: 100%; }
@@ -2580,7 +2613,12 @@ html.umbfy-nav-open { overflow: hidden; }
   padding: var(--umbfy-space-6, 1.5rem); border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem));
   background: var(--umbfy-color-surface-primary, #fff); box-shadow: 0 18px 40px -16px rgb(15 23 42 / .35);
 }
-.umbfy-on-dark :is(.umbfy-map__layout--overlay, .umbfy-map__layout--banner) .umbfy-map__card { background: var(--umbfy-color-surface-inverse, #0f172a); }
+.umbfy-on-dark :is(.umbfy-map__layout--overlay, .umbfy-map__layout--banner) .umbfy-map__card {
+  --umbfy-color-text-primary: var(--umbfy-color-text-inverse, #f8fafc); --umbfy-color-text-secondary: var(--umbfy-color-text-inverse, #f8fafc);
+  --umbfy-color-text-muted: var(--umbfy-color-text-inverse, #f8fafc); --umbfy-color-text-heading: var(--umbfy-color-text-inverse, #f8fafc);
+  --umbfy-color-text-link: var(--umbfy-color-text-inverse, #f8fafc); --umbfy-band-fg: var(--umbfy-color-text-inverse, #f8fafc);
+  background: var(--umbfy-color-surface-inverse, #0f172a); color: var(--umbfy-color-text-inverse, #f8fafc);
+}
 @media (min-width: 64rem) {
   /* Map and card share one grid cell, so a long card makes the map taller instead of spilling over it. */
   .umbfy-map__layout--overlay { grid-template: minmax(var(--umbfy-map-height, 26rem), auto) / 1fr; align-items: stretch; }
@@ -2628,6 +2666,8 @@ html.umbfy-nav-open { overflow: hidden; }
 }
 .umbfy-embed__icon { --umbfy-icon-size: 2.25rem; color: var(--umbfy-color-primary, #2563eb); }
 .umbfy-embed-block--contained .umbfy-embed-frame { max-width: 56rem; margin-inline: auto; }
+/* The heading of this style is centred, so its intro text is too, unless the section has an alignment of its own. */
+.umbfy-embed-block--contained:not(.umbfy-text-start, .umbfy-text-end) .umbfy-section-header { text-align: center; margin-inline: auto; }
 .umbfy-embed-block--contained > .umbfy-container > .umbfy-btn-group { justify-content: center; }
 .umbfy-component--embed .umbfy-embed-frame + .umbfy-btn-group { margin-top: var(--umbfy-space-6, 1.5rem); }
 /* HTML Embed (0.101): same frame; Fit content starts at the placeholder's height and then takes the height the widget
@@ -2993,7 +3033,7 @@ html:not(.umbfy-js) .umbfy-dock__item--menu { display: none; }
 }
 :is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan)[class*="umbfy-cd--preset-"]:not(.umbfy-scheme) { background: var(--umbfy-cd-bg, var(--umbfy-color-surface-primary, #fff)); }
 :is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan).umbfy-cd--preset-inverted:not(.umbfy-scheme) { color: var(--umbfy-color-text-inverse, #f8fafc); }
-:is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan).umbfy-cd--preset-inverted:not(.umbfy-scheme) :is(h1, h2, h3, h4, h5, h6, p, blockquote, cite, [class*="__value"], [class*="__label"], [class*="__desc"], [class*="__price"], [class*="__period"]) { color: inherit; }
+:is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan).umbfy-cd--preset-inverted:not(.umbfy-scheme) :is(h1, h2, h3, h4, h5, h6, p, blockquote, cite, [class*="__value"], [class*="__label"], [class*="__desc"], [class*="__price"], [class*="__amount"], [class*="__period"]) { color: inherit; }
 :is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan):is([class*="umbfy-cd--shadow-"], .umbfy-cd--preset-card, .umbfy-cd--preset-elevated) { box-shadow: var(--umbfy-cd-shadow, none); }
 :is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan).umbfy-cd--hover-lift:is(:hover, :focus-within) { transform: translateY(-4px); }
 :is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan).umbfy-cd--hover-scale:is(:hover, :focus-within) { transform: scale(1.02); }
@@ -3001,10 +3041,45 @@ html:not(.umbfy-js) .umbfy-dock__item--menu { display: none; }
 :is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan).umbfy-cd--hover-shadow:is(:hover, :focus-within) { box-shadow: 0 14px 30px rgba(15,23,42,.14); }
 @media (prefers-reduced-motion: reduce) { :is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan)[class*="umbfy-cd--hover-"] { transform: none !important; } }
 
-/* Badges on a coloured item or a photo take the item's text colour (white on white before). */
-:is(.umbfy-card, .umbfy-feature-grid__item, .umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan):is(.umbfy-scheme, .umbfy-cd--preset-inverted) .umbfy-badge,
-.umbfy-card--media-background .umbfy-badge {
-  background: color-mix(in srgb, currentColor 18%, transparent); color: inherit;
+/* Items in a dark, brand or image section, where the text colours are switched to light (WCAG 1.4.3):
+   - a card without a design of its own is translucent, like a pricing plan or a testimonial;
+   - an item with a light panel or a colour of its own, and the light panel of the whole block, take the text
+     colours of the theme's light surface back.
+   A light band nested in the dark one keeps its cards as they are. */
+:is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-card, .umbfy-component--variant-cards .umbfy-stat):not(.umbfy-scheme, .umbfy-has-bg, .umbfy-card--media-background, [class*="umbfy-cd--preset-"]):not(:is(.umbfy-has-bg, .umbfy-scheme, [class*="umbfy-section-style--"]):not(.umbfy-on-dark, .umbfy-has-bg-image) *) {
+  background: rgb(255 255 255 / var(--umbfy-tint, .06)); border-color: rgb(255 255 255 / .2); box-shadow: none; color: inherit;
+}
+:is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-card, .umbfy-feature-grid__item, .umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan):is(.umbfy-has-bg, [class*="umbfy-cd--preset-"]:not(.umbfy-cd--preset-inverted)):not(.umbfy-scheme, .umbfy-on-dark, .umbfy-has-bg-image),
+:is(.umbfy-on-dark, .umbfy-has-bg-image).umbfy-cd--panel:is(.umbfy-cd--preset-card, .umbfy-cd--preset-elevated, .umbfy-cd--preset-tinted) > .umbfy-container,
+:is(.umbfy-on-dark, .umbfy-has-bg-image).umbfy-cd--overlap-float > .umbfy-container,
+:is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-contact-form--card .umbfy-contact-form__panel, .umbfy-newsletter--card .umbfy-newsletter__layout, .umbfy-field :is(input:not([type="checkbox"], [type="radio"]), textarea, select), .umbfy-search-results__input) {
+  --umbfy-color-text-primary: var(--umbfy-scheme-surface-fg, #0f172a); --umbfy-color-text-secondary: var(--umbfy-scheme-surface-fg, #334155);
+  --umbfy-color-text-muted: var(--umbfy-scheme-surface-muted, #475569); --umbfy-color-text-heading: var(--umbfy-scheme-surface-fg, #0f172a);
+  --umbfy-color-text-link: var(--umbfy-scheme-surface-link, #2563eb); --umbfy-color-text-link-hover: var(--umbfy-scheme-surface-fg, #0f172a);
+  color: var(--umbfy-scheme-surface-fg, #0f172a);
+}
+/* The cards and frames other components draw inside a dark section. */
+:is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-team__list--cards .umbfy-team__member, .umbfy-process__list--cards > .umbfy-process__step, .umbfy-schedule__list--cards .umbfy-schedule__session, :is(.umbfy-countdown--cards, .umbfy-countdown--split) .umbfy-countdown__unit, .umbfy-icon-list--inline > li, .umbfy-embed-frame, .umbfy-map__placeholder) {
+  background: rgb(255 255 255 / var(--umbfy-tint, .06)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2); border-color: transparent; color: inherit;
+}
+:is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-embed-frame > .umbfy-embed, .umbfy-embed__icon, .umbfy-schedule__list--timeline .umbfy-schedule__time) { color: inherit; }
+/* Ghost and text buttons have the page's surface and the section's text colour, which are the same in a dark one. */
+:is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-btn.umbfy-btn--ghost, .umbfy-btn.umbfy-btn--text) { background: transparent; color: inherit; }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-btn.umbfy-btn--ghost { border-color: color-mix(in srgb, currentColor 45%, transparent); }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-btn.umbfy-btn--ghost:hover { border-color: currentColor; }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-btn.umbfy-btn--text:hover { text-decoration: underline; }
+/* Red on a dark or brand colour cannot be read; the message, its icon and the field's border carry the error. */
+:is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-field__error, .umbfy-field__required):not(:is(.umbfy-contact-form--card, .umbfy-newsletter--card) *) { color: inherit; font-weight: 600; }
+/* Badges on a coloured item swap the item's two colours, which are readable on each other in every scheme. On a
+   photo or a dark section they are a darker pill: a lighter one brings light text below 4.5:1 on a brand colour. */
+:is(.umbfy-card, .umbfy-feature-grid__item, .umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan).umbfy-scheme .umbfy-badge.umbfy-badge.umbfy-badge,
+.umbfy-scheme.umbfy-on-dark :is(.umbfy-card, .umbfy-feature-grid__item, .umbfy-pricing__plan:not(.is-highlighted), .umbfy-pricing__compare):not(.umbfy-scheme, .umbfy-has-bg, .umbfy-card--media-background, [class*="umbfy-cd--preset-"]) .umbfy-badge.umbfy-badge {
+  background: var(--umbfy-s-fg); color: var(--umbfy-s-bg);
+}
+:is(.umbfy-card, .umbfy-feature-grid__item, .umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan).umbfy-cd--preset-inverted:not(.umbfy-scheme) .umbfy-badge,
+.umbfy-card--media-background:not(.umbfy-scheme) .umbfy-badge,
+:is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-card, .umbfy-feature-grid__item, .umbfy-pricing__plan:not(.is-highlighted), .umbfy-pricing__compare):not(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"]) .umbfy-badge {
+  background: rgb(0 0 0 / .25); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 35%, transparent); color: inherit;
 }
 
 /* Entrance animations. umbfy-motion.js (loaded only on pages that use them) adds .umbfy-motion-on to
@@ -3167,7 +3242,7 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
   transition: border-color var(--umbfy-motion-duration-fast, 150ms), box-shadow var(--umbfy-motion-duration-fast, 150ms);
 }
 .umbfy-faq__list--bordered > .umbfy-faq__item[open] { border-color: var(--umbfy-color-primary, #2563eb); box-shadow: var(--umbfy-shadow-medium, 0 8px 20px rgba(15,23,42,.08)); }
-:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-faq__list--bordered > .umbfy-faq__item { background: rgb(255 255 255 / .06); }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-faq__list--bordered > .umbfy-faq__item { background: rgb(255 255 255 / var(--umbfy-tint, .06)); }
 :is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-faq__list--bordered > .umbfy-faq__item[open] { border-color: rgb(255 255 255 / .5); box-shadow: none; }
 .umbfy-faq__list--minimal, .umbfy-faq__list--minimal > .umbfy-faq__item { border: 0; }
 .umbfy-faq__list--minimal .umbfy-faq__question { padding-block: var(--umbfy-space-2, .5rem); }
@@ -3208,7 +3283,7 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
 .umbfy-testimonials__list--single .umbfy-testimonial__logo { object-position: center; }
 /* On a dark, brand or image section a white card would carry the section's light text: a translucent card instead. */
 :is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-testimonial:not(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"]) > .umbfy-testimonial__figure {
-  background: rgb(255 255 255 / .06); border-color: rgb(255 255 255 / .2);
+  background: rgb(255 255 255 / var(--umbfy-tint, .06)); border-color: rgb(255 255 255 / .2);
 }
 /* SK-08.13: per-testimonial Design settings (scheme, panel, span) */
 .umbfy-testimonial.umbfy-scheme,
@@ -3223,7 +3298,6 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
   padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; box-shadow: none;
 }
 .umbfy-testimonial:is(.umbfy-scheme, .umbfy-cd--preset-inverted) :is(.umbfy-testimonial__author, .umbfy-testimonial__role, .umbfy-testimonial__name) { color: inherit; }
-.umbfy-testimonial:is(.umbfy-scheme, .umbfy-cd--preset-inverted) .umbfy-testimonial__role { opacity: .85; }
 .umbfy-testimonial.umbfy-scheme :is(blockquote, p, cite) { color: inherit; }
 .umbfy-testimonial:is([class*="umbfy-cd--border-"], .umbfy-cd--preset-outlined) {
   border: var(--umbfy-card-border-width, var(--umbfy-border-width, 1px)) solid var(--umbfy-s-border, var(--umbfy-color-border-default, #cbd5e1));
@@ -3246,9 +3320,8 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
 }
 .umbfy-testimonials__list--highlighted > .umbfy-testimonial:first-child .umbfy-testimonial__quote > :not([class*="umbfy-type-"]) { font-size: var(--umbfy-type-h3-size, 1.35rem); line-height: 1.45; }
 /* The author line is a figcaption, so it carries the muted token: on the filled card that leaves it unreadable
-   (WCAG 1.4.3). It inherits the card's own foreground instead, and only the role is softened. */
+   (WCAG 1.4.3). It inherits the card's own foreground instead, at full strength: a softened role is below 4.5:1. */
 .umbfy-testimonials__list--highlighted > .umbfy-testimonial:first-child:not(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"]) :is(.umbfy-testimonial__author, .umbfy-testimonial__name, .umbfy-testimonial__role, .umbfy-testimonial__quote > *) { color: inherit; }
-.umbfy-testimonials__list--highlighted > .umbfy-testimonial:first-child:not(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"]) .umbfy-testimonial__role { opacity: .85; }
 .umbfy-testimonials__list--highlighted > .umbfy-testimonial:first-child .umbfy-testimonial__rating { color: inherit; }
 /* Featured Card: raised cards with an accent edge and a large quote mark. */
 .umbfy-testimonials__list--featured-card .umbfy-testimonial__figure {
@@ -3318,9 +3391,11 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
 .umbfy-component--statistics.umbfy-component--variant-inline .umbfy-stat > .umbfy-stat__value { font-size: var(--umbfy-type-h2-size, clamp(1.6rem, 2.5vw + 1rem, 2.4rem)); }
 .umbfy-component--statistics.umbfy-component--variant-cards .umbfy-stat {
   padding: var(--umbfy-card-padding, var(--umbfy-space-6, 1.5rem)); border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem));
-  background: var(--umbfy-color-surface-primary, #fff); border: var(--umbfy-card-border-width, var(--umbfy-border-width, 1px)) solid var(--umbfy-color-border-subtle, #e2e8f0);
+  border: var(--umbfy-card-border-width, var(--umbfy-border-width, 1px)) solid var(--umbfy-color-border-subtle, #e2e8f0);
   box-shadow: var(--umbfy-card-shadow, var(--umbfy-shadow-small, 0 1px 3px rgba(15,23,42,.06)));
 }
+/* Low specificity: the scheme or panel an editor gives one statistic paints over the white card. */
+:where(.umbfy-component--statistics.umbfy-component--variant-cards) .umbfy-stat { background: var(--umbfy-color-surface-primary, #fff); }
 .umbfy-component--statistics.umbfy-component--variant-highlighted .umbfy-statistics__list {
   padding: var(--umbfy-space-10, 2.5rem); border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem));
   background: var(--umbfy-color-primary, #2563eb); color: var(--umbfy-color-button-primary-fg, #fff);
@@ -3537,7 +3612,7 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
 .umbfy-pricing__table thead .is-highlighted { box-shadow: inset 0 3px 0 var(--umbfy-color-primary, #2563eb); }
 .umbfy-pricing__mark--yes::before { content: "✓"; font-weight: 700; color: var(--umbfy-color-status-success, #15803d); }
 .umbfy-pricing__mark--no::before { content: "—"; color: var(--umbfy-color-text-muted, #64748b); }
-:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-pricing__compare { background: rgb(255 255 255 / .06); border-color: rgb(255 255 255 / .2); color: inherit; }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-pricing__compare { background: rgb(255 255 255 / var(--umbfy-tint, .06)); border-color: rgb(255 255 255 / .2); color: inherit; }
 :is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-pricing__table :is(tbody th, .umbfy-pricing__corner) { background: var(--umbfy-s-bg, #0f172a); }
 :is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-pricing__table :is(th, td) { border-color: rgb(255 255 255 / .15); }
 :is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-pricing__mark--no::before { color: inherit; opacity: .6; }
@@ -3681,7 +3756,8 @@ html.umbfy-lightbox-open { overflow: hidden; }
   .umbfy-tabs--vertical { display: grid; grid-template-columns: minmax(10rem, 16rem) minmax(0, 1fr); gap: var(--umbfy-space-8, 2rem); align-items: start; }
   .umbfy-tabs--vertical .umbfy-tabs__list { flex-direction: column; overflow: visible; border-bottom: 0; border-inline-start: 1px solid var(--umbfy-color-border-default, #cbd5e1); margin: 0; gap: 0; }
   .umbfy-tabs--vertical .umbfy-tabs__tab { white-space: normal; text-align: start; margin: 0; margin-inline-start: -1px; border-bottom: 0; border-inline-start: 2px solid transparent; }
-  .umbfy-tabs--vertical .umbfy-tabs__tab[aria-selected="true"] { border-inline-start-color: currentColor; background: color-mix(in srgb, currentColor 6%, transparent); }
+  .umbfy-tabs--vertical .umbfy-tabs__tab[aria-selected="true"] { color: var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a)); border-inline-start-color: var(--umbfy-color-primary, #2563eb); background: color-mix(in srgb, currentColor 6%, transparent); }
+  :is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-tabs--vertical .umbfy-tabs__tab[aria-selected="true"] { border-inline-start-color: currentColor; }
 }
 
 /* Search Results block (SK-08.9). */
@@ -3866,7 +3942,7 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
 .umbfy-team__link { display: inline-block; padding: .25em .75em; border: 1px solid color-mix(in srgb, currentColor 28%, transparent); border-radius: var(--umbfy-radius-pill, 999px); color: inherit; font-size: .8rem; line-height: 1.4; text-decoration: none; }
 .umbfy-team__link:hover { border-color: currentColor; }
 .umbfy-team__link:focus-visible { outline: 2px solid var(--umbfy-color-focus-ring, #2563eb); outline-offset: 2px; }
-:is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-team__role, .umbfy-team__bio) { color: inherit; opacity: .85; }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-team__role, .umbfy-team__bio) { color: inherit; }
 .umbfy-team__list--cards .umbfy-team__member {
   padding: var(--umbfy-space-4, 1rem); background: var(--umbfy-color-surface-primary, #fff); color: var(--umbfy-color-text-primary, #0f172a);
   border: 1px solid var(--umbfy-color-border, #e2e8f0); border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem));
@@ -3916,16 +3992,16 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
 .umbfy-process__step { position: relative; display: grid; grid-template-columns: var(--umbfy-marker) minmax(0, 1fr); column-gap: var(--umbfy-space-4, 1rem); align-items: start; align-content: start; min-width: 0; }
 .umbfy-process__marker {
   position: relative; z-index: 1; display: inline-grid; place-items: center; width: var(--umbfy-marker); height: var(--umbfy-marker); border-radius: 999px;
-  background: color-mix(in srgb, var(--umbfy-color-primary, #2563eb) 12%, transparent); color: var(--umbfy-color-primary, #2563eb);
+  background: color-mix(in srgb, var(--umbfy-color-primary, #2563eb) 12%, transparent); color: var(--umbfy-color-text-link, #2563eb);
   font-weight: 700; font-size: 1rem; line-height: 1; font-variant-numeric: tabular-nums;
 }
 .umbfy-process__icon { --umbfy-icon-size: 1.35rem; }
 .umbfy-process__body { display: grid; gap: var(--umbfy-space-1, .25rem); align-content: start; padding-top: .5rem; min-width: 0; }
-.umbfy-process__label { margin: 0 !important; font-size: .8rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--umbfy-color-primary, #2563eb); }
+.umbfy-process__label { margin: 0 !important; font-size: .8rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--umbfy-color-text-link, #2563eb); }
 .umbfy-process__title { margin: 0 !important; font-size: var(--umbfy-type-h4-size, 1.15rem) !important; }
 .umbfy-process__desc { margin: 0 !important; color: var(--umbfy-color-text-secondary, #475569); }
 :is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-process__list { --umbfy-process-line: color-mix(in srgb, currentColor 35%, transparent); }
-:is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-process__desc, .umbfy-process__label) { color: inherit; opacity: .85; }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-process__desc, .umbfy-process__label) { color: inherit; }
 :is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-process__marker { background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; }
 /* Timeline and Zigzag: solid markers on a line (the line runs behind them). */
 :is(.umbfy-process__list--vertical, .umbfy-process__list--alternating) .umbfy-process__marker { background: var(--umbfy-color-primary, #2563eb); color: var(--umbfy-color-button-primary-fg, #fff); }
@@ -3954,7 +4030,7 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
   border: 1px solid var(--umbfy-color-border, #e2e8f0); border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem));
   box-shadow: var(--umbfy-card-shadow, var(--umbfy-shadow-small, 0 1px 3px rgba(15,23,42,.08)));
 }
-.umbfy-process__list--cards .umbfy-process__marker { background: color-mix(in srgb, var(--umbfy-color-primary, #2563eb) 12%, transparent); color: var(--umbfy-color-primary, #2563eb); }
+.umbfy-process__list--cards .umbfy-process__marker { background: color-mix(in srgb, var(--umbfy-color-primary, #2563eb) 12%, transparent); color: var(--umbfy-color-text-link, #2563eb); }
 .umbfy-process__list--cards .umbfy-process__desc { color: var(--umbfy-color-text-secondary, #475569); opacity: 1; }
 .umbfy-process__list--icons { --umbfy-marker: 3.5rem; --umbfy-process-gap: var(--umbfy-space-8, 2rem); }
 .umbfy-process__list--icons .umbfy-process__marker { border-radius: var(--umbfy-radius-medium, .75rem); }
@@ -4021,8 +4097,8 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
 }
 .umbfy-countdown--banner .umbfy-countdown__value { font-size: clamp(1.4rem, 2vw + .6rem, 2rem); }
 .umbfy-countdown--banner .umbfy-countdown__label { font-size: .7rem; }
-:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-countdown__split--banner { background: rgb(255 255 255 / .08); }
-:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-countdown--banner .umbfy-countdown__unit { background: rgb(255 255 255 / .1); box-shadow: none; }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-countdown__split--banner { background: rgb(255 255 255 / var(--umbfy-tint, .08)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2); }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-countdown--banner .umbfy-countdown__unit { background: rgb(255 255 255 / var(--umbfy-tint, .1)); box-shadow: none; }
 /* Side by Side: text beside large timer cards. */
 .umbfy-countdown--split .umbfy-countdown__unit {
   padding: var(--umbfy-space-5, 1.25rem) var(--umbfy-space-3, .75rem); background: var(--umbfy-color-surface-primary, #fff);
@@ -4063,8 +4139,8 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
 .umbfy-schedule__speaker { display: inline-flex; align-items: center; gap: .5rem; margin-top: .5rem; font-size: .95rem; }
 .umbfy-schedule__speaker img { width: 2.5rem; height: 2.5rem; border-radius: 50%; object-fit: cover; }
 .umbfy-schedule__days { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: var(--umbfy-space-4, 1rem); }
-.umbfy-schedule__days [role="tab"] { appearance: none; border: 1px solid var(--umbfy-color-border, #e2e8f0); background: transparent; border-radius: 999px; padding: .4rem 1rem; cursor: pointer; font: inherit; }
-.umbfy-schedule__days [role="tab"][aria-selected="true"] { background: var(--umbfy-color-primary, #2563eb); border-color: transparent; color: var(--umbfy-color-text-inverse, #fff); }
+.umbfy-schedule__days [role="tab"] { appearance: none; color: inherit; border: 1px solid var(--umbfy-color-border, #e2e8f0); background: transparent; border-radius: 999px; padding: .4rem 1rem; cursor: pointer; font: inherit; }
+.umbfy-schedule__days [role="tab"][aria-selected="true"] { background: var(--umbfy-color-primary, #2563eb); border-color: transparent; color: var(--umbfy-color-button-primary-fg, #fff); }
 .umbfy-schedule__list--cards .umbfy-schedule__session { border: 0; padding: var(--umbfy-space-5, 1.25rem); background: var(--umbfy-color-surface-primary, #fff); border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem)); box-shadow: var(--umbfy-card-shadow, var(--umbfy-shadow-small, 0 1px 3px rgba(15,23,42,.08))); margin-bottom: var(--umbfy-space-4, 1rem); }
 .umbfy-schedule__list--compact .umbfy-schedule__session { padding-block: var(--umbfy-space-3, .75rem); gap: var(--umbfy-space-2, .5rem); }
 .umbfy-schedule__list--compact .umbfy-schedule__desc { display: none; }
@@ -4090,7 +4166,7 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
   content: ""; position: absolute; inset-inline-start: -1.75rem; top: .3rem; width: 1rem; height: 1rem; border-radius: 50%;
   background: var(--umbfy-color-surface-primary, #fff); border: 3px solid var(--umbfy-color-primary, #2563eb); box-sizing: border-box;
 }
-.umbfy-schedule__list--timeline .umbfy-schedule__time { color: var(--umbfy-color-primary, #2563eb); font-size: .95rem; }
+.umbfy-schedule__list--timeline .umbfy-schedule__time { color: var(--umbfy-color-text-link, #2563eb); font-size: .95rem; }
 
 /* ---------- case studies (0.91): Grid, Featured First, Alternating Rows, Compact, Text on Image, Carousel ---------- */
 .umbfy-case-study__list { display: grid; gap: var(--umbfy-card-gap, var(--umbfy-space-6, 1.5rem)); grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
@@ -4100,11 +4176,11 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
 .umbfy-case-study__item { position: relative; display: flex; flex-direction: column; gap: var(--umbfy-space-4, 1rem); min-width: 0; }
 .umbfy-case-study__media img { display: block; width: 100%; max-width: none; height: auto; aspect-ratio: 16 / 10; object-fit: cover; border-radius: var(--umbfy-image-radius, var(--umbfy-radius-large, 1rem)); }
 .umbfy-case-study__body { display: grid; gap: var(--umbfy-space-2, .5rem); align-content: start; min-width: 0; }
-.umbfy-case-study__category { margin: 0 !important; font-size: .8rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--umbfy-color-primary, #2563eb); }
+.umbfy-case-study__category { margin: 0 !important; font-size: .8rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--umbfy-color-text-link, #2563eb); }
 .umbfy-case-study__title { margin: 0 !important; font-size: var(--umbfy-type-h4-size, 1.15rem) !important; }
 .umbfy-case-study__title a { color: inherit; text-decoration: none; }
 .umbfy-case-study__client { margin: 0 !important; color: var(--umbfy-color-text-secondary, #475569); font-size: .95rem; }
-.umbfy-case-study__result { margin: 0 !important; font-weight: 700; font-size: 1.05rem; color: var(--umbfy-color-primary, #2563eb); }
+.umbfy-case-study__result { margin: 0 !important; font-weight: 700; font-size: 1.05rem; color: var(--umbfy-color-text-link, #2563eb); }
 .umbfy-case-study__summary { margin: 0 !important; color: var(--umbfy-color-text-muted, #64748b); }
 :is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-case-study__category, .umbfy-case-study__client, .umbfy-case-study__result, .umbfy-case-study__summary) { color: inherit; }
 /* A project with a link: the whole card is clickable; the focus ring goes round the card. */
@@ -4189,7 +4265,7 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
 .umbfy-page-listing__entry .umbfy-page-listing__title { font-weight: 600; }
 .umbfy-page-listing__entry .umbfy-page-listing__date { white-space: nowrap; }
 :is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-page-listing__row, .umbfy-page-listing__titles, .umbfy-page-listing__entry) { border-color: color-mix(in srgb, currentColor 25%, transparent); }
-:is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-page-listing__date, .umbfy-page-listing__row .umbfy-page-listing__excerpt) { color: inherit; opacity: .8; }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-page-listing__date, .umbfy-page-listing__row .umbfy-page-listing__excerpt) { color: inherit; }
 
 /* ---------- Instagram Feed (0.100) ----------
    Grid / carousel / masonry reuse gallery and carousel chrome. Tiles link out to Instagram;
@@ -4299,7 +4375,7 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
 }
 .umbfy-instagram__follow { margin: var(--umbfy-space-6, 1.5rem) 0 0; }
 :is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-instagram__caption,
-:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-instagram__empty { color: inherit; opacity: .8; }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-instagram__empty { color: inherit; }
 [class*="umbfy-cd--hover-"] .umbfy-instagram__list > .umbfy-instagram__item {
   transition: transform .2s ease, box-shadow .2s ease;
 }
@@ -4348,7 +4424,7 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
 .umbfy-site-map--inline .umbfy-site-map__item { margin: 0; }
 .umbfy-site-map--inline .umbfy-site-map__item:has(> .umbfy-site-map__list) { flex-basis: 100%; }
 :is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-site-map__description,
-:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-site-map__empty { color: inherit; opacity: .8; }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-site-map__empty { color: inherit; }
 
 /* Back to top (0.105, umbfy-back-to-top.js): appears after 60% of a screen of scrolling, in the theme's brand colours.
    It sits above the content but below the consent banner and modal dialogs. */

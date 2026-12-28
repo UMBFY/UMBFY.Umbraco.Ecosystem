@@ -50,6 +50,34 @@ public sealed class EnhancementLoaderTests
         }
     }
 
+    [Fact]
+    public void Front_end_files_are_linked_with_the_package_version()
+    {
+        // #268: the files are served with no Cache-Control, so an unversioned URL lets a returning visitor keep an
+        // old stylesheet or script after an upgrade.
+        Assert.Matches(@"^\d+\.\d+\.\d+", StarterKitAssets.Version);
+        Assert.Equal("/App_Plugins/UMBFY.StarterKit/umbfy-site.css?v=" + StarterKitAssets.Version, StarterKitAssets.Url("umbfy-site.css"));
+        Assert.Contains("umbfy-enhance.js?v=" + StarterKitAssets.Version, UMBFY.Umbraco.StarterKit.SiteBuilder.UmbfyHtmlHelperExtensions.UmbfyScripts(null!).ToString(), StringComparison.Ordinal);
+
+        // No tag in the package's source names a front-end file by a literal, unversioned path.
+        string package = Path.Combine(Root(), "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit");
+        string[] literal = Directory.EnumerateFiles(package, "*.cs", SearchOption.AllDirectories)
+            .Concat(Directory.EnumerateFiles(package, "*.cshtml", SearchOption.AllDirectories))
+            .Where(f => !Regex.IsMatch(f, @"[\\/](obj|bin)[\\/]"))
+            .Where(f => Regex.IsMatch(File.ReadAllText(f), @"(src|href)=\\""(""\s*\+\s*StarterKitConstants\.StaticAssetsPath|[^""]*App_Plugins/UMBFY\.StarterKit/umbfy-)"))
+            .Select(f => Path.GetRelativePath(package, f))
+            .ToArray();
+        Assert.Empty(literal);
+    }
+
+    [Fact]
+    public void The_loader_imports_each_script_with_its_own_version_query()
+    {
+        string loader = Read(Public + "/umbfy-enhance.js");
+        Assert.Contains("const version = new URL(import.meta.url).search;", loader, StringComparison.Ordinal);
+        Assert.Contains("url.search = version;", loader, StringComparison.Ordinal);
+    }
+
     private static string Read(string relative) => File.ReadAllText(Path.Combine(Root(), relative));
 
     private static string Root()

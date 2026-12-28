@@ -69,7 +69,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             }
 
             Attempt<ContentTypeOperationStatus> update =
-                await _contentTypes.UpdateAsync(contentType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+                await UpdateTypeAsync(contentType).ConfigureAwait(false);
             if (update.Success)
             {
                 created.Add(contentType.Alias + ":content-groups");

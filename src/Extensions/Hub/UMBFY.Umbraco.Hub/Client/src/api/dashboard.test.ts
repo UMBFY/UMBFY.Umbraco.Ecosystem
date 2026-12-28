@@ -5,6 +5,7 @@ import {
   formatChecked,
   packageInitials,
   packageLicence,
+  packageLicenceDetails,
   packageStatus,
   packageUpdate,
   sortPackages,
@@ -58,6 +59,7 @@ describe("packageStatus and packageLicence", () => {
   it("shows a dash for free packages and warns on expired licences", () => {
     expect(packageLicence(pkg()).label).toBe("—");
     expect(packageLicence(pkg({ licensePlan: "Pro", licenseStatus: "Active" }))).toEqual({ label: "Pro · Active", tone: "positive" });
+    expect(packageLicence(pkg({ licensePlan: "Agency", licenseStatus: "Active", licenseSites: 8 })).label).toBe("Agency · Active · 8 sites");
     expect(packageLicence(pkg({ licensePlan: "Pro", licenseStatus: "Expired" })).tone).toBe("warning");
   });
 });
@@ -105,9 +107,40 @@ describe("attentionItems", () => {
     expect(attentionItems([pkg()], summary({ isConnected: false, portalBaseUrl: null }))).toEqual([]);
   });
 
-  it("flags breaking changes in the update detail", () => {
+  it("says a breaking upgrade needs manual changes", () => {
     const [item] = attentionItems([pkg({ updateStatus: "UpdateAvailable", latestCompatibleVersion: "2.0.0", breakingChange: true })], summary({ isConnected: true }));
     expect(item.detail).toContain("breaking");
+    expect(item.id).toBe("UMBFY.Umbraco.Sample:manual");
+    expect(item.title).toContain("manual changes required");
+  });
+
+  it("lists an upgrade that needs manual changes before routine warnings", () => {
+    const items = attentionItems(
+      [
+        pkg({ id: "a", name: "A", updateStatus: "UpdateAvailable", latestCompatibleVersion: "1.1.0" }),
+        pkg({ id: "b", name: "B", licenseStatus: "Expired" }),
+        pkg({ id: "c", name: "C", updateStatus: "UpdateAvailable", latestCompatibleVersion: "2.0.0", breakingChange: true }),
+      ],
+      summary({ isConnected: true }),
+    );
+    expect(items.map((i) => i.id)).toEqual(["c:manual", "a:update", "b:licence"]);
+  });
+
+  it("puts the release notes of a breaking upgrade in its detail", () => {
+    const [item] = attentionItems(
+      [pkg({ updateStatus: "UpdateAvailable", latestCompatibleVersion: "2.0.0", breakingChange: true, releaseNotesSummary: "Move your partial views to Views/Partials/UMBFY." })],
+      summary({ isConnected: true }),
+    );
+    expect(item.detail).toContain("Move your partial views");
+  });
+
+  it("keeps a security update first and still warns that it needs manual steps", () => {
+    const [item] = attentionItems(
+      [pkg({ updateStatus: "UpdateAvailable", latestCompatibleVersion: "2.0.0", securityUpdateAvailable: true, breakingChange: true })],
+      summary({ isConnected: true }),
+    );
+    expect(item.tone).toBe("danger");
+    expect(item.detail).toContain("manual steps");
   });
 });
 
@@ -169,5 +202,15 @@ describe("usage statistics prompt", () => {
     expect(shouldAskForUsageStatistics({ ...base, canChange: false })).toBe(false);
     expect(shouldAskForUsageStatistics({ ...base, allowed: false })).toBe(false);
     expect(shouldAskForUsageStatistics(undefined)).toBe(false);
+  });
+});
+
+describe("packageLicenceDetails", () => {
+  const pkg = (over: Partial<HubPackageDto>): HubPackageDto => ({ id: "x", name: "X", description: "", version: "1.0.0", status: "Active", capabilities: [], ...over });
+
+  it("keeps plan, status and sites apart and flags a licence problem", () => {
+    expect(packageLicenceDetails(pkg({ licensePlan: "Agency", licenseStatus: "Active", licenseSites: 5 }))).toMatchObject({ plan: "Agency", status: "Active", sites: 5, tone: "positive" });
+    expect(packageLicenceDetails(pkg({ licensePlan: "Agency", licenseStatus: "Expired" })).tone).toBe("warning");
+    expect(packageLicenceDetails(pkg({}))).toEqual({ plan: undefined, status: undefined, sites: undefined, manageUrl: undefined, tone: "default" });
   });
 });

@@ -5,19 +5,19 @@
     <RootNamespace>UMBFY.Umbraco.StarterKit</RootNamespace>
     <AssemblyName>UMBFY.Umbraco.StarterKit</AssemblyName>
     <IsPackable>true</IsPackable>
-    <Version>0.105.0</Version>
+    <Version>1.0.0-rc.1</Version>
     <PackageId>UMBFY.Umbraco.StarterKit</PackageId>
     <!-- Commercial: this package's own code decides whether a paid feature runs, so it is not MIT. -->
     <PackageLicenseFile>LICENSE-COMMERCIAL.txt</PackageLicenseFile>
     <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
     <Title>UMBFY Starter Kit for Umbraco</Title>
-    <Description>Reusable website-building foundation for Umbraco: design tokens, theme engine, property editors, component registry, and package installation boundaries. Compatible with Umbraco 17 and 18.</Description>
-    <PackageTags>umbraco;umbraco-marketplace;starter-kit;design-system;themes;property-editors;components;umbraco-v17;umbraco-v18</PackageTags>
+    <Description>Reusable website-building foundation for Umbraco: design tokens, theme engine, property editors, component registry, and package installation boundaries. Compatible with Umbraco 17 and 18. Freemium: the basic features are free on any number of sites; paid plans are at https://www.umbfy.com.</Description>
+    <PackageTags>umbraco;umbraco-marketplace;starter-kit;design-system;themes;property-editors;components;umbraco-v17;umbraco-v18;freemium</PackageTags>
     <!-- Marketplace loads umbraco-marketplace.json from PackageProjectUrl (extension folder, not repo root), so
          this must keep pointing at the folder that holds it. The file is deliberately not packed. -->
-    <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/StarterKit</PackageProjectUrl>
+    <PackageProjectUrl>https://www.umbfy.com</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageReleaseNotes>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/src/Extensions/StarterKit/CHANGELOG.md</PackageReleaseNotes>
+    <PackageReleaseNotes>See CHANGELOG.md in the package and https://www.umbfy.com.</PackageReleaseNotes>
     <PackageIcon>icon.png</PackageIcon>
     <PackageOutputPath>$(RepoRoot)artifacts/packages/StarterKit/</PackageOutputPath>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
@@ -27,6 +27,12 @@
     <ClientEntryJs>$(ClientOutDir)\umbfy-starter-kit.js</ClientEntryJs>
     <SkipClientBuild Condition="'$(SkipClientBuild)' == ''">false</SkipClientBuild>
   </PropertyGroup>
+
+  <!-- Compile the same Umbraco-specific guard into each independently installed extension.
+       The Shared contracts assembly remains Umbraco-free; there is no runtime sibling dependency. -->
+  <ItemGroup>
+    <Compile Include="$(RepoRoot)src/Shared/Umbraco/SqliteWriterFirstRelations.cs" Link="Persistence/SqliteWriterFirstRelations.cs" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Umbraco.Cms.Core" />

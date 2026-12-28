@@ -174,6 +174,8 @@ public sealed record ColorPalette(
             [DesignTokenIds.ColorButtonSecondaryBg] = buttons.SecondaryBackground,
             [DesignTokenIds.ColorButtonSecondaryFg] = buttons.SecondaryForeground,
             [DesignTokenIds.ColorButtonOutlineBorder] = buttons.OutlineBorder,
+            [DesignTokenIds.ColorButtonOutlineFg] = buttons.OutlineForeground ?? text.Link,
+            [DesignTokenIds.ColorButtonOutlineHover] = buttons.OutlineHover ?? text.LinkHover,
             [DesignTokenIds.ColorButtonDisabledBg] = buttons.DisabledBackground,
             [DesignTokenIds.ColorButtonDisabledFg] = buttons.DisabledForeground,
         };
@@ -280,6 +282,15 @@ public sealed record ButtonColorTokens(
     string DisabledBackground,
     string DisabledForeground)
 {
+    /// <summary>
+    /// Text of an outline button. Null takes the link colour: the primary colour, readable on light surfaces. A
+    /// token of its own, because a dark section turns the link colour light and the button keeps its light surface.
+    /// </summary>
+    public string? OutlineForeground { get; init; }
+
+    /// <summary>Text of a hovered outline button. Null takes the hovered link colour.</summary>
+    public string? OutlineHover { get; init; }
+
     public static ButtonColorTokens FromBrand(
         BrandColorTokens brand,
         SurfaceColorTokens surfaces,

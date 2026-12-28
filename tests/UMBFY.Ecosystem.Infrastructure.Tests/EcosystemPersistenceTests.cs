@@ -27,6 +27,8 @@ public sealed class EcosystemPersistenceTests : IAsyncLifetime
         services.AddScoped<INotificationPublisher, NotificationPublisher>();
         services.AddScoped<IOrganizationService, OrganizationService>();
         services.AddScoped<IInstallationService, InstallationService>();
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<IFreePlanService, FreePlanService>();
         services.AddScoped<ISupportSubmissionService, SupportSubmissionService>();
         services.AddScoped<IRatingService, RatingService>();
         _provider = services.BuildServiceProvider();

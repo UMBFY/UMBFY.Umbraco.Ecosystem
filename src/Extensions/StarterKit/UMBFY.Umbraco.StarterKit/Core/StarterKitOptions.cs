@@ -42,6 +42,9 @@ public sealed class StarterKitOptions
     /// </summary>
     public bool InstallDemoDocumentTypes { get; set; }
 
+    /// <summary>Culture variation for the website's pages (ADR-0023). Off by default.</summary>
+    public StarterKitMultilingualOptions Multilingual { get; set; } = new();
+
     /// <summary>
     /// Publishes a theme's Custom JavaScript (Theme Designer → Advanced) as a hashed file on the website.
     /// Off by default: anyone who can edit a Theme could otherwise run script on every page, so turning it
@@ -254,4 +257,15 @@ public sealed class StarterKitFormOptions
     public int MaxSubmissionsPerWindow { get; set; } = 5;
 
     public int RateLimitWindowMinutes { get; set; } = 10;
+}
+
+/// <summary>
+/// <c>UMBFY:StarterKit:Multilingual</c> (ADR-0023). When <see cref="Enabled"/> is true, the next start makes Home,
+/// Page and Article, and the SEO and Navigation compositions, vary by culture: one name, one page content and one set
+/// of search fields per language. Existing values move to the default language. Turning it off again changes
+/// nothing: a type that varies keeps varying, because going back would merge every translation into one value.
+/// </summary>
+public sealed class StarterKitMultilingualOptions
+{
+    public bool Enabled { get; set; }
 }

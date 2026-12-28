@@ -13,7 +13,14 @@ test("reads the kind classes of the root rendered in the variant", () => {
 });
 
 test("never accepts the variant class without the component's own kind", () => {
-  const selectors = variantSelectors(["columns", "columns", ""], "split");
-  assert.deepEqual(selectors, [".umbfy-component--columns.umbfy-component--variant-split"]);
-  assert.ok(selectors.every((s) => s.includes(".umbfy-component--columns.")));
+  const selectors = variantSelectors(["cta", "cta", ""], "split");
+  assert.deepEqual(selectors, [".umbfy-component--cta.umbfy-component--variant-split"]);
+});
+
+test("the Columns component is matched on its Two and Three Columns blocks, still with the variant class", () => {
+  assert.deepEqual(variantSelectors(["columns"], "two-equal"), [
+    ".umbfy-component--columns.umbfy-component--variant-two-equal",
+    ".umbfy-component--two-columns.umbfy-component--variant-two-equal",
+    ".umbfy-component--three-columns.umbfy-component--variant-two-equal",
+  ]);
 });

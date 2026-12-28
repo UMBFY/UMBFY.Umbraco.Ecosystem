@@ -19,6 +19,9 @@ export async function open(page, path) {
     if (message.type() === "error" && !/favicon/i.test(message.text())) errors.push(message.text().slice(0, 200));
   };
   const onError = (error) => errors.push(String(error).slice(0, 200));
+  // Leaving a page cancels what it was still loading, and some browsers log that as an error. Leave the previous
+  // page (often the backoffice, right after signing in) before listening, so its errors are not counted as this one's.
+  if (page.url() !== "about:blank") await page.goto("about:blank");
   page.on("console", onConsole);
   page.on("pageerror", onError);
   const response = await page.goto(path, { waitUntil: "load" });

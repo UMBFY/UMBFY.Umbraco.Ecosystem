@@ -74,6 +74,12 @@ public sealed class AdminEntitlementGrantService : IAdminEntitlementGrantService
             throw new InvalidOperationException("Plan must be Active before it can be granted.");
         }
 
+        if (plan.BillingType == BillingType.Free)
+        {
+            throw new InvalidOperationException(
+                "A free plan is given to connected websites automatically, so it is not granted by hand.");
+        }
+
         Product product = await _db.Products
             .FirstOrDefaultAsync(x => x.Id == plan.ProductId, cancellationToken)
             .ConfigureAwait(false)

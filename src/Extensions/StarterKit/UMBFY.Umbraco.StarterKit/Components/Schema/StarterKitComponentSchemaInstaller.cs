@@ -3,7 +3,10 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.StarterKit.Core;
 using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Cache;
 using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Persistence.Repositories;
+using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.OperationStatus;
 using Umbraco.Cms.Core.Strings;
@@ -51,6 +54,9 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
     private readonly ILogger<StarterKitComponentSchemaInstaller> _logger;
     private readonly IDictionaryItemService? _dictionary;
     private readonly ILanguageService? _languages;
+    private readonly ICoreScopeProvider? _scopes;
+    private readonly IContentTypeCommonRepository? _commonContentTypes;
+    private readonly AppCaches? _appCaches;
 
     public StarterKitComponentSchemaInstaller(
         IContentTypeService contentTypes,
@@ -64,7 +70,10 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         IOptions<StarterKitOptions> options,
         ILogger<StarterKitComponentSchemaInstaller> logger,
         IDictionaryItemService? dictionary = null,
-        ILanguageService? languages = null)
+        ILanguageService? languages = null,
+        ICoreScopeProvider? scopes = null,
+        IContentTypeCommonRepository? commonContentTypes = null,
+        AppCaches? appCaches = null)
     {
         _contentTypes = contentTypes;
         _shortStringHelper = shortStringHelper;
@@ -78,6 +87,74 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         _logger = logger;
         _dictionary = dictionary;
         _languages = languages;
+        _scopes = scopes;
+        _commonContentTypes = commonContentTypes;
+        _appCaches = appCaches;
+    }
+
+    internal Task<Attempt<ContentTypeOperationStatus>> CreateTypeAsync(IContentType type) =>
+        SaveContentTypeAsync(() => _contentTypes.CreateAsync(type, Constants.Security.SuperUserKey));
+
+    private Task<Attempt<ContentTypeOperationStatus>> UpdateTypeAsync(IContentType type) =>
+        SaveContentTypeAsync(() => _contentTypes.UpdateAsync(type, Constants.Security.SuperUserKey));
+
+    private async Task<Attempt<ContentTypeOperationStatus>> SaveContentTypeAsync(
+        Func<Task<Attempt<ContentTypeOperationStatus>>> change)
+    {
+        Attempt<ContentTypeOperationStatus> result = await LockedAsync(Constants.Locks.ContentTypes, change)
+            .ConfigureAwait(false);
+        if (result.Success)
+        {
+            // Umbraco clears these caches during the save, before the outer writer scope commits. A background
+            // reader (e.g. Examine on a fresh host) can refill them from the pre-commit snapshot. Clear the
+            // shared composition dataset first, then the document type dataset, after the writer scope is disposed.
+            InvalidateContentTypeCaches();
+        }
+
+        return result;
+    }
+
+    private void InvalidateContentTypeCaches()
+    {
+        _commonContentTypes?.ClearCache();
+        _appCaches?.IsolatedCaches.ClearCache<IContentType>();
+    }
+
+    internal async Task<IContentType> ReloadCreatedContentTypeAsync(
+        Guid key,
+        string alias,
+        CancellationToken cancellationToken)
+    {
+        // A reader that was already loading when the post-commit invalidation ran may still finish with stale
+        // data. Recover a bounded number of times; never save again or accept a different schema identity.
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            IContentType? type = _contentTypes.Get(key) ?? _contentTypes.Get(alias);
+            if (type?.Key == key)
+            {
+                return type;
+            }
+
+            if (attempt < 2)
+            {
+                _logger.LogDebug("Content type '{Alias}' is not visible after its save; refreshing the local caches.", alias);
+                await Task.Delay(TimeSpan.FromMilliseconds(50 * (attempt + 1)), cancellationToken).ConfigureAwait(false);
+                InvalidateContentTypeCaches();
+            }
+        }
+
+        throw new InvalidOperationException($"'{alias}' created but could not be reloaded.");
+    }
+
+    /// <summary>Takes the write lock before Umbraco reads, so SQLite cannot refuse the write (RELEASE-GATES §26).</summary>
+    private async Task<T> LockedAsync<T>(int lockId, Func<Task<T>> change)
+    {
+        using ICoreScope? scope = _scopes?.CreateCoreScope();
+        scope?.WriteLock(lockId);
+        T result = await change().ConfigureAwait(false);
+        scope?.Complete();
+        return result;
     }
 
     public async Task<ComponentSchemaInstallationResult> EnsureInstalledAsync(
@@ -343,6 +420,12 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
             // 0.105: last, after every step that places Content fields: Intro, Content and Outro groups.
             await ArrangeContentGroupsAsync(created, cancellationToken).ConfigureAwait(false);
 
+            // 0.106 (ADR-0023): opt-in, and only ever turned on.
+            if (_options.Value.Multilingual.Enabled)
+            {
+                await EnsureCultureVariationAsync(created, diagnostics, cancellationToken).ConfigureAwait(false);
+            }
+
             if (_options.Value.InstallDemoDocumentTypes)
             {
                 await EnsureDemoDocumentTypeAsync(
@@ -383,6 +466,12 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 diagnostics.Add("demo-document-types:skipped");
             }
 
+            // 0.106: a picture for every item a block holds, after every step that creates or rebuilds a Block List.
+            foreach (Guid listKey in BlockListThumbnails.All.Select(x => x.DataType).Distinct())
+            {
+                await _dataTypes.EnsureBlockListThumbnailsAsync(listKey, created, cancellationToken).ConfigureAwait(false);
+            }
+
             // SK-10: remove what earlier versions installed but nothing renders (only when unused).
             await _retirement.RetireAsync(created, diagnostics, cancellationToken).ConfigureAwait(false);
 
@@ -400,7 +489,20 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "SK-07 schema architecture installation failed");
+            if (ex is OperationCanceledException)
+            {
+                // Every step is idempotent and the stamp is written only after a full run, so a stopped run resumes
+                // where it left off on the next start; it is not a failure of the schema.
+                _logger.LogWarning(
+                    "SK-07 schema installation stopped before it finished (the application is shutting down); it resumes on the next start. created={Created} skipped={Skipped}",
+                    created.Count,
+                    skipped.Count);
+            }
+            else
+            {
+                _logger.LogError(ex, "SK-07 schema architecture installation failed");
+            }
+
             diagnostics.Add(
                 "error=" + ex.GetType().FullName +
                 "; message=" + Truncate(ex.Message, 240) +
@@ -1579,7 +1681,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         try
         {
             Attempt<ContentTypeOperationStatus> result =
-                await _contentTypes.CreateAsync(element, Constants.Security.SuperUserKey).ConfigureAwait(false);
+                await CreateTypeAsync(element).ConfigureAwait(false);
             if (!result.Success)
             {
                 IContentType? raced = ResolveExistingContentType(key, alias);
@@ -1605,9 +1707,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
             }
 
             created.Add(alias);
-            return _contentTypes.Get(key)
-                ?? _contentTypes.Get(alias)
-                ?? throw new InvalidOperationException($"'{alias}' created but could not be reloaded.");
+            return await ReloadCreatedContentTypeAsync(key, alias, cancellationToken).ConfigureAwait(false);
         }
         catch (DuplicateNameException ex)
         {
@@ -1787,7 +1887,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         }
 
         Attempt<ContentTypeOperationStatus> update =
-            await _contentTypes.UpdateAsync(existing, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await UpdateTypeAsync(existing).ConfigureAwait(false);
         if (!update.Success)
         {
             _logger.LogWarning(

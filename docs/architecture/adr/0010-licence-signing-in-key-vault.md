@@ -28,6 +28,6 @@ secrets or developer machines. Development and E2E tests still need to sign lice
 ## Enforced by
 
 - `src/Ecosystem/UMBFY.Ecosystem.Infrastructure/Licensing/LicenceSigning.cs`
-- `src/Extensions/EnvironmentManager/UMBFY.Umbraco.EnvironmentManager/Licensing/EnvironmentManagerTrustedKeys.cs`
+- `src/Extensions/SiteTransfer/UMBFY.Umbraco.SiteTransfer/Licensing/EnvironmentManagerTrustedKeys.cs`
 - `deploy/docker/Dockerfile` (test key removal check)
 - [docs/runbooks/license-issuance-failure.md](../../runbooks/license-issuance-failure.md)

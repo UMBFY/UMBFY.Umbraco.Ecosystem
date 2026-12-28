@@ -77,6 +77,23 @@ public sealed class ConflictDetectionServiceTests
     }
 
     [Fact]
+    public void UmbracoRevision_DetectsInPlaceDraftSaveAndRetainsOpaqueEquality()
+    {
+        DateTime saved = new(2026, 12, 27, 13, 0, 0, DateTimeKind.Utc);
+        ResourceRevision? first = Services.UmbracoCollaborationResourceRevisionResolver.FromUmbracoVersion(125, saved);
+        ResourceRevision? same = Services.UmbracoCollaborationResourceRevisionResolver.FromUmbracoVersion(125, saved);
+        ResourceRevision? updated = Services.UmbracoCollaborationResourceRevisionResolver.FromUmbracoVersion(125, saved.AddSeconds(1));
+        ResourceRevision? nextVersion = Services.UmbracoCollaborationResourceRevisionResolver.FromUmbracoVersion(126, saved);
+
+        Assert.NotNull(first);
+        Assert.Equal(first, same);
+        Assert.NotEqual(first, updated);
+        Assert.NotEqual(first, nextVersion);
+        Assert.Null(Services.UmbracoCollaborationResourceRevisionResolver.FromUmbracoVersion(0, saved));
+        Assert.Null(Services.UmbracoCollaborationResourceRevisionResolver.FromUmbracoVersion(125, default));
+    }
+
+    [Fact]
     public async Task CaptureBaseline_Is_Server_Owned_And_Client_Cannot_Choose()
     {
         (PresenceService presence, ResourcePresenceService resources, _, ConflictDetectionService conflicts, MutableRevisionResolver revisions, InMemoryPresenceStore store) =

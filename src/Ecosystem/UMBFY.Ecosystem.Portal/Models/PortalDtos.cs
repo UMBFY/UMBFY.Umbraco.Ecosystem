@@ -474,6 +474,8 @@ public sealed class PortalPlanDto
 
     public string BillingType { get; init; } = string.Empty;
 
+    public bool IsFree => string.Equals(BillingType, "Free", StringComparison.Ordinal);
+
     public string BillingInterval { get; init; } = string.Empty;
 
     public int TrialDays { get; init; }
@@ -607,6 +609,12 @@ public sealed class PortalEntitlementDto
     public string Status { get; init; } = string.Empty;
 
     public IReadOnlyList<PortalEntitlementAssignmentDto> Assignments { get; init; } = [];
+
+    /// <summary>Given automatically, on any number of sites. Never something to assign or manage.</summary>
+    public bool IsFreePlan => string.Equals(SourceType, "FreePlan", StringComparison.Ordinal);
+
+    /// <summary>A bought plan with room for another site.</summary>
+    public bool HasFreeCapacity => !IsFreePlan && (Quantity ?? 0) > AssignedQuantity;
 }
 
 public sealed class PortalEntitlementAssignmentDto

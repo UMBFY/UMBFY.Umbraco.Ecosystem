@@ -16,6 +16,7 @@ using UMBFY.Umbraco.StarterKit.SiteBuilder.Header;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Marketing;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Menus;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Privacy;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
@@ -36,7 +37,17 @@ public sealed record UmbfyPageSeo(
     string Language,
     string OgType = "website",
     DateTime? PublishedDate = null,
-    string? FaviconUrl = null);
+    string? FaviconUrl = null)
+{
+    /// <summary>
+    /// ADR-0023: the page in each language it is published in, as <c>&lt;link rel="alternate" hreflang&gt;</c>.
+    /// Empty unless the page is published in two or more languages.
+    /// </summary>
+    public IReadOnlyList<UmbfyAlternateLink> Alternates { get; init; } = [];
+}
+
+/// <summary>One language version of a page: its culture (<c>da-DK</c>) and absolute URL.</summary>
+public sealed record UmbfyAlternateLink(string Culture, string Url);
 
 /// <summary>
 /// Theme stylesheet delivery: a published immutable file, or compiled inline CSS as a fallback; plus the
@@ -131,6 +142,7 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
     private readonly Themes.IUmbfyThemeAssets? _designedThemes;
     private readonly Themes.ThemePreviewStore? _previews;
     private readonly Design.IActiveSectionStyles? _sections;
+    private readonly Forms.IUmbfyFormTexts? _texts;
 
     public UmbfySiteContextFactory(
         IBuiltInThemes builtIn,
@@ -147,8 +159,10 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         ILogger<UmbfySiteContextFactory> logger,
         Themes.IUmbfyThemeAssets? designedThemes = null,
         Themes.ThemePreviewStore? previews = null,
-        Design.IActiveSectionStyles? sections = null)
+        Design.IActiveSectionStyles? sections = null,
+        Forms.IUmbfyFormTexts? texts = null)
     {
+        _texts = texts;
         _designedThemes = designedThemes;
         _previews = previews;
         _sections = sections;
@@ -181,7 +195,11 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         (EffectiveTheme theme, UmbfyThemeStylesheet stylesheet) = await ResolveThemeAsync(values, page, root, cancellationToken).ConfigureAwait(false);
         string language = CultureInfo.CurrentUICulture.Name;
         bool rtl = CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft;
-        UmbfyRenderContext render = new(theme, page, string.IsNullOrEmpty(language) ? null : language, isPreview, rtl);
+        UmbfyRenderContext render = new(theme, page, string.IsNullOrEmpty(language) ? null : language, isPreview, rtl)
+        {
+            AsksConsent = UmbfyConsentSettingsFactory.ShowsBanner(values),
+            Texts = _texts?.For() ?? Forms.FormTexts.Default,
+        };
 
         BrandIdentity brand = BuildBrand(values, root, siteName, theme);
         // SK-08.10: a page's Header, else the website's (its Website Header, else Global Defaults'). Settings that
@@ -798,8 +816,12 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
     {
         string requestOrigin = request is null ? string.Empty : request.Scheme + "://" + request.Host.Value;
         string? canonical = SafeUrl(page, UrlMode.Absolute) is { } absolute ? settings.Domains.Absolute(absolute, requestOrigin) : null;
-        string? metaTitle = PublishedValues.Text(page, SiteBuilderAliases.MetaTitle);
-        string title = metaTitle ?? (PublishedContentCompat.SameAs(page, root) ? siteName : NavigationLabel(page) + " | " + siteName);
+        string title = PageTitle(
+            PublishedValues.Text(page, SiteBuilderAliases.MetaTitle),
+            PublishedContentCompat.DisplayName(page),
+            NavigationLabel(page),
+            siteName,
+            PublishedContentCompat.SameAs(page, root));
         string? image = _blocks.Media.Image(page, SiteBuilderAliases.SocialImage)?.Url
                         ?? _blocks.Media.Image(page, SiteBuilderAliases.ArticleImage)?.Url
                         ?? _blocks.Media.Image(root, SiteBuilderAliases.SocialImage)?.Url;
@@ -815,7 +837,57 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             string.IsNullOrEmpty(language) ? "en" : language,
             isArticle ? "article" : "website",
             isArticle ? PublishedValues.Date(page, SiteBuilderAliases.ArticleDate) : null,
-            favicon);
+            favicon)
+        {
+            Alternates = PublishedValues.Bool(page, SiteBuilderAliases.NoIndex) ? [] : Alternates(page, settings, requestOrigin),
+        };
+    }
+
+    /// <summary>ADR-0023: the absolute URL of the page in every language it is published in, when there are two or more.</summary>
+    private static IReadOnlyList<UmbfyAlternateLink> Alternates(IPublishedContent page, UmbfySiteSettings settings, string requestOrigin)
+    {
+        IReadOnlyList<string> cultures = PublishedContentCompat.Cultures(page);
+        if (cultures.Count < 2)
+        {
+            return [];
+        }
+
+        List<UmbfyAlternateLink> links = [];
+        foreach (string culture in cultures.Order(StringComparer.OrdinalIgnoreCase))
+        {
+            string? url;
+            try
+            {
+                url = page.Url(culture, UrlMode.Absolute);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                url = null;
+            }
+
+            if (!string.IsNullOrWhiteSpace(url) && url != "#")
+            {
+                links.Add(new UmbfyAlternateLink(culture, settings.Domains.Absolute(url, requestOrigin)));
+            }
+        }
+
+        return links.Count < 2 ? [] : links;
+    }
+
+    /// <summary>
+    /// The browser and search title. A title an editor wrote is used as it is. One that only repeats the page name says
+    /// nothing about the site, so it gets the site name like a page without a title.
+    /// </summary>
+    internal static string PageTitle(string? metaTitle, string pageName, string navigationLabel, string siteName, bool isHome)
+    {
+        string? title = metaTitle?.Trim();
+        bool isName = string.Equals(title, pageName.Trim(), StringComparison.OrdinalIgnoreCase);
+        if (!string.IsNullOrEmpty(title) && !isName)
+        {
+            return title;
+        }
+
+        return isHome ? siteName : (isName ? title : navigationLabel) + " | " + siteName;
     }
 
     internal static string NavigationLabel(IPublishedContent content) =>

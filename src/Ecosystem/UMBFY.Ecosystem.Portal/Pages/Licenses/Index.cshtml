@@ -41,7 +41,7 @@ else
                 var sitesAvailable = Math.Max(0, sitesIncluded - sitesActive);
                 int percent = sitesIncluded == 0 ? 0 : Math.Min(100, (int)Math.Round(sitesActive * 100.0 / sitesIncluded));
                 var candidates = Model.CandidatesFor(entitlement);
-                bool canAssign = entitlement.Status is "Active" or "Grace" && sitesAvailable > 0 && candidates.Count > 0;
+                bool canAssign = !entitlement.IsFreePlan && entitlement.Status is "Active" or "Grace" && sitesAvailable > 0 && candidates.Count > 0;
                 <article class="soft-card">
                     <div class="card-head">
                         <div>
@@ -54,6 +54,12 @@ else
                         <partial name="_StatusBadge" model="@entitlement.Status" />
                     </div>
 
+                    @if (entitlement.IsFreePlan)
+                    {
+                        <p>Used on <strong>@sitesActive</strong> site@(sitesActive == 1 ? "" : "s"). Free covers any number of sites, and new sites get it by themselves. A site that is also on a bought plan uses that plan.</p>
+                    }
+                    else
+                    {
                     <div>
                         <div class="usage-head">
                             <span><strong>@sitesActive</strong> of @sitesIncluded site@(sitesIncluded == 1 ? "" : "s") in use</span>
@@ -61,6 +67,7 @@ else
                         </div>
                         <span class="usage-bar is-block @(sitesAvailable == 0 ? "is-full" : null)" style="--w:@percent%" role="img" aria-label="@sitesActive of @sitesIncluded sites in use"></span>
                     </div>
+                    }
 
                     @if (entitlement.Assignments.Count > 0)
                     {
@@ -72,12 +79,15 @@ else
                                         <span>@(assignment.InstallationDisplayName ?? assignment.InstallationId.ToString("D"))</span>
                                         <partial name="_StatusBadge" model="@(assignment.LicenseHumanStatus ?? "Pending")" />
                                     </span>
+                                    @if (!entitlement.IsFreePlan)
+                                    {
                                     <form method="post" asp-page-handler="Unassign" class="form-inline">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="entitlementId" value="@entitlement.Id" />
                                         <input type="hidden" name="assignmentId" value="@assignment.Id" />
                                         <button type="submit" class="btn btn-ghost btn-sm" aria-label="Remove @(assignment.InstallationDisplayName ?? "site") from this plan">Remove</button>
                                     </form>
+                                    }
                                 </li>
                             }
                         </ul>

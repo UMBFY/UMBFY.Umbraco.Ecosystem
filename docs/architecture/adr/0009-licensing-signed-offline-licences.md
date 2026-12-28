@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-25 (recorded; Starter Kit 0.99, portal integration after)
-- **Scope:** Shared, Hub, Starter Kit, Environment Manager, platform
+- **Scope:** Shared, Hub, Starter Kit, Environment Manager, Content Guard, platform
 
 ## Context
 

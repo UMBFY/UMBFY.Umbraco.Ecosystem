@@ -137,6 +137,7 @@ else if (Model.Item is not null)
                                 <option value="Subscription" selected="@(Model.BillingType == "Subscription")">Subscription &mdash; charged again each interval</option>
                                 <option value="PerpetualPurchase" selected="@(Model.BillingType == "PerpetualPurchase")">One-off purchase &mdash; paid once, owned outright</option>
                                 <option value="Trial" selected="@(Model.BillingType == "Trial")">Trial &mdash; free for a time, then it ends</option>
+                                <option value="Free" selected="@(Model.BillingType == "Free")">Free &mdash; given to every connected website</option>
                             </select>
                         </div>
                         <div class="form-field">
@@ -146,7 +147,7 @@ else if (Model.Item is not null)
                                 <option value="Yearly" selected="@(Model.BillingInterval == "Yearly")">Every year</option>
                                 <option value="None" selected="@(Model.BillingInterval == "None")">Not on a cycle</option>
                             </select>
-                            <p class="form-hint">Use <strong>Not on a cycle</strong> for a one-off purchase or a trial.</p>
+                            <p class="form-hint">Use <strong>Not on a cycle</strong> for a one-off purchase, a trial or a free plan.</p>
                         </div>
                         <div class="form-field"><label for="EntitlementType">Entitlement</label><input id="EntitlementType" name="EntitlementType" class="form-control" value="@Model.EntitlementType" /></div>
                         <div class="form-field"><label for="TrialDays">Trial days</label><input id="TrialDays" name="TrialDays" type="number" min="0" class="form-control" value="@Model.TrialDays" /></div>

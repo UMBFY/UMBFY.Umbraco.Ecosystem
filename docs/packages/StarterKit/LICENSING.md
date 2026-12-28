@@ -11,7 +11,7 @@ shows only what its plan includes.
 | Who | Where | What they do |
 | --- | --- | --- |
 | UMBFY (you) | Your own Umbraco install that holds the private signing key | Create plans by ticking features; issue a licence for a customer's domain |
-| Customer / agency | The customer's website: Content › Starter Sites › **Licence** | Paste the licence key; see the plan and what it includes |
+| Customer / agency | The customer's website: UMBFY › Starter Kit › **Licence** | Paste the licence key; see the plan and what it includes |
 
 ## Features
 
@@ -54,11 +54,11 @@ A licence is issued for one or more **production domains**, e.g. `harbor-physio.
 **The backoffice:**
 - On a licensed host, it offers exactly that host's plan.
 - On another non-development host, it offers what any licence on the install includes.
-- On a development host, it offers everything. The Licence tab says so, and the live domain still gets only its plan.
+- On a development host, it offers everything. The Licence page says so, and the live domain still gets only its plan.
 
 ## Expiry
 
-- **Grace period:** an expired licence keeps working for **14 days**. The Licence tab shows a warning during that time.
+- **Grace period:** an expired licence keeps working for **14 days**. The Licence page shows a warning during that time.
 - **After the grace period:** the site falls back to the Basics.
 
 Licences are checked offline, with no call home. Each server re-reads the licences every 5 minutes, so on a
@@ -66,7 +66,7 @@ load-balanced site a key pasted on one server reaches the others within 5 minute
 
 ## Customer: adding a licence
 
-Content › Starter Sites › **Licence** (administrators):
+UMBFY › Starter Kit › **Licence** (administrators):
 
 1. Paste the key (it starts with `UMBFY1.`) and choose **Add licence**.
 2. The tab shows the plan, who it is licensed to, the end date and every feature (included or locked).
@@ -140,7 +140,7 @@ where the **private** signing key is configured. Never commit the key; use user 
 
 (or `PrivateKeyPem` with the PEM text, e.g. `UMBFY__StarterKit__Licensing__Issuer__PrivateKeyPem`).
 
-The Licence tab then also shows **Plans & licences**:
+The Licence page then also shows **Plans & licences**:
 
 - **Plans:**
   - Name, description, and a tick for every block, module, look and kit.
@@ -175,7 +175,7 @@ Plans and the issue log are kept in Umbraco's key-value store on the issuing ins
 ## Licence format
 
 The format lives in `UMBFY.Umbraco.Shared` (`UmbfyLicenseKeyWriter`), so Admin and the Starter Kit issuer write
-identical keys. The key is the shared UMBFY signed envelope (RS256, the same format Environment Manager uses), written as `UMBFY1.`
+identical keys. The key is the shared UMBFY signed envelope (RS256, the same format Site Transfer uses), written as `UMBFY1.`
 plus base64url of the envelope JSON. The payload is the shared `SignedLicensePayload`:
 
 - `productId` = `UMBFY.Umbraco.StarterKit`
@@ -210,7 +210,7 @@ installation's **subscription**:
 2. **The site picks it up:** a customer subscribes and assigns the licence to their installation. The Starter Kit
    reads it about 15 seconds after the site starts and every 5 minutes after that, off the request path. The Hub asks
    the portal at most every 15 minutes (`UMBFY:Ecosystem:LicenseCacheMinutes`) and keeps the last licence usable
-   offline for up to 72 hours. **Check subscription now** on the Licence tab asks the portal at once.
+   offline for up to 72 hours. **Check subscription now** on the Licence page asks the portal at once.
 3. **Which hosts it covers:**
    - Every host this installation serves that has **no licence key of its own** gets the plan's features.
    - A licence key for a host wins over the subscription for that host.
@@ -218,11 +218,43 @@ installation's **subscription**:
 4. **When it cannot be used** (suspended, revoked, expired after its grace period, unavailable): hosts without a key
    fall back to the Basics.
 
-The Licence tab says where the plan comes from ("from your UMBFY subscription" or "from a licence key") and shows
+The Licence page says where the plan comes from ("from your UMBFY subscription" or "from a licence key") and shows
 the subscription (plan, state, valid until, a link to manage it in the portal, **Check subscription now**) above the
 licence keys. The UMBFY Hub adds its section to the Administrators group on first start, so **Connect UMBFY Account**
 (UMBFY › Overview) is there straight after install. Both sources can be used together, for example the portal for SaaS customers and offline keys for
 agency-hosted sites.
+
+## Free plans and their limits
+
+A portal plan with billing type **Free** (see `docs/ecosystem/LICENSING-AN-INSTALLATION.md`) reaches every linked
+website that reports the Starter Kit, with no checkout. It is set up like any plan:
+
+1. **Features:** Admin › Commerce › Plans › **Features included**: tick what the free plan offers above the Basics
+   (for example two looks and the Agency kit). Everything else is locked as described above.
+2. **Limits per website:** lifetime totals the portal counts per website (one count per account and domain, so clearing
+   the database does not reset it). No number is fixed in the package:
+
+   | Key | What is counted | When it is refused |
+   | --- | --- | --- |
+   | `starter-kit.websites` | Starter Sites › **Create a website** and **Clone** | The request answers with the plan's message; nothing is created |
+   | `starter-kit.pages` | A new **Page** or **Article**, created or copied in the backoffice | The save is cancelled with the plan's message; the editor's work stays in the open document |
+
+   Example free plan: `starter-kit.websites = 1`, `starter-kit.pages = 10`.
+
+**Rules**
+
+- A limit applies only when the installation's subscription is usable, lists the key, and **no licence key** is
+  installed on the site (a licence key's plan wins). A site with no plan at all keeps the Basics, uncounted.
+- Pages that Create a website, Clone and the Component Showcase add are part of that website and are not counted again.
+  Settings, navigation and design nodes are never counted. Deleting a page or website does not give its unit back.
+- Without a limit nothing is sent to the portal and nothing waits. With a limit the portal is asked (through the UMBFY
+  Hub) before the work: a portal that cannot be reached is **not** permission, and the message says to try again.
+- Only the package id, the key and new ids are sent, never titles or content. A unit is confirmed when the work
+  succeeded and released when it failed; one left unconfirmed is given back by the portal after 7 days.
+- The Licence page lists the limits under **UMBFY subscription**, with what is used ("1 of 1 used"), or only the total
+  when the portal cannot be asked.
+- Buying a plan later: the bought plan wins while it can be used; when it ends the site is back on Free with the units
+  it had used.
 
 ## What this protects, and what it does not
 

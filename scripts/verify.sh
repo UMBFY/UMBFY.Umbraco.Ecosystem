@@ -145,6 +145,21 @@ done
 note "## Hygiene"
 STATUS_BEFORE=$(git status --porcelain)
 bad=0
+# The one private key allowed in git: the Site Transfer test licence key, never trusted in Production. Allowed at this
+# path with this content only (git blob id), so another key, or another key put in its place, is still refused.
+# Keep in step with scripts/guard-commit.sh.
+TEST_KEY=src/Extensions/SiteTransfer/tests/UMBFY.Umbraco.SiteTransfer.Tests/Licensing/env14-test-private.pem
+TEST_KEY_BLOB=aa7b43426aec115ccd7e2efcd81744f581dc41b8
+TEST_KEY_SKIP=()
+is_test_key() {
+  local v
+  [[ "$1" == "$TEST_KEY" ]] || return 1
+  for v in "$(git hash-object -- "$1" 2>/dev/null)" "$(git rev-parse -q --verify ":$1")" "$(git rev-parse -q --verify "HEAD:$1")"; do
+    [[ -z "$v" || "$v" == "$TEST_KEY_BLOB" ]] || return 1
+  done
+}
+if is_test_key "$TEST_KEY"; then TEST_KEY_SKIP=(-- . ":(exclude)$TEST_KEY"); fi
+
 while IFS= read -r f; do
   [[ -z "$f" ]] && continue
   case "$f" in
@@ -155,11 +170,11 @@ while IFS= read -r f; do
       fail "build-generated view in change: \`$f\` (R-HYG-1)"; bad=1 ;;
     global.json) warn "\`global.json\` changed: only commit it when the SDK pin itself is the change (R-HYG-1)" ;;
   esac
-  if [[ -f "$f" && "$f" == *.pem ]] && grep -q "PRIVATE KEY" "$f"; then fail "private key in \`$f\` (R-SEC-1)"; bad=1; fi
+  if [[ -f "$f" && "$f" == *.pem ]] && ! is_test_key "$f" && grep -q "PRIVATE KEY" "$f"; then fail "private key in \`$f\` (R-SEC-1)"; bad=1; fi
 done <<< "$CHANGED"
 
 # Added lines only: secrets and model ids.
-ADDED=$( { git diff -U0 "$BASE"...HEAD 2>/dev/null; git diff -U0 HEAD; } | grep -E '^\+[^+]' || true)
+ADDED=$( { git diff -U0 "$BASE"...HEAD ${TEST_KEY_SKIP[@]+"${TEST_KEY_SKIP[@]}"} 2>/dev/null; git diff -U0 HEAD ${TEST_KEY_SKIP[@]+"${TEST_KEY_SKIP[@]}"}; } | grep -E '^\+[^+]' || true)
 UNTRACKED=$(git ls-files --others --exclude-standard)
 if [[ -n "$UNTRACKED" ]]; then ADDED+=$'\n'$(while IFS= read -r u; do [[ -f "$u" ]] && sed 's/^/+/' "$u"; done <<< "$UNTRACKED"); fi
 SECRET_RE='-----BEGIN ([A-Z]+ )?PRIVATE KEY-----|AccountKey=[A-Za-z0-9+/=]{20,}|SharedAccessKey=[A-Za-z0-9+/=]{20,}|ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|sk_live_[A-Za-z0-9]{16,}|xox[bap]-[A-Za-z0-9-]{20,}|AKIA[0-9A-Z]{16}'

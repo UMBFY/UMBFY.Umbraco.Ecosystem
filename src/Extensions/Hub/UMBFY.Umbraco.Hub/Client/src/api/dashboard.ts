@@ -55,11 +55,27 @@ export function packageLicence(pkg: HubPackageDto): { label: string; tone: HubTo
   const plan = pkg.licensePlan?.trim();
   if (!status && !plan) return { label: "—", tone: "default" };
   if (status && LICENCE_PROBLEMS.test(status)) return { label: plan ? `${plan} · ${status}` : status, tone: "warning" };
-  return { label: plan && status ? `${plan} · ${status}` : (plan ?? status ?? "—"), tone: "positive" };
+  const sites = pkg.licenseSites ? `${pkg.licenseSites} ${pkg.licenseSites === 1 ? "site" : "sites"}` : "";
+  return { label: [plan, status, sites].filter(Boolean).join(" · "), tone: "positive" };
+}
+
+/** The licence of one package, field by field, for the Licences page. */
+export function packageLicenceDetails(pkg: HubPackageDto): { plan?: string; status?: string; sites?: number; manageUrl?: string; tone: HubTone } {
+  const status = pkg.licenseStatus?.trim() || undefined;
+  return {
+    plan: pkg.licensePlan?.trim() || undefined,
+    status,
+    sites: pkg.licenseSites || undefined,
+    manageUrl: pkg.manageSubscriptionUrl?.trim() || undefined,
+    tone: !status ? "default" : LICENCE_PROBLEMS.test(status) ? "warning" : "positive",
+  };
 }
 
 /** Everything that needs a person, most serious first. Empty when all is well. */
-export function attentionItems(packages: HubPackageDto[], summary?: HubSummaryDto): HubAttentionItem[] {
+/** The account facts the attention list needs: the dashboard passes its summary, the header app its notifications. */
+export type HubAttentionAccount = Pick<HubSummaryDto, "isConnected" | "isDevelopmentHost" | "portalBaseUrl">;
+
+export function attentionItems(packages: HubPackageDto[], summary?: HubAttentionAccount): HubAttentionItem[] {
   const items: HubAttentionItem[] = [];
   for (const pkg of packages) {
     if (pkg.status === "Error") {
@@ -73,7 +89,21 @@ export function attentionItems(packages: HubPackageDto[], summary?: HubSummaryDt
         id: `${pkg.id}:security`,
         tone: "danger",
         title: `${pkg.criticalUpdateAvailable ? "Critical" : "Security"} update for ${pkg.name}`,
-        detail: pkg.latestCompatibleVersion ? `Update ${pkg.version} → ${pkg.latestCompatibleVersion}.` : "Update as soon as possible.",
+        detail:
+          (pkg.latestCompatibleVersion ? `Update ${pkg.version} → ${pkg.latestCompatibleVersion}.` : "Update as soon as possible.") +
+          (pkg.breakingChange ? " It has breaking changes: manual steps are needed, see the release notes." : ""),
+        packageId: pkg.id,
+        action: "details",
+      });
+    } else if (pkg.updateStatus === "UpdateAvailable" && pkg.breakingChange) {
+      // A breaking upgrade is not a click: someone has to change templates, configuration or code. Say so in the
+      // title, so it is not read as one more routine update.
+      const notes = (pkg.releaseNotesSummary ?? pkg.updateReason ?? "").trim();
+      items.push({
+        id: `${pkg.id}:manual`,
+        tone: "warning",
+        title: `${pkg.name}${pkg.latestCompatibleVersion ? ` ${pkg.latestCompatibleVersion}` : ""}: manual changes required`,
+        detail: `${pkg.latestCompatibleVersion ? `${pkg.version} → ${pkg.latestCompatibleVersion} has` : "The next version has"} breaking changes. ${notes || "Read the release notes before you upgrade."}`,
         packageId: pkg.id,
         action: "details",
       });
@@ -82,7 +112,7 @@ export function attentionItems(packages: HubPackageDto[], summary?: HubSummaryDt
         id: `${pkg.id}:update`,
         tone: "warning",
         title: `Update available for ${pkg.name}`,
-        detail: pkg.latestCompatibleVersion ? `${pkg.version} → ${pkg.latestCompatibleVersion}${pkg.breakingChange ? " (breaking changes: read the release notes)" : ""}.` : "A newer version is available.",
+        detail: pkg.latestCompatibleVersion ? `${pkg.version} → ${pkg.latestCompatibleVersion}.` : "A newer version is available.",
         packageId: pkg.id,
         action: "details",
       });
@@ -101,14 +131,16 @@ export function attentionItems(packages: HubPackageDto[], summary?: HubSummaryDt
     items.push({
       id: "account",
       tone: "default",
-      title: "Connect your UMBFY account",
+      title: "Connect your account",
       detail: "Connecting brings in your licences and update checks. Nothing is sent until you connect.",
       action: "connect",
     });
   }
 
   const order: Record<HubAttentionItem["tone"], number> = { danger: 0, warning: 1, default: 2 };
-  return items.sort((a, b) => order[a.tone] - order[b.tone]);
+  // Among warnings, an upgrade that needs someone to change things comes before routine ones.
+  const manual = (item: HubAttentionItem) => (item.id.endsWith(":manual") ? 0 : 1);
+  return items.sort((a, b) => order[a.tone] - order[b.tone] || manual(a) - manual(b));
 }
 
 /** The three headline tiles. */
@@ -133,7 +165,7 @@ export function dashboardTiles(packages: HubPackageDto[], summary?: HubSummaryDt
     },
     {
       id: "account",
-      label: "UMBFY account",
+      label: "Account",
       value: summary?.isConnected ? "Connected" : "Not connected",
       detail: summary?.isConnected ? "Licences and updates sync automatically" : "Works offline; connect for licences and updates",
       tone: summary?.isConnected ? "positive" : "default",

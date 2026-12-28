@@ -6,7 +6,7 @@ namespace UMBFY.Umbraco.Web.DockerE2e;
 /// <summary>
 /// Development-only control surface for disposable Docker E2E schema.
 /// Hidden unless UMBFY:DockerE2E:Enabled is true, and every call requires the configured control key.
-/// This is not an Environment Manager remote-protocol endpoint and does not bypass licensing.
+/// This is not a Site Transfer remote-protocol endpoint and does not bypass licensing.
 /// </summary>
 [ApiController]
 [AllowAnonymous]

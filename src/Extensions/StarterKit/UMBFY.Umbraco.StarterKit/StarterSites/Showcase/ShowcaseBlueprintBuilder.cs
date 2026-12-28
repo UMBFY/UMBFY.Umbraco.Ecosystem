@@ -46,14 +46,9 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
     private static readonly IReadOnlyDictionary<string, (string Property, IReadOnlyDictionary<string, string> Values)> VariantSettings =
         new Dictionary<string, (string, IReadOnlyDictionary<string, string>)>(StringComparer.OrdinalIgnoreCase)
         {
-            [SiteBuilderAliases.TwoColumnsSettings] = ("ratio", new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-            {
-                ["two-equal"] = "50-50",
-                ["thirty-seventy"] = "33-67",
-                ["seventy-thirty"] = "67-33",
-                ["twenty-five-seventy-five"] = "25-75",
-                ["seventy-five-twenty-five"] = "75-25",
-            }),
+            // The renderer's own ratio → variant pairs, the other way round, so the two cannot drift apart.
+            [SiteBuilderAliases.TwoColumnsSettings] = ("ratio", SiteBuilder.Rendering.LayoutBlockMapper.RatioVariants
+                .ToDictionary(pair => pair.Value, pair => pair.Key, StringComparer.OrdinalIgnoreCase)),
         };
 
     /// <summary>

@@ -4,9 +4,7 @@
     ViewData["Title"] = "Usage";
 }
 
-<p class="page-intro">Anonymous statistics from websites that chose "Share anonymous usage statistics" in UMBFY Hub, about once a
-    week each. Only versions and UMBFY package ids: no domain, organisation or content, and no list of sites.
-    Connected websites are under Installations.</p>
+<p class="page-intro">How many websites use each UMBFY package.</p>
 
 <form method="get" class="toolbar">
     <div class="form-field">
@@ -27,6 +25,90 @@
 }
 else if (Model.Summary is { } s)
 {
+    if (Model.Connected is { } connected)
+    {
+        <section class="panel panel-flush" aria-labelledby="usage-connected">
+            <div class="panel-head">
+                <div>
+                    <h2 id="usage-connected">Websites by licence</h2>
+                    <p class="muted small-print">Websites that contacted UMBFY through the Hub in the last @connected.Days days.</p>
+                </div>
+            </div>
+            @if (connected.Packages.Count == 0)
+            {
+                <ui-empty icon="server" title="No websites in this period" message="Websites appear here once the UMBFY Hub registers them." level="3" compact="true" />
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th scope="col">Package</th>
+                            <th scope="col" class="num">Websites</th>
+                            <th scope="col" class="num">Paid</th>
+                            <th scope="col" class="num">Free</th>
+                            <th scope="col" class="num">No licence</th>
+                            <th scope="col" class="num">Not linked to an account</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var p in connected.Packages)
+                        {
+                            <tr>
+                                <td class="mono">@p.PackageId</td>
+                                <td class="num">@p.Sites</td>
+                                <td class="num">@p.Paid</td>
+                                <td class="num">@p.Free</td>
+                                <td class="num">@p.Unlicensed</td>
+                                <td class="num">@p.NotLinked</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+
+        @if (connected.NearLimit.Count > 0)
+        {
+            <section class="panel panel-flush" aria-labelledby="usage-near-limit">
+                <div class="panel-head">
+                    <div>
+                        <h2 id="usage-near-limit">Close to their limit</h2>
+                        <p class="muted small-print">Websites that used at least 80% of what their plan gives: the likeliest to need a bigger plan.</p>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th scope="col">Customer</th>
+                            <th scope="col">Website</th>
+                            <th scope="col">Limit</th>
+                            <th scope="col" class="num">Used</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var lead in connected.NearLimit)
+                        {
+                            <tr>
+                                <td>@lead.OrganizationName</td>
+                                <td>@(lead.Site ?? "Unnamed website")</td>
+                                <td class="mono">@lead.AllowanceKey</td>
+                                <td class="num">@lead.Used of @lead.Limit</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+    }
+
+    <h2 class="section-title">Anonymous statistics</h2>
+    <p class="muted">From websites that chose "Share anonymous usage statistics" in UMBFY Hub, about once a week each. Only
+        versions and package ids: no domain, organisation or content, and no list of sites.</p>
     <div class="metric-grid">
         <div class="metric-card">
             <div class="metric-top"><span class="metric-label">Active websites</span><span class="metric-icon"><ui-icon name="activity" /></span></div>

@@ -20,7 +20,7 @@ if ($state.pid) {
 }
 $credential = Join-Path $workspace 'credential.env'
 if (Test-Path -LiteralPath $credential) { Remove-Item -LiteralPath $credential -Force }
-if (-not $KeepWorkspace -and (Test-Path -LiteralPath $workspace) -and $workspace -like '*\artifacts\ci-workspaces\*') {
+if (-not $KeepWorkspace -and (Test-Path -LiteralPath $workspace) -and ($workspace -replace '\\', '/') -like '*/artifacts/ci-workspaces/*') {
     Start-Sleep -Seconds 1
     Remove-Item -LiteralPath $workspace -Recurse -Force -ErrorAction SilentlyContinue
     Write-Host "Removed disposable workspace $workspace."

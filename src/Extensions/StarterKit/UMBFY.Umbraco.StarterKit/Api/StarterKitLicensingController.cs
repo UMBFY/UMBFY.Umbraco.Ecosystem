@@ -2,6 +2,8 @@ using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
+using UMBFY.Umbraco.Shared.Ecosystem;
 using UMBFY.Umbraco.StarterKit.Licensing;
 using UMBFY.Umbraco.StarterKit.StarterSites;
 using Umbraco.Cms.Api.Management.Controllers;
@@ -26,13 +28,16 @@ public sealed class StarterKitLicensingController : ManagementApiControllerBase
     private readonly IUmbfyLicenceIssuer _issuer;
     private readonly IStarterSiteCatalog _kits;
     private readonly IBackOfficeSecurityAccessor _security;
+    private readonly IStarterKitAllowances _allowances;
 
     public StarterKitLicensingController(
         IUmbfyLicensing licensing,
         IUmbfyLicenceIssuer issuer,
         IStarterSiteCatalog kits,
-        IBackOfficeSecurityAccessor security)
+        IBackOfficeSecurityAccessor security,
+        IStarterKitAllowances allowances)
     {
+        _allowances = allowances;
         _licensing = licensing;
         _issuer = issuer;
         _kits = kits;
@@ -43,9 +48,10 @@ public sealed class StarterKitLicensingController : ManagementApiControllerBase
     [HttpGet("")]
     [MapToApiVersion("1.0")]
     [ProducesResponseType(typeof(LicensingStatusResponse), StatusCodes.Status200OK)]
-    public IActionResult Status()
+    public async Task<IActionResult> Status(CancellationToken cancellationToken)
     {
         string host = Request.Host.Host;
+        LimitModel[] limits = await Limits(cancellationToken).ConfigureAwait(false);
         UmbfyEntitlements entitlements = _licensing.ForBackoffice(host);
         return Ok(new LicensingStatusResponse
         {
@@ -90,6 +96,7 @@ public sealed class StarterKitLicensingController : ManagementApiControllerBase
                     ValidUntil = hub.ValidUntil,
                     Reason = hub.Reason,
                     ManageSubscriptionUrl = hub.ManageSubscriptionUrl,
+                    Limits = limits,
                 }
                 : null,
         });
@@ -105,8 +112,50 @@ public sealed class StarterKitLicensingController : ManagementApiControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RefreshSubscription(CancellationToken cancellationToken) =>
         await UmbfyHubLicenceRefresh.ReadAsync(HttpContext.RequestServices, _licensing, fromPortal: true, cancellationToken).ConfigureAwait(false)
-            ? Status()
+            ? await Status(cancellationToken).ConfigureAwait(false)
             : NotFound();
+
+    /// <summary>
+    /// The plan's limits that apply here, with what this website has used when the UMBFY portal can say (it is asked
+    /// only when the plan has a limit).
+    /// </summary>
+    private async Task<LimitModel[]> Limits(CancellationToken cancellationToken)
+    {
+        List<(string Key, int Limit)> limited = StarterKitAllowanceKeys.All
+            .Select(key => (key, _allowances.Limit(key)))
+            .Where(x => x.Item2 is not null)
+            .Select(x => (x.key, x.Item2!.Value))
+            .ToList();
+        if (limited.Count == 0)
+        {
+            return [];
+        }
+
+        UmbfyPackageAllowances? counted = null;
+        if (HttpContext.RequestServices.GetService<IUmbfyAllowanceClient>() is { } client)
+        {
+            try
+            {
+                counted = await client.GetAllowancesAsync(StarterKitConstants.PackageId, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                counted = null; // shown without the numbers used
+            }
+        }
+
+        return limited.Select(x => counted?.Find(x.Key) is { } used
+                ? new LimitModel { Key = x.Key, Name = LimitName(x.Key), Limit = used.Limit, Used = used.Used, Remaining = used.Remaining }
+                : new LimitModel { Key = x.Key, Name = LimitName(x.Key), Limit = x.Limit })
+            .ToArray();
+    }
+
+    private static string LimitName(string key) => key switch
+    {
+        StarterKitAllowanceKeys.Websites => "New websites",
+        StarterKitAllowanceKeys.Pages => "New pages",
+        _ => key,
+    };
 
     /// <summary>Adds a licence key.</summary>
     [HttpPost("")]
@@ -257,6 +306,23 @@ public sealed class SubscriptionModel
     public string? Reason { get; init; }
 
     public string? ManageSubscriptionUrl { get; init; }
+
+    /// <summary>The plan's lifetime totals for this website that apply here (a free plan's limits).</summary>
+    public LimitModel[] Limits { get; init; } = [];
+}
+
+public sealed class LimitModel
+{
+    public string Key { get; init; } = string.Empty;
+
+    public string Name { get; init; } = string.Empty;
+
+    public int Limit { get; init; }
+
+    /// <summary>Null when the UMBFY portal could not be asked.</summary>
+    public int? Used { get; init; }
+
+    public int? Remaining { get; init; }
 }
 
 public sealed class FeatureModel

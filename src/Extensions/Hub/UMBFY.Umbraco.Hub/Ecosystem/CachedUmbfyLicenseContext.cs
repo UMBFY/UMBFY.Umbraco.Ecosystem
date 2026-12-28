@@ -53,6 +53,11 @@ public sealed class CachedUmbfyLicenseContext : IUmbfyLicenseContext, IUmbfyLice
             return cached;
         }
 
+        if (FailedRecently(now))
+        {
+            return ResolveOfflineOrMissing(key, now);
+        }
+
         await FetchAsync(cancellationToken).ConfigureAwait(false);
 
         if (TryGetFresh(key, DateTimeOffset.UtcNow, out UmbfyLicenseInfo? afterRefresh) && afterRefresh is not null)
@@ -118,8 +123,16 @@ public sealed class CachedUmbfyLicenseContext : IUmbfyLicenseContext, IUmbfyLice
         lock (_gate)
         {
             _lastFetchSucceeded = false;
-            // Short negative cache so callers can retry without hammering.
+            // Licences are checked while pages are served, so a portal that is down is only asked again after a while.
             _cacheExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(5);
+        }
+    }
+
+    private bool FailedRecently(DateTimeOffset now)
+    {
+        lock (_gate)
+        {
+            return !_lastFetchSucceeded && now < _cacheExpiresUtc;
         }
     }
 
@@ -185,6 +198,8 @@ public sealed class CachedUmbfyLicenseContext : IUmbfyLicenseContext, IUmbfyLice
                         PlanName = cached.PlanName,
                         ManageSubscriptionUrl = cached.ManageSubscriptionUrl,
                         Capabilities = cached.Capabilities,
+                        SiteAllowance = cached.SiteAllowance,
+                        Limits = cached.Limits,
                     };
                 }
 
@@ -202,6 +217,8 @@ public sealed class CachedUmbfyLicenseContext : IUmbfyLicenseContext, IUmbfyLice
                         PlanName = cached.PlanName,
                         ManageSubscriptionUrl = cached.ManageSubscriptionUrl,
                         Capabilities = cached.Capabilities,
+                        SiteAllowance = cached.SiteAllowance,
+                        Limits = cached.Limits,
                     };
                 }
 
@@ -225,6 +242,8 @@ public sealed class CachedUmbfyLicenseContext : IUmbfyLicenseContext, IUmbfyLice
                     PlanName = stale.PlanName,
                     ManageSubscriptionUrl = stale.ManageSubscriptionUrl,
                     Capabilities = stale.Capabilities,
+                    SiteAllowance = stale.SiteAllowance,
+                    Limits = stale.Limits,
                 };
             }
 

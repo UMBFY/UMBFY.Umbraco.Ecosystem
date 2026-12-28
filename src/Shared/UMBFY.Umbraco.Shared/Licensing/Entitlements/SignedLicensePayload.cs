@@ -47,6 +47,10 @@ public sealed class SignedLicensePayload
     /// </summary>
     [JsonPropertyName("licensedSiteAllowance")]
     public int? LicensedSiteAllowance { get; init; }
+
+    /// <summary>The plan's lifetime totals per website; null or a missing key means not limited.</summary>
+    [JsonPropertyName("limits")]
+    public IReadOnlyDictionary<string, int>? Limits { get; init; }
 }
 
 /// <summary>Envelope: base64url payload JSON + base64url signature.</summary>

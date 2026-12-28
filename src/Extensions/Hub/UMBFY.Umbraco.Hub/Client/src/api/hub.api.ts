@@ -11,6 +11,7 @@ export interface HubPackageDto {
   capabilities: string[];
   licenseStatus?: string | null;
   licensePlan?: string | null;
+  licenseSites?: number | null;
   manageSubscriptionUrl?: string | null;
   updateStatus?: string | null;
   latestCompatibleVersion?: string | null;
@@ -151,11 +152,13 @@ async function hubFetch<T>(
   return (await response.json()) as T;
 }
 
-export function fetchHubPackages(
+export async function fetchHubPackages(
   getConfig: HubAuthConfigProvider,
   signal?: AbortSignal,
 ): Promise<HubPackagesResponseDto> {
-  return hubFetch<HubPackagesResponseDto>(getConfig, "packages", { signal });
+  const packages = await hubFetch<HubPackagesResponseDto>(getConfig, "packages", { signal });
+  // Every page already stands under UMBFY, so "UMBFY Hub" reads "Hub".
+  return { ...packages, items: packages.items.map((p) => ({ ...p, name: p.name.replace(/^UMBFY\s+/i, "") })) };
 }
 
 export function fetchHubPackage(
@@ -440,6 +443,27 @@ export function fetchHubPackageDiagnostics(
   );
 }
 
+/** What the UMBFY header app lists. Built on the server from local caches only, so it never waits on the portal. */
+export interface HubNotificationsDto {
+  packages: HubPackageDto[];
+  isConnected: boolean;
+  isDevelopmentHost: boolean;
+  portalBaseUrl: string | null;
+  generatedUtc: string | null;
+}
+
+export async function fetchHubNotifications(getConfig: HubAuthConfigProvider, signal?: AbortSignal): Promise<HubNotificationsDto> {
+  const raw = await hubFetch<Record<string, unknown>>(getConfig, "notifications", { signal });
+  const packages = (raw.packages ?? raw.Packages ?? []) as Array<Record<string, unknown>>;
+  return {
+    packages: packages.map(normalizePackage),
+    isConnected: Boolean(raw.isConnected ?? raw.IsConnected ?? false),
+    isDevelopmentHost: Boolean(raw.isDevelopmentHost ?? raw.IsDevelopmentHost ?? false),
+    portalBaseUrl: (raw.portalBaseUrl ?? raw.PortalBaseUrl ?? null) as string | null,
+    generatedUtc: (raw.generatedUtc ?? raw.GeneratedUtc ?? null) as string | null,
+  };
+}
+
 /** ASP.NET Core default JSON uses camelCase; tolerate PascalCase in tests/mocks. */
 
 export function normalizeSummary(raw: Record<string, unknown>): HubSummaryDto {
@@ -476,6 +500,7 @@ export function normalizePackage(raw: Record<string, unknown>): HubPackageDto {
     capabilities: (raw.capabilities ?? raw.Capabilities ?? []) as string[],
     licenseStatus: (raw.licenseStatus ?? raw.LicenseStatus ?? null) as string | null,
     licensePlan: (raw.licensePlan ?? raw.LicensePlan ?? null) as string | null,
+    licenseSites: (raw.licenseSites ?? raw.LicenseSites ?? null) as number | null,
     manageSubscriptionUrl: (raw.manageSubscriptionUrl ?? raw.ManageSubscriptionUrl ?? null) as string | null,
     updateStatus: (raw.updateStatus ?? raw.UpdateStatus ?? null) as string | null,
     latestCompatibleVersion: (raw.latestCompatibleVersion ?? raw.LatestCompatibleVersion ?? null) as

@@ -64,6 +64,7 @@ public sealed class MediaOrderComposer : IComposer
         builder.Services.AddSingleton<IMediaUploadPolicy, MediaUploadPolicy>();
         builder.Services.AddSingleton<IMediaReplacementService, MediaReplacementService>();
         builder.Services.AddSingleton<IMediaInsightsService, MediaInsightsService>();
+        builder.Services.AddSingleton<MediaOrderForegroundActivity>();
         builder.Services.AddSingleton<IMediaIndexMaintenanceService, MediaIndexMaintenanceService>();
 
         // Smart Folder Import: per-request (the tree reader caches media type lookups for one request only).
@@ -76,6 +77,18 @@ public sealed class MediaOrderComposer : IComposer
         builder.AddNotificationAsyncHandler<MediaMovedNotification, MediaOrderMediaMovedNotificationHandler>();
         builder.AddNotificationAsyncHandler<MediaMovedToRecycleBinNotification, MediaOrderMediaMovedToRecycleBinNotificationHandler>();
         builder.AddNotificationAsyncHandler<MediaDeletedNotification, MediaOrderMediaDeletedNotificationHandler>();
+
+        // The index job stands aside while content or media is being changed (see MediaOrderForegroundActivity).
+        builder.AddNotificationHandler<ContentSavingNotification, MediaOrderForegroundActivityHandler>();
+        builder.AddNotificationHandler<ContentPublishingNotification, MediaOrderForegroundActivityHandler>();
+        builder.AddNotificationHandler<ContentUnpublishingNotification, MediaOrderForegroundActivityHandler>();
+        builder.AddNotificationHandler<ContentMovingNotification, MediaOrderForegroundActivityHandler>();
+        builder.AddNotificationHandler<ContentMovingToRecycleBinNotification, MediaOrderForegroundActivityHandler>();
+        builder.AddNotificationHandler<ContentDeletingNotification, MediaOrderForegroundActivityHandler>();
+        builder.AddNotificationHandler<MediaSavingNotification, MediaOrderForegroundActivityHandler>();
+        builder.AddNotificationHandler<MediaMovingNotification, MediaOrderForegroundActivityHandler>();
+        builder.AddNotificationHandler<MediaMovingToRecycleBinNotification, MediaOrderForegroundActivityHandler>();
+        builder.AddNotificationHandler<MediaDeletingNotification, MediaOrderForegroundActivityHandler>();
 
         builder.Services.DecorateMediaListViewService();
     }

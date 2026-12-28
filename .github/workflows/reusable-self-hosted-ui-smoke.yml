@@ -1,4 +1,4 @@
-name: Reusable self-hosted UI smoke
+name: Reusable Windows UI smoke
 
 on:
   workflow_call:
@@ -14,11 +14,8 @@ permissions:
 
 jobs:
   ui-smoke:
-    if: >
-      github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem' &&
-      (github.event_name != 'pull_request' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, Windows, umbfy-ci]
+    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
+    runs-on: windows-latest
     timeout-minutes: 120
     defaults:
       run:

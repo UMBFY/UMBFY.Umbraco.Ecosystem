@@ -42,6 +42,13 @@ public static class EcosystemEndpoints
         v1.MapGet("/installations/{id:guid}/licenses", ListInstallationLicensesAsync);
         v1.MapGet("/installations/{id:guid}/updates", GetInstallationUpdatesAsync);
 
+        // What a website has used of its plan's lifetime totals (e.g. created pages). Only ids and counts are sent.
+        const string Allowances = "/installations/{id:guid}/packages/{packageId}/allowances";
+        v1.MapGet(Allowances, GetAllowancesAsync);
+        v1.MapPost(Allowances + "/{key}/reserve", ReserveAllowanceAsync).WithMetadata(new RequestSizeLimitAttribute(16 * 1024));
+        v1.MapPost(Allowances + "/{key}/confirm", ConfirmAllowanceAsync).WithMetadata(new RequestSizeLimitAttribute(16 * 1024));
+        v1.MapPost(Allowances + "/{key}/release", ReleaseAllowanceAsync).WithMetadata(new RequestSizeLimitAttribute(16 * 1024));
+
         app.MapPost("/api/ecosystem/v1/payments/webhook", PaymentWebhookAsync)
             .RequireRateLimiting("api")
             .AllowAnonymous();
@@ -440,6 +447,79 @@ public static class EcosystemEndpoints
             .ConfigureAwait(false);
         return Results.Ok(items);
     }
+
+    private static async Task<IResult> GetAllowancesAsync(
+        Guid id,
+        string packageId,
+        HttpContext httpContext,
+        IAllowanceService allowances,
+        CancellationToken cancellationToken) =>
+        httpContext.GetInstallationId() != id
+            ? InstallationMismatch()
+            : Results.Ok(await allowances.GetAsync(id, packageId.Trim(), cancellationToken).ConfigureAwait(false));
+
+    private static Task<IResult> ReserveAllowanceAsync(
+        Guid id,
+        string packageId,
+        string key,
+        AllowanceReferencesRequest body,
+        HttpContext httpContext,
+        IAllowanceService allowances,
+        CancellationToken cancellationToken) =>
+        WithReferencesAsync(id, key, body, httpContext, async (allowanceKey, references) =>
+            Results.Ok(await allowances
+                .ReserveAsync(id, packageId.Trim(), allowanceKey, references, cancellationToken)
+                .ConfigureAwait(false)));
+
+    private static Task<IResult> ConfirmAllowanceAsync(
+        Guid id,
+        string packageId,
+        string key,
+        AllowanceReferencesRequest body,
+        HttpContext httpContext,
+        IAllowanceService allowances,
+        CancellationToken cancellationToken) =>
+        WithReferencesAsync(id, key, body, httpContext, async (allowanceKey, references) =>
+        {
+            await allowances.ConfirmAsync(id, packageId.Trim(), allowanceKey, references, cancellationToken).ConfigureAwait(false);
+            return Results.NoContent();
+        });
+
+    private static Task<IResult> ReleaseAllowanceAsync(
+        Guid id,
+        string packageId,
+        string key,
+        AllowanceReferencesRequest body,
+        HttpContext httpContext,
+        IAllowanceService allowances,
+        CancellationToken cancellationToken) =>
+        WithReferencesAsync(id, key, body, httpContext, async (allowanceKey, references) =>
+        {
+            await allowances.ReleaseAsync(id, packageId.Trim(), allowanceKey, references, cancellationToken).ConfigureAwait(false);
+            return Results.NoContent();
+        });
+
+    private static async Task<IResult> WithReferencesAsync(
+        Guid id,
+        string key,
+        AllowanceReferencesRequest body,
+        HttpContext httpContext,
+        Func<string, IReadOnlyList<string>, Task<IResult>> work)
+    {
+        if (httpContext.GetInstallationId() != id)
+        {
+            return InstallationMismatch();
+        }
+
+        string? allowanceKey = AllowanceRules.NormalizeKey(key);
+        (IReadOnlyList<string> references, string? error) = AllowanceRules.ReadReferences(body.References);
+        return allowanceKey is null || error is not null
+            ? Results.BadRequest(new { error = error ?? "Unknown allowance key." })
+            : await work(allowanceKey, references).ConfigureAwait(false);
+    }
+
+    private static IResult InstallationMismatch() =>
+        Results.Json(new { error = "Installation mismatch." }, statusCode: StatusCodes.Status403Forbidden);
 
     private static async Task<IResult> GetInstallationUpdatesAsync(
         Guid id,

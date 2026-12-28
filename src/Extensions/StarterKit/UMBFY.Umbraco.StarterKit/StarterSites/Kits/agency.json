@@ -675,11 +675,11 @@
       },
       {
         "type": "cta",
-        "heading": "Have a project in mind?",
-        "description": "Tell us about your goals — we reply within one working day.",
+        "heading": "Let's make your next launch count",
+        "description": "Book a free 30-minute intro call. We'll share honest first ideas for your brand, with no pitch deck and no obligation.",
         "buttons": [
           {
-            "label": "Start a project",
+            "label": "Book an intro call",
             "style": "secondary",
             "page": "contact",
             "size": "large"

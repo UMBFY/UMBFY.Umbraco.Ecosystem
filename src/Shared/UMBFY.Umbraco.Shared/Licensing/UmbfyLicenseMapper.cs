@@ -40,6 +40,8 @@ public static class UmbfyLicenseMapper
             PlanName = license.PlanName,
             ManageSubscriptionUrl = license.ManageSubscriptionUrl,
             Capabilities = license.Capabilities?.Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c.Trim()).ToArray(),
+            SiteAllowance = license.SiteAllowance,
+            Limits = license.Limits,
         };
     }
 

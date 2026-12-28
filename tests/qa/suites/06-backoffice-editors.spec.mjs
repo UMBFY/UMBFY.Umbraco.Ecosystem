@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { signIn, backofficeOrigin } from "../lib/backoffice.mjs";
+import { signIn, openBackoffice } from "../lib/backoffice.mjs";
 
 /**
  * The backoffice half: the package's dashboards must load inside Umbraco, its property editors must all be
@@ -8,11 +8,13 @@ import { signIn, backofficeOrigin } from "../lib/backoffice.mjs";
 test.describe("Backoffice", () => {
   test.describe.configure({ mode: "serial" });
 
-  // The dashboards are tabs of Umbraco's own Content section, reached by their manifest pathname.
+  // Setting up websites is a tab of Umbraco's own Content section; the management pages are in the UMBFY section.
   const dashboards = [
-    ["getting-started", "umbfy-sk-getting-started"],
-    ["starter-sites", "umbfy-starter-sites-dashboard"],
-    ["component-playground", "umbfy-component-playground"],
+    ["section/content/dashboard/getting-started", "umbfy-sk-getting-started"],
+    ["section/content/dashboard/starter-sites", "umbfy-starter-sites-dashboard"],
+    ["section/umbfy/starter-kit/form-submissions", "umbfy-sk-form-submissions"],
+    ["section/umbfy/starter-kit/licence", "umbfy-sk-licence-page"],
+    ["section/umbfy/starter-kit/installation", "umbfy-sk-installation-page"],
   ];
 
   test("the Starter Kit dashboards load inside Umbraco @critical", async ({ page }) => {
@@ -22,7 +24,7 @@ test.describe("Backoffice", () => {
     await signIn(page);
 
     for (const [pathname, tag] of dashboards) {
-      await page.goto(`${backofficeOrigin()}/umbraco/section/content/dashboard/${pathname}`, { waitUntil: "domcontentloaded" });
+      await openBackoffice(page, pathname);
       // The dashboard is a custom element: it has rendered once it puts something on the page.
       await expect(page.locator(tag).first(), `${pathname} did not render ${tag}`).toBeAttached({ timeout: 45_000 });
       // Attached is not rendered: the element must also put something on the screen.

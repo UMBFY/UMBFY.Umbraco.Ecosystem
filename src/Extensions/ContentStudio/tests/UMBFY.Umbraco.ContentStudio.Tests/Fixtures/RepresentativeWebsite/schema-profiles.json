@@ -1,0 +1,90 @@
+{
+  "fingerprint": "fixture-representative-website-v1",
+  "siteRootKey": "11111111-1111-1111-1111-111111111111",
+  "documentTypes": [
+    {
+      "key": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001",
+      "alias": "umbfySvcHome",
+      "name": "Service homepage",
+      "isElement": false,
+      "properties": [
+        { "alias": "pageTitle", "kind": "shortText", "supported": true, "mandatory": true, "propertyEditorAlias": "Umbraco.TextBox" },
+        { "alias": "standfirst", "kind": "shortText", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.TextBox" },
+        { "alias": "mainBody", "kind": "richText", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.TinyMCE" },
+        { "alias": "seoTitle", "kind": "shortText", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.TextBox" },
+        { "alias": "metaDescription", "kind": "longText", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.TextArea" },
+        { "alias": "ogTitle", "kind": "shortText", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.TextBox" },
+        { "alias": "ogDescription", "kind": "longText", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.TextArea" },
+        { "alias": "pageLayout", "kind": "blockGrid", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.BlockGrid" },
+        { "alias": "canonicalUrl", "kind": "shortText", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.TextBox" },
+        { "alias": "legacyWidget", "kind": "unsupported", "supported": false, "mandatory": false, "propertyEditorAlias": "Vendor.CustomWidget" }
+      ]
+    },
+    {
+      "key": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0002",
+      "alias": "umbfySvcListing",
+      "name": "Service listing",
+      "isElement": false,
+      "properties": [
+        { "alias": "pageTitle", "kind": "shortText", "supported": true, "mandatory": true, "propertyEditorAlias": "Umbraco.TextBox" },
+        { "alias": "introText", "kind": "longText", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.TextArea" },
+        { "alias": "seoTitle", "kind": "shortText", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.TextBox" },
+        { "alias": "metaDescription", "kind": "longText", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.TextArea" },
+        { "alias": "listingGrid", "kind": "blockGrid", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.BlockGrid" }
+      ]
+    },
+    {
+      "key": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0003",
+      "alias": "umbfySvcDetail",
+      "name": "Service detail",
+      "isElement": false,
+      "properties": [
+        { "alias": "pageTitle", "kind": "shortText", "supported": true, "mandatory": true, "propertyEditorAlias": "Umbraco.TextBox" },
+        { "alias": "supportingHeading", "kind": "shortText", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.TextBox" },
+        { "alias": "serviceBody", "kind": "richText", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.TinyMCE" },
+        { "alias": "seoTitle", "kind": "shortText", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.TextBox" },
+        { "alias": "metaDescription", "kind": "longText", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.TextArea" },
+        { "alias": "ctaLabel", "kind": "shortText", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.TextBox" },
+        { "alias": "ctaDestination", "kind": "contentPicker", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.ContentPicker" },
+        { "alias": "unmappedNote", "kind": "longText", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.TextArea" }
+      ]
+    },
+    {
+      "key": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0004",
+      "alias": "umbfySvcArticle",
+      "name": "Service blog article",
+      "isElement": false,
+      "properties": [
+        { "alias": "headline", "kind": "shortText", "supported": true, "mandatory": true, "propertyEditorAlias": "Umbraco.TextBox" },
+        { "alias": "articleText", "kind": "richText", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.TinyMCE" },
+        { "alias": "seoTitle", "kind": "shortText", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.TextBox" },
+        { "alias": "metaDescription", "kind": "longText", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.TextArea" },
+        { "alias": "socialTitle", "kind": "shortText", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.TextBox" },
+        { "alias": "socialDescription", "kind": "longText", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.TextArea" }
+      ]
+    },
+    {
+      "key": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0005",
+      "alias": "umbfySvcContact",
+      "name": "Contact page",
+      "isElement": false,
+      "properties": [
+        { "alias": "pageTitle", "kind": "shortText", "supported": true, "mandatory": true, "propertyEditorAlias": "Umbraco.TextBox" },
+        { "alias": "contactIntro", "kind": "longText", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.TextArea" },
+        { "alias": "seoTitle", "kind": "shortText", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.TextBox" },
+        { "alias": "metaDescription", "kind": "longText", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.TextArea" },
+        { "alias": "officeMap", "kind": "unsupported", "supported": false, "mandatory": false, "propertyEditorAlias": "Vendor.MapEmbed" }
+      ]
+    },
+    {
+      "key": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbb0001",
+      "alias": "umbfySvcCard",
+      "name": "Service card (element)",
+      "isElement": true,
+      "properties": [
+        { "alias": "cardHeading", "kind": "shortText", "supported": true, "mandatory": true, "propertyEditorAlias": "Umbraco.TextBox" },
+        { "alias": "cardBody", "kind": "longText", "supported": true, "mandatory": false, "propertyEditorAlias": "Umbraco.TextArea" }
+      ]
+    }
+  ]
+}

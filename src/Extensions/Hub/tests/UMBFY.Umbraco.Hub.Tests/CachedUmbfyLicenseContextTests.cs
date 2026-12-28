@@ -169,10 +169,45 @@ public sealed class CachedUmbfyLicenseContextTests
         Assert.Equal(UmbfyLicenseState.Active, again.State);
     }
 
+    [Fact]
+    public async Task An_outage_keeps_the_licence_with_its_numbers_and_is_not_asked_about_again_at_once()
+    {
+        var client = new FakeClient
+        {
+            Licenses =
+            [
+                new UmbfyInstallationLicenseDto
+                {
+                    PackageId = "UMBFY.Umbraco.ContentStudio",
+                    ProductName = "Content Studio",
+                    PlanName = "Agency",
+                    Status = "Active",
+                    HumanStatus = "Active",
+                    SiteAllowance = 8,
+                    Limits = new Dictionary<string, int> { ["pages"] = 20 },
+                },
+            ],
+        };
+        var sut = new CachedUmbfyLicenseContext(
+            client, Options.Create(new UmbfyEcosystemOptions()), NullLogger<CachedUmbfyLicenseContext>.Instance);
+        await sut.GetAsync("UMBFY.Umbraco.ContentStudio");
+
+        client.ThrowOnLicenses = true;
+        await sut.RefreshAsync();
+        int calls = client.LicenceCalls;
+        UmbfyLicenseInfo info = await sut.GetAsync("UMBFY.Umbraco.ContentStudio");
+        await sut.GetAsync("UMBFY.Umbraco.ContentStudio");
+
+        Assert.True(info.IsUsable);
+        Assert.Equal(("Agency", 8, 20), (info.PlanName, info.SiteAllowance, info.Limits?["pages"]));
+        Assert.Equal(calls, client.LicenceCalls);
+    }
+
     private sealed class FakeClient : IUmbfyEcosystemClient
     {
         public IReadOnlyList<UmbfyInstallationLicenseDto> Licenses { get; set; } = [];
         public bool ThrowOnLicenses { get; set; }
+        public int LicenceCalls { get; private set; }
 
         public Task<UmbfyInstallationRegistrationResult> RegisterInstallationAsync(
             UmbfyInstallationRegistrationRequest request,
@@ -197,6 +232,7 @@ public sealed class CachedUmbfyLicenseContextTests
         public Task<IReadOnlyList<UmbfyInstallationLicenseDto>> GetInstallationLicensesAsync(
             CancellationToken cancellationToken = default)
         {
+            LicenceCalls++;
             if (ThrowOnLicenses)
             {
                 throw new HttpRequestException("ecosystem down");

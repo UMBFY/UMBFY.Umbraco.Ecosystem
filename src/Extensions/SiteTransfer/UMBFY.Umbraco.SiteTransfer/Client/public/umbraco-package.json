@@ -1,0 +1,20 @@
+{
+  "id": "UMBFY.Umbraco.SiteTransfer",
+  "name": "UMBFY Site Transfer",
+  "version": "1.0.0-rc.1",
+  "allowTelemetry": true,
+  "extensions": [
+    {
+      "name": "UMBFY Site Transfer Bundle",
+      "alias": "UMBFY.SiteTransfer.Bundle",
+      "type": "bundle",
+      "js": "/App_Plugins/UMBFY.SiteTransfer/umbfy-site-transfer.js"
+    },
+    {
+      "name": "UMBFY Site Transfer Entrypoint",
+      "alias": "UMBFY.SiteTransfer.Entrypoint",
+      "type": "backofficeEntryPoint",
+      "js": "/App_Plugins/UMBFY.SiteTransfer/umbfy-site-transfer.js"
+    }
+  ]
+}

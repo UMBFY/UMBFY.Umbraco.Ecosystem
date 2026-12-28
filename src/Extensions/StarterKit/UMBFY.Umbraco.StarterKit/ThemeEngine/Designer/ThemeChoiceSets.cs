@@ -29,7 +29,11 @@ public sealed record ThemeChoiceSet(
     Guid Key,
     IReadOnlyList<string> Values,
     string? Visual = null,
-    string? EditorUi = null);
+    string? EditorUi = null)
+{
+    /// <summary>Optional visual mode understood by a dedicated editor rather than a fixed picture set.</summary>
+    public string? EditorMode { get; init; }
+}
 
 /// <summary>
 /// The allowed-value sets of the native theme dropdowns. Each one mirrors what
@@ -46,7 +50,7 @@ public static class ThemeChoiceSets
     [
         new("dark-mode", "UMBFY - Dark Mode", Key("01"), ["off", "auto"],
             "dark-mode"),
-        new("font-hosting", "UMBFY - Font Hosting", Key("02"), ["google", "self"],
+        new("font-hosting", "UMBFY - Font Hosting", Key("02"), ["self", "google"],
             "font-hosting"),
         // 0.105: the shape of a section gradient; empty paints linear, as every gradient did before.
         new("gradient-type", "UMBFY - Gradient Shape", Key("3c"), ["linear", "radial", "conic"],
@@ -166,7 +170,7 @@ public static class ThemeChoiceSets
             ["none", "soft", "medium", "strong"],
             "section-shadow"),
         new("section-style-scheme", "UMBFY - Section Style Colours", Key("29"), [.. ColorSchemes.BuiltIn.Select(s => s.Id)],
-            EditorUi: PropertyEditors.PropertyEditorCatalog.SchemePicker),
+            EditorUi: PropertyEditors.PropertyEditorCatalog.SectionSurfacePicker) { EditorMode = "section-surface-colours" },
         new(
             "section-style-gap",
             "UMBFY - Section Style Inner Spacing",

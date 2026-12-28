@@ -113,7 +113,7 @@ The `design` value is a small JSON document of *choices*, not CSS. Every value i
 | Section | Values |
 | --- | --- |
 | `colors` | `primary` (required), `secondary`/`accent`/`text`/`heading`/`primaryHover`/`linkHover`/`dark` (`null` = derived), `background`: `white`, `warm`, `cool`, `tinted` or a hex colour |
-| `fonts` | Font ids: `system:sans`, `system:serif`, `system:humanist`, `system:geometric`, `system:transitional`, `system:old-style`, `system:mono`, about 77 `google:*` fonts (sans, serif, display and monospace), or `custom` with a family name, a fallback category and up to 8 uploaded `.woff2`/`.woff` files (`/media/…`); headings and body text can each use a different custom font. `hosting`: `google` or `self` |
+| `fonts` | Font ids: `system:sans`, `system:serif`, `system:humanist`, `system:geometric`, `system:transitional`, `system:old-style`, `system:mono`, about 77 `google:*` fonts (sans, serif, display and monospace), or `custom` with a family name, a fallback category and up to 8 uploaded `.woff2`/`.woff` files (`/media/…`); headings and body text can each use a different custom font. `hosting`: `self` (default) or `google` |
 | `type` | `baseSize` 15–20 px; `scale` `compact` (1.2), `balanced` (1.25), `dramatic` (1.333); `headingWeight` 400–800; `lineHeight` `tight`, `normal`, `relaxed` |
 | `shape` | `corners` `sharp`, `soft`, `rounded`, `extra`; `buttons` `square`, `rounded`, `pill`; `buttonCase`; `shadows` `none`, `subtle`, `strong` |
 | `layout` | `width` `narrow`, `standard`, `wide`, `fluid`; `density` `compact`, `balanced`, `airy`; schema 2: `sectionWidth`, `headingAlign` |
@@ -157,6 +157,7 @@ Publishing a Theme with a blocking failure is cancelled with a message naming th
   - Publishing a change produces a new hash, so no cache purge is needed.
 - The CSS is scoped to `[data-umbfy-theme="umbfy.design.{nodeKey:N}"]`. Page-level Themes therefore apply to one page without affecting the rest of the site.
 - **Google fonts:**
+  - The default is `self`. Loading from Google sends every visitor's IP address to Google before any cookie choice.
   - With `hosting: google`, one `<link>` to Google Fonts is added, with `preconnect` hints.
   - With `hosting: self`, the CSS and `.woff2` files are downloaded once and stored as `fonts/g-{hash}.css` and `fonts/*.woff2` through the asset storage provider, then served from `/assets/umbfy/fonts/`. Visitors' browsers never contact Google (GDPR).
   - If the download fails, the page links Google instead and logs a warning. The copy is retried after 5 minutes.
@@ -570,8 +571,11 @@ owns a bounded registry of them, like Content Styles and Button Styles.
   It is edited in the **Base content section** group at the top of the Sections tab: native fields (Colours,
   Gradient from / to / angle, Padding, Frame, Corners, Shadow, Text alignment), not an entry in the collection,
   so it cannot be deleted, renamed or reordered. Edit it and it is stored as the registry's first entry, keeps
-  being the style every named style inherits from, and a block that picks it then carries its classes — until
-  then, picking it still adds nothing, exactly as before.
+  being the style every named style inherits from, and its classes go on every page band that leaves Section
+  style on "Theme default" as well as on a block that picks it by name — until then, it adds nothing, exactly
+  as before. A band is a top-level block of the page's content: `UmbfyBlockRenderer` sets
+  `IActiveSectionStyles.ContentBand` just before each block is mapped, so a block inside a Columns or Section
+  area, a header or footer row and an embedded block never take the base a second time.
 - **Named styles have stable ids.** `umbfy-s1`, `umbfy-s2`, … allocated by `StyleRegistry` with a monotonic
   `nextId`; a deleted style's number is never reused, so stored content never silently picks up a different look.
   The soft limit is 48 per registry; renaming a style does not change its id.
@@ -750,6 +754,13 @@ weight. The theme owns a bounded registry of them, the same shape as the section
   Buttons tab — native fields, not an entry in the collection, so it cannot be deleted, renamed or reordered.
   A theme that never edits it keeps the model's own solid brand button, so an upgraded site compiles the CSS it
   already had.
+- **"Theme default" on a button is the Base Button.** It renders `umbfy-btn--primary umbfy-btn--umbfy-button-default`,
+  so the Base Button's rules apply and a theme that never edited it still shows Primary. A stored value with no look,
+  and the `{"variant":"primary"}` with no mode that older content and starter sites saved, both count as Theme
+  default (`ButtonGroupResolver.IsThemeDefault`, mirrored by the picker's `currentLook`), so the card the editor
+  sees selected is the button the page draws. New starter websites seed their main buttons as Theme default. A
+  button's own Size and Shape win over its style (`umbfy-btn--sized`, `umbfy-btn--shape-*`); "Default" corners are
+  `umbfy-btn--shape-theme`, which follows Button corners.
 - **Inheritance is real, one property at a time.** A named style's empty field takes the base's value as the
   entry is read (`ThemeRecipeProjection`), because Kind and Colours are not nullable on the recipe and emptiness
   is only visible while the entry is still the editor's JSON. An explicit choice always wins, `normal` included:

@@ -104,7 +104,9 @@ test.describe("Keyboard and ARIA on the interactive components (#268)", () => {
   });
 
   test("carousel: its controls are real buttons, named, reachable and they move the track", async ({ page }) => {
-    await page.goto(`${siteOrigin()}${await pageFor(page, "carousel")}`, { waitUntil: "domcontentloaded" });
+    // umbfy-enhance.js imports the carousel script after the document has loaded, and until it runs the controls
+    // are hidden: wait for the page's scripts, or a cold host makes this a race the visitor never sees.
+    await page.goto(`${siteOrigin()}${await pageFor(page, "carousel")}`, { waitUntil: "networkidle" });
     const carousel = page.locator(PATTERNS.carousel).first();
     const next = carousel.locator("[data-umbfy-carousel-next]");
     const prev = carousel.locator("[data-umbfy-carousel-prev]");
@@ -139,6 +141,7 @@ test.describe("Keyboard and ARIA on the interactive components (#268)", () => {
       return last;
     };
 
+    await expect(next, "the carousel controls are still hidden at a width where the track scrolls").toBeVisible();
     await next.focus();
     await expect(next).toBeFocused();
     await page.keyboard.press("Enter");
@@ -152,7 +155,9 @@ test.describe("Keyboard and ARIA on the interactive components (#268)", () => {
   });
 
   test("lightbox: Enter opens it, focus lands inside, Escape closes it and focus returns", async ({ page }) => {
-    await page.goto(`${siteOrigin()}${await pageFor(page, "lightbox")}`, { waitUntil: "domcontentloaded" });
+    // Until umbfy-lightbox.js has run, Enter on the link opens the picture itself, which is the right behaviour
+    // without JavaScript: wait for the page's scripts before testing the viewer.
+    await page.goto(`${siteOrigin()}${await pageFor(page, "lightbox")}`, { waitUntil: "networkidle" });
     const zoom = page.locator("a[data-umbfy-lightbox-item]").first();
     await expect(zoom).toHaveCount(1);
 

@@ -396,7 +396,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
             contentType.RemovePropertyGroup(items.Alias);
             Attempt<ContentTypeOperationStatus> update =
-                await _contentTypes.UpdateAsync(contentType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+                await UpdateTypeAsync(contentType).ConfigureAwait(false);
             if (update.Success)
             {
                 created.Add(contentType.Alias + ":items-tab-retired");

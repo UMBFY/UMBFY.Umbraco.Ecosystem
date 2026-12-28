@@ -14,12 +14,13 @@ Style preferences that are not listed here are suggestions, never blockers.
 ## Security and privacy (Blocker)
 
 - **R-SEC-1** No secrets in the diff: keys, PEMs, tokens, connection strings, `deploy/docker/.env` or `secrets/`, QA credentials.
+  One exception, by path and content in `guard-commit.sh` and `verify.sh`: the Site Transfer test licence key.
 - **R-SEC-2** Every backoffice/API endpoint has the right authorisation (backoffice policy, `PortalBearer` vs `AdminBearer`); no anonymous mutation.
 - **R-SEC-3** User identity comes from the authenticated principal, never from request data.
 - **R-SEC-4** Output is encoded; rich text sanitised; URLs from content or third parties validated against an allow-list before rendering or fetching (SSRF).
 - **R-SEC-5** Secrets and tokens are never logged, rendered, or returned by APIs; integration secrets are protected (config or Data Protection).
 - **R-SEC-6** Licence verification can't be bypassed: no trusting test keys in Production, no accepting unsigned/tampered payloads, feature keys unchanged.
-- **R-SEC-7** Environment Manager mutation stays deny-by-default behind every gate.
+- **R-SEC-7** Site Transfer mutation stays deny-by-default behind every gate.
 - **R-SEC-8** Editor- or third-party-supplied HTML/script never renders in the site's origin: only via HTML Embed's opaque-origin `srcdoc` sandbox (no `allow-same-origin`), behind its editor-group guard (ADR-0017).
 
 ## Architecture (Blocker)

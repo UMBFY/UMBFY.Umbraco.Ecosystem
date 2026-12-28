@@ -1,0 +1,39 @@
+# Disposable SQL Server for Content Studio M3.7B local runtime validation only.
+# Does NOT overwrite docker-compose.sqlserver.yml (shared Ecosystem defaults on 1433).
+#
+# Password: set MSSQL_SA_PASSWORD in the environment (or a local .env that is never committed).
+# Example (shell only — do not commit):
+#   export MSSQL_SA_PASSWORD='…'
+#   docker compose -f docker-compose.content-studio-validation.yml up -d
+#
+# Preferred helpers:
+#   scripts/content-studio-validation/Start-ContentStudioSqlServer.ps1
+#   scripts/content-studio-validation/Start-ContentStudioSqlServer.sh
+#
+# Reuses container name umbfy-cs-validation-sql on host port 14333 by default.
+# Also accepts an already-running umbfy-cs-m37b-sql on the same port when -ReuseEnvironment.
+
+services:
+  content-studio-validation-sql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: umbfy-cs-validation-sql
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in the environment}"
+    ports:
+      - "${CONTENT_STUDIO_SQL_HOST_PORT:-14333}:1433"
+    volumes:
+      - umbfy_cs_validation_mssql:/var/opt/mssql
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q \"SELECT 1\" || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+volumes:
+  umbfy_cs_validation_mssql:

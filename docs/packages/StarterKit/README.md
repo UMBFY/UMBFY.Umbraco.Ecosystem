@@ -2,7 +2,7 @@
 
 Reusable website-building platform for Umbraco. The official UMBFY company website will consume this package later from a separate repository via versioned NuGet packages.
 
-**Package:** `0.105.0`. What shipped when: [CHANGELOG](../../../src/Extensions/StarterKit/CHANGELOG.md); phases: [roadmap](#roadmap). Latest end-to-end QA: [QA-REPORT-0.99.0-E2E-FULL-VALIDATION.md](./QA-REPORT-0.99.0-E2E-FULL-VALIDATION.md). MCP setup: [BACKOFFICE-MCP.md](./BACKOFFICE-MCP.md).
+**Package:** `0.106.0`. What shipped when: [CHANGELOG](../../../src/Extensions/StarterKit/CHANGELOG.md); phases: [roadmap](#roadmap). Latest end-to-end QA: [QA-REPORT-0.99.0-E2E-FULL-VALIDATION.md](./QA-REPORT-0.99.0-E2E-FULL-VALIDATION.md). MCP setup: [BACKOFFICE-MCP.md](./BACKOFFICE-MCP.md).
 
 **V1 release programme (epic [#430](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/issues/430)):** scope freeze, component acceptance matrix and the binding migration contract live in [SK-R01-AUDIT-MATRIX.md](./SK-R01-AUDIT-MATRIX.md). Read it before changing theme persistence, headings, section styles or component schema.
 
@@ -12,7 +12,7 @@ The editor-side contract these milestones build against is
 [DESIGN-RESOLUTION.md](DESIGN-RESOLUTION.md) (ADR-0022) states which level of the design system wins, per
 property; it is the single precedence model.
 
-**Start here:** [GETTING-STARTED.md](./GETTING-STARTED.md) (setup checklist and Help) · [STARTER-SITES.md](./STARTER-SITES.md) (one-click websites) · [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md) (settings, navigation, designs) · [WEBSITE-SETTINGS.md](./WEBSITE-SETTINGS.md) (multi-site, domains) · [SITE-BUILDER.md](./SITE-BUILDER.md) (developers) · [EDITOR-GUIDE.md](./EDITOR-GUIDE.md) (content editors)
+**Start here:** [GETTING-STARTED.md](./GETTING-STARTED.md) (setup checklist and Help) · [STARTER-SITES.md](./STARTER-SITES.md) (one-click websites) · [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md) (settings, navigation, designs) · [WEBSITE-SETTINGS.md](./WEBSITE-SETTINGS.md) (multi-site, domains) · [MULTILINGUAL.md](./MULTILINGUAL.md) (languages) · [SITE-BUILDER.md](./SITE-BUILDER.md) (developers) · [EDITOR-GUIDE.md](./EDITOR-GUIDE.md) (content editors)
 
 ## Product purpose
 
@@ -232,10 +232,10 @@ closes only with the release-candidate evidence it asks for (both Umbraco channe
 | #270 | Header burger menu and mobile Bottom Dock | Built (mobile navigation, 0.95 Bottom Dock); browser evidence on Umbraco 17.9 and 18.4 (RELEASE-GATES §21) |
 | #271 | Maps and locations | Built (0.96 Map & Location); browser evidence on Umbraco 17.9 and 18.4 (RELEASE-GATES §21) |
 | #272 | Safe Embed and approved widgets | Built (0.97 Safe Embed, 0.101 HTML Embed, ADR-0017); browser evidence on Umbraco 17.9 and 18.4 (RELEASE-GATES §21) |
-| #265 | Release-candidate audit and component acceptance matrix | Open |
-| #266 | Fresh NuGet install and upgrade regression, Umbraco 17/18 | Open (CI runs `starter-kit-cms-validation` on every PR) |
-| #268 | Security, accessibility, SEO and performance gates | Open |
-| #269 | NuGet and Marketplace release preparation | In progress (versions synced in 0.103) |
+| #265 | Release-candidate audit and component acceptance matrix | 0.106.0 RC: every Accepted design (159) found in the browser on Umbraco 17.9 and 18.4, gallery of 161 pictures (RELEASE-GATES §25). Open until you review the gallery |
+| #266 | Fresh NuGet install and upgrade regression, Umbraco 17/18 | Evidence complete locally on 17.9 and 18.4: a fresh install with Shared/Hub from nuget.org, first and second website, publish, restart (RELEASE-GATES §23); upgrade 0.104 → 0.105 with real content (gate 10). Open until CI runs it |
+| #268 | Security, accessibility, SEO and performance gates | Gates added in #512 (versioned asset URLs, anti-spam, first paint; RELEASE-GATES §24). Open until CI runs them |
+| #269 | NuGet and Marketplace release preparation | Package checks pass on `develop` 0.106.0, dependencies resolve from nuget.org, no source maps shipped (FIRST-PUBLICATION, "Starter Kit"). Bumped to 0.106.0; waits on your publish |
 | #273 | UMBFY website pilot on the packaged kit | Open |
 
 ### Next

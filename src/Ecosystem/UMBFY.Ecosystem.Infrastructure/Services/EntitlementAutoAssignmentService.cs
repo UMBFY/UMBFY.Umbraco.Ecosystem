@@ -39,6 +39,12 @@ public sealed class EntitlementAutoAssignmentService : IEntitlementAutoAssignmen
                 return default;
             }
 
+            // Free licences go only to the websites that have the package, one by one (FreePlanService).
+            if (entitlement.SourceType == EntitlementSourceType.FreePlan)
+            {
+                return new EntitlementAutoAssignmentResult(0, 0, 0);
+            }
+
             // A bundle entitlement is a container: what licenses a site is the entitlement for each
             // plan it includes, every one of them for a real package. Assigning the bundle itself
             // would spend a place and issue a licence whose product no installed package matches.
@@ -63,11 +69,13 @@ public sealed class EntitlementAutoAssignmentService : IEntitlementAutoAssignmen
 
             // A site already covered for this product by any entitlement is not a candidate, so a
             // second plan for the same product does not quietly consume its capacity on a site that
-            // is licensed already.
+            // is licensed already. A free licence does not count: a website on the free plan is exactly
+            // the one a bought plan is for.
             List<Guid> coveredForProduct = await _db.EntitlementAssignments
                 .Where(x => x.OrganizationId == entitlement.OrganizationId)
                 .Join(
                     _db.Entitlements.Where(e => e.ProductId == entitlement.ProductId
+                        && e.SourceType != EntitlementSourceType.FreePlan
                         && (e.Status == EntitlementStatus.Active || e.Status == EntitlementStatus.Grace)),
                     assignment => assignment.EntitlementId,
                     other => other.Id,

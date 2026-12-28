@@ -13,8 +13,7 @@ test("administrator opens the installed Content Guard dashboard", async ({ page 
 
   await login(page);
   await page.goto("/umbraco/section/content/dashboard/content-guard");
-  await expect(page.getByText("UMBFY Content Guard").first()).toBeVisible();
-  await expect(page.getByText("Content Health").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Content Health", level: 1 })).toBeVisible();
   await capture(page, testInfo, "result");
 });
 

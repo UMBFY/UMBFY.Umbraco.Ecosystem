@@ -8,6 +8,8 @@
   const galleries = document.querySelectorAll("[data-umbfy-lightbox]");
   if (galleries.length === 0 || typeof HTMLDialogElement !== "function") return;
 
+  // The website's own translations (Translation › Umbfy.Forms); without them the English texts below are used.
+  const texts = JSON.parse(document.getElementById("umbfy-texts")?.textContent || "{}");
   let dialog, image, caption, counter, prev, next;
   let items = [];
   let index = 0;
@@ -28,7 +30,7 @@
   const build = () => {
     dialog = document.createElement("dialog");
     dialog.className = "umbfy-lightbox";
-    dialog.setAttribute("aria-label", "Image viewer");
+    dialog.setAttribute("aria-label", texts.imageViewer ?? "Image viewer");
     const figure = document.createElement("figure");
     figure.className = "umbfy-lightbox__figure";
     image = document.createElement("img");
@@ -40,9 +42,9 @@
     counter = document.createElement("p");
     counter.className = "umbfy-lightbox__counter";
     counter.setAttribute("aria-live", "polite");
-    prev = button("umbfy-lightbox__prev", "Previous image", "‹");
-    next = button("umbfy-lightbox__next", "Next image", "›");
-    const close = button("umbfy-lightbox__close", "Close", "×");
+    prev = button("umbfy-lightbox__prev", texts.previousImage ?? "Previous image", "‹");
+    next = button("umbfy-lightbox__next", texts.nextImage ?? "Next image", "›");
+    const close = button("umbfy-lightbox__close", texts.close ?? "Close", "×");
     close.autofocus = true; // the first thing a keyboard or screen reader user lands on
     dialog.append(figure, counter, prev, next, close);
     document.body.append(dialog);

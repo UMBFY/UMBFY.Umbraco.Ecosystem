@@ -11,6 +11,12 @@ public static class HubAccessEvaluator
 
     public static bool CanConfigure(IUser? user) => HasSectionAccess(user);
 
+    /// <summary>
+    /// The header app's notifications (updates, licences, package health) go to the people who can act on them: users
+    /// with the UMBFY section, the same rule as its manifest condition.
+    /// </summary>
+    public static bool CanSeeNotifications(IUser? user) => HasSectionAccess(user);
+
     /// <summary>Authenticated users with Hub section access may submit feedback.</summary>
     public static bool CanSubmitFeedback(IUser? user) => HasSectionAccess(user);
 

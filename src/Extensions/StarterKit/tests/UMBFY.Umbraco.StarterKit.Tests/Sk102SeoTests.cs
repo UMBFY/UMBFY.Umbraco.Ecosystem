@@ -8,6 +8,7 @@ using UMBFY.Umbraco.StarterKit.Licensing;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Seo;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Site;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Web;
 using UMBFY.Umbraco.StarterKit.StarterSites;
 using Xunit;
@@ -388,4 +389,17 @@ public sealed class Sk102SeoTests
         StarterSiteBlueprint blank = new EmbeddedStarterSiteCatalog().Find("blank")!;
         Assert.Contains(blank.Home.SelfAndDescendants(), p => p.Ref == "site-map" && p.Blocks.OfType<JsonObject>().Any(b => (string?)b["type"] == "siteMap"));
     }
+
+    [Theory]
+    [InlineData(null, "Services", "What we do", false, "What we do | Acme")]
+    [InlineData("  ", "Services", "Services", false, "Services | Acme")]
+    [InlineData("Services", "Services", "What we do", false, "Services | Acme")]
+    [InlineData("services ", "Services", "Services", false, "services | Acme")]
+    [InlineData("Bike repair in Pune", "Services", "Services", false, "Bike repair in Pune")]
+    [InlineData(null, "Home", "Home", true, "Acme")]
+    [InlineData("Home", "Home", "Home", true, "Acme")]
+    [InlineData("Acme, bikes for everyone", "Home", "Home", true, "Acme, bikes for everyone")]
+    public void PageTitle_AddsTheSiteName_UnlessAnEditorWroteATitle(
+        string? metaTitle, string pageName, string navigationLabel, bool isHome, string expected) =>
+        Assert.Equal(expected, UmbfySiteContextFactory.PageTitle(metaTitle, pageName, navigationLabel, "Acme", isHome));
 }

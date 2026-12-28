@@ -39,6 +39,24 @@ export interface PortalSubscription {
   validUntil?: string | null;
   reason?: string | null;
   manageSubscriptionUrl?: string | null;
+  /** The plan's lifetime totals for this website (a free plan's limits); empty when nothing is limited. */
+  limits?: PlanLimit[];
+}
+
+/** One limit of the plan, e.g. "New websites: 1 of 1 used". `used` is null when the portal could not be asked. */
+export interface PlanLimit {
+  key: string;
+  name: string;
+  limit: number;
+  used?: number | null;
+  remaining?: number | null;
+}
+
+/** "1 of 1 used", or "up to 10" when the portal could not say what is used. */
+export function describeLimit(limit: PlanLimit): string {
+  return limit.used === null || limit.used === undefined
+    ? `up to ${limit.limit}`
+    : `${limit.used} of ${limit.limit} used`;
 }
 
 /** Where a host's plan comes from. */

@@ -40,6 +40,22 @@
     document.cookie = `${COOKIE}=${value}; Max-Age=${MAX_AGE}; Path=/; SameSite=Lax${secure}`;
   };
 
+  // Cookies the analytics and advertising tools leave on this website. A visitor who withdraws consent (or rejects
+  // after an earlier yes) gets rid of them; only cookies readable by this page can be removed.
+  const TOOL_COOKIES = {
+    analytics: /^(_ga|_ga_.+|_gid|_gat.*|_pk_.+|_clck|_clsk|_hj.+)$/,
+    marketing: /^(_fbp|_fbc|_gcl_.+|_gac_.+|_ttp|_tt_.+|li_fat_id)$/,
+  };
+  const forget = (state) => {
+    const labels = location.hostname.split(".");
+    const domains = ["", ...labels.map((_, i) => labels.slice(i).join(".")).filter((d) => d.includes("."))];
+    for (const name of document.cookie.split("; ").map((c) => c.split("=")[0])) {
+      const denied = Object.keys(TOOL_COOKIES).some((category) => !state[category] && TOOL_COOKIES[category].test(name));
+      if (!denied) continue;
+      for (const domain of domains) document.cookie = `${name}=; Max-Age=0; Path=/${domain ? `; Domain=${domain}` : ""}`;
+    }
+  };
+
   const inject = (src, attrs = {}) => {
     if (loaded.has(src)) return;
     loaded.add(src);
@@ -193,6 +209,7 @@
   };
 
   const apply = (state) => {
+    forget(state);
     switch (config.provider) {
       case "ga4":
       case "gtm": if (config.id) google(state); break;
@@ -289,7 +306,7 @@
       button.type = "button";
       button.className = "umbfy-consent__reopen";
       button.setAttribute("data-umbfy-consent-open", "");
-      button.textContent = "Cookie settings";
+      button.textContent = banner.getAttribute("data-umbfy-reopen") || "Cookie settings";
       footer.append(" ", button);
     }
   }

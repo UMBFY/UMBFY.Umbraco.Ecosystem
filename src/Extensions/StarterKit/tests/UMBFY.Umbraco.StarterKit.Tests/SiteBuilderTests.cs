@@ -206,10 +206,11 @@ public sealed class SiteBuilderTests
         string legacyText = Json(("mode", "preset"), ("tokenId", "color.text.primary")).ToJsonString();
 
         BlockAppearance dark = services.Appearance.Map(null, Fake.Element("settings",
-            ("background", Json(("mode", "preset"), ("kind", "scheme"), ("schemeId", "brand")).ToJsonString()),
+            ("background", Json(("mode", "preset"), ("kind", "semantic"), ("colorTokenId", "color.primary")).ToJsonString()),
             ("textToken", legacyText)));
         Assert.Contains("umbfy-on-dark", dark.Classes);
-        Assert.Contains("color:var(--umbfy-color-text-inverse)", dark.InlineStyle, StringComparison.Ordinal);
+        // The text colour the theme pairs with its primary colour: dark text when that is a light orange or teal.
+        Assert.Contains(";color:var(--umbfy-scheme-brand-fg,var(--umbfy-color-text-inverse));", dark.InlineStyle, StringComparison.Ordinal);
         Assert.DoesNotContain("--umbfy-color-text-primary", dark.InlineStyle, StringComparison.Ordinal);
 
         // 0.78: a stored Text Colour does nothing on light backgrounds either (it made white-on-light text).
@@ -382,6 +383,45 @@ public sealed class SiteBuilderTests
         string fallback = mapper.Map(Block(content, Fake.Element(SiteBuilderAliases.TwoColumnsSettings, ("ratio", "10-90\" onload=\"x")), areas))!.RenderFallback();
         Assert.Contains("umbfy-columns--50-50", fallback);
         Assert.DoesNotContain("onload", fallback);
+    }
+
+    [Theory]
+    [InlineData("50-50", "two-equal")]
+    [InlineData("33-67", "thirty-seventy")]
+    [InlineData("67-33", "seventy-thirty")]
+    [InlineData("25-75", "twenty-five-seventy-five")]
+    [InlineData("75-25", "seventy-five-twenty-five")]
+    [InlineData("10-90", "two-equal")]
+    public void ColumnBlocks_NameTheirColumnsVariant_SoABrowserCanTellTheDesignsApart(string ratio, string variant)
+    {
+        // #265: the Columns component's designs are stored as the block's ratio. The page names the variant as
+        // every other component does, in data-umbfy-variant and the variant class.
+        (BlockMappingServices services, _) = Services();
+        LayoutBlockMapper mapper = new(services, new SiteBuilderMarkupRenderer());
+        Dictionary<string, string> areas = new() { ["left"] = "<p>L</p>", ["right"] = "<p>R</p>", ["first"] = "<p>1</p>", ["content"] = "<p>S</p>" };
+
+        string two = mapper.Map(Block(Fake.Element(SiteBuilderAliases.TwoColumnsBlock), Fake.Element(SiteBuilderAliases.TwoColumnsSettings, ("ratio", ratio)), areas))!.RenderFallback();
+        Assert.Contains($"data-umbfy-variant=\"{variant}\"", two);
+        Assert.Contains($"umbfy-component--two-columns", two);
+        Assert.Contains($"umbfy-component--variant-{variant}", two);
+
+        string three = mapper.Map(Block(Fake.Element(SiteBuilderAliases.ThreeColumnsBlock), null, areas))!.RenderFallback();
+        Assert.Contains("data-umbfy-variant=\"three-equal\"", three);
+        Assert.Contains("umbfy-component--variant-three-equal", three);
+
+        string section = mapper.Map(Block(Fake.Element(SiteBuilderAliases.SectionBlock), null, areas))!.RenderFallback();
+        Assert.Contains("data-umbfy-variant=\"default\"", section);
+        Assert.Contains("umbfy-component--variant-default", section);
+    }
+
+    [Fact]
+    public void ColumnBlocks_MapEveryStoredRatioToARegisteredColumnsVariant()
+    {
+        Assert.True(Registry().TryGet(StarterKitConstants.ColumnsComponentId, out IComponentDescriptor? columns));
+        HashSet<string> registered = columns!.SupportedVariants.Select(v => v.Id).ToHashSet(StringComparer.Ordinal);
+
+        Assert.All(LayoutBlockMapper.RatioVariants.Values.Append(LayoutBlockMapper.ThreeColumnsVariant), id => Assert.Contains(id, registered));
+        Assert.Equal(registered.Count, LayoutBlockMapper.RatioVariants.Count + 1);
     }
 
     [Fact]

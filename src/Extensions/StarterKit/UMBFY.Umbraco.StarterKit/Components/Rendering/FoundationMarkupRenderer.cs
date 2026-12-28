@@ -6,6 +6,7 @@ using UMBFY.Umbraco.StarterKit.Components.Global;
 using UMBFY.Umbraco.StarterKit.Components.Sections;
 using UMBFY.Umbraco.StarterKit.Components.Site;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Footers;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 
 namespace UMBFY.Umbraco.StarterKit.Components.Rendering;
 
@@ -131,10 +132,10 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         if (model.ShowNavigation)
         {
             sb.Append("<button type=\"button\" class=\"umbfy-header__menu-toggle\" aria-expanded=\"false\" aria-controls=\"umbfy-mobile-nav\" data-umbfy-nav-toggle>");
-            sb.Append("<span class=\"umbfy-visually-hidden\">Open menu</span>");
+            sb.Append("<span class=\"umbfy-visually-hidden\">").Append(VisitorTexts.Html(FormTexts.MenuOpen)).Append("</span>");
             sb.Append("<span aria-hidden=\"true\">☰</span></button>");
             string menuClasses = model.Menu is { } menu ? string.Concat(menu.CssClasses().Select(c => " " + c)) : string.Empty;
-            sb.Append(NavigationMarkup(SplitForCenteredLogo(model, design), "umbfy-primary-nav", "Primary", menuClasses));
+            sb.Append(NavigationMarkup(SplitForCenteredLogo(model, design), "umbfy-primary-nav", VisitorTexts.Current[FormTexts.PrimaryNavigation], menuClasses));
         }
 
         if (model.Configuration.ShowCta && model.Cta is { Buttons.Count: > 0 })
@@ -149,15 +150,15 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
             sb.Append("<div id=\"umbfy-mobile-nav\" class=\"umbfy-mobile-nav\" hidden data-umbfy-mobile-nav>");
             // The dropdown layout pushes the page down instead of covering it: a region, not a modal dialog.
             sb.Append(design.MobileLayout == "dropdown"
-                ? "<div class=\"umbfy-mobile-nav__panel\" role=\"region\" aria-label=\"Mobile navigation\">"
-                : "<div class=\"umbfy-mobile-nav__panel\" role=\"dialog\" aria-modal=\"true\" aria-label=\"Mobile navigation\">");
+                ? "<div class=\"umbfy-mobile-nav__panel\" role=\"region\" aria-label=\"" + VisitorTexts.Html(FormTexts.MobileNavigation) + "\">"
+                : "<div class=\"umbfy-mobile-nav__panel\" role=\"dialog\" aria-modal=\"true\" aria-label=\"" + VisitorTexts.Html(FormTexts.MobileNavigation) + "\">");
             sb.Append(RenderNavigation(model.Navigation with { DisplayVariant = "mobile" }, "umbfy-mobile-nav-list"));
             if (model.Utility is { Links.Count: > 0 } mobileUtility)
             {
-                sb.Append(NavigationMarkup(new ResolvedNavigation(mobileUtility.Links, "mobile", 1, []), "umbfy-mobile-utility", "Secondary"));
+                sb.Append(NavigationMarkup(new ResolvedNavigation(mobileUtility.Links, "mobile", 1, []), "umbfy-mobile-utility", VisitorTexts.Current[FormTexts.SecondaryNavigation]));
             }
 
-            sb.Append("<button type=\"button\" class=\"umbfy-mobile-nav__close\" data-umbfy-nav-close>Close</button>");
+            sb.Append("<button type=\"button\" class=\"umbfy-mobile-nav__close\" data-umbfy-nav-close>").Append(VisitorTexts.Html(FormTexts.Close)).Append("</button>");
             sb.Append("</div></div>");
         }
 
@@ -229,7 +230,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
 
         if (utility.Links.Count > 0)
         {
-            sb.Append("<nav class=\"umbfy-utility__nav\" aria-label=\"Secondary\"><ul>");
+            sb.Append("<nav class=\"umbfy-utility__nav\" aria-label=\"").Append(VisitorTexts.Html(FormTexts.SecondaryNavigation)).Append("\"><ul>");
             foreach (ResolvedNavigationItem item in utility.Links.Where(i => i.HasLink))
             {
                 sb.Append("<li><a href=\"").Append(E(item.Link.Href)).Append('"');
@@ -377,14 +378,14 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         }
 
         IReadOnlyList<Links.UmbfyLink> legal = model.LegalLinks?.Where(l => l.CanRender).ToArray() ?? [];
-        string legalLabel = "Legal";
+        string legalLabel = VisitorTexts.Current[FormTexts.Legal];
         if (variant == FooterLayouts.Minimal)
         {
             // Essential links: the legal links, or else the first link column.
             if (legal.Count == 0 && model.LinkGroups.Count > 0)
             {
                 legal = model.LinkGroups[0].Links.Where(l => l.CanRender).ToArray();
-                legalLabel = string.IsNullOrWhiteSpace(model.LinkGroups[0].Title) ? "Footer" : model.LinkGroups[0].Title;
+                legalLabel = string.IsNullOrWhiteSpace(model.LinkGroups[0].Title) ? VisitorTexts.Current[FormTexts.Footer] : model.LinkGroups[0].Title;
             }
 
             legal = legal.Take(FooterLayouts.MinimalLinks).ToArray();
@@ -631,11 +632,11 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
 
             if (model.Content.HasEmbed && SafeCssUrl(model.Content.EmbedUrl) is { } embed)
             {
-                string title = model.Content.MediaAlt ?? "Video";
+                string title = model.Content.MediaAlt ?? VisitorTexts.Current[FormTexts.Video];
                 // Split / centered heroes with embed: autoplay muted (same UX as background), not click-to-play poster.
                 if (HeroBackgroundEmbedUrl(embed) is { } autoplayEmbed)
                 {
-                    AppendHeroEmbedPlayer(sb, autoplayEmbed, title, background: false, SafeCssUrl(model.Content.MediaUrl));
+                    AppendHeroEmbedPlayer(sb, autoplayEmbed, title, background: false, SafeCssUrl(model.Content.MediaUrl), model.Content.EmbedWaitsForConsent);
                     AppendHeroVideoControls(sb);
                 }
                 else
@@ -759,10 +760,10 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
     private static void AppendHeroBackgroundVideo(StringBuilder sb, HeroContent content)
     {
         sb.Append("<div class=\"umbfy-hero__video umbfy-parallax-target\">");
-        string title = content.MediaAlt ?? "Background video";
+        string title = content.MediaAlt ?? VisitorTexts.Current[FormTexts.BackgroundVideo];
         if (content.HasEmbed && HeroBackgroundEmbedUrl(content.EmbedUrl) is { } embed)
         {
-            AppendHeroEmbedPlayer(sb, embed, title, background: true, SafeCssUrl(content.MediaUrl));
+            AppendHeroEmbedPlayer(sb, embed, title, background: true, SafeCssUrl(content.MediaUrl), content.EmbedWaitsForConsent);
         }
         else if (SafeCssUrl(content.VideoUrl) is { } videoSrc)
         {
@@ -790,8 +791,10 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
     /// A YouTube / Vimeo player. The poster (when there is one) sits underneath: the hero video script reveals the
     /// player only while it is actually playing, so visitors never see the provider's play button, title or end
     /// screen. Without JavaScript the player shows as before.
+    /// With <paramref name="waitsForConsent"/> the address is only offered to that script, which loads the player after
+    /// "Marketing" consent or when the visitor presses play; until then nothing is requested from the provider.
     /// </summary>
-    private static void AppendHeroEmbedPlayer(StringBuilder sb, string embedUrl, string title, bool background, string? poster = null)
+    private static void AppendHeroEmbedPlayer(StringBuilder sb, string embedUrl, string title, bool background, string? poster, bool waitsForConsent)
     {
         if (!background)
         {
@@ -804,7 +807,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         }
 
         sb.Append("<iframe data-umbfy-hero-player");
-        sb.Append(" src=\"").Append(E(embedUrl)).Append("\" title=\"").Append(E(title))
+        sb.Append(waitsForConsent ? " data-umbfy-consent-src=\"" : " src=\"").Append(E(embedUrl)).Append("\" title=\"").Append(E(title))
             .Append("\" loading=\"eager\" referrerpolicy=\"strict-origin-when-cross-origin\"")
             .Append(" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture\"")
             .Append(" allowfullscreen sandbox=\"allow-scripts allow-same-origin allow-presentation\"");
@@ -824,16 +827,16 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
     private static void AppendHeroVideoControls(StringBuilder sb)
     {
         sb.Append("<button type=\"button\" class=\"umbfy-hero__pause\" data-umbfy-hero-pause")
-            .Append(" aria-pressed=\"false\" aria-label=\"Pause video\" title=\"Pause video\">")
-            .Append("<span class=\"umbfy-visually-hidden\" data-umbfy-hero-pause-label>Pause</span>")
+            .Append(" aria-pressed=\"false\" aria-label=\"").Append(VisitorTexts.Html(FormTexts.PauseVideo)).Append("\" title=\"").Append(VisitorTexts.Html(FormTexts.PauseVideo)).Append("\">")
+            .Append("<span class=\"umbfy-visually-hidden\" data-umbfy-hero-pause-label>").Append(VisitorTexts.Html(FormTexts.Pause)).Append("</span>")
             .Append("</button>");
         AppendHeroSoundToggle(sb);
     }
 
     private static void AppendHeroSoundToggle(StringBuilder sb) =>
         sb.Append("<button type=\"button\" class=\"umbfy-hero__sound\" data-umbfy-hero-sound")
-            .Append(" aria-pressed=\"false\" aria-label=\"Unmute video\" title=\"Unmute video\">")
-            .Append("<span class=\"umbfy-visually-hidden\" data-umbfy-hero-sound-label>Unmute</span>")
+            .Append(" aria-pressed=\"false\" aria-label=\"").Append(VisitorTexts.Html(FormTexts.UnmuteVideo)).Append("\" title=\"").Append(VisitorTexts.Html(FormTexts.UnmuteVideo)).Append("\">")
+            .Append("<span class=\"umbfy-visually-hidden\" data-umbfy-hero-sound-label>").Append(VisitorTexts.Html(FormTexts.Unmute)).Append("</span>")
             .Append("</button>");
 
     /// <summary>
@@ -899,7 +902,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         return null;
     }
 
-    public string RenderNavigation(ResolvedNavigation nav, string? id = null) => NavigationMarkup(nav, id, "Primary");
+    public string RenderNavigation(ResolvedNavigation nav, string? id = null) => NavigationMarkup(nav, id, VisitorTexts.Current[FormTexts.PrimaryNavigation]);
 
     /// <inheritdoc />
     public string RenderNavigation(ResolvedNavigation nav, string? id, string label, string extraClasses) => NavigationMarkup(nav, id, label, extraClasses);
@@ -971,7 +974,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         sb.Append("<div class=\"").Append(E(model.CssClasses))
             .Append(" umbfy-btn-group umbfy-btn-group--align-").Append(align)
             .Append(" umbfy-btn-group--gap-").Append(gap).Append(' ').Append(wrap).Append(stack)
-            .Append("\" role=\"group\" aria-label=\"Actions\">");
+            .Append("\" role=\"group\" aria-label=\"").Append(VisitorTexts.Html(FormTexts.Actions)).Append("\">");
         foreach (UmbfyButton button in model.Group.Buttons.Where(b => b.CanRender))
         {
             var link = button.Link;
@@ -1022,7 +1025,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
     public string RenderSocialLinks(IReadOnlyList<ResolvedSocialLink> links)
     {
         StringBuilder sb = new();
-        sb.Append("<ul class=\"umbfy-social\" aria-label=\"Social links\">");
+        sb.Append("<ul class=\"umbfy-social\" aria-label=\"").Append(VisitorTexts.Html(FormTexts.SocialLinks)).Append("\">");
         foreach (ResolvedSocialLink item in links.Where(l => l.CanRender))
         {
             sb.Append("<li><a class=\"umbfy-social__link umbfy-social__link--")
@@ -1044,7 +1047,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         }
 
         StringBuilder sb = new();
-        sb.Append("<nav class=\"umbfy-breadcrumbs\" aria-label=\"Breadcrumb\"><ol>");
+        sb.Append("<nav class=\"umbfy-breadcrumbs\" aria-label=\"").Append(VisitorTexts.Html(FormTexts.Breadcrumb)).Append("\"><ol>");
         foreach (BreadcrumbItem item in trail.Items)
         {
             sb.Append("<li>");
@@ -1085,7 +1088,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
     }
 
     public string RenderMobileNavScriptTag() =>
-        "<script type=\"module\" src=\"/App_Plugins/UMBFY.StarterKit/umbfy-mobile-nav.js\"></script>";
+        "<script type=\"module\" src=\"" + StarterKitAssets.Url("umbfy-mobile-nav.js") + "\"></script>";
 
     /// <summary>
     /// A menu entry. Entries with a dropdown get a disclosure button (aria-expanded) so the dropdown works
@@ -1118,8 +1121,8 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
             if (submenuId is not null)
             {
                 sb.Append("<button type=\"button\" class=\"umbfy-nav__toggle\" aria-expanded=\"false\" aria-controls=\"").Append(submenuId)
-                    .Append("\" data-umbfy-submenu-toggle><span class=\"umbfy-visually-hidden\">").Append(E(item.Label))
-                    .Append(" submenu</span><span class=\"umbfy-nav__chevron\" aria-hidden=\"true\"></span></button>");
+                    .Append("\" data-umbfy-submenu-toggle><span class=\"umbfy-visually-hidden\">").Append(VisitorTexts.Html(FormTexts.Submenu, item.Label))
+                    .Append("</span><span class=\"umbfy-nav__chevron\" aria-hidden=\"true\"></span></button>");
             }
         }
         else if (submenuId is not null)
@@ -1320,7 +1323,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
             + "a{display:flex;align-items:center;justify-content:center}"
             + "span{width:72px;height:72px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font:32px/72px sans-serif;text-align:center}"
             + "a:focus-visible span,a:hover span{background:#000}</style>"
-            + "<a href=\"" + E(embedUrl + separator + "autoplay=1") + "\" aria-label=\"Play video: " + E(title) + "\">"
+            + "<a href=\"" + E(embedUrl + separator + "autoplay=1") + "\" aria-label=\"" + VisitorTexts.Html(FormTexts.PlayVideoTitle, title) + "\">"
             + "<img src=\"" + E(posterUrl) + "\" alt=\"\"><span aria-hidden=\"true\">&#9654;</span></a>";
     }
 

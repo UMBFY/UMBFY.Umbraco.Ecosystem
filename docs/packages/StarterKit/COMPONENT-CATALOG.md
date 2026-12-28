@@ -26,20 +26,16 @@ For the per-component list of styles, shared compositions and capabilities, see
 - Capability filtering (`SupportsButtonGroup`, `SupportsResponsive`, …)
 - Catalog sort order per component
 
-## Component Playground (SK-NEXT-01, 0.54+)
+## Catalogue API
 
-Backoffice dashboard **Content → Component Playground** (`Umbfy.StarterKit.Dashboard.ComponentPlayground`).
+Lists every component with its styles and renders a sample of each. The automatic render checks use it
+([QA pipeline](./QA-PIPELINE.md)); there is no screen for it. The Component Playground dashboard that showed it was removed.
 
 | Piece | Path |
 | --- | --- |
-| Playground taxonomy | `Components/Catalog/ComponentPlayground.cs` — Layout, Content, Media, Navigation, Interactive, Forms, Integrations, Commerce |
+| Groups | `Components/Catalog/ComponentPlayground.cs` — Layout, Content, Media, Navigation, Interactive, Forms, Integrations, Commerce |
 | Management API | `GET …/umbfy/starter-kit/components/catalog`, `…/{id}`, `…/{id}/preview` |
 | Sample HTML | `IComponentLibraryDocument.RenderComponentHtmlAsync` (same pipeline as the FE library document) |
-| Client | `Client/src/dashboards/component-playground.element.ts` |
-
-Preview iframes load design tokens, then published theme CSS, then `umbfy-site.css` (component chrome wins). Token-only compile omits re-emitted component contracts so site Hero padding is not crushed. The iframe listens for `umbfy-playground-preview-size` postMessages to grow with content.
-
-The Playground is **documentation + sample preview only**. Editors still add blocks through the native Block Grid catalogue. It is not a Visual Editor.
 
 Utility / planned entries (Contact Form, Newsletter, Image, Spacer, Maps placeholder) appear with status badges and are not in `IComponentRegistry`.
 

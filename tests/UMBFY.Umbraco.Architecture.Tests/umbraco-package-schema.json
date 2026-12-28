@@ -142,13 +142,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -320,13 +320,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -449,9 +449,7 @@
                 },
                 "forProviderName": {
                     "description": "The provider name that this provider is for.",
-                    "examples": [
-                        "Umbraco.Github"
-                    ],
+                    "examples": "'Umbraco.Github'",
                     "type": "string"
                 },
                 "js": {
@@ -664,13 +662,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -836,13 +834,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -1007,13 +1005,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -1287,13 +1285,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -1450,13 +1448,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -1619,13 +1617,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -1831,13 +1829,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -1998,13 +1996,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -2223,13 +2221,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -2315,10 +2313,6 @@
                         }
                     ],
                     "description": "Define one or more extension aliases that this extension should overwrite."
-                },
-                "separatorBefore": {
-                    "description": "Renders a separator above this action, unless it is the first action in the list.\nThe separator belongs to this action, so it is not rendered when the action is not.",
-                    "type": "boolean"
                 },
                 "type": {
                     "const": "entityAction",
@@ -2406,13 +2400,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -2497,10 +2491,6 @@
                         }
                     ],
                     "description": "Define one or more extension aliases that this extension should overwrite."
-                },
-                "separatorBefore": {
-                    "description": "Renders a separator above this action, unless it is the first action in the list.\nThe separator belongs to this action, so it is not rendered when the action is not.",
-                    "type": "boolean"
                 },
                 "type": {
                     "const": "entityAction",
@@ -2588,13 +2578,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -2679,10 +2669,6 @@
                         }
                     ],
                     "description": "Define one or more extension aliases that this extension should overwrite."
-                },
-                "separatorBefore": {
-                    "description": "Renders a separator above this action, unless it is the first action in the list.\nThe separator belongs to this action, so it is not rendered when the action is not.",
-                    "type": "boolean"
                 },
                 "type": {
                     "const": "entityAction",
@@ -2771,13 +2757,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -2862,10 +2848,6 @@
                         }
                     ],
                     "description": "Define one or more extension aliases that this extension should overwrite."
-                },
-                "separatorBefore": {
-                    "description": "Renders a separator above this action, unless it is the first action in the list.\nThe separator belongs to this action, so it is not rendered when the action is not.",
-                    "type": "boolean"
                 },
                 "type": {
                     "const": "entityAction",
@@ -2953,13 +2935,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -3044,10 +3026,6 @@
                         }
                     ],
                     "description": "Define one or more extension aliases that this extension should overwrite."
-                },
-                "separatorBefore": {
-                    "description": "Renders a separator above this action, unless it is the first action in the list.\nThe separator belongs to this action, so it is not rendered when the action is not.",
-                    "type": "boolean"
                 },
                 "type": {
                     "const": "entityAction",
@@ -3135,13 +3113,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -3226,10 +3204,6 @@
                         }
                     ],
                     "description": "Define one or more extension aliases that this extension should overwrite."
-                },
-                "separatorBefore": {
-                    "description": "Renders a separator above this action, unless it is the first action in the list.\nThe separator belongs to this action, so it is not rendered when the action is not.",
-                    "type": "boolean"
                 },
                 "type": {
                     "const": "entityAction",
@@ -3317,13 +3291,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -3408,10 +3382,6 @@
                         }
                     ],
                     "description": "Define one or more extension aliases that this extension should overwrite."
-                },
-                "separatorBefore": {
-                    "description": "Renders a separator above this action, unless it is the first action in the list.\nThe separator belongs to this action, so it is not rendered when the action is not.",
-                    "type": "boolean"
                 },
                 "type": {
                     "const": "entityAction",
@@ -3499,13 +3469,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -3590,10 +3560,6 @@
                         }
                     ],
                     "description": "Define one or more extension aliases that this extension should overwrite."
-                },
-                "separatorBefore": {
-                    "description": "Renders a separator above this action, unless it is the first action in the list.\nThe separator belongs to this action, so it is not rendered when the action is not.",
-                    "type": "boolean"
                 },
                 "type": {
                     "const": "entityAction",
@@ -3681,13 +3647,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -3772,10 +3738,6 @@
                         }
                     ],
                     "description": "Define one or more extension aliases that this extension should overwrite."
-                },
-                "separatorBefore": {
-                    "description": "Renders a separator above this action, unless it is the first action in the list.\nThe separator belongs to this action, so it is not rendered when the action is not.",
-                    "type": "boolean"
                 },
                 "type": {
                     "const": "entityAction",
@@ -3863,13 +3825,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -3954,10 +3916,6 @@
                         }
                     ],
                     "description": "Define one or more extension aliases that this extension should overwrite."
-                },
-                "separatorBefore": {
-                    "description": "Renders a separator above this action, unless it is the first action in the list.\nThe separator belongs to this action, so it is not rendered when the action is not.",
-                    "type": "boolean"
                 },
                 "type": {
                     "const": "entityAction",
@@ -4045,13 +4003,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -4136,10 +4094,6 @@
                         }
                     ],
                     "description": "Define one or more extension aliases that this extension should overwrite."
-                },
-                "separatorBefore": {
-                    "description": "Renders a separator above this action, unless it is the first action in the list.\nThe separator belongs to this action, so it is not rendered when the action is not.",
-                    "type": "boolean"
                 },
                 "type": {
                     "const": "entityAction",
@@ -4227,13 +4181,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -4318,10 +4272,6 @@
                         }
                     ],
                     "description": "Define one or more extension aliases that this extension should overwrite."
-                },
-                "separatorBefore": {
-                    "description": "Renders a separator above this action, unless it is the first action in the list.\nThe separator belongs to this action, so it is not rendered when the action is not.",
-                    "type": "boolean"
                 },
                 "type": {
                     "const": "entityAction",
@@ -4409,13 +4359,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -4500,10 +4450,6 @@
                         }
                     ],
                     "description": "Define one or more extension aliases that this extension should overwrite."
-                },
-                "separatorBefore": {
-                    "description": "Renders a separator above this action, unless it is the first action in the list.\nThe separator belongs to this action, so it is not rendered when the action is not.",
-                    "type": "boolean"
                 },
                 "type": {
                     "const": "entityAction",
@@ -4591,13 +4537,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -4682,10 +4628,6 @@
                         }
                     ],
                     "description": "Define one or more extension aliases that this extension should overwrite."
-                },
-                "separatorBefore": {
-                    "description": "Renders a separator above this action, unless it is the first action in the list.\nThe separator belongs to this action, so it is not rendered when the action is not.",
-                    "type": "boolean"
                 },
                 "type": {
                     "const": "entityAction",
@@ -4773,13 +4715,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -4864,10 +4806,6 @@
                         }
                     ],
                     "description": "Define one or more extension aliases that this extension should overwrite."
-                },
-                "separatorBefore": {
-                    "description": "Renders a separator above this action, unless it is the first action in the list.\nThe separator belongs to this action, so it is not rendered when the action is not.",
-                    "type": "boolean"
                 },
                 "type": {
                     "const": "entityAction",
@@ -4956,13 +4894,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -5134,13 +5072,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -5312,13 +5250,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -5490,13 +5428,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -5668,13 +5606,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -5846,13 +5784,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -6020,13 +5958,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -6195,13 +6133,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -6373,13 +6311,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -6542,13 +6480,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -6708,13 +6646,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -7058,13 +6996,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -7274,13 +7212,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -7440,13 +7378,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -7819,13 +7757,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -7991,13 +7929,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -8158,13 +8096,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -8326,13 +8264,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -8448,9 +8386,7 @@
                 },
                 "forProviderName": {
                     "description": "The provider names that this provider is for.",
-                    "examples": [
-                        "Umbraco.GoogleAuthenticator"
-                    ],
+                    "examples": "'Umbraco.GoogleAuthenticator'",
                     "type": "string"
                 },
                 "js": {
@@ -8708,13 +8644,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -9193,13 +9129,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -9452,13 +9388,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -9622,13 +9558,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -9834,13 +9770,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -10000,13 +9936,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -10212,13 +10148,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -10383,13 +10319,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -10554,13 +10490,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -10833,13 +10769,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -11008,13 +10944,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -11203,44 +11139,6 @@
             "required": [
                 "alias",
                 "meta",
-                "name",
-                "type"
-            ],
-            "type": "object"
-        },
-        "ManifestUserEntryPoint": {
-            "description": "Manifest for a `userEntryPoint`, which is loaded once the user has been authorized\nand the current user data is available. Unlike `appEntryPoint` and `backofficeEntryPoint`,\nextensions of this type can rely on `UMB_CURRENT_USER_CONTEXT` being populated in `onInit`.\nFor changes to the current user within the session (permissions, languages, etc.), observe UMB_CURRENT_USER_CONTEXT instead — this extension type only marks the session boundaries.\n\n`onUnload` is called when the user session ends (sign-out or timeout) or the extension is\nunregistered. If the user authorizes again, `onInit` runs again — note the current user may\nthen be a different user than in the previous session.\n\nThis type of extension gives full control and will simply load the specified JS file.\nYou could have custom logic to decide which extensions to load/register by using extensionRegistry.",
-            "properties": {
-                "alias": {
-                    "description": "The alias of the extension, ensure it is unique",
-                    "type": "string"
-                },
-                "js": {
-                    "description": "The file location of the javascript file to load",
-                    "type": "string"
-                },
-                "kind": {
-                    "description": "The kind of the extension, used to group extensions together",
-                    "examples": [
-                        "button"
-                    ]
-                },
-                "name": {
-                    "description": "The friendly name of the extension",
-                    "type": "string"
-                },
-                "type": {
-                    "const": "userEntryPoint",
-                    "description": "The type of extension such as dashboard etc...",
-                    "type": "string"
-                },
-                "weight": {
-                    "description": "Extensions such as dashboards are ordered by weight with higher numbers being first in the list",
-                    "type": "number"
-                }
-            },
-            "required": [
-                "alias",
                 "name",
                 "type"
             ],
@@ -11482,13 +11380,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -11653,13 +11551,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -11824,13 +11722,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -11893,13 +11791,7 @@
                         }
                     ],
                     "description": "Define which workspace actions this menu item should be shown for.",
-                    "examples": [
-                        [
-                            "Umb.WorkspaceAction.Document.Save",
-                            "Umb.WorkspaceAction.Document.SaveAndPublish"
-                        ],
-                        "Umb.WorkspaceAction.Document.Save"
-                    ]
+                    "examples": "[\r\n['Umb.WorkspaceAction.Document.Save', 'Umb.WorkspaceAction.Document.SaveAndPublish'],\r\n\"Umb.WorkspaceAction.Document.Save\"\r\n]"
                 },
                 "js": {
                     "description": "The file location of the javascript file to load",
@@ -11931,10 +11823,6 @@
                         }
                     ],
                     "description": "Define one or more extension aliases that this extension should overwrite."
-                },
-                "separatorBefore": {
-                    "description": "Renders a separator above this action, unless it is the first action in the list.\nThe separator belongs to this action, so it is not rendered when the action is not.",
-                    "type": "boolean"
                 },
                 "type": {
                     "const": "workspaceActionMenuItem",
@@ -12021,13 +11909,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -12090,13 +11978,7 @@
                         }
                     ],
                     "description": "Define which workspace actions this menu item should be shown for.",
-                    "examples": [
-                        [
-                            "Umb.WorkspaceAction.Document.Save",
-                            "Umb.WorkspaceAction.Document.SaveAndPublish"
-                        ],
-                        "Umb.WorkspaceAction.Document.Save"
-                    ]
+                    "examples": "[\r\n['Umb.WorkspaceAction.Document.Save', 'Umb.WorkspaceAction.Document.SaveAndPublish'],\r\n\"Umb.WorkspaceAction.Document.Save\"\r\n]"
                 },
                 "js": {
                     "description": "The file location of the javascript file to load",
@@ -12127,10 +12009,6 @@
                         }
                     ],
                     "description": "Define one or more extension aliases that this extension should overwrite."
-                },
-                "separatorBefore": {
-                    "description": "Renders a separator above this action, unless it is the first action in the list.\nThe separator belongs to this action, so it is not rendered when the action is not.",
-                    "type": "boolean"
                 },
                 "type": {
                     "const": "workspaceActionMenuItem",
@@ -12217,13 +12095,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -12375,13 +12253,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -12591,13 +12469,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -12758,13 +12636,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -12925,13 +12803,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -13088,13 +12966,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -13256,13 +13134,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -13477,13 +13355,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -13645,13 +13523,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -13813,13 +13691,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -13981,13 +13859,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -14149,13 +14027,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -14287,12 +14165,12 @@
                             "type": "boolean"
                         },
                         "popupFeatures": {
-                            "default": "width=600,height=600,menubar=no,location=no,resizable=yes,scrollbars=yes,status=no,toolbar=no",
+                            "default": "'width=600,height=600,menubar=no,location=no,resizable=yes,scrollbars=yes,status=no,toolbar=no'",
                             "description": "The features of the popup that is opened when the user logs in.",
                             "type": "string"
                         },
                         "popupTarget": {
-                            "default": "umbracoAuthPopup",
+                            "default": "'umbracoAuthPopup'",
                             "description": "The target of the popup that is opened when the user logs in.",
                             "type": "string"
                         }
@@ -14300,10 +14178,10 @@
                     "type": "object"
                 },
                 "defaultView": {
-                    "description": "The default view of the provider that is shown to the user.\nIf no element is provided, then the button will be rendered as a {@link UUIButtonElement} using these options.",
+                    "description": "The default view of the provider that is shown to the user.\nIf no element is provided, then the button will be rendered as a",
                     "properties": {
                         "color": {
-                            "default": "secondary",
+                            "default": "'secondary'",
                             "description": "The color of the provider that is shown to the user.",
                             "enum": [
                                 "",
@@ -14316,21 +14194,13 @@
                             "type": "string"
                         },
                         "icon": {
-                            "default": "icon-cloud",
+                            "default": "'icon-cloud'",
                             "description": "The icon of the provider that is shown to the user.",
-                            "examples": [
-                                "icon-cloud",
-                                "icon-github",
-                                "icon-google",
-                                "icon-facebook",
-                                "icon-twitter",
-                                "icon-x",
-                                "icon-microsoft"
-                            ],
+                            "examples": "['icon-cloud', 'icon-github', 'icon-google', 'icon-facebook', 'icon-twitter', 'icon-x', 'icon-microsoft']",
                             "type": "string"
                         },
                         "look": {
-                            "default": "default",
+                            "default": "'default'",
                             "description": "The look of the provider that is shown to the user.",
                             "enum": [
                                 "",
@@ -14416,7 +14286,7 @@
                     "type": "string"
                 },
                 "label": {
-                    "description": "The friendly name of the collection view.\nCore collection views use localization keys prefixed with `#` (e.g. `\"#collection_tableViewLabel\"`).",
+                    "description": "The friendly name of the collection view",
                     "type": "string"
                 },
                 "pathName": {
@@ -14450,7 +14320,7 @@
                     "type": "string"
                 },
                 "label": {
-                    "description": "The friendly name of the collection view.\nCore collection views use localization keys prefixed with `#` (e.g. `\"#collection_tableViewLabel\"`).",
+                    "description": "The friendly name of the collection view",
                     "type": "string"
                 },
                 "pathName": {
@@ -14464,7 +14334,7 @@
             "description": "Configuration for a single column in a table collection view kind.",
             "properties": {
                 "field": {
-                    "description": "Property path on the collection item model to display in this column. Supports dot-notation for nested fields (e.g. `author.name`).",
+                    "description": "The property name on the collection item model to display in this column.",
                     "type": "string"
                 },
                 "label": {
@@ -14518,7 +14388,7 @@
             "properties": {
                 "additionalOptions": {
                     "description": "The action requires additional input from the user.\nA dialog will prompt the user for more information or to make a choice.",
-                    "type": "boolean"
+                    "type": "{boolean}"
                 },
                 "detailRepositoryAlias": {
                     "description": "Alias of the detail repository used to load the content item.",
@@ -14565,7 +14435,7 @@
             "properties": {
                 "additionalOptions": {
                     "description": "The action requires additional input from the user.\nA dialog will prompt the user for more information or to make a choice.",
-                    "type": "boolean"
+                    "type": "{boolean}"
                 },
                 "detailRepositoryAlias": {
                     "type": "string"
@@ -14606,7 +14476,7 @@
             "properties": {
                 "additionalOptions": {
                     "description": "The action requires additional input from the user.\nA dialog will prompt the user for more information or to make a choice.",
-                    "type": "boolean"
+                    "type": "{boolean}"
                 },
                 "configurationRepositoryAlias": {
                     "description": "Alias of the configuration repository used by the modal to read unpublish behaviour configuration.",
@@ -14664,7 +14534,7 @@
             "properties": {
                 "additionalOptions": {
                     "description": "The action requires additional input from the user.\nA dialog will prompt the user for more information or to make a choice.",
-                    "type": "boolean"
+                    "type": "{boolean}"
                 },
                 "icon": {
                     "description": "An icon to represent the action to be performed",
@@ -14693,7 +14563,7 @@
             "properties": {
                 "additionalOptions": {
                     "description": "The action requires additional input from the user.\nA dialog will prompt the user for more information or to make a choice.",
-                    "type": "boolean"
+                    "type": "{boolean}"
                 },
                 "icon": {
                     "description": "An icon to represent the action to be performed",
@@ -14722,7 +14592,7 @@
             "properties": {
                 "additionalOptions": {
                     "description": "The action requires additional input from the user.\nA dialog will prompt the user for more information or to make a choice.",
-                    "type": "boolean"
+                    "type": "{boolean}"
                 },
                 "confirm": {
                     "properties": {
@@ -14770,7 +14640,7 @@
             "properties": {
                 "additionalOptions": {
                     "description": "The action requires additional input from the user.\nA dialog will prompt the user for more information or to make a choice.",
-                    "type": "boolean"
+                    "type": "{boolean}"
                 },
                 "duplicateRepositoryAlias": {
                     "type": "string"
@@ -14814,7 +14684,7 @@
             "properties": {
                 "additionalOptions": {
                     "description": "The action requires additional input from the user.\nA dialog will prompt the user for more information or to make a choice.",
-                    "type": "boolean"
+                    "type": "{boolean}"
                 },
                 "folderRepositoryAlias": {
                     "type": "string"
@@ -14847,7 +14717,7 @@
             "properties": {
                 "additionalOptions": {
                     "description": "The action requires additional input from the user.\nA dialog will prompt the user for more information or to make a choice.",
-                    "type": "boolean"
+                    "type": "{boolean}"
                 },
                 "foldersOnly": {
                     "type": "boolean"
@@ -14895,7 +14765,7 @@
             "properties": {
                 "additionalOptions": {
                     "description": "The action requires additional input from the user.\nA dialog will prompt the user for more information or to make a choice.",
-                    "type": "boolean"
+                    "type": "{boolean}"
                 },
                 "icon": {
                     "description": "An icon to represent the action to be performed",
@@ -14924,7 +14794,7 @@
             "properties": {
                 "additionalOptions": {
                     "description": "The action requires additional input from the user.\nA dialog will prompt the user for more information or to make a choice.",
-                    "type": "boolean"
+                    "type": "{boolean}"
                 },
                 "icon": {
                     "description": "An icon to represent the action to be performed",
@@ -14964,7 +14834,7 @@
             "properties": {
                 "additionalOptions": {
                     "description": "The action requires additional input from the user.\nA dialog will prompt the user for more information or to make a choice.",
-                    "type": "boolean"
+                    "type": "{boolean}"
                 },
                 "icon": {
                     "description": "An icon to represent the action to be performed",
@@ -15121,13 +14991,13 @@
                                 "$ref": "#/definitions/UmbCollectionHasItemsConditionConfig"
                             },
                             {
-                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
-                            },
-                            {
                                 "$ref": "#/definitions/UmbCurrentUserGroupIdConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbIsAdminConditionConfig"
+                            },
+                            {
+                                "$ref": "#/definitions/UmbIsServerProductionModeConditionConfig"
                             },
                             {
                                 "$ref": "#/definitions/UmbConditionConfigBase%3C%22Umb.Condition.User.AllowChangePassword%22%3E"
@@ -15326,7 +15196,7 @@
             "properties": {
                 "additionalOptions": {
                     "description": "The action requires additional input from the user.\nA dialog will prompt the user for more information or to make a choice.",
-                    "type": "boolean"
+                    "type": "{boolean}"
                 },
                 "description": {
                     "description": "A description of the action to be performed",
@@ -15363,7 +15233,7 @@
             "properties": {
                 "additionalOptions": {
                     "description": "The action requires additional input from the user.\nA dialog will prompt the user for more information or to make a choice.",
-                    "type": "boolean"
+                    "type": "{boolean}"
                 },
                 "description": {
                     "description": "A description of the action to be performed",
@@ -15720,7 +15590,7 @@
                     "properties": {
                         "enabled": {
                             "description": "Whether the property editor UI is enabled for use with data sources.",
-                            "type": "boolean"
+                            "type": "{boolean}"
                         },
                         "forDataSourceTypes": {
                             "description": "A list of allowed property editor data source kinds that can be used with this property editor UI.\nIf not specified, any data sources can be used.",
@@ -15737,10 +15607,6 @@
                     "type": "object"
                 },
                 "supportsReadOnly": {
-                    "type": "boolean"
-                },
-                "supportsVariantChange": {
-                    "default": false,
                     "type": "boolean"
                 }
             },
@@ -16628,12 +16494,7 @@
                 },
                 "allOf": {
                     "description": "The user groups that the current user must be a member of to pass the condition.",
-                    "examples": [
-                        [
-                            "guid1",
-                            "guid2"
-                        ]
-                    ],
+                    "examples": "[['guid1', 'guid2']]",
                     "items": {
                         "type": "string"
                     },
@@ -16641,19 +16502,12 @@
                 },
                 "match": {
                     "description": "The user group that the current user must be a member of to pass the condition.",
-                    "examples": [
-                        "guid1"
-                    ],
+                    "examples": "['guid1']",
                     "type": "string"
                 },
                 "noneOf": {
                     "description": "The user group(s) that the current user must not be a member of to pass the condition.",
-                    "examples": [
-                        [
-                            "guid1",
-                            "guid2"
-                        ]
-                    ],
+                    "examples": "[['guid1', 'guid2']]",
                     "items": {
                         "type": "string"
                     },
@@ -16661,12 +16515,7 @@
                 },
                 "oneOf": {
                     "description": "The user group(s) that the current user must be a member of to pass the condition.",
-                    "examples": [
-                        [
-                            "guid1",
-                            "guid2"
-                        ]
-                    ],
+                    "examples": "[['guid1', 'guid2']]",
                     "items": {
                         "type": "string"
                     },
@@ -17086,12 +16935,6 @@
                         "$ref": "#/definitions/ManifestBase"
                     },
                     {
-                        "$ref": "#/definitions/ManifestEntityActionDeleteKind"
-                    },
-                    {
-                        "$ref": "#/definitions/ManifestEntityActionDefaultKind"
-                    },
-                    {
                         "$ref": "#/definitions/ManifestUfmFilter"
                     },
                     {
@@ -17221,9 +17064,6 @@
                         "$ref": "#/definitions/ManifestTreeView"
                     },
                     {
-                        "$ref": "#/definitions/ManifestPickerSearchResultItem"
-                    },
-                    {
                         "$ref": "#/definitions/ManifestTreeViewTableKind"
                     },
                     {
@@ -17257,18 +17097,6 @@
                         "$ref": "#/definitions/ManifestValueSummary"
                     },
                     {
-                        "$ref": "#/definitions/ManifestCollectionMenuItem"
-                    },
-                    {
-                        "$ref": "#/definitions/ManifestAuthProvider"
-                    },
-                    {
-                        "$ref": "#/definitions/ManifestPropertyEditorDataSource"
-                    },
-                    {
-                        "$ref": "#/definitions/ManifestIcons"
-                    },
-                    {
                         "$ref": "#/definitions/ManifestAuditLogActionDefaultKind"
                     },
                     {
@@ -17284,28 +17112,16 @@
                         "$ref": "#/definitions/ManifestEntityActionSortChildrenOfContentKind"
                     },
                     {
-                        "$ref": "#/definitions/ManifestEntityBulkActionDuplicateToKind"
-                    },
-                    {
-                        "$ref": "#/definitions/ManifestEntityBulkActionMoveToKind"
-                    },
-                    {
-                        "$ref": "#/definitions/ManifestEntityBulkActionTrashKind"
-                    },
-                    {
-                        "$ref": "#/definitions/ManifestEntityBulkAction%3CMetaEntityBulkAction%3E"
-                    },
-                    {
-                        "$ref": "#/definitions/ManifestEntityBulkActionDefaultKind%3CMetaEntityBulkActionDefaultKind%3E"
-                    },
-                    {
-                        "$ref": "#/definitions/ManifestEntityBulkActionDeleteKind"
-                    },
-                    {
                         "$ref": "#/definitions/ManifestEntityActionContentPublishKind"
                     },
                     {
                         "$ref": "#/definitions/ManifestUserProfileApp"
+                    },
+                    {
+                        "$ref": "#/definitions/ManifestAuthProvider"
+                    },
+                    {
+                        "$ref": "#/definitions/ManifestIcons"
                     },
                     {
                         "$ref": "#/definitions/ManifestEntityUserPermission"
@@ -17317,10 +17133,22 @@
                         "$ref": "#/definitions/ManifestLocalization"
                     },
                     {
-                        "$ref": "#/definitions/ManifestUserEntryPoint"
+                        "$ref": "#/definitions/ManifestEntityActionContentUnpublishKind"
                     },
                     {
-                        "$ref": "#/definitions/ManifestEntityActionContentUnpublishKind"
+                        "$ref": "#/definitions/ManifestPickerSearchResultItem"
+                    },
+                    {
+                        "$ref": "#/definitions/ManifestCollectionMenuItem"
+                    },
+                    {
+                        "$ref": "#/definitions/ManifestPropertyEditorDataSource"
+                    },
+                    {
+                        "$ref": "#/definitions/ManifestEntityActionDeleteKind"
+                    },
+                    {
+                        "$ref": "#/definitions/ManifestEntityActionDefaultKind"
                     },
                     {
                         "$ref": "#/definitions/ManifestEntityActionCreateKind"
@@ -17354,9 +17182,6 @@
                     },
                     {
                         "$ref": "#/definitions/ManifestDataSourceDataMapping%3CMetaDataSourceDataMapping%3E"
-                    },
-                    {
-                        "$ref": "#/definitions/ManifestEntityAction%3CMetaEntityAction%3E"
                     },
                     {
                         "$ref": "#/definitions/ManifestPropertyContext%3CMetaPropertyContext%3E"
@@ -17396,6 +17221,27 @@
                     },
                     {
                         "$ref": "#/definitions/ManifestPropertyValidationPathTranslator%3Cany%3E"
+                    },
+                    {
+                        "$ref": "#/definitions/ManifestEntityAction%3CMetaEntityAction%3E"
+                    },
+                    {
+                        "$ref": "#/definitions/ManifestEntityBulkActionDeleteKind"
+                    },
+                    {
+                        "$ref": "#/definitions/ManifestEntityBulkAction%3CMetaEntityBulkAction%3E"
+                    },
+                    {
+                        "$ref": "#/definitions/ManifestEntityBulkActionDefaultKind%3CMetaEntityBulkActionDefaultKind%3E"
+                    },
+                    {
+                        "$ref": "#/definitions/ManifestEntityBulkActionDuplicateToKind"
+                    },
+                    {
+                        "$ref": "#/definitions/ManifestEntityBulkActionMoveToKind"
+                    },
+                    {
+                        "$ref": "#/definitions/ManifestEntityBulkActionTrashKind"
                     },
                     {
                         "$ref": "#/definitions/ManifestExternalLoginProvider"

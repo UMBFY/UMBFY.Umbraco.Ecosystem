@@ -164,7 +164,7 @@ public sealed class Sk091ListingsTests
         string html = Work("carousel");
         Assert.Contains("<div class=\"umbfy-carousel\" data-umbfy-carousel>", html);
         Assert.Contains("tabindex=\"0\" aria-label=\"Case studies (scroll sideways)\"", html);
-        Assert.Contains("data-umbfy-carousel-next aria-label=\"Next case studies\"", html);
+        Assert.Contains("data-umbfy-carousel-next aria-label=\"Next: Case studies\"", html);
         Assert.DoesNotContain("data-umbfy-carousel", Work("grid"));
     }
 

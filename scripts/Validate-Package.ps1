@@ -14,6 +14,7 @@ Set-StrictMode -Version Latest
 $repo = Get-RepoRoot
 $output = Join-Path $repo "artifacts/packages/$Name"
 $expectedPackageId = "UMBFY.Umbraco.$Name"
+$isLibrary = Test-IsLibraryPackage $Name
 
 if ($Version) {
     $expectedName = "$expectedPackageId.$Version.nupkg"
@@ -58,14 +59,24 @@ try {
         if ([string]::IsNullOrWhiteSpace($meta.authors) -or $meta.authors -notmatch 'UMBFY') { $failures.Add('Authors must include UMBFY') }
         # Collaboration brand author is UMBFY only; other packages still require krishparmar + UMBFY.
         if ($Name -ne 'Collaboration' -and $meta.authors -notmatch 'krishparmar') { $failures.Add('Authors must include krishparmar') }
-        if (-not $meta.repository.url) { $failures.Add('Repository URL missing') }
+        # Packages link to www.umbfy.com only and carry no repository link (docs/publishing/LICENCE-DECISION.md).
+        if (-not ($meta.PSObject.Properties.Name -contains 'projectUrl') -or $meta.projectUrl -notmatch '^https://www\.umbfy\.com/?$') {
+            $failures.Add('Project URL must be https://www.umbfy.com')
+        }
+        if ($meta.PSObject.Properties.Name -contains 'repository') { $failures.Add('Repository element must not be published') }
+        if ((Get-Content $nuspec.FullName -Raw) -match 'github\.com') { $failures.Add('The .nuspec must not link to GitHub') }
         if (-not $meta.license -and -not $meta.licenseUrl) { $failures.Add('License missing') }
         if (-not $meta.readme) { $failures.Add('README missing from package metadata') }
-        if ($Name -ne 'Shared' -and -not $meta.icon) { $failures.Add('Package icon missing from nuspec metadata') }
+        if ($Name -ne 'Shared' -and -not $isLibrary -and -not $meta.icon) { $failures.Add('Package icon missing from nuspec metadata') }
 
         $dependencies = @($meta.dependencies.group.dependency)
+        $umbracoPackages = @('Umbraco.Cms.Core', 'Umbraco.Cms.Web.Common', 'Umbraco.Cms.Infrastructure')
+        if ($isLibrary) {
+            # A provider needs Umbraco's core only, and the contracts need no Umbraco at all.
+            $umbracoPackages = @(if ($expectedPackageId -ne $UmbfyContentStudioAiAbstractionsPackageId) { 'Umbraco.Cms.Core' })
+        }
         if ($Name -ne 'Shared') {
-            foreach ($packageId in @('Umbraco.Cms.Core', 'Umbraco.Cms.Web.Common', 'Umbraco.Cms.Infrastructure')) {
+            foreach ($packageId in $umbracoPackages) {
                 $dependency = $dependencies | Where-Object { $_.id -eq $packageId } | Select-Object -First 1
                 if (-not $dependency) {
                     $failures.Add("$packageId dependency missing from nuspec")
@@ -85,25 +96,20 @@ try {
             }
         }
         else {
-            # Every other extension installs the UMBFY Hub with it (backoffice section, portal connection, licences, updates).
-            if ($Name -ne 'Shared' -and $Name -ne 'Hub') {
-                $hubDependency = $dependencies | Where-Object { $_.id -eq 'UMBFY.Umbraco.Hub' } | Select-Object -First 1
-                if (-not $hubDependency) {
-                    $failures.Add('UMBFY.Umbraco.Hub dependency missing from nuspec')
+            # An extension brings the Hub and Shared with it (backoffice section, portal connection, licences, updates),
+            # Content Studio and its providers the AI contracts, and nothing brings a UMBFY package that is not listed.
+            $required = Get-UmbfyRequiredDependency $Name
+            foreach ($id in $required.Keys) {
+                $dependency = $dependencies | Where-Object { $_.id -eq $id } | Select-Object -First 1
+                if (-not $dependency) {
+                    $failures.Add("$id dependency missing from nuspec")
                 }
-                elseif ($hubDependency.version -ne $UmbfyHubDependencyRange) {
-                    $failures.Add("UMBFY.Umbraco.Hub version is '$($hubDependency.version)', expected $UmbfyHubDependencyRange")
+                elseif ($dependency.version -ne $required[$id]) {
+                    $failures.Add("$id version is '$($dependency.version)', expected $($required[$id])")
                 }
             }
-
-            if ($Name -ne 'Shared') {
-                $sharedDependency = $dependencies | Where-Object { $_.id -eq 'UMBFY.Umbraco.Shared' } | Select-Object -First 1
-                if (-not $sharedDependency) {
-                    $failures.Add('UMBFY.Umbraco.Shared dependency missing from nuspec')
-                }
-                elseif ($sharedDependency.version -ne $UmbfySharedDependencyRange) {
-                    $failures.Add("UMBFY.Umbraco.Shared version is '$($sharedDependency.version)', expected $UmbfySharedDependencyRange")
-                }
+            foreach ($dependency in $dependencies | Where-Object { $_.id -like 'UMBFY.*' -and -not $required.Contains($_.id) }) {
+                $failures.Add("Unexpected UMBFY dependency $($dependency.id) '$($dependency.version)'")
             }
         }
     }
@@ -117,7 +123,12 @@ try {
         $failures.Add("NuGet lock file must not be packed: $($lockFile.FullName.Substring($extract.Length))")
     }
 
-    if ($Name -ne 'Shared') {
+    if ($isLibrary) {
+        if (-not (Get-ChildItem $extract -Filter "$expectedPackageId.dll" -Recurse | Select-Object -First 1)) {
+            $failures.Add("$expectedPackageId.dll missing from nupkg")
+        }
+    }
+    elseif ($Name -ne 'Shared') {
         $packageJson = Get-ChildItem $extract -Filter 'umbraco-package.json' -Recurse | Select-Object -First 1
         if (-not $packageJson) {
             $failures.Add('umbraco-package.json missing from nupkg')
@@ -143,11 +154,14 @@ try {
         }
     }
 
-    if ($Name -eq 'Collaboration') {
+    if ($Name -in @('Collaboration', 'StarterKit')) {
         $maps = @(Get-ChildItem $extract -Recurse -Filter '*.map' -ErrorAction SilentlyContinue)
         if ($maps.Count -gt 0) {
-            $failures.Add("Collaboration package must not include source maps ($($maps.Count) found)")
+            $failures.Add("$Name package must not include source maps ($($maps.Count) found)")
         }
+    }
+
+    if ($Name -eq 'Collaboration') {
         if (-not (Get-ChildItem $extract -Filter 'icon.png' -Recurse | Select-Object -First 1)) {
             $failures.Add('Collaboration PackageIcon (icon.png) missing from nupkg')
         }
@@ -161,25 +175,35 @@ try {
         }
     }
 
-    if ($Name -eq 'EnvironmentManager') {
+    if ($Name -eq 'SiteTransfer') {
         if (-not (Get-ChildItem $extract -Filter 'icon.png' -Recurse | Select-Object -First 1)) {
-            $failures.Add('EnvironmentManager PackageIcon (icon.png) missing from nupkg')
+            $failures.Add('SiteTransfer PackageIcon (icon.png) missing from nupkg')
         }
         $secretHits = @(Get-ChildItem $extract -Recurse -File | Where-Object {
                 $_.Name -match '(?i)(^private\.pem$|\.pfx$|\.p12$|^\.env$|^appsettings\..*secrets|connectionstrings\.json$)' -or
                 $_.FullName -match '[\\/](bin|obj|node_modules)[\\/]' -or
-                ($_.FullName -match '[\\/]tests?[\\/]' -and $_.FullName -notmatch 'EnvironmentManager')
+                ($_.FullName -match '[\\/]tests?[\\/]' -and $_.FullName -notmatch 'SiteTransfer')
             })
         foreach ($bad in $secretHits) {
-            $failures.Add("EnvironmentManager forbidden secret/dev entry: $($bad.FullName.Substring($extract.Length))")
+            $failures.Add("SiteTransfer forbidden secret/dev entry: $($bad.FullName.Substring($extract.Length))")
         }
         $pemFiles = @(Get-ChildItem $extract -Recurse -Filter '*.pem' -File -ErrorAction SilentlyContinue)
         foreach ($pem in $pemFiles) {
             $text = Get-Content -LiteralPath $pem.FullName -Raw -ErrorAction SilentlyContinue
             if ($text -match 'PRIVATE KEY') {
-                $failures.Add("EnvironmentManager nupkg must not contain private key PEM: $($pem.FullName.Substring($extract.Length))")
+                $failures.Add("SiteTransfer nupkg must not contain private key PEM: $($pem.FullName.Substring($extract.Length))")
             }
         }
+    }
+
+    if ($Name -eq 'ContentStudio' -or $isLibrary) {
+        foreach ($bad in Get-ChildItem $extract -Recurse -File | Where-Object {
+                $_.Name -match '\.(cs|ts|map|pdb|pem|pfx|p12)$|^\.env|^appsettings' -or
+                $_.FullName.Substring($extract.Length) -match '[\\/](bin|obj|tests?|node_modules)[\\/]' }) {
+            $failures.Add("Forbidden entry: $($bad.FullName.Substring($extract.Length))")
+        }
+        $dlls = @(Get-ChildItem $extract -Recurse -Filter '*.dll')
+        if ($dlls.Count -ne 1) { $failures.Add("Expected one assembly, found: $(($dlls | ForEach-Object Name) -join ', ')") }
     }
 
     if ($failures.Count -gt 0) {

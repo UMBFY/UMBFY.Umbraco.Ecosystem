@@ -141,8 +141,8 @@ public sealed class ComponentLibraryDocument : IComponentLibraryDocument
             .Append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>")
             .Append("<title>").Append(WebUtility.HtmlEncode(component.Name))
             .Append(" — UMBFY Component Library</title>");
-        html.Append("<link rel=\"stylesheet\" href=\"/App_Plugins/UMBFY.StarterKit/umbfy-site.css\"/>")
-            .Append("<link rel=\"stylesheet\" href=\"/App_Plugins/UMBFY.StarterKit/umbfy-icons.css\"/>")
+        html.Append("<link rel=\"stylesheet\" href=\"" + StarterKitAssets.Url("umbfy-site.css") + "\"/>")
+            .Append("<link rel=\"stylesheet\" href=\"" + StarterKitAssets.Url("umbfy-icons.css") + "\"/>")
             .Append("<style>\n").Append(compiled.Css).Append('\n')
             .Append("""
 :root { color-scheme: light; }
@@ -220,8 +220,8 @@ body { margin: 0; font-family: var(--umbfy-font-body, system-ui, sans-serif); ba
             .Append("body{padding:1rem;font-family:var(--umbfy-font-body,system-ui,sans-serif)}\n")
             .Append("</style>");
         // …then site chrome last so component layout wins.
-        html.Append("<link rel=\"stylesheet\" href=\"/App_Plugins/UMBFY.StarterKit/umbfy-site.css\"/>")
-            .Append("<link rel=\"stylesheet\" href=\"/App_Plugins/UMBFY.StarterKit/umbfy-icons.css\"/>")
+        html.Append("<link rel=\"stylesheet\" href=\"" + StarterKitAssets.Url("umbfy-site.css") + "\"/>")
+            .Append("<link rel=\"stylesheet\" href=\"" + StarterKitAssets.Url("umbfy-icons.css") + "\"/>")
             .Append("</head><body class=\"umbfy-site\" data-umbfy-theme=\"")
             .Append(WebUtility.HtmlEncode(theme))
             .Append("\">");
@@ -299,8 +299,8 @@ body { margin: 0; font-family: var(--umbfy-font-body, system-ui, sans-serif); ba
             .Append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>")
             .Append("<title>UMBFY Component Library</title>");
 
-        html.Append("<link rel=\"stylesheet\" href=\"/App_Plugins/UMBFY.StarterKit/umbfy-site.css\"/>")
-            .Append("<link rel=\"stylesheet\" href=\"/App_Plugins/UMBFY.StarterKit/umbfy-icons.css\"/>")
+        html.Append("<link rel=\"stylesheet\" href=\"" + StarterKitAssets.Url("umbfy-site.css") + "\"/>")
+            .Append("<link rel=\"stylesheet\" href=\"" + StarterKitAssets.Url("umbfy-icons.css") + "\"/>")
             .Append("<style>\n").Append(compiled.Css).Append('\n')
             .Append("""
 :root { color-scheme: light; }

@@ -19,7 +19,11 @@ param(
 
     # Allow a package that carries no provenance sidecar (a published nupkg, say). Without it the host
     # refuses to start rather than produce installation evidence for an artifact it cannot identify (#266).
-    [switch]$AllowUnidentifiedPackage
+    [switch]$AllowUnidentifiedPackage,
+
+    # Restore Shared and Hub from nuget.org instead of packing them into the local feed: the install a customer
+    # gets once both are published. Only the Starter Kit comes from the local feed (#266).
+    [switch]$DependenciesFromNuGetOrg
 )
 
 $ErrorActionPreference = 'Stop'
@@ -107,11 +111,18 @@ if ($needsMaterialize -or -not $SkipRestoreBuild) {
 
         $packageVersion = [regex]::Match((Split-Path $NupkgPath -Leaf), 'UMBFY\.Umbraco\.StarterKit\.(.+)\.nupkg').Groups[1].Value
 
-        # Shared and Hub are required published dependencies of every extension. Pack them into the local feed.
-        Add-UmbfyDependenciesToFeed -FeedDir $feedDir
+        if ($DependenciesFromNuGetOrg) {
+            # A copy of Shared or Hub packed locally under the published version would otherwise be reused from
+            # the global packages folder, and the run would not test what nuget.org serves.
+            Clear-UmbfyGlobalPackageCache -FeedDir $feedDir -AlsoIds @('UMBFY.Umbraco.Shared', 'UMBFY.Umbraco.Hub')
+        }
+        else {
+            # Shared and Hub are required published dependencies of every extension. Pack them into the local feed.
+            Add-UmbfyDependenciesToFeed -FeedDir $feedDir
 
-        # ... and make sure the feed is what restore actually reads.
-        Clear-UmbfyGlobalPackageCache -FeedDir $feedDir
+            # ... and make sure the feed is what restore actually reads.
+            Clear-UmbfyGlobalPackageCache -FeedDir $feedDir
+        }
     }
 
     $nugetConfig = @"
@@ -122,6 +133,12 @@ if ($needsMaterialize -or -not $SkipRestoreBuild) {
 $(if ($Scenario -eq 'installed') { "    <add key=`"local-starter-kit`" value=`"$feedDir`" />" })
     <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
   </packageSources>
+$(if ($Scenario -eq 'installed' -and $DependenciesFromNuGetOrg) { @"
+  <packageSourceMapping>
+    <packageSource key="local-starter-kit"><package pattern="UMBFY.Umbraco.StarterKit" /></packageSource>
+    <packageSource key="nuget.org"><package pattern="*" /></packageSource>
+  </packageSourceMapping>
+"@ })
 </configuration>
 "@
     Set-Content -Path (Join-Path $hostScratch 'nuget.config') -Value $nugetConfig -Encoding UTF8
@@ -162,6 +179,34 @@ else {
     }
 }
 
+# Where each UMBFY package was actually restored from, as NuGet recorded it, so the evidence shows a published
+# dependency really came from nuget.org and not from a cache or a local feed (#266).
+$umbfyRestored = @()
+$assetsPath = Join-Path $hostScratch 'obj/project.assets.json'
+if (Test-Path -LiteralPath $assetsPath) {
+    $assets = Get-Content -LiteralPath $assetsPath -Raw | ConvertFrom-Json
+    $packagesRoot = [string]$assets.project.restore.packagesPath
+    foreach ($library in $assets.libraries.PSObject.Properties) {
+        if ($library.Name -notmatch '^(?<id>UMBFY\.[^/]+)/(?<version>.+)$') { continue }
+        $id = $Matches['id']; $version = $Matches['version']
+        $metadataPath = Join-Path $packagesRoot (Join-Path $id.ToLowerInvariant() (Join-Path $version '.nupkg.metadata'))
+        $source = $null; $contentHash = $null
+        if (Test-Path -LiteralPath $metadataPath) {
+            $metadata = Get-Content -LiteralPath $metadataPath -Raw | ConvertFrom-Json
+            $source = [string]$metadata.source
+            $contentHash = [string]$metadata.contentHash
+        }
+        $umbfyRestored += [ordered]@{ id = $id; version = $version; source = $source; contentHash = $contentHash }
+    }
+}
+if ($DependenciesFromNuGetOrg) {
+    foreach ($dependency in @('UMBFY.Umbraco.Shared', 'UMBFY.Umbraco.Hub')) {
+        $restored = @($umbfyRestored | Where-Object { $_.id -eq $dependency })
+        if ($restored.Count -ne 1 -or [string]$restored[0].source -notmatch '^https://api\.nuget\.org/') {
+            throw "$dependency was not restored from nuget.org: $(@($restored | ForEach-Object { "$($_.version) from $($_.source)" }) -join ', ')"
+        }
+    }
+}
 # Isolate env mutations to this process launch via a wrapper script so the parent shell is untouched.
 # The runner is Windows for the self-hosted CMS validation job and Linux/macOS locally, so the launcher is
 # written in the shell of whichever host we are on; the environment and the command are the same either way.
@@ -240,6 +285,7 @@ $meta = [ordered]@{
     packageSha256       = $packageSha256
     packageSourceId     = $packageSourceId
     packageBuiltUtc     = $packageBuiltUtc
+    umbfyPackages       = $umbfyRestored
     adminEmail          = $adminUser
     startupTimeoutSec   = $StartupTimeoutSeconds
 }

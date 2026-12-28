@@ -166,6 +166,8 @@ public sealed class DesignTokenValidator
         ValidateColor(buttons.SecondaryBackground, $"{prefix}.{DesignTokenIds.ColorButtonSecondaryBg}", errors);
         ValidateColor(buttons.SecondaryForeground, $"{prefix}.{DesignTokenIds.ColorButtonSecondaryFg}", errors);
         ValidateColor(buttons.OutlineBorder, $"{prefix}.{DesignTokenIds.ColorButtonOutlineBorder}", errors);
+        ValidateColor(buttons.OutlineForeground ?? colors.ResolvedText.Link, $"{prefix}.{DesignTokenIds.ColorButtonOutlineFg}", errors);
+        ValidateColor(buttons.OutlineHover ?? colors.ResolvedText.LinkHover, $"{prefix}.{DesignTokenIds.ColorButtonOutlineHover}", errors);
         ValidateColor(buttons.DisabledBackground, $"{prefix}.{DesignTokenIds.ColorButtonDisabledBg}", errors);
         ValidateColor(buttons.DisabledForeground, $"{prefix}.{DesignTokenIds.ColorButtonDisabledFg}", errors);
     }

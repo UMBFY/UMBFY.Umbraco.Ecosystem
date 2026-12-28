@@ -1,7 +1,8 @@
 using UMBFY.Umbraco.Collaboration;
 using UMBFY.Umbraco.ContentGuard;
+using UMBFY.Umbraco.ContentStudio;
 using UMBFY.Umbraco.Core;
-using UMBFY.Umbraco.EnvironmentManager;
+using UMBFY.Umbraco.SiteTransfer;
 using UMBFY.Umbraco.Hub;
 using UMBFY.Umbraco.MediaOrder;
 using UMBFY.Umbraco.Shared;
@@ -26,16 +27,18 @@ public sealed class ValidationHostMarker
         IMediaOrderModule mediaOrder,
         ICollaborationModule collaboration,
         IContentGuardModule contentGuard,
-        IEnvironmentManagerModule environmentManager,
-        IStarterKitModule starterKit)
+        ISiteTransferModule siteTransfer,
+        IStarterKitModule starterKit,
+        IContentStudioModule contentStudio)
     {
         HostName = Ensure.NotEmpty(ecosystem.Name, nameof(ecosystem.Name));
         HubPackageId = Ensure.NotEmpty(hub.PackageId, nameof(hub.PackageId));
         MediaOrderPackageId = Ensure.NotEmpty(mediaOrder.PackageId, nameof(mediaOrder.PackageId));
         CollaborationPackageId = Ensure.NotEmpty(collaboration.PackageId, nameof(collaboration.PackageId));
         ContentGuardPackageId = Ensure.NotEmpty(contentGuard.PackageId, nameof(contentGuard.PackageId));
-        EnvironmentManagerPackageId = Ensure.NotEmpty(environmentManager.PackageId, nameof(environmentManager.PackageId));
+        SiteTransferPackageId = Ensure.NotEmpty(siteTransfer.PackageId, nameof(siteTransfer.PackageId));
         StarterKitPackageId = Ensure.NotEmpty(starterKit.PackageId, nameof(starterKit.PackageId));
+        ContentStudioPackageId = Ensure.NotEmpty(contentStudio.PackageId, nameof(contentStudio.PackageId));
     }
 
     public string HostName { get; }
@@ -48,7 +51,9 @@ public sealed class ValidationHostMarker
 
     public string ContentGuardPackageId { get; }
 
-    public string EnvironmentManagerPackageId { get; }
+    public string SiteTransferPackageId { get; }
 
     public string StarterKitPackageId { get; }
+
+    public string ContentStudioPackageId { get; }
 }

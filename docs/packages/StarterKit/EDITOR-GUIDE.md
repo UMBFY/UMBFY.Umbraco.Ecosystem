@@ -34,7 +34,7 @@ optionally, a "{Site} Editors" group whose users can only edit that website. See
 [SITE-PROVISIONING.md](./SITE-PROVISIONING.md).
 
 Administrators can check that the content structure matches the installed package under
-**Content › Starter Sites › Installation**. If it doesn't, the tab says why and offers **Run upgrade now**.
+**UMBFY › Starter Kit › Installation**. If it doesn't, the page says why and offers **Run upgrade now**.
 See [SCHEMA-AUDIT.md](./SCHEMA-AUDIT.md).
 
 ## 2. Add pages
@@ -52,7 +52,8 @@ in the order they appear in the tree (drag to reorder).
 
 ## 3. Build a page from blocks
 
-Open a page and click **Add section or block** under *Page Content*. Blocks are grouped:
+Open a page and click **Add section or block** under *Page Content*. Each block has a picture of how it is laid out,
+and the blocks are grouped:
 
 | Group | Blocks | Use it for |
 | --- | --- | --- |
@@ -311,9 +312,15 @@ publish a theme where body text or dark-section text fails contrast checks.
   an optional consent checkbox with a link to your privacy policy.
 - Messages are emailed to the form's **Send Submissions To** address, or else to the site's
   **Form Notification Email** (your site's settings › Website).
-- Every message is also saved: **Content › Starter Sites › Form submissions** (with CSV export) — even
+- Every message is also saved: **UMBFY › Starter Kit › Form submissions** (with CSV export) — even
   if email is not set up yet.
 - Spam protection is built in; there is nothing to configure.
+
+### Websites in more than one language
+
+Words you did not type yourself, such as "Open menu", "Search", "Next" or "min read", are in
+**Translation › Umbfy.Forms**. Add your languages there once; an empty translation shows the English text. Many of them
+are only heard by visitors who use a screen reader, so do translate them.
 
 ## 8. Page not found, search engines and sharing
 
@@ -345,7 +352,14 @@ Open **Global Configuration › your site › Privacy & Analytics** (each websit
 3. Optional: change the **Cookie Banner Text** and **Cookie Policy Link**, or switch on **Always Show
    Cookie Banner** if you have added other cookies (a chat widget, embedded videos…).
 
-Visitors can change their mind with the **Cookie settings** link in the footer. If the ID is wrong,
+   On a website in several languages, leave **Cookie Banner Text** empty: the banner then uses the texts in
+   **Translation › Umbfy.Forms** (`Cookie…`), one per language. A text typed here shows in every language.
+4. On a website with the banner, a YouTube or Vimeo video loads only after the visitor allows **Marketing** or
+   presses play. Give such a video its own **poster image**: YouTube's cover image is not used there, because
+   loading it already contacts Google.
+
+Visitors can change their mind with the **Cookie settings** link in the footer; the cookies of the tools they
+no longer allow are then removed. If the ID is wrong,
 analytics stays off and **Save and preview** shows a yellow note explaining why. You are never tracked
 while previewing.
 
