@@ -15,8 +15,9 @@ description: Repository conventions for commits, branches, pull requests, review
 ## Branches
 
 - Work on a dedicated branch (`feature/…`, `fix/…`, `chore/…`, `package/…`). Never commit to `main` or `develop`.
-- Starter Kit work branches from and targets the integration branch `feature/starter-kit`; other work targets
-  `develop` (ADR-0006).
+- Starter Kit work branches from and targets the integration branch `feature/starter-kit`; ContentStudio/AI Content Automation follows the owner-approved integration policy in `AGENTS.md`.
+- Inqivo V1 work branches from and targets `feature/inqivo`. Use sibling task branches such as `feature/inqivo-inq-00-foundation`, `fix/inqivo-<description>` or `chore/inqivo-<description>`; do not use `feature/inqivo/...` because `feature/inqivo` is itself a branch ref. The owner promotes completed, validated V1 to `develop` via PR. Synchronize `develop` into `feature/inqivo` by a reviewed PR as needed; never reset or commit directly to the integration branch.
+- Other work targets `develop` (ADR-0006).
 - Stacked PRs: retarget the upper PR to the real base **before** merging the lower one, or it merges into the stale
   branch.
 - Never force-push, amend pushed commits, or rewrite shared history. Resolve conflicts with a merge commit.
