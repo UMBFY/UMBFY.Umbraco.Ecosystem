@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.0.0-rc.2
+
+Second V1 release candidate; replaces 1.0.0-rc.1, which was tagged but never published. Same requirements:
+UMBFY.Umbraco.Shared 1.2.0 and UMBFY.Umbraco.Hub 1.1.0 (or later 1.x), Umbraco 17 or 18.
+
 ### Changed
 
 - **The UMBFY backoffice branding comes with the Starter Kit.** A site with the Starter Kit shows the UMBFY login
