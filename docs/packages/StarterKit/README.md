@@ -132,6 +132,9 @@ $env:UMBFY_SK001_ADMIN_PASSWORD = '…'
 1. Pack `UMBFY.Umbraco.StarterKit`
 2. Install the nupkg into a clean consumer host (see clean-install script)
 3. Umbraco discovers `StarterKitComposer` and loads App_Plugins
+4. The backoffice shows the UMBFY login screen and header logo: the Starter Kit turns on the Hub's branding
+   (`UMBFY:Hub:Branding:Enabled`) as the lowest-priority configuration value. A site sets the key to `false` to keep
+   Umbraco's own, or sets `Umbraco:CMS:Content` images for a client's logo (see the Hub README).
 
 ## Version compatibility
 
