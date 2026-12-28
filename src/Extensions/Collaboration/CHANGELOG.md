@@ -10,6 +10,8 @@
 
 ### Added (V2 development preview)
 
+- **Optional advisory edit reservations:** configurable, culture-scoped leases in the Collaboration Team header, owner/admin release, active-editor renewal, expiry and shared database coordination. Disabled by default; no native save or publish interception.
+
 - **Personal notification preferences and expiry:** the native Inbox Preferences sidebar saves each authenticated editor's optional mentions, replies and deadline reminder choices. Assignments and task updates are always on. New notifications honor the saved settings; existing inbox rows are unchanged. Read or dismissed inbox notifications older than 90 days are removed in bounded background batches (configurable/disableable). Minimal separate mention/reminder receipts preserve participants and reminder deduplication; unread notifications and all discussions, tasks and replies remain intact. Additive migration creates two tables and an expiry index.
 
 - **Block discussions:** native Block Grid/List actions and the parent field sidebar target an individual saved block, including nested Grid area entries. Notes, assignments, status, replies, and the unified inbox/tasks retain the exact resource, root property, culture, block and element-type GUID. Reordered blocks keep their history; removed/retyped blocks are marked unavailable without silently reattaching. Existing rows remain intact through an idempotent nullable-column migration. No automatic content edits, publish locks or settings-element/segmented anchors.

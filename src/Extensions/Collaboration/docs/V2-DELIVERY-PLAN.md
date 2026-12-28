@@ -273,3 +273,7 @@ Captured by the successful [Collaboration browser run 52118137048](https://githu
 | Field discussion | [Screenshot](screenshots/v2/umbraco-17-discussion-scope-field.png) | [Screenshot](screenshots/v2/umbraco-18-discussion-scope-field.png) |
 | Header | [Screenshot](screenshots/v2/umbraco-17-discussion-scope-header.png) | [Screenshot](screenshots/v2/umbraco-18-discussion-scope-header.png) |
 | Tasks | [Screenshot](screenshots/v2/umbraco-17-discussion-scope-tasks.png) | [Screenshot](screenshots/v2/umbraco-18-discussion-scope-tasks.png) |
+
+## Optional edit reservations (development preview)
+
+Owner-approved next slice: opt-in advisory reservations, default disabled, 30-minute configurable lease, per saved language, explicit acquire/extend/release, owner or authorized administrator release, active-editor auto-renewal, shared database arbitration and expiry. Additive migration: `collaboration-v2-edit-reservations`. No native edit/save/publish interception. Acceptance requires host tests on SQLite and SQL Server, two-editor browser verification, and green CI before merge/release.

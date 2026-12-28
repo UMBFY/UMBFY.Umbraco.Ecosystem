@@ -409,6 +409,12 @@ export class CollaborationRealtimeClient {
     return this.#currentResourceKey;
   }
 
+  get isRecentlyActiveEditor(): boolean {
+    return document.visibilityState !== "hidden" &&
+      Date.now() - this.#lastActivityAt < PRESENCE_LOCAL_AWAY_AFTER_MS &&
+      this.#currentResourceActivity !== "Viewing";
+  }
+
   get currentResourceActivity(): ResourceActivity {
     return this.#currentResourceActivity;
   }
