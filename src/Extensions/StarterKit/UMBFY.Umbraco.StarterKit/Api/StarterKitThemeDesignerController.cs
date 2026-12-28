@@ -399,9 +399,10 @@ public sealed record ThemeDesignerPalette(string Id, string Name, string Mood, I
 /// <param name="Values">
 /// ADR-0020: the preset as native theme property values (alias to the value the property's editor takes: an array
 /// for a dropdown, text for the rest), so the backoffice fills in the theme's own tabs and the properties stay the
-/// one owner of the design. Null clears a field that other presets set and this one leaves empty, so nothing of the
-/// previous preset stays behind. A field no preset sets (custom CSS, logo size, heading colour) is absent: its
-/// value can only be the editor's own, and picking a preset keeps it.
+/// one owner of the design. Null is a field that other presets set and this one leaves empty: a value there may
+/// be the editor's own or left over from the previous preset, so the picker asks whether to keep or clear it.
+/// A field no preset sets (custom CSS, logo size, heading colour) is absent: its value can only be the editor's own,
+/// and picking a preset keeps it.
 /// </param>
 public sealed record ThemeDesignerPreset(
     string Id,

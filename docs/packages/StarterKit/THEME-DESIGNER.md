@@ -70,7 +70,7 @@ Website Settings
 | Type / property | Alias | Notes |
 | --- | --- | --- |
 | Theme | `umbfyTheme` | Allowed under Site Settings (Designs). Designed on its own native tabs (General, Colours, Fonts, …). |
-| Based on | `basedOn` | General tab. The **Theme Preset Picker** (`Umbfy.StarterKit.PropertyEditorUi.ThemePresetPicker`): picking a design fills in the tabs below, as ordinary unsaved property values, and clears the fields other designs set and this one does not. Fields no design sets (custom CSS, logo size, heading colour) are kept. |
+| Based on | `basedOn` | General tab. The **Theme Preset Picker** (`Umbfy.StarterKit.PropertyEditorUi.ThemePresetPicker`): picking a design fills in the tabs below, as ordinary unsaved property values. When fields the design leaves empty still hold a value, a dialog lists them and asks whether to **keep** or **clear** them; cancelling changes nothing. Fields no design sets (custom CSS, logo size, heading colour) are kept. |
 | Design | `design` | Advanced tab, **read-only** (`Umbfy.StarterKit.PropertyEditorUi.DesignSnapshot`). The *theme recipe* the tabs compile to, derived on save — see [ADR-0020](../../architecture/adr/0020-starterkit-native-theme-persistence.md). |
 | Theme (site) | `siteTheme` | On the website's Site Settings, **Design** tab. Picker limited to Theme nodes. |
 | Built-in Theme | `theme` | The pre-0.15 theme selector, now the fallback when no Theme is picked. |

@@ -9,10 +9,11 @@
   and the site fell back to the defaults. This hit new websites (Umbraco 17 and 18), designs picked under **Based on**,
   and the named button and section styles of themes upgraded from before the style libraries. All of them are now stored
   the way the backoffice stores its own picks.
-- **Picking another design under Based on replaces the previous one completely.** Fields the new design leaves empty are
-  cleared, so no spacing, motion or shadow setting of the previous design stays behind. This includes a value you set by
-  hand in a field that any design sets. Fields no design sets are kept: custom CSS and JavaScript, logo size and height,
-  heading and link colours, card and field corners, and your named styles. Nothing is saved until you save the theme.
+- **Picking another design under Based on asks before it clears anything.** When the new design leaves fields empty that
+  still hold a value, a dialog lists them and asks whether to keep or clear them, because the theme cannot tell your own
+  values from ones left over from the previous design. Cancel changes nothing. Fields no design sets are always kept:
+  custom CSS and JavaScript, logo size and height, heading and link colours, card and field corners, and your named
+  styles. Nothing is saved until you save the theme.
 
 ### Upgrading
 

@@ -119,8 +119,8 @@ public static class ThemeRecipePresets
     ];
 
     /// <summary>
-    /// The native theme properties at least one preset sets. Picking a preset writes or clears exactly these; any
-    /// other property holds only what an editor put there.
+    /// The native theme properties at least one preset sets. Picking a preset writes these, or asks whether to
+    /// clear the ones it leaves empty; any other property holds only what an editor put there.
     /// </summary>
     public static IReadOnlySet<string> NativeAliases { get; } = All
         .SelectMany(p => ThemeRecipeProjection.Flatten(p.Recipe))
