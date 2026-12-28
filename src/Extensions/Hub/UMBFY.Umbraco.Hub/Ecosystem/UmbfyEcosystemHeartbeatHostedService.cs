@@ -103,7 +103,7 @@ public sealed class UmbfyEcosystemHeartbeatHostedService : BackgroundService
                 {
                     UmbracoVersion = umbracoVersion?.SemanticVersion?.ToString(),
                     HubVersion = UmbfyPackageVersion.FromType(typeof(HubUmbfyPackage)),
-                    Environment = "Unknown",
+                    Environment = scope.ServiceProvider.GetService<IHostEnvironment>()?.EnvironmentName ?? "Unknown",
                     Packages = registry.GetAll()
                         .Select(p => new UmbfyInstalledPackageDto
                         {

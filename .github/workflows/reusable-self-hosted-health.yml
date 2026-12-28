@@ -8,7 +8,11 @@ permissions:
 
 jobs:
   health:
-    runs-on: [self-hosted, Windows, X64, umbfy-ci]
+    if: >
+      github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, Windows, umbfy-ci]
     timeout-minutes: 20
     defaults:
       run:
@@ -17,6 +21,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
+        with:
+          global-json-file: global.json
       - name: Runner health
         run: ./scripts/ci/Test-RunnerPrerequisites.ps1
       - name: Runner status

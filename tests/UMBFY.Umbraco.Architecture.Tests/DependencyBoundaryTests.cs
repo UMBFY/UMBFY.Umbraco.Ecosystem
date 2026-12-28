@@ -1,11 +1,14 @@
 using NetArchTest.Rules;
 using UMBFY.Umbraco.Collaboration;
 using UMBFY.Umbraco.ContentGuard;
+using UMBFY.Umbraco.ContentStudio;
 using UMBFY.Umbraco.Core;
-using UMBFY.Umbraco.EnvironmentManager;
+using UMBFY.Umbraco.SiteTransfer;
 using UMBFY.Umbraco.Hub;
 using UMBFY.Umbraco.MediaOrder;
+using UMBFY.Umbraco.PropertyRules;
 using UMBFY.Umbraco.Shared;
+using UMBFY.Umbraco.StarterKit;
 using UMBFY.Umbraco.Web;
 using Xunit;
 
@@ -31,7 +34,7 @@ public sealed class DependencyBoundaryTests
             .HaveDependencyOnAny("UMBFY.Umbraco.Web", "UMBFY.Umbraco.Core")
             .GetResult();
 
-        TestResult environmentManager = Types.InAssembly(typeof(EnvironmentManagerConstants).Assembly)
+        TestResult siteTransfer = Types.InAssembly(typeof(SiteTransferConstants).Assembly)
             .ShouldNot()
             .HaveDependencyOnAny("UMBFY.Umbraco.Web", "UMBFY.Umbraco.Core")
             .GetResult();
@@ -41,11 +44,23 @@ public sealed class DependencyBoundaryTests
             .HaveDependencyOnAny("UMBFY.Umbraco.Web", "UMBFY.Umbraco.Core")
             .GetResult();
 
+        TestResult starterKit = Types.InAssembly(typeof(StarterKitConstants).Assembly)
+            .ShouldNot()
+            .HaveDependencyOnAny("UMBFY.Umbraco.Web", "UMBFY.Umbraco.Core")
+            .GetResult();
+
+        TestResult contentStudio = Types.InAssembly(typeof(ContentStudioConstants).Assembly)
+            .ShouldNot()
+            .HaveDependencyOnAny("UMBFY.Umbraco.Web", "UMBFY.Umbraco.Core")
+            .GetResult();
+
         Assert.True(mediaOrder.IsSuccessful, Format(mediaOrder));
         Assert.True(collaboration.IsSuccessful, Format(collaboration));
         Assert.True(contentGuard.IsSuccessful, Format(contentGuard));
-        Assert.True(environmentManager.IsSuccessful, Format(environmentManager));
+        Assert.True(siteTransfer.IsSuccessful, Format(siteTransfer));
         Assert.True(hub.IsSuccessful, Format(hub));
+        Assert.True(starterKit.IsSuccessful, Format(starterKit));
+        Assert.True(contentStudio.IsSuccessful, Format(contentStudio));
     }
 
     [Fact]
@@ -59,8 +74,10 @@ public sealed class DependencyBoundaryTests
                 "UMBFY.Umbraco.MediaOrder",
                 "UMBFY.Umbraco.Collaboration",
                 "UMBFY.Umbraco.ContentGuard",
-                "UMBFY.Umbraco.EnvironmentManager",
-                "UMBFY.Umbraco.Hub")
+                "UMBFY.Umbraco.SiteTransfer",
+                "UMBFY.Umbraco.Hub",
+                "UMBFY.Umbraco.StarterKit",
+                "UMBFY.Umbraco.ContentStudio")
             .GetResult();
 
         Assert.True(result.IsSuccessful, Format(result));
@@ -99,7 +116,17 @@ public sealed class DependencyBoundaryTests
         Assert.Contains("UMBFY.Umbraco.MediaOrder", referenced);
         Assert.Contains("UMBFY.Umbraco.Collaboration", referenced);
         Assert.Contains("UMBFY.Umbraco.ContentGuard", referenced);
-        Assert.Contains("UMBFY.Umbraco.EnvironmentManager", referenced);
+        Assert.Contains("UMBFY.Umbraco.SiteTransfer", referenced);
+        Assert.Contains("UMBFY.Umbraco.StarterKit", referenced);
+        Assert.Contains("UMBFY.Umbraco.ContentStudio", referenced);
+    }
+
+    [Fact]
+    public void StarterKit_MayReferenceShared_Only()
+    {
+        AssertAllowedPackageReferences(
+            typeof(StarterKitConstants).Assembly,
+            selfName: "UMBFY.Umbraco.StarterKit");
     }
 
     [Fact]
@@ -118,26 +145,73 @@ public sealed class DependencyBoundaryTests
             selfName: "UMBFY.Umbraco.ContentGuard");
     }
 
+    /// <summary>
+    /// ADR-0019 D1. Property Rules is a free standalone community package: installing it
+    /// must never pull in the Hub, licensing or portal connectivity. It is the only
+    /// extension in this repository allowed — and required — to reference no UMBFY assembly
+    /// at all, including Shared. If someone reaches for Shared's helpers here, this fails
+    /// rather than quietly shipping a Hub dependency to every community install.
+    /// </summary>
     [Fact]
-    public void EnvironmentManager_MayReferenceShared_Only()
+    public void PropertyRules_MustNotReferenceAnyUmbfyAssembly()
     {
-        AssertAllowedPackageReferences(
-            typeof(EnvironmentManagerConstants).Assembly,
-            selfName: "UMBFY.Umbraco.EnvironmentManager");
+        string[] referenced = typeof(PropertyRulesConstants).Assembly
+            .GetReferencedAssemblies()
+            .Select(name => name.Name!)
+            .Where(name => name.StartsWith("UMBFY.", StringComparison.Ordinal)
+                           && name != "UMBFY.Umbraco.PropertyRules")
+            .ToArray();
+
+        Assert.Empty(referenced);
+    }
+
+    /// <summary>
+    /// The engine is pure: the domain and evaluation namespaces must not reach for
+    /// persistence, the Management API or the backoffice. That is what lets the same
+    /// evaluator run in a unit test, in the publish validator and against the shared
+    /// client/server fixtures without an Umbraco host.
+    /// </summary>
+    [Fact]
+    public void PropertyRules_DomainAndEvaluation_DoNotDependOnPersistenceOrApi()
+    {
+        TestResult result = Types.InAssembly(typeof(PropertyRulesConstants).Assembly)
+            .That()
+            .ResideInNamespaceStartingWith("UMBFY.Umbraco.PropertyRules.Domain")
+            .Or()
+            .ResideInNamespaceStartingWith("UMBFY.Umbraco.PropertyRules.Evaluation")
+            .ShouldNot()
+            .HaveDependencyOnAny(
+                "UMBFY.Umbraco.PropertyRules.Persistence",
+                "UMBFY.Umbraco.PropertyRules.Api",
+                "UMBFY.Umbraco.PropertyRules.Caching",
+                "NPoco",
+                "Umbraco.Cms.Infrastructure.Persistence",
+                "Microsoft.AspNetCore.Mvc")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
     }
 
     [Fact]
-    public void EnvironmentManager_Domain_DoesNotDependOnApiOrPersistence()
+    public void SiteTransfer_MayReferenceShared_Only()
     {
-        TestResult result = Types.InAssembly(typeof(EnvironmentManagerConstants).Assembly)
+        AssertAllowedPackageReferences(
+            typeof(SiteTransferConstants).Assembly,
+            selfName: "UMBFY.Umbraco.SiteTransfer");
+    }
+
+    [Fact]
+    public void SiteTransfer_Domain_DoesNotDependOnApiOrPersistence()
+    {
+        TestResult result = Types.InAssembly(typeof(SiteTransferConstants).Assembly)
             .That()
-            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Domain")
+            .ResideInNamespace("UMBFY.Umbraco.SiteTransfer.Domain")
             .Or()
-            .ResideInNamespace("UMBFY.Umbraco.EnvironmentManager.Contracts")
+            .ResideInNamespace("UMBFY.Umbraco.SiteTransfer.Contracts")
             .ShouldNot()
             .HaveDependencyOnAny(
-                "UMBFY.Umbraco.EnvironmentManager.Api",
-                "UMBFY.Umbraco.EnvironmentManager.Persistence",
+                "UMBFY.Umbraco.SiteTransfer.Api",
+                "UMBFY.Umbraco.SiteTransfer.Persistence",
                 "NPoco",
                 "Umbraco.Cms.Infrastructure.Persistence",
                 "Microsoft.AspNetCore.Mvc",
@@ -305,6 +379,15 @@ public sealed class DependencyBoundaryTests
     }
 
     [Fact]
+    public void ContentStudio_MayReferenceShared_Only()
+    {
+        // Prefer ContentStudio_MayReferenceSharedAndAiAbstractions_Only for the AI family allow-list.
+        AssertAllowedPackageReferences(
+            typeof(ContentStudioConstants).Assembly,
+            selfName: "UMBFY.Umbraco.ContentStudio");
+    }
+
+    [Fact]
     public void Collaboration_MayReferenceShared_Only()
     {
         AssertAllowedPackageReferences(
@@ -335,16 +418,162 @@ public sealed class DependencyBoundaryTests
         Assert.DoesNotContain("UMBFY.Umbraco.MediaOrder", referenced);
         Assert.DoesNotContain("UMBFY.Umbraco.Collaboration", referenced);
         Assert.DoesNotContain("UMBFY.Umbraco.ContentGuard", referenced);
-        Assert.DoesNotContain("UMBFY.Umbraco.EnvironmentManager", referenced);
+        Assert.DoesNotContain("UMBFY.Umbraco.SiteTransfer", referenced);
+        Assert.DoesNotContain("UMBFY.Umbraco.ContentStudio", referenced);
         Assert.DoesNotContain("UMBFY.Umbraco.Web", referenced);
         Assert.DoesNotContain("UMBFY.Umbraco.Core", referenced);
     }
 
+    [Theory]
+    [InlineData("Collaboration")]
+    [InlineData("ContentGuard")]
+    [InlineData("ContentStudio")]
+    [InlineData("SiteTransfer")]
+    [InlineData("MediaOrder")]
+    [InlineData("StarterKit")]
+    public void EveryExtensionPackage_InstallsTheHub(string name)
+    {
+        // The Hub ships with every package as a NuGet dependency (the project reference packs as one), while the
+        // package's code may still use Shared contracts only (see AssertAllowedPackageReferences).
+        string csproj = Path.Combine(FindRepoRoot(), "src", "Extensions", name, $"UMBFY.Umbraco.{name}", $"UMBFY.Umbraco.{name}.csproj");
+        string xml = File.ReadAllText(csproj);
+
+        Assert.Contains(@"<ProjectReference Include=""..\..\Hub\UMBFY.Umbraco.Hub\UMBFY.Umbraco.Hub.csproj"" />", xml, StringComparison.Ordinal);
+        Assert.DoesNotContain("ReferenceOutputAssembly", xml, StringComparison.Ordinal); // would drop Hub from the nuspec
+    }
+
+    private static string FindRepoRoot()
+    {
+        for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "UMBFY.Umbraco.Ecosystem.sln")))
+            {
+                return directory.FullName;
+            }
+        }
+
+        throw new InvalidOperationException("Could not locate the repository root.");
+    }
+
+    [Fact]
+    public void ContentStudio_MayReferenceSharedAndAiAbstractions_Only()
+    {
+        string[] referenced = typeof(ContentStudioConstants).Assembly.GetReferencedAssemblies()
+            .Select(name => name.Name!)
+            .Where(name => name.StartsWith("UMBFY.Umbraco.", StringComparison.Ordinal)
+                           && name != "UMBFY.Umbraco.ContentStudio")
+            .ToArray();
+
+        Assert.Contains("UMBFY.Umbraco.Shared", referenced);
+        Assert.Contains("UMBFY.Umbraco.ContentStudio.AI.Abstractions", referenced);
+        Assert.DoesNotContain(referenced, name => name.StartsWith("UMBFY.Umbraco.ContentStudio.AI.", StringComparison.Ordinal)
+                                                   && name != "UMBFY.Umbraco.ContentStudio.AI.Abstractions");
+        Assert.DoesNotContain("UMBFY.Umbraco.Hub", referenced);
+        Assert.DoesNotContain("UMBFY.Umbraco.StarterKit", referenced);
+        Assert.DoesNotContain("UMBFY.Umbraco.Web", referenced);
+        Assert.DoesNotContain("UMBFY.Umbraco.Core", referenced);
+    }
+
+    [Fact]
+    public void ContentStudioAiAbstractions_DoesNotReferenceContentStudioOrProviders()
+    {
+        string[] referenced = typeof(UMBFY.Umbraco.ContentStudio.AI.Abstractions.ContentStudioAiContractVersions)
+            .Assembly
+            .GetReferencedAssemblies()
+            .Select(name => name.Name!)
+            .Where(name => name.StartsWith("UMBFY.Umbraco.", StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.Empty(referenced);
+    }
+
+    [Fact]
+    public void ContentStudioAiOpenAi_ReferencesOnlyAiAbstractions()
+    {
+        string[] referenced = typeof(UMBFY.Umbraco.ContentStudio.AI.OpenAI.OpenAiProviderConstants)
+            .Assembly
+            .GetReferencedAssemblies()
+            .Select(name => name.Name!)
+            .Where(name => name.StartsWith("UMBFY.Umbraco.", StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.Equal(["UMBFY.Umbraco.ContentStudio.AI.Abstractions"], referenced);
+        Assert.DoesNotContain("UMBFY.Umbraco.ContentStudio", referenced);
+        Assert.DoesNotContain("UMBFY.Umbraco.Shared", referenced);
+        Assert.DoesNotContain("UMBFY.Umbraco.Hub", referenced);
+        Assert.DoesNotContain("UMBFY.Umbraco.StarterKit", referenced);
+    }
+
+    [Theory]
+    [InlineData(typeof(UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible.CompatibleProviderConstants))]
+    [InlineData(typeof(UMBFY.Umbraco.ContentStudio.AI.OpenRouter.OpenRouterProviderConstants))]
+    public void ContentStudioAiProvider_ReferencesOnlyAiAbstractions(Type provider)
+    {
+        string[] referenced = provider
+            .Assembly
+            .GetReferencedAssemblies()
+            .Select(name => name.Name!)
+            .Where(name => name.StartsWith("UMBFY.Umbraco.", StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.Equal(["UMBFY.Umbraco.ContentStudio.AI.Abstractions"], referenced);
+    }
+
+    [Fact]
+    public void ContentStudio_DoesNotReferenceOpenAiProvider()
+    {
+        string[] referenced = typeof(ContentStudioConstants).Assembly.GetReferencedAssemblies()
+            .Select(name => name.Name!)
+            .ToArray();
+
+        Assert.DoesNotContain("UMBFY.Umbraco.ContentStudio.AI.OpenAI", referenced);
+    }
+
+    [Theory]
+    [InlineData("ContentStudio/UMBFY.Umbraco.ContentStudio", "UMBFY.Umbraco.ContentStudio")]
+    [InlineData("ContentStudio/UMBFY.Umbraco.ContentStudio.AI.Abstractions", "UMBFY.Umbraco.ContentStudio.AI.Abstractions")]
+    [InlineData("ContentStudio/UMBFY.Umbraco.ContentStudio.AI.OpenAI", "UMBFY.Umbraco.ContentStudio.AI.OpenAI")]
+    [InlineData("ContentStudio/UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible", "UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible")]
+    [InlineData("ContentStudio/UMBFY.Umbraco.ContentStudio.AI.OpenRouter", "UMBFY.Umbraco.ContentStudio.AI.OpenRouter")]
+    public void ContentStudioFamily_DoesNotReferenceUmbracoAi(string relativeProjectDir, string assemblyName)
+    {
+        // ADR-0024: study Umbraco.AI as a reference only — never depend on it.
+        string repoRoot = FindRepoRoot();
+        string csproj = Path.Combine(repoRoot, "src", "Extensions", relativeProjectDir, $"{Path.GetFileName(relativeProjectDir)}.csproj");
+        Assert.True(File.Exists(csproj), $"Missing project file: {csproj}");
+
+        string xml = File.ReadAllText(csproj);
+        Assert.DoesNotContain("Umbraco.AI", xml, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Umbraco.Cms.AI", xml, StringComparison.OrdinalIgnoreCase);
+
+        System.Reflection.Assembly assembly = assemblyName switch
+        {
+            "UMBFY.Umbraco.ContentStudio" => typeof(ContentStudioConstants).Assembly,
+            "UMBFY.Umbraco.ContentStudio.AI.Abstractions" =>
+                typeof(UMBFY.Umbraco.ContentStudio.AI.Abstractions.ContentStudioAiContractVersions).Assembly,
+            "UMBFY.Umbraco.ContentStudio.AI.OpenAI" =>
+                typeof(UMBFY.Umbraco.ContentStudio.AI.OpenAI.OpenAiProviderConstants).Assembly,
+            "UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible" =>
+                typeof(UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible.CompatibleProviderConstants).Assembly,
+            "UMBFY.Umbraco.ContentStudio.AI.OpenRouter" =>
+                typeof(UMBFY.Umbraco.ContentStudio.AI.OpenRouter.OpenRouterProviderConstants).Assembly,
+            _ => throw new InvalidOperationException($"Unknown assembly {assemblyName}"),
+        };
+
+        string[] referenced = assembly.GetReferencedAssemblies().Select(n => n.Name!).ToArray();
+        Assert.DoesNotContain(referenced, name =>
+            name.Contains("Umbraco.AI", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("Umbraco.Cms.AI", StringComparison.OrdinalIgnoreCase));
+    }
+
     private static void AssertAllowedPackageReferences(System.Reflection.Assembly assembly, string selfName)
     {
-        // Independently installable packages may reference Shared only.
-        // Hub is optional at the host and must not be a hard assembly dependency.
-        string[] allowed = ["UMBFY.Umbraco.Shared"];
+        // Packages install Hub as a NuGet dependency but their code may use Shared contracts only, so a Hub
+        // assembly reference (any Hub type used) fails here.
+        // Content Studio may also reference ContentStudio.AI.Abstractions (ADR-0027 family contract).
+        string[] allowed = selfName == "UMBFY.Umbraco.ContentStudio"
+            ? ["UMBFY.Umbraco.Shared", "UMBFY.Umbraco.ContentStudio.AI.Abstractions"]
+            : ["UMBFY.Umbraco.Shared"];
         string[] referenced = assembly.GetReferencedAssemblies()
             .Select(name => name.Name!)
             .Where(name => name.StartsWith("UMBFY.Umbraco.", StringComparison.Ordinal)
@@ -356,7 +585,9 @@ public sealed class DependencyBoundaryTests
         Assert.DoesNotContain("UMBFY.Umbraco.MediaOrder", referenced.Where(n => n != selfName));
         Assert.DoesNotContain("UMBFY.Umbraco.Collaboration", referenced.Where(n => n != selfName));
         Assert.DoesNotContain("UMBFY.Umbraco.ContentGuard", referenced.Where(n => n != selfName));
-        Assert.DoesNotContain("UMBFY.Umbraco.EnvironmentManager", referenced.Where(n => n != selfName));
+        Assert.DoesNotContain("UMBFY.Umbraco.SiteTransfer", referenced.Where(n => n != selfName));
+        Assert.DoesNotContain("UMBFY.Umbraco.StarterKit", referenced.Where(n => n != selfName));
+        Assert.DoesNotContain("UMBFY.Umbraco.ContentStudio", referenced.Where(n => n != selfName));
         Assert.DoesNotContain("UMBFY.Umbraco.Web", referenced);
         Assert.DoesNotContain("UMBFY.Umbraco.Core", referenced);
     }

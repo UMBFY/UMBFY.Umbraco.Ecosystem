@@ -9,13 +9,13 @@ public sealed class MediaOrderUmbfyPackage : IUmbfyPackage
     public string Name => "Media Order";
 
     public string Description =>
-        "Adds newest-first ordering and Name, Upload Date, and File Size sorting to the Umbraco Media Library.";
+        "Find and organise media faster: sorting, filters, collections, duplicates, folder import and the Smart Media Picker.";
 
     public string Version => UmbfyPackageVersion.FromType(typeof(MediaOrderUmbfyPackage));
 
     public string? Icon => null;
 
-    public string? DocumentationUrl => "https://docs.umbfy.com/media-order/";
+    public string? DocumentationUrl => "https://www.umbfy.com";
 
     public UmbfyPackageStatus Status => UmbfyPackageStatus.Active;
 

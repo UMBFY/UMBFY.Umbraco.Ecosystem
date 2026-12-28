@@ -7,67 +7,74 @@
 <div class="page-header">
     <div>
         <h1>Subscriptions</h1>
-        <p>Commercial agreements for your organization.</p>
+        <p>Your organization's plans, billing periods and site capacity.</p>
     </div>
-    <a class="btn btn-secondary btn-sm" asp-page="/Products/Index">Browse products</a>
+    <div class="page-actions">
+        <a class="btn btn-secondary btn-sm" asp-page="/Products/Index"><ui-icon name="store" /> Browse products</a>
+    </div>
 </div>
 
-@if (!string.IsNullOrWhiteSpace(Model.Banner))
-{
-    <div class="panel attention-panel">
-        <p class="healthy-copy">@Model.Banner</p>
-    </div>
-}
+<ui-alert tone="success" message="@Model.Banner" />
 
 @if (Model.HasError)
 {
-    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+    <partial name="_ErrorState" model="Model.ErrorMessage" />
 }
 else if (Model.Subscriptions.Count == 0)
 {
-    <div class="state-panel state-empty">
-        <h2>No subscriptions</h2>
-        <p>Choose a product plan to start a trial or subscription.</p>
+    <ui-empty icon="repeat" title="No subscriptions yet" message="Choose a product plan to start a trial or subscription.">
         <a class="btn btn-primary btn-sm" asp-page="/Products/Index">View products</a>
-    </div>
+    </ui-empty>
 }
 else
 {
     <div class="card-grid">
         @foreach (var sub in Model.Subscriptions)
         {
-            <article class="soft-card">
-                <h2>@(sub.ProductName ?? "Product") @(sub.PlanName)</h2>
-                <div>@await Html.PartialAsync("_StatusBadge", sub.Status)</div>
-                <p class="item-meta">
-                    Period:
-                    @(sub.CurrentPeriodStartUtc?.ToString("d MMM yyyy") ?? "-")
-                    –
-                    @(sub.CurrentPeriodEndUtc?.ToString("d MMM yyyy") ?? "-")
-                </p>
-                <p class="item-meta">
-                    Installations: @sub.AssignedInstallationCount / @sub.InstallationLimit
-                </p>
+            bool canceled = sub.Status.Equals("Canceled", StringComparison.OrdinalIgnoreCase);
+            bool canCancel = !sub.CancelAtPeriodEnd && !canceled && !sub.Status.Equals("Expired", StringComparison.OrdinalIgnoreCase);
+            int percent = sub.InstallationLimit <= 0 ? 0 : Math.Min(100, (int)Math.Round(sub.AssignedInstallationCount * 100.0 / sub.InstallationLimit));
+            <article class="panel">
+                <div class="panel-head">
+                    <div>
+                        <h2>@(sub.PlanName ?? "Plan")</h2>
+                        <p class="item-meta">@(sub.ProductName ?? "Product")</p>
+                    </div>
+                    <partial name="_StatusBadge" model="@sub.Status" />
+                </div>
+
                 @if (sub.CancelAtPeriodEnd && sub.EffectiveEndUtc is DateTimeOffset end)
                 {
-                    <p class="item-meta">Active until @end.ToString("d MMM yyyy")</p>
+                    <ui-alert tone="warning" message="@($"Cancels on {end:d MMM yyyy}. You keep access until then.")" />
                 }
-                else if (sub.Status.Equals("Canceled", StringComparison.OrdinalIgnoreCase)
-                         && sub.EffectiveEndUtc is DateTimeOffset canceledEnd)
+                else if (canceled && sub.EffectiveEndUtc is DateTimeOffset canceledEnd)
                 {
-                    <p class="item-meta">Ended @canceledEnd.ToString("d MMM yyyy")</p>
+                    <ui-alert tone="info" message="@($"Ended {canceledEnd:d MMM yyyy}.")" />
                 }
-                @if (!sub.CancelAtPeriodEnd
-                     && !sub.Status.Equals("Canceled", StringComparison.OrdinalIgnoreCase)
-                     && !sub.Status.Equals("Expired", StringComparison.OrdinalIgnoreCase))
-                {
-                    <form method="post" asp-page-handler="Cancel">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" name="subscriptionId" value="@sub.Id" />
-                        <button type="submit" class="btn btn-ghost btn-sm">Cancel at period end</button>
-                    </form>
-                }
-                <a class="btn btn-secondary btn-sm" asp-page="/Licenses/Index">Manage licenses</a>
+
+                <dl class="kv-list">
+                    <dt>Current period</dt>
+                    <dd>@(sub.CurrentPeriodStartUtc?.ToString("d MMM yyyy") ?? "—") – @(sub.CurrentPeriodEndUtc?.ToString("d MMM yyyy") ?? "—")</dd>
+                </dl>
+
+                <div class="section-gap">
+                    <div class="usage-head">
+                        <span><strong>@sub.AssignedInstallationCount</strong> of @sub.InstallationLimit site@(sub.InstallationLimit == 1 ? "" : "s") in use</span>
+                    </div>
+                    <span class="usage-bar is-block @(sub.AssignedInstallationCount >= sub.InstallationLimit ? "is-full" : null)" style="--w:@percent%" role="img" aria-label="@sub.AssignedInstallationCount of @sub.InstallationLimit sites in use"></span>
+                </div>
+
+                <div class="form-actions">
+                    <a class="btn btn-secondary btn-sm" asp-page="/Licenses/Index">Manage licenses</a>
+                    @if (canCancel)
+                    {
+                        <form method="post" asp-page-handler="Cancel" class="form-inline">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="subscriptionId" value="@sub.Id" />
+                            <button type="submit" class="btn btn-ghost btn-sm" data-confirm="Cancel this subscription at the end of the current period?">Cancel at period end</button>
+                        </form>
+                    }
+                </div>
             </article>
         }
     </div>

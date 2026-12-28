@@ -15,4 +15,14 @@ public sealed class PublishGuardOptions
 
     [Range(1, 100)]
     public int VisibleTake { get; set; } = 25;
+
+    /// <summary>
+    /// How long a publish waits for the dependency index to finish its first build before the guard decides.
+    /// On a fresh install the bootstrap rebuild runs in the background after the host starts, so a publish that
+    /// arrives first would otherwise meet an index that has never been built and be refused as IndexUnhealthy.
+    /// Waiting makes the verdict rest on real dependency data; it never permits a publish the index refuses.
+    /// Set to 0 to decide immediately.
+    /// </summary>
+    [Range(0, 600)]
+    public int IndexInitializationWaitSeconds { get; set; } = 60;
 }

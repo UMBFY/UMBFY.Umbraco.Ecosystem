@@ -1,0 +1,4 @@
+@* Packaged Text Section view. Override by placing a file at the same path in your site. *@
+@model UMBFY.Umbraco.StarterKit.Components.Models.TextSectionRenderModel
+@inject UMBFY.Umbraco.StarterKit.Components.Rendering.ITextSectionMarkupRenderer Renderer
+@Html.Raw(Renderer.Render(Model))

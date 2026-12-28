@@ -1,0 +1,51 @@
+@model UMBFY.Ecosystem.Application.Contracts.AdminPaymentProviderStatusDto
+@inject AdminSession AdminSession
+@{
+    var s = Model;
+    string headingId = $"provider-{s.Provider.ToLowerInvariant()}";
+}
+<section class="panel" aria-labelledby="@headingId">
+    <div class="panel-head">
+        <h2 id="@headingId"><ui-icon name="credit-card" /> @s.Provider <span class="badge">@UiFormat.Humanize(s.Mode)</span></h2>
+        <ui-status value="@s.Status" />
+    </div>
+
+    <ui-alert tone="danger" message="@s.ConfigurationIssue" />
+
+    <div class="dash-grid">
+        <div>
+            <h3 class="section-title">Configuration</h3>
+            <ul class="check-list">
+                @foreach (var (label, ok) in new[] { ("Secret key", s.SecretKeyConfigured), ("Webhook secret", s.WebhookSecretConfigured), ("Publishable key", s.PublishableKeyConfigured) })
+                {
+                    <li class="@(ok ? null : "is-missing")"><ui-icon name="@(ok ? "circle-check" : "alert-circle")" /> @label <span class="subtle">@(ok ? "configured" : "missing")</span></li>
+                }
+            </ul>
+            <h3 class="section-title section-gap">Webhook endpoint</h3>
+            @if (s.WebhookEndpoint is null)
+            {
+                <p class="muted">Set <code>Ecosystem:Commerce:PublicApiBaseUrl</code> to display the webhook URL.</p>
+            }
+            else
+            {
+                <p class="mono pre-wrap">@s.WebhookEndpoint</p>
+            }
+        </div>
+        <div>
+            <h3 class="section-title">Webhook activity</h3>
+            <dl class="kv-list">
+                <dt>Last received</dt><dd title="@s.LastWebhookUtc?.ToString("u")">@(s.LastWebhookUtc is null ? "Never" : UiFormat.RelativeTime(s.LastWebhookUtc))</dd>
+                <dt>Last success</dt><dd title="@s.LastSuccessfulWebhookUtc?.ToString("u")">@(s.LastSuccessfulWebhookUtc is null ? "Never" : UiFormat.RelativeTime(s.LastSuccessfulWebhookUtc))</dd>
+                <dt>Recent failures</dt><dd>@if (s.RecentFailureCount > 0) { <span class="status-badge status-danger">@s.RecentFailureCount</span> } else { <span>0</span> }</dd>
+            </dl>
+            @if (AdminSession.CanMutateFinance)
+            {
+                <form method="post" asp-page-handler="Test" class="section-gap">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="provider" value="@s.Provider" />
+                    <button type="submit" class="btn btn-secondary"><ui-icon name="zap" /> Test connection</button>
+                </form>
+            }
+        </div>
+    </div>
+</section>

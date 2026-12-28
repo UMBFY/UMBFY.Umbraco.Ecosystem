@@ -13,7 +13,7 @@ import {
   type HubSupportOptionsDto,
 } from "../api/hub.api.js";
 import "../ui/umbfy-hub-header.element.js";
-import "../ui/umbfy-hub-footer.element.js";
+import { hubPageStyles } from "../ui/page.js";
 
 type SupportView = "home" | "form" | "submissions";
 
@@ -78,6 +78,12 @@ export class UmbfyHubSupportElement extends UmbLitElement {
 
   @state()
   private _includeDiagnostics = false;
+
+  @state()
+  private _sendToUmbfy = false;
+
+  @state()
+  private _contactEmail = "";
 
   @state()
   private _diagnosticsPreview?: HubDiagnosticsSnapshotDto;
@@ -169,9 +175,22 @@ export class UmbfyHubSupportElement extends UmbLitElement {
     return html`
       <div class="page">
         <umbfy-hub-header
-          title=${this.localize.term("umbfyHub_navSupport")}
-          subtitle=${this.localize.term("umbfyHub_supportSubtitle")}
-        ></umbfy-hub-header>
+          heading=${this._view === "home"
+            ? this.localize.term("umbfyHub_navSupport")
+            : this._view === "form"
+              ? this.#formHeading()
+              : this.localize.term("umbfyHub_mySubmissions")}
+          subtitle=${this._view === "home" ? this.localize.term("umbfyHub_supportSubtitle") : ""}
+        >
+          ${this._view === "home"
+            ? nothing
+            : html`<uui-button
+                slot="actions"
+                look="outline"
+                label=${this.localize.term("umbfyHub_back")}
+                @click=${() => (this._view = "home")}
+              ></uui-button>`}
+        </umbfy-hub-header>
 
         ${this._loading
           ? html`<p role="status">${this.localize.term("umbfyHub_loading")}</p>`
@@ -191,48 +210,32 @@ export class UmbfyHubSupportElement extends UmbLitElement {
               : this.#renderSubmissions()
           : nothing}
 
-        <umbfy-hub-footer></umbfy-hub-footer>
       </div>
     `;
   }
 
   #renderHome() {
     const canSubmit = this._options?.canSubmitFeedback ?? false;
+    const canView = this._options?.canViewSubmissions ?? false;
+    const cards: Array<{ icon: string; title: string; detail: string; enabled: boolean; run: () => void }> = [
+      { icon: "icon-bug", title: this.localize.term("umbfyHub_reportIssue"), detail: this.localize.term("umbfyHub_supportReportDetail"), enabled: canSubmit, run: () => this.#openForm("Bug") },
+      { icon: "icon-wand", title: this.localize.term("umbfyHub_requestFeature"), detail: this.localize.term("umbfyHub_supportFeatureDetail"), enabled: canSubmit, run: () => this.#openForm("FeatureRequest") },
+      { icon: "icon-chat", title: this.localize.term("umbfyHub_sendFeedback"), detail: this.localize.term("umbfyHub_supportFeedbackDetail"), enabled: canSubmit, run: () => this.#openForm("GeneralFeedback") },
+      { icon: "icon-list", title: this.localize.term("umbfyHub_mySubmissions"), detail: this.localize.term("umbfyHub_supportSubmissionsDetail"), enabled: canView, run: () => void this.#openSubmissions() },
+    ];
     return html`
-      <div class="actions" role="group" aria-label=${this.localize.term("umbfyHub_navSupport")}>
-        <uui-button
-          look="primary"
-          label=${this.localize.term("umbfyHub_reportIssue")}
-          .disabled=${!canSubmit}
-          @click=${() => this.#openForm("Bug")}
-        >
-          ${this.localize.term("umbfyHub_reportIssue")}
-        </uui-button>
-        <uui-button
-          look="secondary"
-          label=${this.localize.term("umbfyHub_requestFeature")}
-          .disabled=${!canSubmit}
-          @click=${() => this.#openForm("FeatureRequest")}
-        >
-          ${this.localize.term("umbfyHub_requestFeature")}
-        </uui-button>
-        <uui-button
-          look="secondary"
-          label=${this.localize.term("umbfyHub_sendFeedback")}
-          .disabled=${!canSubmit}
-          @click=${() => this.#openForm("GeneralFeedback")}
-        >
-          ${this.localize.term("umbfyHub_sendFeedback")}
-        </uui-button>
-        <uui-button
-          look="secondary"
-          label=${this.localize.term("umbfyHub_mySubmissions")}
-          .disabled=${!(this._options?.canViewSubmissions ?? false)}
-          @click=${() => void this.#openSubmissions()}
-        >
-          ${this.localize.term("umbfyHub_mySubmissions")}
-        </uui-button>
-      </div>
+      <ul class="cards" aria-label=${this.localize.term("umbfyHub_navSupport")}>
+        ${cards.map(
+          (c) => html`<li>
+            <button type="button" class="card" ?disabled=${!c.enabled} @click=${c.run}>
+              <uui-icon name=${c.icon} aria-hidden="true"></uui-icon>
+              <span class="card__title">${c.title}</span>
+              <span class="card__detail">${c.detail}</span>
+            </button>
+          </li>`,
+        )}
+      </ul>
+      ${!canSubmit ? html`<p class="hint">${this.localize.term("umbfyHub_forbiddenSupport")}</p>` : nothing}
     `;
   }
 
@@ -270,19 +273,7 @@ export class UmbfyHubSupportElement extends UmbLitElement {
   #renderForm() {
     const packages = this._options?.packages ?? [];
     return html`
-      <div class="form-wrap">
-        <uui-button
-          look="secondary"
-          label=${this.localize.term("umbfyHub_backToSupport")}
-          @click=${() => {
-            this._view = "home";
-          }}
-        >
-          ${this.localize.term("umbfyHub_backToSupport")}
-        </uui-button>
-
-        <h2>${this.#formHeading()}</h2>
-
+      <uui-box><div class="form-wrap">
         ${this._successMessage
           ? html`<p class="success" role="status">${this._successMessage}</p>`
           : nothing}
@@ -493,6 +484,40 @@ export class UmbfyHubSupportElement extends UmbLitElement {
               `
             : nothing}
 
+          ${this._options?.canSendToUmbfy
+            ? html`
+                <fieldset class="send-umbfy">
+                  <legend>${this.localize.term("umbfyHub_sendToUmbfyTitle")}</legend>
+                  <label class="checkbox">
+                    <input
+                      type="checkbox"
+                      .checked=${this._sendToUmbfy}
+                      @change=${(event: Event) => {
+                        this._sendToUmbfy = (event.target as HTMLInputElement).checked;
+                      }}
+                    />
+                    <span>${this.localize.term("umbfyHub_sendToUmbfy")}</span>
+                  </label>
+                  <p class="hint">${this.localize.term("umbfyHub_sendToUmbfyHint")}</p>
+                  ${this._sendToUmbfy
+                    ? html`<label>
+                        <span>${this.localize.term("umbfyHub_contactEmail")}</span>
+                        <uui-input
+                          type="email"
+                          autocomplete="email"
+                          maxlength="254"
+                          .value=${this._contactEmail}
+                          @input=${(event: Event) => {
+                            this._contactEmail = (event.target as HTMLInputElement).value;
+                          }}
+                        ></uui-input>
+                        <span class="hint">${this.localize.term("umbfyHub_contactEmailHint")}</span>
+                      </label>`
+                    : nothing}
+                </fieldset>
+              `
+            : nothing}
+
           <uui-button
             type="submit"
             look="primary"
@@ -504,23 +529,13 @@ export class UmbfyHubSupportElement extends UmbLitElement {
               : this.localize.term("umbfyHub_submitFeedback")}
           </uui-button>
         </form>
-      </div>
+      </div></uui-box>
     `;
   }
 
   #renderSubmissions() {
     return html`
       <div class="form-wrap">
-        <uui-button
-          look="secondary"
-          label=${this.localize.term("umbfyHub_backToSupport")}
-          @click=${() => {
-            this._view = "home";
-          }}
-        >
-          ${this.localize.term("umbfyHub_backToSupport")}
-        </uui-button>
-        <h2>${this.localize.term("umbfyHub_mySubmissions")}</h2>
         ${this._submissionsLoading
           ? html`<p role="status">${this.localize.term("umbfyHub_submissionsLoading")}</p>`
           : this._submissions.length === 0
@@ -669,6 +684,8 @@ export class UmbfyHubSupportElement extends UmbLitElement {
         proposedImprovement: this._proposedImprovement.trim() || null,
         expectedBenefit: this._expectedBenefit.trim() || null,
         includeDiagnostics: this._includeDiagnostics,
+        sendToUmbfy: Boolean(this._options?.canSendToUmbfy && this._sendToUmbfy),
+        contactEmail: this._sendToUmbfy ? this._contactEmail.trim() || null : null,
       };
 
       const result = await submitHubFeedback(async () => auth.getOpenApiConfiguration(), request);
@@ -687,6 +704,8 @@ export class UmbfyHubSupportElement extends UmbLitElement {
       this._suggestedCorrection = "";
       this._includeDiagnostics = false;
       this._diagnosticsPreview = undefined;
+      this._sendToUmbfy = false;
+      this._contactEmail = "";
     } catch (error) {
       const status = (error as Error & { status?: number }).status;
       this._formError =
@@ -698,20 +717,9 @@ export class UmbfyHubSupportElement extends UmbLitElement {
     }
   }
 
-  static override styles = css`
-    :host {
-      display: block;
-      height: 100%;
-      box-sizing: border-box;
-      padding: var(--uui-size-layout-1);
-    }
-
-    .page {
-      display: flex;
-      flex-direction: column;
-      gap: var(--uui-size-space-6);
-      min-height: 100%;
-    }
+  static override styles = [
+    hubPageStyles,
+    css`
 
     .actions {
       display: flex;
@@ -801,7 +809,75 @@ export class UmbfyHubSupportElement extends UmbLitElement {
       padding: var(--uui-size-space-3) 0;
       border-bottom: 1px solid var(--uui-color-border);
     }
-  `;
+
+    .cards {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+      gap: var(--uui-size-space-4);
+    }
+
+    .card {
+      all: unset;
+      box-sizing: border-box;
+      display: grid;
+      align-content: start;
+      gap: var(--uui-size-space-2);
+      width: 100%;
+      height: 100%;
+      padding: var(--uui-size-space-5);
+      border: 1px solid var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
+      background: var(--uui-color-surface);
+      cursor: pointer;
+    }
+
+    .card uui-icon {
+      font-size: 1.5rem;
+      color: var(--uui-color-interactive);
+    }
+
+    .card:hover:not([disabled]) {
+      border-color: var(--uui-color-interactive);
+    }
+
+    .card:focus-visible {
+      outline: 2px solid var(--uui-color-focus);
+      outline-offset: 2px;
+    }
+
+    .card[disabled] {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    .card__title {
+      font-weight: 650;
+    }
+
+    .card__detail {
+      color: var(--uui-color-text-alt);
+      font-size: var(--uui-type-small-size);
+      line-height: 1.4;
+    }
+
+    .send-umbfy {
+      border: 1px solid var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
+      padding: var(--uui-size-space-4);
+      margin: 0;
+      display: grid;
+      gap: var(--uui-size-space-2);
+    }
+
+    .send-umbfy legend {
+      font-weight: 600;
+      padding: 0 var(--uui-size-space-2);
+    }
+  `,
+  ];
 }
 
 export default UmbfyHubSupportElement;

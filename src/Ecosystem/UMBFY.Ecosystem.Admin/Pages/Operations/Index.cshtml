@@ -5,139 +5,203 @@
     ViewData["Title"] = "Operations";
 }
 
-@if (!string.IsNullOrWhiteSpace(Model.Message))
-{
-    <div class="success-banner">@Model.Message</div>
-}
-@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
-{
-    <div class="error-banner">@Model.ErrorMessage</div>
-}
+<div class="page-header">
+    <p class="page-intro">Service health, background jobs and the outbox. Retries are idempotent; prefer them over editing data by hand.</p>
+    <div class="page-actions">
+        <a class="btn btn-secondary" asp-page="./Notifications"><ui-icon name="bell" /> Notifications</a>
+    </div>
+</div>
+
+<ui-alert tone="success" message="@Model.Message" />
+<ui-alert tone="danger" message="@Model.ErrorMessage" />
 
 @if (Model.Status is not null)
 {
-    <div class="panel">
-        <h2>Service health</h2>
-        <table class="data-table">
-            <tbody>
-            <tr><th>API</th><td>@Model.Status.ApiStatus</td></tr>
-            <tr><th>Database</th><td>@Model.Status.DatabaseStatus (@Model.Status.DatabaseProvider)</td></tr>
-            <tr><th>Outbox</th><td>@Model.Status.OutboxStatus (pending @Model.Status.OutboxPending, dead-letter @Model.Status.OutboxDeadLetter)</td></tr>
-            <tr><th>Backups</th><td>@Model.Status.BackupStatus (@Model.Status.BackupMode)</td></tr>
-            <tr><th>Last successful backup</th><td class="mono">@(Model.Status.LastSuccessfulBackupUtc?.ToString("u") ?? "—")</td></tr>
-            <tr><th>Last restore verification</th><td class="mono">@(Model.Status.LastRestoreVerificationUtc?.ToString("u") ?? "—") @(Model.Status.LastRestoreVerificationSucceeded is null ? "" : Model.Status.LastRestoreVerificationSucceeded.Value ? "PASS" : "FAIL")</td></tr>
-            </tbody>
-        </table>
+    var st = Model.Status;
+    foreach (var alert in st.ActiveAlerts)
+    {
+        <ui-alert tone="@(UiStatus.Tone(alert.Severity) == UiStatus.Danger ? "danger" : "warning")">
+            <strong>@alert.Title</strong>
+            <span class="subtle"> · @UiFormat.Humanize(alert.Category) · seen @alert.Count× · last @UiFormat.RelativeTime(alert.LastSeenUtc)</span>
+        </ui-alert>
+    }
+
+    <div class="metric-grid">
+        <div class="metric-card">
+            <div class="metric-top"><span class="metric-label">API</span><span class="metric-icon"><ui-icon name="server" /></span></div>
+            <p class="metric-value"><ui-status value="@st.ApiStatus" /></p>
+        </div>
+        <div class="metric-card">
+            <div class="metric-top"><span class="metric-label">Database</span><span class="metric-icon"><ui-icon name="landmark" /></span></div>
+            <p class="metric-value"><ui-status value="@st.DatabaseStatus" /></p>
+            <p class="metric-hint">@st.DatabaseProvider</p>
+        </div>
+        <div class="metric-card @(st.OutboxDeadLetter > 0 ? "is-attention" : null)">
+            <div class="metric-top"><span class="metric-label">Outbox</span><span class="metric-icon @(st.OutboxDeadLetter > 0 ? "tone-warn" : null)"><ui-icon name="send" /></span></div>
+            <p class="metric-value"><ui-status value="@st.OutboxStatus" /></p>
+            <p class="metric-hint">@st.OutboxPending pending · @st.OutboxDeadLetter dead-letter</p>
+        </div>
+        <div class="metric-card">
+            <div class="metric-top"><span class="metric-label">Backups</span><span class="metric-icon"><ui-icon name="shield-check" /></span></div>
+            <p class="metric-value"><ui-status value="@st.BackupStatus" /></p>
+            <p class="metric-hint">@UiFormat.Humanize(st.BackupMode) · last @(st.LastSuccessfulBackupUtc is null ? "never" : UiFormat.RelativeTime(st.LastSuccessfulBackupUtc))</p>
+        </div>
     </div>
 }
 
-@if (Model.DatabaseStatus is not null)
-{
-    <div class="panel">
-        <h2>Database</h2>
-        <dl class="kv-list">
-            <dt>Database provider</dt>
-            <dd class="mono">@Model.DatabaseStatus.Provider</dd>
-            <dt>Database status</dt>
-            <dd>@Model.DatabaseStatus.Status</dd>
-            <dt>Backup mode</dt>
-            <dd>@Model.DatabaseStatus.BackupMode</dd>
-            <dt>PITR</dt>
-            <dd>@(Model.DatabaseStatus.SupportsManagedPointInTimeRestore ? "Configured (hosting-managed)" : "Not applicable")</dd>
-            <dt>App-initiated backup</dt>
-            <dd>@(Model.DatabaseStatus.SupportsAppInitiatedBackup ? "Supported" : "Not supported")</dd>
-            <dt>Last successful backup</dt>
-            <dd class="mono">@(Model.DatabaseStatus.LastSuccessfulBackupUtc?.ToString("u") ?? "—")</dd>
-            <dt>Last restore verify</dt>
-            <dd class="mono">
-                @(Model.DatabaseStatus.LastBackupVerificationUtc?.ToString("u") ?? "—")
-                @if (Model.DatabaseStatus.LastBackupVerificationSucceeded is bool ok)
-                {
-                    <span> (@(ok ? "succeeded" : "failed"))</span>
-                }
-            </dd>
-            @if (!string.IsNullOrWhiteSpace(Model.DatabaseStatus.Notes))
-            {
-                <dt>Notes</dt>
-                <dd>@Model.DatabaseStatus.Notes</dd>
-            }
-        </dl>
-    </div>
-}
-
-<div class="panel">
-    <h2>Jobs</h2>
-    <table class="data-table">
-        <thead><tr><th>Job</th><th>Status</th><th>Pending</th><th>Failed</th><th>Dead letter</th><th>Last run</th><th>Last error</th></tr></thead>
-        <tbody>
-        @foreach (var job in Model.Jobs)
+<div class="dash-grid">
+    <section class="panel panel-flush" aria-labelledby="jobs-heading">
+        <div class="panel-head"><h2 id="jobs-heading">Background jobs</h2></div>
+        @if (Model.Jobs.Count == 0)
         {
-            <tr>
-                <td class="mono">@job.JobType</td>
-                <td>@job.Status</td>
-                <td class="mono">@job.PendingCount</td>
-                <td class="mono">@job.FailedCount</td>
-                <td class="mono">@job.DeadLetterCount</td>
-                <td class="mono">@(job.LastRunUtc?.ToString("u") ?? "—")</td>
-                <td>@(job.LastErrorCategory ?? "—")</td>
-            </tr>
+            <ui-empty icon="clock" title="No jobs reported" level="3" compact="true" />
         }
-        </tbody>
-    </table>
+        else
+        {
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Job</th>
+                            <th scope="col">Status</th>
+                            <th scope="col" class="num">Pending</th>
+                            <th scope="col" class="num">Failed</th>
+                            <th scope="col" class="num">Dead letter</th>
+                            <th scope="col">Last run</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var job in Model.Jobs)
+                    {
+                        <tr>
+                            <td>
+                                <span class="item-title">@UiFormat.Humanize(job.JobType)</span>
+                                @if (!string.IsNullOrWhiteSpace(job.LastErrorCategory))
+                                {
+                                    <span class="cell-sub text-danger">@UiFormat.Humanize(job.LastErrorCategory)</span>
+                                }
+                            </td>
+                            <td><ui-status value="@job.Status" /></td>
+                            <td class="num">@job.PendingCount</td>
+                            <td class="num">@job.FailedCount</td>
+                            <td class="num">@job.DeadLetterCount</td>
+                            <td class="nowrap" title="@job.LastRunUtc?.ToString("u")">@(job.LastRunUtc is null ? "Never" : UiFormat.RelativeTime(job.LastRunUtc))</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <aside>
+        @if (AdminSession.CanRetryOperations)
+        {
+            <section class="panel" aria-labelledby="actions-heading">
+                <div class="panel-head"><h2 id="actions-heading">Actions</h2></div>
+                <div class="action-list">
+                    <form method="post" asp-page-handler="RetryOutbox">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-secondary btn-block"><ui-icon name="send" /> Retry outbox</button>
+                    </form>
+                    <form method="post" asp-page-handler="RetryReconciliation">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-secondary btn-block"><ui-icon name="refresh" /> Retry reconciliation</button>
+                    </form>
+                    <form method="post" asp-page-handler="TriggerBackup">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-secondary btn-block" data-confirm="Start a database backup now?"><ui-icon name="download" /> Run backup</button>
+                    </form>
+                    <form method="post" asp-page-handler="VerifyBackup">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-secondary btn-block"><ui-icon name="shield-check" /> Verify backup configuration</button>
+                    </form>
+                </div>
+            </section>
+        }
+
+        @if (Model.DatabaseStatus is not null)
+        {
+            var db = Model.DatabaseStatus;
+            <section class="panel" aria-labelledby="db-heading">
+                <div class="panel-head">
+                    <h2 id="db-heading">Database</h2>
+                    <ui-status value="@db.Status" />
+                </div>
+                <dl class="kv-list">
+                    <dt>Provider</dt><dd class="mono">@db.Provider</dd>
+                    <dt>Backup mode</dt><dd>@UiFormat.Humanize(db.BackupMode)</dd>
+                    <dt>Point-in-time</dt><dd>@(db.SupportsManagedPointInTimeRestore ? "Hosting-managed" : "Not applicable")</dd>
+                    <dt>App backup</dt><dd>@(db.SupportsAppInitiatedBackup ? "Supported" : "Not supported")</dd>
+                    <dt>Last backup</dt><dd title="@db.LastSuccessfulBackupUtc?.ToString("u")">@(db.LastSuccessfulBackupUtc is null ? "Never" : UiFormat.RelativeTime(db.LastSuccessfulBackupUtc))</dd>
+                    <dt>Last verify</dt>
+                    <dd>
+                        @(db.LastBackupVerificationUtc is null ? "Never" : UiFormat.RelativeTime(db.LastBackupVerificationUtc))
+                        @if (db.LastBackupVerificationSucceeded is bool ok)
+                        {
+                            <ui-status value="@(ok ? "Passed" : "Failed")" />
+                        }
+                    </dd>
+                    @if (!string.IsNullOrWhiteSpace(db.Notes))
+                    {
+                        <dt>Notes</dt><dd>@db.Notes</dd>
+                    }
+                </dl>
+            </section>
+        }
+    </aside>
 </div>
 
 @if (Model.Outbox.Count > 0)
 {
-    <div class="panel">
-        <h2>Outbox</h2>
-        <table class="data-table">
-            <thead><tr><th>Type</th><th>Status</th><th>Attempts</th><th>Created</th><th>Last attempt</th><th>Category</th><th>Correlation</th><th>Target</th><th></th></tr></thead>
-            <tbody>
-            @foreach (var item in Model.Outbox)
-            {
-                <tr>
-                    <td class="mono">@item.Type</td>
-                    <td>@item.Status</td>
-                    <td class="mono">@item.Attempts</td>
-                    <td class="mono">@item.CreatedUtc.ToString("u")</td>
-                    <td class="mono">@(item.LastAttemptUtc?.ToString("u") ?? "—")</td>
-                    <td>@(item.ErrorCategory ?? "—")</td>
-                    <td class="mono">@(item.CorrelationId ?? "—")</td>
-                    <td class="mono">@(item.TargetReference ?? "—")</td>
-                    <td>
-                        @if (AdminSession.CanRetryOperations && item.CanAcknowledge)
-                        {
-                            <form method="post" asp-page-handler="AcknowledgeOutbox" asp-route-messageId="@item.Id">
-                                @Html.AntiForgeryToken()
-                                <button type="submit" class="btn">Acknowledge</button>
-                            </form>
-                        }
-                    </td>
-                </tr>
-            }
-            </tbody>
-        </table>
-    </div>
-}
-
-@if (AdminSession.CanRetryOperations)
-{
-    <div class="panel toolbar">
-        <form method="post" asp-page-handler="RetryOutbox">
-            @Html.AntiForgeryToken()
-            <button type="submit" class="btn btn-primary">Retry outbox</button>
-        </form>
-        <form method="post" asp-page-handler="RetryReconciliation">
-            @Html.AntiForgeryToken()
-            <button type="submit" class="btn btn-primary">Retry reconciliation</button>
-        </form>
-        <form method="post" asp-page-handler="TriggerBackup">
-            @Html.AntiForgeryToken()
-            <button type="submit" class="btn btn-primary">Run backup</button>
-        </form>
-        <form method="post" asp-page-handler="VerifyBackup">
-            @Html.AntiForgeryToken()
-            <button type="submit" class="btn btn-primary">Verify backup configuration</button>
-        </form>
-    </div>
+    <section class="panel panel-flush" aria-labelledby="outbox-heading">
+        <div class="panel-head"><h2 id="outbox-heading">Outbox needing attention <span class="subtle">@Model.Outbox.Count</span></h2></div>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Message</th>
+                        <th scope="col">Status</th>
+                        <th scope="col" class="num">Attempts</th>
+                        <th scope="col">Created</th>
+                        <th scope="col">Last attempt</th>
+                        <th scope="col">Correlation</th>
+                        <th scope="col"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var item in Model.Outbox)
+                {
+                    <tr>
+                        <td>
+                            <span class="item-title mono">@item.Type</span>
+                            @if (!string.IsNullOrWhiteSpace(item.ErrorCategory))
+                            {
+                                <span class="cell-sub text-danger">@UiFormat.Humanize(item.ErrorCategory)</span>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(item.TargetReference))
+                            {
+                                <span class="cell-sub mono">@item.TargetReference</span>
+                            }
+                        </td>
+                        <td><ui-status value="@item.Status" /></td>
+                        <td class="num">@item.Attempts</td>
+                        <td class="nowrap" title="@item.CreatedUtc.ToString("u")">@UiFormat.RelativeTime(item.CreatedUtc)</td>
+                        <td class="nowrap" title="@item.LastAttemptUtc?.ToString("u")">@(item.LastAttemptUtc is null ? "—" : UiFormat.RelativeTime(item.LastAttemptUtc))</td>
+                        <td class="mono">@(item.CorrelationId ?? "—")</td>
+                        <td class="actions">
+                            @if (AdminSession.CanRetryOperations && item.CanAcknowledge)
+                            {
+                                <form method="post" asp-page-handler="AcknowledgeOutbox" asp-route-messageId="@item.Id">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-ghost btn-sm" data-confirm="Acknowledge this message? It will not be retried.">Acknowledge</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
 }

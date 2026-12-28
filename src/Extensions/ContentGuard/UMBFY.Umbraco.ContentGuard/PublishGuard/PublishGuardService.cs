@@ -6,6 +6,7 @@ using UMBFY.Umbraco.ContentGuard.Configuration;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Model;
 using UMBFY.Umbraco.ContentGuard.Findings;
+using UMBFY.Umbraco.ContentGuard.Licensing;
 using UMBFY.Umbraco.ContentGuard.Policy;
 using UMBFY.Umbraco.ContentGuard.SafeDelete;
 using UMBFY.Umbraco.ContentGuard.WhereUsed;
@@ -102,7 +103,11 @@ public sealed class PublishGuardService : IPublishGuardService
     private readonly IContentGuardPolicyEvaluator _policyEvaluator;
     private readonly ISafeDeleteConfirmationStore _confirmationStore;
     private readonly IOptionsMonitor<ContentGuardOptions> _options;
+    private readonly IContentGuardEffectivePolicy _effectivePolicy;
+    private readonly IContentGuardIndexBootstrap? _indexBootstrap;
     private readonly ILogger<PublishGuardService> _logger;
+
+    private static readonly TimeSpan IndexInitializationPollInterval = TimeSpan.FromMilliseconds(500);
 
     public PublishGuardService(
         IDependencyIndex index,
@@ -113,7 +118,9 @@ public sealed class PublishGuardService : IPublishGuardService
         IContentGuardPolicyEvaluator policyEvaluator,
         ISafeDeleteConfirmationStore confirmationStore,
         IOptionsMonitor<ContentGuardOptions> options,
-        ILogger<PublishGuardService> logger)
+        IContentGuardEffectivePolicy effectivePolicy,
+        ILogger<PublishGuardService> logger,
+        IContentGuardIndexBootstrap? indexBootstrap = null)
     {
         _index = index;
         _targetResolver = targetResolver;
@@ -123,7 +130,9 @@ public sealed class PublishGuardService : IPublishGuardService
         _policyEvaluator = policyEvaluator;
         _confirmationStore = confirmationStore;
         _options = options;
+        _effectivePolicy = effectivePolicy;
         _logger = logger;
+        _indexBootstrap = indexBootstrap;
     }
 
     public async Task<PublishGuardTargetResult> EvaluateAsync(
@@ -134,14 +143,21 @@ public sealed class PublishGuardService : IPublishGuardService
     {
         var options = _options.CurrentValue;
         var context = FormatContext(culturesInScope);
-        if (!options.Enabled || !options.PublishGuard.Enabled)
+
+        // Unlicensed, Publish Guard stands down rather than producing a verdict it
+        // is not entitled to. Publishing is never refused to enforce a licence.
+        var publishGuardEnabled = await _effectivePolicy
+            .IsPublishGuardEnabledAsync(options.Enabled && options.PublishGuard.Enabled, cancellationToken)
+            .ConfigureAwait(false);
+        if (!publishGuardEnabled)
         {
             return DisabledResult(sourceKey, context);
         }
 
         try
         {
-            var diagnostics = await _index.GetDiagnosticsAsync(cancellationToken).ConfigureAwait(false);
+            var diagnostics = await ReadDiagnosticsAfterInitializationAsync(options.PublishGuard, cancellationToken)
+                .ConfigureAwait(false);
             var trust = diagnostics.IsHealthy
                 ? ContentGuardIndexTrust.Trusted
                 : ContentGuardIndexTrust.Unhealthy;
@@ -169,7 +185,10 @@ public sealed class PublishGuardService : IPublishGuardService
             var targetKeys = edges.Select(e => e.TargetKey).Distinct().ToList();
             var metadata = await _targetResolver.ResolveTargetsAsync(targetKeys, cancellationToken).ConfigureAwait(false);
             IReadOnlyDictionary<string, string?>? fallbackMap = null;
-            if (options.MultilingualValidation.Enabled)
+            var multilingualEnabled = await _effectivePolicy
+                .IsMultilingualValidationEnabledAsync(options.MultilingualValidation.Enabled, cancellationToken)
+                .ConfigureAwait(false);
+            if (multilingualEnabled)
             {
                 fallbackMap = await _languageFallbackMap
                     .GetFallbackMapAsync(cancellationToken)
@@ -309,7 +328,10 @@ public sealed class PublishGuardService : IPublishGuardService
         ArgumentException.ThrowIfNullOrWhiteSpace(fingerprint);
 
         var options = _options.CurrentValue;
-        if (!options.Enabled || !options.PublishGuard.Enabled)
+        var publishGuardEnabled = await _effectivePolicy
+            .IsPublishGuardEnabledAsync(options.Enabled && options.PublishGuard.Enabled, cancellationToken)
+            .ConfigureAwait(false);
+        if (!publishGuardEnabled)
             return true;
 
         if (options.PublishGuard.Policy != SafeDeletePolicyMode.RequireConfirmation)
@@ -348,7 +370,10 @@ public sealed class PublishGuardService : IPublishGuardService
         CancellationToken cancellationToken = default)
     {
         var options = _options.CurrentValue;
-        if (!options.Enabled || !options.PublishGuard.Enabled)
+        var publishGuardEnabled = await _effectivePolicy
+            .IsPublishGuardEnabledAsync(options.Enabled && options.PublishGuard.Enabled, cancellationToken)
+            .ConfigureAwait(false);
+        if (!publishGuardEnabled)
             return true;
 
         var evaluation = await EvaluateAsync(sourceKey, culturesInScope, user, cancellationToken).ConfigureAwait(false);
@@ -385,6 +410,72 @@ public sealed class PublishGuardService : IPublishGuardService
             "Publish Guard cancelled publish of {SourceKey}: missing or stale confirmation.",
             sourceKey);
         return false;
+    }
+
+    /// <summary>
+    /// Reads index diagnostics, first giving an index that has never been built the chance to finish its first
+    /// build. On a fresh install the bootstrap rebuild is scheduled in the background once the host reaches
+    /// RuntimeLevel.Run, so a publish arriving before it ran would meet an index that has never been built and be
+    /// refused as IndexUnhealthy with nothing an editor could do about it. This is an ordering fix, not a bypass:
+    /// a recorded index error, a rebuild that does not finish in time, or a policy verdict on real dependency data
+    /// all still refuse the publish.
+    /// </summary>
+    private async Task<DependencyIndexDiagnostics> ReadDiagnosticsAfterInitializationAsync(
+        PublishGuardOptions publishGuard,
+        CancellationToken cancellationToken)
+    {
+        var diagnostics = await _index.GetDiagnosticsAsync(cancellationToken).ConfigureAwait(false);
+        if (diagnostics.IsHealthy || publishGuard.IndexInitializationWaitSeconds <= 0)
+            return diagnostics;
+
+        // Only "never built" is an ordering problem. An index that has completed a rebuild before, or that
+        // recorded an error, has given a real answer and is left exactly as it is.
+        if (diagnostics.LastRebuildCompletedUtc is not null || !string.IsNullOrEmpty(diagnostics.LastError))
+            return diagnostics;
+
+        var deadline = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(publishGuard.IndexInitializationWaitSeconds);
+
+        if (!diagnostics.IsRebuilding && _indexBootstrap is not null)
+        {
+            _logger.LogInformation(
+                "Publish Guard found a dependency index that has never been built; running the bootstrap before deciding.");
+            try
+            {
+                await _indexBootstrap.RunAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Publish Guard could not initialise the dependency index; the guard stays closed.");
+                return diagnostics;
+            }
+
+            diagnostics = await _index.GetDiagnosticsAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        // A bootstrap started elsewhere (host startup, or another request) is already doing this work: wait for it
+        // rather than start a second rebuild.
+        while (!diagnostics.IsHealthy && diagnostics.IsRebuilding && DateTimeOffset.UtcNow < deadline)
+        {
+            await Task.Delay(IndexInitializationPollInterval, cancellationToken).ConfigureAwait(false);
+            diagnostics = await _index.GetDiagnosticsAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (!diagnostics.IsHealthy)
+        {
+            _logger.LogWarning(
+                "Publish Guard waited {Seconds}s for the dependency index to finish its first build and it is still not ready (rebuilding={Rebuilding}, error='{Error}').",
+                publishGuard.IndexInitializationWaitSeconds,
+                diagnostics.IsRebuilding,
+                diagnostics.LastError);
+        }
+
+        return diagnostics;
     }
 
     internal static string ComputeFingerprint(IReadOnlyList<ContentGuardFinding> findings)

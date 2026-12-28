@@ -25,6 +25,9 @@ import {
 
 export type MediaCollectionContext = typeof UMB_MEDIA_COLLECTION_CONTEXT.TYPE;
 
+/** Fields treated as already-applied product sorts during initial toolbar sync. */
+const MANAGED_INITIAL_SORT_FIELDS = new Set(["name", "createDate", "umbracoBytes"]);
+
 export function extractConfiguredAliases(
   filter?: Partial<UmbMediaCollectionFilterModel>,
   userDefinedProperties?: ReadonlyArray<{ alias: string }>,
@@ -62,10 +65,11 @@ export function resolveInitialSortState(
     };
   }
 
-  // Only keep an already-applied product sort (name / createDate / umbracoBytes).
-  // Native Media often starts with updateDate, which would hide newest uploads.
+  // Keep an already-applied product sort. Native Media often starts with updateDate
+  // before our toolbar initializes — treat that as unmanaged so newest-first default wins.
   if (
     currentFilter?.orderBy &&
+    MANAGED_INITIAL_SORT_FIELDS.has(currentFilter.orderBy) &&
     isMediaSortField(currentFilter.orderBy) &&
     canSortByField(currentFilter.orderBy, capabilities)
   ) {
@@ -176,6 +180,7 @@ export function isManagedSortApplied(
 ): boolean {
   return Boolean(
     filter?.orderBy &&
+      MANAGED_INITIAL_SORT_FIELDS.has(filter.orderBy) &&
       isMediaSortField(filter.orderBy) &&
       canSortByField(filter.orderBy, capabilities),
   );

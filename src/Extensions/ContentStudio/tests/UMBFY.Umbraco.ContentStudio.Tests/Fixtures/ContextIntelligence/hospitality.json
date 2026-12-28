@@ -1,0 +1,5 @@
+{
+  "profile": { "displayName": "Harbour Hotel", "industry": "Hospitality" },
+  "objective": "rewrite-brand-voice",
+  "expectSegmentLabels": ["brand-guidelines", "business-profile"]
+}

@@ -1,0 +1,19 @@
+@model string
+@{
+    (string Page, string Label)[] tabs =
+    [
+        ("/Finance/Index", "Overview"),
+        ("/Finance/Invoices/Index", "Invoices"),
+        ("/Finance/Payments", "Payments"),
+        ("/Finance/Dunning/Index", "Dunning"),
+        ("/Finance/Refunds/Index", "Refunds"),
+        ("/Finance/CreditNotes/Index", "Credit notes"),
+    ];
+}
+<nav class="tabs" aria-label="Finance">
+    @foreach (var tab in tabs)
+    {
+        bool active = string.Equals(tab.Page, Model, StringComparison.OrdinalIgnoreCase);
+        <a class="tab-link @(active ? "is-active" : null)" asp-page="@tab.Page" aria-current="@(active ? "page" : null)">@tab.Label</a>
+    }
+</nav>

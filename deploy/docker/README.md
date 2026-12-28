@@ -16,7 +16,7 @@ internet ─▶ caddy (80/443, TLS) ─▶ web (Umbraco, :8080, non-root) ─▶
 | `scripts/new-secrets.sh` | Generates every secret once into `secrets/` (gitignored). |
 | `.env.example` | Non-secret settings: host name, admin e-mail, Global Id. |
 
-The disposable Environment Manager test harness is separate (`tests/EnvironmentManager/Docker`) and is not production.
+The disposable Site Transfer test harness is separate (`tests/SiteTransfer/Docker`) and is not production.
 
 ## What the image does differently from the test harness
 

@@ -474,6 +474,8 @@ public sealed class PortalPlanDto
 
     public string BillingType { get; init; } = string.Empty;
 
+    public bool IsFree => string.Equals(BillingType, "Free", StringComparison.Ordinal);
+
     public string BillingInterval { get; init; } = string.Empty;
 
     public int TrialDays { get; init; }
@@ -489,6 +491,22 @@ public sealed class PortalPlanDto
     public IReadOnlyList<string> Features { get; init; } = [];
 
     public IReadOnlyList<PortalPriceDto> Prices { get; init; } = [];
+
+    /// <summary>Every feature of the package and whether this plan includes it; empty when the package has none.</summary>
+    public IReadOnlyList<PortalPlanCapabilityDto> Capabilities { get; init; } = [];
+}
+
+public sealed class PortalPlanCapabilityDto
+{
+    public string Key { get; init; } = string.Empty;
+
+    public string Name { get; init; } = string.Empty;
+
+    public string Group { get; init; } = string.Empty;
+
+    public bool Core { get; init; }
+
+    public bool Included { get; init; }
 }
 
 public sealed class PortalPriceDto
@@ -591,6 +609,12 @@ public sealed class PortalEntitlementDto
     public string Status { get; init; } = string.Empty;
 
     public IReadOnlyList<PortalEntitlementAssignmentDto> Assignments { get; init; } = [];
+
+    /// <summary>Given automatically, on any number of sites. Never something to assign or manage.</summary>
+    public bool IsFreePlan => string.Equals(SourceType, "FreePlan", StringComparison.Ordinal);
+
+    /// <summary>A bought plan with room for another site.</summary>
+    public bool HasFreeCapacity => !IsFreePlan && (Quantity ?? 0) > AssignedQuantity;
 }
 
 public sealed class PortalEntitlementAssignmentDto
@@ -764,17 +788,7 @@ public sealed class PortalPaymentMethodSessionDto
 
 public static class PortalMoneyDisplay
 {
-    public static string Format(long amountMinor, string currency)
-    {
-        decimal major = amountMinor / 100m;
-        return currency.ToUpperInvariant() switch
-        {
-            "GBP" => $"£{major:0.##}",
-            "EUR" => $"€{major:0.##}",
-            "USD" => $"${major:0.##}",
-            _ => $"{major:0.##} {currency.ToUpperInvariant()}",
-        };
-    }
+    public static string Format(long amountMinor, string currency) => UMBFY.Ecosystem.Ui.UiFormat.Money(amountMinor, currency);
 
     public static string IntervalLabel(string? interval) =>
         interval?.ToLowerInvariant() switch

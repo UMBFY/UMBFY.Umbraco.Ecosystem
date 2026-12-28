@@ -1,0 +1,15 @@
+{
+  "$comment": "allowTelemetry is false: this package sends nothing anywhere. It has no HttpClient on the server and makes no request from the browser other than to this Umbraco installation's own Management API.",
+  "id": "UMBFY.Umbraco.PropertyRules",
+  "name": "UMBFY Property Rules for Umbraco",
+  "version": "0.1.0",
+  "allowTelemetry": false,
+  "extensions": [
+    {
+      "name": "Property Rules Bundle",
+      "alias": "Umbfy.PropertyRules.Bundle",
+      "type": "bundle",
+      "js": "/App_Plugins/UMBFY.PropertyRules/umbfy-property-rules.js"
+    }
+  ]
+}

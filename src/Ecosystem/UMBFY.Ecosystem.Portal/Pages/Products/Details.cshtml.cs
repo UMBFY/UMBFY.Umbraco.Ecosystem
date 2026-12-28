@@ -63,7 +63,11 @@ public class DetailsModel : PortalPageModel
                 return NotFound();
             }
 
-            Plans = await _catalog.ListPlansAsync(id, cancellationToken).ConfigureAwait(false);
+            // Free first, then from cheap to expensive; plans without a price ("Custom") last.
+            Plans = (await _catalog.ListPlansAsync(id, cancellationToken).ConfigureAwait(false))
+                .OrderByDescending(p => p.IsFree)
+                .ThenBy(p => p.Prices.Count == 0 ? long.MaxValue : p.Prices.Min(x => x.AmountMinorUnits))
+                .ToList();
             Subscriptions = await _commerce.ListSubscriptionsAsync(OrganizationId, cancellationToken)
                 .ConfigureAwait(false);
             Entitlements = await _commerce.ListEntitlementsAsync(OrganizationId, cancellationToken)
@@ -174,7 +178,7 @@ public class DetailsModel : PortalPageModel
         PortalEntitlementDto? entitlement = Entitlements.FirstOrDefault(e =>
             e.ProductId == Product.Id
             && e.Status is "Active" or "Grace" or "Trial"
-            && (e.Quantity ?? 0) > e.AssignedQuantity);
+            && e.HasFreeCapacity);
 
         if (entitlement is not null && Installations.Count > 0)
         {
@@ -198,7 +202,7 @@ public class DetailsModel : PortalPageModel
             }
         }
 
-        if (hasSubscription || Entitlements.Any(e => e.ProductId == Product.Id))
+        if (hasSubscription || Entitlements.Any(e => e.ProductId == Product.Id && !e.IsFreePlan))
         {
             PrimaryAction = "Manage";
             return;

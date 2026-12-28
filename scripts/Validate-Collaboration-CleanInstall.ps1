@@ -33,6 +33,8 @@ New-Item -ItemType Directory -Force -Path $feedDir | Out-Null
 Copy-Item $NupkgPath $feedDir
 $snupkg = [System.IO.Path]::ChangeExtension($NupkgPath, '.snupkg')
 if (Test-Path $snupkg) { Copy-Item $snupkg $feedDir }
+# Shared and Hub are required published dependencies of every extension. Pack them into the local feed.
+Add-UmbfyDependenciesToFeed -FeedDir $feedDir
 
 $nugetConfig = @"
 <?xml version="1.0" encoding="utf-8"?>
@@ -47,10 +49,10 @@ $nugetConfig = @"
 
 $scenarios = @()
 if ($UmbracoMajor -in @('17', 'Both')) {
-    $scenarios += @{ Name = 'U17'; UmbracoVersion = '17.6.2'; Label = 'Umbraco 17.x' }
+    $scenarios += @{ Name = 'U17'; UmbracoVersion = (Get-UmbracoHostVersion -Channel '17'); Label = 'Umbraco 17.x' }
 }
 if ($UmbracoMajor -in @('18', 'Both')) {
-    $scenarios += @{ Name = 'U18'; UmbracoVersion = '18.1.1'; Label = 'Umbraco 18.x' }
+    $scenarios += @{ Name = 'U18'; UmbracoVersion = (Get-UmbracoHostVersion -Channel '18'); Label = 'Umbraco 18.x' }
 }
 
 function Test-CleanHostScenario {

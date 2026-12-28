@@ -1,36 +1,70 @@
 @page "/installations/{id:guid}"
 @model UMBFY.Ecosystem.Admin.Pages.Installations.DetailsModel
 @{
-    ViewData["Title"] = "Installation";
+    ViewData["Title"] = Model.Detail is null
+        ? "Installation"
+        : Model.Detail.Summary.DisplayName ?? Model.Detail.Summary.Domain ?? "Installation";
 }
 
-<p><a asp-page="./Index">← Installations</a></p>
+<a class="back-link" asp-page="./Index"><ui-icon name="arrow-left" /> Installations</a>
+
 @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
 {
-    <div class="error-banner">@Model.ErrorMessage</div>
+    <ui-alert tone="danger" message="@Model.ErrorMessage" />
 }
 else if (Model.Detail is not null)
 {
     var s = Model.Detail.Summary;
-    <div class="panel">
-        <h2>@(s.DisplayName ?? s.Domain ?? s.Id.ToString("D"))</h2>
-        <p class="muted">@s.OrganizationName · @s.Environment · Health @s.Health · Hub @s.HubVersion · Umbraco @s.UmbracoVersion</p>
-    </div>
-    <div class="panel">
-        <h2>Packages</h2>
-        <table class="data-table">
-            <thead><tr><th>Package</th><th>Installed</th><th>Latest</th><th>Update</th></tr></thead>
-            <tbody>
-            @foreach (var p in Model.Detail.Packages)
+    <div class="dash-grid">
+        <section class="panel panel-flush" aria-labelledby="packages-heading">
+            <div class="panel-head"><h2 id="packages-heading">Packages</h2></div>
+            @if (Model.Detail.Packages.Count == 0)
             {
-                <tr>
-                    <td>@(p.PackageName ?? p.PackageId)</td>
-                    <td class="mono">@p.InstalledVersion</td>
-                    <td class="mono">@(p.LatestCompatibleVersion ?? "—")</td>
-                    <td>@p.UpdateStatus</td>
-                </tr>
+                <ui-empty icon="package" title="No packages reported" level="3" compact="true" />
             }
-            </tbody>
-        </table>
+            else
+            {
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead><tr><th scope="col">Package</th><th scope="col">Installed</th><th scope="col">Latest</th><th scope="col">Update</th></tr></thead>
+                        <tbody>
+                        @foreach (var p in Model.Detail.Packages)
+                        {
+                            <tr>
+                                <td>@(p.PackageName ?? p.PackageId)<span class="cell-sub mono">@p.PackageId</span></td>
+                                <td class="mono">@p.InstalledVersion</td>
+                                <td class="mono">@(p.LatestCompatibleVersion ?? "—")</td>
+                                <td><ui-status value="@p.UpdateStatus" /></td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+
+        <aside>
+            <section class="panel" aria-labelledby="summary-heading">
+                <div class="panel-head">
+                    <h2 id="summary-heading">Summary</h2>
+                    <span class="ui-env ui-env-@s.Environment.ToLowerInvariant()">@s.Environment</span>
+                </div>
+                <dl class="kv-list">
+                    <dt>Organization</dt><dd>@(s.OrganizationName ?? "—")</dd>
+                    <dt>Domain</dt><dd>@(s.Domain ?? "—")</dd>
+                    <dt>Health</dt><dd><ui-status value="@s.Health" /></dd>
+                    <dt>Licence</dt>
+                    <dd>
+                        <ui-status value="@s.LicenseState" label="@(s.LicenseState == "None" ? "No licence" : s.LicenseState)" />
+                        @if (s.LicensedPackageIds.Count > 0)
+                        {
+                            <span class="cell-sub">covers @string.Join(", ", s.LicensedPackageIds)</span>
+                        }
+                    </dd>
+                    <dt>UMBFY Hub</dt><dd class="mono">@(s.HubVersion ?? "—")</dd>
+                    <dt>Umbraco</dt><dd class="mono">@(s.UmbracoVersion ?? "—")</dd>
+                </dl>
+            </section>
+        </aside>
     </div>
 }

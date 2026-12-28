@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.MediaOrder.Persistence;
+using UMBFY.Umbraco.MediaOrder.Persistence.Dtos;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Membership;
@@ -24,7 +26,15 @@ public sealed class MediaOrderMediaListViewService : IMediaListViewService
     {
         MediaOrderSortField.Name,
         MediaOrderSortField.CreateDate,
+        MediaOrderSortField.UpdateDate,
         MediaOrderSortField.FileSize,
+        // Index-backed fields are handled here too, but only when the metadata index is enabled.
+        MediaOrderSortField.Width,
+        MediaOrderSortField.Height,
+        MediaOrderSortField.Resolution,
+        MediaOrderSortField.Extension,
+        MediaOrderSortField.MediaType,
+        MediaOrderSortField.Manual,
     };
 
     private readonly IMediaListViewService _inner;
@@ -32,6 +42,7 @@ public sealed class MediaOrderMediaListViewService : IMediaListViewService
     private readonly IMediaPermissionService _mediaPermissionService;
     private readonly IDataTypeService _dataTypeService;
     private readonly ISqlContext _sqlContext;
+    private readonly IMediaMetadataStore _metadataStore;
     private readonly MediaOrderOptions _options;
     private readonly ILogger<MediaOrderMediaListViewService> _logger;
 
@@ -41,6 +52,7 @@ public sealed class MediaOrderMediaListViewService : IMediaListViewService
         IMediaPermissionService mediaPermissionService,
         IDataTypeService dataTypeService,
         ISqlContext sqlContext,
+        IMediaMetadataStore metadataStore,
         IOptions<MediaOrderOptions> options,
         ILogger<MediaOrderMediaListViewService> logger)
     {
@@ -49,6 +61,7 @@ public sealed class MediaOrderMediaListViewService : IMediaListViewService
         _mediaPermissionService = mediaPermissionService;
         _dataTypeService = dataTypeService;
         _sqlContext = sqlContext;
+        _metadataStore = metadataStore;
         _options = options.Value;
         _logger = logger;
     }
@@ -139,6 +152,16 @@ public sealed class MediaOrderMediaListViewService : IMediaListViewService
                 take,
                 out totalRecords);
         }
+        else if (MediaOrderSortField.IsIndexBacked(orderBy))
+        {
+            (items, totalRecords) = await GetChildrenOrderedByIndexAsync(
+                orderBy,
+                parentId,
+                query,
+                orderDirection,
+                skip,
+                take);
+        }
         else
         {
             Ordering ordering = Ordering.By(orderBy, orderDirection, culture: null, isCustomField: false);
@@ -188,6 +211,69 @@ public sealed class MediaOrderMediaListViewService : IMediaListViewService
         // umbracoBytes is an Umbraco.Label value. It represents a byte count but is persisted as text,
         // so native custom-property ordering is lexicographic (e.g. 100000 sorts before 9000).
         // Read the raw byte values, sort numerically, then apply paging so ordering is correct globally.
+        List<IMedia> allItems = LoadAllChildren(parentId, query, out totalRecords);
+
+        allItems.Sort((left, right) =>
+        {
+            long? leftBytes = MediaFileSizeSort.ParseBytes(left.GetValue(MediaOrderSortField.FileSize));
+            long? rightBytes = MediaFileSizeSort.ParseBytes(right.GetValue(MediaOrderSortField.FileSize));
+            int sizeComparison = MediaFileSizeSort.CompareBytes(leftBytes, rightBytes, orderDirection);
+            if (sizeComparison != 0)
+            {
+                return sizeComparison;
+            }
+
+            int nameComparison = StringComparer.OrdinalIgnoreCase.Compare(left.Name, right.Name);
+            return nameComparison != 0 ? nameComparison : left.Id.CompareTo(right.Id);
+        });
+
+        return allItems.Skip(skip).Take(take).ToArray();
+    }
+
+    /// <summary>
+    /// Orders children by an index-backed field (width/height/resolution/extension/mediaType/manual).
+    /// Parent-child membership comes from Umbraco (authoritative); the sort values come from the
+    /// package metadata index. When indexing is disabled, or the index has no rows for the folder,
+    /// it falls back to name ordering so the list is never blank.
+    /// </summary>
+    private async Task<(IEnumerable<IMedia> Items, long Total)> GetChildrenOrderedByIndexAsync(
+        string orderBy,
+        int parentId,
+        IQuery<IMedia>? query,
+        Direction orderDirection,
+        int skip,
+        int take)
+    {
+        List<IMedia> allItems = LoadAllChildren(parentId, query, out long total);
+        if (allItems.Count == 0)
+        {
+            return (Array.Empty<IMedia>(), total);
+        }
+
+        if (!_options.MetadataIndexingEnabled)
+        {
+            return (OrderByNameFallback(allItems, orderDirection, skip, take), total);
+        }
+
+        IReadOnlyList<MediaMetadataIndexDto> dtos =
+            await _metadataStore.GetByMediaKeysAsync(allItems.Select(m => m.Key));
+        Dictionary<Guid, MediaMetadataIndexDto> map = dtos.ToDictionary(d => d.MediaKey);
+
+        if (map.Count == 0)
+        {
+            _logger.LogDebug(
+                "MediaOrder index-backed sort {Field} fell back to name; index empty for {ParentId}",
+                orderBy,
+                parentId);
+            return (OrderByNameFallback(allItems, orderDirection, skip, take), total);
+        }
+
+        allItems.Sort((left, right) => CompareByIndexField(orderBy, left, right, map, orderDirection));
+        return (allItems.Skip(skip).Take(take).ToArray(), total);
+    }
+
+    private List<IMedia> LoadAllChildren(int parentId, IQuery<IMedia>? query, out long totalRecords)
+    {
         int batchSize = Math.Max(1, _options.MaxPageSize);
         List<IMedia> allItems = [];
         totalRecords = 0;
@@ -223,21 +309,65 @@ public sealed class MediaOrderMediaListViewService : IMediaListViewService
             pageIndex++;
         }
 
-        allItems.Sort((left, right) =>
+        return allItems;
+    }
+
+    private static IEnumerable<IMedia> OrderByNameFallback(
+        List<IMedia> items,
+        Direction orderDirection,
+        int skip,
+        int take)
+    {
+        IOrderedEnumerable<IMedia> ordered = orderDirection == Direction.Descending
+            ? items.OrderByDescending(m => m.Name, StringComparer.OrdinalIgnoreCase)
+            : items.OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase);
+
+        return ordered.ThenBy(m => m.Id).Skip(skip).Take(take).ToArray();
+    }
+
+    private static int CompareByIndexField(
+        string orderBy,
+        IMedia left,
+        IMedia right,
+        IReadOnlyDictionary<Guid, MediaMetadataIndexDto> map,
+        Direction orderDirection)
+    {
+        map.TryGetValue(left.Key, out MediaMetadataIndexDto? leftDto);
+        map.TryGetValue(right.Key, out MediaMetadataIndexDto? rightDto);
+
+        int comparison = orderBy.ToLowerInvariant() switch
         {
-            long? leftBytes = MediaFileSizeSort.ParseBytes(left.GetValue(MediaOrderSortField.FileSize));
-            long? rightBytes = MediaFileSizeSort.ParseBytes(right.GetValue(MediaOrderSortField.FileSize));
-            int sizeComparison = MediaFileSizeSort.CompareBytes(leftBytes, rightBytes, orderDirection);
-            if (sizeComparison != 0)
-            {
-                return sizeComparison;
-            }
+            "umbracowidth" => Nullable.Compare(leftDto?.Width, rightDto?.Width),
+            "umbracoheight" => Nullable.Compare(leftDto?.Height, rightDto?.Height),
+            "resolution" => Nullable.Compare(Resolution(leftDto), Resolution(rightDto)),
+            "umbracoextension" => string.Compare(leftDto?.Extension, rightDto?.Extension, StringComparison.OrdinalIgnoreCase),
+            "mediatype" => string.Compare(leftDto?.MediaTypeAlias, rightDto?.MediaTypeAlias, StringComparison.OrdinalIgnoreCase),
+            "manual" => (leftDto?.SortOrder ?? left.SortOrder).CompareTo(rightDto?.SortOrder ?? right.SortOrder),
+            _ => 0,
+        };
 
-            int nameComparison = StringComparer.OrdinalIgnoreCase.Compare(left.Name, right.Name);
-            return nameComparison != 0 ? nameComparison : left.Id.CompareTo(right.Id);
-        });
+        if (orderDirection == Direction.Descending)
+        {
+            comparison = -comparison;
+        }
 
-        return allItems.Skip(skip).Take(take).ToArray();
+        if (comparison != 0)
+        {
+            return comparison;
+        }
+
+        int nameComparison = StringComparer.OrdinalIgnoreCase.Compare(left.Name, right.Name);
+        return nameComparison != 0 ? nameComparison : left.Id.CompareTo(right.Id);
+    }
+
+    private static long? Resolution(MediaMetadataIndexDto? dto)
+    {
+        if (dto is null || (dto.Width is null && dto.Height is null))
+        {
+            return null;
+        }
+
+        return (long)(dto.Width ?? 0) * (dto.Height ?? 0);
     }
 
     private IQuery<IMedia>? BuildNameFilter(string? filter)

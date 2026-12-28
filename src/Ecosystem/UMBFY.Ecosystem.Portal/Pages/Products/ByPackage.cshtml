@@ -1,0 +1,20 @@
+@page "/products/by-package/{packageId}"
+@model UMBFY.Ecosystem.Portal.Pages.Products.ByPackageModel
+@{
+    ViewData["Title"] = "Find a product";
+}
+
+@* Reached only when no product sells the package: the success path redirects to the product page. *@
+<div class="page-header">
+    <div>
+        <h1>Find a product</h1>
+        <p>Looking for the product that licenses <span class="mono">@Model.PackageId</span>.</p>
+    </div>
+</div>
+
+@if (Model.HasError)
+{
+    <partial name="_ErrorState" model="Model.ErrorMessage" />
+}
+
+<p><a class="btn btn-primary btn-sm" asp-page="/Products/Index">Browse all products</a></p>

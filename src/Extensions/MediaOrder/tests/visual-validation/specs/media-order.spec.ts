@@ -134,3 +134,23 @@ test("05 file size desc", async ({ page }) => {
   await pending;
   await capture(page, "05-media-size-desc.png");
 });
+
+test("06 filters button visible", async ({ page }) => {
+  await expect(page.getByRole("button", { name: /Filters/i })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: /Filters/i }).click();
+  await capture(page, "06-media-filters-popover.png");
+});
+
+test("07 collections section view", async ({ page }) => {
+  await page.goto("/umbraco/section/media/view/umbfy-collections");
+  await expect(page.locator("umbfy-media-order-collections")).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText(/Smart collections/i)).toBeVisible();
+  await capture(page, "07-media-collections.png");
+});
+
+test("08 insights section view", async ({ page }) => {
+  await page.goto("/umbraco/section/media/view/umbfy-insights");
+  await expect(page.locator("umbfy-media-order-insights")).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText(/Media Insights/i)).toBeVisible();
+  await capture(page, "08-media-insights.png");
+});

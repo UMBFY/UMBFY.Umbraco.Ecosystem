@@ -85,6 +85,7 @@ public sealed class HubSupportController : ManagementApiControllerBase
             CanSubmitFeedback = HubAccessEvaluator.CanSubmitFeedback(user),
             CanViewSubmissions = HubAccessEvaluator.CanViewSubmissions(user),
             CanIncludeDiagnostics = HubAccessEvaluator.CanIncludeDiagnostics(user),
+            CanSendToUmbfy = _feedbackService.CanSendPublicReport,
         });
     }
 
@@ -161,6 +162,8 @@ public sealed class HubSupportController : ManagementApiControllerBase
                 IncludeDiagnostics = request.IncludeDiagnostics,
                 OptionalRatingStars = request.OptionalRatingStars,
                 LocalUserKey = HubAccessEvaluator.GetLocalUserKey(user),
+                SendToUmbfy = request.SendToUmbfy,
+                ContactEmail = request.ContactEmail,
             },
             cancellationToken);
 

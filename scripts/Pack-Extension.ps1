@@ -17,9 +17,12 @@ Set-StrictMode -Version Latest
 $repo = Get-RepoRoot
 $project = Get-ExtensionProject $Name
 $isShared = Test-IsSharedPackage $Name
-$tests = @(Get-ChildItem -Path (Get-ExtensionRoot $Name) -Recurse -Filter "UMBFY.Umbraco.$Name.Tests.csproj")
+$isLibrary = Test-IsLibraryPackage $Name
+# The tests of a library package are in the folder of the extension that it belongs to.
+$testRoot = if ($isLibrary) { Split-Path (Get-ExtensionRoot $Name) -Parent } else { Get-ExtensionRoot $Name }
+$tests = @(Get-ChildItem -Path $testRoot -Recurse -Filter "UMBFY.Umbraco.$Name.Tests.csproj")
 
-if (-not $isShared) {
+if (-not $isShared -and -not $isLibrary) {
     $client = Get-ExtensionClient $Name
     $workspace = (Get-Content (Join-Path $client 'package.json') | ConvertFrom-Json).name
     Invoke-Native -FilePath 'npm' -ArgumentList @('run', 'build', '--workspace', $workspace) -WorkingDirectory $repo
@@ -89,14 +92,25 @@ elseif ($nupkg.Name -notlike "$expectedPackageId.*.nupkg") {
     throw "Expected package id prefix '$expectedPackageId' but got '$($nupkg.Name)'."
 }
 
-# ProjectReferences pack as exact Shared versions; rewrite to the compatible public range.
-if (-not $isShared) {
-    $range = '[1.0.0,2.0.0)'
-    Invoke-Native -FilePath 'python3' -ArgumentList @(
-        (Join-Path $repo 'scripts/rewrite-nupkg-shared-range.py'),
-        $range,
-        $nupkg.FullName
-    ) -WorkingDirectory $repo
+# ProjectReferences pack as minimum versions; rewrite Shared and Hub to the compatible public ranges.
+# ADR-0019 D1: a free standalone package has no UMBFY dependency to rewrite, so skip it rather than require
+# Python 3 on the publishing machine for a no-op.
+if (-not $isShared -and -not (Test-IsStandalonePackage $Name)) {
+    # 'python3' is not a command on Windows; Resolve-Python3 finds whichever name this machine uses.
+    $python = Resolve-Python3
+    $rewriteArgs = @((Join-Path $repo 'scripts/rewrite-nupkg-shared-range.py'))
+    # Content Studio and its AI providers also reference AI.Abstractions. That one keeps its own version: a
+    # -p:Version for the package that is packed would otherwise end up in the nuspec for both.
+    $required = Get-UmbfyRequiredDependency $Name
+    foreach ($id in $required.Keys | Where-Object { $_ -ne 'UMBFY.Umbraco.Shared' }) {
+        $rewriteArgs += @('--dep', "$id=$($required[$id])")
+    }
+    $rewriteArgs += @((Get-UmbfySharedDependencyRange $Name), $nupkg.FullName)
+    Invoke-Native -FilePath $python.File -ArgumentList ($python.Prefix + $rewriteArgs) -WorkingDirectory $repo
 }
 
+# V1 issue #266: record what this artifact was built from, so a later clean-host run can prove it is the
+# current head instead of silently installing a nupkg left over from an earlier day.
+$provenance = Write-UmbfyPackageProvenance -Name $Name -NupkgPath $nupkg.FullName
 Write-Host "PACKAGE: $($nupkg.FullName)"
+Write-Host "SOURCE-ID: $($provenance.sourceId)"

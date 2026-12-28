@@ -11,6 +11,8 @@ using UMBFY.Umbraco.Collaboration.HubRegistration;
 using UMBFY.Umbraco.Collaboration.Presence;
 using UMBFY.Umbraco.Collaboration.Realtime;
 using UMBFY.Umbraco.Collaboration.Services;
+using UMBFY.Umbraco.Collaboration.Teamwork;
+using UMBFY.Umbraco.Collaboration.Teamwork.Persistence;
 using UMBFY.Umbraco.Shared.Configuration;
 using UMBFY.Umbraco.Shared.DependencyInjection;
 using Umbraco.Cms.Core.Composing;
@@ -26,6 +28,15 @@ public sealed class CollaborationComposer : IComposer
         builder.Services
             .AddOptions<CollaborationOptions>()
             .Bind(builder.Config.GetSection(CollaborationOptions.SectionName));
+
+        builder.Services.AddOptions<EditorialTaskReminderOptions>()
+            .Bind(builder.Config.GetSection(EditorialTaskReminderOptions.SectionName));
+        builder.Services.AddOptions<ActivityHistoryOptions>()
+            .Bind(builder.Config.GetSection(ActivityHistoryOptions.SectionName));
+        builder.Services.AddOptions<EditReservationOptions>()
+            .Bind(builder.Config.GetSection(EditReservationOptions.SectionName));
+        builder.Services.AddOptions<DiscussionNotificationRetentionOptions>()
+            .Bind(builder.Config.GetSection(DiscussionNotificationRetentionOptions.SectionName));
 
         builder.Services
             .AddOptions<PresenceOptions>()
@@ -80,6 +91,26 @@ public sealed class CollaborationComposer : IComposer
         builder.Services.AddSingleton<ICollaborationResourceAuthorizationService, UmbracoCollaborationResourceAuthorizationService>();
         builder.Services.AddSingleton<ICollaborationResourceResolver, CollaborationResourceResolver>();
         builder.Services.AddSingleton<ICollaborationSessionService, CollaborationSessionService>();
+        builder.Services.AddSingleton<IDiscussionResourceAccess, UmbracoDiscussionResourceAccess>();
+        builder.Services.AddSingleton<IDiscussionPropertyAccess, UmbracoDiscussionPropertyAccess>();
+        builder.Services.AddSingleton<IDiscussionStore, NPocoDiscussionStore>();
+        builder.Services.AddSingleton<IEditorialTaskStore, NPocoDiscussionStore>();
+        builder.Services.AddSingleton<IDiscussionCatalogStore, NPocoDiscussionStore>();
+        builder.Services.AddSingleton<IDiscussionCleanupStore, NPocoDiscussionStore>();
+        builder.Services.AddSingleton<IDiscussionInboxStore, NPocoDiscussionInboxStore>();
+        builder.Services.AddSingleton<IDiscussionNotificationPreferencesStore, NPocoDiscussionNotificationPreferencesStore>();
+        builder.Services.AddSingleton<IDiscussionNotificationRetentionStore, NPocoDiscussionNotificationRetentionStore>();
+        builder.Services.AddSingleton<DiscussionNotificationRetentionSettings>();
+        builder.Services.AddSingleton<EditReservationSettings>();
+        builder.Services.AddSingleton<ActivityHistorySettings>();
+        builder.Services.AddSingleton<ActivityHistoryRecorder>();
+        builder.Services.AddSingleton<ActivityHistoryStore>();
+        builder.Services.AddHostedService<ActivityHistoryWorker>();
+        builder.Services.AddSingleton<IEditReservationStore, NPocoEditReservationStore>();
+        builder.Services.AddSingleton<IEditorialTaskReminderStore, NPocoEditorialTaskReminderStore>();
+        builder.Services.AddSingleton<EditorialTaskReminderProcessor>();
+        builder.Services.AddSingleton<IDiscussionInboxInvalidation, SignalRDiscussionInboxInvalidation>();
+        builder.Services.AddSingleton<IDiscussionMentionDirectory, UmbracoDiscussionMentionDirectory>();
         CollaborationDistributedRegistration.AddCollaborationPresenceStore(builder.Services, builder.Config);
         builder.Services.AddSingleton<IPresenceService, PresenceService>();
         builder.Services.AddSingleton<IResourcePresenceService, ResourcePresenceService>();
@@ -98,6 +129,9 @@ public sealed class CollaborationComposer : IComposer
         builder.Services.AddSingleton<ICollaborationRealtimeTransport, SignalRCollaborationRealtimeTransport>();
         builder.Services.AddSingleton<CollaborationHubRoutes>();
         builder.Services.AddHostedService<PresenceCleanupHostedService>();
+        builder.Services.AddHostedService<EditorialTaskReminderHostedService>();
+        builder.Services.AddHostedService<DiscussionNotificationRetentionHostedService>();
+        builder.Services.AddHostedService<EditReservationCleanupService>();
         CollaborationHubRoutes.RegisterPipelineFilter(builder.Services);
         CollaborationDistributedRegistration.AddCollaborationSignalR(builder.Services, builder.Config);
 
@@ -108,5 +142,11 @@ public sealed class CollaborationComposer : IComposer
         builder.AddNotificationAsyncHandler<ContentSavedNotification, CollaborationContentSavedNotificationHandler>();
         builder.AddNotificationAsyncHandler<ContentPublishedNotification, CollaborationContentPublishedNotificationHandler>();
         builder.AddNotificationAsyncHandler<MediaSavedNotification, CollaborationMediaSavedNotificationHandler>();
+        builder.AddNotificationAsyncHandler<ContentSavedNotification, ActivityHistoryNotificationHandler>();
+        builder.AddNotificationAsyncHandler<ContentPublishedNotification, ActivityHistoryNotificationHandler>();
+        builder.AddNotificationAsyncHandler<ContentUnpublishedNotification, ActivityHistoryNotificationHandler>();
+        builder.AddNotificationAsyncHandler<MediaSavedNotification, ActivityHistoryNotificationHandler>();
+        builder.AddNotificationHandler<ContentDeletedNotification, DiscussionCleanupNotificationHandler>();
+        builder.AddNotificationHandler<MediaDeletedNotification, DiscussionCleanupNotificationHandler>();
     }
 }

@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "experimentalDecorators": true,
+    "useDefineForClassFields": false,
+    "module": "ESNext",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "verbatimModuleSyntax": true,
+    "types": ["@umbraco-cms/backoffice/extension-types"]
+  },
+  "include": ["src"],
+  // The bundle must not see Node's types: a file that reaches for node:fs would then
+  // typecheck here and fail only at runtime in the browser. Test code and its helpers are
+  // checked separately by tsconfig.test.json, which does supply them.
+  "exclude": ["src/**/*.test.ts", "src/**/*.test-support.ts"]
+}

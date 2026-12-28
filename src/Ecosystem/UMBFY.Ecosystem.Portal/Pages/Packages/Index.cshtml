@@ -1,46 +1,51 @@
 @page "/packages"
 @model UMBFY.Ecosystem.Portal.Pages.Packages.IndexModel
-@{ ViewData["Title"] = "Packages";
- }
+@{
+    ViewData["Title"] = "Packages";
+}
 <div class="page-header">
     <div>
-        <p class="eyebrow">Catalog</p>
         <h1>Packages</h1>
-        <p class="lede">UMBFY packages your organization has installed or is entitled to.</p>
+        <p>UMBFY packages your organization has installed or is entitled to.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-secondary btn-sm" asp-page="/Products/Index"><ui-icon name="store" /> Browse products</a>
     </div>
 </div>
+
 @if (Model.HasError)
 {
-    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+    <partial name="_ErrorState" model="Model.ErrorMessage" />
 }
 else if (Model.Packages.Count == 0)
 {
-    <div class="state-panel state-empty">
-        <h2>No packages yet</h2>
-        <p>Packages appear here after an installation reports them or a license is attached.</p>
-    </div>
+    <ui-empty icon="package" title="No packages yet" message="Packages appear here after a connected site reports them or a license is attached.">
+        <a class="btn btn-primary btn-sm" asp-page="/Products/Index">Browse products</a>
+    </ui-empty>
 }
 else
 {
     <div class="card-grid">
     @foreach (var pkg in Model.Packages)
     {
-        <article class="soft-card">
+        <a class="soft-card" asp-page="/Packages/Details" asp-route-packageId="@pkg.PackageId">
+            <div class="card-head">
+                <span class="metric-icon"><ui-icon name="package" /></span>
+                @if (!string.IsNullOrWhiteSpace(pkg.LicenseHumanStatus))
+                {
+                    <partial name="_StatusBadge" model="@pkg.LicenseHumanStatus" />
+                }
+            </div>
             <h3>@pkg.Name</h3>
-            <p class="muted">@(pkg.Description ?? pkg.PackageId)</p>
-            <p>
-                @(pkg.Installed ? "Installed" : "Entitled")
+            <p class="muted clamp-2">@(pkg.Description ?? pkg.PackageId)</p>
+            <p class="item-meta">
+                @(pkg.Installed ? "Installed" : "Available to install")
                 @if (pkg.InstalledVersions.Count > 0)
                 {
-                    <span>| Latest installed @pkg.InstalledVersions.First()</span>
+                    <span> · <span class="mono">@pkg.InstalledVersions.First()</span></span>
                 }
             </p>
-            @if (!string.IsNullOrWhiteSpace(pkg.LicenseHumanStatus))
-            {
-                <p><span class="label">License</span> @await Html.PartialAsync("_StatusBadge", pkg.LicenseHumanStatus)</p>
-            }
-            <a class="btn btn-secondary btn-sm" asp-page="/Packages/Details" asp-route-packageId="@pkg.PackageId">View details</a>
-        </article>
+        </a>
     }
     </div>
 }

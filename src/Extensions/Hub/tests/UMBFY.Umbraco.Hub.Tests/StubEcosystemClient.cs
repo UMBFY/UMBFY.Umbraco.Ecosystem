@@ -34,10 +34,16 @@ internal sealed class StubEcosystemClient : IUmbfyEcosystemClient
         CancellationToken cancellationToken = default) =>
         Task.FromResult(UmbfyInstallationUpdatesDto.Unavailable());
 
+    /// <summary>The last activation request the Hub sent.</summary>
+    public UmbfyActivationStartRequest? LastActivationRequest { get; private set; }
+
     public Task<UmbfyActivationStartResult> StartActivationAsync(
         UmbfyActivationStartRequest? request = null,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(UmbfyActivationStartResult.Failed("stub"));
+        CancellationToken cancellationToken = default)
+    {
+        LastActivationRequest = request;
+        return Task.FromResult(UmbfyActivationStartResult.Failed("stub"));
+    }
 
     public Task<UmbfyActivationStatusDto> GetActivationStatusAsync(
         CancellationToken cancellationToken = default) =>

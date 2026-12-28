@@ -6,57 +6,63 @@
 
 <div class="page-header">
     <div>
-        <h1>Invoices</h1>
+        <h1>Billing</h1>
         <p>Paid, open, past due, and refunded invoices.</p>
     </div>
-    <a class="btn btn-secondary btn-sm" asp-page="/Billing/Index">Overview</a>
 </div>
+
+<partial name="_BillingTabs" model="@("/Billing/Invoices")" />
 
 @if (Model.HasError)
 {
-    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+    <partial name="_ErrorState" model="Model.ErrorMessage" />
 }
 else if (Model.Invoices.Count == 0)
 {
-    <div class="state-panel state-empty">
-        <h2>No invoices</h2>
-        <p>Invoices appear after checkout and renewals.</p>
-    </div>
+    <ui-empty icon="file-text" title="No invoices yet" message="Invoices appear after checkout and renewals." />
 }
 else
 {
-    <div class="panel">
-        <table class="data-table">
-            <thead>
-            <tr>
-                <th>Invoice</th>
-                <th>Date</th>
-                <th>Amount</th>
-                <th>Status</th>
-                <th></th>
-            </tr>
-            </thead>
-            <tbody>
-            @foreach (var inv in Model.Invoices)
-            {
+    <div class="panel panel-flush">
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
                 <tr>
-                    <td>@(inv.InvoiceNumber ?? inv.Id.ToString("N")[..8])</td>
-                    <td>@(inv.IssuedUtc?.ToString("d MMM yyyy") ?? "—")</td>
-                    <td>@inv.Currency @((inv.TotalMinor / 100m).ToString("0.00"))</td>
-                    <td>@await Html.PartialAsync("_StatusBadge", inv.Status)</td>
-                    <td>
-                        @if (!string.IsNullOrWhiteSpace(inv.HostedInvoiceUrl))
-                        {
-                            <a href="@inv.HostedInvoiceUrl" rel="noopener" target="_blank">View invoice</a>
-                        }
-                        @if (!string.IsNullOrWhiteSpace(inv.ReceiptUrl))
-                        {
-                            <a href="@inv.ReceiptUrl" rel="noopener" target="_blank">Receipt</a>
-                        }
-                    </td>
+                    <th scope="col">Invoice</th>
+                    <th scope="col">Date</th>
+                    <th scope="col" class="num">Amount</th>
+                    <th scope="col">Status</th>
+                    <th scope="col"><span class="visually-hidden">Links</span></th>
                 </tr>
-            }
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                @foreach (var inv in Model.Invoices)
+                {
+                    <tr>
+                        <td>
+                            <a class="mono" asp-page="/Billing/Invoice" asp-route-id="@inv.Id">@(inv.InvoiceNumber ?? inv.Id.ToString("N")[..8])</a>
+                            @if (!string.IsNullOrWhiteSpace(inv.ProductName))
+                            {
+                                <div class="item-meta">@inv.ProductName</div>
+                            }
+                        </td>
+                        <td class="nowrap">@(inv.IssuedUtc?.ToString("d MMM yyyy") ?? "—")</td>
+                        <td class="num">@PortalMoneyDisplay.Format(inv.TotalMinor, inv.Currency)</td>
+                        <td><partial name="_StatusBadge" model="@inv.Status" /></td>
+                        <td class="num nowrap">
+                            @if (!string.IsNullOrWhiteSpace(inv.HostedInvoiceUrl))
+                            {
+                                <a class="btn btn-ghost btn-sm" href="@inv.HostedInvoiceUrl" rel="noopener" target="_blank">View <ui-icon name="external-link" /></a>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(inv.ReceiptUrl))
+                            {
+                                <a class="btn btn-ghost btn-sm" href="@inv.ReceiptUrl" rel="noopener" target="_blank">Receipt <ui-icon name="external-link" /></a>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
     </div>
 }

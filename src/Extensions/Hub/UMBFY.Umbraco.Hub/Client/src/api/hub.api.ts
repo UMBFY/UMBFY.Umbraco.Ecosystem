@@ -11,6 +11,7 @@ export interface HubPackageDto {
   capabilities: string[];
   licenseStatus?: string | null;
   licensePlan?: string | null;
+  licenseSites?: number | null;
   manageSubscriptionUrl?: string | null;
   updateStatus?: string | null;
   latestCompatibleVersion?: string | null;
@@ -37,6 +38,7 @@ export interface HubSummaryDto {
   disabledPackageCount: number;
   portalBaseUrl?: string | null;
   isConnected?: boolean;
+  isDevelopmentHost?: boolean;
   organizationId?: string | null;
   installationId?: string | null;
   portalLicensesUrl?: string | null;
@@ -99,6 +101,23 @@ type AuthConfig = {
   credentials?: RequestCredentials;
 };
 
+const UPDATE_STATUS_LABELS: Record<string, string> = {
+  Current: "Up to date",
+  UpdateAvailable: "Update available",
+  PreviewAvailable: "Preview available",
+  Unsupported: "No longer supported",
+  Incompatible: "Not compatible with this Umbraco version",
+  UnknownVersion: "Version not recognised",
+  PackageNotRegistered: "Not listed in the UMBFY portal yet",
+  Unavailable: "Update check unavailable",
+};
+
+/** The portal's update status (e.g. "PackageNotRegistered") as words an editor understands. */
+export function describeUpdateStatus(status: string | null | undefined): string {
+  if (!status) return "Unknown";
+  return UPDATE_STATUS_LABELS[status] ?? status.replace(/([a-z])([A-Z])/g, "$1 $2");
+}
+
 export type HubAuthConfigProvider = () => Promise<AuthConfig>;
 
 async function hubFetch<T>(
@@ -133,11 +152,13 @@ async function hubFetch<T>(
   return (await response.json()) as T;
 }
 
-export function fetchHubPackages(
+export async function fetchHubPackages(
   getConfig: HubAuthConfigProvider,
   signal?: AbortSignal,
 ): Promise<HubPackagesResponseDto> {
-  return hubFetch<HubPackagesResponseDto>(getConfig, "packages", { signal });
+  const packages = await hubFetch<HubPackagesResponseDto>(getConfig, "packages", { signal });
+  // Every page already stands under UMBFY, so "UMBFY Hub" reads "Hub".
+  return { ...packages, items: packages.items.map((p) => ({ ...p, name: p.name.replace(/^UMBFY\s+/i, "") })) };
 }
 
 export function fetchHubPackage(
@@ -251,6 +272,8 @@ export interface HubSupportOptionsDto {
   canSubmitFeedback: boolean;
   canViewSubmissions: boolean;
   canIncludeDiagnostics: boolean;
+  /** "Also send this report to UMBFY" can be offered (site not connected, option on). */
+  canSendToUmbfy?: boolean;
   availableActions: string[];
 }
 
@@ -271,6 +294,9 @@ export interface HubFeedbackSubmitRequest {
   expectedBenefit?: string | null;
   includeDiagnostics?: boolean;
   optionalRatingStars?: number | null;
+  /** Send this one report to UMBFY although the site is not connected. */
+  sendToUmbfy?: boolean;
+  contactEmail?: string | null;
 }
 
 export interface HubFeedbackDto {
@@ -417,6 +443,27 @@ export function fetchHubPackageDiagnostics(
   );
 }
 
+/** What the UMBFY header app lists. Built on the server from local caches only, so it never waits on the portal. */
+export interface HubNotificationsDto {
+  packages: HubPackageDto[];
+  isConnected: boolean;
+  isDevelopmentHost: boolean;
+  portalBaseUrl: string | null;
+  generatedUtc: string | null;
+}
+
+export async function fetchHubNotifications(getConfig: HubAuthConfigProvider, signal?: AbortSignal): Promise<HubNotificationsDto> {
+  const raw = await hubFetch<Record<string, unknown>>(getConfig, "notifications", { signal });
+  const packages = (raw.packages ?? raw.Packages ?? []) as Array<Record<string, unknown>>;
+  return {
+    packages: packages.map(normalizePackage),
+    isConnected: Boolean(raw.isConnected ?? raw.IsConnected ?? false),
+    isDevelopmentHost: Boolean(raw.isDevelopmentHost ?? raw.IsDevelopmentHost ?? false),
+    portalBaseUrl: (raw.portalBaseUrl ?? raw.PortalBaseUrl ?? null) as string | null,
+    generatedUtc: (raw.generatedUtc ?? raw.GeneratedUtc ?? null) as string | null,
+  };
+}
+
 /** ASP.NET Core default JSON uses camelCase; tolerate PascalCase in tests/mocks. */
 
 export function normalizeSummary(raw: Record<string, unknown>): HubSummaryDto {
@@ -434,6 +481,7 @@ export function normalizeSummary(raw: Record<string, unknown>): HubSummaryDto {
     portalLicensesUrl: (raw.portalLicensesUrl ?? raw.PortalLicensesUrl ?? null) as string | null,
     portalUpdatesUrl: (raw.portalUpdatesUrl ?? raw.PortalUpdatesUrl ?? null) as string | null,
     portalSupportUrl: (raw.portalSupportUrl ?? raw.PortalSupportUrl ?? null) as string | null,
+    isDevelopmentHost: Boolean(raw.isDevelopmentHost ?? raw.IsDevelopmentHost ?? false),
     portalInstallationsUrl: (raw.portalInstallationsUrl ?? raw.PortalInstallationsUrl ?? null) as
       | string
       | null,
@@ -452,6 +500,7 @@ export function normalizePackage(raw: Record<string, unknown>): HubPackageDto {
     capabilities: (raw.capabilities ?? raw.Capabilities ?? []) as string[],
     licenseStatus: (raw.licenseStatus ?? raw.LicenseStatus ?? null) as string | null,
     licensePlan: (raw.licensePlan ?? raw.LicensePlan ?? null) as string | null,
+    licenseSites: (raw.licenseSites ?? raw.LicenseSites ?? null) as number | null,
     manageSubscriptionUrl: (raw.manageSubscriptionUrl ?? raw.ManageSubscriptionUrl ?? null) as string | null,
     updateStatus: (raw.updateStatus ?? raw.UpdateStatus ?? null) as string | null,
     latestCompatibleVersion: (raw.latestCompatibleVersion ?? raw.LatestCompatibleVersion ?? null) as
@@ -467,4 +516,32 @@ export function normalizePackage(raw: Record<string, unknown>): HubPackageDto {
     ),
     updateLastCheckedUtc: (raw.updateLastCheckedUtc ?? raw.UpdateLastCheckedUtc ?? null) as string | null,
   };
+}
+
+/** "Share anonymous usage statistics" (see UmbfyUsageStatisticsService). */
+export interface HubUsageStatisticsDto {
+  allowed: boolean;
+  connected: boolean;
+  decided: boolean;
+  enabled: boolean;
+  canChange: boolean;
+  lastSentUtc?: string | null;
+  /** Exactly what is sent. */
+  preview?: unknown;
+}
+
+export function fetchHubUsageStatistics(getConfig: HubAuthConfigProvider, signal?: AbortSignal): Promise<HubUsageStatisticsDto> {
+  return hubFetch<HubUsageStatisticsDto>(getConfig, "usage-statistics", { signal });
+}
+
+export function saveHubUsageStatistics(getConfig: HubAuthConfigProvider, enabled: boolean): Promise<HubUsageStatisticsDto> {
+  return hubFetch<HubUsageStatisticsDto>(getConfig, "usage-statistics", {
+    method: "PUT",
+    body: JSON.stringify({ enabled }),
+  });
+}
+
+/** The dashboard asks once: allowed, not connected, not decided yet, and the user is an administrator. */
+export function shouldAskForUsageStatistics(status: HubUsageStatisticsDto | undefined): boolean {
+  return Boolean(status && status.allowed && status.canChange && !status.connected && !status.decided);
 }

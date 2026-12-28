@@ -32,7 +32,7 @@ public sealed class MediaOrderConfigurationProvider : IUmbfyPackageConfiguration
         {
             PackageId = PackageId,
             Title = "Media Order",
-            Description = "Configure media library sorting behaviour and list defaults.",
+            Description = "Configure media library sorting, feature flags, and indexing limits.",
             Categories =
             [
                 new UmbfyConfigurationCategory
@@ -52,7 +52,14 @@ public sealed class MediaOrderConfigurationProvider : IUmbfyPackageConfiguration
                             [
                                 new UmbfyConfigurationSelectOption(MediaOrderSortField.Name, "Name"),
                                 new UmbfyConfigurationSelectOption(MediaOrderSortField.CreateDate, "Upload Date"),
+                                new UmbfyConfigurationSelectOption(MediaOrderSortField.UpdateDate, "Last Modified"),
                                 new UmbfyConfigurationSelectOption(MediaOrderSortField.FileSize, "File Size"),
+                                new UmbfyConfigurationSelectOption(MediaOrderSortField.Width, "Width (index)"),
+                                new UmbfyConfigurationSelectOption(MediaOrderSortField.Height, "Height (index)"),
+                                new UmbfyConfigurationSelectOption(MediaOrderSortField.Resolution, "Resolution (index)"),
+                                new UmbfyConfigurationSelectOption(MediaOrderSortField.Extension, "File Type (index)"),
+                                new UmbfyConfigurationSelectOption(MediaOrderSortField.MediaType, "Media Type (index)"),
+                                new UmbfyConfigurationSelectOption(MediaOrderSortField.Manual, "Manual (index)"),
                             ],
                         },
                         new UmbfyConfigurationField
@@ -80,7 +87,48 @@ public sealed class MediaOrderConfigurationProvider : IUmbfyPackageConfiguration
                             Type = UmbfyConfigurationFieldType.Integer,
                             Required = true,
                             Min = 1,
-                            Max = 100,
+                            Max = 200,
+                        },
+                    ],
+                },
+                new UmbfyConfigurationCategory
+                {
+                    Id = "features",
+                    Name = "Features",
+                    Description = "Toggle Media Order V2 modules.",
+                    Fields =
+                    [
+                        Bool("folderPreferencesEnabled", "Folder preferences"),
+                        Bool("advancedFiltersEnabled", "Advanced filters"),
+                        Bool("favoritesEnabled", "Favorites"),
+                        Bool("smartCollectionsEnabled", "Smart collections"),
+                        Bool("duplicateDetectionEnabled", "Duplicate detection"),
+                        Bool("metadataIndexingEnabled", "Metadata indexing"),
+                        Bool("insightsEnabled", "Insights"),
+                        Bool("contentGuardIntegrationEnabled", "Content Guard integration"),
+                    ],
+                },
+                new UmbfyConfigurationCategory
+                {
+                    Id = "limits",
+                    Name = "Limits",
+                    Description = "Batch, hashing, and indexing bounds.",
+                    Fields =
+                    [
+                        Int("maxBatchSize", "Max batch size", 1, 500),
+                        Int("hashingConcurrency", "Hashing concurrency", 1, 8),
+                        Int("indexBatchSize", "Index batch size", 1, 500),
+                        new UmbfyConfigurationField
+                        {
+                            Key = "largeFileThresholdBytes",
+                            Label = "Large file threshold (bytes)",
+                            Description =
+                                "Integer bytes for Hub (default 10 MiB). Larger values can be set via appsettings as a long.",
+                            Type = UmbfyConfigurationFieldType.Integer,
+                            Required = true,
+                            Min = 0,
+                            // Hub Integer Max is int; keep within JSON-safe integer range for the UI.
+                            Max = int.MaxValue,
                         },
                     ],
                 },
@@ -102,6 +150,19 @@ public sealed class MediaOrderConfigurationProvider : IUmbfyPackageConfiguration
                 ["defaultSortDirection"] = current.DefaultSortDirection,
                 ["rememberUserChoice"] = current.RememberUserChoice,
                 ["maxPageSize"] = current.MaxPageSize,
+                ["folderPreferencesEnabled"] = current.FolderPreferencesEnabled,
+                ["advancedFiltersEnabled"] = current.AdvancedFiltersEnabled,
+                ["favoritesEnabled"] = current.FavoritesEnabled,
+                ["smartCollectionsEnabled"] = current.SmartCollectionsEnabled,
+                ["duplicateDetectionEnabled"] = current.DuplicateDetectionEnabled,
+                ["metadataIndexingEnabled"] = current.MetadataIndexingEnabled,
+                ["insightsEnabled"] = current.InsightsEnabled,
+                ["contentGuardIntegrationEnabled"] = current.ContentGuardIntegrationEnabled,
+                ["maxBatchSize"] = current.MaxBatchSize,
+                ["hashingConcurrency"] = current.HashingConcurrency,
+                ["indexBatchSize"] = current.IndexBatchSize,
+                // Keep as integer-compatible value for Hub JSON; clamp to Int64 range used by options.
+                ["largeFileThresholdBytes"] = current.LargeFileThresholdBytes,
             },
         });
     }
@@ -144,6 +205,34 @@ public sealed class MediaOrderConfigurationProvider : IUmbfyPackageConfiguration
             DefaultSortDirection = ReadString(values, "defaultSortDirection") ?? fallback.DefaultSortDirection,
             RememberUserChoice = ReadBool(values, "rememberUserChoice") ?? fallback.RememberUserChoice,
             MaxPageSize = ReadInt(values, "maxPageSize") ?? fallback.MaxPageSize,
+            FolderPreferencesEnabled = ReadBool(values, "folderPreferencesEnabled") ?? fallback.FolderPreferencesEnabled,
+            AdvancedFiltersEnabled = ReadBool(values, "advancedFiltersEnabled") ?? fallback.AdvancedFiltersEnabled,
+            FavoritesEnabled = ReadBool(values, "favoritesEnabled") ?? fallback.FavoritesEnabled,
+            SmartCollectionsEnabled = ReadBool(values, "smartCollectionsEnabled") ?? fallback.SmartCollectionsEnabled,
+            DuplicateDetectionEnabled = ReadBool(values, "duplicateDetectionEnabled") ?? fallback.DuplicateDetectionEnabled,
+            MetadataIndexingEnabled = ReadBool(values, "metadataIndexingEnabled") ?? fallback.MetadataIndexingEnabled,
+            InsightsEnabled = ReadBool(values, "insightsEnabled") ?? fallback.InsightsEnabled,
+            ContentGuardIntegrationEnabled =
+                ReadBool(values, "contentGuardIntegrationEnabled") ?? fallback.ContentGuardIntegrationEnabled,
+            MaxBatchSize = ReadInt(values, "maxBatchSize") ?? fallback.MaxBatchSize,
+            HashingConcurrency = ReadInt(values, "hashingConcurrency") ?? fallback.HashingConcurrency,
+            IndexBatchSize = ReadInt(values, "indexBatchSize") ?? fallback.IndexBatchSize,
+            LargeFileThresholdBytes = ReadLong(values, "largeFileThresholdBytes") ?? fallback.LargeFileThresholdBytes,
+            MaxIndexedFileSizeBytes = fallback.MaxIndexedFileSizeBytes,
+        };
+
+    private static UmbfyConfigurationField Bool(string key, string label) =>
+        new() { Key = key, Label = label, Type = UmbfyConfigurationFieldType.Boolean };
+
+    private static UmbfyConfigurationField Int(string key, string label, int min, int max) =>
+        new()
+        {
+            Key = key,
+            Label = label,
+            Type = UmbfyConfigurationFieldType.Integer,
+            Required = true,
+            Min = min,
+            Max = max,
         };
 
     private static string? ReadString(IReadOnlyDictionary<string, object?> values, string key) =>
@@ -180,6 +269,26 @@ public sealed class MediaOrderConfigurationProvider : IUmbfyPackageConfiguration
             double d => (int)d,
             string s when int.TryParse(s, out int parsed) => parsed,
             System.Text.Json.JsonElement { ValueKind: System.Text.Json.JsonValueKind.Number } el => el.GetInt32(),
+            _ => null,
+        };
+    }
+
+    private static long? ReadLong(IReadOnlyDictionary<string, object?> values, string key)
+    {
+        if (!values.TryGetValue(key, out object? value) || value is null)
+        {
+            return null;
+        }
+
+        return value switch
+        {
+            long l => l,
+            int i => i,
+            double d => (long)d,
+            string s when long.TryParse(s, out long parsed) => parsed,
+            System.Text.Json.JsonElement { ValueKind: System.Text.Json.JsonValueKind.Number } el => el.TryGetInt64(out long parsed)
+                ? parsed
+                : (long)el.GetDouble(),
             _ => null,
         };
     }

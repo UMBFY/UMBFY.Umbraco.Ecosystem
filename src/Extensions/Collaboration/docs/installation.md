@@ -28,7 +28,7 @@ Restore and run your Umbraco site as usual. The package registers via Umbraco co
 ## Verify
 
 1. Boot the site and sign in to the backoffice.
-2. Confirm the Collaboration header app appears (users / Team Pulse).
+2. Confirm a single Collaboration header icon opens Messages, Changes and Team (Team Pulse).
 3. Open browser network tools and confirm `/App_Plugins/UMBFY.Collaboration/umbraco-package.json` and `umbfy-collaboration.js` return **200**.
 4. Confirm the SignalR hub negotiates at `/umbraco/collaborationHub` for authenticated backoffice sessions.
 

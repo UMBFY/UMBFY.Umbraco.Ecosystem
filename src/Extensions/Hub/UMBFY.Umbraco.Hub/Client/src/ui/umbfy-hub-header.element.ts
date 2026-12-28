@@ -1,26 +1,23 @@
 import { css, html, nothing, customElement, property } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
-import "./umbfy-hub-brand-mark.element.js";
 
+/** The top of every page: its name as in the navigation, one line on what it is for, and its actions on the right. */
 @customElement("umbfy-hub-header")
 export class UmbfyHubHeaderElement extends UmbLitElement {
   @property({ type: String })
-  title = "";
+  heading = "";
 
   @property({ type: String })
   subtitle = "";
 
   override render() {
     return html`
-      <header class="header">
-        <div class="brand">
-          <umbfy-hub-brand-mark size="lg"></umbfy-hub-brand-mark>
-          <div class="titles">
-            <p class="eyebrow">UMBFY</p>
-            ${this.title ? html`<h2 class="title">${this.title}</h2>` : nothing}
-          </div>
+      <header>
+        <div>
+          <h1>${this.heading}</h1>
+          ${this.subtitle ? html`<p>${this.subtitle}</p>` : nothing}
         </div>
-        ${this.subtitle ? html`<p class="subtitle">${this.subtitle}</p>` : nothing}
+        <slot name="actions"></slot>
       </header>
     `;
   }
@@ -30,48 +27,24 @@ export class UmbfyHubHeaderElement extends UmbLitElement {
       display: block;
     }
 
-    .header {
+    header {
       display: flex;
-      flex-direction: column;
-      gap: var(--uui-size-space-3);
-    }
-
-    .brand {
-      display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: var(--uui-size-space-3);
-      min-width: 0;
+      justify-content: space-between;
+      gap: var(--uui-size-space-4);
     }
 
-    .titles {
-      display: flex;
-      flex-direction: column;
-      gap: var(--uui-size-space-1);
-      min-width: 0;
-    }
-
-    .eyebrow {
+    h1 {
       margin: 0;
-      font-size: var(--uui-type-small-size);
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
+      font-size: var(--uui-type-h3-size);
+      line-height: 1.3;
+    }
+
+    p {
+      margin: var(--uui-size-space-1) 0 0;
+      max-width: 48rem;
       color: var(--uui-color-text-alt);
-    }
-
-    .title {
-      margin: 0;
-      font-size: var(--uui-type-h3-size, 1.5rem);
-      font-weight: 650;
-      color: var(--uui-color-text);
-      line-height: 1.2;
-    }
-
-    .subtitle {
-      margin: 0;
-      max-width: 44rem;
-      color: var(--uui-color-text-alt);
-      line-height: 1.45;
     }
   `;
 }

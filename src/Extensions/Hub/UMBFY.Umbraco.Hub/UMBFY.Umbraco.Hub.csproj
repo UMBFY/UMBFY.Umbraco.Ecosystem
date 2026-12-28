@@ -5,26 +5,24 @@
     <RootNamespace>UMBFY.Umbraco.Hub</RootNamespace>
     <AssemblyName>UMBFY.Umbraco.Hub</AssemblyName>
     <IsPackable>true</IsPackable>
-    <Version>1.0.0-rc.1</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
+    <Version>1.1.0</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
     <InformationalVersion>$(Version)</InformationalVersion>
     <Company>UMBFY</Company>
     <Authors>krishparmar;UMBFY</Authors>
     <Copyright>Copyright © UMBFY</Copyright>
     <PackageId>UMBFY.Umbraco.Hub</PackageId>
+    <!-- MIT on purpose: this package gates no paid feature and everything depends on it. -->
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Title>UMBFY Hub for Umbraco</Title>
     <Description>UMBFY Hub is the shared Umbraco backoffice home for UMBFY packages. It discovers installed UMBFY packages through the shared registry and provides overview, package details, and extensibility hooks for configuration, health, and support.</Description>
     <PackageTags>umbraco;umbraco-cms;umbraco-marketplace;umbfy;hub;backoffice;packages;ecosystem;umbraco-v17;umbraco-v18</PackageTags>
-    <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/Hub</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem</RepositoryUrl>
-    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://www.umbfy.com</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageReleaseNotes>See CHANGELOG.md</PackageReleaseNotes>
     <PackageIcon>icon.png</PackageIcon>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageOutputPath>$(RepoRoot)artifacts/packages/Hub/</PackageOutputPath>
-    <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>

@@ -1,0 +1,103 @@
+{
+  "$comment": "Raw Umbraco property value -> normalized shape. Mirrored by ValueNormalizer (C#) and normalizeValue (TS). See README.md.",
+  "cases": [
+    { "name": "null is empty", "raw": null, "expect": { "kind": "empty" } },
+    { "name": "empty string is empty", "raw": "", "expect": { "kind": "empty" } },
+    { "name": "whitespace is empty", "raw": "   ", "expect": { "kind": "empty" } },
+    { "name": "empty array is empty", "raw": [], "expect": { "kind": "empty" } },
+
+    { "name": "real boolean true", "raw": true, "expect": { "kind": "boolean", "boolean": true } },
+    { "name": "real boolean false", "raw": false, "expect": { "kind": "boolean", "boolean": false } },
+    {
+      "name": "Umbraco persists True/False as \"1\"",
+      "$comment": "The editor hands over a real boolean but the database holds \"1\". Both must normalize identically or isTrue disagrees between the editor and publish.",
+      "raw": "1",
+      "expect": { "kind": "boolean", "boolean": true }
+    },
+    { "name": "Umbraco persists False as \"0\"", "raw": "0", "expect": { "kind": "boolean", "boolean": false } },
+    { "name": "string true", "raw": "true", "expect": { "kind": "boolean", "boolean": true } },
+    { "name": "string False mixed case", "raw": "False", "expect": { "kind": "boolean", "boolean": false } },
+
+    { "name": "integer", "raw": 42, "expect": { "kind": "number", "number": "42" } },
+    { "name": "decimal", "raw": 3.5, "expect": { "kind": "number", "number": "3.5" } },
+    { "name": "negative number string", "raw": "-7", "expect": { "kind": "number", "number": "-7" } },
+    {
+      "name": "numeric string parses invariant only",
+      "$comment": "\"3,5\" must not be read as three-and-a-half on a European server. It contains a comma, so it becomes a two-item collection.",
+      "raw": "3,5",
+      "expect": { "kind": "collection", "items": ["3", "5"] }
+    },
+
+    {
+      "name": "trailing zeros do not change the number",
+      "$comment": "C# decimal keeps the scale it parsed (3.50); JavaScript numbers do not. Both must reach the same canonical text form, which the endsWith operator case pins down.",
+      "raw": "3.50",
+      "expect": { "kind": "number", "number": "3.5" }
+    },
+
+    { "name": "iso date", "raw": "2026-03-01T09:30:00Z", "expect": { "kind": "date", "date": "2026-03-01T09:30:00Z" } },
+    { "name": "date only", "raw": "2026-03-01", "expect": { "kind": "date", "date": "2026-03-01T00:00:00Z" } },
+    {
+      "name": "local date assumed UTC",
+      "$comment": "A Date Picker without a timezone is stored without one. Assuming UTC on both sides keeps before/after comparisons identical.",
+      "raw": "2026-03-01T09:30:00",
+      "expect": { "kind": "date", "date": "2026-03-01T09:30:00Z" }
+    },
+
+    { "name": "plain text", "raw": "Hello world", "expect": { "kind": "text", "text": "Hello world" } },
+    { "name": "text is trimmed", "raw": "  Hello  ", "expect": { "kind": "text", "text": "Hello" } },
+
+    {
+      "name": "comma separated picker value",
+      "$comment": "Several of Umbraco's multi-pickers persist as a comma-separated list of keys.",
+      "raw": "d8d3b1a4-0000-4000-8000-000000000001,d8d3b1a4-0000-4000-8000-000000000002",
+      "expect": {
+        "kind": "collection",
+        "items": ["d8d3b1a4-0000-4000-8000-000000000001", "d8d3b1a4-0000-4000-8000-000000000002"]
+      }
+    },
+    {
+      "name": "string array",
+      "raw": ["alpha", "beta"],
+      "expect": { "kind": "collection", "items": ["alpha", "beta"] }
+    },
+    {
+      "name": "array drops null and blank items",
+      "raw": ["alpha", null, "   ", "beta"],
+      "expect": { "kind": "collection", "items": ["alpha", "beta"] }
+    },
+    {
+      "name": "Multi URL Picker: objects reduce to their identity field",
+      "$comment": "A Multi URL Picker entry has no key, so the identity walk falls through to url.",
+      "raw": [{ "name": "Home", "url": "/home/", "target": null }],
+      "expect": { "kind": "collection", "items": ["/home/"] }
+    },
+    {
+      "name": "Media Picker: objects reduce to mediaKey via key",
+      "raw": [{ "key": "11111111-1111-4111-8111-111111111111", "mediaKey": "22222222-2222-4222-8222-222222222222" }],
+      "expect": { "kind": "collection", "items": ["11111111-1111-4111-8111-111111111111"] }
+    },
+    {
+      "name": "JSON held as a string is parsed",
+      "$comment": "The editor hands over an object; the database holds its JSON. Both must normalize the same.",
+      "raw": "[{\"url\":\"/contact/\"}]",
+      "expect": { "kind": "collection", "items": ["/contact/"] }
+    },
+    {
+      "name": "single object reduces to text",
+      "raw": { "key": "33333333-3333-4333-8333-333333333333" },
+      "expect": { "kind": "text", "text": "33333333-3333-4333-8333-333333333333" }
+    },
+    {
+      "name": "object with no identity field is empty",
+      "$comment": "Nothing comparable, so empty rather than a stringified object that would make equals unpredictable.",
+      "raw": { "somethingElse": 1 },
+      "expect": { "kind": "empty" }
+    },
+    {
+      "name": "tags array",
+      "raw": ["news", "press"],
+      "expect": { "kind": "collection", "items": ["news", "press"] }
+    }
+  ]
+}

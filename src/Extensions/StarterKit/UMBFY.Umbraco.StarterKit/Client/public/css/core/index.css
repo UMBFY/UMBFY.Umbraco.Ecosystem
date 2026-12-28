@@ -1,0 +1,9 @@
+/**
+ * Optional core entry (THEME-R08). Prefer umbfy-site.css for published sites —
+ * it remains the single layout chrome stylesheet. These modules mirror the
+ * structural layers for documentation and future split loading.
+ */
+@import "./reset.css";
+@import "./layout.css";
+@import "./grid.css";
+@import "./component-layouts.css";

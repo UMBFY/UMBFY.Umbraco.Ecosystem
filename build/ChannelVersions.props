@@ -6,8 +6,8 @@
   -->
   <PropertyGroup>
     <UmbracoChannel Condition="'$(UmbracoChannel)' == ''">18</UmbracoChannel>
-    <Umbraco17HostVersion>17.6.2</Umbraco17HostVersion>
-    <Umbraco18HostVersion>18.1.1</Umbraco18HostVersion>
+    <Umbraco17HostVersion>17.9.0</Umbraco17HostVersion>
+    <Umbraco18HostVersion>18.4.0</Umbraco18HostVersion>
     <UmbracoHostVersion Condition="'$(UmbracoChannel)' == '17'">$(Umbraco17HostVersion)</UmbracoHostVersion>
     <UmbracoHostVersion Condition="'$(UmbracoHostVersion)' == ''">$(Umbraco18HostVersion)</UmbracoHostVersion>
   </PropertyGroup>

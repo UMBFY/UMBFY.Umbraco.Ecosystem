@@ -20,19 +20,23 @@
     <IsPackable>false</IsPackable>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
-    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <!-- Packages link to https://www.umbfy.com only: no repository URL in the nuspec, no Source Link URLs in the
+         symbols. Sources are embedded in the symbol package instead, so debugging still works. -->
+    <PublishRepositoryUrl>false</PublishRepositoryUrl>
+    <EnableSourceLink>false</EnableSourceLink>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    <EmbedAllSources>true</EmbedAllSources>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
-    <RepositoryType>git</RepositoryType>
-    <RepositoryUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem</RepositoryUrl>
-    <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem</PackageProjectUrl>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://www.umbfy.com</PackageProjectUrl>
+    <!-- No licence default: each packable project declares its own, MIT or the commercial file, so a new package
+         cannot inherit one by accident. See docs/publishing/LICENCE-DECISION.md; LicenceDeclarationTests pins it. -->
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
     <!-- Restore/build with -p:UmbracoChannel=17 to retarget the host. Default is 18. Isolated bin/obj per channel. -->
     <UmbracoChannel Condition="'$(UmbracoChannel)' == ''">18</UmbracoChannel>
-    <Umbraco17HostVersion>17.6.2</Umbraco17HostVersion>
-    <Umbraco18HostVersion>18.1.1</Umbraco18HostVersion>
+    <Umbraco17HostVersion>17.9.0</Umbraco17HostVersion>
+    <Umbraco18HostVersion>18.4.0</Umbraco18HostVersion>
     <UmbracoHostVersion Condition="'$(UmbracoChannel)' == '17'">$(Umbraco17HostVersion)</UmbracoHostVersion>
     <UmbracoHostVersion Condition="'$(UmbracoChannel)' != '17'">$(Umbraco18HostVersion)</UmbracoHostVersion>
     <UmbracoPackageMinVersion>17.0.0</UmbracoPackageMinVersion>
@@ -44,7 +48,12 @@
     <NuGetLockFilePath>$(MSBuildProjectDirectory)/packages.$(UmbracoChannel).lock.json</NuGetLockFilePath>
     <!-- Keep transitive Umbraco.* packages on the same channel pin as Directory.Packages.props. -->
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
-    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
+    <!-- NuGet reads the lock file by path, not as an MSBuild item, so excluding it from the default
+         globs costs nothing. Leaving it globbed makes it Content, and a Razor class library carries
+         its content into every app that references it: the Portal and Admin then each receive
+         UMBFY.Ecosystem.Ui/packages.17.lock.json at the same relative path as their own, and publish
+         fails with NETSDK1152 before a single host is touched. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**;packages.*.lock.json</DefaultItemExcludes>
     <NuGetAuditMode>direct</NuGetAuditMode>
   </PropertyGroup>
 </Project>

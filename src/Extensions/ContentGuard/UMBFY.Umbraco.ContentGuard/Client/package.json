@@ -1,7 +1,7 @@
 {
   "name": "@umbfy/umbraco-content-guard",
   "private": true,
-  "version": "1.0.2",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('../wwwroot/App_Plugins/UMBFY.ContentGuard',{recursive:true,force:true})\"",
@@ -11,6 +11,9 @@
     "check": "tsc --noEmit",
     "lint": "eslint src --max-warnings=0",
     "test": "vitest run"
+  },
+  "dependencies": {
+    "@umbfy/umbraco-shared-backoffice": "*"
   },
   "devDependencies": {
     "@umbraco-cms/backoffice": "17.6.2",

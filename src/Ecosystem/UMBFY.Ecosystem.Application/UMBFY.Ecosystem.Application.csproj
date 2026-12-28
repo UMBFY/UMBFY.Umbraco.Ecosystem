@@ -11,4 +11,8 @@
   <ItemGroup>
     <PackageReference Include="NuGet.Versioning" />
   </ItemGroup>
+  <!-- Features each UMBFY package can licence (generated from the package; see PackageCapabilityCatalog). -->
+  <ItemGroup>
+    <EmbeddedResource Include="Catalog\*.capabilities.json" LogicalName="UMBFY.Ecosystem.Application.Catalog.%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

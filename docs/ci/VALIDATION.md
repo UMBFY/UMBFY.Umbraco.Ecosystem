@@ -28,7 +28,7 @@ During the passing smoke, the report step threw `The property 'error' cannot be 
 ## BLOCKED
 
 - `starter-kit`: site-builder scenarios are on `feature/starter-kit`, not this branch.
-- `environment-manager-transfer`: role A/B can start two hosts. No transfer was executed and destination state was not verified.
+- `site-transfer-transfer`: role A/B can start two hosts. No transfer was executed and destination state was not verified.
 - `hub`: the package is in the host. No Hub dashboard scenario was executed.
 - `licensing`: needs protected test configuration.
 - `customer-portal`: separate host, not started here.

@@ -1,0 +1,4 @@
+@* Lets sites that render with Umbraco's GetBlockGridHtmlAsync() use the UMBFY component. *@
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockGridItem>
+@using UMBFY.Umbraco.StarterKit.SiteBuilder
+@await Html.UmbfyBlockAsync(Model)

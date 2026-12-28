@@ -1,0 +1,4 @@
+@* Packaged Spacer view. Override by placing a file at the same path in your site. *@
+@model UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering.SpacerBlockRenderModel
+@inject UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering.ISiteBuilderMarkupRenderer Renderer
+@Html.Raw(Renderer.RenderSpacer(Model))

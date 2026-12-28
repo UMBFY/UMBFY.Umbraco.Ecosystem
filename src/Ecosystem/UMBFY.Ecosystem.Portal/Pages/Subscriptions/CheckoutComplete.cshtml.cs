@@ -78,7 +78,7 @@ public class CheckoutCompleteModel : PortalPageModel
 
             PortalEntitlementDto? activatable = entitlements.FirstOrDefault(e =>
                 e.Status is "Active" or "Grace" or "Trial"
-                && (e.Quantity ?? 0) > e.AssignedQuantity);
+                && e.HasFreeCapacity);
 
             if (installations.Count > 0 && activatable is not null)
             {

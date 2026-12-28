@@ -12,8 +12,10 @@ Remove that pilot trigger before promotion beyond this branch. The newer health,
 backend, UI smoke, and regression workflows stay on `workflow_dispatch` until a
 self-hosted GitHub run of the smoke path has passed.
 
-Existing Linux workflows are preserved. Their Redis/SQL service containers cannot
-simply be moved to this Windows profile.
+Primary Windows-capable CI now targets labels `self-hosted`, `Windows`, `umbfy-ci`
+(MADNATX). Jobs that require GitHub Actions `services:` (Redis/SQL Server Docker)
+remain on `ubuntu-latest` with explicit comments — those containers cannot run on
+the Windows runner. Fork pull requests are skipped on all persistent self-hosted jobs.
 
 Initial repository: `UMBFY/UMBFY.Umbraco.Ecosystem`.
 Branch: `feature/self-hosted-ci-testing`, based on `develop`.

@@ -39,6 +39,9 @@ public sealed class HubSupportOptionsResponseModel
 
     public bool CanIncludeDiagnostics { get; init; }
 
+    /// <summary>"Also send this report to UMBFY" can be offered (site not connected, option on).</summary>
+    public bool CanSendToUmbfy { get; init; }
+
     public string[] AvailableActions { get; init; } =
     [
         "ReportIssue",
@@ -105,6 +108,12 @@ public sealed class HubFeedbackSubmitRequestModel
     public bool IncludeDiagnostics { get; init; }
 
     public int? OptionalRatingStars { get; init; }
+
+    /// <summary>Also send this report to UMBFY (site not connected). See <c>UmbfyFeedbackSubmitRequest.SendToUmbfy</c>.</summary>
+    public bool SendToUmbfy { get; init; }
+
+    /// <summary>Optional reply address for that send.</summary>
+    public string? ContactEmail { get; init; }
 }
 
 public sealed class HubFeedbackResponseModel

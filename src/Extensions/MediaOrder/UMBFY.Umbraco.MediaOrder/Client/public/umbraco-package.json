@@ -1,7 +1,7 @@
 {
   "id": "UMBFY.Umbraco.MediaOrder",
   "name": "Media Order for Umbraco",
-  "version": "0.1.0",
+  "version": "2.0.0",
   "allowTelemetry": true,
   "extensions": [
     {

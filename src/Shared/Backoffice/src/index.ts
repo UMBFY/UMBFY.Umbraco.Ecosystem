@@ -10,3 +10,19 @@ export function umbracoAppPluginsPath(packageFolder: string): string {
   const folder = requireNonEmptyString(packageFolder, "packageFolder");
   return `/App_Plugins/${folder}/`;
 }
+
+export {
+  UMBFY_DEFAULT_PAGE_SIZE,
+  UMBFY_PAGE_SIZES,
+  clampPage,
+  hasNextPage,
+  hasPreviousPage,
+  normalisePageSize,
+  pageCount,
+  pageForSkip,
+  pageRange,
+  readPaginationEventPage,
+  resolvePaging,
+  skipForPage,
+} from "./paging.js";
+export type { UmbfyPageRange, UmbfyPageSize, UmbfyPaging, UmbfyPagingState } from "./paging.js";

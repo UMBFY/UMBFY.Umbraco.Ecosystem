@@ -1,8 +1,22 @@
-import { css, customElement, html, state } from "@umbraco-cms/backoffice/external/lit";
+import { css, customElement, html, property, state } from "@umbraco-cms/backoffice/external/lit";
+import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import type { UmbMediaCollectionFilterModel } from "@umbraco-cms/backoffice/media";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
+import { createAuthConfigLoader } from "../api/auth.js";
+import { createSavedSearch } from "../api/media-order-api.js";
 import { loadMediaOrderConfiguration } from "../compatibility/configuration.js";
+import {
+  chipLabels,
+  clear as clearFilter,
+  createEmptyMediaFilter,
+  isEmpty as isFilterEmpty,
+  toQueryRequest,
+  type MediaAspectRatio,
+  type MediaFilterState,
+} from "../filtering/media-filter.model.js";
+import { UMBFY_FOLDER_IMPORT_MODAL, UMBFY_SAVE_SEARCH_MODAL } from "../modals/tokens.js";
 import { getSortOptionLabel } from "../sorting/media-sort.defaults.js";
+import { COLLECTIONS_VIEW_PATH, navigateTo, openCollectionsWith } from "../utils/navigation.js";
 import {
   applyCollectionSort,
   canSortByField,
@@ -24,8 +38,19 @@ import type {
   MediaSortField,
 } from "../sorting/media-sort.model.js";
 
+/**
+ * Browse vs Collections filtering:
+ * Collections uses the Media Order query API fully (saved searches / smart collections).
+ * Browse keeps native Umbraco collection search + sort. Advanced filter fields cannot be
+ * applied via native collection filtering — store draft state here, surface chips, and
+ * POST a saved search ("Apply in Collections" / Save search) for Collections to run.
+ */
 @customElement("umbfy-media-order-toolbar")
 export class UmbfyMediaOrderToolbarElement extends UmbLitElement {
+  /** Folder currently shown in Browse (null = Media root); the default destination for folder import. */
+  @property({ attribute: false })
+  folderKey: string | null = null;
+
   @state()
   private _configuration?: MediaOrderConfiguration;
 
@@ -42,16 +67,27 @@ export class UmbfyMediaOrderToolbarElement extends UmbLitElement {
   private _popoverOpen = false;
 
   @state()
+  private _filtersPopoverOpen = false;
+
+  @state()
   private _capabilities: MediaSortCapabilities = createDefaultCapabilities();
+
+  @state()
+  private _filter: MediaFilterState = createEmptyMediaFilter();
+
+  @state()
+  private _filterSavedMessage?: string;
 
   #collectionContext?: MediaCollectionContext;
   #initializedForContext = false;
+  #getAuth = createAuthConfigLoader(this);
 
   constructor() {
     super();
 
-    void loadMediaOrderConfiguration().then((configuration) => {
+    void loadMediaOrderConfiguration(this.#getAuth).then((configuration) => {
       this._configuration = configuration;
+      this.#refreshCapabilities();
       this.#tryInitializeSort();
     });
 
@@ -98,6 +134,8 @@ export class UmbfyMediaOrderToolbarElement extends UmbLitElement {
   ) {
     this._capabilities = createDefaultCapabilities(
       extractConfiguredAliases(filter, userDefinedProperties),
+      undefined,
+      this._configuration?.features.metadataIndexing ?? true,
     );
   }
 
@@ -153,6 +191,11 @@ export class UmbfyMediaOrderToolbarElement extends UmbLitElement {
     this._popoverOpen = toggleEvent.newState === "open";
   }
 
+  #onFiltersPopoverToggle(event: Event) {
+    const toggleEvent = event as ToggleEvent;
+    this._filtersPopoverOpen = toggleEvent.newState === "open";
+  }
+
   #selectField(field: MediaSortField) {
     if (!canSortByField(field, this._capabilities)) {
       return;
@@ -188,6 +231,292 @@ export class UmbfyMediaOrderToolbarElement extends UmbLitElement {
     persistSortState(this._configuration, state, this._capabilities);
   }
 
+  #resetSort() {
+    if (!this._configuration) {
+      return;
+    }
+
+    const defaults = createSortState(
+      this._configuration.defaultSortField,
+      this._configuration.defaultSortDirection,
+    );
+    this.#updateSort(defaults);
+  }
+
+  #patchFilter(patch: Partial<MediaFilterState>) {
+    this._filter = { ...this._filter, ...patch };
+    this._filterSavedMessage = undefined;
+    this.dispatchEvent(
+      new CustomEvent("umbfy-media-order:filters-changed", {
+        detail: { filter: this._filter },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  #clearFilters() {
+    this._filter = clearFilter();
+    this._filterSavedMessage = undefined;
+    this.dispatchEvent(
+      new CustomEvent("umbfy-media-order:filters-changed", {
+        detail: { filter: this._filter },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  #parseOptionalNumber(raw: string): number | null {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      return null;
+    }
+    const value = Number(trimmed);
+    return Number.isFinite(value) ? value : null;
+  }
+
+  async #persistSavedSearch(name: string): Promise<boolean> {
+    try {
+      await createSavedSearch(this.#getAuth, name, JSON.stringify(toQueryRequest(this._filter)));
+      this._filterSavedMessage = `Saved “${name}”. Find it in Collections → Saved searches.`;
+      return true;
+    } catch (error) {
+      this._filterSavedMessage =
+        (error as { status?: number }).status === 409
+          ? "A saved search with that name already exists."
+          : "The search could not be saved. Try again.";
+      return false;
+    }
+  }
+
+  async #saveSearch() {
+    if (isFilterEmpty(this._filter)) {
+      this._filterSavedMessage = "Set at least one filter before saving.";
+      return;
+    }
+
+    let name: string | undefined;
+    try {
+      name = (await umbOpenModal(this, UMBFY_SAVE_SEARCH_MODAL, { data: { suggestedName: chipLabels(this._filter).join(", ").slice(0, 100) } }))?.name;
+    } catch {
+      return; // Cancelled.
+    }
+    if (!name?.trim()) {
+      return;
+    }
+
+    await this.#persistSavedSearch(name.trim());
+  }
+
+  /** Runs the current filters in Collections once, without creating a saved search. */
+  #applyInCollections() {
+    if (isFilterEmpty(this._filter)) {
+      this._filterSavedMessage = "Set at least one filter before applying.";
+      return;
+    }
+
+    const request = toQueryRequest(this._filter) as Record<string, unknown>;
+    if (this.folderKey) {
+      request.folderKey = this.folderKey;
+      request.includeDescendants = true;
+    }
+    openCollectionsWith(request, "Browse filters");
+  }
+
+  #toggleFavoritesOnly() {
+    this.#patchFilter({ favoritesOnly: !this._filter.favoritesOnly });
+  }
+
+  #openCollections() {
+    navigateTo(COLLECTIONS_VIEW_PATH);
+  }
+
+  async #importFolder() {
+    try {
+      const value = await umbOpenModal(this, UMBFY_FOLDER_IMPORT_MODAL, { data: { destinationKey: this.folderKey } });
+      if (value?.operationKey) {
+        openCollectionsWith({ importOperationKey: value.operationKey }, "Imported media");
+      }
+    } catch {
+      // Closed.
+    }
+  }
+
+  #renderFilterChips() {
+    const labels = chipLabels(this._filter);
+    if (!labels.length) {
+      return null;
+    }
+
+    return html`
+      <div class="chips" role="list" aria-label="Active filters">
+        ${labels.map((label) => html`<span class="chip" role="listitem">${label}</span>`)}
+        <uui-button look="secondary" compact label="Clear filters" @click=${() => this.#clearFilters()}>
+          Clear filters
+        </uui-button>
+      </div>
+    `;
+  }
+
+  #renderAdvancedFilters() {
+    if (!this._configuration?.features.advancedFilters) {
+      return null;
+    }
+
+    return html`
+      <uui-button
+        data-mark="button:filters"
+        look="outline"
+        color="default"
+        label="Filters"
+        title="Advanced filters"
+        aria-label="Advanced filters"
+        popovertarget="umbfy-media-order-filters-popover"
+      >
+        Filters
+        <uui-symbol-expand .open=${this._filtersPopoverOpen}></uui-symbol-expand>
+      </uui-button>
+      <uui-popover-container
+        id="umbfy-media-order-filters-popover"
+        placement="bottom-start"
+        @toggle=${this.#onFiltersPopoverToggle}
+      >
+        <umb-popover-layout>
+          <div class="filters-panel">
+            <label>
+              Extension
+              <input
+                type="text"
+                placeholder="jpg, png"
+                .value=${this._filter.extension}
+                @input=${(e: Event) =>
+                  this.#patchFilter({ extension: (e.target as HTMLInputElement).value })}
+              />
+            </label>
+            <label>
+              Media type
+              <input
+                type="text"
+                placeholder="Image, File"
+                .value=${this._filter.mediaType}
+                @input=${(e: Event) =>
+                  this.#patchFilter({ mediaType: (e.target as HTMLInputElement).value })}
+              />
+            </label>
+            <div class="row">
+              <label>
+                Min size (bytes)
+                <input
+                  type="number"
+                  min="0"
+                  .value=${this._filter.minFileSizeBytes == null
+                    ? ""
+                    : String(this._filter.minFileSizeBytes)}
+                  @input=${(e: Event) =>
+                    this.#patchFilter({
+                      minFileSizeBytes: this.#parseOptionalNumber(
+                        (e.target as HTMLInputElement).value,
+                      ),
+                    })}
+                />
+              </label>
+              <label>
+                Max size (bytes)
+                <input
+                  type="number"
+                  min="0"
+                  .value=${this._filter.maxFileSizeBytes == null
+                    ? ""
+                    : String(this._filter.maxFileSizeBytes)}
+                  @input=${(e: Event) =>
+                    this.#patchFilter({
+                      maxFileSizeBytes: this.#parseOptionalNumber(
+                        (e.target as HTMLInputElement).value,
+                      ),
+                    })}
+                />
+              </label>
+            </div>
+            <label>
+              Aspect ratio
+              <select
+                .value=${this._filter.aspectRatio}
+                @change=${(e: Event) =>
+                  this.#patchFilter({
+                    aspectRatio: (e.target as HTMLSelectElement).value as MediaAspectRatio,
+                  })}
+              >
+                <option value="any">Any</option>
+                <option value="landscape">Landscape</option>
+                <option value="portrait">Portrait</option>
+                <option value="square">Square</option>
+              </select>
+            </label>
+            <div class="toggles">
+              <label class="toggle">
+                <input
+                  type="checkbox"
+                  .checked=${this._filter.favoritesOnly}
+                  @change=${(e: Event) =>
+                    this.#patchFilter({
+                      favoritesOnly: (e.target as HTMLInputElement).checked,
+                    })}
+                />
+                Favorites only
+              </label>
+              <label class="toggle">
+                <input
+                  type="checkbox"
+                  .checked=${this._filter.missingMetadataOnly}
+                  @change=${(e: Event) =>
+                    this.#patchFilter({
+                      missingMetadataOnly: (e.target as HTMLInputElement).checked,
+                    })}
+                />
+                Missing metadata
+              </label>
+              <label class="toggle">
+                <input
+                  type="checkbox"
+                  .checked=${this._filter.exactDuplicatesOnly}
+                  @change=${(e: Event) =>
+                    this.#patchFilter({
+                      exactDuplicatesOnly: (e.target as HTMLInputElement).checked,
+                    })}
+                />
+                Exact duplicates
+              </label>
+              <label class="toggle">
+                <input
+                  type="checkbox"
+                  .checked=${this._filter.animatedOnly}
+                  @change=${(e: Event) =>
+                    this.#patchFilter({
+                      animatedOnly: (e.target as HTMLInputElement).checked,
+                    })}
+                />
+                Animated only
+              </label>
+            </div>
+            <div class="filter-actions">
+              <uui-button
+                look="primary"
+                label="Apply in Collections"
+                @click=${() => this.#applyInCollections()}
+              >
+                Apply in Collections
+              </uui-button>
+              <uui-button look="secondary" label="Save search" @click=${() => this.#saveSearch()}>
+                Save search
+              </uui-button>
+            </div>
+          </div>
+        </umb-popover-layout>
+      </uui-popover-container>
+    `;
+  }
+
   override render() {
     if (!this._ready || !this._configuration) {
       return html``;
@@ -196,11 +525,27 @@ export class UmbfyMediaOrderToolbarElement extends UmbLitElement {
     const fieldLabel = getSortOptionLabel(this._field);
     const directionLabel = this._direction === "asc" ? "Sort ascending" : "Sort descending";
     const directionSymbol = this._direction === "asc" ? "↑" : "↓";
+    const showFavorites = this._configuration.features.favorites;
 
     return html`
       <div class="toolbar" role="group" aria-label="Media toolbar">
         <div class="right">
           <umb-collection-filter-field></umb-collection-filter-field>
+          ${this.#renderAdvancedFilters()}
+          ${showFavorites
+            ? html`
+                <uui-button
+                  data-mark="button:favorites-filter"
+                  look=${this._filter.favoritesOnly ? "primary" : "outline"}
+                  color="default"
+                  label="Favorites only"
+                  title="Favorites only"
+                  @click=${() => this.#toggleFavoritesOnly()}
+                >
+                  ★
+                </uui-button>
+              `
+            : null}
           <uui-button
             data-mark="button:sort-field"
             look="outline"
@@ -244,7 +589,39 @@ export class UmbfyMediaOrderToolbarElement extends UmbLitElement {
           >
             ${directionSymbol}
           </uui-button>
+          <uui-button
+            data-mark="button:reset-sort"
+            look="outline"
+            color="default"
+            label="Reset sort"
+            title="Reset sort"
+            @click=${() => this.#resetSort()}
+          >
+            Reset sort
+          </uui-button>
+          <uui-button
+            data-mark="button:import-folder"
+            look="secondary"
+            label="Import a folder into this location"
+            title="Import a folder into this location"
+            @click=${() => this.#importFolder()}
+          >
+            <uui-icon name="icon-folder"></uui-icon> Import folder
+          </uui-button>
+          <uui-button
+            data-mark="button:open-collections"
+            look="secondary"
+            label="Open Collections"
+            title="Open Collections"
+            @click=${() => this.#openCollections()}
+          >
+            Open Collections
+          </uui-button>
         </div>
+        ${this.#renderFilterChips()}
+        ${this._filterSavedMessage
+          ? html`<div class="message" role="status">${this._filterSavedMessage}</div>`
+          : null}
       </div>
     `;
   }
@@ -257,7 +634,16 @@ export class UmbfyMediaOrderToolbarElement extends UmbLitElement {
       flex: 1 1 auto;
     }
 
-    .toolbar,
+    .toolbar {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      min-width: 0;
+      width: 100%;
+      flex: 1 1 auto;
+      gap: var(--uui-size-space-2);
+    }
+
     .right {
       display: flex;
       align-items: center;
@@ -265,6 +651,7 @@ export class UmbfyMediaOrderToolbarElement extends UmbLitElement {
       width: 100%;
       flex: 1 1 auto;
       gap: var(--uui-size-space-2);
+      flex-wrap: wrap;
     }
 
     umb-collection-filter-field {
@@ -274,6 +661,76 @@ export class UmbfyMediaOrderToolbarElement extends UmbLitElement {
 
     uui-button {
       flex: 0 0 auto;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--uui-size-space-1);
+      align-items: center;
+    }
+
+    .chip {
+      font-size: var(--uui-type-small-size);
+      padding: 0 var(--uui-size-space-2);
+      border: 1px solid var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
+      background: var(--uui-color-surface-alt);
+    }
+
+    .message {
+      font-size: var(--uui-type-small-size);
+      opacity: 0.85;
+    }
+
+    .filters-panel {
+      display: flex;
+      flex-direction: column;
+      gap: var(--uui-size-space-2);
+      padding: var(--uui-size-space-3);
+      min-width: 16rem;
+      max-width: 22rem;
+    }
+
+    .filters-panel label {
+      display: flex;
+      flex-direction: column;
+      gap: var(--uui-size-space-1);
+      font-size: var(--uui-type-small-size);
+    }
+
+    .filters-panel input,
+    .filters-panel select {
+      padding: var(--uui-size-space-1) var(--uui-size-space-2);
+      border: 1px solid var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
+      background: var(--uui-color-surface);
+      color: inherit;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--uui-size-space-2);
+    }
+
+    .toggles {
+      display: flex;
+      flex-direction: column;
+      gap: var(--uui-size-space-1);
+    }
+
+    .toggle {
+      flex-direction: row !important;
+      align-items: center;
+      gap: var(--uui-size-space-2) !important;
+    }
+
+    .filter-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--uui-size-space-2);
+      margin-top: var(--uui-size-space-1);
     }
   `;
 }

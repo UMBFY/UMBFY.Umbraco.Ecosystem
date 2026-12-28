@@ -1,0 +1,91 @@
+@page "/licensing/grant"
+@model UMBFY.Ecosystem.Admin.Pages.Licensing.GrantModel
+@{
+    ViewData["Title"] = "Grant a plan";
+}
+
+<ui-alert tone="danger" message="@Model.ErrorMessage" />
+
+@if (Model.JustGranted is not null)
+{
+    var g = Model.JustGranted;
+    <div class="hero-card tone-ok">
+        <span class="hero-icon"><ui-icon name="circle-check" /></span>
+        <div class="hero-body">
+            <h2>Plan granted</h2>
+            <p>
+                <strong>@g.ProductName — @g.PlanName</strong> is now active for this organization
+                @(g.ValidUntilUtc is { } until ? $"until {until.UtcDateTime:d MMM yyyy}" : "with no expiry").
+                The customer assigns it to up to @g.InstallationLimit installation@(g.InstallationLimit == 1 ? "" : "s") from the portal;
+                the Hub picks the change up within about fifteen minutes.
+            </p>
+        </div>
+    </div>
+}
+
+<section class="panel form-narrow-lg" aria-label="Grant a plan">
+    <p class="muted">
+        Puts an organization on a plan directly, with no payment taken and no payment provider
+        involved: for an invoiced deal, a comped partner, or one of our own sites. The customer
+        does not check out, and nothing is billed.
+    </p>
+
+    @if (!Model.CanGrant)
+    {
+        <ui-alert tone="info" message="Your role cannot grant entitlements." />
+    }
+    else if (Model.Organizations.Count == 0)
+    {
+        <ui-empty icon="building" title="No organizations yet" message="One is created when a customer registers in the portal." level="3" compact="true" />
+    }
+    else if (Model.Plans.Count == 0)
+    {
+        @* The commonest reason to land here and find nothing: a plan exists but was never activated,
+           or its product was not. Say so rather than showing an empty dropdown. *@
+        <ui-alert tone="warning">
+            No plan can be granted. A plan is offered here only when it is <strong>Active</strong> and
+            its product is <strong>Active</strong> too. Create or activate them under <a asp-page="/Commerce/Products/Index">Products</a>.
+        </ui-alert>
+    }
+    else
+    {
+        <form method="post" class="form-stack">
+            @Html.AntiForgeryToken()
+            <div class="form-field">
+                <label for="OrganizationId">Organization</label>
+                <select id="OrganizationId" name="OrganizationId" class="form-select" required>
+                    <option value="">Choose an organization</option>
+                    @foreach (var organization in Model.Organizations)
+                    {
+                        <option value="@organization.Id" selected="@(organization.Id == Model.OrganizationId)">@organization.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="form-field">
+                <label for="PlanId">Plan</label>
+                <select id="PlanId" name="PlanId" class="form-select" required>
+                    <option value="">Choose a plan</option>
+                    @foreach (var plan in Model.Plans)
+                    {
+                        <option value="@plan.PlanId" selected="@(plan.PlanId == Model.PlanId)">@plan.ProductName — @plan.PlanName (@plan.InstallationLimit site@(plan.InstallationLimit == 1 ? "" : "s"))</option>
+                    }
+                </select>
+            </div>
+            <div class="form-grid cols-2">
+                <div class="form-field">
+                    <label for="ValidUntilUtc">Expires (UTC)</label>
+                    <input id="ValidUntilUtc" name="ValidUntilUtc" type="date" class="form-control" value="@(Model.ValidUntilUtc?.ToString("yyyy-MM-dd"))" />
+                    <p class="form-hint">Leave blank for no expiry.</p>
+                </div>
+                <div class="form-field">
+                    <label for="Reason">Reason</label>
+                    <input id="Reason" name="Reason" class="form-control" value="@Model.Reason" maxlength="400" placeholder="Invoice 1234, partner agreement…" />
+                    <p class="form-hint">Recorded in the audit trail against your account.</p>
+                </div>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary"><ui-icon name="gift" /> Grant plan</button>
+            </div>
+        </form>
+    }
+</section>

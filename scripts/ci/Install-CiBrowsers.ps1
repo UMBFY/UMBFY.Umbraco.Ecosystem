@@ -3,14 +3,15 @@
 param()
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+. (Join-Path $PSScriptRoot 'Ci.Common.ps1')
 $ui = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../tests/ci/ui'))
 Push-Location $ui
 try {
     if (-not (Test-Path (Join-Path $ui 'node_modules/@playwright/test'))) {
-        & npm.cmd ci
+        & $script:CiNpm ci
         if ($LASTEXITCODE -ne 0) { throw "npm ci failed with $LASTEXITCODE" }
     }
-    & npx.cmd playwright install chromium
+    & $script:CiNpx playwright install chromium
     if ($LASTEXITCODE -ne 0) { throw "playwright install failed with $LASTEXITCODE" }
 }
 finally { Pop-Location }

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import {
+  describeUpdateStatus,
   fetchHubConfiguration,
   fetchHubConfigurationList,
   fetchHubPackage,
@@ -206,5 +207,14 @@ describe("hub.api", () => {
       5,
     );
     expect(rating.stars).toBe(5);
+  });
+});
+
+describe("describeUpdateStatus", () => {
+  it("turns portal statuses into words", () => {
+    expect(describeUpdateStatus("PackageNotRegistered")).toBe("Not listed in the UMBFY portal yet");
+    expect(describeUpdateStatus("Current")).toBe("Up to date");
+    expect(describeUpdateStatus(null)).toBe("Unknown");
+    expect(describeUpdateStatus("SomethingNew")).toBe("Something New");
   });
 });

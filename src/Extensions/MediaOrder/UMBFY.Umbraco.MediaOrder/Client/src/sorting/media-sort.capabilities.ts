@@ -1,8 +1,22 @@
 import type { MediaSortDirection, MediaSortField } from "./media-sort.model.js";
 import { DEFAULT_SORT_DIRECTION, DEFAULT_SORT_FIELD } from "./media-sort.defaults.js";
 
-/** Fields this package can sort via its IMediaListViewService decorator. */
-export const PACKAGE_EXTENDED_SORT_FIELDS = ["createDate", "umbracoBytes"] as const satisfies readonly MediaSortField[];
+/** Fields this package can sort via its IMediaListViewService decorator without the metadata index. */
+export const PACKAGE_EXTENDED_SORT_FIELDS = [
+  "createDate",
+  "updateDate",
+  "umbracoBytes",
+] as const satisfies readonly MediaSortField[];
+
+/** Fields that require the package metadata index for correct ordering. */
+export const INDEX_BACKED_SORT_FIELDS = [
+  "umbracoWidth",
+  "umbracoHeight",
+  "resolution",
+  "umbracoExtension",
+  "mediaType",
+  "manual",
+] as const satisfies readonly MediaSortField[];
 
 /** Session flag set after OrderByNotPartOfCollectionConfiguration so reload cannot re-break Media. */
 export const EXTENDED_SORT_DISABLED_SESSION_KEY = "umbfy.mediaOrder.extendedSortDisabled";
@@ -12,6 +26,8 @@ export interface MediaSortCapabilities {
   configuredAliases: readonly string[];
   /** Package-backed fields that bypass IncludeProperties validation. */
   packageExtendedFields: readonly MediaSortField[];
+  /** Whether metadata indexing is enabled (allows index-backed sort fields). */
+  metadataIndexingEnabled: boolean;
 }
 
 export function isExtendedSortTemporarilyDisabled(): boolean {
@@ -41,16 +57,19 @@ export function enableExtendedSortTemporarily(): void {
 export function createDefaultCapabilities(
   configuredAliases: readonly string[] = [],
   packageExtendedFields: readonly MediaSortField[] = PACKAGE_EXTENDED_SORT_FIELDS,
+  metadataIndexingEnabled = true,
 ): MediaSortCapabilities {
   return {
     configuredAliases,
     packageExtendedFields: isExtendedSortTemporarilyDisabled() ? [] : packageExtendedFields,
+    metadataIndexingEnabled,
   };
 }
 
 /**
  * name is always natively sortable.
  * Package-extended fields are allowed when the MediaOrder backend decorator is installed.
+ * Index-backed fields require metadata indexing.
  * Any other field requires presence in the active collection configuration.
  */
 export function canSortByField(field: string, capabilities: MediaSortCapabilities): boolean {
@@ -60,6 +79,10 @@ export function canSortByField(field: string, capabilities: MediaSortCapabilitie
 
   if ((PACKAGE_EXTENDED_SORT_FIELDS as readonly string[]).includes(field)) {
     return capabilities.packageExtendedFields.includes(field as MediaSortField);
+  }
+
+  if ((INDEX_BACKED_SORT_FIELDS as readonly string[]).includes(field)) {
+    return capabilities.metadataIndexingEnabled;
   }
 
   return capabilities.configuredAliases.some(

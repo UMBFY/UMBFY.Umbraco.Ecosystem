@@ -2,8 +2,10 @@ import { css, html, nothing, customElement, state } from "@umbraco-cms/backoffic
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { fetchHubPackages, type HubPackageDto } from "../api/hub.api.js";
+import { sortPackages } from "../api/dashboard.js";
+import { UMBFY_HUB_PACKAGE_ID } from "../constants.js";
 import "../ui/umbfy-hub-header.element.js";
-import "../ui/umbfy-hub-footer.element.js";
+import { hubPageStyles } from "../ui/page.js";
 import "../ui/umbfy-hub-package-card.element.js";
 import "../ui/umbfy-hub-package-detail.element.js";
 
@@ -49,7 +51,7 @@ export class UmbfyHubPackagesElement extends UmbLitElement {
         async () => auth.getOpenApiConfiguration(),
         this.#abort.signal,
       );
-      this._packages = response.items;
+      this._packages = sortPackages(response.items, UMBFY_HUB_PACKAGE_ID);
     } catch (error) {
       if ((error as Error).name === "AbortError") {
         return;
@@ -69,13 +71,20 @@ export class UmbfyHubPackagesElement extends UmbLitElement {
     return html`
       <div class="page">
         <umbfy-hub-header
-          title=${this.localize.term("umbfyHub_navPackages")}
-          subtitle=${this.localize.term("umbfyHub_subtitle")}
-        ></umbfy-hub-header>
+          heading=${selected?.name ?? this.localize.term("umbfyHub_navPackages")}
+          subtitle=${selected?.description ?? this.localize.term("umbfyHub_subtitle")}
+        >
+          ${selected
+            ? html`<uui-button
+                slot="actions"
+                look="outline"
+                label=${this.localize.term("umbfyHub_back")}
+                @click=${() => (this._selectedId = undefined)}
+              ></uui-button>`
+            : nothing}
+        </umbfy-hub-header>
 
-        ${this._loading
-          ? html`<p role="status">${this.localize.term("umbfyHub_loading")}</p>`
-          : nothing}
+        ${this._loading ? html`<uui-loader-bar></uui-loader-bar>` : nothing}
         ${this._error
           ? html`<uui-box>
               <p role="alert">${this.localize.term("umbfyHub_loadError")}</p>
@@ -86,9 +95,6 @@ export class UmbfyHubPackagesElement extends UmbLitElement {
           ? html`
               <umbfy-hub-package-detail
                 .package=${selected}
-                @umbfy-package-back=${() => {
-                  this._selectedId = undefined;
-                }}
               ></umbfy-hub-package-detail>
             `
           : nothing}
@@ -117,32 +123,22 @@ export class UmbfyHubPackagesElement extends UmbLitElement {
               `
           : nothing}
 
-        <umbfy-hub-footer></umbfy-hub-footer>
       </div>
     `;
   }
 
-  static override styles = css`
-    :host {
-      display: block;
-      height: 100%;
-      box-sizing: border-box;
-      padding: var(--uui-size-layout-1);
-    }
-
-    .page {
-      display: flex;
-      flex-direction: column;
-      gap: var(--uui-size-space-6);
-      min-height: 100%;
-    }
+  static override styles = [
+    hubPageStyles,
+    css`
 
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+      max-width: 1400px;
       gap: var(--uui-size-space-4);
     }
-  `;
+  `,
+  ];
 }
 
 export default UmbfyHubPackagesElement;

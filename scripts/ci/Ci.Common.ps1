@@ -127,6 +127,31 @@ function Test-PackageFeed {
     }
 }
 
+# The CI scripts run on Windows (self-hosted machine, windows-latest) and on Linux (ubuntu-latest).
+# npm and npx are batch shims on Windows and plain executables elsewhere.
+$script:CiNpm = if ($IsWindows) { 'npm.cmd' } else { 'npm' }
+$script:CiNpx = if ($IsWindows) { 'npx.cmd' } else { 'npx' }
+
+function Get-CiRuntimeIdentifier {
+    $arch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant()
+    $os = if ($IsWindows) { 'win' } elseif ($IsMacOS) { 'osx' } else { 'linux' }
+    return "$os-$arch"
+}
+
+function Get-CiProcessTable {
+    if ($IsWindows) {
+        return @(Get-CimInstance Win32_Process | ForEach-Object {
+            [pscustomobject]@{ ProcessId = [int]$_.ProcessId; ParentProcessId = [int]$_.ParentProcessId; CommandLine = [string]$_.CommandLine }
+        })
+    }
+    return @(& ps -eo 'pid=,ppid=,args=' | ForEach-Object {
+        $parts = $_.Trim() -split '\s+', 3
+        if ($parts.Count -ge 2) {
+            [pscustomobject]@{ ProcessId = [int]$parts[0]; ParentProcessId = [int]$parts[1]; CommandLine = if ($parts.Count -eq 3) { $parts[2] } else { '' } }
+        }
+    })
+}
+
 function Get-FreeTcpPort {
     $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
     $listener.Start()
@@ -137,7 +162,7 @@ function Get-FreeTcpPort {
 function Stop-OwnedProcessTree {
     param([Parameter(Mandatory)][int]$RootProcessId, [Parameter(Mandatory)][string]$OwnedPath)
     $owned = [IO.Path]::GetFullPath($OwnedPath)
-    $processes = @(Get-CimInstance Win32_Process)
+    $processes = Get-CiProcessTable
     $byParent = @{}
     foreach ($process in $processes) {
         $parent = [int]$process.ParentProcessId

@@ -1,0 +1,50 @@
+[
+  {
+    "key": "EnvironmentManager.Dashboard",
+    "name": "Overview and activity",
+    "group": "Basics",
+    "core": true
+  },
+  {
+    "key": "EnvironmentManager.ConnectionDiagnostics",
+    "name": "Connect sites and test the connection",
+    "group": "Basics",
+    "core": true
+  },
+  {
+    "key": "EnvironmentManager.Snapshots",
+    "name": "Snapshots",
+    "group": "Basics",
+    "core": true
+  },
+  {
+    "key": "EnvironmentManager.Compare",
+    "name": "Compare two sites",
+    "group": "Basics",
+    "core": true
+  },
+  {
+    "key": "EnvironmentManager.Drift.Basic",
+    "name": "See what changed since a baseline",
+    "group": "Basics",
+    "core": true
+  },
+  {
+    "key": "Promotion.Execute",
+    "name": "Push and pull schema, content and media",
+    "group": "Deployments",
+    "core": false
+  },
+  {
+    "key": "Bootstrap.Execute",
+    "name": "Set up an empty site from another one",
+    "group": "Deployments",
+    "core": false
+  },
+  {
+    "key": "Recovery.Execute",
+    "name": "Roll back a deployment",
+    "group": "Deployments",
+    "core": false
+  }
+]

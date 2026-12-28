@@ -1,71 +1,138 @@
 @page "/finance/invoices/{id:guid}"
 @model UMBFY.Ecosystem.Admin.Pages.Finance.Invoices.DetailsModel
 @{
-    ViewData["Title"] = "Invoice detail";
+    var invoiceTitle = Model.Detail?.Invoice is { } inv ? inv.InvoiceNumber ?? inv.Id.ToString("N")[..8] : null;
+    ViewData["Title"] = invoiceTitle is null ? "Invoice" : $"Invoice {invoiceTitle}";
 }
 
-@if (!string.IsNullOrWhiteSpace(Model.Banner))
-{
-    <div class="panel">@Model.Banner</div>
-}
+<a class="back-link" asp-page="./Index"><ui-icon name="arrow-left" /> Invoices</a>
+
+<ui-alert tone="success" message="@Model.Banner" />
+
 @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
 {
-    <div class="error-banner">@Model.ErrorMessage</div>
+    <ui-alert tone="danger" message="@Model.ErrorMessage" />
 }
 else if (Model.Detail is not null)
 {
-    var invoice = Model.Detail.Invoice;
-    <div class="panel">
-        <h2>@(invoice.InvoiceNumber ?? invoice.Id.ToString())</h2>
-        <p>Org: @(invoice.OrganizationName ?? invoice.OrganizationId.ToString())</p>
-        <p>Status: @invoice.Status</p>
-        <p>Total: @invoice.TotalMinor @invoice.Currency</p>
-        <p>Paid: @invoice.AmountPaidMinor / Refunded: @invoice.AmountRefundedMinor</p>
-        <p>Provider ref: @(Model.Detail.ProviderInvoiceReference ?? "—")</p>
-        <p>Entitlement: @(Model.Detail.EntitlementStatus ?? "—")</p>
-        <p>Tax: @Model.Detail.TaxMinor @invoice.Currency (@(Model.Detail.TaxInclusive ? "inclusive" : "exclusive"))</p>
-        <p>Tax jurisdiction: @(Model.Detail.TaxJurisdiction ?? "—")</p>
-    </div>
+    var d = Model.Detail;
+    var invoice = d.Invoice;
+    <div class="dash-grid">
+        <div>
+            <section class="panel" aria-labelledby="invoice-heading">
+                <div class="panel-head">
+                    <h2 id="invoice-heading">Summary</h2>
+                    <ui-status value="@invoice.Status" />
+                </div>
+                <dl class="kv-list">
+                    <dt>Organization</dt>
+                    <dd><a asp-page="/Organizations/Details" asp-route-id="@invoice.OrganizationId">@(invoice.OrganizationName ?? invoice.OrganizationId.ToString())</a></dd>
+                    <dt>Issued</dt>
+                    <dd>@(invoice.IssuedUtc?.ToString("d MMM yyyy") ?? "—")</dd>
+                    <dt>Entitlement</dt>
+                    <dd>@if (d.EntitlementStatus is null) { <span class="subtle">—</span> } else { <ui-status value="@d.EntitlementStatus" /> }</dd>
+                    <dt>Tax jurisdiction</dt>
+                    <dd>@(d.TaxJurisdiction ?? "—")</dd>
+                    <dt>Provider reference</dt>
+                    <dd class="mono">@(d.ProviderInvoiceReference ?? "—")</dd>
+                </dl>
+            </section>
 
-    <div class="panel">
-        <h3>Credit notes</h3>
-        @if (Model.Detail.CreditNotes.Count == 0)
-        {
-            <p class="muted">No credit notes.</p>
-        }
-        else
-        {
-            @foreach (var note in Model.Detail.CreditNotes)
-            {
-                <p>@note.Status — @note.AmountMinor @note.Currency — @(note.Reason ?? "—")</p>
-            }
-        }
-    </div>
-
-    <div class="panel">
-        <h3>Payments</h3>
-        @foreach (var payment in Model.Detail.Payments)
-        {
-            <div class="soft-card">
-                <p>@payment.Status — @payment.AmountMinor @payment.Currency (refundable @payment.RefundableMinor)</p>
-                <p class="mono">@(payment.ProviderPaymentReference ?? "—")</p>
-                @if (payment.RefundableMinor > 0)
+            <section class="panel panel-flush" aria-labelledby="payments-heading">
+                <div class="panel-head"><h2 id="payments-heading">Payments <span class="subtle">@d.Payments.Count</span></h2></div>
+                @if (d.Payments.Count == 0)
                 {
-                    <form method="post" asp-page-handler="Refund">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" name="paymentId" value="@payment.Id" />
-                        <div class="form-field">
-                            <label for="amount-@payment.Id">Amount minor</label>
-                            <input id="amount-@payment.Id" name="AmountMinor" class="form-control" value="@payment.RefundableMinor" />
-                        </div>
-                        <div class="form-field">
-                            <label for="reason-@payment.Id">Reason</label>
-                            <input id="reason-@payment.Id" name="Reason" class="form-control" />
-                        </div>
-                        <button type="submit" class="btn btn-primary">Refund</button>
-                    </form>
+                    <ui-empty icon="credit-card" title="No payments recorded" level="3" compact="true" />
                 }
-            </div>
-        }
+                else
+                {
+                    <ul class="stack-list panel-body">
+                        @foreach (var payment in d.Payments)
+                        {
+                            <li class="stack-item is-block">
+                                <div class="card-head">
+                                    <div>
+                                        <span class="item-title">@UiFormat.Money(payment.AmountMinor, payment.Currency)</span>
+                                        <span class="item-meta">
+                                            @(payment.PaidUtc?.ToString("d MMM yyyy HH:mm") ?? "Not paid")
+                                            · refundable @UiFormat.Money(payment.RefundableMinor, payment.Currency)
+                                        </span>
+                                        <span class="item-meta mono">@(payment.ProviderPaymentReference ?? "—")</span>
+                                    </div>
+                                    <ui-status value="@payment.Status" />
+                                </div>
+                                @if (payment.RefundableMinor > 0)
+                                {
+                                    <details class="disclosure">
+                                        <summary>Refund this payment</summary>
+                                        <form method="post" asp-page-handler="Refund" class="form-grid cols-2">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="paymentId" value="@payment.Id" />
+                                            <div class="form-field">
+                                                <label for="amount-@payment.Id">Amount (minor units)</label>
+                                                <input id="amount-@payment.Id" name="AmountMinor" class="form-control" type="number" min="1" max="@payment.RefundableMinor" step="1" inputmode="numeric" value="@payment.RefundableMinor" required />
+                                            </div>
+                                            <div class="form-field">
+                                                <label for="reason-@payment.Id">Reason</label>
+                                                <input id="reason-@payment.Id" name="Reason" class="form-control" required />
+                                            </div>
+                                            <div class="form-actions span-2">
+                                                <button type="submit" class="btn btn-primary" data-confirm="Issue this refund through the payment provider? This cannot be undone.">Refund</button>
+                                            </div>
+                                        </form>
+                                    </details>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+
+            <section class="panel panel-flush" aria-labelledby="notes-heading">
+                <div class="panel-head"><h2 id="notes-heading">Credit notes <span class="subtle">@d.CreditNotes.Count</span></h2></div>
+                @if (d.CreditNotes.Count == 0)
+                {
+                    <ui-empty icon="receipt" title="No credit notes" level="3" compact="true" />
+                }
+                else
+                {
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead><tr><th scope="col">Status</th><th scope="col" class="num">Amount</th><th scope="col">Reason</th></tr></thead>
+                            <tbody>
+                            @foreach (var note in d.CreditNotes)
+                            {
+                                <tr>
+                                    <td><ui-status value="@note.Status" /></td>
+                                    <td class="num">@UiFormat.Money(note.AmountMinor, note.Currency)</td>
+                                    <td>@(note.Reason ?? "—")</td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+        </div>
+
+        <aside>
+            <section class="panel" aria-labelledby="totals-heading">
+                <div class="panel-head"><h2 id="totals-heading">Totals</h2></div>
+                <dl class="totals-list">
+                    <dt>Tax (@(d.TaxInclusive ? "inclusive" : "exclusive"))</dt>
+                    <dd>@UiFormat.Money(d.TaxMinor, invoice.Currency)</dd>
+                    <dt class="is-total">Total</dt>
+                    <dd class="is-total">@UiFormat.Money(invoice.TotalMinor, invoice.Currency)</dd>
+                    <dt>Paid</dt>
+                    <dd>@UiFormat.Money(invoice.AmountPaidMinor, invoice.Currency)</dd>
+                    <dt>Refunded</dt>
+                    <dd>@UiFormat.Money(invoice.AmountRefundedMinor, invoice.Currency)</dd>
+                </dl>
+                @if (!string.IsNullOrWhiteSpace(d.HostedInvoiceUrl))
+                {
+                    <a class="btn btn-secondary btn-block section-gap" href="@d.HostedInvoiceUrl" target="_blank" rel="noopener noreferrer"><ui-icon name="external-link" /> Provider invoice</a>
+                }
+            </section>
+        </aside>
     </div>
 }

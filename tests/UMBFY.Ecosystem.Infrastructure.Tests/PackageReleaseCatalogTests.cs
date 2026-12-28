@@ -27,6 +27,8 @@ public sealed class PackageReleaseCatalogTests : IAsyncLifetime
         services.AddScoped<INotificationPublisher, NotificationPublisher>();
         services.AddScoped<IOrganizationService, OrganizationService>();
         services.AddScoped<IInstallationService, InstallationService>();
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<IFreePlanService, FreePlanService>();
         services.AddScoped<IPackageReleaseCatalog, PackageReleaseCatalog>();
         services.AddScoped<IPackageReleasePublisher, PackageReleasePublisher>();
         _provider = services.BuildServiceProvider();

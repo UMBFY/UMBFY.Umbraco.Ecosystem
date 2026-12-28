@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentGuard.Configuration;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Model;
+using UMBFY.Umbraco.ContentGuard.Licensing;
 using UMBFY.Umbraco.ContentGuard.Policy;
 using Umbraco.Cms.Core.Models.Membership;
 
@@ -11,6 +12,7 @@ public sealed class SafeDeleteService : ISafeDeleteService
 {
     private readonly ISafeDeleteImpactQuery _impactQuery;
     private readonly IContentGuardPolicyEvaluator _policyEvaluator;
+    private readonly IContentGuardEffectivePolicy _effectivePolicy;
     private readonly ISafeDeleteConfirmationStore _confirmationStore;
     private readonly IOptionsMonitor<ContentGuardOptions> _options;
     private readonly ILogger<SafeDeleteService> _logger;
@@ -18,12 +20,14 @@ public sealed class SafeDeleteService : ISafeDeleteService
     public SafeDeleteService(
         ISafeDeleteImpactQuery impactQuery,
         IContentGuardPolicyEvaluator policyEvaluator,
+        IContentGuardEffectivePolicy effectivePolicy,
         ISafeDeleteConfirmationStore confirmationStore,
         IOptionsMonitor<ContentGuardOptions> options,
         ILogger<SafeDeleteService> logger)
     {
         _impactQuery = impactQuery;
         _policyEvaluator = policyEvaluator;
+        _effectivePolicy = effectivePolicy;
         _confirmationStore = confirmationStore;
         _options = options;
         _logger = logger;
@@ -56,8 +60,13 @@ public sealed class SafeDeleteService : ISafeDeleteService
             .GetImpactAsync(targetKey, targetKind, user, options.SafeDelete.VisibleTake, cancellationToken)
             .ConfigureAwait(false);
 
+        // Licensing downgrades the mode, it never refuses the operation.
+        var effectiveMode = await _effectivePolicy
+            .GetSafeDeleteModeAsync(options.SafeDelete.Policy, cancellationToken)
+            .ConfigureAwait(false);
+
         var decision = _policyEvaluator.EvaluateSafeDelete(
-            options.SafeDelete.Policy,
+            effectiveMode,
             impact.TotalDependencyCount,
             impact.IndexTrust);
 
@@ -108,7 +117,11 @@ public sealed class SafeDeleteService : ISafeDeleteService
         if (!options.Enabled || !options.SafeDelete.Enabled)
             return true;
 
-        if (options.SafeDelete.Policy != SafeDeletePolicyMode.RequireConfirmation)
+        var effectiveMode = await _effectivePolicy
+            .GetSafeDeleteModeAsync(options.SafeDelete.Policy, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (effectiveMode != SafeDeletePolicyMode.RequireConfirmation)
             return false;
 
         var current = await EvaluateAsync(targetKey, targetKind, user, cancellationToken).ConfigureAwait(false);

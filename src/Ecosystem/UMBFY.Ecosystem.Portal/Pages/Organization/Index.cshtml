@@ -5,11 +5,11 @@
 }
 @if (Model.HasError)
 {
-    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+    <partial name="_ErrorState" model="Model.ErrorMessage" />
 }
 else if (Model.Organization is null)
 {
-    <div>@await Html.PartialAsync("_LoadingState")</div>
+    <partial name="_LoadingState" />
 }
 else
 {
@@ -18,21 +18,31 @@ else
         <div>
             <p class="eyebrow">Organization</p>
             <h1>@org.Name</h1>
-            <p class="lede">Your company account for installations, packages and support.</p>
+            <p>Your company account for installations, packages and support.</p>
         </div>
-        <div>@await Html.PartialAsync("_StatusBadge", org.Status)</div>
+        <div class="page-actions">
+            <partial name="_StatusBadge" model="@org.Status" />
+        </div>
     </div>
 
-    <nav class="subnav" aria-label="Organization sections">
-        <a class="is-active" asp-page="/Organization/Index">Overview</a>
-        <a asp-page="/Organization/Members">Members</a>
-        <a asp-page="/Installations/Index">Installations</a>
-    </nav>
+    <partial name="_OrganizationTabs" model="@("/Organization/Index")" />
 
     <div class="metric-grid">
-        <article class="metric-card"><p class="label">Members</p><p class="metric-value">@org.MemberCount</p></article>
-        <article class="metric-card"><p class="label">Installations</p><p class="metric-value">@org.InstallationCount</p></article>
-        <article class="metric-card"><p class="label">Active packages</p><p class="metric-value">@org.ActivePackageCount</p></article>
-        <article class="metric-card"><p class="label">Your role</p><p class="metric-value metric-text">@org.Role</p></article>
+        <a class="metric-card" asp-page="/Organization/Members">
+            <div class="metric-top"><span class="metric-label">Members</span><span class="metric-icon"><ui-icon name="users" /></span></div>
+            <p class="metric-value">@org.MemberCount</p>
+        </a>
+        <a class="metric-card" asp-page="/Installations/Index">
+            <div class="metric-top"><span class="metric-label">Installations</span><span class="metric-icon"><ui-icon name="server" /></span></div>
+            <p class="metric-value">@org.InstallationCount</p>
+        </a>
+        <a class="metric-card" asp-page="/Packages/Index">
+            <div class="metric-top"><span class="metric-label">Active packages</span><span class="metric-icon"><ui-icon name="package" /></span></div>
+            <p class="metric-value">@org.ActivePackageCount</p>
+        </a>
+        <div class="metric-card">
+            <div class="metric-top"><span class="metric-label">Your role</span><span class="metric-icon"><ui-icon name="shield-check" /></span></div>
+            <p class="metric-value metric-text">@org.Role</p>
+        </div>
     </div>
 }

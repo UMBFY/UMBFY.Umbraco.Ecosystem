@@ -1,0 +1,36 @@
+@model IEnumerable<UMBFY.Ecosystem.Application.Contracts.AdminDunningSummaryDto>
+<div class="table-wrap">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th scope="col">Organization</th>
+                <th scope="col">Status</th>
+                <th scope="col">Entitlement</th>
+                <th scope="col" class="num">Attempts</th>
+                <th scope="col">Failing since</th>
+                <th scope="col">Grace ends</th>
+                <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var row in Model)
+        {
+            <tr>
+                <td>
+                    <a class="item-title" asp-page="/Organizations/Details" asp-route-id="@row.OrganizationId">@(row.OrganizationName ?? row.OrganizationId.ToString("N")[..8])</a>
+                    @if (!string.IsNullOrWhiteSpace(row.FailureCategory))
+                    {
+                        <span class="cell-sub">@UiFormat.Humanize(row.FailureCategory)</span>
+                    }
+                </td>
+                <td><ui-status value="@row.Status" /></td>
+                <td>@if (row.EntitlementStatus is null) { <span class="subtle">—</span> } else { <ui-status value="@row.EntitlementStatus" /> }</td>
+                <td class="num">@row.AttemptCount</td>
+                <td class="nowrap" title="@row.FailureStartedUtc.ToString("u")">@UiFormat.RelativeTime(row.FailureStartedUtc)</td>
+                <td class="nowrap">@(row.GraceEndsUtc?.ToString("d MMM yyyy HH:mm") ?? "—")</td>
+                <td class="actions"><a class="btn btn-ghost btn-sm" asp-page="/Finance/Dunning/Details" asp-route-id="@row.Id">Open</a></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

@@ -1,0 +1,5 @@
+{
+  "profile": { "displayName": "Nordic Services", "culture": "da-DK" },
+  "objective": "adapt-audience",
+  "expectSegmentLabels": ["business-profile"]
+}

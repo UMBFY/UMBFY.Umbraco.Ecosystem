@@ -1,3 +1,5 @@
+using UMBFY.Ecosystem.Ui;
+
 namespace UMBFY.Ecosystem.Portal;
 
 public static class PortalDisplay
@@ -24,38 +26,9 @@ public static class PortalDisplay
             _ => status ?? "Unknown",
         };
 
-    public static string RelativeTime(DateTimeOffset? utc)
-    {
-        if (utc is null)
-        {
-            return "Never";
-        }
+    public static string RelativeTime(DateTimeOffset? utc) => UiFormat.RelativeTime(utc);
 
-        TimeSpan delta = DateTimeOffset.UtcNow - utc.Value;
-        if (delta < TimeSpan.FromMinutes(1))
-        {
-            return "Just now";
-        }
-
-        if (delta < TimeSpan.FromHours(1))
-        {
-            int minutes = Math.Max(1, (int)delta.TotalMinutes);
-            return $"{minutes} minute{(minutes == 1 ? string.Empty : "s")} ago";
-        }
-
-        if (delta < TimeSpan.FromDays(1))
-        {
-            int hours = Math.Max(1, (int)delta.TotalHours);
-            return $"{hours} hour{(hours == 1 ? string.Empty : "s")} ago";
-        }
-
-        if (delta < TimeSpan.FromDays(2))
-        {
-            return "Yesterday";
-        }
-
-        return utc.Value.ToString("d MMM yyyy");
-    }
+    public static string Initials(string? name) => UiFormat.Initials(name);
 
     public static string InstallationTitle(string? displayName, string? domain, Guid id)
     {

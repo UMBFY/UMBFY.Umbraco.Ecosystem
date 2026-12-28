@@ -1,42 +1,61 @@
 @page "/installations"
 @model UMBFY.Ecosystem.Portal.Pages.Installations.IndexModel
-@{ ViewData["Title"] = "Installations";
- }
+@{
+    ViewData["Title"] = "Installations";
+}
 <div class="page-header">
     <div>
-        <p class="eyebrow">Operations</p>
         <h1>Installations</h1>
-        <p class="lede">Umbraco sites connected through the UMBFY Hub.</p>
+        <p>Umbraco sites connected through the UMBFY Hub.</p>
     </div>
 </div>
+
 @if (Model.HasError)
 {
-    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+    <partial name="_ErrorState" model="Model.ErrorMessage" />
 }
 else if (Model.Installations.Count == 0)
 {
-    <div class="state-panel state-empty">
-        <h2>No installations yet</h2>
-        <p>Connect an Umbraco installation using the UMBFY Hub to manage licenses, packages and support here.</p>
-    </div>
+    <ui-empty icon="server" title="No installations yet" message="Connect an Umbraco site to manage its licenses, packages and support here.">
+        <ol class="howto-list">
+            <li>Install the <span class="mono">UMBFY.Umbraco.Hub</span> package on your Umbraco site.</li>
+            <li>In the Umbraco backoffice, open <strong>UMBFY Hub</strong> and choose <strong>Connect UMBFY Account</strong>.</li>
+            <li>Sign in with this account. The site appears here once it checks in.</li>
+        </ol>
+    </ui-empty>
 }
 else
 {
-    <div class="card-grid">
-    @foreach (var inst in Model.Installations)
-    {
-        <article class="soft-card">
-            <h3>@PortalDisplay.InstallationTitle(inst.DisplayName, inst.Domain, inst.Id)</h3>
-            <p class="muted">@(inst.Domain ?? "No domain reported")</p>
-            <p>
-                @PortalDisplay.EnvironmentLabel(inst.Environment)
-                | @(string.IsNullOrWhiteSpace(inst.UmbracoVersion) ? "Umbraco unknown" : $"Umbraco {inst.UmbracoVersion}")
-                | @inst.Packages.Count UMBFY package@(inst.Packages.Count == 1 ? "" : "s")
-            </p>
-            <p><span class="label">Status</span> @await Html.PartialAsync("_StatusBadge", inst.Status)</p>
-            <p class="muted">Last seen: @PortalDisplay.RelativeTime(inst.LastSeenUtc)</p>
-            <a class="btn btn-secondary btn-sm" asp-page="/Installations/Details" asp-route-id="@inst.Id">View installation</a>
-        </article>
-    }
+    <div class="panel panel-flush">
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                <tr>
+                    <th scope="col">Site</th>
+                    <th scope="col">Environment</th>
+                    <th scope="col">Umbraco</th>
+                    <th scope="col" class="num">Packages</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Last seen</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var inst in Model.Installations)
+                {
+                    <tr>
+                        <td>
+                            <a class="item-title" asp-page="/Installations/Details" asp-route-id="@inst.Id">@PortalDisplay.InstallationTitle(inst.DisplayName, inst.Domain, inst.Id)</a>
+                            <div class="item-meta">@(inst.Domain ?? "No domain reported")</div>
+                        </td>
+                        <td><span class="ui-env ui-env-@((inst.Environment ?? "unknown").ToLowerInvariant())">@PortalDisplay.EnvironmentLabel(inst.Environment)</span></td>
+                        <td class="nowrap">@(string.IsNullOrWhiteSpace(inst.UmbracoVersion) ? "—" : inst.UmbracoVersion)</td>
+                        <td class="num">@inst.Packages.Count</td>
+                        <td><partial name="_StatusBadge" model="@inst.Status" /></td>
+                        <td class="nowrap muted" title="@inst.LastSeenUtc?.ToString("u")">@PortalDisplay.RelativeTime(inst.LastSeenUtc)</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
     </div>
 }

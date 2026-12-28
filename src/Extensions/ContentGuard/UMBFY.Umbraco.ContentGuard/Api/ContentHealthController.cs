@@ -22,17 +22,20 @@ public sealed class ContentHealthController : ManagementApiControllerBase
 {
     private readonly IContentHealthService _health;
     private readonly IContentGuardLicenseGate _licenseGate;
+    private readonly IContentGuardEntitlements _entitlements;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
     private readonly ILogger<ContentHealthController> _logger;
 
     public ContentHealthController(
         IContentHealthService health,
         IContentGuardLicenseGate licenseGate,
+        IContentGuardEntitlements entitlements,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
         ILogger<ContentHealthController> logger)
     {
         _health = health;
         _licenseGate = licenseGate;
+        _entitlements = entitlements;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
         _logger = logger;
     }
@@ -77,8 +80,16 @@ public sealed class ContentHealthController : ManagementApiControllerBase
                 .EvaluateSafeAsync(_licenseGate, cancellationToken)
                 .ConfigureAwait(false);
 
-            // Premium boundary is enforced on mutating/admin APIs (index rebuild).
-            // Health remains readable so the UI can surface license status without blocking boot.
+            // Content Health is a paid capability: a site-wide integrity dashboard is
+            // not part of the free tier. The response tells the UI which capability
+            // and edition were involved so it can offer an upgrade rather than an error.
+            ContentGuardEntitlement entitlement = await _entitlements
+                .EvaluateAsync(ContentGuardCapabilities.ContentHealth, cancellationToken)
+                .ConfigureAwait(false);
+            IActionResult? denied = ContentGuardLicenseResponses.DeniedIfNotEntitled(entitlement);
+            if (denied is not null)
+                return denied;
+
             var options = ContentHealthQueryOptions.Create(
                 skip,
                 take,

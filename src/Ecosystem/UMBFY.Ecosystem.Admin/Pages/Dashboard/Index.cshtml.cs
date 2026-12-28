@@ -17,6 +17,16 @@ public class IndexModel : PageModel
 
     public string? ErrorMessage { get; private set; }
 
+    public static string? AttentionHref(string? targetType) => targetType switch
+    {
+        "Subscription" => "/commerce/subscriptions",
+        "Installation" => "/installations",
+        "Support" => "/support",
+        "Package" => "/releases",
+        "Organization" => "/organizations",
+        _ => null,
+    };
+
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
         try

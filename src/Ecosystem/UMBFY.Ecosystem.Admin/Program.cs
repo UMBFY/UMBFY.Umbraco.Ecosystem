@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Options;
 using UMBFY.Ecosystem.Admin;
@@ -27,6 +28,23 @@ if (builder.Environment.IsProduction())
         throw new InvalidOperationException(
             "Admin:ApiBaseUrl must be set to a non-localhost URL in Production.");
     }
+}
+
+// Persisted data-protection key ring. The default ring is per-process/per-profile, so on IIS or any
+// recycling host the auth cookies issued before a recycle stop validating. Keep this directory out of
+// the deployment payload and back it up: losing it logs everyone out, leaking it forges cookies.
+{
+    string keysPath = builder.Configuration.GetSection(AdminOptions.SectionName)["DataProtectionKeysPath"] is { Length: > 0 } configured
+        ? configured
+        : "App_Data/keys";
+    string keysRoot = Path.IsPathRooted(keysPath)
+        ? keysPath
+        : Path.Combine(builder.Environment.ContentRootPath, keysPath);
+    Directory.CreateDirectory(keysRoot);
+    builder.Services
+        .AddDataProtection()
+        .SetApplicationName("umbfy-ecosystem-admin")
+        .PersistKeysToFileSystem(new DirectoryInfo(keysRoot));
 }
 
 builder.Services.AddRazorPages();

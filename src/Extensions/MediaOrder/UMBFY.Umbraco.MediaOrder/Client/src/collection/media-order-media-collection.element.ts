@@ -128,7 +128,10 @@ export class UmbfyMediaOrderMediaCollectionElement extends UmbCollectionDefaultE
   protected override renderToolbar() {
     return html`
       <umb-collection-toolbar slot="header">
-        <umbfy-media-order-toolbar ${ref((element) => this.#captureToolbar(element))}></umbfy-media-order-toolbar>
+        <umbfy-media-order-toolbar
+          .folderKey=${this._unique}
+          ${ref((element) => this.#captureToolbar(element))}
+        ></umbfy-media-order-toolbar>
       </umb-collection-toolbar>
       ${when(
         this._progress >= 0,

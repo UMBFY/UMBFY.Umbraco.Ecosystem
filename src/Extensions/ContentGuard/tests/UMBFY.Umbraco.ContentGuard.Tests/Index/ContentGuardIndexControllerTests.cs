@@ -54,7 +54,7 @@ public sealed class ContentGuardIndexControllerTests
     }
 
     [Fact]
-    public async Task Rebuild_UnusableLicense_ReturnsDisabledForbidden()
+    public async Task Rebuild_WithoutLicence_IsAllowed_BecauseTheIndexPowersFreeWhereUsed()
     {
         var rebuild = new FakeRebuild
         {
@@ -74,9 +74,12 @@ public sealed class ContentGuardIndexControllerTests
             rebuild: rebuild,
             license: UmbfyLicenseInfo.Unlicensed(ContentGuardConstants.PackageId));
         var result = await controller.Rebuild();
-        var objectResult = Assert.IsType<ObjectResult>(result);
-        Assert.Equal(403, objectResult.StatusCode);
-        Assert.Equal(0, rebuild.RequestCount);
+
+        // Where Used is a free capability and it cannot work without the dependency
+        // index, so rebuilding is never gated on a licence. It stays restricted to
+        // administrators, which is asserted separately.
+        Assert.IsNotType<ObjectResult>(result);
+        Assert.Equal(1, rebuild.RequestCount);
     }
 
     [Fact]

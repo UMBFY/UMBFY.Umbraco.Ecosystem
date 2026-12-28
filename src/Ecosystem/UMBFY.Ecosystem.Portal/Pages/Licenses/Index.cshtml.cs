@@ -33,6 +33,18 @@ public class IndexModel : PortalPageModel
 
     public IReadOnlyList<PortalInstallationDto> Installations { get; private set; } = [];
 
+    /// <summary>
+    /// The sites this entitlement could still be put on: the organization's sites, less the ones it
+    /// already covers. Offering a site that is on the plan already is how you get a customer
+    /// clicking Activate and seeing nothing change.
+    /// </summary>
+    public IReadOnlyList<PortalInstallationDto> CandidatesFor(PortalEntitlementDto entitlement)
+    {
+        ArgumentNullException.ThrowIfNull(entitlement);
+        HashSet<Guid> assigned = entitlement.Assignments.Select(x => x.InstallationId).ToHashSet();
+        return Installations.Where(x => !assigned.Contains(x.Id)).ToList();
+    }
+
     public string? Banner { get; private set; }
 
     public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)

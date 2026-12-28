@@ -85,6 +85,33 @@ public class IndexModel : PageModel
         return Page();
     }
 
+    public async Task<IActionResult> OnPostSyncPackagesAsync(CancellationToken cancellationToken)
+    {
+        if (!_session.CanMutateFinance)
+        {
+            ErrorMessage = "Finance role required.";
+            await LoadAsync(cancellationToken).ConfigureAwait(false);
+            return Page();
+        }
+
+        try
+        {
+            AdminPackageSyncResultDto? result = await _api.SyncPackagesAsync(cancellationToken)
+                .ConfigureAwait(false);
+            Message = result is null
+                ? "Sync finished."
+                : $"Found {result.Discovered} package(s) on the feed: {result.PackagesAdded} new, "
+                    + $"{result.PackagesUpdated} updated.";
+        }
+        catch (AdminApiException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+
+        await LoadAsync(cancellationToken).ConfigureAwait(false);
+        return Page();
+    }
+
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
         try

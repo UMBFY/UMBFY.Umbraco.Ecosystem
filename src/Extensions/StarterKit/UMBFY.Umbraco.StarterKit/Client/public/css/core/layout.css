@@ -1,0 +1,19 @@
+/* THEME-R08: containers and section scaffolding. */
+.umbfy-container {
+  width: 100%;
+  max-width: var(--umbfy-block-width, var(--umbfy-section-width, var(--umbfy-container-wide, 80rem)));
+  margin-inline: auto;
+  padding-inline: var(--umbfy-container-gutter, 1rem);
+}
+@media (min-width: 40rem) {
+  .umbfy-container { padding-inline: calc(var(--umbfy-container-gutter, 1rem) * 1.5); }
+}
+.umbfy-width-narrow { --umbfy-block-width: var(--umbfy-container-narrow, 40rem); }
+.umbfy-width-default, .umbfy-width-standard { --umbfy-block-width: var(--umbfy-container-default, 64rem); }
+.umbfy-width-wide { --umbfy-block-width: var(--umbfy-container-wide, 80rem); }
+.umbfy-section-header {
+  max-width: 48rem;
+  margin-bottom: var(--umbfy-space-10, 2.5rem);
+  text-align: var(--umbfy-section-header-align);
+  margin-inline: var(--umbfy-section-header-margin);
+}

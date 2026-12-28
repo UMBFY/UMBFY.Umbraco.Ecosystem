@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Header appearance validation</title>
+  <link rel="stylesheet" href="../../src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-site.css" />
+  <style>
+    :root {
+      --umbfy-color-surface-primary: #fff;
+      --umbfy-color-text-primary: #0f172a;
+      --umbfy-color-primary: #2563eb;
+      --umbfy-color-button-primary-fg: #fff;
+      --umbfy-color-surface-inverse: #0f172a;
+      --umbfy-color-text-inverse: #f8fafc;
+      --umbfy-color-border-subtle: #e2e8f0;
+      --umbfy-container-gutter: 1.25rem;
+      --umbfy-shadow-small: 0 1px 3px rgba(15,23,42,.12);
+      --umbfy-shadow-medium: 0 10px 25px rgba(15,23,42,.1);
+    }
+    body { margin: 0; font-family: system-ui, sans-serif; background: #f8fafc; color: #0f172a; }
+    .umbfy-main { min-height: 1800px; }
+    .umbfy-component--hero {
+      min-height: 70vh;
+      background: linear-gradient(160deg, #0f172a, #334155) center/cover;
+      color: #f8fafc;
+      display: grid; align-content: end; padding: 4rem 1.5rem 3rem;
+      --umbfy-block-pad: 2rem;
+    }
+    .umbfy-component--hero.hero-light {
+      background: linear-gradient(160deg, #e2e8f0, #f8fafc);
+      color: #0f172a;
+    }
+    .umbfy-component--hero h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.5rem); }
+    .umbfy-component--hero p { margin: .5rem 0 0; opacity: .85; max-width: 40rem; }
+    .page-block { padding: 3rem 1.5rem; }
+    .case-label {
+      position: fixed; bottom: 12px; right: 12px; z-index: 100; max-width: min(90vw, 36rem);
+      background: #0f172a; color: #fff; padding: .45rem .75rem; border-radius: 6px; font-size: 11px;
+      font-family: ui-monospace, monospace; line-height: 1.35;
+    }
+    .umbfy-header__inner { display: flex; align-items: center; gap: 1.5rem; min-height: 4.5rem; }
+    .umbfy-brand { font-weight: 700; text-decoration: none; color: inherit; }
+    .umbfy-nav__list { display: flex; gap: 1.5rem; list-style: none; margin: 0; padding: 0; }
+    .umbfy-nav__link { color: inherit; text-decoration: none; font-weight: 500; }
+    .umbfy-header__cta .umbfy-btn {
+      display: inline-flex; padding: .55em 1em; border-radius: .5rem;
+      background: var(--umbfy-color-primary); color: #fff; text-decoration: none; font-weight: 600;
+    }
+    .umbfy-container { width: min(100% - 2 * var(--umbfy-container-gutter), 80rem); margin-inline: auto; }
+    .umbfy-header__menu-toggle { display: none; }
+    /* Match site header base so floating/standard share the same paint path as production CSS. */
+    .umbfy-component--header { position: relative; z-index: 50; }
+  </style>
+</head>
+<body class="umbfy-site" data-umbfy-theme="corporate">
+  <header id="header" class="umbfy-component umbfy-component--header" data-umbfy-component="header">
+    <div class="umbfy-header__inner umbfy-container">
+      <a class="umbfy-brand" href="#">UMBFY</a>
+      <nav class="umbfy-nav" aria-label="Primary">
+        <ul class="umbfy-nav__list">
+          <li class="umbfy-nav__item"><a class="umbfy-nav__link" href="#">Home</a></li>
+          <li class="umbfy-nav__item"><a class="umbfy-nav__link" href="#">About</a></li>
+          <li class="umbfy-nav__item"><a class="umbfy-nav__link" href="#">Services</a></li>
+        </ul>
+      </nav>
+      <div class="umbfy-header__cta"><a class="umbfy-btn umbfy-btn--primary" href="#">Contact</a></div>
+    </div>
+  </header>
+  <main class="umbfy-main" id="main">
+    <section id="hero" class="umbfy-component umbfy-component--hero umbfy-on-dark umbfy-has-bg-image">
+      <h1 id="hero-title">Header case</h1>
+      <p id="hero-copy">Validating layout, appearance and scroll behaviour.</p>
+    </section>
+    <section class="page-block">
+      <h2>Page content</h2>
+      <p>Ordinary content below the opening section. Sticky header remains over this region when enabled.</p>
+      <p style="margin-top:2rem;opacity:.7">Spacer for scroll offsets…</p>
+      <div style="height:900px"></div>
+    </section>
+  </main>
+  <div class="case-label" id="label">…</div>
+  <script>
+    const LAYOUTS = ["standard", "floating", "minimal", "overlay"];
+    const APPEARANCES = ["transparent", "solid", "gradient", "glass", "dark-glass", "brand", "dark", "translucent"];
+    const SCROLLS = ["none", "solid", "elevate", "change"];
+    const GLASS_STYLE = "--umbfy-header-glass-opacity:78;--umbfy-header-glass-blur:12px;--umbfy-header-glass-saturate:140;--umbfy-header-glass-border-opacity:35;";
+
+    const params = new URLSearchParams(location.search);
+    const layout = LAYOUTS.includes(params.get("layout")) ? params.get("layout") : "floating";
+    const appearance = APPEARANCES.includes(params.get("appearance")) ? params.get("appearance") : "transparent";
+    const scroll = SCROLLS.includes(params.get("scroll")) ? params.get("scroll") : "none";
+    const scrolled = APPEARANCES.includes(params.get("scrolled")) ? params.get("scrolled") : (scroll === "solid" || scroll === "change" ? "solid" : null);
+    const sticky = params.get("sticky") !== "0";
+    const hide = params.get("hide") === "1";
+    const content = params.get("content") === "page" ? "page" : "hero";
+    const heroTone = params.get("hero") === "light" ? "light" : "dark";
+    const name = params.get("name") || [layout, appearance, "scroll-" + scroll, scrolled ? "to-" + scrolled : null, sticky ? "sticky" : "static", hide ? "hide" : null, content].filter(Boolean).join("__");
+
+    // Match BuildHeader: floating / overlay / transparent over hero get the transparent positioning class.
+    const wantsOverlay = layout === "floating" || layout === "overlay" || appearance === "transparent";
+    const transparentClass = wantsOverlay && content === "hero";
+
+    const classParts = [
+      "umbfy-component",
+      "umbfy-component--header",
+      "umbfy-component--variant-" + layout,
+      sticky ? "umbfy-header--sticky" : null,
+      transparentClass ? "umbfy-header--transparent" : null,
+      "umbfy-header--bg-" + appearance,
+      "umbfy-header--scroll-" + scroll,
+      scrolled ? "umbfy-header--scrolled-bg-" + scrolled : null,
+      hide ? "umbfy-header--hide-on-scroll" : null,
+    ];
+    if (layout === "floating") {
+      classParts.push("umbfy-header--radius-large", "umbfy-header--shadow-soft", "umbfy-header--offset-medium");
+    }
+    const usesGlass = appearance === "glass" || appearance === "translucent" || appearance === "dark-glass"
+      || scrolled === "glass" || scrolled === "dark-glass" || scrolled === "translucent";
+    if (usesGlass) classParts.push("umbfy-header--glass-transition");
+    const classes = classParts.filter(Boolean).join(" ");
+
+    const header = document.getElementById("header");
+    header.className = classes;
+    header.dataset.umbfyVariant = layout;
+    header.style.cssText = usesGlass ? GLASS_STYLE : "";
+
+    if (content === "page") {
+      document.getElementById("hero").remove();
+      if (!transparentClass) header.classList.remove("umbfy-header--transparent");
+    } else if (heroTone === "light") {
+      const hero = document.getElementById("hero");
+      hero.classList.add("hero-light");
+      hero.classList.remove("umbfy-on-dark");
+    }
+
+    const label = [
+      "layout=" + layout,
+      "appearance=" + appearance,
+      "scroll=" + scroll,
+      scrolled ? "scrolled=" + scrolled : null,
+      sticky ? "sticky" : "static",
+      hide ? "hide-on-scroll" : null,
+      "content=" + content,
+    ].filter(Boolean).join(" · ");
+    document.getElementById("label").textContent = label;
+    document.title = name;
+    const title = document.getElementById("hero-title");
+    if (title) title.textContent = label;
+    const copy = document.getElementById("hero-copy");
+    if (copy) copy.textContent = name;
+
+    window.__headerCase = { name, layout, appearance, scroll, scrolled, sticky, hide, content, classes: header.className };
+  </script>
+  <!-- Load after classes are applied so the scroll listener binds to the configured header. -->
+  <script src="../../src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-mobile-nav.js"></script>
+</body>
+</html>

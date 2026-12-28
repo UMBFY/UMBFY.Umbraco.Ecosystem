@@ -1,4 +1,4 @@
-name: Reusable self-hosted backend
+name: Reusable Windows backend
 
 on:
   workflow_call:
@@ -14,7 +14,9 @@ permissions:
 
 jobs:
   backend:
-    runs-on: [self-hosted, Windows, X64, umbfy-ci]
+    # GitHub-hosted and ephemeral: fork pull requests run too, with a read-only token and no secrets.
+    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
+    runs-on: windows-latest
     timeout-minutes: 90
     defaults:
       run:
@@ -23,6 +25,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
+        with:
+          global-json-file: global.json
       - name: Prepare evidence directory
         run: |
           $evidence = Join-Path $env:RUNNER_TEMP "umbfy-evidence-$($env:GITHUB_RUN_ID)-$($env:GITHUB_RUN_ATTEMPT)-backend"

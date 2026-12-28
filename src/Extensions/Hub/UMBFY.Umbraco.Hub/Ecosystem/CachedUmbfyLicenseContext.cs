@@ -14,7 +14,7 @@ namespace UMBFY.Umbraco.Hub.Ecosystem;
 /// is unreachable. Past that window the result is Unavailable (or Expired when ValidUntil passed).
 /// Never performs a synchronous remote call — safe for Umbraco boot.
 /// </remarks>
-public sealed class CachedUmbfyLicenseContext : IUmbfyLicenseContext
+public sealed class CachedUmbfyLicenseContext : IUmbfyLicenseContext, IUmbfyLicenseRefresher
 {
     private readonly IUmbfyEcosystemClient _client;
     private readonly IOptions<UmbfyEcosystemOptions> _options;
@@ -53,7 +53,12 @@ public sealed class CachedUmbfyLicenseContext : IUmbfyLicenseContext
             return cached;
         }
 
-        await RefreshAsync(cancellationToken).ConfigureAwait(false);
+        if (FailedRecently(now))
+        {
+            return ResolveOfflineOrMissing(key, now);
+        }
+
+        await FetchAsync(cancellationToken).ConfigureAwait(false);
 
         if (TryGetFresh(key, DateTimeOffset.UtcNow, out UmbfyLicenseInfo? afterRefresh) && afterRefresh is not null)
         {
@@ -63,7 +68,10 @@ public sealed class CachedUmbfyLicenseContext : IUmbfyLicenseContext
         return ResolveOfflineOrMissing(key, DateTimeOffset.UtcNow);
     }
 
-    private async Task RefreshAsync(CancellationToken cancellationToken)
+    /// <summary>Reads the licences from the portal now (an administrator's "check now").</summary>
+    public Task RefreshAsync(CancellationToken cancellationToken = default) => FetchAsync(cancellationToken);
+
+    private async Task FetchAsync(CancellationToken cancellationToken)
     {
         IReadOnlyList<UmbfyInstallationLicenseDto> licenses;
         try
@@ -96,7 +104,7 @@ public sealed class CachedUmbfyLicenseContext : IUmbfyLicenseContext
         int minutes = _options.Value.LicenseCacheMinutes;
         if (minutes <= 0)
         {
-            minutes = 60;
+            minutes = 15;
         }
 
         minutes = Math.Clamp(minutes, 5, 360);
@@ -115,8 +123,16 @@ public sealed class CachedUmbfyLicenseContext : IUmbfyLicenseContext
         lock (_gate)
         {
             _lastFetchSucceeded = false;
-            // Short negative cache so callers can retry without hammering.
+            // Licences are checked while pages are served, so a portal that is down is only asked again after a while.
             _cacheExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(5);
+        }
+    }
+
+    private bool FailedRecently(DateTimeOffset now)
+    {
+        lock (_gate)
+        {
+            return !_lastFetchSucceeded && now < _cacheExpiresUtc;
         }
     }
 
@@ -178,8 +194,12 @@ public sealed class CachedUmbfyLicenseContext : IUmbfyLicenseContext
                         ValidUntil = cached.ValidUntil,
                         Reason = "Using cached license while Ecosystem is offline.",
                         LastValidatedUtc = cached.LastValidatedUtc ?? lastOk,
+                        LicenseId = cached.LicenseId,
                         PlanName = cached.PlanName,
                         ManageSubscriptionUrl = cached.ManageSubscriptionUrl,
+                        Capabilities = cached.Capabilities,
+                        SiteAllowance = cached.SiteAllowance,
+                        Limits = cached.Limits,
                     };
                 }
 
@@ -193,8 +213,12 @@ public sealed class CachedUmbfyLicenseContext : IUmbfyLicenseContext
                         ValidUntil = until,
                         Reason = "Cached license has expired.",
                         LastValidatedUtc = cached.LastValidatedUtc ?? lastOk,
+                        LicenseId = cached.LicenseId,
                         PlanName = cached.PlanName,
                         ManageSubscriptionUrl = cached.ManageSubscriptionUrl,
+                        Capabilities = cached.Capabilities,
+                        SiteAllowance = cached.SiteAllowance,
+                        Limits = cached.Limits,
                     };
                 }
 
@@ -217,6 +241,9 @@ public sealed class CachedUmbfyLicenseContext : IUmbfyLicenseContext
                     LastValidatedUtc = stale.LastValidatedUtc ?? staleOk,
                     PlanName = stale.PlanName,
                     ManageSubscriptionUrl = stale.ManageSubscriptionUrl,
+                    Capabilities = stale.Capabilities,
+                    SiteAllowance = stale.SiteAllowance,
+                    Limits = stale.Limits,
                 };
             }
 

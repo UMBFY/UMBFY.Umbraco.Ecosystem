@@ -1,0 +1,14 @@
+{
+  "id": "UMBFY.Umbraco.ContentStudio",
+  "name": "Content Studio for Umbraco",
+  "version": "0.4.1",
+  "allowTelemetry": true,
+  "extensions": [
+    {
+      "name": "Content Studio Bundle",
+      "alias": "Umbfy.ContentStudio.Bundle",
+      "type": "bundle",
+      "js": "/App_Plugins/UMBFY.ContentStudio/umbfy-content-studio.js"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "culture": "da",
+  "pages": [
+    {
+      "documentTypeAlias": "umbfySvcDetail",
+      "name": "Content Studio",
+      "values": {
+        "pageTitle": "Content Studio",
+        "supportingHeading": "Skemadrevet indholdssundhed og gennemgåede AI-forslag",
+        "serviceBody": "<p>Redaktører gennemgår hvert foreslået felt før et kladde-gem. Intet udgives automatisk.</p>",
+        "seoTitle": "Content Studio til Umbraco",
+        "metaDescription": "Inventar, sundhedsscoring og BYOK AI-forslag i Umbraco backoffice."
+      }
+    }
+  ]
+}

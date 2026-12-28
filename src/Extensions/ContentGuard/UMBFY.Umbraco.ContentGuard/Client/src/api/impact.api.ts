@@ -1,3 +1,4 @@
+import { attachLicenceDenial, type ContentGuardRequestError } from "./licence-denied.js";
 export type ImpactDirection = "inbound" | "outbound" | "both";
 export type ImpactRisk = "low" | "medium" | "high" | "indeterminate";
 export type ImpactRiskReason =
@@ -138,11 +139,9 @@ export async function fetchDependencyImpact(
   );
 
   if (!response.ok) {
-    const error = new Error(`Dependency Impact request failed (${response.status})`) as Error & {
-      status?: number;
-    };
+    const error = new Error(`Dependency Impact request failed (${response.status})`) as ContentGuardRequestError;
     error.status = response.status;
-    throw error;
+    throw await attachLicenceDenial(error, response);
   }
 
   return (await response.json()) as DependencyImpactResponseDto;

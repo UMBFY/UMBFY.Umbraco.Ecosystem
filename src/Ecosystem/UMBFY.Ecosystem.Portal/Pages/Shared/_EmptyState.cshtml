@@ -1,8 +1,2 @@
 @model (string Title, string? Message)
-<div class="state-panel state-empty">
-    <h2>@Model.Title</h2>
-    @if (!string.IsNullOrWhiteSpace(Model.Message))
-    {
-        <p>@Model.Message</p>
-    }
-</div>
+<ui-empty title="@Model.Title" message="@Model.Message" />

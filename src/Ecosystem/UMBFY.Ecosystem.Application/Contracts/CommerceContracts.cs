@@ -56,6 +56,26 @@ public sealed class PortalPlanDto
     public IReadOnlyList<string> Features { get; init; } = [];
 
     public IReadOnlyList<PortalPriceDto> Prices { get; init; } = [];
+
+    /// <summary>
+    /// For packages that license features per plan: every feature of the package and whether this plan includes it,
+    /// in catalogue order. Empty for packages without a feature catalogue.
+    /// </summary>
+    public IReadOnlyList<PortalPlanCapabilityDto> Capabilities { get; init; } = [];
+}
+
+public sealed class PortalPlanCapabilityDto
+{
+    public required string Key { get; init; }
+
+    public required string Name { get; init; }
+
+    public required string Group { get; init; }
+
+    /// <summary>Always included by the package.</summary>
+    public bool Core { get; init; }
+
+    public bool Included { get; init; }
 }
 
 public sealed class PortalPriceDto
@@ -242,4 +262,13 @@ public sealed class InstallationLicenseDto
     public DateTimeOffset? ValidToUtc { get; init; }
 
     public string? ManageSubscriptionUrl { get; init; }
+
+    /// <summary>Feature keys the plan includes; null when the plan does not restrict features.</summary>
+    public IReadOnlyList<string>? Capabilities { get; init; }
+
+    /// <summary>How many sites the licence covers; null for any number.</summary>
+    public int? SiteAllowance { get; init; }
+
+    /// <summary>The plan's lifetime totals per website; a key that is not listed is not limited.</summary>
+    public IReadOnlyDictionary<string, int> Limits { get; init; } = new Dictionary<string, int>();
 }

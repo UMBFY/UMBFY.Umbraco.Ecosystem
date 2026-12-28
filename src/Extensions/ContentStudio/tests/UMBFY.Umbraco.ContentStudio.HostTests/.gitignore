@@ -1,0 +1,3 @@
+# Written by the Umbraco build; differs per channel.
+appsettings-schema*.json
+umbraco-package-schema.json

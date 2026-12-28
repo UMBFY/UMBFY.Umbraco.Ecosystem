@@ -5,7 +5,7 @@ export type UmbfyHealthMetricTone = "default" | "warning" | "danger" | "muted";
 
 /**
  * Individual dashboard metric card.
- * Label on the left, large value on the right.
+ * Label above, large value, then the detail (docs/packages/Hub/PAGE-LAYOUT.md).
  */
 @customElement("umbfy-health-metric")
 export class UmbfyHealthMetricElement extends UmbLitElement {
@@ -24,13 +24,9 @@ export class UmbfyHealthMetricElement extends UmbLitElement {
   override render() {
     return html`
       <div class="metric metric--${this.tone}" role="group" aria-label=${`${this.label}: ${this.value}`}>
-        <div class="text">
-          <span class="label">${this.label}</span>
-          ${this.detail
-            ? html`<span class="detail">${this.detail}</span>`
-            : nothing}
-        </div>
+        <span class="label">${this.label}</span>
         <span class="value">${this.value}</span>
+        ${this.detail ? html`<span class="detail">${this.detail}</span>` : nothing}
       </div>
     `;
   }
@@ -43,13 +39,11 @@ export class UmbfyHealthMetricElement extends UmbLitElement {
 
     .metric {
       display: flex;
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--uui-size-space-4);
-      min-height: 3.75rem;
+      flex-direction: column;
+      gap: var(--uui-size-space-2);
+      height: 100%;
       padding: var(--uui-size-space-4) var(--uui-size-space-5);
-      border: 1px solid var(--uui-color-border);
+      border: 1px solid var(--uui-color-divider-standalone);
       border-radius: var(--uui-border-radius);
       background: var(--uui-color-surface);
       box-sizing: border-box;
@@ -63,16 +57,8 @@ export class UmbfyHealthMetricElement extends UmbLitElement {
       border-color: var(--uui-color-danger);
     }
 
-    .metric--muted {
-      opacity: 0.78;
-    }
-
-    .text {
-      display: flex;
-      flex-direction: column;
-      gap: var(--uui-size-space-1);
-      min-width: 0;
-      flex: 1 1 auto;
+    .metric--muted .value {
+      color: var(--uui-color-text-alt);
     }
 
     .label {
@@ -83,12 +69,10 @@ export class UmbfyHealthMetricElement extends UmbLitElement {
     }
 
     .value {
-      flex: 0 0 auto;
       font-size: var(--uui-type-h3-size, 1.75rem);
       font-weight: 700;
       color: var(--uui-color-text);
       line-height: 1;
-      text-align: right;
       font-variant-numeric: tabular-nums;
     }
 

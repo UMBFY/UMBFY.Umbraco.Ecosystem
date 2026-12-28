@@ -45,7 +45,7 @@ public sealed class MediaOrderModuleTests
             MediaOrderOptions.SectionName,
             new MediaOrderOptions
             {
-                DefaultSortField = "updateDate",
+                DefaultSortField = "notARealField",
                 DefaultSortDirection = "sideways",
                 MaxPageSize = 500,
             });
@@ -76,25 +76,34 @@ public sealed class MediaOrderModuleTests
     {
         Assert.Contains(MediaOrderSortField.Name, MediaOrderSortField.All);
         Assert.Contains(MediaOrderSortField.CreateDate, MediaOrderSortField.All);
+        Assert.Contains(MediaOrderSortField.UpdateDate, MediaOrderSortField.All);
         Assert.Contains(MediaOrderSortField.FileSize, MediaOrderSortField.All);
+        Assert.Contains(MediaOrderSortField.Width, MediaOrderSortField.IndexBacked);
         Assert.True(typeof(MediaOrderMediaListViewService).IsSealed);
         Assert.Contains(typeof(IMediaListViewService), typeof(MediaOrderMediaListViewService).GetInterfaces());
+    }
+
+    [Fact]
+    public void PackageMigrationPlan_IsPackageScoped()
+    {
+        var plan = new Persistence.MediaOrderPackageMigrationPlan();
+        Assert.Equal(MediaOrderConstants.PackageId, plan.PackageId);
     }
 
     [Fact]
     public void Decorator_UsesGetByIdsCompatibleWithUmbraco17And18()
     {
         // Umbraco 18 removed IMediaService.GetById(Guid); GetByIds(IEnumerable<Guid>) remains on both.
+        // Inspect only the decorator type — avoid Assembly.GetTypes() which materializes API controllers
+        // and can fail when Management API assemblies are not loaded in the test host.
         Assert.NotNull(typeof(IMediaService).GetMethod(nameof(IMediaService.GetByIds), [typeof(IEnumerable<Guid>)]));
         Assert.Null(
             typeof(MediaOrderMediaListViewService)
-                .Assembly
-                .GetTypes()
-                .SelectMany(type => type.GetMethods(
+                .GetMethods(
                     System.Reflection.BindingFlags.Instance |
                     System.Reflection.BindingFlags.NonPublic |
                     System.Reflection.BindingFlags.Public |
-                    System.Reflection.BindingFlags.DeclaredOnly))
+                    System.Reflection.BindingFlags.DeclaredOnly)
                 .FirstOrDefault(method =>
                     method.Name == "GetById" &&
                     method.GetParameters() is [{ ParameterType.Name: nameof(Guid) }]));

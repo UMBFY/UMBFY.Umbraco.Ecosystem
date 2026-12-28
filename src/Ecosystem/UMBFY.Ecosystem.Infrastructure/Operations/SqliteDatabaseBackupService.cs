@@ -75,10 +75,18 @@ public sealed class SqliteDatabaseBackupService : IDatabaseBackupService
             Directory.CreateDirectory(_options.SqliteBackupDirectory);
             string fileName = $"umbfy-ecosystem-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}.db";
             string destination = Path.Combine(_options.SqliteBackupDirectory, fileName);
-            await using var source = new SqliteConnection($"Data Source={dbPath}");
-            await source.OpenAsync(cancellationToken).ConfigureAwait(false);
-            await using var dest = new SqliteConnection($"Data Source={destination}");
-            source.BackupDatabase(dest);
+            // Both connections are scoped so they close before anything touches the files, and both
+            // disable pooling. `await using var` at method scope kept the destination open across
+            // PruneOldBackups() and past the return, and Microsoft.Data.Sqlite pools by default, so
+            // even disposing returned the handle to the pool instead of releasing it to the OS.
+            // Windows then refuses to delete or overwrite a backup that is still held, which is how
+            // retention could stop working on an IIS host while passing on Linux.
+            await using (var source = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
+            {
+                await source.OpenAsync(cancellationToken).ConfigureAwait(false);
+                await using var dest = new SqliteConnection($"Data Source={destination};Pooling=False");
+                source.BackupDatabase(dest);
+            }
 
             PruneOldBackups();
             lock (_gate)
@@ -116,12 +124,21 @@ public sealed class SqliteDatabaseBackupService : IDatabaseBackupService
         try
         {
             File.Copy(latest, tempDb, overwrite: true);
+            // Pooling=False for the same reason as the backup itself: a pooled handle outlives the
+            // DbContext, so the File.Delete in the finally below threw on Windows and the empty catch
+            // swallowed it. Each verification then left a full copy of the database behind in the temp
+            // directory — unbounded, unencrypted and silent.
             var options = new DbContextOptionsBuilder<EcosystemDbContext>()
-                .UseSqlite($"Data Source={tempDb}")
+                .UseSqlite($"Data Source={tempDb};Pooling=False")
                 .Options;
-            await using var db = new EcosystemDbContext(options);
-            bool canConnect = await db.Database.CanConnectAsync(cancellationToken).ConfigureAwait(false);
-            int orgs = canConnect ? await db.Organizations.CountAsync(cancellationToken).ConfigureAwait(false) : 0;
+            bool canConnect;
+            int orgs;
+            await using (var db = new EcosystemDbContext(options))
+            {
+                canConnect = await db.Database.CanConnectAsync(cancellationToken).ConfigureAwait(false);
+                orgs = canConnect ? await db.Organizations.CountAsync(cancellationToken).ConfigureAwait(false) : 0;
+            }
+
             lock (_gate) { _lastVerifyUtc = DateTimeOffset.UtcNow; _lastVerifyOk = canConnect; }
             return new DatabaseBackupVerificationDto
             {

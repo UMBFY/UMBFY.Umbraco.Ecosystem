@@ -1,0 +1,8 @@
+/* THEME-R08: grid / columns helpers (structure only). */
+.umbfy-grid {
+  display: grid;
+  gap: var(--umbfy-space-6, 1.5rem);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+.umbfy-columns { display: flex; flex-wrap: wrap; gap: var(--umbfy-space-6, 1.5rem); }
+.umbfy-columns > * { flex: 1 1 16rem; min-width: 0; }

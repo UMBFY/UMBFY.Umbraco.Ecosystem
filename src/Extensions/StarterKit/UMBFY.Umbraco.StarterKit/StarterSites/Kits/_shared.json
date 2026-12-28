@@ -1,0 +1,77 @@
+{
+  "privacy": {
+    "ref": "privacy",
+    "name": "Privacy Policy",
+    "values": {
+      "umbracoNaviHide": true,
+      "metaDescription": "How {{siteName}} handles your personal information."
+    },
+    "blocks": [
+      {
+        "type": "text",
+        "body": "<p>This privacy policy explains how {{siteName}} collects and uses personal information when you use this website or contact us. <strong>Replace this template with your own policy</strong> — ideally reviewed by a legal adviser.</p>\n<h2>Who we are</h2><p>{{siteName}} is responsible for the personal data described in this policy. You can reach us via the contact page.</p>\n<h2>What we collect</h2><ul><li>Details you send us through the contact form (name, email address, phone number and your message).</li><li>Technical data such as your browser type and pages visited, collected to keep the website secure and working.</li></ul>\n<h2>How we use it</h2><p>We use your details only to answer your enquiry and to provide the services you ask for. We never sell your data.</p>\n<h2>How long we keep it</h2><p>Enquiries are kept for up to 24 months, after which they are deleted.</p>\n<h2>Your rights</h2><p>You can ask to see, correct or delete the personal data we hold about you at any time. Contact us and we will respond within one month.</p>\n<h2>Cookies</h2><p>This website only uses cookies that are needed for it to work. If you add analytics or marketing tools, list them here.</p>",
+        "settings": {
+          "alignment": {
+            "textAlignment": "center",
+            "containerWidth": "narrow"
+          }
+        }
+      }
+    ]
+  },
+  "terms": {
+    "ref": "terms",
+    "name": "Terms of Use",
+    "values": {
+      "umbracoNaviHide": true,
+      "metaDescription": "Terms of use for the {{siteName}} website."
+    },
+    "blocks": [
+      {
+        "type": "text",
+        "body": "<p>These terms apply to your use of the {{siteName}} website. <strong>Replace this template with your own terms.</strong></p>\n<h2>Using this website</h2><p>The content on this website is for general information. We work hard to keep it accurate and up to date, but we cannot guarantee it is complete.</p>\n<h2>Intellectual property</h2><p>Text, images and logos on this website belong to {{siteName}} or our partners and may not be reused without permission.</p>\n<h2>Links to other websites</h2><p>We are not responsible for the content of websites we link to.</p>\n<h2>Changes</h2><p>We may update these terms from time to time. The latest version is always published on this page.</p>",
+        "settings": {
+          "alignment": {
+            "textAlignment": "center",
+            "containerWidth": "narrow"
+          }
+        }
+      }
+    ]
+  },
+  "not-found": {
+    "ref": "not-found",
+    "name": "Page not found",
+    "values": {
+      "umbracoNaviHide": true,
+      "noIndex": true
+    },
+    "blocks": [
+      {
+        "type": "hero",
+        "heading": "We couldn't find that page",
+        "eyebrow": "Error 404",
+        "description": "The page may have moved, or the link may be mistyped. Try the home page or get in touch — we're happy to help.",
+        "buttons": [
+          {
+            "label": "Go to the home page",
+            "style": "primary",
+            "page": "home"
+          },
+          {
+            "label": "Contact us",
+            "style": "outline",
+            "page": "contact"
+          }
+        ],
+        "settings": {
+          "alignment": {
+            "textAlignment": "center",
+            "containerWidth": "narrow"
+          },
+          "variant": "centered"
+        }
+      }
+    ]
+  }
+}

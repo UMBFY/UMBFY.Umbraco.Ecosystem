@@ -6,79 +6,89 @@
 
 <div class="page-header">
     <div>
-        <h1>Billing details</h1>
-        <p>Legal name, address, and tax identity for invoices.</p>
+        <h1>Billing</h1>
+        <p>Legal name, address, and tax identity printed on your invoices.</p>
     </div>
-    <a class="btn btn-secondary btn-sm" asp-page="/Billing/Index">Overview</a>
 </div>
 
-@if (!string.IsNullOrWhiteSpace(Model.Banner))
-{
-    <div class="panel attention-panel"><p class="healthy-copy">@Model.Banner</p></div>
-}
+<partial name="_BillingTabs" model="@("/Billing/Details")" />
+
+<ui-alert tone="success" message="@Model.Banner" />
 @if (Model.HasError)
 {
-    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+    <partial name="_ErrorState" model="Model.ErrorMessage" />
 }
 
-<form method="post" class="panel form-grid">
+<form method="post" class="panel form-narrow-lg">
     @Html.AntiForgeryToken()
-    <div class="form-field">
-        <label for="LegalName">Legal / company name</label>
-        <input id="LegalName" name="LegalName" class="form-control" maxlength="256" value="@Model.LegalName" />
+    <fieldset class="form-section">
+        <legend>Company</legend>
+        <div class="form-grid cols-2">
+            <div class="form-field span-2">
+                <label for="LegalName">Legal or company name</label>
+                <input id="LegalName" name="LegalName" class="form-control" autocomplete="organization" maxlength="256" value="@Model.LegalName" />
+            </div>
+            <div class="form-field span-2">
+                <label for="BillingEmail">Billing email</label>
+                <input id="BillingEmail" name="BillingEmail" type="email" class="form-control" autocomplete="email" maxlength="320" value="@Model.BillingEmail" />
+                <span class="form-hint">Invoices and payment receipts are sent here.</span>
+            </div>
+        </div>
+    </fieldset>
+
+    <fieldset class="form-section">
+        <legend>Address</legend>
+        <div class="form-grid cols-2">
+            <div class="form-field span-2">
+                <label for="AddressLine1">Address line 1</label>
+                <input id="AddressLine1" name="AddressLine1" class="form-control" autocomplete="address-line1" maxlength="200" value="@Model.AddressLine1" />
+            </div>
+            <div class="form-field span-2">
+                <label for="AddressLine2">Address line 2 <span class="subtle">(optional)</span></label>
+                <input id="AddressLine2" name="AddressLine2" class="form-control" autocomplete="address-line2" maxlength="200" value="@Model.AddressLine2" />
+            </div>
+            <div class="form-field">
+                <label for="City">City</label>
+                <input id="City" name="City" class="form-control" autocomplete="address-level2" maxlength="100" value="@Model.City" />
+            </div>
+            <div class="form-field">
+                <label for="Region">Region</label>
+                <input id="Region" name="Region" class="form-control" autocomplete="address-level1" maxlength="100" value="@Model.Region" />
+            </div>
+            <div class="form-field">
+                <label for="PostalCode">Postal code</label>
+                <input id="PostalCode" name="PostalCode" class="form-control" autocomplete="postal-code" maxlength="32" value="@Model.PostalCode" />
+            </div>
+            <div class="form-field">
+                <label for="CountryCode">Country code</label>
+                <input id="CountryCode" name="CountryCode" class="form-control" autocomplete="country" maxlength="2" placeholder="GB" value="@Model.CountryCode" />
+                <span class="form-hint">Two-letter ISO code, for example GB, DE or US.</span>
+            </div>
+        </div>
+    </fieldset>
+
+    <fieldset class="form-section">
+        <legend>Tax</legend>
+        <div class="form-grid cols-2">
+            <div class="form-field">
+                <label for="TaxId">Tax ID</label>
+                <input id="TaxId" name="TaxId" class="form-control" maxlength="64" value="@Model.TaxId" />
+                <span class="form-hint">Verification: @(string.IsNullOrWhiteSpace(Model.TaxVerificationStatus) ? "not checked" : UiFormat.Humanize(Model.TaxVerificationStatus).ToLowerInvariant())</span>
+            </div>
+            <div class="form-field">
+                <label for="TaxRegistrationType">Tax type</label>
+                <input id="TaxRegistrationType" name="TaxRegistrationType" class="form-control" maxlength="32" placeholder="VAT, GST or EIN" value="@Model.TaxRegistrationType" />
+            </div>
+            <div class="form-field span-2">
+                <label class="check">
+                    <input type="checkbox" name="TaxExempt" value="true" @(Model.TaxExempt ? "checked" : null) />
+                    This organization is tax exempt
+                </label>
+            </div>
+        </div>
+    </fieldset>
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Save billing details</button>
     </div>
-    <div class="form-field">
-        <label for="BillingEmail">Billing email</label>
-        <input id="BillingEmail" name="BillingEmail" class="form-control" maxlength="320" value="@Model.BillingEmail" />
-    </div>
-    <div class="form-field">
-        <label for="AddressLine1">Address line 1</label>
-        <input id="AddressLine1" name="AddressLine1" class="form-control" maxlength="200" value="@Model.AddressLine1" />
-    </div>
-    <div class="form-field">
-        <label for="AddressLine2">Address line 2</label>
-        <input id="AddressLine2" name="AddressLine2" class="form-control" maxlength="200" value="@Model.AddressLine2" />
-    </div>
-    <div class="form-field">
-        <label for="City">City</label>
-        <input id="City" name="City" class="form-control" maxlength="100" value="@Model.City" />
-    </div>
-    <div class="form-field">
-        <label for="Region">Region</label>
-        <input id="Region" name="Region" class="form-control" maxlength="100" value="@Model.Region" />
-    </div>
-    <div class="form-field">
-        <label for="PostalCode">Postal code</label>
-        <input id="PostalCode" name="PostalCode" class="form-control" maxlength="32" value="@Model.PostalCode" />
-    </div>
-    <div class="form-field">
-        <label for="CountryCode">Country (ISO)</label>
-        <input id="CountryCode" name="CountryCode" class="form-control" maxlength="2" value="@Model.CountryCode" />
-    </div>
-    <div class="form-field">
-        <label for="TaxId">Tax ID</label>
-        <input id="TaxId" name="TaxId" class="form-control" maxlength="64" value="@Model.TaxId" />
-    </div>
-    <div class="form-field">
-        <label>Tax ID verification</label>
-        <p class="muted">@Model.TaxVerificationStatus</p>
-    </div>
-    <div class="form-field">
-        <label for="TaxRegistrationType">Tax type</label>
-        <input id="TaxRegistrationType" name="TaxRegistrationType" class="form-control" maxlength="32" placeholder="VAT / GST / EIN" value="@Model.TaxRegistrationType" />
-    </div>
-    <div class="form-field">
-        <label>
-            @if (Model.TaxExempt)
-            {
-                <input type="checkbox" name="TaxExempt" value="true" checked="checked" />
-            }
-            else
-            {
-                <input type="checkbox" name="TaxExempt" value="true" />
-            }
-            Tax exempt
-        </label>
-    </div>
-    <button type="submit" class="btn btn-primary">Save</button>
 </form>

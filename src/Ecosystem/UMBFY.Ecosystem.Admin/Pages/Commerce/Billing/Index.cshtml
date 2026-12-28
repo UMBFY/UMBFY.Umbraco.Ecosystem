@@ -1,115 +1,66 @@
 @page "/commerce/billing"
 @model UMBFY.Ecosystem.Admin.Pages.Commerce.Billing.IndexModel
-@inject AdminSession AdminSession
 @{
     ViewData["Title"] = "Payment providers";
 }
 
-@if (!string.IsNullOrWhiteSpace(Model.Message))
-{
-    <div class="success-banner">@Model.Message</div>
-}
-@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
-{
-    <div class="error-banner">@Model.ErrorMessage</div>
-}
+<p class="page-intro">Provider configuration and webhook health. Secrets are never shown; only whether they are configured.</p>
+
+<ui-alert tone="success" message="@Model.Message" />
+<ui-alert tone="danger" message="@Model.ErrorMessage" />
 
 @if (Model.StripeStatus is not null)
 {
-    var status = Model.StripeStatus;
-    <div class="panel">
-        <h2>@status.Provider</h2>
-        <p class="muted">Mode @status.Mode · <span class="badge badge-muted">@status.Status</span></p>
-        <p>
-            Secret key: @(status.SecretKeyConfigured ? "configured" : "missing") ·
-            Webhook secret: @(status.WebhookSecretConfigured ? "configured" : "missing") ·
-            Publishable key: @(status.PublishableKeyConfigured ? "configured" : "missing")
-        </p>
-        <p class="mono">Webhook endpoint: @(status.WebhookEndpoint ?? "Set Ecosystem:Commerce:PublicApiBaseUrl to display the Stripe webhook URL.")</p>
-        <p class="muted">
-            Last webhook: @(status.LastWebhookUtc?.ToString("u") ?? "—") ·
-            Last success: @(status.LastSuccessfulWebhookUtc?.ToString("u") ?? "—") ·
-            Recent failures: @status.RecentFailureCount
-        </p>
-        @if (!string.IsNullOrWhiteSpace(status.ConfigurationIssue))
-        {
-            <p class="error-banner">@status.ConfigurationIssue</p>
-        }
-        @if (AdminSession.CanMutateFinance)
-        {
-            <form method="post" asp-page-handler="Test" class="toolbar">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="provider" value="@status.Provider" />
-                <button type="submit" class="btn btn-primary">Test connection</button>
-            </form>
-        }
-    </div>
+    <partial name="_ProviderStatus" model="Model.StripeStatus" />
 }
-
 @if (Model.TestStatus is not null)
 {
-    var status = Model.TestStatus;
-    <div class="panel">
-        <h2>@status.Provider</h2>
-        <p class="muted">Mode @status.Mode · <span class="badge badge-muted">@status.Status</span></p>
-        <p>
-            Secret key: @(status.SecretKeyConfigured ? "configured" : "missing") ·
-            Webhook secret: @(status.WebhookSecretConfigured ? "configured" : "missing") ·
-            Publishable key: @(status.PublishableKeyConfigured ? "configured" : "missing")
-        </p>
-        <p class="mono">Webhook endpoint: @(status.WebhookEndpoint ?? "—")</p>
-        <p class="muted">
-            Last webhook: @(status.LastWebhookUtc?.ToString("u") ?? "—") ·
-            Last success: @(status.LastSuccessfulWebhookUtc?.ToString("u") ?? "—") ·
-            Recent failures: @status.RecentFailureCount
-        </p>
-        @if (!string.IsNullOrWhiteSpace(status.ConfigurationIssue))
-        {
-            <p class="error-banner">@status.ConfigurationIssue</p>
-        }
-        @if (AdminSession.CanMutateFinance)
-        {
-            <form method="post" asp-page-handler="Test" class="toolbar">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="provider" value="@status.Provider" />
-                <button type="submit" class="btn btn-primary">Test connection</button>
-            </form>
-        }
-    </div>
+    <partial name="_ProviderStatus" model="Model.TestStatus" />
 }
 
-<div class="panel">
-    <h2>Recent payment events</h2>
-    <table class="data-table">
-        <thead>
-            <tr>
-                <th>Time</th>
-                <th>Type</th>
-                <th>Provider</th>
-                <th>Status</th>
-                <th>Subscription</th>
-                <th>Correlation</th>
-            </tr>
-        </thead>
-        <tbody>
-        @if (Model.Events.Count == 0)
-        {
-            <tr><td colspan="6" class="muted">No recent events.</td></tr>
-        }
-        else
-        {
-            @foreach (var row in Model.Events)
-            {
-                <tr>
-                    <td class="mono">@row.TimeUtc.ToString("u")</td>
-                    <td>@row.Type</td>
-                    <td>@row.Provider</td>
-                    <td><span class="badge badge-muted">@row.Status</span></td>
-                    <td class="mono">@(row.RelatedSubscriptionId?.ToString("D") ?? "—")</td>
-                    <td class="mono">@(row.CorrelationId ?? "—")</td>
-                </tr>
-            }
-        }
-        </tbody>
-    </table>
-</div>
+<section class="panel panel-flush" aria-labelledby="events-heading">
+    <div class="panel-head"><h2 id="events-heading">Recent payment events</h2></div>
+    @if (Model.Events.Count == 0)
+    {
+        <ui-empty icon="activity" title="No recent events" message="Webhook deliveries from the payment provider appear here." level="3" compact="true" />
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Time</th>
+                        <th scope="col">Event</th>
+                        <th scope="col">Provider</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Subscription</th>
+                        <th scope="col">Correlation</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var row in Model.Events)
+                {
+                    <tr>
+                        <td class="nowrap" title="@row.TimeUtc.ToString("u")">@UiFormat.RelativeTime(row.TimeUtc)<span class="cell-sub mono">@row.TimeUtc.ToString("yyyy-MM-dd HH:mm:ss")</span></td>
+                        <td><span class="chip">@row.Type</span></td>
+                        <td>@row.Provider</td>
+                        <td><ui-status value="@row.Status" /></td>
+                        <td>
+                            @if (row.RelatedSubscriptionId is Guid subscriptionId)
+                            {
+                                <a class="mono" asp-page="/Commerce/Subscriptions/Details" asp-route-id="@subscriptionId">@subscriptionId.ToString("N")[..8]</a>
+                            }
+                            else
+                            {
+                                <span class="subtle">—</span>
+                            }
+                        </td>
+                        <td class="mono">@(row.CorrelationId ?? "—")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

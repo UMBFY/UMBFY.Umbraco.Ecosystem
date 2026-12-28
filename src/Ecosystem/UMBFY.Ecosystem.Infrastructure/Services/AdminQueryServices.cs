@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Contracts;
+using UMBFY.Ecosystem.Application.Services;
 using UMBFY.Ecosystem.Domain.Entities;
 using UMBFY.Ecosystem.Domain.Enums;
 using UMBFY.Ecosystem.Infrastructure.Operations;
@@ -116,8 +117,18 @@ public sealed class AdminOrganizationQueryService : IAdminOrganizationQueryServi
             .ConfigureAwait(false);
 
         Dictionary<Guid, string> orgNames = new() { [org.Id] = org.Name };
+        List<License> orgLicenses = await _db.Licenses
+            .AsNoTracking()
+            .Where(l => l.OrganizationId == organizationId)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
         List<AdminInstallationSummaryDto> installationDtos = installations
-            .Select(x => AdminMapping.ToInstallationSummary(x, org.Name, now, _options))
+            .Select(x => AdminMapping.ToInstallationSummary(
+                x,
+                org.Name,
+                now,
+                _options,
+                InstallationLicenseEvaluator.Evaluate(x, orgLicenses, now)))
             .ToList();
 
         List<OrgSubscription> subscriptions = await _db.OrgSubscriptions
@@ -267,10 +278,21 @@ public sealed class AdminInstallationQueryService : IAdminInstallationQueryServi
         _notes = notes ?? throw new ArgumentNullException(nameof(notes));
     }
 
+    public Task<AdminPagedResultDto<AdminInstallationSummaryDto>> ListAsync(
+        string? health,
+        string? environment,
+        string? query,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default) =>
+        ListAsync(health, environment, query, license: null, packageId: null, skip, take, cancellationToken);
+
     public async Task<AdminPagedResultDto<AdminInstallationSummaryDto>> ListAsync(
         string? health,
         string? environment,
         string? query,
+        string? license,
+        string? packageId,
         int skip,
         int take,
         CancellationToken cancellationToken = default)
@@ -302,9 +324,38 @@ public sealed class AdminInstallationQueryService : IAdminInstallationQueryServi
                     && x.Organization.Name.Contains(term, StringComparison.OrdinalIgnoreCase)));
         }
 
-        List<AdminInstallationSummaryDto> mapped = filtered
-            .Select(x => AdminMapping.ToInstallationSummary(x, x.Organization?.Name, now, _options))
+        if (!string.IsNullOrWhiteSpace(packageId))
+        {
+            string wanted = packageId.Trim();
+            filtered = filtered.Where(x => x.Packages.Any(p => string.Equals(p.PackageId, wanted, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        List<Installation> candidates = filtered.ToList();
+        HashSet<Guid> orgIds = candidates.Select(x => x.OrganizationId).ToHashSet();
+        HashSet<Guid> installationIds = candidates.Select(x => x.Id).ToHashSet();
+        List<License> licenses = await _db.Licenses
+            .AsNoTracking()
+            .Where(l => (l.InstallationId != null && installationIds.Contains(l.InstallationId.Value))
+                || (l.InstallationId == null && orgIds.Contains(l.OrganizationId)))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        List<AdminInstallationSummaryDto> mapped = candidates
+            .Select(x => AdminMapping.ToInstallationSummary(
+                x,
+                x.Organization?.Name,
+                now,
+                _options,
+                InstallationLicenseEvaluator.Evaluate(x, licenses, now)))
             .ToList();
+
+        if (!string.IsNullOrWhiteSpace(license))
+        {
+            string wantedLicense = license.Trim();
+            mapped = string.Equals(wantedLicense, "Unlicensed", StringComparison.OrdinalIgnoreCase)
+                ? mapped.Where(x => x.LicenseState is "None" or "Expired").ToList()
+                : mapped.Where(x => string.Equals(x.LicenseState, wantedLicense, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
 
         if (!string.IsNullOrWhiteSpace(health)
             && Enum.TryParse(health, ignoreCase: true, out InstallationHealthState healthFilter))
@@ -342,11 +393,18 @@ public sealed class AdminInstallationQueryService : IAdminInstallationQueryServi
         }
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
+        List<License> coveringLicenses = await _db.Licenses
+            .AsNoTracking()
+            .Where(l => l.InstallationId == installation.Id
+                || (l.InstallationId == null && l.OrganizationId == installation.OrganizationId))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
         AdminInstallationSummaryDto summary = AdminMapping.ToInstallationSummary(
             installation,
             installation.Organization?.Name,
             now,
-            _options);
+            _options,
+            InstallationLicenseEvaluator.Evaluate(installation, coveringLicenses, now));
 
         Dictionary<string, string> packageNames = await _db.CatalogPackages
             .AsNoTracking()
@@ -883,6 +941,32 @@ public sealed class AdminSupportOpsService : IAdminSupportOpsService
         _audit = audit ?? throw new ArgumentNullException(nameof(audit));
         _notes = notes ?? throw new ArgumentNullException(nameof(notes));
         _notifications = notifications ?? throw new ArgumentNullException(nameof(notifications));
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<AdminOperatorSummaryDto>> ListOperatorsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        List<UmbfyOperator> operators = await _db.UmbfyOperators.AsNoTracking()
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        // Ordered by name after loading: this is a short list of colleagues, and SQLite cannot
+        // order by every column type the way SQL Server can, so the two providers agree this way.
+        return operators
+            .OrderBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .Select(x => new AdminOperatorSummaryDto
+            {
+                Id = x.Id,
+                DisplayName = x.DisplayName,
+                Email = x.Email,
+                Role = x.Role.ToString(),
+                Status = x.Status.ToString(),
+                // A disabled or locked account should not collect new work, but it still has to be
+                // nameable: tickets already assigned to it must show who holds them.
+                Assignable = x.Status == OperatorStatus.Active,
+            })
+            .ToList();
     }
 
     public async Task<AdminPagedResultDto<AdminSupportSummaryDto>> ListAsync(
@@ -1771,7 +1855,8 @@ internal static class AdminMapping
         Installation installation,
         string? organizationName,
         DateTimeOffset now,
-        EcosystemAdminOptions options)
+        EcosystemAdminOptions options,
+        InstallationLicenseSummary? license = null)
     {
         InstallationHealthState health = AdminInstallationHealth.Evaluate(
             installation.LastSeenUtc,
@@ -1792,6 +1877,12 @@ internal static class AdminMapping
             Health = health.ToString(),
             LastSeenUtc = installation.LastSeenUtc,
             PackageCount = installation.Packages?.Count ?? 0,
+            LicenseState = (license?.State ?? InstallationLicenseState.None).ToString(),
+            LicensedPackageIds = license?.LicensedPackageIds ?? [],
+            Packages = (installation.Packages ?? [])
+                .OrderBy(p => p.PackageId, StringComparer.OrdinalIgnoreCase)
+                .Select(p => new AdminInstallationPackageVersionDto { PackageId = p.PackageId, Version = p.Version })
+                .ToList(),
         };
     }
 
@@ -1970,11 +2061,14 @@ internal static class AdminMapping
             .Select(x => x.AssignedOperatorId!.Value)
             .Distinct()
             .ToList();
-        Dictionary<Guid, string> assigneeEmails = assigneeIds.Count == 0
+        Dictionary<Guid, AssigneeDisplay> assignees = assigneeIds.Count == 0
             ? []
             : await db.UmbfyOperators.AsNoTracking()
                 .Where(x => assigneeIds.Contains(x.Id))
-                .ToDictionaryAsync(x => x.Id, x => x.Email, cancellationToken)
+                .ToDictionaryAsync(
+                    x => x.Id,
+                    x => new AssigneeDisplay(x.Email, x.DisplayName, x.Role.ToString()),
+                    cancellationToken)
                 .ConfigureAwait(false);
 
         return rows.Select(row => new AdminSupportSummaryDto
@@ -1991,11 +2085,22 @@ internal static class AdminMapping
             Status = row.Status.ToString(),
             Severity = row.Severity?.ToString(),
             AssignedOperatorId = row.AssignedOperatorId,
+            // A person, not a key. Showing the identifier told an operator nothing about who was
+            // dealing with a ticket, and the name and role were already on the record.
             AssignedOperatorEmail = row.AssignedOperatorId is Guid aid
-                ? assigneeEmails.GetValueOrDefault(aid)
+                ? assignees.GetValueOrDefault(aid)?.Email
+                : null,
+            AssignedOperatorName = row.AssignedOperatorId is Guid nid
+                ? assignees.GetValueOrDefault(nid)?.DisplayName
+                : null,
+            AssignedOperatorRole = row.AssignedOperatorId is Guid rid
+                ? assignees.GetValueOrDefault(rid)?.Role
                 : null,
             CreatedUtc = row.CreatedUtc,
             UpdatedUtc = row.UpdatedUtc,
         }).ToList();
     }
 }
+
+/// <summary>An assignee as a person: who they are and what they do.</summary>
+internal sealed record AssigneeDisplay(string Email, string DisplayName, string Role);

@@ -1,77 +1,156 @@
 @page "/dashboard"
 @model UMBFY.Ecosystem.Admin.Pages.Dashboard.IndexModel
+@using UMBFY.Ecosystem.Ui
 @{
     ViewData["Title"] = "Dashboard";
 }
 
 @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
 {
-    <div class="error-banner">@Model.ErrorMessage</div>
+    <ui-alert tone="danger" message="@Model.ErrorMessage" />
 }
 else if (Model.Dashboard is null)
 {
-    <p class="muted">Loading…</p>
+    <div class="state-panel state-loading" aria-busy="true"><div class="loading-dot"></div><p>Loading…</p></div>
 }
 else
 {
     var d = Model.Dashboard;
-    <div class="metric-grid">
-        <div class="metric-card"><p class="label">Organizations</p><p class="value">@d.ActiveOrganizations</p></div>
-        <div class="metric-card"><p class="label">Installations</p><p class="value">@d.ActiveInstallations</p></div>
-        <div class="metric-card"><p class="label">Subscriptions</p><p class="value">@d.ActiveSubscriptions</p></div>
-        <div class="metric-card"><p class="label">Licenses</p><p class="value">@d.ActiveLicenses</p></div>
-        <div class="metric-card"><p class="label">Open support</p><p class="value">@d.OpenSupportRequests</p></div>
-        <div class="metric-card"><p class="label">Published pkgs</p><p class="value">@d.PublishedPackages</p></div>
+
+    <div class="metric-grid" aria-label="Platform metrics">
+        <a class="metric-card" asp-page="/Organizations/Index">
+            <div class="metric-top"><span class="metric-label">Organizations</span><span class="metric-icon"><ui-icon name="building" /></span></div>
+            <p class="metric-value">@d.ActiveOrganizations</p>
+            <p class="metric-hint">Active customers</p>
+        </a>
+        <a class="metric-card" asp-page="/Installations/Index">
+            <div class="metric-top"><span class="metric-label">Installations</span><span class="metric-icon"><ui-icon name="server" /></span></div>
+            <p class="metric-value">@d.ActiveInstallations</p>
+            <p class="metric-hint">Connected sites</p>
+        </a>
+        <a class="metric-card" asp-page="/Commerce/Subscriptions/Index">
+            <div class="metric-top"><span class="metric-label">Subscriptions</span><span class="metric-icon"><ui-icon name="repeat" /></span></div>
+            <p class="metric-value">@d.ActiveSubscriptions</p>
+            <p class="metric-hint">Active or trialling</p>
+        </a>
+        <a class="metric-card" asp-page="/Licensing/Index">
+            <div class="metric-top"><span class="metric-label">Licenses</span><span class="metric-icon"><ui-icon name="shield-check" /></span></div>
+            <p class="metric-value">@d.ActiveLicenses</p>
+            <p class="metric-hint">Issued and active</p>
+        </a>
+        <a class="metric-card @(d.OpenSupportRequests > 0 ? "is-attention" : null)" asp-page="/Support/Index">
+            <div class="metric-top"><span class="metric-label">Open support</span><span class="metric-icon @(d.OpenSupportRequests > 0 ? "tone-warn" : null)"><ui-icon name="life-buoy" /></span></div>
+            <p class="metric-value">@d.OpenSupportRequests</p>
+            <p class="metric-hint">@(d.OpenSupportRequests > 0 ? "Waiting on the team" : "Queue is clear")</p>
+        </a>
+        <a class="metric-card" asp-page="/Releases/Index">
+            <div class="metric-top"><span class="metric-label">Published packages</span><span class="metric-icon tone-info"><ui-icon name="package" /></span></div>
+            <p class="metric-value">@d.PublishedPackages</p>
+            <p class="metric-hint">In the release catalogue</p>
+        </a>
     </div>
 
-    <div class="two-col">
-        <section class="panel">
-            <h2>Needs attention</h2>
-            @if (d.NeedsAttention.Count == 0)
-            {
-                <p class="muted">No open operational alerts.</p>
-            }
-            else
-            {
-                <ul class="attention-list">
-                    @foreach (var item in d.NeedsAttention)
+    <div class="dash-grid">
+        <div>
+            <section class="panel" aria-labelledby="attention-heading">
+                <div class="panel-head">
+                    <h2 id="attention-heading">Needs attention</h2>
+                    @if (d.NeedsAttention.Count > 0)
                     {
-                        <li class="attention-item">
-                            <span class="severity-@item.Severity.ToLowerInvariant()">@item.Severity</span>
-                            <span>
-                                <strong>@item.Kind</strong> — @item.Message
-                                @if (item.Count > 0)
+                        <span class="badge badge-warn">@d.NeedsAttention.Count open</span>
+                    }
+                </div>
+                @if (d.NeedsAttention.Count == 0)
+                {
+                    <p class="all-clear"><ui-icon name="circle-check" />No open operational alerts.</p>
+                }
+                else
+                {
+                    <ul class="attention-list">
+                        @foreach (var item in d.NeedsAttention)
+                        {
+                            string severity = item.Severity.ToLowerInvariant();
+                            string? href = IndexModel.AttentionHref(item.TargetType);
+                            <li class="attention-item severity-@severity">
+                                <span class="attention-mark"><ui-icon name="@(severity is "critical" or "high" ? "alert-circle" : "alert-triangle")" /></span>
+                                <span class="attention-body">
+                                    <strong>@UiFormat.Humanize(item.Kind)</strong>
+                                    <span class="muted"> — @item.Message</span>
+                                </span>
+                                <span class="badge badge-@(severity is "critical" or "high" ? "danger" : severity == "warning" ? "warn" : "info")">@item.Severity</span>
+                                @if (href is not null)
                                 {
-                                    <span class="muted">(@item.Count)</span>
+                                    <a class="btn btn-sm btn-ghost" href="@href" aria-label="Open @UiFormat.Humanize(item.Kind)"><ui-icon name="arrow-right" /></a>
                                 }
-                            </span>
-                        </li>
-                    }
-                </ul>
-            }
-        </section>
-        <section class="panel">
-            <h2>Recent audit</h2>
-            @if (d.RecentEvents.Count == 0)
-            {
-                <p class="muted">No recent events.</p>
-            }
-            else
-            {
-                <table class="data-table">
-                    <thead><tr><th>When</th><th>Action</th><th>Outcome</th></tr></thead>
-                    <tbody>
-                    @foreach (var e in d.RecentEvents.Take(8))
-                    {
-                        <tr>
-                            <td class="mono">@e.TimestampUtc.ToString("u")</td>
-                            <td>@e.Action</td>
-                            <td><span class="badge badge-@(e.Outcome == "Succeeded" ? "ok" : e.Outcome == "Denied" ? "warn" : "danger")">@e.Outcome</span></td>
-                        </tr>
-                    }
-                    </tbody>
-                </table>
-            }
-        </section>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+
+            <section class="panel @(d.RecentEvents.Count > 0 ? "panel-flush" : null)" aria-labelledby="audit-heading">
+                <div class="panel-head">
+                    <h2 id="audit-heading">Recent activity</h2>
+                    <a asp-page="/Audit/Index">Audit log</a>
+                </div>
+                @if (d.RecentEvents.Count == 0)
+                {
+                    <div class="state-panel state-empty">
+                        <span class="state-icon"><ui-icon name="clipboard" /></span>
+                        <h2>No recent events</h2>
+                        <p>Operator actions appear here as they happen.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead><tr><th scope="col">When</th><th scope="col">Action</th><th scope="col">Operator</th><th scope="col">Outcome</th></tr></thead>
+                            <tbody>
+                            @foreach (var e in d.RecentEvents.Take(8))
+                            {
+                                <tr>
+                                    <td class="nowrap" title="@e.TimestampUtc.ToString("u")">@UiFormat.RelativeTime(e.TimestampUtc)</td>
+                                    <td class="mono">@e.Action</td>
+                                    <td class="muted">@(e.OperatorEmail ?? "System")</td>
+                                    <td><span class="badge badge-@(e.Outcome == "Succeeded" ? "ok" : e.Outcome == "Denied" ? "warn" : "danger")">@e.Outcome</span></td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+        </div>
+
+        <div>
+            <section class="panel" aria-labelledby="actions-heading">
+                <div class="panel-head"><h2 id="actions-heading">Quick actions</h2></div>
+                <div class="quick-actions">
+                    <a class="quick-action" asp-page="/Licensing/Grant">
+                        <span class="metric-icon"><ui-icon name="gift" /></span>
+                        <span class="quick-action-text"><strong>Grant a plan</strong><span>Comp, invoice or partner deal</span></span>
+                        <ui-icon name="chevron-right" />
+                    </a>
+                    <a class="quick-action" asp-page="/Licensing/Keys">
+                        <span class="metric-icon"><ui-icon name="key" /></span>
+                        <span class="quick-action-text"><strong>Issue a licence key</strong><span>Signed key for an installation</span></span>
+                        <ui-icon name="chevron-right" />
+                    </a>
+                    <a class="quick-action" asp-page="/Support/Index">
+                        <span class="metric-icon tone-warn"><ui-icon name="life-buoy" /></span>
+                        <span class="quick-action-text"><strong>Support queue</strong><span>@d.OpenSupportRequests open request@(d.OpenSupportRequests == 1 ? "" : "s")</span></span>
+                        <ui-icon name="chevron-right" />
+                    </a>
+                    <a class="quick-action" asp-page="/Operations/Index">
+                        <span class="metric-icon tone-info"><ui-icon name="activity" /></span>
+                        <span class="quick-action-text"><strong>Operations</strong><span>Outbox, reconciliation and retries</span></span>
+                        <ui-icon name="chevron-right" />
+                    </a>
+                </div>
+            </section>
+
+            <p class="subtle small-print" title="@d.GeneratedUtc.ToString("u")">Data generated @UiFormat.RelativeTime(d.GeneratedUtc).ToLowerInvariant()</p>
+        </div>
     </div>
 }

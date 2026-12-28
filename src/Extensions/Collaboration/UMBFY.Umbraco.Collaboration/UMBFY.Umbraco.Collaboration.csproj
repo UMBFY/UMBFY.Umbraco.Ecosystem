@@ -5,26 +5,24 @@
     <RootNamespace>UMBFY.Umbraco.Collaboration</RootNamespace>
     <AssemblyName>UMBFY.Umbraco.Collaboration</AssemblyName>
     <IsPackable>true</IsPackable>
-    <Version>1.0.2</Version>
-    <AssemblyVersion>1.0.2.0</AssemblyVersion>
-    <FileVersion>1.0.2.0</FileVersion>
+    <Version>2.0.0-preview.2</Version>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <FileVersion>2.0.0.0</FileVersion>
     <InformationalVersion>$(Version)</InformationalVersion>
     <Company>UMBFY</Company>
     <Authors>UMBFY</Authors>
     <Copyright>Copyright © UMBFY</Copyright>
     <PackageId>UMBFY.Umbraco.Collaboration</PackageId>
+    <!-- MIT on purpose: this package gates no paid feature and everything depends on it. -->
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Title>UMBFY Collaboration for Umbraco</Title>
     <Description>UMBFY Collaboration adds real-time presence, editing awareness, change notifications, and conflict prevention to the Umbraco backoffice for Umbraco CMS 17.x and 18.x. Redis is optional for multi-node hosts.</Description>
     <PackageTags>umbraco;umbraco-marketplace;collaboration;presence;realtime;backoffice;umbraco-v17;umbraco-v18;UMBFY</PackageTags>
-    <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/Collaboration</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem</RepositoryUrl>
-    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://www.umbfy.com</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageReleaseNotes>See CHANGELOG.md</PackageReleaseNotes>
     <PackageIcon>icon.png</PackageIcon>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageOutputPath>$(RepoRoot)artifacts/packages/Collaboration/</PackageOutputPath>
-    <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
@@ -38,6 +36,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="UMBFY.Umbraco.Collaboration.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Umbraco.Cms.Core" />
     <PackageReference Include="Umbraco.Cms.Infrastructure" />
     <PackageReference Include="Umbraco.Cms.Web.Common" />
@@ -46,8 +48,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Shared is a required published NuGet dependency. Hub is optional and must not be a package dependency. -->
+    <!--
+      Shared and Hub are published NuGet dependencies, so installing this package also installs the UMBFY Hub
+      (backoffice section, portal connection, licences, updates). Code talks to Hub only through Shared contracts
+      (IUmbfyLicenseContext, AddUmbfyPackage); the architecture tests fail if package code uses a Hub type.
+    -->
     <ProjectReference Include="..\..\..\Shared\UMBFY.Umbraco.Shared\UMBFY.Umbraco.Shared.csproj" />
+    <ProjectReference Include="..\..\Hub\UMBFY.Umbraco.Hub\UMBFY.Umbraco.Hub.csproj" />
   </ItemGroup>
 
   <ItemGroup>

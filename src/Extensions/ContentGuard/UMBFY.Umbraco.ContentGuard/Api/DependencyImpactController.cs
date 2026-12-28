@@ -6,6 +6,7 @@ using UMBFY.Umbraco.ContentGuard.Api.Models;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Model;
 using UMBFY.Umbraco.ContentGuard.Findings;
 using UMBFY.Umbraco.ContentGuard.Impact;
+using UMBFY.Umbraco.ContentGuard.Licensing;
 using UMBFY.Umbraco.ContentGuard.WhereUsed;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
@@ -20,15 +21,18 @@ namespace UMBFY.Umbraco.ContentGuard.Api;
 public sealed class DependencyImpactController : ManagementApiControllerBase
 {
     private readonly IDependencyImpactService _impact;
+    private readonly IContentGuardEntitlements _entitlements;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
     private readonly ILogger<DependencyImpactController> _logger;
 
     public DependencyImpactController(
         IDependencyImpactService impact,
+        IContentGuardEntitlements entitlements,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
         ILogger<DependencyImpactController> logger)
     {
         _impact = impact;
+        _entitlements = entitlements;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
         _logger = logger;
     }
@@ -76,6 +80,14 @@ public sealed class DependencyImpactController : ManagementApiControllerBase
 
         try
         {
+            // Impact analysis is a paid capability.
+            ContentGuardEntitlement entitlement = await _entitlements
+                .EvaluateAsync(ContentGuardCapabilities.Impact, cancellationToken)
+                .ConfigureAwait(false);
+            IActionResult? denied = ContentGuardLicenseResponses.DeniedIfNotEntitled(entitlement);
+            if (denied is not null)
+                return denied;
+
             var options = DependencyImpactQueryOptions.Create(
                 rootKey,
                 kind,

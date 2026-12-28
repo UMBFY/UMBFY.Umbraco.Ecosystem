@@ -2,32 +2,57 @@
 @model UMBFY.Ecosystem.Admin.Pages.Commerce.Subscriptions.DetailsModel
 @inject AdminSession AdminSession
 @{
-    ViewData["Title"] = "Subscription";
+    ViewData["Title"] = Model.Item?.ProductName ?? "Subscription";
 }
 
-<p><a asp-page="./Index">← Subscriptions</a></p>
-@if (!string.IsNullOrWhiteSpace(Model.Message))
-{
-    <div class="success-banner">@Model.Message</div>
-}
+<a class="back-link" asp-page="./Index"><ui-icon name="arrow-left" /> Subscriptions</a>
+
+<ui-alert tone="success" message="@Model.Message" />
 @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
 {
-    <div class="error-banner">@Model.ErrorMessage</div>
+    <ui-alert tone="danger" message="@Model.ErrorMessage" />
 }
 else if (Model.Item is not null)
 {
     var s = Model.Item;
-    <div class="panel">
-        <h2>@(s.ProductName ?? "Subscription")</h2>
-        <p class="muted">@s.OrganizationName · @s.Status · Provider @s.Provider</p>
-        <p>Entitlement: @(s.EntitlementStatus ?? "—") · Reconciliation: @(s.ReconciliationRequired ? s.ReconciliationHint ?? "Required" : "OK")</p>
+    @if (s.ReconciliationRequired)
+    {
+        <ui-alert tone="warning" message="@($"Reconciliation required: {s.ReconciliationHint ?? "local state differs from the payment provider."}")" />
+    }
+    <div class="dash-grid">
+        <section class="panel" aria-labelledby="sub-heading">
+            <div class="panel-head">
+                <h2 id="sub-heading">Subscription</h2>
+                <ui-status value="@s.Status" />
+            </div>
+            <dl class="kv-list">
+                <dt>Organization</dt>
+                <dd><a asp-page="/Organizations/Details" asp-route-id="@s.OrganizationId">@(s.OrganizationName ?? s.OrganizationId.ToString())</a></dd>
+                <dt>Product</dt><dd>@(s.ProductName ?? "—")</dd>
+                <dt>Plan</dt><dd>@(s.PlanName ?? "—")</dd>
+                <dt>Provider</dt><dd>@s.Provider</dd>
+                <dt>Period end</dt><dd>@(s.CurrentPeriodEndUtc?.ToString("d MMM yyyy") ?? "—")</dd>
+                <dt>Entitlement</dt><dd>@if (s.EntitlementStatus is null) { <span class="subtle">—</span> } else { <ui-status value="@s.EntitlementStatus" /> }</dd>
+                <dt>Reconciliation</dt><dd>@if (s.ReconciliationRequired) { <ui-status value="Required" tone="warn" /> } else { <span>In sync</span> }</dd>
+            </dl>
+        </section>
         @if (AdminSession.CanMutateFinance)
         {
-            <form method="post" asp-page-handler="Reconcile" class="toolbar">
-                @Html.AntiForgeryToken()
-                <div class="form-field"><label for="reason">Reason</label><input id="reason" name="reason" class="form-control" /></div>
-                <button type="submit" class="btn btn-primary">Reconcile</button>
-            </form>
+            <aside>
+                <section class="panel" aria-labelledby="reconcile-heading">
+                    <div class="panel-head"><h2 id="reconcile-heading">Reconcile</h2></div>
+                    <p class="muted">Re-reads the subscription from the provider and repairs local state and entitlements.</p>
+                    <form method="post" asp-page-handler="Reconcile" class="form-stack">
+                        @Html.AntiForgeryToken()
+                        <div class="form-field">
+                            <label for="reason">Reason</label>
+                            <input id="reason" name="reason" class="form-control" />
+                            <p class="form-hint">Recorded in the audit log.</p>
+                        </div>
+                        <div class="form-actions"><button type="submit" class="btn btn-primary"><ui-icon name="refresh" /> Reconcile</button></div>
+                    </form>
+                </section>
+            </aside>
         }
     </div>
 }

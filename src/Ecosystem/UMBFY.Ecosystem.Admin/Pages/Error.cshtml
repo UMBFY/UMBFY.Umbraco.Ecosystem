@@ -5,7 +5,7 @@
     Layout = "_AuthLayout";
 }
 <div class="auth-card">
-    <h1>Something went wrong</h1>
-    <p class="muted">An error occurred while processing your request.</p>
-    <a class="btn btn-primary" asp-page="/Dashboard/Index">Back to dashboard</a>
+    <ui-empty icon="alert-triangle" title="Something went wrong" message="An error occurred while processing your request. It has been logged." level="1">
+        <a class="btn btn-primary" asp-page="/Dashboard/Index">Back to dashboard</a>
+    </ui-empty>
 </div>

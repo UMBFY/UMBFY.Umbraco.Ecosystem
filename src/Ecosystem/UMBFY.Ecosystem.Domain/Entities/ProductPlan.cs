@@ -27,6 +27,19 @@ public sealed class ProductPlan
     /// <summary>JSON array of marketing feature bullets. Not used for authorization.</summary>
     public string? FeaturesJson { get; set; }
 
+    /// <summary>
+    /// JSON array of the package feature keys the plan includes (e.g. Starter Kit blocks, modules, looks and kits).
+    /// Null means the plan does not restrict features: the whole package is licensed. Sent to installations with
+    /// their licences and enforced by the package.
+    /// </summary>
+    public string? CapabilitiesJson { get; set; }
+
+    /// <summary>
+    /// JSON object of allowance key to total number (<c>{"content-studio.pages":5}</c>). An allowance is a lifetime
+    /// total for a website, not a monthly one. A key that is missing is not limited on this plan.
+    /// </summary>
+    public string? AllowancesJson { get; set; }
+
     /// <summary>When true, customer portal shows contact-sales instead of checkout.</summary>
     public bool RequiresManualProvisioning { get; set; }
 

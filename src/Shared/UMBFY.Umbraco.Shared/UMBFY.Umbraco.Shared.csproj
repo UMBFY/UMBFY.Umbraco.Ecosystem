@@ -3,21 +3,21 @@
     <RootNamespace>UMBFY.Umbraco.Shared</RootNamespace>
     <AssemblyName>UMBFY.Umbraco.Shared</AssemblyName>
     <IsPackable>true</IsPackable>
-    <Version>1.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
+    <Version>1.2.0</Version>
+    <!-- Stays at the oldest Shared that packages accept (UmbfySharedDependencyRange in scripts/common.ps1). NuGet installs
+         that one when nothing asks for more, and .NET does not load an assembly older than the one built against. -->
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.2.0.0</FileVersion>
     <InformationalVersion>$(Version)</InformationalVersion>
     <PackageId>UMBFY.Umbraco.Shared</PackageId>
+    <!-- MIT on purpose: this package gates no paid feature and everything depends on it. -->
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Title>UMBFY Shared for Umbraco</Title>
     <Description>Shared abstractions, licensing entitlements SDK, and package-registry contracts for independently installable UMBFY Umbraco packages. Package-specific logic does not belong here.</Description>
     <PackageTags>umbraco;umbraco-cms;umbfy;shared;licensing;entitlements;package-registry</PackageTags>
-    <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Shared</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem</RepositoryUrl>
-    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://www.umbfy.com</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageOutputPath>$(RepoRoot)artifacts/packages/Shared/</PackageOutputPath>
-    <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>

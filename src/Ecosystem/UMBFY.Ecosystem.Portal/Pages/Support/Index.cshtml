@@ -1,67 +1,75 @@
 @page "/support"
 @model UMBFY.Ecosystem.Portal.Pages.Support.IndexModel
-@{ ViewData["Title"] = "Support";
- }
+@{
+    ViewData["Title"] = "Support";
+}
 <div class="page-header">
     <div>
-        <p class="eyebrow">Help</p>
         <h1>Support</h1>
-        <p class="lede">Report issues, request features, and track submissions for this organization.</p>
+        <p>Report issues, request features, and track your organization's requests.</p>
     </div>
 </div>
-<div class="action-row">
-    <a class="btn btn-primary" asp-page="/Support/New" asp-route-type="Bug">Report an issue</a>
-    <a class="btn btn-secondary" asp-page="/Support/New" asp-route-type="FeatureRequest">Request a feature</a>
-    <a class="btn btn-secondary" asp-page="/Support/New" asp-route-type="GeneralFeedback">Send feedback</a>
+
+<div class="quick-actions quick-actions-row">
+    <a class="quick-action" asp-page="/Support/New" asp-route-type="Bug">
+        <span class="metric-icon tone-danger"><ui-icon name="alert-triangle" /></span>
+        <span class="quick-action-text"><strong>Report an issue</strong><span>Something isn't working</span></span>
+        <ui-icon name="chevron-right" />
+    </a>
+    <a class="quick-action" asp-page="/Support/New" asp-route-type="FeatureRequest">
+        <span class="metric-icon tone-info"><ui-icon name="zap" /></span>
+        <span class="quick-action-text"><strong>Request a feature</strong><span>Tell us what would help</span></span>
+        <ui-icon name="chevron-right" />
+    </a>
+    <a class="quick-action" asp-page="/Support/New" asp-route-type="GeneralFeedback">
+        <span class="metric-icon"><ui-icon name="message" /></span>
+        <span class="quick-action-text"><strong>Send feedback</strong><span>Anything else on your mind</span></span>
+        <ui-icon name="chevron-right" />
+    </a>
 </div>
+
+<h2 class="section-title section-gap">Your requests</h2>
 @if (Model.HasError)
 {
-    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+    <partial name="_ErrorState" model="Model.ErrorMessage" />
 }
 else if (Model.Submissions.Count == 0)
 {
-    <div class="state-panel state-empty">
-        <h2>No support submissions yet</h2>
-        <p>Use the actions above when you need help from UMBFY.</p>
-    </div>
+    <ui-empty icon="life-buoy" title="No support requests yet" message="Use the options above whenever you need help from UMBFY." />
 }
 else
 {
-    <div class="table-wrap desktop-only">
-        <table class="data-table">
-            <thead>
-                <tr>
-                    <th scope="col">Title</th>
-                    <th scope="col">Package</th>
-                    <th scope="col">Installation</th>
-                    <th scope="col">Type</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Updated</th>
-                </tr>
-            </thead>
-            <tbody>
-            @foreach (var s in Model.Submissions)
-            {
-                <tr>
-                    <td><a asp-page="/Support/Details" asp-route-id="@s.Id">@s.Title</a></td>
-                    <td>@(s.PackageId ?? "-")</td>
-                    <td>@(s.InstallationId?.ToString("D")[..8] ?? "-")</td>
-                    <td>@s.Type</td>
-                    <td>@await Html.PartialAsync("_StatusBadge", @PortalDisplay.SupportStatusLabel(s.Status))</td>
-                    <td>@PortalDisplay.RelativeTime(s.UpdatedUtc)</td>
-                </tr>
-            }
-            </tbody>
-        </table>
-    </div>
-    <div class="card-grid mobile-only">
-    @foreach (var s in Model.Submissions)
-    {
-        <article class="soft-card">
-            <h3><a asp-page="/Support/Details" asp-route-id="@s.Id">@s.Title</a></h3>
-            <p class="muted">@s.Type | @(s.PackageId ?? "General")</p>
-            <div>@await Html.PartialAsync("_StatusBadge", @PortalDisplay.SupportStatusLabel(s.Status))</div>
-        </article>
-    }
+    <div class="panel panel-flush">
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Request</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Package</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Updated</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var s in Model.Submissions)
+                {
+                    <tr>
+                        <td>
+                            <a class="item-title" asp-page="/Support/Details" asp-route-id="@s.Id">@s.Title</a>
+                            @if (s.InstallationId is Guid installationId)
+                            {
+                                <div class="item-meta">Installation <span class="mono">@installationId.ToString("D")[..8]</span></div>
+                            }
+                        </td>
+                        <td class="nowrap">@UiFormat.Humanize(s.Type)</td>
+                        <td>@(s.PackageId ?? "General")</td>
+                        <td><partial name="_StatusBadge" model="@PortalDisplay.SupportStatusLabel(s.Status)" /></td>
+                        <td class="nowrap muted" title="@s.UpdatedUtc.ToString("u")">@PortalDisplay.RelativeTime(s.UpdatedUtc)</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
     </div>
 }

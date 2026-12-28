@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "project": {
+    "name": "UMBFY Umbraco Ecosystem",
+    "repository": "UMBFY/UMBFY.Umbraco.Ecosystem"
+  },
+  "source": {
+    "provider": "github",
+    "baseBranch": "develop",
+    "developmentBranch": "develop"
+  },
+  "technology": {
+    "detect": true,
+    "stacks": ["dotnet", "node"]
+  },
+  "applications": [
+    "src/Extensions",
+    "src/Shared",
+    "src/Platform",
+    "tests"
+  ],
+  "tasks": {
+    "provider": "github-issues",
+    "readyStatus": "Ready",
+    "iteration": "current",
+    "priorityOrder": ["P0", "P1", "P2", "P3"]
+  },
+  "agents": {
+    "defaultProvider": "codex-wsl",
+    "maxConcurrentTasks": 1
+  },
+  "ci": {
+    "provider": "umbfy",
+    "requireBuild": true,
+    "requireTests": true,
+    "exactCommitVerification": true
+  },
+  "pullRequests": {
+    "createDraft": true,
+    "autoMerge": false
+  },
+  "release": {
+    "autoProductionDeploy": false
+  },
+  "automation": {
+    "enabled": false
+  }
+}

@@ -363,6 +363,145 @@ public sealed class Hub12GoldenPathApiTests
         return new CatalogSlice(product.Id, plan.Id, price.Id, price.AmountMinor);
     }
 
+    [Fact]
+    public async Task PlanCapabilities_ReachTheInstallationLicence()
+    {
+        HttpClient client = _factory.CreateClient();
+        CatalogSlice catalog = await LoadActiveCatalogAsync();
+        AdminAuthDto admin = await LoginDemoOperatorAsync(client);
+        using HttpClient adminClient = Authed(admin.AccessToken);
+        string[] features = ["umbfy.component.team", "umbfy.module.blog"];
+        using (HttpResponseMessage set = await adminClient.PutAsJsonAsync(
+                   $"/api/admin/v1/plans/{catalog.PlanId}/capabilities",
+                   new { restrict = true, capabilities = features }))
+        {
+            Assert.Equal(HttpStatusCode.OK, set.StatusCode);
+            using JsonDocument plan = JsonDocument.Parse(await set.Content.ReadAsStringAsync());
+            Assert.Equal(features, plan.RootElement.GetProperty("capabilities").EnumerateArray().Select(e => e.GetString()!).ToArray());
+        }
+
+        try
+        {
+            AuthDto auth = await RegisterVerifyLoginAsync(
+                client,
+                $"caps-{Guid.NewGuid():N}@example.com",
+                "Caps User",
+                "Caps Org",
+                "Password12345!");
+            using HttpClient portal = Authed(auth.AccessToken);
+            CheckoutDto checkout = await StartAndCompletePaidCheckoutAsync(portal, auth.DefaultOrganizationId, catalog.PlanId, catalog.PriceId);
+            using HttpResponseMessage ents = await portal.GetAsync($"/api/portal/v1/organizations/{auth.DefaultOrganizationId}/entitlements");
+            List<EntitlementDto> entitlements = (await ents.Content.ReadFromJsonAsync<List<EntitlementDto>>(JsonOptions))!;
+            EntitlementDto entitlement = Assert.Single(entitlements, e => e.OrgSubscriptionId == checkout.SubscriptionId);
+
+            InstallDto installation = await RegisterInstallationAsync(client);
+            await ClaimInstallationViaActivationAsync(installation, auth);
+            using HttpResponseMessage assign = await portal.PostAsJsonAsync(
+                $"/api/portal/v1/organizations/{auth.DefaultOrganizationId}/entitlements/{entitlement.Id}/assignments",
+                new { installationId = installation.InstallationId });
+            Assert.Equal(HttpStatusCode.OK, assign.StatusCode);
+
+            using HttpClient hub = _factory.CreateClient();
+            hub.DefaultRequestHeaders.Add("X-UMBFY-Installation-Key", installation.InstallationKey.ToString("D"));
+            hub.DefaultRequestHeaders.Add("X-UMBFY-Installation-Credential", installation.Credential);
+            using HttpResponseMessage licenses = await hub.GetAsync($"/api/v1/installations/{installation.InstallationId:D}/licenses");
+            Assert.Equal(HttpStatusCode.OK, licenses.StatusCode);
+            using JsonDocument doc = JsonDocument.Parse(await licenses.Content.ReadAsStringAsync());
+            JsonElement license = Assert.Single(doc.RootElement.EnumerateArray());
+            Assert.Equal(features, license.GetProperty("capabilities").EnumerateArray().Select(e => e.GetString()!).ToArray());
+        }
+        finally
+        {
+            // Other tests share the seeded plan: back to "every feature".
+            using HttpResponseMessage reset = await adminClient.PutAsJsonAsync(
+                $"/api/admin/v1/plans/{catalog.PlanId}/capabilities",
+                new { restrict = false });
+            Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task StarterKitPlan_OffersItsFeatureCatalogue_AndAcceptsOnlyThoseKeys()
+    {
+        Guid planId;
+        Guid productId;
+        using (IServiceScope scope = _factory.Services.CreateScope())
+        {
+            EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            Product product = new()
+            {
+                Id = Guid.NewGuid(),
+                Sku = "SK-" + Guid.NewGuid().ToString("N")[..8],
+                Code = "starter-kit-" + Guid.NewGuid().ToString("N")[..8],
+                Name = "Starter Kit",
+                PackageId = "UMBFY.Umbraco.StarterKit",
+                Status = ProductCatalogStatus.Active,
+                CreatedUtc = now,
+                UpdatedUtc = now,
+            };
+            ProductPlan plan = new()
+            {
+                Id = Guid.NewGuid(),
+                ProductId = product.Id,
+                Code = "business",
+                Name = "Business",
+                EntitlementType = "Subscription",
+                Status = ProductPlanStatus.Active,
+                IsActive = true,
+                CreatedUtc = now,
+                UpdatedUtc = now,
+            };
+            db.Products.Add(product);
+            db.ProductPlans.Add(plan);
+            await db.SaveChangesAsync();
+            planId = plan.Id;
+            productId = product.Id;
+        }
+
+        HttpClient client = _factory.CreateClient();
+        AdminAuthDto admin = await LoginDemoOperatorAsync(client);
+        using HttpClient adminClient = Authed(admin.AccessToken);
+
+        using (HttpResponseMessage get = await adminClient.GetAsync($"/api/admin/v1/plans/{planId}"))
+        {
+            using JsonDocument plan = JsonDocument.Parse(await get.Content.ReadAsStringAsync());
+            Assert.Equal(JsonValueKind.Null, plan.RootElement.GetProperty("capabilities").ValueKind);
+            JsonElement[] catalog = plan.RootElement.GetProperty("capabilityCatalog").EnumerateArray().ToArray();
+            Assert.Contains(catalog, c => c.GetProperty("key").GetString() == "umbfy.component.team" && !c.GetProperty("core").GetBoolean());
+            Assert.Contains(catalog, c => c.GetProperty("key").GetString() == "umbfy.core.layout" && c.GetProperty("core").GetBoolean());
+            Assert.Contains(catalog, c => c.GetProperty("key").GetString() == "umbfy.kit.local-business" && c.GetProperty("requires").GetArrayLength() > 0);
+        }
+
+        using (HttpResponseMessage set = await adminClient.PutAsJsonAsync(
+                   $"/api/admin/v1/plans/{planId}/capabilities",
+                   new { restrict = true, capabilities = new[] { "umbfy.core.layout", "UMBFY.COMPONENT.TEAM" } }))
+        {
+            Assert.Equal(HttpStatusCode.OK, set.StatusCode);
+            using JsonDocument plan = JsonDocument.Parse(await set.Content.ReadAsStringAsync());
+            Assert.Equal(["umbfy.component.team"], plan.RootElement.GetProperty("capabilities").EnumerateArray().Select(e => e.GetString()!).ToArray());
+        }
+
+        // Customers see which features the plan includes (the portal's plan cards and comparison table).
+        AuthDto customer = await RegisterVerifyLoginAsync(client, $"plans-{Guid.NewGuid():N}@example.com", "Plans User", "Plans Org", "Password12345!");
+        using HttpClient portal = Authed(customer.AccessToken);
+        using (HttpResponseMessage plans = await portal.GetAsync($"/api/portal/v1/products/{productId}/plans"))
+        {
+            Assert.Equal(HttpStatusCode.OK, plans.StatusCode);
+            using JsonDocument doc = JsonDocument.Parse(await plans.Content.ReadAsStringAsync());
+            JsonElement[] capabilities = Assert.Single(doc.RootElement.EnumerateArray()).GetProperty("capabilities").EnumerateArray().ToArray();
+            Assert.Contains(capabilities, c => c.GetProperty("key").GetString() == "umbfy.component.team" && c.GetProperty("included").GetBoolean());
+            Assert.Contains(capabilities, c => c.GetProperty("key").GetString() == "umbfy.component.map" && !c.GetProperty("included").GetBoolean());
+            Assert.Contains(capabilities, c => c.GetProperty("key").GetString() == "umbfy.core.layout" && c.GetProperty("included").GetBoolean());
+        }
+
+        using HttpResponseMessage bad = await adminClient.PutAsJsonAsync(
+            $"/api/admin/v1/plans/{planId}/capabilities",
+            new { restrict = true, capabilities = new[] { "umbfy.component.does-not-exist" } });
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        Assert.Contains("Unknown feature", await bad.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
     private static async Task<CheckoutDto> StartAndCompletePaidCheckoutAsync(
         HttpClient authed,
         Guid organizationId,

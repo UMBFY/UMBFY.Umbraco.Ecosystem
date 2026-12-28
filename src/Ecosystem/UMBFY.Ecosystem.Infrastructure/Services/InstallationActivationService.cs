@@ -19,6 +19,7 @@ public sealed class InstallationActivationService : IInstallationActivationServi
 
     private readonly EcosystemDbContext _db;
     private readonly IPortalAuthorizationService _authz;
+    private readonly IFreePlanService _freePlans;
     private readonly EcosystemPortalOptions _portalOptions;
     private readonly EcosystemCommerceOptions _commerceOptions;
 
@@ -26,10 +27,12 @@ public sealed class InstallationActivationService : IInstallationActivationServi
         EcosystemDbContext db,
         IPortalAuthorizationService authz,
         IOptions<EcosystemPortalOptions> portalOptions,
-        IOptions<EcosystemCommerceOptions> commerceOptions)
+        IOptions<EcosystemCommerceOptions> commerceOptions,
+        IFreePlanService freePlans)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
         _authz = authz ?? throw new ArgumentNullException(nameof(authz));
+        _freePlans = freePlans ?? throw new ArgumentNullException(nameof(freePlans));
         _portalOptions = portalOptions?.Value ?? throw new ArgumentNullException(nameof(portalOptions));
         _commerceOptions = commerceOptions?.Value ?? throw new ArgumentNullException(nameof(commerceOptions));
     }
@@ -191,7 +194,7 @@ public sealed class InstallationActivationService : IInstallationActivationServi
 
         string codeHash = HashCode(rawCode.Trim());
         IExecutionStrategy strategy = _db.Database.CreateExecutionStrategy();
-        return await strategy.ExecuteAsync(async () =>
+        InstallationActivationConfirmResult result = await strategy.ExecuteAsync(async () =>
         {
             await using IDbContextTransaction transaction = await _db.Database
                 .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
@@ -285,6 +288,23 @@ public sealed class InstallationActivationService : IInstallationActivationServi
                     .ConfigureAwait(false);
             }
 
+            // The other order: the plan was bought or granted before this site existed, so its
+            // capacity has been sitting unused. Re-raising the activation of each live entitlement
+            // lets the outbox put this site to work the same way it would have at purchase. The
+            // handler only assigns what is unassigned, so re-raising costs nothing when there is
+            // nothing to do.
+            List<Guid> liveEntitlementIds = await _db.Entitlements
+                .Where(x => x.OrganizationId == organizationId
+                    && x.SourceType != EntitlementSourceType.FreePlan
+                    && (x.Status == EntitlementStatus.Active || x.Status == EntitlementStatus.Grace))
+                .Select(x => x.Id)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+            foreach (Guid liveEntitlementId in liveEntitlementIds)
+            {
+                CommercialOutboxHelper.EnqueueEntitlementActivated(_db, liveEntitlementId, now);
+            }
+
             await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 
@@ -295,6 +315,11 @@ public sealed class InstallationActivationService : IInstallationActivationServi
                 Status = InstallationActivationStatusNames.Connected,
             };
         }).ConfigureAwait(false);
+
+        // After the link is saved: linking must not fail because of a free licence, and the next heartbeat adds
+        // whatever is missing.
+        await _freePlans.EnsureAsync(result.InstallationId, cancellationToken).ConfigureAwait(false);
+        return result;
     }
 
     public async Task<InstallationActivationStatusDto> PollActivationStatusAsync(

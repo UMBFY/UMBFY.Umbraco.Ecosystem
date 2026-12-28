@@ -1,0 +1,4 @@
+@* Packaged RelatedContent view. Override by placing a file at the same path in your site (or a {Variant}.cshtml next to it). *@
+@model UMBFY.Umbraco.StarterKit.Components.Marketing.MarketingRenderModel<UMBFY.Umbraco.StarterKit.Components.Marketing.RelatedContentSection>
+@inject UMBFY.Umbraco.StarterKit.Components.Marketing.IMarketingMarkupRenderer Renderer
+@Html.Raw(Renderer.RenderRelated(Model))

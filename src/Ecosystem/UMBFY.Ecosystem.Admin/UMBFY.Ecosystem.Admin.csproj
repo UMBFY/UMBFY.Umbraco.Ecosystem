@@ -6,8 +6,17 @@
     <Description>Standalone UMBFY operations admin portal.</Description>
     <IsPackable>false</IsPackable>
     <NoWarn>$(NoWarn);NETSDK1086</NoWarn>
+    <!-- Out-of-process hosting. ANCM's in-process model loads CoreCLR into the IIS worker
+         process, and only ONE in-process app may run per application pool: a second one fails to
+         start with "Only one inprocess application is allowed per IIS application pool" and the
+         site serves HTTP 500.30. api.umbfy.com, portal.umbfy.com and ops.umbfy.com share a single
+         pool on the shared plan, which has no memory headroom for three, so all three run
+         out-of-process behind IIS as a reverse proxy. Costs a loopback hop per request; revisit
+         when the control plane moves off shared hosting and each host can have its own pool. -->
+    <AspNetCoreHostingModel>OutOfProcess</AspNetCoreHostingModel>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\UMBFY.Ecosystem.Application\UMBFY.Ecosystem.Application.csproj" />
+    <ProjectReference Include="..\UMBFY.Ecosystem.Ui\UMBFY.Ecosystem.Ui.csproj" />
   </ItemGroup>
 </Project>

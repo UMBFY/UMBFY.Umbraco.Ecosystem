@@ -1,0 +1,78 @@
+using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Services;
+
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+
+builder.CreateUmbracoBuilder()
+    .AddBackOffice()
+    .AddWebsite()
+    .AddComposers()
+    .Build();
+
+WebApplication app = builder.Build();
+
+await app.BootUmbracoAsync();
+
+app.MapGet("/__umbfy/validation/runtime", (IRuntimeState runtime) => Results.Json(new
+{
+    runtimeLevel = runtime.Level.ToString(),
+    isRun = runtime.Level == RuntimeLevel.Run
+}));
+
+app.MapGet("/__umbfy/validation/inventory", async (
+    IContentTypeService contentTypes,
+    IContentService content,
+    IMediaService media,
+    ITemplateService templates) =>
+{
+    string[] docTypes = contentTypes.GetAll().Select(t => t.Alias).OrderBy(a => a, StringComparer.Ordinal).ToArray();
+    IEnumerable<Umbraco.Cms.Core.Models.ITemplate> allTemplates =
+        await templates.GetAllAsync(Array.Empty<Guid>()).ConfigureAwait(false);
+    string[] templateAliases = allTemplates.Select(t => t.Alias).OrderBy(a => a, StringComparer.Ordinal).ToArray();
+
+    int contentTotal = 0;
+    int mediaTotal = 0;
+    try { contentTotal = content.GetRootContent()?.Count() ?? 0; } catch { /* empty */ }
+    try { mediaTotal = media.GetRootMedia()?.Count() ?? 0; } catch { /* empty */ }
+
+    string[] forbiddenAliases =
+    [
+        "home", "article", "articleList", "author", "authorList", "contact", "contentPage", "error", "search", "xmlSitemap"
+    ];
+    string[] forbiddenTemplates =
+    [
+        "home", "article", "articleList", "author", "authorList", "contact", "content", "error", "master", "search", "xMLSitemap"
+    ];
+
+    string[] unexpectedDocTypes = docTypes
+        .Where(a => forbiddenAliases.Contains(a, StringComparer.OrdinalIgnoreCase))
+        .ToArray();
+    string[] unexpectedTemplates = templateAliases
+        .Where(a => forbiddenTemplates.Contains(a, StringComparer.OrdinalIgnoreCase))
+        .ToArray();
+
+    return Results.Json(new
+    {
+        documentTypeAliases = docTypes,
+        templateAliases,
+        rootContentCount = contentTotal,
+        rootMediaCount = mediaTotal,
+        cleanStarterKitDetected = unexpectedDocTypes.Length > 0 || unexpectedTemplates.Length > 0,
+        unexpectedDocumentTypes = unexpectedDocTypes,
+        unexpectedTemplates
+    });
+});
+
+app.UseUmbraco()
+    .WithMiddleware(u =>
+    {
+        u.UseBackOffice();
+        u.UseWebsite();
+    })
+    .WithEndpoints(u =>
+    {
+        u.UseBackOfficeEndpoints();
+        u.UseWebsiteEndpoints();
+    });
+
+await app.RunAsync();

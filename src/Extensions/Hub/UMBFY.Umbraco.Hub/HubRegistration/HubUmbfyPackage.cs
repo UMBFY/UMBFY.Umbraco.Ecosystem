@@ -10,7 +10,7 @@ public sealed class HubUmbfyPackage : IUmbfyPackage
     public string Name => "UMBFY Hub";
 
     public string Description =>
-        "Shared backoffice home for UMBFY Umbraco packages. Discovers installed packages and provides ecosystem overview.";
+        "The UMBFY section: installed packages, licences, updates, settings and support in one place.";
 
     public string Version => UmbfyPackageVersion.FromType(typeof(HubUmbfyPackage));
 

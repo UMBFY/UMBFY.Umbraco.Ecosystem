@@ -1,0 +1,43 @@
+# Line endings.
+#
+# Without this file the repository has no normalisation at all, so a Windows checkout turns
+# LF-committed files into CRLF. Five StarterKit tests compare a committed file against a string
+# literal containing \n, and they fail on the self-hosted Windows runner for that reason alone —
+# taking `ci` and `starter-kit-cms-validation` with them. The latter runs `dotnet test` as a gate
+# before it installs anything, so it never reached its real work.
+#
+# `eol=lf` makes the working tree LF on every platform, which is what those tests expect and what
+# the .NET and Node toolchains here are happy with.
+
+* text=auto eol=lf
+
+# Build-regenerated. The build rewrites these with its own endings, and scripts/guard-commit.sh
+# blocks staging them, so normalising them would only create churn. -text keeps git out of them.
+**/appsettings-schema.Umbraco.Cms.json -text
+**/umbraco-package-schema.json         -text
+
+# Windows-only scripts. These are already LF-safe for PowerShell, but batch files are not: cmd.exe
+# can mis-parse a .bat/.cmd with LF endings, so pin those to CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary. `text=auto` detects these correctly on its own; stating them removes the guesswork and
+# stops a future diff or merge driver treating one as text.
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.webp binary
+*.pdf  binary
+*.zip  binary
+*.nupkg binary
+*.woff  binary
+*.woff2 binary
+*.ttf   binary
+*.eot   binary
+*.otf   binary
+*.snk   binary
+*.pfx   binary
+
+# SVG is text and benefits from diffing, so it is deliberately not listed as binary.

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://marketplace.umbraco.com/umbraco-marketplace-schema.json",
+  "AuthorDetails": {
+    "Name": "UMBFY",
+    "Description": "UMBFY Umbraco packages. Authors: krishparmar, UMBFY.",
+    "Url": "https://www.umbfy.com",
+    "SyncContributorsFromRepository": false,
+    "Contributors": [
+      {
+        "Name": "krishparmar",
+        "Url": "https://www.umbfy.com"
+      },
+      {
+        "Name": "UMBFY",
+        "Url": "https://www.umbfy.com"
+      }
+    ]
+  },
+  "Category": "Editor Tools",
+  "LicenseTypes": [
+    "Free"
+  ],
+  "IssueTrackerUrl": "https://www.umbfy.com",
+  "DocumentationUrl": "https://www.umbfy.com",
+  "PackageType": "Package",
+  "Title": "UMBFY Property Rules",
+  "Description": "Show, hide, disable, make read-only or conditionally require any Document Type or Element Type property, based on the value of other properties. No code. The editor reacts as you type, and the conditional mandatory is enforced again on the server at publish, so a hidden property can never block publishing. Works in Block List, Block Grid, nested blocks, block settings and culture variants. Free and standalone for Umbraco CMS 17 and 18: no account, no licence key, no external service.",
+  "Tags": [
+    "umbraco",
+    "umbraco-cms",
+    "umbfy",
+    "property-rules",
+    "conditional",
+    "conditional-visibility",
+    "conditional-validation",
+    "validation",
+    "property-editor",
+    "document-type",
+    "element-type",
+    "block-grid",
+    "block-list",
+    "no-code",
+    "free",
+    "editor-experience"
+  ],
+  "VersionDependencyMode": "SemVer",
+  "Screenshots": []
+}

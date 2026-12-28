@@ -1,0 +1,24 @@
+@*
+    Renders the model-state errors a handler produced before it did `return Page()`.
+
+    Without this the portal's forms fail in total silence: a page that branches on
+    `ModelState.IsValid` re-renders itself, the password field comes back empty because it carries no
+    `value`, and nothing anywhere says why. Registration with an 11-character password looked exactly
+    like a page that had ignored the click.
+
+    Rendered conditionally rather than with `asp-validation-summary`, whose empty form still emits a
+    container and relies on a `.validation-summary-valid { display: none }` rule this portal does not
+    ship.
+*@
+@if (!ViewData.ModelState.IsValid)
+{
+    <div class="alert alert-danger" role="alert">
+        <ui-icon name="alert-circle" />
+        <ul class="alert-list">
+            @foreach (Microsoft.AspNetCore.Mvc.ModelBinding.ModelError error in ViewData.ModelState.Values.SelectMany(state => state.Errors))
+            {
+                <li>@(string.IsNullOrWhiteSpace(error.ErrorMessage) ? "This value is not valid." : error.ErrorMessage)</li>
+            }
+        </ul>
+    </div>
+}

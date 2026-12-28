@@ -1,8 +1,13 @@
 import type { UmbEntryPointOnInit, UmbEntryPointOnUnload } from "@umbraco-cms/backoffice/extension-api";
+import { UmbfyHostedPackagesController } from "../shell/hosted-packages.js";
 
-export const onInit: UmbEntryPointOnInit = (_host, _extensionRegistry) => {
-  // Manifests are registered via the bundle; entrypoint reserved for future boot wiring.
+let packages: UmbfyHostedPackagesController | undefined;
+
+export const onInit: UmbEntryPointOnInit = (host, extensionRegistry) => {
+  packages ??= new UmbfyHostedPackagesController(host, extensionRegistry);
 };
 
-export const onUnload: UmbEntryPointOnUnload = (_host, _extensionRegistry) => {
+export const onUnload: UmbEntryPointOnUnload = () => {
+  packages?.destroy();
+  packages = undefined;
 };

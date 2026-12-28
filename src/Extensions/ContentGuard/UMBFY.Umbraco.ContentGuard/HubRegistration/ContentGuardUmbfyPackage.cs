@@ -15,7 +15,7 @@ public sealed class ContentGuardUmbfyPackage : IUmbfyPackage
 
     public string? Icon => ContentGuardConstants.StaticAssetsPath + "assets/umbfy-content-guard-icon.png";
 
-    public string? DocumentationUrl => "https://docs.umbfy.com/content-guard/";
+    public string? DocumentationUrl => "https://www.umbfy.com";
 
     public UmbfyPackageStatus Status => UmbfyPackageStatus.Active;
 

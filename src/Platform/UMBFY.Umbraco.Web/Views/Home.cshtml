@@ -1,6 +1,15 @@
-﻿@using Umbraco.Cms.Web.Common.PublishedModels;
-@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<ContentModels.Home>
-@using ContentModels = Umbraco.Cms.Web.Common.PublishedModels;
+﻿@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage
 @{
 	Layout = null;
 }
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<title>@(Model?.Name ?? "UMBFY validation host")</title>
+</head>
+<body>
+	<h1>@(Model?.Name ?? "UMBFY validation host")</h1>
+	<p>Vanilla Umbraco host — no third-party starter kit content.</p>
+</body>
+</html>

@@ -6,6 +6,8 @@
     <RazorCompileOnBuild>false</RazorCompileOnBuild>
     <RazorCompileOnPublish>false</RazorCompileOnPublish>
     <RootNamespace>UMBFY.Umbraco.Web</RootNamespace>
+    <!-- Local Web validation/pilot host includes OpenAI by default; pack/publish can set false. -->
+    <IncludeContentStudioOpenAi Condition="'$(IncludeContentStudioOpenAi)' == ''">true</IncludeContentStudioOpenAi>
   </PropertyGroup>
 
   <PropertyGroup>
@@ -14,17 +16,12 @@
     <UmbracoAppLocalIcuVersion Condition="'$(UmbracoAppLocalIcuVersion)' == ''">72.1.0.3</UmbracoAppLocalIcuVersion>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(IncludeCleanStarterKit)' == 'false'">
-    <NuGetLockFilePath>$(MSBuildProjectDirectory)/packages.$(UmbracoChannel).noclean.lock.json</NuGetLockFilePath>
-  </PropertyGroup>
-
   <!-- Production images build with -p:IncludeDockerE2e=false so the disposable E2E control surface is not compiled in. -->
   <ItemGroup Condition="'$(IncludeDockerE2e)' == 'false'">
     <Compile Remove="DockerE2e/**" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Clean" Condition="'$(IncludeCleanStarterKit)' != 'false'" />
     <PackageReference Include="Umbraco.Cms" />
     <PackageReference Include="Umbraco.Cms.DevelopmentMode.Backoffice" />
     <!--
@@ -36,6 +33,8 @@
     <PackageReference Include="Umbraco.Cms.Infrastructure" />
     <PackageReference Include="Umbraco.Cms.Web.Common" />
     <PackageReference Include="Umbraco.Cms.Api.Management" />
+    <!-- Security pin, see Directory.Packages.props. Host only; never in a packed extension. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(UmbracoUseAppLocalIcu)' == 'true'">
@@ -50,7 +49,19 @@
     <ProjectReference Include="..\..\Extensions\MediaOrder\UMBFY.Umbraco.MediaOrder\UMBFY.Umbraco.MediaOrder.csproj" />
     <ProjectReference Include="..\..\Extensions\Collaboration\UMBFY.Umbraco.Collaboration\UMBFY.Umbraco.Collaboration.csproj" />
     <ProjectReference Include="..\..\Extensions\ContentGuard\UMBFY.Umbraco.ContentGuard\UMBFY.Umbraco.ContentGuard.csproj" />
-    <ProjectReference Include="..\..\Extensions\EnvironmentManager\UMBFY.Umbraco.EnvironmentManager\UMBFY.Umbraco.EnvironmentManager.csproj" />
+    <ProjectReference Include="..\..\Extensions\SiteTransfer\UMBFY.Umbraco.SiteTransfer\UMBFY.Umbraco.SiteTransfer.csproj" />
+    <ProjectReference Include="..\..\Extensions\StarterKit\UMBFY.Umbraco.StarterKit\UMBFY.Umbraco.StarterKit.csproj" />
+    <ProjectReference Include="..\..\Extensions\ContentStudio\UMBFY.Umbraco.ContentStudio\UMBFY.Umbraco.ContentStudio.csproj" />
+    <ProjectReference Include="..\..\Extensions\PropertyRules\UMBFY.Umbraco.PropertyRules\UMBFY.Umbraco.PropertyRules.csproj" />
+  </ItemGroup>
+
+  <!-- AI providers stay on the host graph only (ADR-0027); never add to ContentStudio.csproj. -->
+  <ItemGroup Condition="'$(IncludeContentStudioOpenAi)' == 'true'">
+    <ProjectReference Include="..\..\Extensions\ContentStudio\UMBFY.Umbraco.ContentStudio.AI.OpenAI\UMBFY.Umbraco.ContentStudio.AI.OpenAI.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(IncludeContentStudioOpenAiCompatible)' == 'true'">
+    <ProjectReference Include="..\..\Extensions\ContentStudio\UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible\UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible.csproj" />
+    <ProjectReference Include="..\..\Extensions\ContentStudio\UMBFY.Umbraco.ContentStudio.AI.OpenRouter\UMBFY.Umbraco.ContentStudio.AI.OpenRouter.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -65,22 +76,4 @@
     <InternalsVisibleTo Include="UMBFY.Umbraco.Architecture.Tests" />
     <InternalsVisibleTo Include="UMBFY.Umbraco.Integration.Tests" />
   </ItemGroup>
-
-  <!--
-    Clean starter kit may copy Views/home.cshtml (lowercase) beside tracked Views/Home.cshtml.
-    On case-sensitive filesystems the SDK then reports NETSDK1022 duplicate Content items.
-  -->
-  <ItemGroup>
-    <Content Remove="Views/home.cshtml" />
-    <None Remove="Views/home.cshtml" />
-    <Content Remove="Views/article.cshtml;Views/articleList.cshtml;Views/Author.cshtml;Views/AuthorList.cshtml;Views/contact.cshtml;Views/content.cshtml;Views/error.cshtml;Views/master.cshtml;Views/search.cshtml;Views/xMLSitemap.cshtml" />
-    <None Remove="Views/article.cshtml;Views/articleList.cshtml;Views/Author.cshtml;Views/AuthorList.cshtml;Views/contact.cshtml;Views/content.cshtml;Views/error.cshtml;Views/master.cshtml;Views/search.cshtml;Views/xMLSitemap.cshtml" />
-  </ItemGroup>
-
-  <Target Name="RemoveCleanCaseConflictingViews" BeforeTargets="PrepareForBuild">
-    <ItemGroup>
-      <_CleanConflictViews Include="Views/home.cshtml;Views/article.cshtml;Views/articleList.cshtml;Views/Author.cshtml;Views/AuthorList.cshtml;Views/contact.cshtml;Views/content.cshtml;Views/error.cshtml;Views/master.cshtml;Views/search.cshtml;Views/xMLSitemap.cshtml" />
-    </ItemGroup>
-    <Delete Files="@(_CleanConflictViews)" TreatErrorsAsWarnings="true" />
-  </Target>
 </Project>

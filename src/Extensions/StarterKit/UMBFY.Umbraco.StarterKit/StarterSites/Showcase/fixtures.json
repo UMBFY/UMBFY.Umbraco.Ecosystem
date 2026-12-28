@@ -1,0 +1,77 @@
+{
+  "_comment": "Demonstration blocks for components no starter site happens to ship. Same shorthand the kits use, so the same converter validates them. Keep this list as small as it can be: a fixture harvested from a real kit is always better, because it is content someone wrote for a real page.",
+  "blocks": [
+    {
+      "type": "section",
+      "settings": {
+        "variant": "default"
+      },
+      "areas": {
+        "content": [
+          {
+            "type": "text",
+            "heading": "A band around whatever you put inside it",
+            "body": "<p>A Section Container groups blocks and gives them one background, one width and one set of spacing. Drag any block into it, and the band's style applies to all of them at once.</p>"
+          },
+          {
+            "type": "iconList",
+            "heading": "What a band is useful for",
+            "items": [
+              {
+                "title": "One background behind several blocks",
+                "iconKey": "check"
+              },
+              {
+                "title": "A narrower reading width for long text",
+                "iconKey": "check"
+              },
+              {
+                "title": "Consistent spacing above and below a group",
+                "iconKey": "check"
+              }
+            ],
+            "settings": {
+              "variant": "checklist"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "gallery",
+      "heading": "A gallery of five pictures",
+      "description": "Every layout below shows the same five pictures, so the difference you see is the layout itself. Click one to open the lightbox.",
+      "enableLightbox": true,
+      "items": [
+        {
+          "image": "$media:cover-1",
+          "altText": "Abstract waves in the theme's colours",
+          "caption": "Waves"
+        },
+        {
+          "image": "$media:cover-2",
+          "altText": "Overlapping circles in the theme's colours",
+          "caption": "Circles"
+        },
+        {
+          "image": "$media:cover-3",
+          "altText": "A grid of soft shapes",
+          "caption": "Grid"
+        },
+        {
+          "image": "$media:workspace",
+          "altText": "A tidy desk with a laptop and a plant",
+          "caption": "Workspace"
+        },
+        {
+          "image": "$media:team",
+          "altText": "People working together at a table",
+          "caption": "Team"
+        }
+      ],
+      "settings": {
+        "variant": "grid"
+      }
+    }
+  ]
+}

@@ -69,10 +69,35 @@ public sealed class EntitlementService : IEntitlementService
             .ToDictionaryAsync(x => x.Id, cancellationToken)
             .ConfigureAwait(false);
 
-        Dictionary<Guid, License> licensesByInstallation = await _db.Licenses.AsNoTracking()
+        // A licence covers one package, so an installation legitimately holds several: a site with
+        // Starter Kit, Media Order and Collaboration licensed has three. Keying by installation alone
+        // threw "An item with the same key has already been added" as soon as a second one existed,
+        // which a bundle purchase guarantees — one purchase issues a licence per included package
+        // against the same site. Every product page calls this, so the whole catalogue broke at once.
+        List<License> licenses = await _db.Licenses.AsNoTracking()
             .Where(x => x.OrganizationId == organizationId && x.InstallationId != null)
-            .ToDictionaryAsync(x => x.InstallationId!.Value, x => x, cancellationToken)
+            .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+
+        // The licence belonging to an assignment is the one issued for its entitlement, so that pair
+        // is the real key — and it is already the unique index on Licenses, so the grouping below can
+        // never discard a row. Taking the newest only guards the ordering if that index is relaxed.
+        Dictionary<(Guid Installation, Guid Entitlement), License> licensesByAssignment = licenses
+            .Where(x => x.EntitlementId is not null)
+            .GroupBy(x => (Installation: x.InstallationId!.Value, Entitlement: x.EntitlementId!.Value))
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.UpdatedUtc).First());
+
+        // Licences issued before entitlements were stamped on them carry no EntitlementId. Falling
+        // back to the product keeps their status visible without risking showing one package's licence
+        // against another's assignment, which would be worse than showing none.
+        Dictionary<(Guid Installation, Guid Product), License> licensesByProduct = licenses
+            .Where(x => x.EntitlementId is null)
+            .GroupBy(x => (Installation: x.InstallationId!.Value, Product: x.ProductId))
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.UpdatedUtc).First());
+
+        Dictionary<Guid, Guid> productByEntitlement = rows
+            .GroupBy(x => x.entitlement.Id)
+            .ToDictionary(g => g.Key, g => g.First().entitlement.ProductId);
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
         Dictionary<Guid, List<PortalEntitlementAssignmentDto>> assignmentsByEntitlement = assignments
@@ -81,7 +106,14 @@ public sealed class EntitlementService : IEntitlementService
                 g => g.Key,
                 g => g.Select(a =>
                 {
-                    licensesByInstallation.TryGetValue(a.InstallationId, out License? license);
+                    if (!licensesByAssignment.TryGetValue(
+                            (a.InstallationId, a.EntitlementId),
+                            out License? license)
+                        && productByEntitlement.TryGetValue(a.EntitlementId, out Guid productId))
+                    {
+                        licensesByProduct.TryGetValue((a.InstallationId, productId), out license);
+                    }
+
                     installations.TryGetValue(a.InstallationId, out Installation? installation);
                     return new PortalEntitlementAssignmentDto
                     {
@@ -148,10 +180,17 @@ public sealed class EntitlementService : IEntitlementService
             .ToDictionaryAsync(x => x.Id, cancellationToken)
             .ConfigureAwait(false);
 
-        Dictionary<Guid, License> licenses = await _db.Licenses.AsNoTracking()
-            .Where(x => x.EntitlementId == entitlementId)
-            .ToDictionaryAsync(x => x.InstallationId ?? Guid.Empty, cancellationToken)
-            .ConfigureAwait(false);
+        // Narrower form of the same defect. Scoped to one entitlement the unique index allows only one
+        // licence per site, so assigned rows cannot collide — but `?? Guid.Empty` folded every
+        // *unassigned* licence onto one key, and a unique index treats NULLs as distinct, so two of
+        // those were permitted and threw. An unassigned licence can never match an assignment's
+        // installation, so they are excluded rather than merged.
+        Dictionary<Guid, License> licenses = (await _db.Licenses.AsNoTracking()
+                .Where(x => x.EntitlementId == entitlementId && x.InstallationId != null)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
+            .GroupBy(x => x.InstallationId!.Value)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.UpdatedUtc).First());
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
         IReadOnlyList<PortalEntitlementAssignmentDto> mappedAssignments = assignments

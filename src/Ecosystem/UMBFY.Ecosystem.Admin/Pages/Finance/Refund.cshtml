@@ -4,25 +4,30 @@
     ViewData["Title"] = "Create refund";
 }
 
-@if (!string.IsNullOrWhiteSpace(Model.Banner))
-{
-    <div class="success-banner">@Model.Banner</div>
-}
-@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
-{
-    <div class="error-banner">@Model.ErrorMessage</div>
-}
+<a class="back-link" asp-page="./Payments"><ui-icon name="arrow-left" /> Payments</a>
 
-<form method="post" class="form-stack">
+<ui-alert tone="success" message="@Model.Banner" />
+<ui-alert tone="danger" message="@Model.ErrorMessage" />
+
+<form method="post" class="panel form-stack form-narrow-lg">
     @Html.AntiForgeryToken()
     <input type="hidden" name="PaymentId" value="@Model.PaymentId" />
+    <dl class="kv-list">
+        <dt>Payment</dt>
+        <dd class="mono">@Model.PaymentId</dd>
+    </dl>
     <div class="form-field">
         <label for="AmountMinor">Amount (minor units)</label>
-        <input id="AmountMinor" name="AmountMinor" class="form-control" value="@Model.AmountMinor" />
+        <input id="AmountMinor" name="AmountMinor" class="form-control" type="number" min="1" step="1" inputmode="numeric" value="@Model.AmountMinor" required />
+        <p class="form-hint">In the payment currency's smallest unit: 1250 is 12.50.</p>
     </div>
     <div class="form-field">
         <label for="Reason">Reason</label>
-        <input id="Reason" name="Reason" class="form-control" value="@Model.Reason" />
+        <input id="Reason" name="Reason" class="form-control" value="@Model.Reason" required />
+        <p class="form-hint">Shown on the credit note and recorded in the audit log.</p>
     </div>
-    <button type="submit" class="btn btn-primary">Create refund</button>
+    <div class="form-actions">
+        <button type="submit" class="btn btn-primary" data-confirm="Issue this refund through the payment provider? This cannot be undone.">Create refund</button>
+        <a class="btn btn-ghost" asp-page="./Payments">Cancel</a>
+    </div>
 </form>

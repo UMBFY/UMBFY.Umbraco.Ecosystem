@@ -14,6 +14,7 @@ using Xunit;
 using NullLogger = UMBFY.Umbraco.ContentGuard.Tests.Helpers.NullLogger<UMBFY.Umbraco.ContentGuard.Dependencies.Index.DependencyIndex>;
 using ImpactNullLogger = UMBFY.Umbraco.ContentGuard.Tests.Helpers.NullLogger<UMBFY.Umbraco.ContentGuard.SafeDelete.SafeDeleteImpactQuery>;
 using ServiceNullLogger = UMBFY.Umbraco.ContentGuard.Tests.Helpers.NullLogger<UMBFY.Umbraco.ContentGuard.SafeDelete.SafeDeleteService>;
+using UMBFY.Umbraco.ContentGuard.Tests.Licensing;
 
 namespace UMBFY.Umbraco.ContentGuard.Tests.SafeDelete;
 
@@ -324,6 +325,7 @@ public sealed class SafeDeleteServiceTests
                 auth ?? new FakeAuth(null),
                 ImpactNullLogger.Instance),
             new ContentGuardPolicyEvaluator(),
+            TestEffectivePolicy.Licensed,
             new MemorySafeDeleteConfirmationStore(options),
             options,
             ServiceNullLogger.Instance);
