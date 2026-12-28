@@ -455,6 +455,23 @@ test("Editorial tasks reuse discussions and support assignment, list and board v
     await capture(editor, testInfo, "inbox-task-sidebar");
     await taskDetails.locator('uui-button[label="Close discussion"]').click();
     await expect(taskDetails).toHaveCount(0);
+    await editor.goto("/umbraco/section/content/dashboard/collaboration-discussions#overview");
+    const overview = editor.locator("umbfy-collaboration-overview");
+    await expect(overview.locator('[data-queue="assigned"] button.item').filter({ hasText: title })).toBeVisible();
+    // An overdue task may also have a reminder in the inbox. Match the assignment event, not only its task title.
+    const assignment = overview.locator('[data-queue="inbox"] button.item')
+      .filter({ hasText: title }).filter({ hasText: "Content change requested" });
+    await expect(assignment).toBeVisible();
+    await expect(overview.locator("[aria-busy=true]")).toHaveCount(0);
+    await expect(overview.getByRole("alert")).toHaveCount(0);
+    await capture(editor, testInfo, "team-workspace-assignee");
+    await overview.locator('[data-queue="assigned"] button.item').filter({ hasText: title }).click();
+    await expect(taskDetails.getByText(title, { exact: true })).toBeVisible();
+    await capture(editor, testInfo, "team-workspace-task-sidebar");
+    await taskDetails.locator('uui-button[label="Close discussion"]').click();
+    await expect(taskDetails).toHaveCount(0);
+    await overview.locator('uui-button[label="View my tasks"]').click();
+    await expect(editor.locator("umbfy-editorial-task-board").getByText(title, { exact: true })).toBeVisible();
     await editor.goto("/umbraco/section/content/dashboard/collaboration-discussions");
     const catalog = editor.locator("umbfy-collaboration-discussion-catalog");
     await catalog.locator('uui-tab[label="Tasks"]').click();
@@ -478,10 +495,22 @@ test("Editorial tasks reuse discussions and support assignment, list and board v
     await expect(details.getByText("Update submitted for review.", { exact: true })).toBeVisible();
     await capture(editor, testInfo, "task-activity");
     await details.locator('uui-button[label="Close discussion"]').click();
-    await page.goto("/umbraco/section/content/dashboard/collaboration-discussions");
+    await page.goto("/umbraco/section/content/dashboard/collaboration-discussions#overview");
     const ownCatalog = page.locator("umbfy-collaboration-discussion-catalog");
-    await ownCatalog.locator('uui-tab[label="Tasks"]').click();
-    await ownCatalog.locator('uui-button[label="Assigned by me"]').click();
+    const ownOverview = ownCatalog.locator("umbfy-collaboration-overview");
+    await expect(ownOverview.locator('[data-queue="reviews"] button.item').filter({ hasText: title })).toBeVisible();
+    await expect(ownOverview.locator("[aria-busy=true]")).toHaveCount(0);
+    await expect(ownOverview.getByRole("alert")).toHaveCount(0);
+    await capture(page, testInfo, "team-workspace-review");
+    const reviewPage = page.waitForResponse(r => r.url().includes("/collaboration/tasks?") &&
+      new URL(r.url()).searchParams.get("scope") === "created" &&
+      new URL(r.url()).searchParams.get("status") === "awaiting-review");
+    await ownOverview.locator('uui-button[label="View tasks in review"]').click();
+    expect((await reviewPage).ok()).toBe(true);
+    await expect(ownCatalog.locator('uui-button[label="Assigned by me"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(ownCatalog.getByLabel("Task status filter")).toHaveValue("awaiting-review");
+    await expect(ownCatalog.locator("umbfy-editorial-task-board uui-loader-bar")).toHaveCount(0);
+    await capture(page, testInfo, "team-workspace-review-filter");
     await ownCatalog.locator("button.title").filter({ hasText: title }).click();
     const ownDetails = page.locator("umbfy-discussion-catalog-modal");
     await ownDetails.locator('uui-button[label="Edit task details"]').click();
@@ -536,7 +565,7 @@ test("Editorial tasks reuse discussions and support assignment, list and board v
   }
 });
 
-test("Collaboration dashboard navigates Inbox, Discussions and Tasks in both sections", async ({ page }, testInfo) => {
+test("Collaboration dashboard navigates Overview, Inbox, Discussions and Tasks in both sections", async ({ page }, testInfo) => {
   await login(page);
   const catalog = page.locator("umbfy-collaboration-discussion-catalog");
   const group = catalog.locator("uui-tab-group.view-switch");
@@ -547,7 +576,7 @@ test("Collaboration dashboard navigates Inbox, Discussions and Tasks in both sec
     await expect(page).toHaveURL(new RegExp(dashboard + "#inbox$"));
     await expect(page.getByRole("tab", { name: "Collaboration", exact: true })).toHaveCount(1);
     await expect(page.getByRole("tab", { name: "Collaboration inbox", exact: true })).toHaveCount(0);
-    await expect(group.locator("uui-tab")).toHaveCount(3);
+    await expect(group.locator("uui-tab")).toHaveCount(4);
     await expect(group.locator('uui-tab[label="Inbox"]')).toHaveAttribute("active", "");
     await expect(catalog.locator("umbfy-collaboration-inbox")).toBeVisible();
     await expect(catalog.getByRole("tabpanel", { name: "Inbox" })).toBeVisible();
@@ -555,6 +584,30 @@ test("Collaboration dashboard navigates Inbox, Discussions and Tasks in both sec
     await expect(catalog.locator('uui-button[label="Refresh inbox"]')).toBeVisible();
     await expect(catalog.locator("umbfy-collaboration-inbox uui-loader")).toHaveCount(0);
     if (section === "content") await capture(page, testInfo, "dashboard-navigation-inbox");
+
+    await group.getByRole("tab", { name: "Overview", exact: true }).press("Enter");
+    await expect(catalog.getByRole("tabpanel", { name: "Overview" })).toBeVisible();
+    const overview = catalog.locator("umbfy-collaboration-overview");
+    await expect(overview.locator("section.panel")).toHaveCount(4);
+    await expect(overview.locator("[aria-busy=true]")).toHaveCount(0);
+    await expect(overview.getByRole("alert")).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(dashboard + "#overview$"));
+    await page.reload();
+    await expect(overview.locator("section.panel")).toHaveCount(4);
+    await expect(overview.locator("[aria-busy=true]")).toHaveCount(0);
+    if (section === "media") await capture(page, testInfo, "team-workspace-media");
+    else {
+      const reviewRequest = "**/umbfy/collaboration/tasks?scope=created&status=awaiting-review&take=3";
+      await page.route(reviewRequest, route => route.abort());
+      await overview.locator('uui-button[label="Refresh overview"]').click();
+      await expect(overview.locator('[data-queue="reviews"] [role="alert"]')).toBeVisible();
+      await expect(overview.locator("[aria-busy=true]")).toHaveCount(0);
+      await expect(overview.getByRole("alert")).toHaveCount(1);
+      await page.unroute(reviewRequest);
+      await overview.locator('uui-button[label="Refresh overview"]').click();
+      await expect(overview.locator("[aria-busy=true]")).toHaveCount(0);
+      await expect(overview.getByRole("alert")).toHaveCount(0);
+    }
 
     await group.getByRole("tab", { name: "Discussions", exact: true }).press("Enter");
     await expect(group.locator('uui-tab[label="Discussions"]')).toHaveAttribute("active", "");
@@ -1240,6 +1293,7 @@ test("Opt-in edit reservations coordinate two editors without blocking the nativ
   const endpoint = "/umbraco/management/api/v1/umbfy/collaboration/discussions/content/" + seed.articleKey + "/reservation";
   try {
     if (!original) { await enabled().click(); await save(); }
+    await settings.locator('uui-box[headline="Edit reservations"]').scrollIntoViewIfNeeded();
     await capture(page, testInfo, "hub-edit-reservation-settings");
     await openDocument(page, seed.articleKey);
     const other = await context.newPage();

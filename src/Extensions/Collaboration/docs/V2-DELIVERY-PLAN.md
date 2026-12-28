@@ -277,3 +277,7 @@ Captured by the successful [Collaboration browser run 52118137048](https://githu
 ## Optional edit reservations (development preview)
 
 Owner-approved next slice: opt-in advisory reservations, default disabled, 30-minute configurable lease, per saved language, explicit acquire/extend/release, owner or authorized administrator release, active-editor auto-renewal, shared database arbitration and expiry. Additive migration: `collaboration-v2-edit-reservations`. No native edit/save/publish interception. Acceptance requires host tests on SQLite and SQL Server, two-editor browser verification, and green CI before merge/release.
+
+## Team Workspace Overview (development preview)
+
+COL-V2-08: native Overview tab in the existing Content/Media Collaboration dashboard. Reuse bounded authenticated task, catalog and personal inbox queries, existing scope/deadline labels, native activity sidebars and filtered list navigation. No new schema, API, access policy, global activity log or formal approval workflow. Keep old deep links and Team Pulse. Verify both channels, populated/empty and restricted editor views, keyboard navigation, partial failures and screenshot evidence before release.

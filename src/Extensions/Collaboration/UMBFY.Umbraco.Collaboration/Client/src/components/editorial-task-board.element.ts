@@ -1,4 +1,4 @@
-import { css, html, customElement, state, nothing } from "@umbraco-cms/backoffice/external/lit";
+import { css, html, customElement, property, state, nothing, type PropertyValues } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
@@ -8,6 +8,7 @@ import { DISCUSSION_CATALOG_MODAL } from "../services/discussion-catalog-modal.t
 import { localDate, taskDeadline, taskStatus, taskPriority, type EditorialTask } from "../services/editorial-task.model.js";
 import { renderTaskDeadline, TaskDeadlineClock, taskDeadlineStyles } from "../services/task-deadline.presentation.js";
 import { discussionTargetLabel, discussionScopeLabel } from "../services/property-discussion.model.js";
+import type { WorkspaceTaskFilter } from "../services/team-workspace.model.js";
 import type { DiscussionTarget } from "../services/discussion-inbox.model.js";
 
 interface TaskItem extends DiscussionTarget { task: EditorialTask; authorName: string; }
@@ -17,6 +18,7 @@ const PAGE_SIZE = 25;
 
 @customElement("umbfy-editorial-task-board")
 export class EditorialTaskBoardElement extends UmbLitElement {
+  @property({ attribute: false }) initialFilter?: WorkspaceTaskFilter;
   @state() private _scope = "assigned";
   @state() private _status = "active";
   @state() private _search = "";
@@ -29,8 +31,19 @@ export class EditorialTaskBoardElement extends UmbLitElement {
   #request?: AbortController;
   #deadlineClock = new TaskDeadlineClock(this);
 
-  override connectedCallback(): void { super.connectedCallback(); void this.#load(); }
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (this.initialFilter) { this._scope = this.initialFilter.scope; this._status = this.initialFilter.status; }
+    void this.#load();
+  }
   override disconnectedCallback(): void { this.#request?.abort(); super.disconnectedCallback(); }
+  protected override updated(changedProperties: PropertyValues): void {
+    super.updated(changedProperties);
+    // A native select assigned before its dynamic options are inserted falls back to its first option.
+    // Reconcile after Lit has committed the option nodes so the visible filter matches the API query.
+    const select = this.shadowRoot?.querySelector<HTMLSelectElement>('select[aria-label="Task status filter"]');
+    if (select && select.value !== this._status) select.value = this._status;
+  }
   async #load(reset = false): Promise<void> {
     if (reset) this._skip = 0;
     this.#request?.abort();
