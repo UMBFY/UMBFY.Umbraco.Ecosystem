@@ -74,6 +74,24 @@ public sealed class ContentStudioHost : IAsyncLifetime
 
     public T Get<T>() where T : notnull => Services.GetRequiredService<T>();
 
+    /// <summary>Creates a unique test user without a SQLite read-to-write transaction upgrade.</summary>
+    public IUser CreateTestUser(string label)
+    {
+        string username = $"{label} {Guid.NewGuid():N}";
+        string email = $"{Guid.NewGuid():N}@example.invalid";
+        IUserService users = Get<IUserService>();
+        if (UsesSqlServer)
+            return users.CreateUserWithIdentity(username, email);
+
+        // The job runner may write after the user repository's first read. Take the SQLite
+        // write lock before that read so setup waits rather than trying to upgrade a stale transaction.
+        using ICoreScope scope = Get<ICoreScopeProvider>().CreateCoreScope();
+        scope.EagerWriteLock(Constants.Locks.KeyValues);
+        IUser user = users.CreateUserWithIdentity(username, email);
+        scope.Complete();
+        return user;
+    }
+
     /// <summary>A visitor who is not signed in.</summary>
     public HttpClient CreateClient() => _app!.GetTestClient();
 

@@ -133,7 +133,7 @@ public sealed class AiMappingHostTests(ContentStudioHost host)
     public async Task WithoutConsentOrSettings_NothingIsSent()
     {
         IContentType type = await CreateTypeAsync();
-        var stranger = host.Get<IUserService>().CreateUserWithIdentity($"stranger {Guid.NewGuid():N}", $"{Guid.NewGuid():N}@example.invalid");
+        var stranger = host.CreateTestUser("stranger");
         await Assert.ThrowsAsync<PagePlanningForbiddenException>(() => Service.StartAsync(Request(type), stranger));
 
         int sent = host.Ai.Requests.Count;
