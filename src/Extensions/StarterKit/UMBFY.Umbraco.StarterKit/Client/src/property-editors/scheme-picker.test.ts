@@ -31,6 +31,9 @@ async function mount(section: boolean, value: string) {
   return el;
 }
 
+// jsdom has no SVGAElement, which the click handler of Umbraco's router checks for.
+vi.stubGlobal("SVGAElement", class extends SVGElement {});
+
 afterEach(() => document.body.replaceChildren());
 
 describe("section surface picker", () => {

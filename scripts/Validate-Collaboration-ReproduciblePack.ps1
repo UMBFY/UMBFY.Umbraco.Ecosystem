@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter()]
-    [string]$Version = '1.0.0-rc.1'
+    [string]$Version
 )
 
 $ErrorActionPreference = 'Stop'
@@ -15,6 +15,15 @@ Remove-Item (Join-Path $repo 'artifacts/packages/Collaboration-repro') -Recurse 
 New-Item -ItemType Directory -Force -Path $outA, $outB | Out-Null
 
 $project = (Get-ExtensionProject 'Collaboration').FullName
+if (-not $Version) {
+    [xml]$projectXml = Get-Content -LiteralPath $project -Raw
+    $versionNode = $projectXml.SelectSingleNode('/Project/PropertyGroup/Version')
+    if (-not $versionNode -or [string]::IsNullOrWhiteSpace($versionNode.InnerText)) {
+        throw "Collaboration project has no declared package version: $project"
+    }
+    $Version = $versionNode.InnerText.Trim()
+}
+Write-Host "Checking Collaboration reproducibility for version $Version"
 
 # Two packs from the same commit; compare entry names + nuspec metadata (ZIP timestamps may differ).
 Invoke-Native -FilePath 'dotnet' -ArgumentList @(
@@ -29,11 +38,13 @@ Invoke-Native -FilePath 'dotnet' -ArgumentList @(
 
 function Get-Nupkg {
     param([string]$Dir)
-    $pkg = Get-ChildItem $Dir -Filter 'UMBFY.Umbraco.Collaboration*.nupkg' |
-        Where-Object { $_.Name -notlike '*.symbols*' -and $_.Name -notlike '*.snupkg' } |
-        Select-Object -First 1
-    if (-not $pkg) { throw "No nupkg in $Dir" }
-    return $pkg
+    $packages = @(Get-ChildItem $Dir -Filter 'UMBFY.Umbraco.Collaboration*.nupkg' |
+        Where-Object { $_.Name -notlike '*.symbols*' -and $_.Name -notlike '*.snupkg' })
+    $expected = "UMBFY.Umbraco.Collaboration.$Version.nupkg"
+    if ($packages.Count -ne 1 -or $packages[0].Name -ne $expected) {
+        throw "Expected exactly one package named $expected in $Dir"
+    }
+    return $packages[0]
 }
 
 $pkgA = Get-Nupkg $outA

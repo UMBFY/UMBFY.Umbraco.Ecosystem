@@ -23,7 +23,7 @@ dotnet build
 
 ## Database / data
 
-No required database cleanup. Collaboration awareness is ephemeral and does not ship uninstall SQL scripts.
+Presence and editing awareness remain ephemeral. V2 discussions, tasks, inbox, notification preferences, advisory reservations and optional activity have durable tables in the Umbraco database. Removing the NuGet package does not delete these records or run uninstall SQL. Back up the database and retain or remove Collaboration data only under an explicitly approved site maintenance/retention policy; do not remove native Umbraco tables. Reinstalling a compatible version may expose retained data again subject to native access checks.
 
 ## Optional configuration cleanup
 

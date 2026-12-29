@@ -77,6 +77,20 @@ COL-14 gate: full ecosystem regression, both Umbraco major versions, security/pr
 - Upgrade gate documented NOT APPLICABLE until a prior public distributable exists
 - CI workflow `.github/workflows/collaboration-distribution.yml`
 
+### Current release-candidate distribution gate
+
+Run **Collaboration Distribution** manually on the exact candidate commit before release. It also runs on PRs to
+`develop` that change the distribution machinery or package/build metadata; ordinary Collaboration source PRs retain
+normal affected-project CI and the two-channel browser validation instead of repeating the full distribution suite.
+The reproducibility script uses the Collaboration project version by default (or an explicit `-Version` for an
+intentional historical check) and requires both packs to have that exact filename. The distribution wrapper resolves
+its packed artifact with the existing provenance check, fails closed on stale or changed packages, and uses that
+artifact's actual version for the reproducibility check. A missing release document fails
+CI. Keep the generated package and its provenance together with the workflow result. A distribution PASS is not
+V2 production acceptance: the standalone package smoke checks assembly/assets/install/uninstall, not live Umbraco
+migrations or real multi-editor behavior. Require current SQL Server/SQLite, Redis/multi-node, browser and upgrade
+acceptance separately; historical COL-14 artifacts are not evidence for a new package version.
+
 ## COL-12 minimum coverage
 
 - Session lifecycle: register → heartbeat → resource/activity → leave/disconnect/expiry; duplicate disconnect/cleanup idempotent; reconnect without ghost sessions

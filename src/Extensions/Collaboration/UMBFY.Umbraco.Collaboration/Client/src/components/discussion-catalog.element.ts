@@ -7,7 +7,10 @@ import { DISCUSSION_CATALOG_MODAL } from "../services/discussion-catalog-modal.t
 import { discussionTargetLabel, discussionScopeLabel, requestTypeLabel, statusLabel } from "../services/property-discussion.model.js";
 import "./editorial-task-board.element.js";
 import "./discussion-inbox.element.js";
-import { DASHBOARD_VIEWS, dashboardView, type CollaborationDashboardView } from "../services/collaboration-dashboard.model.js";
+import "./team-workspace-overview.element.js";
+import "./activity-history.element.js";
+import { WORKSPACE_TASK_FILTERS, type WorkspaceQueue, type WorkspaceTaskFilter } from "../services/team-workspace.model.js";
+import { DASHBOARD_VIEWS, DASHBOARD_LABELS, dashboardView, type CollaborationDashboardView } from "../services/collaboration-dashboard.model.js";
 import type { DiscussionTarget } from "../services/discussion-inbox.model.js";
 
 interface CatalogItem extends DiscussionTarget {
@@ -27,6 +30,7 @@ export class DiscussionCatalogElement extends UmbLitElement {
   @state() private _loaded = false;
   @state() private _error = "";
   #request?: AbortController;
+  @state() private _taskFilter?: WorkspaceTaskFilter;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -48,6 +52,7 @@ export class DiscussionCatalogElement extends UmbLitElement {
   #selectView(view: CollaborationDashboardView, updateUrl = true): void {
     if (view === this._view) return;
     this._view = view;
+    if (view !== "tasks") this._taskFilter = undefined;
     if (updateUrl) {
       const url = new URL(location.href);
       url.hash = view;
@@ -55,6 +60,20 @@ export class DiscussionCatalogElement extends UmbLitElement {
     }
     if (view === "discussions") void this.#load();
     else this.#request?.abort();
+  }
+
+  #overviewNavigate(event: CustomEvent<WorkspaceQueue>): void {
+    switch (event.detail) {
+      case "assigned": case "reviews":
+        this._taskFilter = WORKSPACE_TASK_FILTERS[event.detail];
+        this.#selectView("tasks");
+        break;
+      case "discussions":
+        this._filter = "open"; this._kind = "all"; this._skip = 0;
+        this.#selectView("discussions");
+        break;
+      case "inbox": this.#selectView("inbox"); break;
+    }
   }
 
   async #load(): Promise<void> {
@@ -98,15 +117,17 @@ export class DiscussionCatalogElement extends UmbLitElement {
     return html`
       <uui-tab-group aria-label="Collaboration navigation" class="view-switch">
         ${DASHBOARD_VIEWS.map(view => {
-          const label = view === "inbox" ? "Inbox" : view === "tasks" ? "Tasks" : "Discussions";
+          const label = DASHBOARD_LABELS[view];
           return html`<uui-tab label=${label} ?active=${this._view === view}
             @click=${() => this.#selectView(view)}>${label}</uui-tab>`;
         })}
       </uui-tab-group>
-      <div class="page" role="tabpanel" aria-label=${this._view === "inbox" ? "Inbox" : this._view === "tasks" ? "Tasks" : "Discussions"}>
+      <div class="page" role="tabpanel" aria-label=${DASHBOARD_LABELS[this._view]}>
         <uui-box>
-        ${this._view === "inbox" ? html`<umbfy-collaboration-inbox></umbfy-collaboration-inbox>` :
-          this._view === "tasks" ? html`<umbfy-editorial-task-board></umbfy-editorial-task-board>` : html`
+        ${this._view === "overview" ? html`<umbfy-collaboration-overview @collaboration-overview-navigate=${this.#overviewNavigate}></umbfy-collaboration-overview>` :
+          this._view === "inbox" ? html`<umbfy-collaboration-inbox></umbfy-collaboration-inbox>` :
+          this._view === "activity" ? html`<umbfy-collaboration-activity></umbfy-collaboration-activity>` :
+          this._view === "tasks" ? html`<umbfy-editorial-task-board .initialFilter=${this._taskFilter}></umbfy-editorial-task-board>` : html`
         <div class="toolbar">
           <div class="filters" role="group" aria-label="Discussion status">
             ${["all", "open", "resolved", "removed"].map(value => html`<uui-button look=${this._filter === value ? "primary" : "secondary"}

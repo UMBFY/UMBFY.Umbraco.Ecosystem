@@ -2,6 +2,51 @@
 
 ## Unreleased
 
+## 1.0.0-rc.2
+
+Second V1 release candidate. Same requirements as 1.0.0-rc.1: UMBFY.Umbraco.Shared 1.2.0 and UMBFY.Umbraco.Hub 1.1.0
+(or later 1.x), Umbraco 17 or 18. Install it over 1.0.0-rc.1 (published as a pre-release on 2026-12-28) or any 0.x
+version.
+
+### Added
+
+- **Reset for theme colours.** A colour you changed can go back to its palette's or design's own: one colour, a block
+  (Brand, Text, Page and sections) or all of them on the **Colours** tab, one colour on its own field, and one colour or
+  a block while you edit one of your own palettes.
+
+### Fixed
+
+- **Saving a theme no longer loses its dropdown choices.** Corners, shadows, heading scale, content width, button shape
+  and every other dropdown were stored in a form the backoffice cannot read, so the next save of the theme dropped them
+  and the site fell back to the defaults. This hit new websites (Umbraco 17 and 18), designs picked under **Based on**,
+  and the named button and section styles of themes upgraded from before the style libraries. All of them are now stored
+  the way the backoffice stores its own picks.
+- **Picking another design or palette asks before it replaces your changes.** A dialog lists the values you changed, the
+  colours of the palette in use and what the previous design leaves behind, each with what it becomes. Choose Keep,
+  Replace or Cancel. Nothing is asked when only the previous design's or palette's own values are replaced, and nothing
+  is saved until you save the theme. Custom CSS and JavaScript, logo size and height, card and field corners and your
+  named styles are always kept.
+
+### Upgrading
+
+- The first start repairs existing themes once: dropdown values that are still there are rewritten in the right form, and
+  the design does not change. A theme without unpublished changes is published again; one with unpublished changes keeps
+  them as a draft.
+- **Choices already lost are not restored.** An empty field that was lost looks the same as one left empty on purpose, so
+  the upgrade leaves both empty. If a theme was saved in the backoffice on an earlier version, open it, check its choices
+  (or pick its design again under **Based on**) and publish.
+
+### Changed
+
+- **The UMBFY backoffice branding comes with the Starter Kit.** A site with the Starter Kit shows the UMBFY login
+  screen (banner and logo) and the UMBFY logo in the backoffice header, with no setting of its own. Until now this
+  needed `UMBFY:Hub:Branding:Enabled = true`, which only the repository's validation host had, so a site installed
+  from NuGet kept Umbraco's own login screen. The Starter Kit supplies that value as the lowest-priority
+  configuration, so the site's own wins: set `UMBFY:Hub:Branding:Enabled` to `false` (or
+  `UMBFY__Hub__Branding__Enabled=false`) to keep Umbraco's login screen, or set Umbraco's own
+  `Umbraco:CMS:Content` images to use a client's logo. The Hub alone (or another UMBFY package without the Starter
+  Kit) still leaves the backoffice as it is.
+
 ## 1.0.0-rc.1
 
 First release candidate of V1. Requires UMBFY.Umbraco.Shared 1.2.0 and UMBFY.Umbraco.Hub 1.1.0 (or later 1.x) and

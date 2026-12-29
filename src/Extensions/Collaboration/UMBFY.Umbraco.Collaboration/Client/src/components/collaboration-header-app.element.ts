@@ -39,6 +39,7 @@ import {
   type HeaderAttention,
 } from "../services/collaboration-header.model.js";
 import "./collaboration-discussion-panel.element.js";
+import "./edit-reservation.element.js";
 
 const POPOVER_ID = "umbfy-collaboration-team-pulse";
 
@@ -283,6 +284,7 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
                 @collaboration-open-discussion=${this.#close}
                 @collaboration-unread-count=${(event: CustomEvent<number | undefined>) => { this._unread = event.detail; }}
               ></umbfy-collaboration-discussion-panel>
+              <umbfy-edit-reservation ?hidden=${this._tab !== "team" || !!this._focusResourceKey}></umbfy-edit-reservation>
               ${this._tab === "team" ? this.#renderTeamPulse(model) : nothing}
             </div>
           </section>

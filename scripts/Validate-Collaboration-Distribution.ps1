@@ -28,31 +28,35 @@ if (-not $SkipPack) {
     }
 }
 
+$artifact = Resolve-UmbfyPackedArtifact -Name Collaboration -FailClosed
+if ($Version -and $artifact.Version -ne $Version) {
+    throw "Expected Collaboration version $Version, found $($artifact.Version)"
+}
+
 Invoke-Native -FilePath 'pwsh' -ArgumentList @('-File', (Join-Path $PSScriptRoot 'Validate-Package.ps1'), '-Name', 'Collaboration') -WorkingDirectory $repo
-Invoke-Native -FilePath 'pwsh' -ArgumentList @('-File', (Join-Path $PSScriptRoot 'Validate-Collaboration-PackageContent.ps1')) -WorkingDirectory $repo
+Invoke-Native -FilePath 'pwsh' -ArgumentList @('-File', (Join-Path $PSScriptRoot 'Validate-Collaboration-PackageContent.ps1'), '-NupkgPath', $artifact.Path) -WorkingDirectory $repo
 Invoke-Native -FilePath 'pwsh' -ArgumentList @('-File', (Join-Path $PSScriptRoot 'Validate-Collaboration-SecurityScan.ps1')) -WorkingDirectory $repo
 
 if (-not $SkipCleanInstall) {
-    Invoke-Native -FilePath 'pwsh' -ArgumentList @('-File', (Join-Path $PSScriptRoot 'Validate-Collaboration-CleanInstall.ps1')) -WorkingDirectory $repo
+    Invoke-Native -FilePath 'pwsh' -ArgumentList @('-File', (Join-Path $PSScriptRoot 'Validate-Collaboration-CleanInstall.ps1'), '-NupkgPath', $artifact.Path) -WorkingDirectory $repo
+    Invoke-Native -FilePath 'pwsh' -ArgumentList @('-File', (Join-Path $PSScriptRoot 'Validate-Collaboration-PackagedHost.ps1'), '-NupkgPath', $artifact.Path) -WorkingDirectory $repo
 }
 
 if (-not $SkipReproduciblePack) {
-    $reproVersion = $Version
-    if (-not $reproVersion) { $reproVersion = '1.0.0-rc.1' }
     Invoke-Native -FilePath 'pwsh' -ArgumentList @(
         '-File', (Join-Path $PSScriptRoot 'Validate-Collaboration-ReproduciblePack.ps1'),
-        '-Version', $reproVersion
+        '-Version', $artifact.Version
     ) -WorkingDirectory $repo
 }
 
-# Upgrade gate evidence: no prior public distributable on nuget.org for this product line.
+# Check that upgrade evidence/requirements are documented; this is not a migration test.
 $upgradeNote = Join-Path (Get-ExtensionRoot 'Collaboration') 'docs/upgrade.md'
 if (-not (Test-Path $upgradeNote)) {
-    throw 'docs/upgrade.md missing (required for COL-13.8 PASS or N/A evidence)'
+    throw 'docs/upgrade.md missing (required to document the upgrade requirements)'
 }
 $upgradeText = Get-Content $upgradeNote -Raw
 if ($upgradeText -notmatch 'NOT APPLICABLE' -and $upgradeText -notmatch 'Upgrade test') {
-    throw 'docs/upgrade.md must record upgrade test PASS or NOT APPLICABLE'
+    throw 'docs/upgrade.md must document upgrade testing or historical NOT APPLICABLE evidence'
 }
 
 Write-Host 'COL-13 DISTRIBUTION VALIDATION: PASS'

@@ -40,6 +40,8 @@ public sealed class StarterKitSchemaStartupHandler :
     public const string LegacyEyebrowsStampKey = "UMBFY.StarterKit.LegacyEyebrows";
     public const string LegacyEyebrowsComplete = "v1-complete";
     public const string NativeThemeStampKey = "UMBFY.StarterKit.NativeTheme";
+    public const string ThemeDropdownsStampKey = "UMBFY.StarterKit.ThemeDropdowns";
+    public const string ThemeDropdownsComplete = "v1-complete";
 
     /// <summary>
     /// The backfill's stamp carries the set of native theme properties it covered, because a later release that

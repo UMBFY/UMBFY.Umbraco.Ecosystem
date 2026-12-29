@@ -455,6 +455,23 @@ test("Editorial tasks reuse discussions and support assignment, list and board v
     await capture(editor, testInfo, "inbox-task-sidebar");
     await taskDetails.locator('uui-button[label="Close discussion"]').click();
     await expect(taskDetails).toHaveCount(0);
+    await editor.goto("/umbraco/section/content/dashboard/collaboration-discussions#overview");
+    const overview = editor.locator("umbfy-collaboration-overview");
+    await expect(overview.locator('[data-queue="assigned"] button.item').filter({ hasText: title })).toBeVisible();
+    // An overdue task may also have a reminder in the inbox. Match the assignment event, not only its task title.
+    const assignment = overview.locator('[data-queue="inbox"] button.item')
+      .filter({ hasText: title }).filter({ hasText: "Content change requested" });
+    await expect(assignment).toBeVisible();
+    await expect(overview.locator("[aria-busy=true]")).toHaveCount(0);
+    await expect(overview.getByRole("alert")).toHaveCount(0);
+    await capture(editor, testInfo, "team-workspace-assignee");
+    await overview.locator('[data-queue="assigned"] button.item').filter({ hasText: title }).click();
+    await expect(taskDetails.getByText(title, { exact: true })).toBeVisible();
+    await capture(editor, testInfo, "team-workspace-task-sidebar");
+    await taskDetails.locator('uui-button[label="Close discussion"]').click();
+    await expect(taskDetails).toHaveCount(0);
+    await overview.locator('uui-button[label="View my tasks"]').click();
+    await expect(editor.locator("umbfy-editorial-task-board").getByText(title, { exact: true })).toBeVisible();
     await editor.goto("/umbraco/section/content/dashboard/collaboration-discussions");
     const catalog = editor.locator("umbfy-collaboration-discussion-catalog");
     await catalog.locator('uui-tab[label="Tasks"]').click();
@@ -478,10 +495,22 @@ test("Editorial tasks reuse discussions and support assignment, list and board v
     await expect(details.getByText("Update submitted for review.", { exact: true })).toBeVisible();
     await capture(editor, testInfo, "task-activity");
     await details.locator('uui-button[label="Close discussion"]').click();
-    await page.goto("/umbraco/section/content/dashboard/collaboration-discussions");
+    await page.goto("/umbraco/section/content/dashboard/collaboration-discussions#overview");
     const ownCatalog = page.locator("umbfy-collaboration-discussion-catalog");
-    await ownCatalog.locator('uui-tab[label="Tasks"]').click();
-    await ownCatalog.locator('uui-button[label="Assigned by me"]').click();
+    const ownOverview = ownCatalog.locator("umbfy-collaboration-overview");
+    await expect(ownOverview.locator('[data-queue="reviews"] button.item').filter({ hasText: title })).toBeVisible();
+    await expect(ownOverview.locator("[aria-busy=true]")).toHaveCount(0);
+    await expect(ownOverview.getByRole("alert")).toHaveCount(0);
+    await capture(page, testInfo, "team-workspace-review");
+    const reviewPage = page.waitForResponse(r => r.url().includes("/collaboration/tasks?") &&
+      new URL(r.url()).searchParams.get("scope") === "created" &&
+      new URL(r.url()).searchParams.get("status") === "awaiting-review");
+    await ownOverview.locator('uui-button[label="View tasks in review"]').click();
+    expect((await reviewPage).ok()).toBe(true);
+    await expect(ownCatalog.locator('uui-button[label="Assigned by me"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(ownCatalog.getByLabel("Task status filter")).toHaveValue("awaiting-review");
+    await expect(ownCatalog.locator("umbfy-editorial-task-board uui-loader-bar")).toHaveCount(0);
+    await capture(page, testInfo, "team-workspace-review-filter");
     await ownCatalog.locator("button.title").filter({ hasText: title }).click();
     const ownDetails = page.locator("umbfy-discussion-catalog-modal");
     await ownDetails.locator('uui-button[label="Edit task details"]').click();
@@ -536,7 +565,7 @@ test("Editorial tasks reuse discussions and support assignment, list and board v
   }
 });
 
-test("Collaboration dashboard navigates Inbox, Discussions and Tasks in both sections", async ({ page }, testInfo) => {
+test("Collaboration dashboard navigates Overview, Inbox, Discussions and Tasks in both sections", async ({ page }, testInfo) => {
   await login(page);
   const catalog = page.locator("umbfy-collaboration-discussion-catalog");
   const group = catalog.locator("uui-tab-group.view-switch");
@@ -547,7 +576,7 @@ test("Collaboration dashboard navigates Inbox, Discussions and Tasks in both sec
     await expect(page).toHaveURL(new RegExp(dashboard + "#inbox$"));
     await expect(page.getByRole("tab", { name: "Collaboration", exact: true })).toHaveCount(1);
     await expect(page.getByRole("tab", { name: "Collaboration inbox", exact: true })).toHaveCount(0);
-    await expect(group.locator("uui-tab")).toHaveCount(3);
+    await expect(group.locator("uui-tab")).toHaveCount(5);
     await expect(group.locator('uui-tab[label="Inbox"]')).toHaveAttribute("active", "");
     await expect(catalog.locator("umbfy-collaboration-inbox")).toBeVisible();
     await expect(catalog.getByRole("tabpanel", { name: "Inbox" })).toBeVisible();
@@ -555,6 +584,30 @@ test("Collaboration dashboard navigates Inbox, Discussions and Tasks in both sec
     await expect(catalog.locator('uui-button[label="Refresh inbox"]')).toBeVisible();
     await expect(catalog.locator("umbfy-collaboration-inbox uui-loader")).toHaveCount(0);
     if (section === "content") await capture(page, testInfo, "dashboard-navigation-inbox");
+
+    await group.getByRole("tab", { name: "Overview", exact: true }).press("Enter");
+    await expect(catalog.getByRole("tabpanel", { name: "Overview" })).toBeVisible();
+    const overview = catalog.locator("umbfy-collaboration-overview");
+    await expect(overview.locator("section.panel")).toHaveCount(4);
+    await expect(overview.locator("[aria-busy=true]")).toHaveCount(0);
+    await expect(overview.getByRole("alert")).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(dashboard + "#overview$"));
+    await page.reload();
+    await expect(overview.locator("section.panel")).toHaveCount(4);
+    await expect(overview.locator("[aria-busy=true]")).toHaveCount(0);
+    if (section === "media") await capture(page, testInfo, "team-workspace-media");
+    else {
+      const reviewRequest = "**/umbfy/collaboration/tasks?scope=created&status=awaiting-review&take=3";
+      await page.route(reviewRequest, route => route.abort());
+      await overview.locator('uui-button[label="Refresh overview"]').click();
+      await expect(overview.locator('[data-queue="reviews"] [role="alert"]')).toBeVisible();
+      await expect(overview.locator("[aria-busy=true]")).toHaveCount(0);
+      await expect(overview.getByRole("alert")).toHaveCount(1);
+      await page.unroute(reviewRequest);
+      await overview.locator('uui-button[label="Refresh overview"]').click();
+      await expect(overview.locator("[aria-busy=true]")).toHaveCount(0);
+      await expect(overview.getByRole("alert")).toHaveCount(0);
+    }
 
     await group.getByRole("tab", { name: "Discussions", exact: true }).press("Enter");
     await expect(group.locator('uui-tab[label="Discussions"]')).toHaveAttribute("active", "");
@@ -1208,5 +1261,250 @@ test("Hub Collaboration settings persist notification retention and open persona
     if ((await enabled().evaluate(el => (el as HTMLElement & { checked: boolean }).checked)) !== initialEnabled)
       await enabled().click();
     await save();
+  }
+});
+
+
+test("Opt-in edit reservations coordinate two editors without blocking the native save", async ({ page, browser }, testInfo) => {
+  test.setTimeout(180_000);
+  const seed = await readSeed();
+  const editor = scenarioEditor(seed, "mentions");
+  await login(page);
+  const openSettings = async () => {
+    await page.goto("/umbraco/section/umbfy/view/configuration");
+    const settings = page.locator("umbfy-hub-configuration");
+    await settings.locator("button.row").filter({ hasText: "Collaboration" }).click();
+    await expect(settings.locator('uui-box[headline="Edit reservations"]')).toBeVisible();
+    return settings;
+  };
+  let settings = await openSettings();
+  const enabled = () => settings.locator('uui-toggle[label="Enable edit reservations"]');
+  const readEnabled = () => enabled().evaluate(el => (el as HTMLElement & { checked: boolean }).checked);
+  const original = await readEnabled();
+  const save = async () => {
+    const response = page.waitForResponse(r => r.url().includes("/configuration/UMBFY.Umbraco.Collaboration") &&
+      ["PUT", "POST"].includes(r.request().method()));
+    await settings.locator('uui-button[label="Save configuration"]').click();
+    expect((await response).ok()).toBe(true);
+    await expect(settings.locator('uui-button[label="Save configuration"]')).toBeEnabled();
+  };
+  const context = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL });
+  const headers = { Authorization: "Bearer " + readRememberedBearer(page) };
+  const endpoint = "/umbraco/management/api/v1/umbfy/collaboration/discussions/content/" + seed.articleKey + "/reservation";
+  try {
+    if (!original) { await enabled().click(); await save(); }
+    await settings.locator('uui-box[headline="Edit reservations"]').scrollIntoViewIfNeeded();
+    await capture(page, testInfo, "hub-edit-reservation-settings");
+    await openDocument(page, seed.articleKey);
+    const other = await context.newPage();
+    await login(other, { email: editor.email, password: editor.password });
+    await openDocument(other, seed.articleKey);
+    const openTeam = async (target: Page) => {
+      const header = target.locator("umbfy-collaboration-header-app");
+      await header.locator("uui-button.header-trigger").click();
+      await header.locator('uui-button[data-view="team"]').click();
+      return header.locator("umbfy-edit-reservation");
+    };
+    const mine = await openTeam(page);
+    await expect(mine.locator('uui-button[label="Reserve editing"]')).toBeVisible({ timeout: 30_000 });
+    await mine.locator('uui-button[label="Reserve editing"]').click();
+    await expect(mine.getByText(/Reserved by you/)).toBeVisible({ timeout: 30_000 });
+    await capture(page, testInfo, "edit-reservation-owner");
+
+    const theirs = await openTeam(other);
+    await expect(theirs.getByText(/Reserved by (?!you)/)).toBeVisible({ timeout: 30_000 });
+    await expect(theirs.locator('uui-button[label="Reserve editing"]')).toHaveCount(0);
+    await expect(theirs.locator('uui-button[label="Release reservation"]')).toHaveCount(0);
+    await capture(other, testInfo, "edit-reservation-other-editor");
+
+    // A competing reservation is rejected, but native content saving is unchanged.
+    const otherHeaders = { Authorization: "Bearer " + readRememberedBearer(other) };
+    expect((await other.request.post(endpoint, { headers: otherHeaders, data: { action: "acquire" } })).status()).toBe(409);
+    const documentEndpoint = "/umbraco/management/api/v1/document/" + seed.articleKey;
+    const document = await (await other.request.get(documentEndpoint, { headers: otherHeaders })).json();
+    const saved = await other.request.put(documentEndpoint, { headers: otherHeaders,
+      data: { template: document.template, values: document.values, variants: document.variants } });
+    expect(saved.ok()).toBe(true);
+
+    await mine.locator('uui-button[label="Release reservation"]').click();
+    await expect(theirs.locator('uui-button[label="Reserve editing"]')).toBeVisible({ timeout: 30_000 });
+
+    const variant = seed.collaborationVariant;
+    if (!variant) throw new Error("Missing multilingual fixture");
+    const variants = "/umbraco/management/api/v1/umbfy/collaboration/discussions/content/" + variant.key + "/reservation";
+    const en = variants + "?" + new URLSearchParams({ resourceCulture: variant.englishCulture });
+    const ar = variants + "?" + new URLSearchParams({ resourceCulture: variant.arabicCulture });
+    expect((await page.request.get(variants, { headers })).status()).toBe(404);
+    const english = scenarioEditor(seed, "english");
+    const translatorContext = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL });
+    try {
+      const translator = await translatorContext.newPage();
+      await login(translator, { email: english.email, password: english.password });
+      const translatorHeaders = { Authorization: "Bearer " + readRememberedBearer(translator) };
+      expect((await translator.request.get(ar, { headers: translatorHeaders })).status()).toBe(404);
+      expect((await translator.request.post(ar, { headers: translatorHeaders, data: { action: "acquire" } })).status()).toBe(404);
+      const englishLease = await translator.request.post(en, { headers: translatorHeaders, data: { action: "acquire" } });
+      expect(englishLease.ok()).toBe(true);
+      const englishId = (await englishLease.json()).reservation.reservationId;
+      try {
+        const arabicLease = await page.request.post(ar, { headers, data: { action: "acquire" } });
+        expect(arabicLease.ok()).toBe(true);
+        const arabicId = (await arabicLease.json()).reservation.reservationId;
+        expect(arabicId).not.toBe(englishId);
+        expect((await page.request.post(ar, { headers, data: { action: "release", reservationId: arabicId } })).ok()).toBe(true);
+      } finally {
+        expect((await page.request.post(en, { headers, data: { action: "release", reservationId: englishId } })).ok()).toBe(true);
+      }
+    } finally { await translatorContext.close(); }
+  } finally {
+    const response = await page.request.get(endpoint, { headers });
+    if (response.ok()) {
+      const lease = (await response.json()).reservation;
+      if (lease?.canRelease) await page.request.post(endpoint, { headers, data: { action: "release", reservationId: lease.reservationId } });
+    }
+    await context.close();
+    settings = await openSettings();
+    if ((await readEnabled()) !== original) { await enabled().click(); await save(); }
+  }
+});
+
+
+test("Opt-in activity history shows authorized editorial events and opens discussion sidebar", async ({ page, browser }, testInfo) => {
+  test.setTimeout(180_000);
+  const seed = await readSeed();
+  await login(page);
+  const headers = { Authorization: "Bearer " + readRememberedBearer(page) };
+  const api = "/umbraco/management/api/v1/umbfy/collaboration";
+  const openSettings = async () => {
+    await page.goto("/umbraco/section/umbfy/view/configuration");
+    const settings = page.locator("umbfy-hub-configuration");
+    await settings.locator("button.row").filter({ hasText: "Collaboration" }).click();
+    await expect(settings.locator('uui-box[headline="Activity history"]')).toBeVisible();
+    return settings;
+  };
+  let settings = await openSettings();
+  const enabled = () => settings.locator('uui-toggle[label="Enable activity history"]');
+  const readEnabled = () => enabled().evaluate(el => (el as HTMLElement & { checked: boolean }).checked);
+  const original = await readEnabled();
+  const save = async () => {
+    const response = page.waitForResponse(r => r.url().includes("/configuration/UMBFY.Umbraco.Collaboration") &&
+      ["PUT", "POST"].includes(r.request().method()));
+    await settings.locator('uui-button[label="Save configuration"]').click();
+    expect((await response).ok()).toBe(true);
+  };
+  try {
+    if (!original) {
+      const disabled = await page.request.get(api + "/activity", { headers });
+      expect(await disabled.json()).toEqual({ enabled: false, items: [], hasMore: false });
+      await enabled().click();
+      await save();
+    }
+    settings = await openSettings();
+    expect(await readEnabled()).toBe(true);
+    await settings.locator('uui-box[headline="Activity history"]').scrollIntoViewIfNeeded();
+    await capture(page, testInfo, "hub-activity-history-settings");
+
+    // The recorder reads the shared policy asynchronously; allow a complete two-second policy refresh.
+    await page.waitForTimeout(3000);
+    const body = "Activity history browser evidence discussion";
+    const posted = await page.request.post(api + "/discussions/content/" + seed.articleKey, { headers, data: { body } });
+    expect(posted.ok()).toBe(true);
+    const thread = await posted.json();
+    await expect.poll(async () => {
+      const response = await page.request.get(api + "/activity?eventType=discussion-created&mine=true", { headers });
+      if (!response.ok()) return false;
+      return (await response.json()).items.some((item: { threadKey: string }) => item.threadKey === thread.threadKey);
+    }, { timeout: 20_000 }).toBe(true);
+    await page.goto("/umbraco/section/content/dashboard/collaboration-discussions#activity");
+    const activity = page.locator("umbfy-collaboration-activity");
+    await expect(activity.getByText("Activity history", { exact: true })).toBeVisible();
+    await activity.getByLabel("Activity event").selectOption("discussion-created");
+    const filteredResponse = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return response.request().method() === "GET" && url.pathname.endsWith("/collaboration/activity") &&
+        url.searchParams.get("eventType") === "discussion-created" && url.searchParams.get("mine") === "true";
+    });
+    const mine = activity.getByRole("checkbox", { name: "My activity only" });
+    await mine.check();
+    const filtered = await filteredResponse;
+    expect(filtered.ok(), "filtered personal activity response").toBe(true);
+    expect((await filtered.json()).items.map((item: { threadKey: string }) => item.threadKey)).toContain(thread.threadKey);
+    await expect(mine).toBeChecked();
+    await expect(activity.getByLabel("Activity event")).toHaveValue("discussion-created");
+
+    // Restrict the assertion and action to the exact persisted table row, not a hidden select option.
+    const row = activity.locator(`uui-table-row[data-thread-key="${thread.threadKey}"][data-event-type="discussion-created"]`);
+    await expect(row).toHaveCount(1);
+    await expect(row.getByText("Discussion started", { exact: true })).toBeVisible();
+    await capture(page, testInfo, "activity-history-dashboard");
+    await row.locator('uui-button[label="View activity discussion"]').click();
+    const sidebar = page.locator("umbfy-discussion-catalog-modal");
+    await expect(sidebar.getByText(body, { exact: true })).toBeVisible();
+    await capture(page, testInfo, "activity-history-discussion-sidebar");
+    await sidebar.locator('uui-button[label="Close discussion"]').click();
+    await expect(sidebar).toHaveCount(0);
+
+    // Native invariant saves still succeed and persist while the optional recorder runs.
+    const documentEndpoint = "/umbraco/management/api/v1/document/" + seed.articleKey;
+    const documentResponse = await page.request.get(documentEndpoint, { headers });
+    expect(documentResponse.ok()).toBe(true);
+    const document = await documentResponse.json();
+    const summary = "Verified native save with optional activity history enabled.";
+    const values = document.values.map((v: { alias: string; value: unknown }) =>
+      v.alias === "summary" ? { ...v, value: summary } : v);
+    expect((await page.request.put(documentEndpoint, { headers,
+      data: { template: document.template, values, variants: document.variants } })).ok()).toBe(true);
+    const persisted = await page.request.get(documentEndpoint, { headers });
+    expect(persisted.ok()).toBe(true);
+    expect((await persisted.json()).values.find((v: { alias: string }) => v.alias === "summary")?.value).toBe(summary);
+    await expect.poll(async () => {
+      const response = await page.request.get(api + "/activity?eventType=saved&mine=true", { headers });
+      if (!response.ok()) return false;
+      return (await response.json()).items.some((item: { resourceKey: string }) => item.resourceKey === seed.articleKey);
+    }, { timeout: 20_000 }).toBe(true);
+
+    // Put the forbidden row first in the raw timeline. A language-restricted reader must still
+    // receive the permitted row on page one, without a hidden-row count or resource name.
+    const fixture = seed.collaborationVariant;
+    if (!fixture) throw new Error("Missing disposable multilingual Collaboration fixture.");
+    const variantEndpoint = api + "/discussions/content/" + fixture.key;
+    const createVariant = async (culture: string) => {
+      const created = await page.request.post(variantEndpoint, { headers, data: {
+        body: "Activity history release validation " + culture, resourceCulture: culture,
+      } });
+      expect(created.ok()).toBe(true);
+      return (await created.json()).threadKey as string;
+    };
+    const english = await createVariant(fixture.englishCulture);
+    const arabic = await createVariant(fixture.arabicCulture);
+    await expect.poll(async () => {
+      const response = await page.request.get(api + "/activity?eventType=discussion-created&take=100", { headers });
+      if (!response.ok()) return false;
+      const items = (await response.json()).items;
+      return items[0]?.threadKey === arabic && items[1]?.threadKey === english;
+    }, { timeout: 20_000 }).toBe(true);
+    const reader = scenarioEditor(seed, "english");
+    const readerContext = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL });
+    try {
+      const restricted = await readerContext.newPage();
+      await login(restricted, { email: reader.email, password: reader.password });
+      const readerHeaders = { Authorization: "Bearer " + readRememberedBearer(restricted) };
+      const result = await restricted.request.get(api + "/activity?eventType=discussion-created&take=1", { headers: readerHeaders });
+      expect(result.ok()).toBe(true);
+      expect((await result.json()).items).toEqual([expect.objectContaining({
+        threadKey: english, resourceCulture: fixture.englishCulture, resourceName: "Variant document",
+      })]);
+      const all = await restricted.request.get(api + "/activity?eventType=discussion-created&take=100", { headers: readerHeaders });
+      expect(all.ok()).toBe(true);
+      expect((await all.json()).items.map((item: { threadKey: string }) => item.threadKey)).not.toContain(arabic);
+      await restricted.goto("/umbraco/section/content/dashboard/collaboration-discussions#activity");
+      const readerActivity = restricted.locator("umbfy-collaboration-activity");
+      await expect(readerActivity.locator(`uui-table-row[data-thread-key="${english}"]`)).toBeVisible();
+      await expect(readerActivity.locator(`uui-table-row[data-thread-key="${arabic}"]`)).toHaveCount(0);
+      await capture(restricted, testInfo, "activity-history-restricted-language");
+    } finally { await readerContext.close(); }
+  } finally {
+    settings = await openSettings();
+    if ((await readEnabled()) !== original) { await enabled().click(); await save(); }
   }
 });

@@ -67,3 +67,11 @@ The assignee sidebar shows editors the display name and user groups of other act
 ## Reporting
 
 Use the UMBFY packages issue tracker: https://github.com/UMBFY/UMBFY-Packages/issues
+
+## Advisory reservations
+
+When opted in, the site database stores only a scope key (resource and culture), lease identifier, authenticated owner identifier, sanitized owner display name and expiry. The API rechecks native resource and saved-language access on every request. No owner identifier is disclosed by the reservation response. Lease identifiers are concurrency guards, not credentials. The owner or an administrator with resource/language access may release a matching lease. Expired leases are invisible and purged in bounded five-minute maintenance batches, including after disabling the feature; no reservation history is kept. Native save and publish do not consult this table.
+
+## Optional activity history
+
+Activity History is disabled by default. When enabled, the separate `umbfyCollaborationActivity` table stores resource key/type, exact saved culture where known, optional discussion key, actor key, event type and UTC timestamp. No comment or content text, user name snapshot, email or presence data is recorded. Each read rechecks resource, language and current conversation access. Variant titles are generic rather than exposing another language's name. Deleted users display as “Former editor”; inaccessible resources or deleted discussions are suppressed. Disabling hides stored history and discards pending metadata when each node observes the policy. Retention removes only activity metadata (90 days by default, configurable), not discussions or tasks. See [Activity History](ACTIVITY-HISTORY.md).

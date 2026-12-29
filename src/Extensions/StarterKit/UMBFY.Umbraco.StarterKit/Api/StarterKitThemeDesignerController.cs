@@ -258,17 +258,24 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
 
     /// <summary>
     /// ADR-0020: a preset is offered as the native property values it fills in, projected with the same
-    /// <see cref="ThemeRecipeProjection"/> the save path uses, so one mapping serves both directions.
+    /// <see cref="ThemeRecipeProjection"/> the save path uses, so one mapping serves both directions. The values go
+    /// through the backoffice's own save, which takes a dropdown's pick as an array and drops a bare string.
     /// </summary>
-    private static ThemeDesignerPreset Describe(ThemeRecipePreset preset)
+    internal static ThemeDesignerPreset Describe(ThemeRecipePreset preset)
     {
         ThemeRecipe recipe = preset.Recipe.Normalize();
-        Dictionary<string, string> values = new(StringComparer.Ordinal);
+        Dictionary<string, object?> values = new(StringComparer.Ordinal);
         foreach ((string alias, string? value) in ThemeRecipeProjection.Flatten(recipe))
         {
             if (!string.IsNullOrWhiteSpace(value))
             {
-                values[alias] = value;
+                values[alias] = NativeThemeProperties.TryGet(alias)?.Kind == NativeThemeValueKind.Choice
+                    ? new[] { value }
+                    : value;
+            }
+            else if (ThemeRecipePresets.NativeAliases.Contains(alias))
+            {
+                values[alias] = null;
             }
         }
 
@@ -390,16 +397,19 @@ public sealed record ThemeDesignerPalette(string Id, string Name, string Mood, I
 /// <param name="Description">One line about what it looks like.</param>
 /// <param name="Recipe">The normalised recipe, for the preview.</param>
 /// <param name="Values">
-/// ADR-0020: the preset as native theme property values (alias to stored value), so the backoffice fills in the
-/// theme's own tabs and the properties stay the one owner of the design. Aliases the preset does not set are
-/// absent, so picking a preset never clears what it has no opinion about.
+/// ADR-0020: the preset as native theme property values (alias to the value the property's editor takes: an array
+/// for a dropdown, text for the rest), so the backoffice fills in the theme's own tabs and the properties stay the
+/// one owner of the design. Null is a field that other presets set and this one leaves empty: a value there may
+/// be the editor's own or left over from the previous preset, so the picker asks before it clears it.
+/// A field no preset sets (custom CSS, logo size, heading colour) is absent: its value can only be the editor's own,
+/// and picking a preset keeps it.
 /// </param>
 public sealed record ThemeDesignerPreset(
     string Id,
     string Name,
     string Description,
     ThemeRecipe Recipe,
-    IReadOnlyDictionary<string, string> Values);
+    IReadOnlyDictionary<string, object?> Values);
 
 public sealed record ThemeDesignerFont(string Id, string Name, string Source, string Category, string Stack);
 

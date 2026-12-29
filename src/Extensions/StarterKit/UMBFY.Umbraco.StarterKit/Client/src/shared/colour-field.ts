@@ -12,6 +12,8 @@ interface ColourValueRowConfig {
   onPick: (value: string) => void;
   onText: (event: Event) => void;
   onClear: () => void;
+  /** Shown when the colour is not the design's or palette's own any more. */
+  reset?: { title: string; onReset: () => void };
 }
 
 /** The same editable colour swatch, HEX field and Clear button used by Heading colour. */
@@ -34,6 +36,9 @@ export function colourValueRow(c: ColourValueRowConfig) {
         }} />
       ${(c.clearable ?? c.value.length > 0)
         ? html`<button type="button" class="clear" ?disabled=${c.readonly} @click=${c.onClear}>Clear</button>`
+        : nothing}
+      ${c.reset
+        ? html`<button type="button" class="clear reset" title=${c.reset.title} aria-label=${c.reset.title} ?disabled=${c.readonly} @click=${c.reset.onReset}>Reset</button>`
         : nothing}
     </div>
   `;

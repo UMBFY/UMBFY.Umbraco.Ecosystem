@@ -301,7 +301,7 @@ public sealed class NativeThemeTabsTests
 
         IReadOnlyDictionary<string, string?> plan = NativeThemeBackfill.Plan(
             stored, alias => native.GetValueOrDefault(alias), native.ContainsKey);
-        Assert.Equal("dramatic", plan["typeScale"]);
+        Assert.Equal("""["dramatic"]""", plan["typeScale"]);
 
         foreach ((string alias, string? value) in plan)
         {

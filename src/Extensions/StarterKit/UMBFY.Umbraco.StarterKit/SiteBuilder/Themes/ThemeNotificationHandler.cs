@@ -28,6 +28,7 @@ public sealed class ThemeNotificationHandler :
     private const string Category = "Theme";
 
     private readonly IContentService _content;
+    private readonly IContentTypeService _contentTypes;
     private readonly IUmbfyMediaResolver _media;
     private readonly IThemeAuthorizationService _authorization;
     private readonly IWebsiteSettingsProvisioner _settings;
@@ -35,12 +36,14 @@ public sealed class ThemeNotificationHandler :
 
     public ThemeNotificationHandler(
         IContentService content,
+        IContentTypeService contentTypes,
         IUmbfyMediaResolver media,
         IThemeAuthorizationService authorization,
         IWebsiteSettingsProvisioner settings,
         ILogger<ThemeNotificationHandler> logger)
     {
         _content = content;
+        _contentTypes = contentTypes;
         _media = media;
         _authorization = authorization;
         _settings = settings;
@@ -57,6 +60,9 @@ public sealed class ThemeNotificationHandler :
     {
         foreach (IContent content in notification.SavedEntities.Where(IsTheme))
         {
+            // A rollback, a Site Transfer import or a site's own code can bring back dropdown values stored as bare
+            // text, which the next backoffice save would drop.
+            ThemeChoiceValues.Normalize(content, _contentTypes.Get);
             ThemeRecipe projected = Project(content);
 
             if (LockViolation(content, projected) is { } message)

@@ -10,6 +10,13 @@ namespace UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 public interface INativeThemeBackfill
 {
     NativeThemeBackfillResult Run();
+
+    /// <summary>
+    /// Rewrites dropdown values stored as bare text (1.0.0-rc.2 and earlier) in the form the backoffice keeps. The
+    /// values stay the same, and an empty field stays empty: whether an earlier save lost its value or an editor
+    /// cleared it cannot be told.
+    /// </summary>
+    NativeThemeBackfillResult RepairDropdowns();
 }
 
 /// <param name="ThemesUpdated">Theme nodes that gained at least one native value.</param>
@@ -43,7 +50,17 @@ public sealed class NativeThemeBackfill : INativeThemeBackfill
         _logger = logger;
     }
 
-    public NativeThemeBackfillResult Run()
+    public NativeThemeBackfillResult Run() => ForEachTheme(
+        Backfill,
+        "could not be filled in",
+        count => $"Design tabs filled in from the stored design on {count} theme(s).");
+
+    public NativeThemeBackfillResult RepairDropdowns() => ForEachTheme(
+        RepairDropdowns,
+        "could not be repaired",
+        count => $"Dropdown values of {count} theme(s) stored so the backoffice keeps them.");
+
+    private NativeThemeBackfillResult ForEachTheme(Func<IContent, bool> update, string failure, Func<int, string> summary)
     {
         List<string> messages = [];
         if (_contentTypes.Get(SiteBuilderAliases.ThemeDocumentTypeKey) is not { } themeType)
@@ -62,21 +79,21 @@ public sealed class NativeThemeBackfill : INativeThemeBackfill
         {
             try
             {
-                if (Backfill(theme))
+                if (update(theme))
                 {
                     updated++;
                 }
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                _logger.LogWarning(ex, "Could not fill the theme tabs of {Key}", theme.Key);
-                messages.Add($"The design tabs of \"{theme.Name}\" could not be filled in: {ex.Message}");
+                _logger.LogWarning(ex, "The design tabs of {Key} {Failure}", theme.Key, failure);
+                messages.Add($"The design tabs of \"{theme.Name}\" {failure}: {ex.Message}");
             }
         }
 
         if (updated > 0)
         {
-            messages.Add($"Design tabs filled in from the stored design on {updated} theme(s).");
+            messages.Add(summary(updated));
         }
 
         return new NativeThemeBackfillResult(updated, messages);
@@ -117,7 +134,7 @@ public sealed class NativeThemeBackfill : INativeThemeBackfill
                 continue;
             }
 
-            writes[alias] = value;
+            writes[alias] = ThemeChoiceValues.ToStored(alias, value);
         }
 
         // The named style registries are collections, not scalars, so Flatten does not carry them. Without this
@@ -200,7 +217,33 @@ public sealed class NativeThemeBackfill : INativeThemeBackfill
             theme.SetValue(alias, value);
         }
 
-        _content.Save(theme, WebsiteSettingsProvisioner.SystemUserId);
+        // The collections above hold dropdowns too.
+        ThemeChoiceValues.Normalize(theme, _contentTypes.Get);
+        Save(theme, republish);
+        return true;
+    }
+
+    private bool RepairDropdowns(IContent theme)
+    {
+        // Read before changing anything: SetValue marks the node as edited.
+        bool republish = PublishedContentCompat.IsPublished(theme) && !PublishedContentCompat.HasDraftChanges(theme);
+        if (!ThemeChoiceValues.Normalize(theme, _contentTypes.Get))
+        {
+            return false;
+        }
+
+        Save(theme, republish);
+        return true;
+    }
+
+    private void Save(IContent theme, bool republish)
+    {
+        OperationResult saved = _content.Save(theme, WebsiteSettingsProvisioner.SystemUserId);
+        if (!saved.Success)
+        {
+            throw new InvalidOperationException($"Umbraco did not save the theme ({saved.Result}).");
+        }
+
         if (republish)
         {
             PublishResult result = _content.Publish(theme, ["*"], WebsiteSettingsProvisioner.SystemUserId);
@@ -212,7 +255,5 @@ public sealed class NativeThemeBackfill : INativeThemeBackfill
                     result.Result);
             }
         }
-
-        return true;
     }
 }

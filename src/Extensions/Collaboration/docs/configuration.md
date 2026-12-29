@@ -99,3 +99,7 @@ See [redis.md](redis.md). Distributed mode without a resolvable connection strin
 ## Privacy
 
 See [privacy-security.md](privacy-security.md). Display names never fall back to email.
+
+## Edit reservations (V2 preview)
+
+Configure via Hub → Collaboration → Edit reservations or `UMBFY:Collaboration:EditReservations`: `Enabled` (false), `DurationMinutes` (30, range 1–120), `AutoRenew` (true). Hub values are persisted in the site's database and override appsettings on every node. No Redis is required for reservation coordination. Changes apply to future acquisitions and renewals; existing leases retain their expiry. Disabling hides leases and rejects reservation writes; expired rows are cleaned in bounded batches every five minutes.

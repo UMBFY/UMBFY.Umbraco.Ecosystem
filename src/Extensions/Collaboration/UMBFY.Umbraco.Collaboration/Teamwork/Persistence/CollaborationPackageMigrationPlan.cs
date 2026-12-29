@@ -17,7 +17,9 @@ public sealed class CollaborationPackageMigrationPlan : PackageMigrationPlan
             .To<AddEditorialTaskColumns>("collaboration-v2-editorial-tasks")
             .To<AddResourceCultureColumn>("collaboration-v2-resource-culture")
             .To<AddBlockDiscussionColumns>("collaboration-v2-block-discussions")
-            .To<CreateNotificationPreferencesTables>("collaboration-v2-notification-preferences");
+            .To<CreateNotificationPreferencesTables>("collaboration-v2-notification-preferences")
+            .To<CreateEditReservationTable>("collaboration-v2-edit-reservations")
+            .To<CreateActivityHistoryTable>("collaboration-v2-activity-history");
 }
 
 public sealed class CreateDiscussionTables(IMigrationContext context) : AsyncMigrationBase(context)
@@ -116,6 +118,26 @@ public sealed class CreateNotificationPreferencesTables(IMigrationContext contex
                 .WithOptions().NonClustered()
                 .Do();
         }
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class CreateEditReservationTable(IMigrationContext context) : AsyncMigrationBase(context)
+{
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(EditReservationDto.Table))
+            Create.Table<EditReservationDto>().Do();
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class CreateActivityHistoryTable(IMigrationContext context) : AsyncMigrationBase(context)
+{
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(ActivityHistoryRow.Table))
+            Create.Table<ActivityHistoryRow>().Do();
         return Task.CompletedTask;
     }
 }

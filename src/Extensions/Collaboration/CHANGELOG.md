@@ -4,11 +4,19 @@
 
 ### Fixed
 
+- Activity history discards its entire pending queue when a node observes the disabled policy, preventing stale backlog from being written after re-enabling.
+
 - Conflict revision identity includes the persisted update date as well as the Umbraco version id so an in-place save of an existing draft can invalidate another editor’s baseline. Existing revision tokens remain opaque.
 
 - Presence heartbeats that arrive in a burst (queued behind a server or network stall) are acknowledged without reprocessing instead of throwing `HubException: Collaboration request rate exceeded.` and logging errors.
 
 ### Added (V2 development preview)
+
+- **Optional Activity History:** permission-scoped editorial metadata with native invariant save/publish/unpublish, media save and discussion/task lifecycle events, date/resource/event/my-activity filters, and existing conversation sidebars. Disabled by default; configurable 90-day retention. Native variant save events are omitted when their exact language cannot be verified.
+
+- **Team Workspace Overview:** one native dashboard tab in Content and Media showing bounded, permission-filtered previews of assigned active tasks, tasks the editor created awaiting review, open discussions and recent personal notifications. Open existing activity sidebars or navigate to the corresponding filtered list; no new storage, permissions or publication workflow.
+
+- **Optional advisory edit reservations:** configurable, culture-scoped leases in the Collaboration Team header, owner/admin release, active-editor renewal, expiry and shared database coordination. Disabled by default; no native save or publish interception.
 
 - **Personal notification preferences and expiry:** the native Inbox Preferences sidebar saves each authenticated editor's optional mentions, replies and deadline reminder choices. Assignments and task updates are always on. New notifications honor the saved settings; existing inbox rows are unchanged. Read or dismissed inbox notifications older than 90 days are removed in bounded background batches (configurable/disableable). Minimal separate mention/reminder receipts preserve participants and reminder deduplication; unread notifications and all discussions, tasks and replies remain intact. Additive migration creates two tables and an expiry index.
 

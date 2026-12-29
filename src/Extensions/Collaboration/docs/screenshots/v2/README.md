@@ -275,3 +275,28 @@ Playwright exercised the real native action and two saved-block scopes; it verif
 | Required task assignment still appears in Inbox; earlier messages retained | [Screenshot](pr573-umbraco-17-preferences-required-task-assignment.png) | [Screenshot](pr573-umbraco-18-preferences-required-task-assignment.png) |
 
 The real browser test saved preferences, reloaded and reopened the sidebar, verified a new mention was suppressed and an assigned task still arrived, then restored the editor's original preferences. Age-based expiry, unread retention and receipt semantics were verified through the database host tests, not simulated in a screenshot. No secrets, logs, credentials or database files are committed.
+
+## Advisory edit reservations — Umbraco 17 and 18 (28 December 2026)
+
+Original, unmodified synthetic-host Playwright captures from [successful browser run 52290929739](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/52290929739), tested commit `8c0490cf6f7eb07253b390e6fa00b2630eeac886` (merged PR #580). Both channels passed the competing-editor, native save, release and variant-access scenario. The Hub settings capture from that run was scrolled past the reservation fields, so it is deliberately omitted; the next run scrolls the intended section into view.
+
+| State | U17 | U18 |
+| --- | --- | --- |
+| Owner may extend or release | [Screenshot](umbraco-17-edit-reservation-owner.png) | [Screenshot](umbraco-18-edit-reservation-owner.png) |
+| Other editor sees advisory status | [Screenshot](umbraco-17-edit-reservation-other-editor.png) | [Screenshot](umbraco-18-edit-reservation-other-editor.png) |
+
+## Team Workspace Overview — first browser capture (28 December 2026)
+
+Unmodified Playwright screenshots from [run 52294871534](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/52294871534) at commit `1f3c04cc40fb7fe9584b319f7a19fea9ea9644c8`. Both channels captured the populated assignee and creator views, native task sidebar, Media overview and correctly scrolled Hub settings. Each job passed 12/13 scenarios; the task scenario failed later on the visible review-status filter (native select still showed Active instead of In review). These images document the rendered UI before that failure, not a green acceptance run. The next commit synchronizes the native select after rendering and retains the regression assertion.
+
+| View | U17 | U18 |
+| --- | --- | --- |
+| Assignee Overview | [Screenshot](umbraco-17-team-workspace-assignee.png) | [Screenshot](umbraco-18-team-workspace-assignee.png) |
+| Creator review queue | [Screenshot](umbraco-17-team-workspace-review.png) | [Screenshot](umbraco-18-team-workspace-review.png) |
+| Native task activity sidebar | [Screenshot](umbraco-17-team-workspace-task-sidebar.png) | [Screenshot](umbraco-18-team-workspace-task-sidebar.png) |
+| Media Overview | [Screenshot](umbraco-17-team-workspace-media.png) | [Screenshot](umbraco-18-team-workspace-media.png) |
+| Hub reservation settings | [Screenshot](umbraco-17-hub-edit-reservation-settings.png) | [Screenshot](umbraco-18-hub-edit-reservation-settings.png) |
+
+## Review-filter follow-up — Umbraco 18
+
+[Actual review-filter screenshot](umbraco-18-team-workspace-review-filter.png) from the [successful Umbraco 18 browser job](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/52296340035/job/161731966190) at commit `bfba02a4fae153695bacbee5d015c0c096f342a4`. All 13 tests passed, including the filtered API response and visible In review selection. The Umbraco 17 job passed 12/13; a timing-dependent overdue reminder appeared alongside the assignment notification for the same task. The follow-up changes only the browser assertion to distinguish the assignment event; no notification behavior is changed.

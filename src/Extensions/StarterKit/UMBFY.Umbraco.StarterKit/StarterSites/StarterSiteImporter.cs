@@ -572,7 +572,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
     /// install has not run). <c>StarterSiteThemeSeedTests</c> holds every preset to the native route.
     /// </para>
     /// </summary>
-    private static void SeedThemeDesign(IContent themeNode, ThemeRecipe recipe)
+    internal static void SeedThemeDesign(IContent themeNode, ThemeRecipe recipe)
     {
         bool wroteNative = false;
         foreach ((string alias, string? value) in ThemeRecipeProjection.Flatten(recipe))
@@ -582,7 +582,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
                 continue;
             }
 
-            themeNode.SetValue(alias, value);
+            themeNode.SetValue(alias, ThemeChoiceValues.ToStored(alias, value));
             wroteNative = true;
         }
 
