@@ -55,6 +55,15 @@
     <ProjectReference Include="..\..\Extensions\PropertyRules\UMBFY.Umbraco.PropertyRules\UMBFY.Umbraco.PropertyRules.csproj" />
   </ItemGroup>
 
+  <!-- Inqivo remains non-packable and is opt-in for local/disposable validation only.
+       Keep the default host dependency graph and its lock files unchanged. -->
+  <PropertyGroup Condition="'$(IncludeInqivoPreview)' == 'true'">
+    <DefineConstants>$(DefineConstants);UMBFY_INQIVO_PREVIEW</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(IncludeInqivoPreview)' == 'true'">
+    <ProjectReference Include="..\..\Extensions\Inqivo\UMBFY.Umbraco.Inqivo\UMBFY.Umbraco.Inqivo.csproj" />
+  </ItemGroup>
+
   <!-- AI providers stay on the host graph only (ADR-0027); never add to ContentStudio.csproj. -->
   <ItemGroup Condition="'$(IncludeContentStudioOpenAi)' == 'true'">
     <ProjectReference Include="..\..\Extensions\ContentStudio\UMBFY.Umbraco.ContentStudio.AI.OpenAI\UMBFY.Umbraco.ContentStudio.AI.OpenAI.csproj" />

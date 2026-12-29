@@ -24,7 +24,7 @@ namespace UMBFY.Umbraco.Web;
 /// Seeds one home page and one article into a fresh disposable database.
 /// This runs inside the validation host project references. It does not prove a clean NuGet install.
 /// </summary>
-public sealed class CiDisposableSeedHandler
+public sealed partial class CiDisposableSeedHandler
 {
     public static readonly Guid DataTypeKey = Guid.Parse("c1d1a001-0000-4000-8000-000000000001");
     public static readonly Guid TemplateKey = Guid.Parse("c1d1a001-0000-4000-8000-000000000002");
@@ -149,7 +149,11 @@ public sealed class CiDisposableSeedHandler
             ? null : await EnsureCollaborationVariantAsync(text, cancellationToken).ConfigureAwait(false);
         var collaborationEditors = await EnsureCollaborationEditorsAsync(variant, cancellationToken).ConfigureAwait(false);
         Guid? blockPage = variant is null ? null : await EnsureCollaborationBlocksAsync(text, cancellationToken).ConfigureAwait(false);
-        await WriteManifestAsync(collaborationEditors, variant, blockPage, cancellationToken).ConfigureAwait(false);
+        var inqivoEditors = new Dictionary<string, object>(StringComparer.Ordinal);
+#if UMBFY_INQIVO_PREVIEW
+        inqivoEditors = await EnsureInqivoEditorsAsync(cancellationToken).ConfigureAwait(false);
+#endif
+        await WriteManifestAsync(collaborationEditors, variant, blockPage, inqivoEditors, cancellationToken).ConfigureAwait(false);
         Console.WriteLine("[UMBFY] Disposable CI content is published. Seed manifest written. Credentials are not included.");
     }
 
@@ -627,7 +631,7 @@ public sealed class CiDisposableSeedHandler
         return editors;
     }
 
-    private async Task WriteManifestAsync(Dictionary<string, object> collaborationEditors, CollaborationVariantFixture? variant, Guid? blockPage, CancellationToken cancellationToken)
+    private async Task WriteManifestAsync(Dictionary<string, object> collaborationEditors, CollaborationVariantFixture? variant, Guid? blockPage, Dictionary<string, object> inqivoEditors, CancellationToken cancellationToken)
     {
         string? path = Environment.GetEnvironmentVariable("UMBFY_CI_SEED_MANIFEST");
         if (string.IsNullOrWhiteSpace(path))
@@ -660,6 +664,7 @@ public sealed class CiDisposableSeedHandler
             homeSummary = HomeSummary,
             articleSummary = ArticleSummary,
             collaborationEditors,
+            inqivoEditors,
             collaborationBlockPage = blockPage,
             collaborationVariant = variant is null ? null : new { key = variant.Key, englishCulture = variant.EnglishCulture, arabicCulture = variant.ArabicCulture },
             packages = new[]
@@ -669,6 +674,9 @@ public sealed class CiDisposableSeedHandler
                 Package(_host.CollaborationPackageId, typeof(ICollaborationModule)),
                 Package(_host.ContentGuardPackageId, typeof(IContentGuardModule)),
                 Package(_host.SiteTransferPackageId, typeof(ISiteTransferModule)),
+#if UMBFY_INQIVO_PREVIEW
+                Package(UMBFY.Umbraco.Inqivo.InqivoConstants.PackageId, typeof(UMBFY.Umbraco.Inqivo.IInqivoModule)),
+#endif
             },
         };
 

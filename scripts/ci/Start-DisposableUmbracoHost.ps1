@@ -5,7 +5,8 @@ param(
     [ValidateSet('A', 'B')][string]$Role = 'A',
     [Parameter(Mandatory)][string]$EvidenceDirectory,
     [string]$WorkspaceRoot = '',
-    [int]$StartupTimeoutSeconds = 480
+    [int]$StartupTimeoutSeconds = 480,
+    [switch]$IncludeInqivoPreview
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -30,8 +31,10 @@ $publishLog = Join-Path $logs "publish-$Role.log"
 Write-Host "Publishing validation host channel $Channel role $Role."
 Push-Location $repo
 try {
+    $previewArgs = @()
+    if ($IncludeInqivoPreview) { $previewArgs += '-p:IncludeInqivoPreview=true' }
     & dotnet publish $project -c Release -o $publishDir -r (Get-CiRuntimeIdentifier) --self-contained false --configfile (Join-Path $repo 'NuGet.config') `
-        "-p:UmbracoChannel=$Channel" "-p:UmbracoHostVersion=$hostVersion" 2>&1 |
+        "-p:UmbracoChannel=$Channel" "-p:UmbracoHostVersion=$hostVersion" @previewArgs 2>&1 |
         Tee-Object -FilePath $publishLog | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE." }
 }
