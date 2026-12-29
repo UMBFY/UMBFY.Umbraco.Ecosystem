@@ -17,7 +17,7 @@ The same page and menu data render under every style, using one navigation imple
 | Classic (`standard`) | Standard | Logo left, menu right, buttons at the end. The default. |
 | Floating (`floating`) | Floating | A rounded bar floating `1rem` below the top of the window, with a soft shadow and a border. The band around it is transparent. |
 | Centered navigation (`centered`) | Centered | Logo left, menu centred, buttons at the end. |
-| Split (`split`) | Split | Menu left, logo centred. With **Logo: Centre** in Header Design, the menu is split into balanced halves around the logo (editorial). |
+| Split (`split`) | Split | Menu left, logo centred. The menu keeps to the space left of the logo; a longer one moves behind the menu button on the left. With **Logo: Centre** in Header Design, the menu is split into balanced halves around the logo (editorial). |
 | Minimal (`minimal`) | Minimal | Compact bar (`3.5rem`) with up to four menu entries on desktop. If there are more, the menu button stays visible and opens the rest. Only the last (focused) button is shown. |
 | Overlay (`overlay`) | Overlay | Transparent over the opening Hero, solid after scrolling. On pages without a Hero it renders as a normal solid header. |
 | Landing (`landing`) | Landing | Unchanged: logo and buttons only, no menu or drawer. |

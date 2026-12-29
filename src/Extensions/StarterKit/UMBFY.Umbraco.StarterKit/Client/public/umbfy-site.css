@@ -361,6 +361,9 @@ body.umbfy-site {
 /* On coloured schemes accents (eyebrows, figures) follow the text colour, like dark sections. */
 :is(.umbfy-scheme--brand,.umbfy-scheme--brand-secondary,.umbfy-scheme--accent,.umbfy-scheme--dark,.umbfy-scheme--success,.umbfy-scheme--warning,.umbfy-scheme--error, .umbfy-scheme--custom) .umbfy-stat__value { color: inherit; }
 :is(.umbfy-scheme--brand,.umbfy-scheme--brand-secondary,.umbfy-scheme--accent,.umbfy-scheme--dark,.umbfy-scheme--success,.umbfy-scheme--warning,.umbfy-scheme--error, .umbfy-scheme--custom) .umbfy-eyebrow { color: var(--umbfy-eyebrow-color, inherit); }
+/* Icons and star ratings are painted in the brand or a status colour, so on a band of that colour they vanish
+   (1:1 on Brand). On the coloured schemes they follow the text colour; a light card inside the band keeps its own. */
+:is(.umbfy-scheme--brand,.umbfy-scheme--brand-secondary,.umbfy-scheme--accent,.umbfy-scheme--success,.umbfy-scheme--warning,.umbfy-scheme--error, .umbfy-scheme--custom) :is(.umbfy-icon-list [data-icon], .umbfy-map__line > [data-icon], .umbfy-map__label > [data-icon], .umbfy-map__pin, .umbfy-testimonial__rating) { color: inherit; }
 .umbfy-scheme a:not(.umbfy-btn) { color: var(--umbfy-color-text-link); }
 /* Destructive buttons (SK-08.12) use the theme's error scheme. */
 .umbfy-btn.umbfy-btn--destructive { background: var(--umbfy-scheme-error-bg, #b91c1c); color: var(--umbfy-scheme-error-fg, #fff); border-color: var(--umbfy-scheme-error-bg, #b91c1c); }
@@ -553,6 +556,13 @@ html:not(.umbfy-js) :is(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav .
   .umbfy-component--header.umbfy-component--variant-centered .umbfy-header__inner > .umbfy-nav { margin-inline: auto; }
   .umbfy-component--header.umbfy-component--variant-split .umbfy-header__inner > .umbfy-nav { order: -1; margin-inline: 0 auto; }
   .umbfy-component--header.umbfy-component--variant-split .umbfy-brand { position: absolute; left: 50%; transform: translateX(-50%); }
+  /* The Split menu keeps to the space left of the centred logo. A longer menu wraps there, and
+     umbfy-mobile-nav.js then tightens it or moves it behind the menu button instead of running under the logo. */
+  .umbfy-component--header.umbfy-component--variant-split:not(.umbfy-header--logo-center) .umbfy-header__inner > .umbfy-nav {
+    max-width: calc(50% - var(--umbfy-header-logo-space, 12rem) / 2 - var(--umbfy-space-6, 1.5rem));
+  }
+  /* Collapsed, its menu button takes the menu's place on the left: button, logo in the middle, header button. */
+  .umbfy-component--header.umbfy-component--variant-split.umbfy-header--collapsed:not(.umbfy-header--logo-center) .umbfy-header__menu-toggle { order: -2; margin-inline: 0 auto; }
   .umbfy-component--header.umbfy-component--variant-minimal .umbfy-header__inner { min-height: var(--umbfy-header-min-height, 3.5rem); }
 }
 .umbfy-mobile-nav { position: fixed; inset: 0; z-index: 100; background: rgba(15, 23, 42, .45); }
@@ -3063,6 +3073,9 @@ html:not(.umbfy-js) .umbfy-dock__item--menu { display: none; }
   background: rgb(255 255 255 / var(--umbfy-tint, .06)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2); border-color: transparent; color: inherit;
 }
 :is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-embed-frame > .umbfy-embed, .umbfy-embed__icon, .umbfy-schedule__list--timeline .umbfy-schedule__time) { color: inherit; }
+/* The map's light canvas sits behind its placeholder, so on a dark band it goes too: the placeholder's light text
+   was left on a light panel. The grid lines already follow the band's text colour. */
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-map__canvas { background-color: transparent; }
 /* Ghost and text buttons have the page's surface and the section's text colour, which are the same in a dark one. */
 :is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-btn.umbfy-btn--ghost, .umbfy-btn.umbfy-btn--text) { background: transparent; color: inherit; }
 :is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-btn.umbfy-btn--ghost { border-color: color-mix(in srgb, currentColor 45%, transparent); }
@@ -3591,7 +3604,9 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
 }
 
 /* Comparison Table: plans as columns, features as rows; scrolls sideways on phones with the feature names pinned. */
-.umbfy-pricing__compare { overflow-x: auto; border: 1px solid var(--umbfy-color-border-default, #cbd5e1); border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem)); background: var(--umbfy-color-surface-primary, #fff); }
+/* position: relative keeps the screen-reader labels (positioned absolutely) inside the scrolling frame: without it they
+   took the section as their box and widened the whole page on phones. */
+.umbfy-pricing__compare { position: relative; overflow-x: auto; border: 1px solid var(--umbfy-color-border-default, #cbd5e1); border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem)); background: var(--umbfy-color-surface-primary, #fff); }
 .umbfy-pricing__compare:focus-visible { outline: 2px solid var(--umbfy-color-focus-ring, #2563eb); outline-offset: 2px; }
 .umbfy-pricing__table { width: 100%; border-collapse: separate; border-spacing: 0; }
 .umbfy-pricing__table thead th { min-width: 9rem; }
@@ -4125,7 +4140,7 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
 @media (max-width: 29.99rem) {
   .umbfy-countdown--minimal .umbfy-countdown__units { display: flex; flex-wrap: nowrap; }
   /* Inline reads as one strip: units wrap whole rather than squeezing their labels into a grid cell. */
-  .umbfy-countdown--inline .umbfy-countdown__units { display: flex; }
+  .umbfy-countdown--inline .umbfy-countdown__units { display: flex; flex-wrap: wrap; row-gap: var(--umbfy-space-2, .5rem); }
   .umbfy-countdown--inline .umbfy-countdown__unit { white-space: nowrap; }
   .umbfy-countdown--minimal :is(.umbfy-countdown__value, .umbfy-countdown__unit + .umbfy-countdown__unit::before) { font-size: 1.75rem; }
 }

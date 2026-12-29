@@ -10,6 +10,28 @@
   every unit. The labels are now "Days to seconds", "Days to minutes", "Days and hours" and "Days only"; the data type
   is reconciled on upgrade. A countdown that stored one of the broken values keeps showing every unit until a unit is
   chosen again. A test now checks every Choice list the way the editor reads it.
+- **Header › Split put the logo over the menu.** On screens from 1024 px the menu ran from the left edge under the
+  centred logo once it had more than three or four entries. The menu now keeps to the space left of the logo; a
+  longer one moves behind the menu button, which then sits on the left (button, logo in the middle, header button).
+  **Logo: Centre** (the menu split around the logo) is unchanged.
+- **Icons and star ratings vanished on a Brand background.** They are painted in the brand colour (or the warning
+  colour for stars), so on a Brand, Accent or status band they had no contrast at all: the Icon List icons, the icons
+  of an Icon List inside Two or Three Columns, the Map's address icons and pin, and Testimonial stars. On those bands
+  they now take the band's text colour; cards inside the band keep their own.
+- **Map › on a dark or Brand background its placeholder text was unreadable.** The light map panel stayed light while
+  its message and "Open in OpenStreetMap" link turned light. The panel is now transparent on dark bands, with the grid
+  lines in the band's colour.
+- **Phones › the Pricing Table comparison widened the whole page.** Its hidden "Included" / "Not included" labels for
+  screen readers were placed relative to the section, outside the table's scrolling frame, so a 390 px phone could
+  scroll the page sideways by 114 px. They now stay inside the frame; only the table scrolls.
+- **Phones › Countdown › Inline ran 7 px off the screen.** Its units are meant to wrap whole on a narrow screen and
+  now do.
+- **Component Showcase › the Parallax demonstrations had no image.** The three bands named the image by its starter
+  reference (`$media:hero`), which the import did not resolve inside a Background value, so the stored background
+  was unreadable. Background, phone and poster images in style values are now resolved like every other image. Sites
+  created before this keep the empty bands: choose an image for them in the Background setting.
+- **Component Showcase › CTA Banner showed no image,** so Centred, Split and Full Background looked the same. The
+  demonstration now carries the shipped hero picture, as Card Grid does.
 
 ## 1.0.0-rc.3
 
