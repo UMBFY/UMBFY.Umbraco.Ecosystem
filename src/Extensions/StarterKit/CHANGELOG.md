@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 1.0.0-rc.3
+
+Third V1 release candidate. Requires UMBFY.Umbraco.Hub 1.1.1 (was 1.1.0) and UMBFY.Umbraco.Shared 1.2.0, Umbraco 17
+or 18. No schema, content or code change in the Starter Kit itself: install it over 1.0.0-rc.2, rc.1 or any 0.x
+version.
+
+### Fixed
+
+- **The UMBFY login screen and logos show when a site runs with `dotnet run`.** The Hub 1.1.0 images were served only
+  from a published site; under `dotnet run` the login banner and logos were missing. Hub 1.1.1 fixes it, and the
+  Starter Kit now requires that version, so a new install gets it. A site that already has Hub 1.1.1 needs nothing.
+
 ## 1.0.0-rc.2
 
 Second V1 release candidate. Same requirements as 1.0.0-rc.1: UMBFY.Umbraco.Shared 1.2.0 and UMBFY.Umbraco.Hub 1.1.0
