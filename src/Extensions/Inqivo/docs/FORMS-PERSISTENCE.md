@@ -1,6 +1,6 @@
 # INQ-01D — Forms persistence (INQ-OD-02, initial slice)
 
-**Decision record, 29 December 2026:** The owner approved the recommended Forms persistence design in the development conversation: host Umbraco NPoco tables on SQLite/SQL Server, stable GUIDs, immutable published versions, optimistic draft concurrency, no automatic permission grants, native section access plus site-root scope, and no destructive retention or stored submission data until the separate submission milestone. Approval is limited to this initial Forms schema and migration. It is not an approval of the full permission matrix, retention/restore behavior, submission/lead/workflow schema, licence or any public API contract.
+**Decision record, 29 December 2026:** The owner approved the recommended Forms persistence design in the development conversation: host Umbraco NPoco tables on SQLite/SQL Server, stable GUIDs, immutable published versions, optimistic draft concurrency, no automatic permission grants, native section access plus site-root scope, and no destructive retention or stored submission data until the separate submission milestone. The original approval was limited to this initial Forms schema and migration. The subsequent owner decision for INQ-02 is recorded in [Forms domain engine](FORMS-DOMAIN.md). It is not an approval of the full permission matrix, retention/restore behavior, submission/lead/workflow schema, licence or any public API contract.
 
 ## Schema
 

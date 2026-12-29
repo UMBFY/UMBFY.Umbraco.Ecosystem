@@ -1,14 +1,21 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using UMBFY.Umbraco.Inqivo.Application.Forms;
+using UMBFY.Umbraco.Inqivo.Persistence.Forms;
+using UMBFY.Umbraco.Inqivo.Security;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
 
 namespace UMBFY.Umbraco.Inqivo.Composers;
 
-/// <summary>Registers the Inqivo foundation on Umbraco 17 and 18.</summary>
+/// <summary>Registers the Inqivo foundation and internal Forms services on Umbraco 17 and 18.</summary>
 public sealed class InqivoComposer : IComposer
 {
     public void Compose(IUmbracoBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
         builder.Services.AddInqivoFoundation();
+        builder.Services.TryAddScoped<IFormSiteAccessResolver, FormSiteAccessResolver>();
+        builder.Services.TryAddScoped<IFormStore, NPocoFormStore>();
+        builder.Services.TryAddScoped<FormService>();
     }
 }

@@ -29,6 +29,7 @@
     <ProjectReference Include="..\..\..\Shared\UMBFY.Umbraco.Shared\UMBFY.Umbraco.Shared.csproj" />
     <ProjectReference Include="..\..\Hub\UMBFY.Umbraco.Hub\UMBFY.Umbraco.Hub.csproj" />
     <InternalsVisibleTo Include="UMBFY.Umbraco.Inqivo.Tests" />
+    <InternalsVisibleTo Include="UMBFY.Umbraco.Inqivo.HostTests" />
   </ItemGroup>
   <ItemGroup>
     <Content Remove="Client\**" />
