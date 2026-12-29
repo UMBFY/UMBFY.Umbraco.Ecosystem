@@ -368,10 +368,16 @@ test("Form Studio reads immutable version history and archives only confirmed sa
   const detail = editor.getByTestId("inqivo-version-detail");
   const archive = editor.locator('uui-button[label="Archive form"]');
   const confirm = editor.getByTestId("inqivo-archive-confirm");
+  const assertArchiveDisabled = async () => {
+    await expect(archive).toHaveJSProperty("disabled", true);
+    await expect(archive).toHaveAttribute("disabled", "");
+    await archive.evaluate(element => (element as HTMLElement).click());
+    await expect(confirm).toHaveCount(0);
+  };
   await expect(cards).toHaveCount(3);
   await editor.getByRole("button", { name: "Versions", exact: true }).click();
   await expect(history).toContainText("No published versions yet");
-  await expect(archive).toBeDisabled();
+  await assertArchiveDisabled();
   await expectFullWidth(page, editor);
   await capture(page, testInfo, "versions-empty");
 
@@ -387,7 +393,7 @@ test("Form Studio reads immutable version history and archives only confirmed sa
   await expect(editor).toContainText("Published v1");
   await cards.first().locator(".field-select").click();
   await editor.getByLabel("Field label").fill("Customer name");
-  await expect(archive).toBeDisabled();
+  await assertArchiveDisabled();
   await editor.locator('uui-button[label="Save draft"]').click();
   await expect(editor.getByTestId("inqivo-unsaved")).toHaveCount(0);
   await editor.locator('uui-button[label="Publish"]').click();
@@ -439,7 +445,7 @@ test("Form Studio reads immutable version history and archives only confirmed sa
   await expect(detail.getByTestId("inqivo-form-preview")).toHaveCount(0);
   await editor.getByRole("button", { name: "Builder", exact: true }).click();
   await expect(editor.getByLabel("Field label")).toHaveValue("Unsaved name");
-  await expect(archive).toBeDisabled();
+  await assertArchiveDisabled();
   // Revert the local edit without writing a revision.
   await editor.getByLabel("Field label").fill("Customer name");
   await expect(editor.getByTestId("inqivo-unsaved")).toHaveCount(0);
@@ -467,7 +473,7 @@ test("Form Studio reads immutable version history and archives only confirmed sa
   expect(conflict.status()).toBe(409);
   expect(conflict.request().postDataJSON()).toEqual({ expectedRevision: revision });
   await expect(editor.getByRole("alert")).toContainText("Reload the latest draft");
-  await expect(archive).toBeDisabled();
+  await assertArchiveDisabled();
   expect((await management<FormDraft>(page, base)).body?.summary.archivedUtc ?? null).toBeNull();
   await editor.locator('uui-button[label="Reload latest draft"]').click();
   revision = concurrent.body!.summary.revision;
@@ -482,7 +488,7 @@ test("Form Studio reads immutable version history and archives only confirmed sa
   expect(archiveRequests).toBe(2);
   await expect(editor).toContainText("Form archived. Published versions and history are retained");
   await expect(archive).toHaveCount(0);
-  await expect(editor.locator('uui-button[label="Publish"]')).toBeDisabled();
+  await expect(editor.locator('uui-button[label="Publish"]')).toHaveJSProperty("disabled", true);
   await expect(editor.getByRole("button", { name: "Add Short text", exact: true })).toBeDisabled();
   await editor.getByRole("button", { name: "Versions", exact: true }).click();
   await history.getByRole("button", { name: "View version 11", exact: true }).click();
