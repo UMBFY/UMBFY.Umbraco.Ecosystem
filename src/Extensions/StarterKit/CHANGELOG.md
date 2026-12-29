@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.0.0-rc.2
+
+Second V1 release candidate. Same requirements as 1.0.0-rc.1: UMBFY.Umbraco.Shared 1.2.0 and UMBFY.Umbraco.Hub 1.1.0
+(or later 1.x), Umbraco 17 or 18. Install it over 1.0.0-rc.1 (published as a pre-release on 2026-12-28) or any 0.x
+version.
+
 ### Added
 
 - **Reset for theme colours.** A colour you changed can go back to its palette's or design's own: one colour, a block
@@ -29,11 +35,6 @@
 - **Choices already lost are not restored.** An empty field that was lost looks the same as one left empty on purpose, so
   the upgrade leaves both empty. If a theme was saved in the backoffice on an earlier version, open it, check its choices
   (or pick its design again under **Based on**) and publish.
-
-## 1.0.0-rc.2
-
-Second V1 release candidate; replaces 1.0.0-rc.1, which was tagged but never published. Same requirements:
-UMBFY.Umbraco.Shared 1.2.0 and UMBFY.Umbraco.Hub 1.1.0 (or later 1.x), Umbraco 17 or 18.
 
 ### Changed
 

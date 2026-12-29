@@ -99,7 +99,7 @@ schema JSON, build-generated views or model ids. Reviews apply [REVIEW.md](REVIE
 
 - ContentStudio (proposed independent package): [architecture and delivery plan](docs/packages/ContentStudio/README.md); M0 package foundation in `src/Extensions/ContentStudio` (status dashboard only); ADR-0018 is still Proposed.\n\n## Current state (verify before relying on it; update when it changes)
 
-- Starter Kit is at `1.0.0-rc.2` (V1 release candidate; rc.1 was tagged but never published, rc.2 adds the UMBFY backoffice branding; publish order Shared 1.2.0 → Hub 1.1.0 → Starter Kit, none of the three on nuget.org yet), integration branch `feature/starter-kit`. V1 checklist: `docs/packages/StarterKit/README.md#v1-release-checklist`.
+- Starter Kit is at `1.0.0-rc.2` (V1 release candidate; rc.1 is on nuget.org as a pre-release since 2026-12-28 without the branding and the theme dropdown fix, rc.2 adds both; publish order Shared 1.2.0 → Hub 1.1.0 → Starter Kit, Shared 1.2.0 and Hub 1.1.0 on nuget.org since 2026-12-28), integration branch `feature/starter-kit`. V1 checklist: `docs/packages/StarterKit/README.md#v1-release-checklist`.
 - Hub `1.0.0` is a dependency of every package; Shared `[1.1.0,2.0.0)`. Both are on nuget.org as of 2026-12-24
   (Shared 1.1.0 and Hub 1.0.0, published by `release-package.yml` with Trusted Publishing; the repository is public).
 - **Actions runs that end in the same second with no job created are a workflow parse error, not a

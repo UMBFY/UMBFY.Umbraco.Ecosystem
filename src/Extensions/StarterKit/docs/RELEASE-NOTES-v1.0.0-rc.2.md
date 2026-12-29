@@ -3,9 +3,19 @@
 V1 release candidate of the UMBFY Starter Kit for Umbraco CMS 17.x and 18.x: a complete website from the
 backoffice — schema, theme, blocks, header, footer, SEO — with no templates, controllers or CSS to write.
 
-rc.2 replaces 1.0.0-rc.1, which was tagged but never published. It adds one change: **the UMBFY backoffice
-branding comes with the Starter Kit** (login screen banner and logo, header logo). A site keeps Umbraco's own with
-`UMBFY:Hub:Branding:Enabled = false`, or its client's logo with Umbraco's `Umbraco:CMS:Content` images.
+## What's new since 1.0.0-rc.1
+
+- **The UMBFY backoffice branding comes with the Starter Kit** (login screen banner and logo, header logo). A site
+  keeps Umbraco's own with `UMBFY:Hub:Branding:Enabled = false`, or its client's logo with Umbraco's
+  `Umbraco:CMS:Content` images.
+- **Saving a theme no longer loses its dropdown choices** (corners, shadows, heading scale, content width, button
+  shape and the rest). The first start of rc.2 rewrites the values still there in the right form; choices already
+  lost are not restored, so check each theme's choices and publish it.
+- **Picking another design or palette asks before it replaces your changes**: Keep, Replace or Cancel, with a list of
+  what changes.
+- **Reset for theme colours**: one colour, a block or all of them back to the palette's or design's own.
+
+**Upgrade from rc.1 if you installed it.** rc.1 (a pre-release) has none of these.
 
 ## Highlights
 
