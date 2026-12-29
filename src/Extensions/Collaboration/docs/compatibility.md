@@ -26,10 +26,10 @@ One package serves both 17.x and 18.x. Do not pin consumers to a single patch of
 
 Distribution validation restores/builds disposable clean hosts against:
 
-- Umbraco **17.6.2**
-- Umbraco **18.1.1**
+- Umbraco **17.9.0**
+- Umbraco **18.4.0**
 
-using the generated Collaboration nupkg (not a project reference).
+using the generated Collaboration nupkg (not a project reference). These are the pinned validation versions, not a claim that every minor/patch combination was individually tested. See the [release evidence](RELEASE-ARTIFACT.md).
 
 ## Known API notes
 

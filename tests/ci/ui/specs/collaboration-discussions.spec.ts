@@ -19,11 +19,11 @@ test("Collaboration discussions persist across a reload", async ({ page }, testI
     expect(editor.key).toMatch(/^[0-9a-f-]{36}$/i);
     expect(editor.email).toMatch(/@umbfy\.test$/);
   }
-  expect(seed.packages.find(p => p.id === "UMBFY.Umbraco.Collaboration")?.version)
-    .toMatch(/^2\.0\.0-preview\.2/);
+  const version = seed.packages.find(p => p.id === "UMBFY.Umbraco.Collaboration")?.version.split("+")[0];
+  expect(version).toMatch(/^2\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/);
   const manifest = await page.request.get("/App_Plugins/UMBFY.Collaboration/umbraco-package.json");
   expect(manifest.status(), "published Collaboration manifest must be served").toBe(200);
-  expect((await manifest.json()).version).toBe("2.0.0-preview.2");
+  expect((await manifest.json()).version).toBe(version);
   const entrypoint = await page.request.get("/App_Plugins/UMBFY.Collaboration/umbfy-collaboration.js");
   expect(entrypoint.status(), "published Collaboration bundle must be served").toBe(200);
   await login(page);
