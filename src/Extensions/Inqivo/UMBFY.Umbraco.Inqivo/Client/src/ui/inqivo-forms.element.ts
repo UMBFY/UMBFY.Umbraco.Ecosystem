@@ -4,12 +4,15 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { FormsError, InqivoFormsApi, formsErrorMessage, type FormSummary, type SiteRoot, type TemplateKey } from "../api/inqivo-forms.js";
 
+import "./inqivo-form-editor.element.js";
+
 const PAGE_SIZE = 20;
 const SITE_PAGE_SIZE = 100;
 const dateFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 @customElement("umbfy-inqivo-forms")
 export class InqivoFormsElement extends UmbLitElement {
+  @state() private _opened?: FormSummary;
   @state() private _sites: SiteRoot[] = [];
   @state() private _siteTotal = 0;
   @state() private _sitePage = 1;
@@ -121,6 +124,15 @@ export class InqivoFormsElement extends UmbLitElement {
       if (this.#current(request)) this._creating = false;
     }
   }
+  #open(form: FormSummary): void {
+    if (this._loading || this._creating) return;
+    this.#resetCreate();
+    this._opened = form;
+  }
+  #closeEditor(): void {
+    this._opened = undefined;
+    void this.#loadForms(this._root, 1);
+  }
   #renderCreate() {
     if (!this._createOpen) return nothing;
     return html`<uui-box headline="Create form">
@@ -149,15 +161,16 @@ export class InqivoFormsElement extends UmbLitElement {
     if (!this._forms.length) return html`<div class="empty" data-testid="inqivo-empty">
       <uui-icon name="icon-document"></uui-icon>
       <h2>No forms yet</h2><p>Create a blank form or start from a template.</p>
-      <uui-button label="Create first form" look="primary" color="positive" ?disabled=${this._createOpen || this._creating}
-        @click=${() => this._createOpen = true}>Create first form</uui-button>
+      ${!this._createOpen ? html`<uui-button label="Create first form" look="primary" color="positive" ?disabled=${this._creating}
+        @click=${() => this._createOpen = true}>Create first form</uui-button>` : nothing}
     </div>`;
     return html`
       <div class="table-scroll" tabindex="0" aria-label="Forms list">
         <table data-testid="inqivo-forms-table">
           <thead><tr><th scope="col">Form name</th><th scope="col">Status</th><th scope="col">Published version</th><th scope="col">Modified</th></tr></thead>
           <tbody>${this._forms.map(form => html`<tr>
-            <th scope="row">${form.displayName}</th>
+            <th scope="row"><button type="button" class="form-link" aria-label=${(form.archivedUtc ? "View form " : "Edit form ") + form.displayName}
+              ?disabled=${this._creating} @click=${() => this.#open(form)}>${form.displayName}</button></th>
             <td><span class="status ${form.archivedUtc ? "archived" : form.publishedVersionNumber ? "published" : "draft"}">${form.archivedUtc ? "Archived" : form.publishedVersionNumber ? "Published" : "Draft"}</span></td>
             <td>${form.publishedVersionNumber == null ? "—" : "v" + form.publishedVersionNumber}</td>
             <td><time datetime=${form.updatedUtc}>${dateFormatter.format(new Date(form.updatedUtc))}</time></td>
@@ -175,6 +188,9 @@ export class InqivoFormsElement extends UmbLitElement {
       </footer>`;
   }
   override render() {
+    if (this._opened) return html`<umbfy-inqivo-form-editor .root=${this._opened.siteRootKey} .formId=${this._opened.id}
+      .siteName=${this._sites.find(site => site.key === this._opened?.siteRootKey)?.name ?? ""}
+      @inqivo-editor-close=${() => this.#closeEditor()}></umbfy-inqivo-form-editor>`;
     const busy = this._loading || this._creating;
     return html`<main aria-label="Inqivo forms" data-testid="inqivo-forms">
       <header>
@@ -207,8 +223,8 @@ export class InqivoFormsElement extends UmbLitElement {
     </main>`;
   }
   static override styles = [UmbTextStyles, css`
-    :host { display: block; min-width: 0; color: var(--uui-color-text); }
-    main { max-width: 1200px; margin: 0 auto; padding: var(--uui-size-layout-1); display: grid; gap: var(--uui-size-space-5); }
+    :host { display: block; width: 100%; min-width: 0; flex: 1 1 auto; color: var(--uui-color-text); }
+    main { width: 100%; box-sizing: border-box; padding: var(--uui-size-layout-1); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--uui-size-space-5); }
     header, footer, .scope { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--uui-size-space-4); }
     h1, h2, header p { margin: 0; }
     header p, .muted, footer { color: var(--uui-color-text-alt); }
@@ -233,6 +249,8 @@ export class InqivoFormsElement extends UmbLitElement {
     th, td { padding: 14px 10px; border-bottom: 1px solid var(--uui-color-border); overflow-wrap: anywhere; }
     thead th { color: var(--uui-color-text-alt); font-weight: 600; }
     tbody th { font-weight: 600; max-width: 350px; }
+    .form-link { font: inherit; font-weight: 600; text-align: left; color: var(--uui-color-interactive); background: transparent; border: 0; text-decoration: underline; cursor: pointer; padding: 0; overflow-wrap: anywhere; }
+    .form-link:disabled { opacity: .55; cursor: not-allowed; }
     .status { display: inline-block; padding: 4px 9px; border-radius: 16px; background: var(--uui-color-surface-alt); white-space: nowrap; }
     .published { border: 1px solid var(--uui-color-positive); }
     .archived { color: var(--uui-color-text-alt); }

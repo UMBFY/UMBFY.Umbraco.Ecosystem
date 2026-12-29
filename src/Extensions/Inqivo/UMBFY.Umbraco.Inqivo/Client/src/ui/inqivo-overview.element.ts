@@ -60,7 +60,7 @@ export class InqivoOverviewElement extends UmbLitElement {
         <dt>Installed version</dt><dd>${this._status.version}</dd>
         <dt>Availability</dt><dd>Foundation preview</dd>
       </dl>
-      <p>Create draft forms in Forms. The visual builder, submission collection, workflows and leads are still in development.</p>
+      <p>Design, save and publish form definitions in Forms. Submission collection, workflows and leads are still in development.</p>
     `;
   }
 
@@ -80,13 +80,13 @@ export class InqivoOverviewElement extends UmbLitElement {
   }
 
   static override styles = [UmbTextStyles, css`
-    :host { display: block; min-width: 0; color: var(--uui-color-text); }
-    main { max-width: 960px; margin: 0 auto; padding: var(--uui-size-layout-1); }
+    :host { display: block; width: 100%; min-width: 0; flex: 1 1 auto; color: var(--uui-color-text); }
+    main { width: 100%; box-sizing: border-box; padding: var(--uui-size-layout-1); }
     header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
       gap: var(--uui-size-space-4); margin-bottom: var(--uui-size-space-6); }
     h1, header p { margin: 0; }
     header p { color: var(--uui-color-text-alt); margin-top: var(--uui-size-space-2); }
-    dl { display: grid; grid-template-columns: minmax(110px, auto) minmax(0, 1fr);
+    dl { display: grid; grid-template-columns: minmax(110px, 180px) minmax(0, 1fr);
       gap: var(--uui-size-space-3) var(--uui-size-space-5); margin: 0; }
     dt { font-weight: 600; }
     dd { margin: 0; overflow-wrap: anywhere; }

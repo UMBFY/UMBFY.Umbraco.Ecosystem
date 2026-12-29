@@ -19,4 +19,6 @@
 
 - Add the approved authenticated Forms Management API, scoped site selector, native Forms navigation, list and template-based draft creation. Exercise the management lifecycle, permissions, invalid input and version conflicts through the disposable real-host browser journey.
 
-This is not a published package. The visual builder, public form rendering, submissions, workflows and leads are not implemented.
+- Add the full-width native Form Studio, field palette and drag/keyboard reorder, field/form settings, read-only design preview, explicit draft saving and immutable publishing. Handle validation, stale revisions, local unsaved changes and archived read-only definitions. Expand Overview and Forms to use the standard available backoffice content area.
+
+This is not a published package. Archive confirmation and version-history UI, public form rendering, submissions, workflows and leads remain pending.
