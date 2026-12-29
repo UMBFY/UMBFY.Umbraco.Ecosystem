@@ -37,8 +37,8 @@ UMBFY Inqivo is an independent native Umbraco forms, submission workflows, conta
 - Package upgrades need idempotent migrations; multi-node job leasing and recovery tested.
 
 ## Proposed persistence model
-`uflForm`, `uflFormVersion`, `uflSubmission`, `uflConsent`, `uflContact`, `uflLead`, `uflLeadSubmission`, `uflLeadActivity`, `uflWorkflowDefinition`, `uflWorkflowExecution`, `uflWorkflowStepExecution`, `uflOutbox`, `uflAudit`, `uflSettings`.
-Table naming is provisional; inspect existing UMBFY conventions and migrations first.
+`umbfyInqivoForm`, `umbfyInqivoFormVersion`, `uflSubmission`, `uflConsent`, `uflContact`, `uflLead`, `uflLeadSubmission`, `uflLeadActivity`, `uflWorkflowDefinition`, `uflWorkflowExecution`, `uflWorkflowStepExecution`, `uflOutbox`, `uflAudit`, `uflSettings`.
+The initial Forms tables are now named `umbfyInqivoForm` and `umbfyInqivoFormVersion` to match the existing UMBFY convention; other names remain provisional. See the [approved first persistence slice](docs/FORMS-PERSISTENCE.md) and [real U17/U18 browser screenshots](docs/evidence/inq-01c/README.md).
 Use host Umbraco database with supported providers SQLite and SQL Server for V1.
 
 ## Milestones
