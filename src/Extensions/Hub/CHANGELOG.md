@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+## 1.2.0
+
+### Added
+
+- **Connect account works right after installing.** The Hub ships with the UMBFY addresses
+  (`https://api.umbfy.com/`, `https://portal.umbfy.com/`), so a site no longer needs `UMBFY:Ecosystem` in appsettings.
+  Settings a site already has keep working, and `UMBFY:Ecosystem:Enabled: false` still turns the link off.
+- The button also shows on development hosts (localhost, `*.test`, …), as a secondary button: no licence is needed there.
+- When the portal's tab is blocked or closed, the account card links to the confirmation page.
+
+### Changed
+
+- **A site registers with UMBFY when an administrator presses Connect account, not when it starts.** Before, a site
+  with `UMBFY:Ecosystem:Enabled: true` registered itself on start-up. Sites that already registered keep their
+  credentials and do not reconnect.
+- Only administrators can connect the account.
+- Reports, ratings and anonymous usage statistics treat a site as connected once it has registered through Connect,
+  not because the settings are there.
+
+### Fixed
+
+- A connection that cannot be started says why, instead of "request failed (400)".
+
 ## 1.1.1
 
 Needs `UMBFY.Umbraco.Shared` 1.2.0, like 1.1.0. Nothing else changes: same contracts, settings and data.

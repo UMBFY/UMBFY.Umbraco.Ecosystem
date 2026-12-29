@@ -70,6 +70,29 @@ public sealed class HubEcosystemE2ETests : IClassFixture<HubEcosystemE2EFactory>
     }
 
     [Fact]
+    public async Task FreshSite_FirstConnect_RegistersAndGetsAConfirmationLink()
+    {
+        // No installation settings at all: what a site has right after installing the package.
+        IOptions<UmbfyEcosystemOptions> options = Options.Create(new UmbfyEcosystemOptions { Enabled = true, BaseUrl = "https://ecosystem.test/" });
+        var client = new HttpUmbfyEcosystemClient(_factory.CreateClient(), options, NullLogger<HttpUmbfyEcosystemClient>.Instance);
+        var registrar = new UmbfyInstallationRegistrar(
+            client,
+            new UmbfyEcosystemInstallStore(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "ecosystem-install.json"), options),
+            new UmbfyPackageRegistry([new HubUmbfyPackage()]),
+            options,
+            _factory.Services.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>(),
+            NullLogger<UmbfyInstallationRegistrar>.Instance);
+
+        Assert.True(await registrar.EnsureRegisteredAsync());
+        UmbfyActivationStartResult started = await client.StartActivationAsync(
+            new UmbfyActivationStartRequest { DisplayName = "localhost", Domain = "localhost" });
+
+        Assert.True(started.Succeeded, started.Message);
+        Assert.Contains("/activation/", started.ActivationUrl);
+        Assert.False((await client.GetActivationStatusAsync()).IsConnected);
+    }
+
+    [Fact]
     public async Task FeedbackService_HttpClient_Persists_Remote_And_Marks_Sent()
     {
         HttpClient apiClient = _factory.CreateClient();

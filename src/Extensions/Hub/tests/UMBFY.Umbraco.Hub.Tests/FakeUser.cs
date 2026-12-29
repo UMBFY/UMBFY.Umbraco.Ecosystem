@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Reflection;
 using Umbraco.Cms.Core.Models.Membership;
 
 namespace UMBFY.Umbraco.Hub.Tests;
@@ -52,6 +53,21 @@ internal sealed class FakeUser : IUser
     public void RemoveGroup(string group) { }
     public void ClearGroups() => Groups = [];
     public void AddGroup(IReadOnlyUserGroup group) => Groups = Groups.Append(group);
+
+    /// <summary>A user in Umbraco's Administrators group, with the Hub section.</summary>
+    public static FakeUser Administrator()
+    {
+        FakeUser user = new();
+        user.AddGroup(DispatchProxy.Create<IReadOnlyUserGroup, AdminGroup>());
+        return user;
+    }
+
+    /// <summary>Only the alias matters; a proxy keeps this the same on Umbraco 17 and 18.</summary>
+    public class AdminGroup : DispatchProxy
+    {
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
+            targetMethod?.Name == "get_Alias" ? global::Umbraco.Cms.Core.Constants.Security.AdminGroupAlias : null;
+    }
 
     public object DeepClone() => this;
 
