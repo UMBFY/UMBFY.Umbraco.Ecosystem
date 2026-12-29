@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.AspNetCore.SignalR.StackExchangeRedis;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -9,6 +10,7 @@ using UMBFY.Umbraco.Collaboration.Configuration;
 using UMBFY.Umbraco.Collaboration.Contracts;
 using UMBFY.Umbraco.Collaboration.Infrastructure;
 using UMBFY.Umbraco.Collaboration.Presence;
+using UMBFY.Umbraco.Collaboration.Realtime;
 
 namespace UMBFY.Umbraco.Collaboration.Composers;
 
@@ -44,7 +46,7 @@ internal static class CollaborationDistributedRegistration
 
     public static void AddCollaborationSignalR(IServiceCollection services, IConfiguration configuration)
     {
-        ISignalRServerBuilder signalR = services.AddSignalR();
+        services.AddSignalR();
 
         DistributedCollaborationOptions distributed = configuration
             .GetSection(DistributedCollaborationOptions.SectionName)
@@ -69,10 +71,18 @@ internal static class CollaborationDistributedRegistration
             prefix += ":";
         }
 
-        signalR.AddStackExchangeRedis(connectionString, options =>
+        // AddStackExchangeRedis replaces the open-generic lifetime manager for every hub in the host.
+        // Collaboration must not make native Umbraco preview/cache notifications depend on its Redis.
+        // Register only our closed hub type and keep these Redis options private to it.
+        services.AddSingleton<HubLifetimeManager<CollaborationHub>>(sp =>
         {
-            options.Configuration.AbortOnConnectFail = false;
-            options.Configuration.ChannelPrefix = RedisChannel.Literal(prefix + "signalr:");
+            ConfigurationOptions redis = ConfigurationOptions.Parse(connectionString);
+            redis.AbortOnConnectFail = false;
+            redis.ChannelPrefix = RedisChannel.Literal(prefix + "signalr:");
+            return new RedisHubLifetimeManager<CollaborationHub>(
+                sp.GetRequiredService<ILogger<RedisHubLifetimeManager<CollaborationHub>>>(),
+                Options.Create(new RedisOptions { Configuration = redis }),
+                sp.GetRequiredService<IHubProtocolResolver>());
         });
     }
 

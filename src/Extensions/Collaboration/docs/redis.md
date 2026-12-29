@@ -63,6 +63,7 @@ If Redis is enabled but unavailable:
 - Connect uses **bounded exponential backoff** (no hot retry loop)
 - Unavailable warning is logged in a bounded way
 - Umbraco save/publish continues; Collaboration failures are isolated
+- Collaboration registers its Redis backplane only for its own SignalR hub; native Umbraco and unrelated hubs retain their host-configured lifetime managers. If the host independently configures its own global Redis backplane, its availability is a separate hosting concern.
 
 ## Keys & TTL
 
