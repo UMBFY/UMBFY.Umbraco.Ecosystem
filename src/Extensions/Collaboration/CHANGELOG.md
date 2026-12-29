@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Scope the Collaboration Redis backplane to its own SignalR hub, preventing a Collaboration Redis outage from breaking native Umbraco preview/cache notifications and save/publish. Existing host-configured hub managers are preserved.
+
 - Activity history discards its entire pending queue when a node observes the disabled policy, preventing stale backlog from being written after re-enabling.
 
 - Conflict revision identity includes the persisted update date as well as the Umbraco version id so an in-place save of an existing draft can invalidate another editor’s baseline. Existing revision tokens remain opaque.
