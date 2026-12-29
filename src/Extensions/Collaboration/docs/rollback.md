@@ -1,48 +1,25 @@
 # Rollback
 
-Safe rollback for `UMBFY.Umbraco.Collaboration` without destructive scripts.
+V2 has durable discussion, task, notification, preference, reservation and optional activity-history data. A package rollback is not a database migration reversal.
 
-## When to roll back
+## Before upgrade
 
-- Package boot or DI failures after install
-- Incompatible host / Umbraco version
-- Unexpected Collaboration behavior in production
+Back up the site's database, configuration and deployed binaries/static assets together. Rehearse install, upgrade, restart and recovery on an isolated staging copy. Agree a maintenance window and expected recovery point.
 
-## Steps
+## Package rollback or removal
 
-1. **Stop the site** (IIS / Kestrel / container) if the host will not unload assemblies cleanly.
-2. **Remove the package reference**:
+1. Stop all site nodes and background workers to avoid mixed versions writing the same database.
+2. Restore the previously known-good package reference and compatible dependencies (or remove Collaboration using `dotnet remove package UMBFY.Umbraco.Collaboration`).
+3. Clean, restore, build and deploy consistent binaries/assets to every node. Clear stale build output where needed.
+4. If the older version cannot use the migrated schema, keep the site stopped and follow the database recovery procedure below. Do not assume downgrades are tested or supported.
+5. Restart and verify native content save/publish, authentication, permissions, site health and expected Collaboration assets/availability.
 
-```bash
-dotnet remove package UMBFY.Umbraco.Collaboration
-```
+## Database recovery
 
-3. **Restore and rebuild**:
+Uninstalling does not remove durable Collaboration data. Do not manually drop Collaboration tables, reverse migrations or edit Umbraco migration state. If a migration or data problem requires full rollback, obtain the operator's approval to restore the matching pre-upgrade database, configuration and deployment together. This may lose all changes made since the backup, including native Umbraco edits; preserve a post-failure backup first and follow the site's recovery policy. V2-to-V1 schema downgrade without database restoration is not certified by the upgrade tests.
 
-```bash
-dotnet clean
-dotnet restore
-dotnet build
-```
+## Configuration and Redis
 
-4. **Clear stale output** if needed: delete host `bin/` and `obj/`, then restore/build again.
-5. **Restart** the site.
-6. **Confirm**:
-   - `UMBFY.Umbraco.Collaboration.dll` is absent from output
-   - `/App_Plugins/UMBFY.Collaboration/` assets are gone
-   - Collaboration header app is gone
+Leave unused configuration in place if needed for recovery. Remove Collaboration configuration/connection strings only if no other component uses them. Presence is ephemeral; keys expire. Never flush a shared Redis database. If necessary, have an operator inspect and remove only the verified Collaboration namespace after all nodes are stopped.
 
-## Optional configuration cleanup
-
-Safe to leave; ignored without the package. To tidy:
-
-- Remove `UMBFY:Collaboration` from appsettings
-- Remove `ConnectionStrings:UMBFY.Collaboration` if unused elsewhere
-
-## Database
-
-No database rollback is required. Collaboration does not ship persistent awareness tables or uninstall SQL.
-
-## Redis
-
-Optional: flush namespaced keys under your configured `KeyPrefix` (default `umbfy:collaboration:`). Not required for Umbraco content integrity.
+See [upgrade](upgrade.md) and [uninstall](uninstall.md).

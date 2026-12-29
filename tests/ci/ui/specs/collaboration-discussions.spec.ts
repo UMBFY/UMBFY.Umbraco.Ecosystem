@@ -19,11 +19,11 @@ test("Collaboration discussions persist across a reload", async ({ page }, testI
     expect(editor.key).toMatch(/^[0-9a-f-]{36}$/i);
     expect(editor.email).toMatch(/@umbfy\.test$/);
   }
-  expect(seed.packages.find(p => p.id === "UMBFY.Umbraco.Collaboration")?.version)
-    .toMatch(/^2\.0\.0-preview\.2/);
+  const version = seed.packages.find(p => p.id === "UMBFY.Umbraco.Collaboration")?.version.split("+")[0];
+  expect(version).toMatch(/^2\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/);
   const manifest = await page.request.get("/App_Plugins/UMBFY.Collaboration/umbraco-package.json");
   expect(manifest.status(), "published Collaboration manifest must be served").toBe(200);
-  expect((await manifest.json()).version).toBe("2.0.0-preview.2");
+  expect((await manifest.json()).version).toBe(version);
   const entrypoint = await page.request.get("/App_Plugins/UMBFY.Collaboration/umbfy-collaboration.js");
   expect(entrypoint.status(), "published Collaboration bundle must be served").toBe(200);
   await login(page);
@@ -1506,5 +1506,191 @@ test("Opt-in activity history shows authorized editorial events and opens discus
   } finally {
     settings = await openSettings();
     if ((await readEnabled()) !== original) { await enabled().click(); await save(); }
+  }
+});
+
+test("Collaboration V2 authorization protects real HTTP mutations and recipient data", async ({ page, browser, request }, testInfo) => {
+  test.setTimeout(240_000);
+  const seed = await readSeed();
+  const fixture = seed.collaborationVariant;
+  if (!fixture) throw new Error("Missing disposable multilingual Collaboration fixture.");
+  const english = scenarioEditor(seed, "english");
+  const arabic = scenarioEditor(seed, "arabic");
+  const api = "/umbraco/management/api/v1/umbfy/collaboration";
+  const endpoint = api + "/discussions/content/" + fixture.key;
+  const inbox = api + "/inbox";
+  const title = "Security QA Arabic task";
+  const body = "Security QA restricted task details";
+  const allowedBody = "Security QA English control discussion";
+  const replyBody = "Security QA original author reply";
+
+  await login(page);
+  const adminHeaders = { Authorization: "Bearer " + readRememberedBearer(page) };
+  const controlResponse = await page.request.post(endpoint, { headers: adminHeaders,
+    data: { body: allowedBody, resourceCulture: fixture.englishCulture } });
+  expect(controlResponse.status()).toBe(200);
+  const control = await controlResponse.json();
+  const created = await page.request.post(endpoint + "/tasks", { headers: adminHeaders, data: {
+    title, body, priority: "high", dueDate: null, assigneeKey: arabic.key, resourceCulture: fixture.arabicCulture,
+  } });
+  expect(created.status()).toBe(200);
+  const task = await created.json();
+  const resource = endpoint + "/" + task.threadKey;
+  const replyResponse = await page.request.post(resource + "/replies", { headers: adminHeaders, data: { body: replyBody } });
+  expect(replyResponse.status()).toBe(200);
+  const reply = await replyResponse.json();
+  const state = await page.request.get(resource, { headers: adminHeaders });
+  expect(state.status()).toBe(200);
+  const before = await state.json();
+  const originalReplies = await page.request.get(resource + "/replies", { headers: adminHeaders });
+  expect(originalReplies.status()).toBe(200);
+  const beforeReplies = await originalReplies.json();
+  expect(beforeReplies.items).toEqual([expect.objectContaining({ replyKey: reply.replyKey, body: replyBody, version: reply.version })]);
+  const change = { title: "Forbidden change", priority: "low", dueDate: null, assigneeKey: english.key, version: before.version };
+  const edited = { body: "Forbidden edit", version: before.version };
+  const transition = { status: "resolved", version: before.version };
+
+  // The independent API request fixture has no browser session or Authorization header.
+  // Disable redirects: a login page returning 200 must never hide a missing API authorization policy.
+  const probes = [
+    { method: "GET", url: endpoint },
+    { method: "GET", url: resource },
+    { method: "GET", url: resource + "/replies" },
+    { method: "GET", url: endpoint + "/languages" },
+    { method: "GET", url: endpoint + "/property?alias=summary" },
+    { method: "GET", url: endpoint + "/blocks?alias=summary" },
+    { method: "GET", url: endpoint + "/mentions?search=CI" },
+    { method: "GET", url: endpoint + "/assignees" },
+    { method: "POST", url: endpoint, data: { body: "Anonymous discussion", resourceCulture: fixture.arabicCulture } },
+    { method: "POST", url: endpoint + "/tasks", data: { ...change, body, resourceCulture: fixture.arabicCulture } },
+    { method: "POST", url: resource + "/replies", data: { body: "Anonymous reply" } },
+    { method: "PUT", url: resource, data: edited },
+    { method: "PUT", url: resource + "/task", data: change },
+    { method: "PUT", url: resource + "/resolution", data: { resolved: true, version: before.version } },
+    { method: "PUT", url: resource + "/request-status", data: transition },
+    { method: "DELETE", url: resource + "?version=" + before.version },
+    { method: "PUT", url: resource + "/replies/" + reply.replyKey, data: { body: "Anonymous edit", version: reply.version } },
+    { method: "DELETE", url: resource + "/replies/" + reply.replyKey + "?version=" + reply.version },
+    { method: "GET", url: endpoint + "/reservation" },
+    { method: "POST", url: endpoint + "/reservation?resourceCulture=" + fixture.arabicCulture, data: { action: "acquire" } },
+    { method: "GET", url: inbox },
+    { method: "GET", url: inbox + "/unread-count" },
+    { method: "GET", url: inbox + "/preferences" },
+    { method: "PUT", url: inbox + "/preferences", data: { mentions: false, replies: false, taskReminders: false } },
+    { method: "GET", url: api + "/tasks" },
+    { method: "GET", url: api + "/discussion-catalog" },
+    { method: "GET", url: api + "/activity" },
+    { method: "POST", url: "/umbraco/collaborationHub/negotiate?negotiateVersion=1" },
+  ];
+  for (const probe of probes) {
+    const result = await request.fetch(probe.url, { method: probe.method, data: probe.data, maxRedirects: 0 });
+    expect([401, 403], probe.method + " " + probe.url).toContain(result.status());
+    expect(await result.text()).not.toContain(body);
+  }
+  const invalid = await request.get(resource, { headers: { Authorization: "Bearer invalid-test-token" }, maxRedirects: 0 });
+  expect([401, 403]).toContain(invalid.status());
+
+  const enContext = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL });
+  const arContext = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL });
+  try {
+    const en = await enContext.newPage();
+    const ar = await arContext.newPage();
+    await login(en, { email: english.email, password: english.password });
+    await login(ar, { email: arabic.email, password: arabic.password });
+    const enHeaders = { Authorization: "Bearer " + readRememberedBearer(en) };
+    const arHeaders = { Authorization: "Bearer " + readRememberedBearer(ar) };
+    // Positive controls prevent a broken authentication setup from passing negative checks.
+    const visible = await en.request.get(endpoint + "/" + control.threadKey, { headers: enHeaders });
+    expect(visible.status()).toBe(200);
+    expect((await visible.json()).body).toBe(allowedBody);
+    const ownTask = await ar.request.get(resource, { headers: arHeaders });
+    expect(ownTask.status()).toBe(200);
+    expect((await ownTask.json()).task.isAssignee).toBe(true);
+    const ownInbox = await ar.request.get(inbox + "?take=100", { headers: arHeaders });
+    expect(ownInbox.status()).toBe(200);
+    const notification = (await ownInbox.json()).items.find((item: { threadKey: string; eventType: string }) =>
+      item.threadKey === task.threadKey && item.eventType === "assignment");
+    expect(notification, "disposable assignee must receive the assignment").toBeTruthy();
+    expect(notification.read).toBe(false);
+    const inboxItem = inbox + "/" + notification.key;
+
+    // Cross-language direct reads, person search, comment writes and task transitions must all conceal the thread.
+    for (const probe of [
+      { method: "GET", url: resource },
+      { method: "GET", url: resource + "/replies" },
+      { method: "GET", url: endpoint + "/mentions?search=CI&threadKey=" + task.threadKey },
+      { method: "GET", url: endpoint + "/assignees?threadKey=" + task.threadKey },
+      { method: "POST", url: resource + "/replies", data: { body: "Forbidden reply" } },
+      { method: "PUT", url: resource, data: edited },
+      { method: "PUT", url: resource + "/task", data: change },
+      { method: "PUT", url: resource + "/request-status", data: transition },
+      { method: "PUT", url: resource + "/resolution", data: { resolved: true, version: before.version } },
+      { method: "DELETE", url: resource + "?version=" + before.version },
+      { method: "PUT", url: resource + "/replies/" + reply.replyKey, data: { body: "Forbidden edit", version: reply.version } },
+      { method: "DELETE", url: resource + "/replies/" + reply.replyKey + "?version=" + reply.version },
+      { method: "PUT", url: inboxItem, data: { action: "dismiss" } },
+      { method: "GET", url: inbox + "?after=" + notification.key },
+    ]) {
+      const result = await en.request.fetch(probe.url, { method: probe.method, data: probe.data, headers: enHeaders });
+      expect(result.status(), probe.method + " " + probe.url).toBe(404);
+      expect(await result.text()).not.toContain(body);
+    }
+    const anonymousInbox = await request.put(inboxItem, { data: { action: "dismiss" }, maxRedirects: 0 });
+    expect([401, 403]).toContain(anonymousInbox.status());
+    const wrongResource = api + "/discussions/content/" + seed.articleKey + "/" + task.threadKey;
+    expect((await page.request.get(wrongResource, { headers: adminHeaders })).status()).toBe(404);
+    expect((await page.request.put(wrongResource, { headers: adminHeaders, data: edited })).status()).toBe(404);
+
+    // Catalogs and inbox must not reveal hidden IDs or text; the authorized control is present.
+    const enCatalog = await en.request.get(api + "/discussion-catalog?kind=content&take=100", { headers: enHeaders });
+    expect(enCatalog.status()).toBe(200);
+    const catalogItems = (await enCatalog.json()).items;
+    expect(catalogItems).toEqual(expect.arrayContaining([expect.objectContaining({ threadKey: control.threadKey })]));
+    expect(catalogItems.some((item: { threadKey: string }) => item.threadKey === task.threadKey)).toBe(false);
+    const enTasks = await en.request.get(api + "/tasks?scope=all&search=" + encodeURIComponent(title), { headers: enHeaders });
+    expect(enTasks.status()).toBe(200);
+    expect((await enTasks.json()).items).toEqual([]);
+    const enInbox = await en.request.get(inbox + "?take=100", { headers: enHeaders });
+    expect(enInbox.status()).toBe(200);
+    expect((await enInbox.json()).items.some((item: { key: string }) => item.key === notification.key)).toBe(false);
+
+    // Same-language access is not ownership. An assignee cannot rewrite the author's comment or resolve the task.
+    for (const [url, data] of [[resource, edited], [resource + "/task", change], [resource + "/request-status", transition]] as const) {
+      expect((await ar.request.put(url, { headers: arHeaders, data })).status()).toBe(409);
+    }
+    const unchanged = await page.request.get(resource, { headers: adminHeaders });
+    expect(unchanged.status()).toBe(200);
+    expect(await unchanged.json()).toEqual(before);
+    const replies = await page.request.get(resource + "/replies", { headers: adminHeaders });
+    expect(replies.status()).toBe(200);
+    expect(await replies.json()).toEqual(beforeReplies);
+    const stillUnread = await ar.request.get(inbox + "?unreadOnly=true&take=100", { headers: arHeaders });
+    expect(stillUnread.status()).toBe(200);
+    expect((await stillUnread.json()).items).toEqual(expect.arrayContaining([expect.objectContaining({ key: notification.key, read: false })]));
+
+    // Authorized assignee actions succeed; the same version cannot be replayed for a different transition.
+    expect((await ar.request.put(resource + "/request-status", { headers: arHeaders,
+      data: { status: "in-progress", version: before.version } })).status()).toBe(204);
+    expect((await ar.request.put(resource + "/request-status", { headers: arHeaders,
+      data: { status: "awaiting-review", version: before.version } })).status()).toBe(409);
+    const advanced = await ar.request.get(resource, { headers: arHeaders });
+    expect(advanced.status()).toBe(200);
+    const current = await advanced.json();
+    expect(current.version).toBeGreaterThan(before.version);
+    expect(current.task.status).toBe("in-progress");
+    expect((await ar.request.put(inboxItem, { headers: arHeaders, data: { action: "read" } })).status()).toBe(204);
+    const readInbox = await ar.request.get(inbox + "?take=100", { headers: arHeaders });
+    expect(readInbox.status()).toBe(200);
+    expect((await readInbox.json()).items).toEqual(expect.arrayContaining([expect.objectContaining({ key: notification.key, read: true })]));
+
+    await en.goto("/umbraco/section/content/workspace/document/edit/" + fixture.key + "/" + fixture.englishCulture + "/view/collaboration-discussions");
+    const view = en.locator("umbfy-collaboration-discussions");
+    await expect(view.locator("button.thread").filter({ hasText: allowedBody })).toBeVisible();
+    await expect(view.locator("button.thread").filter({ hasText: title })).toHaveCount(0);
+    await expect(view.locator("button.thread").filter({ hasText: body })).toHaveCount(0);
+    await capture(en, testInfo, "security-restricted-language-workspace");
+  } finally {
+    await enContext.close();
+    await arContext.close();
   }
 });

@@ -1,6 +1,6 @@
 # UMBFY Collaboration for Umbraco
 
-Real-time presence, editing awareness, change notifications, and conflict prevention for Umbraco Backoffice teams.
+Free editorial collaboration for Umbraco CMS 17.x and 18.x: real-time presence, conflict awareness, discussions, assigned tasks, field and block change requests, personal inbox, and optional activity history and edit reservations. Redis is optional for multi-node hosts.
 
 Publisher: **UMBFY** · NuGet: `UMBFY.Umbraco.Collaboration` · License: MIT
 
@@ -17,10 +17,10 @@ NuGet dependency range: `[17.0.0,19.0.0)`.
 ## Install
 
 ```bash
-dotnet add package UMBFY.Umbraco.Collaboration
+dotnet add package UMBFY.Umbraco.Collaboration --version 1.0.2
 ```
 
-Consumers do not need Node.js.
+This example pins the prior stable release. The V2 features below are part of the development preview, not the published 1.0.2 package. Consumers do not need Node.js.
 
 Full install guide: https://docs.umbfy.com/collaboration/installation/
 
@@ -33,6 +33,8 @@ Full install guide: https://docs.umbfy.com/collaboration/installation/
 - Optional Redis-backed distribution for multi-node / load-balanced hosts
 
 ## V2 development preview
+
+See [draft V2 release notes](docs/RELEASE-NOTES-v2.0.0.md), [real browser screenshots](docs/screenshots/v2/README.md) and the [owner release checklist](docs/HUMAN-RELEASE-CHECKLIST.md).
 
 [Optional Activity History](docs/ACTIVITY-HISTORY.md) is disabled by default and records only permission-scoped editorial event metadata. Configure it and its retention period through Hub.
 

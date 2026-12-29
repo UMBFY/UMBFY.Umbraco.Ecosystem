@@ -182,3 +182,67 @@ jobs:
           pwsh ./scripts/Validate-Package.ps1 -Name Collaboration
         env:
           CI: true
+
+  packaged-upgrade-sqlserver:
+    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        umbraco: ['17', '18']
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          # Public test-container-only password unique to this run; never a production credential.
+          MSSQL_SA_PASSWORD: UmbfyUpgrade-${{ github.run_id }}-${{ github.run_attempt }}-aA!
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'UmbfyUpgrade-${{ github.run_id }}-${{ github.run_attempt }}-aA!' -C -Q 'SELECT 1' || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+          --health-start-period 30s
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: npm ci
+      - name: Pack exact Collaboration candidate
+        run: pwsh ./scripts/Pack-Extension.ps1 -Name Collaboration
+        env:
+          CI: true
+      - name: Published V1 to candidate V2 SQL Server upgrade
+        shell: pwsh
+        env:
+          COLLABORATION_UPGRADE_SQLSERVER_CONNECTION: "Server=127.0.0.1,1433;User Id=sa;Password=UmbfyUpgrade-${{ github.run_id }}-${{ github.run_attempt }}-aA!;TrustServerCertificate=True;Encrypt=True"
+        run: |
+          . ./scripts/common.ps1
+          $artifact = Resolve-UmbfyPackedArtifact -Name Collaboration -FailClosed
+          ./scripts/Validate-Collaboration-PackagedHost.ps1 -NupkgPath $artifact.Path -UmbracoMajor ${{ matrix.umbraco }} -Provider SqlServer
+      - name: Upload SQL upgrade evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collaboration-packaged-upgrade-sqlserver-U${{ matrix.umbraco }}
+          path: artifacts/collaboration-packaged-host-sqlserver/evidence/*.json
+          if-no-files-found: warn

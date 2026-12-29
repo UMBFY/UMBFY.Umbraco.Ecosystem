@@ -81,8 +81,10 @@ Any value the site sets itself wins, so a client site can keep its own logo and 
 `BackOfficeLogoAlternative` is what the install, upgrade and error screens show, on a dark picture and at the image's
 own size: use a light logo of about 60 px high there.
 
-Umbraco resolves these paths relative to `/umbraco/` in the web root, hence the leading `../` for files elsewhere.
-The images ship in `/App_Plugins/UMBFY.Hub/assets/branding/`.
+Umbraco resolves these paths relative to `/umbraco/` in the web root. The UMBFY images ship in the Hub's
+`wwwroot/umbraco/umbfy-hub/branding/`, so their values (`umbfy-hub/branding/…`) work under `dotnet run` and in a
+published site alike. A `../` value works for a file in the site's own `wwwroot` (such as `../media/…`), but not for
+a file a package ships: under `dotnet run` those come from the static web assets manifest, which does not resolve `..`.
 
 When enabled, the Hub also adds a small public script to the login page (and only then; it shows in Packages ›
 Installed as "UMBFY Hub (login screen branding)") that sets Umbraco's supported `--umb-login-*` CSS custom properties:

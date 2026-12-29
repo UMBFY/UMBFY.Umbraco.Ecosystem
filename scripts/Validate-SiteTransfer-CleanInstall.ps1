@@ -134,7 +134,7 @@ app.Run();
         throw "$($Scenario.Name): UMBFY.Umbraco.Hub was not restored as a dependency of Site Transfer"
     }
 
-    $urls = "http://127.0.0.1:$((Get-Random -Minimum 51000 -Maximum 58000))"
+    $urls = "http://127.0.0.1:$(Get-FreeLoopbackPort)"
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = 'dotnet'
     $psi.Arguments = "run --project CleanHost.csproj -c Release --no-build --urls $urls"

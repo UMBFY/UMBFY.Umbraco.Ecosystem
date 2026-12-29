@@ -59,7 +59,7 @@ public sealed class NotificationApiTests
             });
         Assert.Equal(HttpStatusCode.OK, register.StatusCode);
 
-        string token = ExtractTokenFromLastEmail();
+        string token = ExtractTokenFromLastEmail(email);
         using HttpResponseMessage verify = await client.PostAsJsonAsync(
             "/api/portal/v1/auth/verify-email",
             new { email, token });
@@ -288,9 +288,10 @@ public sealed class NotificationApiTests
         }
 
         Assert.Equal(NotificationLifecycleStatus.Delivered, evt.Status);
-        Assert.NotNull(DevelopmentEmailSender.LastMessage);
-        Assert.Equal(email, DevelopmentEmailSender.LastMessage!.To);
-        Assert.False(string.IsNullOrWhiteSpace(DevelopmentEmailSender.LastMessage.HtmlBody));
+        EmailMessage? delivered = DevelopmentEmailSender.LastMessageTo(email);
+        Assert.NotNull(delivered);
+        Assert.Equal(email, delivered.To);
+        Assert.False(string.IsNullOrWhiteSpace(delivered.HtmlBody));
     }
 
     [Fact]
@@ -328,7 +329,7 @@ public sealed class NotificationApiTests
                 organizationName = "Notify Org",
             });
         Assert.Equal(HttpStatusCode.OK, register.StatusCode);
-        string token = ExtractTokenFromLastEmail();
+        string token = ExtractTokenFromLastEmail(email);
         await client.PostAsJsonAsync("/api/portal/v1/auth/verify-email", new { email, token });
         using HttpResponseMessage login = await client.PostAsJsonAsync(
             "/api/portal/v1/auth/login",
@@ -347,9 +348,9 @@ public sealed class NotificationApiTests
         return client;
     }
 
-    private static string ExtractTokenFromLastEmail()
+    private static string ExtractTokenFromLastEmail(string email)
     {
-        EmailMessage? message = DevelopmentEmailSender.LastMessage;
+        EmailMessage? message = DevelopmentEmailSender.LastMessageTo(email);
         Assert.NotNull(message);
         var match = System.Text.RegularExpressions.Regex.Match(
             message!.PlainTextBody,

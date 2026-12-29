@@ -101,6 +101,10 @@ The workflow:
 
 1. Parses `<Name>/v<Version>` from the tag (rejects malformed / legacy tags).
 2. Resolves `src/Extensions/<Name>` and verifies the packable project, `PackageId`, and `IsPackable=true`.
+   It also requires the project's `<Version>` at the tagged commit to equal the tag's version, and stops
+   before packing if it doesn't. Bump `<Version>`, merge that to `main`, then tag the merged commit. A tag on an
+   older `main` would otherwise ship old code under the new number, and nuget.org never lets a version be replaced.
+   To fix a wrong tag: `git push origin :refs/tags/<Name>/v<Version>`, delete it locally, and tag again.
 3. Cleans `artifacts/packages/<Name>`, then runs `Pack-Extension.ps1 -Name <Name> -Version <Version>`.
 4. Runs `Validate-Package.ps1 -Name <Name> -Version <Version>`.
 5. Selects the **exact** primary nupkg `UMBFY.Umbraco.<Name>.<Version>.nupkg` (fails if zero or multiple).

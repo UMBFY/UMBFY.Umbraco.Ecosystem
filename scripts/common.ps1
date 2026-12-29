@@ -416,3 +416,12 @@ function Invoke-Native {
         }
     }
 }
+
+function Get-FreeLoopbackPort {
+    # Ask the OS for a loopback port that is free now. A random pick in 51000-58000 can land on a port the runner's own
+    # outgoing connections already hold (it is inside Linux's ephemeral range), and the host then fails to bind.
+    $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+    $listener.Start()
+    try { return ([Net.IPEndPoint]$listener.LocalEndpoint).Port }
+    finally { $listener.Stop() }
+}

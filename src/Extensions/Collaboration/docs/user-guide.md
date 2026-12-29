@@ -1,6 +1,6 @@
 # User guide
 
-UMBFY Collaboration helps Umbraco editors see who else is working nearby so accidental overwrites are less likely. It is **awareness only** — not monitoring software.
+UMBFY Collaboration helps Umbraco editors see who else is working nearby so accidental overwrites are less likely. It provides advisory editorial coordination, not employee monitoring, automatic content edits or a native publishing approval gate.
 
 ## Online users
 
@@ -44,7 +44,7 @@ If the realtime connection drops, Collaboration reconnects quietly and restores 
 - Resource names and editing state can be limited by configuration.
 - Umbraco content/media permissions always apply.
 
-## What is NOT retained
+## What is NOT retained by presence
 
 Collaboration presence is **ephemeral**:
 
@@ -62,7 +62,7 @@ Editors do not configure Redis. Ask your administrator to enable distributed mod
 
 ## Collaboration dashboard (V2 preview)
 
-Open **Collaboration** in Content or Media. Use the **Inbox**, **Discussions** and **Tasks** navigation tabs to switch within the same dashboard. Inbox shows your notifications; Discussions lists accessible threads; Tasks shows assignments and the task board. The selected view is retained on refresh. Older Collaboration inbox bookmarks redirect automatically.
+Open **Collaboration** in Content or Media. Use the **Overview**, **Inbox**, **Discussions**, **Tasks** and **Activity** navigation tabs to switch within the same dashboard. Overview shows your accessible editorial work; Inbox shows your notifications; Discussions lists accessible threads; Tasks shows assignments and the task board. The selected view is retained on refresh. Older Collaboration inbox bookmarks redirect automatically.
 
 ## Discussion activity (V2 preview)
 
@@ -74,7 +74,7 @@ Open the Collaboration workspace on a saved content or media item. Use **New dis
 2. For a specific field, use **Field discussions / request change**. Existing assigned field requests appear in Tasks automatically, retaining their exact resource and property link.
 3. Open the **Collaboration** dashboard and choose **Tasks**. Select **New task** to choose a saved content or media item using the native picker. Creation and editing open a sidebar, with the selected resource, assignee picker, priority buttons, optional due date and actions at the bottom. Use **My tasks**, **Assigned by me**, or **Both**; filter by status, search or overdue. List and Board display the same paginated result. Board counts reflect only the current page.
 4. Open a task to see its activity and use permitted actions. The assignee starts or submits work for review; the creator may resolve, request further changes, cancel, reopen, or edit active task details. An administrator with access to the item can do the same for the creator, for example after that person has left: open the task from **Discussions**. Reassigning resets the task to To do. No task action saves or publishes content.
-5. Assignment and committed status/detail updates are available in Messages; active requests also appear in Changes independently of read status. Due dates are local calendar dates. Overdue is evaluated against the current user's local day. Automatic scheduled reminders are not implemented yet.
+5. Assignment and committed status/detail updates are available in Messages; active requests also appear in Changes independently of read status. Due dates are local calendar dates. Overdue is evaluated against the current user's local day. In-app deadline reminders and personal preferences are available as described below.
 
 The **Entire item** label means the discussion or task is resource-wide; **Shared field** means the field value is invariant across languages; **Language: en-GB** (or another culture code) means it applies only to that saved page or field variant. Existing item-wide discussions and tasks remain visible across permitted languages; they are not reassigned or duplicated. These labels appear in the lists, board, inbox, header and activity sidebar. Open property navigates to the saved variant and field, not the language currently open.
 
