@@ -1,17 +1,19 @@
 import { html, css, customElement } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import type { ManifestSection, UmbSectionElement } from "@umbraco-cms/backoffice/section";
-import { INQIVO_OVERVIEW_PATH } from "../constants.js";
+import { INQIVO_OVERVIEW_PATH, INQIVO_FORMS_PATH } from "../constants.js";
+import InqivoFormsElement from "./inqivo-forms.element.js";
 import InqivoOverviewElement from "./inqivo-overview.element.js";
 
 @customElement("umbfy-inqivo-section")
 export class InqivoSectionElement extends UmbLitElement implements UmbSectionElement {
   manifest?: ManifestSection;
-  // Hub sets this when hosting the package; the single Overview does not need a second sidebar.
+  // Hub supplies the shared sidebar when hosting this section.
   umbfyHosted = false;
 
   private readonly _routes = [
     { path: INQIVO_OVERVIEW_PATH, component: InqivoOverviewElement },
+    { path: INQIVO_FORMS_PATH, component: InqivoFormsElement },
     { path: "", component: InqivoOverviewElement },
     {
       path: "**",

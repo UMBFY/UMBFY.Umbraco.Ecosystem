@@ -1,6 +1,7 @@
 import {
   INQIVO_SECTION_ALIAS,
   INQIVO_OVERVIEW_PATH,
+  INQIVO_FORMS_PATH,
 } from "./constants.js";
 
 export const manifests: Array<UmbExtensionManifest> = [
@@ -20,7 +21,10 @@ export const manifests: Array<UmbExtensionManifest> = [
     meta: {
       label: "Inqivo",
       section: INQIVO_SECTION_ALIAS,
-      items: [{ label: "Overview", icon: "icon-home", path: INQIVO_OVERVIEW_PATH }],
+      items: [
+        { label: "Overview", icon: "icon-home", path: INQIVO_OVERVIEW_PATH },
+        { label: "Forms", icon: "icon-document", path: INQIVO_FORMS_PATH },
+      ],
     },
   } as unknown as UmbExtensionManifest,
   {
@@ -30,6 +34,15 @@ export const manifests: Array<UmbExtensionManifest> = [
     element: () => import("./ui/inqivo-overview.element.js"),
     weight: 100,
     meta: { label: "Overview", pathname: "overview", icon: "icon-home" },
+    conditions: [{ alias: "Umb.Condition.SectionAlias", match: INQIVO_SECTION_ALIAS }],
+  },
+  {
+    type: "sectionView",
+    alias: "umbfyInqivo.SectionView.Forms",
+    name: "Inqivo Forms",
+    element: () => import("./ui/inqivo-forms.element.js"),
+    weight: 90,
+    meta: { label: "Forms", pathname: "forms", icon: "icon-document" },
     conditions: [{ alias: "Umb.Condition.SectionAlias", match: INQIVO_SECTION_ALIAS }],
   },
 ];

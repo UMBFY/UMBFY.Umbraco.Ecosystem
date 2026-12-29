@@ -60,7 +60,7 @@ export class InqivoOverviewElement extends UmbLitElement {
         <dt>Installed version</dt><dd>${this._status.version}</dd>
         <dt>Availability</dt><dd>Foundation preview</dd>
       </dl>
-      <p>Form building, submission collection, workflows and leads are not available in this preview.</p>
+      <p>Create draft forms in Forms. The visual builder, submission collection, workflows and leads are still in development.</p>
     `;
   }
 

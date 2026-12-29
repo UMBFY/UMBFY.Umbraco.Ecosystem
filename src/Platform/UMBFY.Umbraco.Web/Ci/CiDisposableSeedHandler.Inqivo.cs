@@ -11,6 +11,7 @@ namespace UMBFY.Umbraco.Web;
 
 public sealed partial class CiDisposableSeedHandler
 {
+    private static readonly Guid InqivoForeignRootKey = Guid.Parse("c1d1a002-0000-4000-8000-000000000010");
     private static readonly Guid InqivoAllowedGroupKey = Guid.Parse("c1d1a002-0000-4000-8000-000000000001");
     private static readonly Guid InqivoDeniedGroupKey = Guid.Parse("c1d1a002-0000-4000-8000-000000000002");
 
@@ -30,6 +31,18 @@ public sealed partial class CiDisposableSeedHandler
             throw new InvalidOperationException("CI Inqivo backoffice user manager is unavailable.");
         }
 
+        var home = _content.GetById(HomeKey)
+            ?? throw new InvalidOperationException("CI Inqivo site root is unavailable.");
+        // A real foreign root without publishing a competing front-end home.
+#pragma warning disable CS0618
+        if (_content.GetById(InqivoForeignRootKey) is null)
+        {
+            var foreign = _content.Create("CI Inqivo Foreign Site", Constants.System.Root, DocumentTypeAlias, Constants.Security.SuperUserId);
+            foreign.Key = InqivoForeignRootKey;
+            var saved = await LockedAsync(() => Task.FromResult(_content.Save(foreign, Constants.Security.SuperUserId))).ConfigureAwait(false);
+            if (!saved.Success) throw new InvalidOperationException("CI Inqivo foreign root creation failed.");
+        }
+#pragma warning restore CS0618
         IUserGroup editor = await _userGroups.GetAsync(EditorGroupKey).ConfigureAwait(false)
             ?? throw new InvalidOperationException("CI baseline editor group is unavailable.");
         foreach (var (scenario, email, name, groupKey, allowed) in new[]
@@ -48,7 +61,7 @@ public sealed partial class CiDisposableSeedHandler
                     Name = name,
                     Alias = $"ciInqivo{scenario}",
                     Icon = "icon-users",
-                    StartContentId = editor.StartContentId,
+                    StartContentId = home.Id,
                     StartMediaId = editor.StartMediaId,
                     Permissions = new HashSet<string>(editor.Permissions),
                     HasAccessToAllLanguages = true,
@@ -117,7 +130,8 @@ public sealed partial class CiDisposableSeedHandler
             var sections = user.AllowedSections.ToHashSet(StringComparer.OrdinalIgnoreCase);
             if (!sections.Contains(Constants.Applications.Content) || !sections.Contains(HubConstants.SectionAlias)
                 || sections.Contains(InqivoConstants.SectionAlias) != allowed
-                || user.Groups.Count() != 1 || user.Groups.Single().Key != groupKey)
+                || user.Groups.Count() != 1 || user.Groups.Single().Key != groupKey
+                || user.Groups.Single().StartContentId != home.Id)
             {
                 throw new InvalidOperationException($"CI Inqivo editor has unexpected access for {scenario}.");
             }

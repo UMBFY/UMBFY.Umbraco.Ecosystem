@@ -1,0 +1,35 @@
+import { describe, expect, it, vi } from "vitest";
+import { FormsError, InqivoFormsApi, formsErrorMessage } from "./inqivo-forms.js";
+
+const config = { base: "https://example.test/", token: async () => "fixture-token" };
+const signal = new AbortController().signal;
+describe("Inqivo Forms management client", () => {
+  it("uses a paginated root selector and bearer auth with no cached results", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ total: 0, items: [] })));
+    expect(await new InqivoFormsApi(config, fetcher).sites(1, 100, signal)).toEqual({ total: 0, items: [] });
+    expect(fetcher).toHaveBeenCalledWith("https://example.test/umbraco/management/api/v1/umbfy/inqivo/forms/sites?page=1&pageSize=100",
+      expect.objectContaining({ method: "GET", cache: "no-store", signal, headers: { Accept: "application/json", Authorization: "Bearer fixture-token" } }));
+  });
+  it("sends only create inputs and encodes a root as one segment", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ summary: {}, definition: {} }), { status: 201 }));
+    await new InqivoFormsApi(config, fetcher).create("root/value", "Contact us", "contact", signal);
+    expect(fetcher).toHaveBeenCalledWith(expect.stringContaining("/root%2Fvalue"), expect.objectContaining({
+      method: "POST", body: JSON.stringify({ displayName: "Contact us", templateKey: "contact" }),
+    }));
+  });
+  it.each([[401, "unauthorized"], [403, "forbidden"], [400, "invalid"], [409, "conflict"], [404, "notFound"], [500, "failed"]])(
+    "maps an HTTP %i without rendering the server error body", async (status, kind) => {
+      const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response("private diagnostic", { status: Number(status) }));
+      await expect(new InqivoFormsApi(config, fetcher).list("root", 1, 20, signal)).rejects.toMatchObject({ kind });
+      expect(formsErrorMessage(new FormsError("failed"))).not.toContain("private diagnostic");
+    },
+  );
+  it("does not send requests without a token or after cancellation", async () => {
+    const fetcher = vi.fn<typeof fetch>();
+    await expect(new InqivoFormsApi({ token: async () => undefined }, fetcher).sites(1, 100, signal)).rejects.toMatchObject({ kind: "unauthorized" });
+    const controller = new AbortController();
+    controller.abort();
+    await expect(new InqivoFormsApi(config, fetcher).sites(1, 100, controller.signal)).rejects.toThrow();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+});

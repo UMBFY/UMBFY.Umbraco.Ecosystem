@@ -24,9 +24,7 @@ internal sealed class FormSiteAccessResolver(
 
         IBackOfficeSecurity? security = securityAccessor.BackOfficeSecurity;
         IUser? user = security?.CurrentUser;
-        if (siteRootKey == Guid.Empty || security?.IsAuthenticated() != true || user is null
-            || user.Key == Guid.Empty || !user.IsApproved || user.IsLockedOut
-            || !user.AllowedSections.Contains(InqivoConstants.SectionAlias, StringComparer.OrdinalIgnoreCase))
+        if (siteRootKey == Guid.Empty || user is null || !HasSectionAccess(security))
             return null;
 
         IEntitySlim? root = entityService.Get(siteRootKey, UmbracoObjectTypes.Document);
@@ -45,6 +43,11 @@ internal sealed class FormSiteAccessResolver(
         cancellationToken.ThrowIfCancellationRequested();
         return authorization == ContentAuthorizationStatus.Success ? new(siteRootKey, user.Key) : null;
     }
+
+    internal static bool HasSectionAccess(IBackOfficeSecurity? security) =>
+        security?.IsAuthenticated() == true && security.CurrentUser is { } user
+        && user.Key != Guid.Empty && user.IsApproved && !user.IsLockedOut
+        && user.AllowedSections.Contains(InqivoConstants.SectionAlias, StringComparer.OrdinalIgnoreCase);
 
     internal static bool IsLiveTopLevel(int rootId, string? path) =>
         rootId > 0 && string.Equals(path, FormattableString.Invariant($"{Constants.System.Root},{rootId}"), StringComparison.Ordinal);

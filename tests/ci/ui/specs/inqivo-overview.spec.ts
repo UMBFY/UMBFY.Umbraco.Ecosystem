@@ -2,6 +2,9 @@ import { test, expect, type Page } from "@playwright/test";
 import { login, readRememberedBearer } from "../helpers/backoffice.js";
 import { capture, readSeed, type SeedManifest } from "../helpers/evidence.js";
 
+const formsPath = "/umbraco/management/api/v1/umbfy/inqivo/forms";
+const foreignRoot = "c1d1a002-0000-4000-8000-000000000010";
+const formsViewPath = "/umbraco/section/umbfy/inqivo/view/forms";
 const statusPath = "/umbraco/management/api/v1/umbfy/inqivo/status";
 const hubPath = "/umbraco/section/umbfy";
 const overviewPath = hubPath + "/inqivo/view/overview";
@@ -47,6 +50,8 @@ test("Inqivo is published and anonymous status requests are rejected", async ({ 
   expect((await request.get("/App_Plugins/UMBFY.Inqivo/umbfy-inqivo.js")).status()).toBe(200);
   const anonymous = await request.get(statusPath, { maxRedirects: 0 });
   expect(anonymous.status(), "anonymous requests must not read package metadata").toBe(401);
+  expect((await request.get(formsPath + "/sites", { maxRedirects: 0 })).status()).toBe(401);
+  expect((await request.post(formsPath + "/" + seed.homeKey, { data: { displayName: "Anonymous", templateKey: "blank" }, maxRedirects: 0 })).status()).toBe(401);
 });
 
 test("permitted editor can open and refresh the real Inqivo Overview", async ({ page }, testInfo) => {
@@ -94,6 +99,9 @@ test("Hub access alone cannot open Inqivo or read its management endpoint", asyn
   const denied = await readStatus(page);
   expect(denied.status).toBe(403);
   expect(denied.body).toBeNull();
+  expect((await management(page, '/sites')).status).toBe(403);
+  expect((await management(page, '/' + seed.homeKey)).status).toBe(403);
+  expect((await management(page, '/' + seed.homeKey, 'POST', { displayName: 'Denied', templateKey: 'blank' })).status).toBe(403);
 
   await page.goto(hubPath);
   const nav = page.getByTestId("umbfy-navigation");
@@ -108,4 +116,98 @@ test("Hub access alone cannot open Inqivo or read its management endpoint", asyn
   const stillDenied = await readStatus(page);
   expect(stillDenied.status).toBe(403);
   await capture(page, testInfo, "section-not-granted");
+});
+
+interface FormDraft {
+  summary: { id: string; siteRootKey: string; revision: number; displayName: string; publishedVersionNumber?: number | null; archivedUtc?: string | null };
+  definition: { submitLabel: string; successMessage: string; fields: Array<{ id: string; kind: string; label: string; required: boolean; helpText: string; options: unknown[] }> };
+}
+
+async function management<T = unknown>(page: Page, path: string, method = "GET", body?: object) {
+  const token = readRememberedBearer(page);
+  if (!token) throw new Error("No backoffice access token handle captured.");
+  return page.evaluate(async ({ path, token, method, body }) => {
+    const response = await fetch(path, {
+      method, headers: { Authorization: "Bearer " + token, Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) },
+      credentials: "include", cache: "no-store", body: body ? JSON.stringify(body) : undefined,
+    });
+    return { status: response.status, cacheControl: response.headers.get("cache-control"), body: response.ok ? await response.json() as T : null };
+  }, { path: formsPath + path, token, method, body });
+}
+
+test("permitted editor creates scoped drafts and management API preserves immutable versions", async ({ page }, testInfo) => {
+  const seed = await readSeed();
+  await login(page, scenarioEditor(seed, "allowed"));
+  const sites = await management<{ total: number; items: Array<{ key: string; name: string }> }>(page, "/sites");
+  expect(sites.status).toBe(200);
+  expect(sites.cacheControl).toContain("no-store");
+  expect(sites.body).toEqual({ total: 1, items: [{ key: seed.homeKey, name: seed.homeName }] });
+  expect((await management(page, "/" + foreignRoot)).status).toBe(403);
+  expect((await management(page, "/" + seed.articleKey)).status).toBe(403);
+  expect((await management(page, "/" + foreignRoot, "POST", { displayName: "Foreign", templateKey: "blank" })).status).toBe(403);
+  expect((await management(page, "/" + seed.homeKey + "?page=0")).status).toBe(400);
+  expect((await management(page, "/" + seed.homeKey, "POST", { displayName: "Invalid", templateKey: "not-a-template" })).status).toBe(400);
+
+  await page.goto(hubPath);
+  const link = page.getByTestId("umbfy-navigation").locator('[data-group="umbfyInqivo"]').getByRole("link", { name: "Forms", exact: true });
+  await expect(link).toHaveAttribute("href", formsViewPath);
+  await link.click();
+  const forms = page.getByTestId("inqivo-forms");
+  await expect(forms.getByTestId("inqivo-empty")).toBeVisible();
+  await expect(forms.getByTestId("inqivo-site")).toHaveValue(seed.homeKey);
+  await expect(link).toHaveAttribute("aria-current", "page");
+  await capture(page, testInfo, "forms-empty");
+
+  await forms.locator('uui-button[label="Create form"]').click();
+  await forms.getByLabel("Form name").fill("Contact us");
+  await forms.getByLabel("Start with").selectOption("contact");
+  await capture(page, testInfo, "create-contact-draft");
+  const creation = page.waitForResponse(response => new URL(response.url()).pathname === formsPath + "/" + seed.homeKey && response.request().method() === "POST");
+  await forms.getByRole("button", { name: "Create draft" }).click();
+  const createdResponse = await creation;
+  expect(createdResponse.status()).toBe(201);
+  const created = await createdResponse.json() as FormDraft;
+  expect(created.summary).toMatchObject({ siteRootKey: seed.homeKey, revision: 1, displayName: "Contact us" });
+  expect(created.definition.fields.map(f => f.kind)).toEqual(["shortText", "email", "longText"]);
+  await expect(forms.getByTestId("inqivo-forms-table")).toContainText("Contact us");
+  await expect(forms.getByTestId("inqivo-forms-table")).toContainText("Draft");
+
+  const base = "/" + seed.homeKey + "/" + created.summary.id;
+  expect((await management(page, "/" + foreignRoot + "/" + created.summary.id)).status).toBe(403);
+  expect((await management(page, "/" + foreignRoot + "/" + created.summary.id + "/archive", "POST", { expectedRevision: 1 })).status).toBe(403);
+  expect((await management(page, "/" + seed.homeKey + "/00000000-0000-0000-0000-000000000001")).status).toBe(404);
+  expect((await management(page, base + "/publish", "POST", { expectedRevision: 0 })).status).toBe(400);
+  const bad = { ...created.definition, fields: [{ ...created.definition.fields[0], kind: "0" }] };
+  expect((await management(page, base, "PUT", { expectedRevision: 1, displayName: "Invalid", definition: bad })).status).toBe(400);
+  const published = await management<FormDraft>(page, base + "/publish", "POST", { expectedRevision: 1 });
+  expect(published.status).toBe(200);
+  expect(published.body?.summary).toMatchObject({ revision: 2, publishedVersionNumber: 1 });
+  expect((await management(page, base + "/publish", "POST", { expectedRevision: 1 })).status).toBe(409);
+  const renamed = { ...created.definition, fields: created.definition.fields.map((f, index) => index === 0 ? { ...f, label: "Full name" } : f) };
+  const saved = await management<FormDraft>(page, base, "PUT", { expectedRevision: 2, displayName: "Contact us", definition: renamed });
+  expect(saved.status).toBe(200);
+  expect(saved.body?.summary.revision).toBe(3);
+  const history = await management<{ total: number; items: Array<{ number: number }> }>(page, base + "/versions");
+  expect(history.body).toMatchObject({ total: 1, items: [{ number: 1 }] });
+  expect((await management<{ definition: FormDraft["definition"] }>(page, base + "/versions/1")).body?.definition.fields[0].label).toBe("Name");
+  expect((await management(page, "/" + foreignRoot + "/" + created.summary.id + "/versions/1")).status).toBe(403);
+  const republished = await management<FormDraft>(page, base + "/publish", "POST", { expectedRevision: 3 });
+  expect(republished.body?.summary).toMatchObject({ revision: 4, publishedVersionNumber: 2 });
+  expect((await management<{ definition: FormDraft["definition"] }>(page, base + "/versions/2")).body?.definition.fields[0].label).toBe("Full name");
+
+  const blank = await management<FormDraft>(page, "/" + seed.homeKey, "POST", { displayName: "Newsletter signup", templateKey: "blank" });
+  expect(blank.status).toBe(201);
+  const blankPath = "/" + seed.homeKey + "/" + blank.body!.summary.id;
+  expect((await management(page, blankPath + "/publish", "POST", { expectedRevision: 1 })).status).toBe(400);
+  await forms.locator('uui-button[label="Refresh forms"]').click();
+  await expect(forms.getByTestId("inqivo-forms-table").getByRole("row", { name: /Contact us/ })).toContainText("Published");
+  await expect(forms.getByTestId("inqivo-forms-table").getByRole("row", { name: /Newsletter signup/ })).toContainText("Draft");
+  await capture(page, testInfo, "forms-list");
+
+  expect((await management(page, base + "/archive", "POST", { expectedRevision: 4 })).status).toBe(200);
+  expect((await management(page, base + "/publish", "POST", { expectedRevision: 5 })).status).toBe(409);
+  expect((await management(page, base + "/versions/1")).status).toBe(200);
+  await page.reload();
+  await expect(forms.getByTestId("inqivo-forms-table").getByRole("row", { name: /Contact us/ })).toContainText("Archived");
+  await capture(page, testInfo, "forms-archived");
 });
