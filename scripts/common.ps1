@@ -61,7 +61,7 @@ $UmbfySharedDependencyRangeByPackage = @{
 # An older Hub does not know the plan's limits, so they would not apply.
 $UmbfyHubDependencyRangeByPackage = @{
     'ContentStudio' = '[1.1.0,2.0.0)'
-    'StarterKit' = '[1.1.0,2.0.0)'
+    'StarterKit' = '[1.1.1,2.0.0)' # login images under dotnet run (Hub 1.1.1)
 }
 
 function Get-UmbfySharedDependencyRange {
