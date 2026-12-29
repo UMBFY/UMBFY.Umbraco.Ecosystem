@@ -22,7 +22,7 @@ Merged PR #573 reports migration/store host tests on both supported channels, in
 preference/cleanup-policy validation. That is development evidence, not a previous-nupkg-to-current-nupkg upgrade
 certification. The packaged upgrade and final release approval remain pending.
 
-## Packaged SQLite and SQL Server upgrade and restart gate (V2 preview)
+## Packaged SQLite upgrade and restart gate (V2 preview)
 
 Run the exact candidate artifact, not a project-reference host:
 
@@ -35,17 +35,7 @@ pwsh ./scripts/Validate-Collaboration-PackagedHost.ps1 -NupkgPath ./artifacts/pa
 
 The gate restores the released **1.0.2** from NuGet.org and the exact candidate from a mapped local feed using separate fresh package caches, with no Collaboration project reference. The previous release succeeded in [release workflow 41676045806](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/41676045806). Each channel runs five separate processes against disposable SQLite databases: candidate fresh install and restart; previous install with native content; candidate upgrade of that same database and restart. The candidate checks all V2 migration tables, existing native content, durable discussion/reply/notification/activity rows, native save and retained site history settings. V1 has no durable Collaboration discussions to migrate; V2-to-V2 additive migrations continue to be tested in the real database host suite. The script verifies the restored candidate hash and records source commit, prior/candidate SHA256 and each phase result in `artifacts/collaboration-packaged-host/evidence/`.
 
-The SQLite gate passed on both channels in merged PR #589. The distribution workflow now also provisions a disposable SQL Server service and requires both database providers on both channels. To run both locally, start a dedicated disposable SQL Server instance on loopback port 1433 and set `COLLABORATION_PACKAGED_SQLSERVER_CONNECTION` in the environment (master connection, database creation/deletion permissions; never a customer server or database). Then run:
-
-```powershell
-pwsh ./scripts/Validate-Collaboration-Distribution.ps1 -SkipPack -DatabaseProvider Both
-# Or run the SQL Server packaged-host gate independently:
-pwsh ./scripts/Validate-Collaboration-PackagedHost.ps1 -NupkgPath ./artifacts/packages/Collaboration/UMBFY.Umbraco.Collaboration.2.0.0-preview.2.nupkg -DatabaseProvider SqlServer
-```
-
-SQL Server uses two uniquely named temporary databases per channel, one for fresh/restart and one for previous/upgrade/restart. A native document query against each SQL database guards against a SQLite fallback. The same V2 data and settings assertions run as on SQLite. Databases are cleaned after the scenarios even on failure; the gate accepts only generated database names on a loopback SQL Server, and records cleanup and phase results without connection strings. Expect four evidence files for a full run (two existing SQLite files and two `-sqlserver.json` files); all must report `passed: true` for the same candidate SHA256 and source commit.
-
-SQL Server certification is pending until the new packaged checks pass. Two-node upgrade, load and final approval remain separate release gates; source-host SQL Server tests do not substitute for packaged validation. No publishing is performed.
+This is a new release gate, not evidence of a successful run until both channel records pass. Actual packaged SQL Server upgrade and two-node upgrade remain separate release gates; existing SQL Server host tests do not substitute for them. No publishing is performed.
 
 ## Historical V1 evidence (not current)
 

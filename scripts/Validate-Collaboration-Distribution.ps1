@@ -10,9 +10,7 @@ param(
     [switch]$SkipReproduciblePack,
 
     [Parameter()]
-    [string]$Version,
-
-    [ValidateSet('SQLite', 'SqlServer', 'Both')][string]$DatabaseProvider = 'SQLite'
+    [string]$Version
 )
 
 $ErrorActionPreference = 'Stop'
@@ -41,7 +39,7 @@ Invoke-Native -FilePath 'pwsh' -ArgumentList @('-File', (Join-Path $PSScriptRoot
 
 if (-not $SkipCleanInstall) {
     Invoke-Native -FilePath 'pwsh' -ArgumentList @('-File', (Join-Path $PSScriptRoot 'Validate-Collaboration-CleanInstall.ps1'), '-NupkgPath', $artifact.Path) -WorkingDirectory $repo
-    Invoke-Native -FilePath 'pwsh' -ArgumentList @('-File', (Join-Path $PSScriptRoot 'Validate-Collaboration-PackagedHost.ps1'), '-NupkgPath', $artifact.Path, '-DatabaseProvider', $DatabaseProvider) -WorkingDirectory $repo
+    Invoke-Native -FilePath 'pwsh' -ArgumentList @('-File', (Join-Path $PSScriptRoot 'Validate-Collaboration-PackagedHost.ps1'), '-NupkgPath', $artifact.Path) -WorkingDirectory $repo
 }
 
 if (-not $SkipReproduciblePack) {
