@@ -1,0 +1,67 @@
+name: Inqivo foundation
+
+on:
+  pull_request:
+    paths:
+      - 'src/Extensions/Inqivo/**'
+      - 'src/Extensions/Hub/**'
+      - 'src/Shared/**'
+      - 'Directory.Build.props'
+      - 'Directory.Build.targets'
+      - 'Directory.Packages.props'
+      - 'build/ChannelVersions.props'
+      - 'global.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/inqivo-foundation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  foundation:
+    name: Inqivo Umbraco ${{ matrix.umbraco }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        umbraco: [17, 18]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
+        with:
+          global-json-file: global.json
+      - name: Foundation tests
+        run: >-
+          dotnet test src/Extensions/Inqivo/tests/UMBFY.Umbraco.Inqivo.Tests
+          -c Release -p:UmbracoChannel=${{ matrix.umbraco }}
+          --logger "trx;LogFileName=foundation.trx" --results-directory artifacts/inqivo-foundation
+      - name: Compatibility tests
+        run: >-
+          dotnet test src/Extensions/Inqivo/tests/UMBFY.Umbraco.Inqivo.Umbraco17.Tests
+          -c Release -p:UmbracoChannel=${{ matrix.umbraco }}
+          --logger "trx;LogFileName=compatibility.trx" --results-directory artifacts/inqivo-foundation
+      - name: Upload test evidence and NuGet-generated locks
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: inqivo-foundation-u${{ matrix.umbraco }}
+          path: |
+            artifacts/inqivo-foundation/*.trx
+            src/Extensions/Inqivo/**/packages.${{ matrix.umbraco }}.lock.json
+          if-no-files-found: error
+          retention-days: 7

@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
   <PropertyGroup>
     <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+    <StaticWebAssetBasePath>/</StaticWebAssetBasePath>
     <RootNamespace>UMBFY.Umbraco.Inqivo</RootNamespace>
     <AssemblyName>UMBFY.Umbraco.Inqivo</AssemblyName>
     <PackageId>UMBFY.Umbraco.Inqivo</PackageId>
@@ -9,7 +10,6 @@
     <Version>0.1.0-alpha.1</Version>
     <IsPackable>false</IsPackable>
     <Company>UMBFY</Company>
-    <RepositoryUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem</RepositoryUrl>
     <PackageTags>umbraco;umbfy;forms;workflow;leads</PackageTags>
     <Nullable>enable</Nullable>
   </PropertyGroup>
@@ -18,5 +18,12 @@
     <PackageReference Include="Umbraco.Cms.Infrastructure" />
     <PackageReference Include="Umbraco.Cms.Web.Common" />
     <PackageReference Include="Umbraco.Cms.Api.Management" />
+  </ItemGroup>
+  <!-- Standard install dependencies per ADR-0005. Runtime code talks to Shared only.
+       The project remains non-packable until the release/licence foundation is approved. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Shared\UMBFY.Umbraco.Shared\UMBFY.Umbraco.Shared.csproj" />
+    <ProjectReference Include="..\..\Hub\UMBFY.Umbraco.Hub\UMBFY.Umbraco.Hub.csproj" />
+    <InternalsVisibleTo Include="UMBFY.Umbraco.Inqivo.Tests" />
   </ItemGroup>
 </Project>
