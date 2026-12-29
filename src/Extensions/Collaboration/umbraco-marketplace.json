@@ -14,7 +14,7 @@
   "DocumentationUrl": "https://www.umbfy.com",
   "PackageType": "Package",
   "Title": "UMBFY Collaboration for Umbraco",
-  "Description": "Real-time presence, editing awareness, change notifications, and conflict prevention for Umbraco CMS 17.x and 18.x teams. Redis optional for multi-node hosts.",
+  "Description": "Free editorial collaboration for Umbraco CMS 17.x and 18.x: real-time presence, conflict awareness, discussions, assigned tasks, field and block change requests, personal inbox, and optional activity history and edit reservations. Redis is optional for multi-node hosts.",
   "Tags": [
     "umbraco",
     "umbraco-marketplace",
@@ -24,7 +24,10 @@
     "backoffice",
     "editor-tools",
     "umbraco-v17",
-    "umbraco-v18"
+    "umbraco-v18",
+    "editorial",
+    "tasks",
+    "discussions"
   ],
   "VersionDependencyMode": "SemVer",
   "Screenshots": []

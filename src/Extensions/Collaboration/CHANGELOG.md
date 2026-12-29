@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Release readiness (V2 preview)
+
+- Recorded successful development validation for packed farm, durable load and Redis presence soak, packaged SQLite/SQL Server upgrade and authorized browser security on Umbraco 17 and 18 (PRs #596, #597, #599 and #601). Final version, exact candidate artifact evidence and human publishing approval remain pending.
+- Refreshed release, upgrade, rollback, installation and Marketplace guidance for durable Collaboration. Browser package identity validation accepts stable V2 while checking that the installed assembly and served manifest match.
+
 ### Fixed
 
 - Scope the Collaboration Redis backplane to its own SignalR hub, preventing a Collaboration Redis outage from breaking native Umbraco preview/cache notifications and save/publish. Existing host-configured hub managers are preserved.

@@ -4,6 +4,7 @@ on:
   pull_request:
     branches: [develop, package/collaboration]
     paths:
+      - 'src/Extensions/Collaboration/UMBFY.Umbraco.Collaboration/UMBFY.Umbraco.Collaboration.csproj'
       - 'src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.HostTests/CollaborationV2LoadTests.cs'
       - '.github/workflows/collaboration-v2-load.yml'
   workflow_dispatch:
