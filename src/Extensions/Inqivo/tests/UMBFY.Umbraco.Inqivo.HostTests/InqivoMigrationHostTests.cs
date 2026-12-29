@@ -278,7 +278,7 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
             Key = Guid.NewGuid(), Alias = alias, Name = "Inqivo test root", AllowedAsRoot = true,
         };
         var typeCreated = await host.Get<IContentTypeService>().CreateAsync(type, Constants.Security.SuperUserKey);
-        Assert.True(typeCreated.Success, typeCreated.Status.ToString());
+        Assert.True(typeCreated.Success, typeCreated.Result.ToString());
 
         IContentService content = host.Get<IContentService>();
         IContent rootA = content.Create("Site A", Constants.System.Root, alias);
