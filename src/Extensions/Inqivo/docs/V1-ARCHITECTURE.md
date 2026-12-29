@@ -116,7 +116,7 @@ Do not relabel submissions when fields change, store submissions as Umbraco cont
 
 ## 6. API and acceptance
 
-Separate authenticated management from anonymous published-form submission; DTOs rather than returning persistence records. Route names, payloads and public SDK contract are proposed and require review before becoming stable.
+Separate authenticated management from anonymous published-form submission; DTOs rather than returning persistence records. INQ-03A's authenticated editor-only routes and payloads are approved under INQ-OD-04 (see [Forms management](FORMS-MANAGEMENT.md)). Public visitor APIs, SDK and provider contracts still require review before becoming stable.
 
 - Management operations: list/read/edit drafts; validate/publish/archive/version history; inbox list/detail/export/privacy; workflow edit/history/retry; leads/contacts/assignment/activity and settings. All enforce identity, operation permission and resource site scope server-side. Deny by default; never trust a client user ID, site root ID or hidden form value for authorization.
 - Public operations: render/read only the allowed published form definition for resolved site/culture; accept typed values only for that published version with bounded field counts, input lengths and request body. Do not expose internal workflow configuration, credentials or submission data. Closed/unpublished/foreign forms must fail safely.
@@ -182,6 +182,6 @@ Dependencies: 01 -> 02 -> 03/04; 04 -> 05; 05 -> 06/07; 06+07 -> 08 -> 09. Start
 | INQ-OD-01 — Hub NuGet/navigation integration via Shared (accepted 2026-12-29) | Record in foundation PR; no further ADR exception needed |
 | INQ-OD-02 — initial Forms schema/migration and Forms-specific root access/archive approved; subsequent tables, other permissions and retention policy remain open | Additional persistent schema or permission changes |
 | INQ-OD-03 — free/Pro capability keys and downgrade behavior; exact terms | Licence / commercial catalogue changes |
-| INQ-OD-04 — public API and provider extension contracts; optional Starter Kit integration and webhook egress policy | Contract or secret-handling changes |
+| INQ-OD-04 — scoped backoffice Forms management contract approved 2026-12-29; public visitor API/provider contracts, optional Starter Kit integration and webhook egress policy remain open | Contract or secret-handling changes |
 
 Planning reviews may refine these items. This proposal does not authorize changing an existing ADR, schema, permission policy, commercial entitlement, secrets handling or public contract. Maintain a decision record on the relevant issue and PR before implementation.

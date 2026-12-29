@@ -17,4 +17,6 @@
 - Add the internal versioned field model, validation and starter templates, scope-checked draft creation/editing/archiving, transactional publication and paginated version history. No new HTTP contract or grants.
 - Add cross-root, stale-revision, concurrent publication, historical snapshot and native access regression tests to both database/provider channels.
 
-This is not a published package. The internal Forms engine has no visual editor or public/management Forms API yet. Form rendering, submissions, workflows and leads are not implemented.
+- Add the approved authenticated Forms Management API, scoped site selector, native Forms navigation, list and template-based draft creation. Exercise the management lifecycle, permissions, invalid input and version conflicts through the disposable real-host browser journey.
+
+This is not a published package. The visual builder, public form rendering, submissions, workflows and leads are not implemented.

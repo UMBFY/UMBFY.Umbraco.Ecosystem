@@ -1,8 +1,8 @@
 # UMBFY Inqivo — Engineering Plan (V1)
 
-Status: INQ-01 delivered the preview host, Overview/status API and Forms migrations. INQ-02 adds the internal Forms domain and scope-checked application engine; the visual editor, rendering, submission and workflow engines are not implemented yet. Brand/logo production is deliberately deferred.
+Status: INQ-01 delivered the preview host, Overview/status API and Forms migrations. INQ-02 adds the internal Forms domain and scope-checked application engine. INQ-03A adds the authenticated Forms management API, authorized site selector, list and template-based draft creation; the visual designer, public rendering, submission and workflow engines remain pending. Brand/logo production is deliberately deferred.
 
-See [foundation validation](docs/FOUNDATION-VALIDATION.md) and [Overview validation](docs/OVERVIEW-VALIDATION.md) and [disposable host validation](docs/HOST-VALIDATION.md) for the exact scope and dual-channel checks. The extension remains non-packable pending full V1 validation and approved packaging/licensing decisions. See the [Forms domain and scope decision](docs/FORMS-DOMAIN.md).
+See [foundation validation](docs/FOUNDATION-VALIDATION.md) and [Overview validation](docs/OVERVIEW-VALIDATION.md) and [disposable host validation](docs/HOST-VALIDATION.md) for the exact scope and dual-channel checks. The extension remains non-packable pending full V1 validation and approved packaging/licensing decisions. See the [Forms domain and scope decision](docs/FORMS-DOMAIN.md) and [approved Forms management contract](docs/FORMS-MANAGEMENT.md).
 
 Read the proposed [V1 implementation architecture and delivery contract](docs/V1-ARCHITECTURE.md) before starting INQ-01. It records module boundaries, workflow reliability, proposed data/API model, V1 commercial split, milestone acceptance and explicit owner decision gates. INQ-OD-01 confirms the existing ADR-0005 approach: standard Hub NuGet and Shared contracts, no Hub implementation types, and no portal connection required for free features. Other owner decision gates remain open.
 
