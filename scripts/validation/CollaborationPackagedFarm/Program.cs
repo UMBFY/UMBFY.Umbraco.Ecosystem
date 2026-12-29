@@ -128,7 +128,7 @@ try
         Require((await app.Services.GetRequiredService<IContentTypeService>().CreateAsync(type, Constants.Security.SuperUserKey)).Success,
             "Previous document type creation failed.");
         IContent page = content.Create("Previous native page", Constants.System.Root, type.Alias);
-        Require(content.Save(page).Success && content.Publish(page, ["*"], Constants.Security.SuperUserId).Success, "Previous native save/publish failed.");
+        Require(content.Save(page).Success && content.Publish(page, ["*"]).Success, "Previous native save/publish failed.");
         await AssertSqlPage(sql.ConnectionString, page.Key);
         await WriteJson(statePath, new FarmState(page.Key, Guid.NewGuid(), Guid.NewGuid(), null));
         return;
@@ -193,7 +193,7 @@ try
                 await Until(() => !status.IsStoreReachable, "Redis outage was not observed");
                 Require((await presence.GetAllSessionsAsync()).Count == 0, "Presence did not degrade during outage.");
                 IContent page = content.Create("Outage page " + mode, Constants.System.Root, "packagedFarmPage");
-                Require(content.Save(page).Success && content.Publish(page, ["*"], Constants.Security.SuperUserId).Success, "Native save/publish failed during outage.");
+                Require(content.Save(page).Success && content.Publish(page, ["*"]).Success, "Native save/publish failed during outage.");
                 await AssertSqlPage(sql.ConnectionString, page.Key);
                 await WriteJson(Path.Combine(shared, mode + "-outage.json"), page.Key);
                 Require(discussions.AddReply(resource, threadKey, author, "Reply from " + mode) is not null,
