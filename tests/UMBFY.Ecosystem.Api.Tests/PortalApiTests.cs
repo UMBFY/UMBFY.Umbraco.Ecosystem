@@ -88,7 +88,7 @@ public sealed class PortalApiTests
         Assert.True(regDoc.RootElement.GetProperty("verificationRequired").GetBoolean());
         Assert.False(regDoc.RootElement.TryGetProperty("accessToken", out _));
 
-        string tokenA = ExtractTokenFromLastEmail();
+        string tokenA = ExtractTokenFromLastEmail("alice@example.com");
         using HttpResponseMessage verifyA = await client.PostAsJsonAsync(
             "/api/portal/v1/auth/verify-email",
             new { email = "alice@example.com", token = tokenA });
@@ -115,7 +115,7 @@ public sealed class PortalApiTests
                 organizationName = "Bob Org",
             });
         Assert.Equal(HttpStatusCode.OK, registerB.StatusCode);
-        string tokenB = ExtractTokenFromLastEmail();
+        string tokenB = ExtractTokenFromLastEmail("bob@example.com");
         await client.PostAsJsonAsync(
             "/api/portal/v1/auth/verify-email",
             new { email = "bob@example.com", token = tokenB });
@@ -172,7 +172,7 @@ public sealed class PortalApiTests
             "/api/portal/v1/auth/forgot-password",
             new { email = "lock@example.com" });
         Assert.Equal(HttpStatusCode.OK, forgot.StatusCode);
-        string resetToken = ExtractTokenFromLastEmail();
+        string resetToken = ExtractTokenFromLastEmail("lock@example.com");
 
         // Unlock via admin-less path: wait not needed if reset clears lockout.
         using HttpResponseMessage reset = await client.PostAsJsonAsync(
@@ -352,7 +352,7 @@ public sealed class PortalApiTests
                 organizationName = "Pending Org",
             });
         Assert.Equal(HttpStatusCode.OK, register.StatusCode);
-        string token = ExtractTokenFromLastEmail();
+        string token = ExtractTokenFromLastEmail("pending@example.com");
 
         using HttpResponseMessage loginPending = await client.PostAsJsonAsync(
             "/api/portal/v1/auth/login",
@@ -472,16 +472,16 @@ public sealed class PortalApiTests
             "/api/portal/v1/auth/register",
             new { email, displayName, password, organizationName = org });
         Assert.Equal(HttpStatusCode.OK, register.StatusCode);
-        string token = ExtractTokenFromLastEmail();
+        string token = ExtractTokenFromLastEmail(email);
         using HttpResponseMessage verify = await client.PostAsJsonAsync(
             "/api/portal/v1/auth/verify-email",
             new { email, token });
         Assert.Equal(HttpStatusCode.OK, verify.StatusCode);
     }
 
-    private static string ExtractTokenFromLastEmail()
+    private static string ExtractTokenFromLastEmail(string email)
     {
-        EmailMessage? message = DevelopmentEmailSender.LastMessage;
+        EmailMessage? message = DevelopmentEmailSender.LastMessageTo(email);
         Assert.NotNull(message);
         Match match = Regex.Match(message.PlainTextBody, @"token=([A-Za-z0-9_\-]+)");
         Assert.True(match.Success, "verification/reset token missing from email body");
