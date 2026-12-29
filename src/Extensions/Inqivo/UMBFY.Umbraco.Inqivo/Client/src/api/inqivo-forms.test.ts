@@ -46,6 +46,26 @@ describe("Inqivo Forms management client", () => {
       method: "POST", body: JSON.stringify({ expectedRevision: 8 }),
     }));
   });
+  it("archives only a saved revision and reads scoped paginated immutable versions", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => new Response(JSON.stringify({})));
+    const api = new InqivoFormsApi(config, fetcher);
+    await api.archive("root/key", "form/id", 9, signal);
+    await api.versions("root/key", "form/id", 2, 10, signal);
+    await api.version("root/key", "form/id", 1, signal);
+    expect(fetcher).toHaveBeenNthCalledWith(1, expect.stringContaining("/root%2Fkey/form%2Fid/archive"), expect.objectContaining({
+      method: "POST", body: JSON.stringify({ expectedRevision: 9 }), cache: "no-store", signal,
+    }));
+    expect(fetcher).toHaveBeenNthCalledWith(2, expect.stringContaining("/root%2Fkey/form%2Fid/versions?page=2&pageSize=10"), expect.objectContaining({ method: "GET", body: undefined, cache: "no-store", signal }));
+    expect(fetcher).toHaveBeenNthCalledWith(3, expect.stringContaining("/root%2Fkey/form%2Fid/versions/1"), expect.objectContaining({ method: "GET", body: undefined, cache: "no-store", signal }));
+  });
+  it("rejects archive conflict and denied history without exposing response details", async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ code: "revisionConflict", message: "private diagnostic" }), { status: 409 }))
+      .mockResolvedValueOnce(new Response("private diagnostic", { status: 403 }));
+    const api = new InqivoFormsApi(config, fetcher);
+    await expect(api.archive("root", "form", 1, signal)).rejects.toMatchObject({ kind: "conflict", code: "revisionConflict" });
+    await expect(api.versions("root", "form", 1, 10, signal)).rejects.toMatchObject({ kind: "forbidden" });
+  });
   it("accepts only allow-listed validation paths/codes and never raw diagnostic text", async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ code: "invalid",
       message: "private diagnostic", issues: [

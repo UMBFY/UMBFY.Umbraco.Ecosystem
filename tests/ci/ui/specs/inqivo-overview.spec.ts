@@ -348,3 +348,160 @@ test("Form Studio builds, previews, saves and publishes a full-width form", asyn
   await expect(editor.getByRole("button", { name: "Add Short text", exact: true })).toBeDisabled();
   await capture(page, testInfo, "form-studio-archived");
 });
+
+test("Form Studio reads immutable version history and archives only confirmed saved revisions", async ({ page }, testInfo) => {
+  const seed = await readSeed();
+  await login(page, scenarioEditor(seed, "allowed"));
+  const created = await management<FormDraft>(page, "/" + seed.homeKey, "POST", { displayName: "History demo", templateKey: "contact" });
+  expect(created.status).toBe(201);
+  const base = "/" + seed.homeKey + "/" + created.body!.summary.id;
+  const archivePath = formsPath + base + "/archive";
+  const versionsPath = formsPath + base + "/versions";
+  expect((await management(page, "/" + foreignRoot + "/" + created.body!.summary.id + "/versions")).status).toBe(403);
+
+  await page.goto(formsViewPath);
+  const forms = page.getByTestId("inqivo-forms");
+  await forms.getByRole("button", { name: "Edit form History demo" }).click();
+  const editor = page.getByTestId("inqivo-form-editor");
+  const cards = editor.getByTestId("inqivo-field-card");
+  const history = editor.getByTestId("inqivo-version-history");
+  const detail = editor.getByTestId("inqivo-version-detail");
+  const archive = editor.locator('uui-button[label="Archive form"]');
+  const confirm = editor.getByTestId("inqivo-archive-confirm");
+  await expect(cards).toHaveCount(3);
+  await editor.getByRole("button", { name: "Versions", exact: true }).click();
+  await expect(history).toContainText("No published versions yet");
+  await expect(archive).toBeDisabled();
+  await expectFullWidth(page, editor);
+  await capture(page, testInfo, "versions-empty");
+
+  await editor.getByRole("button", { name: "Builder", exact: true }).click();
+  // The fallback icon uses the theme color, independently of the registered Umbraco icon set.
+  const radio = editor.getByRole("button", { name: "Add Single choice", exact: true }).locator(".radio-icon");
+  await expect(radio).toBeVisible();
+  expect((await radio.boundingBox())!.width).toBeGreaterThan(0);
+
+  // First publication and then a different saved draft with the same field IDs.
+  await editor.locator('uui-button[label="Publish"]').click();
+  await editor.locator('uui-button[label="Confirm publish"]').click();
+  await expect(editor).toContainText("Published v1");
+  await cards.first().locator(".field-select").click();
+  await editor.getByLabel("Field label").fill("Customer name");
+  await expect(archive).toBeDisabled();
+  await editor.locator('uui-button[label="Save draft"]').click();
+  await expect(editor.getByTestId("inqivo-unsaved")).toHaveCount(0);
+  await editor.locator('uui-button[label="Publish"]').click();
+  await editor.locator('uui-button[label="Confirm publish"]').click();
+  await expect(editor).toContainText("Published v2");
+
+  // Fill just over one UI page using the existing scoped API, without adding any server contract.
+  let revision = 4;
+  for (let number = 3; number <= 11; number++) {
+    const response = await management<FormDraft>(page, base + "/publish", "POST", { expectedRevision: revision });
+    expect(response.status).toBe(200);
+    expect(response.body?.summary.publishedVersionNumber).toBe(number);
+    revision = response.body!.summary.revision;
+  }
+  await editor.locator('uui-button[label="Reload latest draft"]').click();
+  await expect(editor).toContainText("Published v11");
+  await cards.first().locator(".field-select").click();
+  await editor.getByLabel("Field label").fill("Unsaved name");
+  await editor.getByRole("button", { name: "Versions", exact: true }).click();
+  await expect(history.getByRole("button", { name: /^View version / })).toHaveCount(10);
+  await expect(history.getByRole("button", { name: "View version 11", exact: true })).toBeVisible();
+  await expect(history.getByRole("button", { name: "View version 1", exact: true })).toHaveCount(0);
+  await expect(history).toContainText("1–10 of 11");
+  await history.getByRole("button", { name: "View version 11", exact: true }).click();
+  await expect(detail).toContainText("Published snapshot · read-only");
+  await expect(detail.getByTestId("inqivo-form-preview")).toContainText("Customer name");
+  await expect(detail.getByTestId("preview-field").first().locator("input")).toBeDisabled();
+  await capture(page, testInfo, "versions-current");
+
+  await history.locator('uui-button[label="Next versions"]').click();
+  await expect(history).toContainText("11–11 of 11");
+  await history.getByRole("button", { name: "View version 1", exact: true }).click();
+  await expect(detail.getByTestId("preview-field").first()).toContainText("Name");
+  await expect(detail).not.toContainText("Customer name");
+  await expect(detail).not.toContainText("Unsaved name");
+  await expect(editor.getByTestId("inqivo-unsaved")).toBeVisible();
+  await capture(page, testInfo, "version-snapshot");
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await expectFullWidth(page, editor);
+  await expect.poll(async () => {
+    const list = await history.locator(".history-list").boundingBox();
+    const snapshot = await detail.boundingBox();
+    return !!list && !!snapshot && Math.abs(list.x - snapshot.x) <= 2 && snapshot.y >= list.y + list.height - 1;
+  }).toBe(true);
+  await capture(page, testInfo, "versions-stacked");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await history.locator('uui-button[label="Previous versions"]').click();
+  await expect(history).toContainText("1–10 of 11");
+  await expect(detail.getByTestId("inqivo-form-preview")).toHaveCount(0);
+  await editor.getByRole("button", { name: "Builder", exact: true }).click();
+  await expect(editor.getByLabel("Field label")).toHaveValue("Unsaved name");
+  await expect(archive).toBeDisabled();
+  // Revert the local edit without writing a revision.
+  await editor.getByLabel("Field label").fill("Customer name");
+  await expect(editor.getByTestId("inqivo-unsaved")).toHaveCount(0);
+
+  // Cancellation has no mutation. A concurrent writer after confirmation must cause a 409.
+  let archiveRequests = 0;
+  page.on("request", request => {
+    if (new URL(request.url()).pathname === archivePath && request.method() === "POST") archiveRequests++;
+  });
+  await archive.click();
+  await expect(confirm).toContainText("Archive cannot be undone in V1");
+  await capture(page, testInfo, "archive-confirm");
+  await confirm.locator('uui-button[label="Cancel archive"]').click();
+  await expect(confirm).toHaveCount(0);
+  expect(archiveRequests).toBe(0);
+  await archive.click();
+  const current = await management<FormDraft>(page, base);
+  const concurrent = await management<FormDraft>(page, base, "PUT", {
+    expectedRevision: revision, displayName: "History demo", definition: { ...current.body!.definition, successMessage: "Updated elsewhere" },
+  });
+  expect(concurrent.status).toBe(200);
+  const conflictResponse = page.waitForResponse(response => new URL(response.url()).pathname === archivePath && response.request().method() === "POST");
+  await confirm.locator('uui-button[label="Confirm archive"]').click();
+  const conflict = await conflictResponse;
+  expect(conflict.status()).toBe(409);
+  expect(conflict.request().postDataJSON()).toEqual({ expectedRevision: revision });
+  await expect(editor.getByRole("alert")).toContainText("Reload the latest draft");
+  await expect(archive).toBeDisabled();
+  expect((await management<FormDraft>(page, base)).body?.summary.archivedUtc ?? null).toBeNull();
+  await editor.locator('uui-button[label="Reload latest draft"]').click();
+  revision = concurrent.body!.summary.revision;
+  await expect(editor).toContainText("Revision " + revision);
+  await archive.click();
+  const archivedResponse = page.waitForResponse(response => new URL(response.url()).pathname === archivePath && response.request().method() === "POST");
+  await confirm.locator('uui-button[label="Confirm archive"]').click();
+  const archived = await archivedResponse;
+  expect(archived.status()).toBe(200);
+  expect(archived.request().postDataJSON()).toEqual({ expectedRevision: revision });
+  expect((await archived.json() as FormDraft).summary).toMatchObject({ revision: revision + 1, publishedVersionNumber: 11 });
+  expect(archiveRequests).toBe(2);
+  await expect(editor).toContainText("Form archived. Published versions and history are retained");
+  await expect(archive).toHaveCount(0);
+  await expect(editor.locator('uui-button[label="Publish"]')).toBeDisabled();
+  await expect(editor.getByRole("button", { name: "Add Short text", exact: true })).toBeDisabled();
+  await editor.getByRole("button", { name: "Versions", exact: true }).click();
+  await history.getByRole("button", { name: "View version 11", exact: true }).click();
+  await expect(detail).toContainText("Customer name");
+  await capture(page, testInfo, "archived-history");
+  await editor.getByRole("button", { name: /Back to forms/ }).click();
+  await expect(forms.getByTestId("inqivo-forms-table").getByRole("row", { name: /History demo/ })).toContainText("Archived");
+  await forms.getByRole("button", { name: "View form History demo" }).click();
+  await editor.getByRole("button", { name: "Versions", exact: true }).click();
+  await expect(history.getByRole("button", { name: "View version 11", exact: true })).toBeVisible();
+
+  // Simulate a permission change at the UI boundary after an authorized list read; native denial is tested above.
+  const deniedUrl = "**" + versionsPath + "/11";
+  await page.route(deniedUrl, route => route.fulfill({ status: 403, body: "private diagnostic" }));
+  await history.getByRole("button", { name: "View version 11", exact: true }).click();
+  await expect(editor.getByRole("alert")).toContainText("You no longer have access");
+  await expect(editor.getByRole("alert")).not.toContainText("private diagnostic");
+  await expect(history).toHaveCount(0);
+  await expect(editor.getByTestId("inqivo-field-canvas")).toHaveCount(0);
+  await expect(editor.getByRole("heading", { name: "Form Studio" })).toBeVisible();
+  await page.unroute(deniedUrl);
+});

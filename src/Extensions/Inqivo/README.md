@@ -1,6 +1,6 @@
 # UMBFY Inqivo — Engineering Plan (V1)
 
-Status: INQ-01 delivered the preview host, Overview/status API and Forms migrations. INQ-02 adds the internal Forms domain and scope-checked application engine. INQ-03A adds the authenticated Forms management API, authorized site selector, list and template-based draft creation; the visual designer, public rendering, submission and workflow engines remain pending. Brand/logo production is deliberately deferred.
+Status: INQ-01 delivered the preview host, Overview/status API and Forms migrations. INQ-02 adds the internal Forms domain and scope-checked application engine. INQ-03A adds the authenticated Forms management API, authorized site selector, list and template-based draft creation. INQ-03B/C add the full-width visual designer, draft save/publish, explicit archive and read-only version history. Public rendering, submission and workflow engines remain pending. Brand/logo production is deliberately deferred.
 
 See [foundation validation](docs/FOUNDATION-VALIDATION.md) and [Overview validation](docs/OVERVIEW-VALIDATION.md) and [disposable host validation](docs/HOST-VALIDATION.md) for the exact scope and dual-channel checks. The extension remains non-packable pending full V1 validation and approved packaging/licensing decisions. See the [Forms domain and scope decision](docs/FORMS-DOMAIN.md) and [approved Forms management contract](docs/FORMS-MANAGEMENT.md).
 

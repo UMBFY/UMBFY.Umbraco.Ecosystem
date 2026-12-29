@@ -12,6 +12,8 @@ export interface FormOption { id: string; label: string }
 export interface FormField { id: string; kind: FormFieldKind; label: string; required: boolean; helpText: string; options: FormOption[] }
 export interface FormDefinition { submitLabel: string; successMessage: string; fields: FormField[] }
 export interface FormDraft { summary: FormSummary; definition: FormDefinition }
+export interface FormVersionSummary { id: string; number: number; displayName: string; publishedUtc: string }
+export interface FormVersion { summary: FormVersionSummary; definition: FormDefinition }
 export type TemplateKey = "blank" | "contact" | "lead-inquiry";
 export interface FormIssue { path: string; code: string }
 export type FormErrorKind = "unauthorized" | "forbidden" | "invalid" | "conflict" | "notFound" | "failed";
@@ -80,6 +82,15 @@ export class InqivoFormsApi {
   }
   publish(root: string, formId: string, expectedRevision: number, signal: AbortSignal) {
     return this.#request<FormDraft>(formPath(root, formId) + "/publish", signal, "POST", { expectedRevision });
+  }
+  archive(root: string, formId: string, expectedRevision: number, signal: AbortSignal) {
+    return this.#request<FormDraft>(formPath(root, formId) + "/archive", signal, "POST", { expectedRevision });
+  }
+  versions(root: string, formId: string, page: number, pageSize: number, signal: AbortSignal) {
+    return this.#request<PageResult<FormVersionSummary>>(formPath(root, formId) + `/versions?page=${page}&pageSize=${pageSize}`, signal);
+  }
+  version(root: string, formId: string, number: number, signal: AbortSignal) {
+    return this.#request<FormVersion>(formPath(root, formId) + `/versions/${encodeURIComponent(number)}`, signal);
   }
 }
 
