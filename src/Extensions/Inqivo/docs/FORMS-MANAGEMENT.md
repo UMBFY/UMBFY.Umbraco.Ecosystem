@@ -33,3 +33,7 @@ The list shows whether a published version exists, not whether the current draft
 ## Validation
 
 Mapper and client tests, and the existing dual-channel and dual-provider host tests run in CI. The disposable browser host seeds a second unpublished root and restricts synthetic editor fixtures to the first root, never changing production permissions. Browser tests cover anonymous/denied access, foreign root/descendant rejection, valid native draft creation, invalid input, stale revisions, immutable snapshots and archive. Real UI screenshot evidence is captured by the existing workflow. This is a project-reference host, not a clean NuGet installation; package release validation remains INQ-09.
+
+### Evidence
+
+[Real desktop captures on Umbraco 17 and 18](evidence/inq-03a/README.md), with checksums and passing run references.
