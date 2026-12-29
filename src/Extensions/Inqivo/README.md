@@ -1,15 +1,17 @@
 # UMBFY Inqivo — Engineering Plan (V1)
 
-Status: Foundation started. Brand/logo production is deliberately deferred.
+Status: Initial scaffold exists; runtime implementation and clean-host verification are not complete. Brand/logo production is deliberately deferred.
+
+Read the proposed [V1 implementation architecture and delivery contract](docs/V1-ARCHITECTURE.md) before starting INQ-01. It records module boundaries, workflow reliability, proposed data/API model, V1 commercial split, milestone acceptance and explicit owner decision gates. INQ-OD-01 confirms the existing ADR-0005 approach: standard Hub NuGet and Shared contracts, no Hub implementation types, and no portal connection required for free features. Other owner decision gates remain open.
 
 ## Product
 UMBFY Inqivo is an independent native Umbraco forms, submission workflows, contacts and business lead-management package.
 - NuGet identity: `UMBFY.Umbraco.Inqivo`
-- Backoffice section: Inqivo
+- Backoffice navigation: Inqivo within the existing UMBFY shell, using the package's section permission
 - Supported host channels: Umbraco 17 and 18 (verify via separate clean-host tests)
 - Main feature branch: `feature/inqivo` (all Inqivo PRs target this branch until full validation; do not merge individual stages directly into develop)
 - Package root: `src/Extensions/Inqivo`
-- Optional adapter for UMBFY Starter Kit; no mandatory Hub, Scheduler or Starter Kit dependency.
+- Standard Hub/Shared dependencies aligned with ADR-0005; optional Starter Kit integration. No mandatory connected portal account, Scheduler, Starter Kit, Connect or other product dependency.
 
 ## Modules / boundaries
 1. **Forms:** stable form IDs, immutable published versions, field definitions, templates, draft/publish/archive lifecycle, server validation.
@@ -50,7 +52,7 @@ Use host Umbraco database with supported providers SQLite and SQL Server for V1.
 
 ## Acceptance gate for INQ-01
 - Projects follow the monorepo conventions and pinned U17/U18 dependency channels.
-- Both fresh Umbraco 17 and 18 hosts install and boot; Inqivo section displays.
+- Both fresh Umbraco 17 and 18 hosts install and boot with standard Hub/Shared dependencies; the Inqivo navigation displays for permitted users without requiring a connected portal account.
 - Initial migrations apply on clean SQLite and SQL Server and are safe on repeat.
 - Backoffice APIs are authorization-protected; section restricted by role.
 - Tests run in available CI, with logs and evidence.
