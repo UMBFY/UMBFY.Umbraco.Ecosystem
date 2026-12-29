@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.1.1
+
+Needs `UMBFY.Umbraco.Shared` 1.2.0, like 1.1.0. Nothing else changes: same contracts, settings and data.
+
 ### Fixed
 
 - **The UMBFY login images and logo show under `dotnet run`.** With branding on (the default with the Starter Kit),
