@@ -182,6 +182,31 @@ public sealed class DesignAdoptionTests
         Assert.Equal(expected, BlockAppearanceMapper.SafeCssClasses(value));
 
     [Fact]
+    public void InvertedPanel_IsADarkSurface_UnlessTheBlockPaintsItsOwnBackground()
+    {
+        BlockAppearanceMapper mapper = new(new FakeMediaResolver(), new ComponentVariantResolver());
+        string Classes(params (string Alias, object? Value)[] values) =>
+            string.Join(' ', mapper.Map(null, Fake.Element("s", values)).Classes);
+
+        // The panel is dark, so its content needs the dark-surface text colours (issue: 1:1 accordion titles).
+        Assert.Contains("umbfy-on-dark", Classes((SiteBuilderAliases.ComponentDesign, "{\"preset\":\"inverted\"}")));
+        Assert.DoesNotContain("umbfy-on-dark", Classes((SiteBuilderAliases.ComponentDesign, "{\"preset\":\"card\"}")));
+        // A light background of the block's own stays light: what it paints decides the text colour.
+        Assert.DoesNotContain("umbfy-on-dark", Classes(
+            (SiteBuilderAliases.ComponentDesign, "{\"preset\":\"inverted\"}"),
+            ("background", Background("\"kind\":\"scheme\",\"schemeId\":\"light\""))));
+    }
+
+    [Fact]
+    public void ATransparentBackground_IsMarked_SoAComponentsOwnBandStepsAside()
+    {
+        BlockAppearanceMapper mapper = new(new FakeMediaResolver(), new ComponentVariantResolver());
+        BlockAppearance look = mapper.Map(null, Fake.Element("s", ("background", Background("\"kind\":\"transparent\""))));
+        Assert.Contains("umbfy-bg-transparent", look.Classes);
+        Assert.DoesNotContain("umbfy-has-bg", look.Classes);
+    }
+
+    [Fact]
     public void Overlap_IsAComponentDesignChoice_WithItsOptionsOnlyWhenSet()
     {
         ComponentDesign design = ComponentDesign.Parse("{\"overlap\":\"previous\",\"overlapSize\":\"large\",\"overlapMobile\":\"off\",\"border\":\"dashed\"}");
