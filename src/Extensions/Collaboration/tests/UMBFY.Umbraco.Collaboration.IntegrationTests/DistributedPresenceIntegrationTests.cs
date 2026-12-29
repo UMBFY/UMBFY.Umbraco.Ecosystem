@@ -206,12 +206,16 @@ public sealed class DistributedPresenceIntegrationTests
             IPresenceStore storeA = nodeA.Services.GetRequiredService<IPresenceStore>();
             IPresenceStore storeB = nodeB.Services.GetRequiredService<IPresenceStore>();
 
+            // Establish both production multiplexers before the SignalR OnConnected callbacks.
+            await WaitUntilAsync(() => redisA.IsStoreReachable && redisB.IsStoreReachable, 30000);
             await using HubConnection sarah = nodeA.CreateClient();
             await using HubConnection john = nodeB.CreateClient();
             await sarah.StartAsync().WaitAsync(TimeSpan.FromSeconds(30));
             await john.StartAsync().WaitAsync(TimeSpan.FromSeconds(30));
-            Assert.True(redisA.IsStoreReachable);
-            Assert.True(redisB.IsStoreReachable);
+            // A completed client handshake is not the server's OnConnectedAsync completion.
+            // Invoke a hub method on each client before testing the shared store.
+            await sarah.InvokeAsync<PresenceSnapshotDto>("GetPresenceSnapshot").WaitAsync(TimeSpan.FromSeconds(30));
+            await john.InvokeAsync<PresenceSnapshotDto>("GetPresenceSnapshot").WaitAsync(TimeSpan.FromSeconds(30));
             Assert.Contains(await storeB.GetAllSessionsAsync(), s => s.UserKey == SarahKey.ToString("D"));
             Assert.Contains(await storeA.GetAllSessionsAsync(), s => s.UserKey == JohnKey.ToString("D"));
 
