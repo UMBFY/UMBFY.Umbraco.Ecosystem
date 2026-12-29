@@ -10,8 +10,8 @@
   "LicenseTypes": [
     "Free"
   ],
-  "IssueTrackerUrl": "https://github.com/UMBFY/UMBFY-Packages/issues",
-  "DocumentationUrl": "https://docs.umbfy.com/collaboration/",
+  "IssueTrackerUrl": "https://www.umbfy.com",
+  "DocumentationUrl": "https://www.umbfy.com",
   "PackageType": "Package",
   "Title": "UMBFY Collaboration for Umbraco",
   "Description": "Free editorial collaboration for Umbraco CMS 17.x and 18.x: real-time presence, conflict awareness, discussions, assigned tasks, field and block change requests, personal inbox, and optional activity history and edit reservations. Redis is optional for multi-node hosts.",
@@ -30,22 +30,5 @@
     "discussions"
   ],
   "VersionDependencyMode": "SemVer",
-  "Screenshots": [
-    {
-      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/b58d47fb23e312a1886eb10e13daa9a7d2d6aaac/src/Extensions/Collaboration/docs/screenshots/v2/umbraco-18-team-workspace-assignee.png",
-      "Caption": "V2 preview: native assignee picker"
-    },
-    {
-      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/b58d47fb23e312a1886eb10e13daa9a7d2d6aaac/src/Extensions/Collaboration/docs/screenshots/v2/umbraco-18-task-board.png",
-      "Caption": "V2 preview: editorial task board"
-    },
-    {
-      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/b58d47fb23e312a1886eb10e13daa9a7d2d6aaac/src/Extensions/Collaboration/docs/screenshots/v2/pr570-umbraco-18-block-change-request-sidebar.png",
-      "Caption": "V2 preview: block change request"
-    },
-    {
-      "ImageUrl": "https://raw.githubusercontent.com/UMBFY/UMBFY.Umbraco.Ecosystem/b58d47fb23e312a1886eb10e13daa9a7d2d6aaac/src/Extensions/Collaboration/docs/screenshots/v2/pr573-umbraco-18-notification-preferences-sidebar.png",
-      "Caption": "V2 preview: personal notification preferences"
-    }
-  ]
+  "Screenshots": []
 }
