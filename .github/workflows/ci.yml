@@ -192,7 +192,21 @@ jobs:
           dotnet build src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.Tests/UMBFY.Umbraco.Collaboration.Tests.csproj -c Release --no-restore
           dotnet build src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.IntegrationTests/UMBFY.Umbraco.Collaboration.IntegrationTests.csproj -c Release --no-restore
           dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.Tests/UMBFY.Umbraco.Collaboration.Tests.csproj -c Release --no-build --filter "FullyQualifiedName~RedisPresenceStoreTests|FullyQualifiedName~ProductionHardening"
-          dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.IntegrationTests/UMBFY.Umbraco.Collaboration.IntegrationTests.csproj -c Release --no-build --filter "FullyQualifiedName~DistributedPresenceIntegrationTests"
+          dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.IntegrationTests/UMBFY.Umbraco.Collaboration.IntegrationTests.csproj -c Release --no-build --filter "FullyQualifiedName~DistributedPresenceIntegrationTests" --logger "trx;LogFileName=distributed-U18.trx" --results-directory artifacts/collaboration-redis-recovery
+
+      - name: U17 cross-node Redis recovery
+        run: >-
+          dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.IntegrationTests/UMBFY.Umbraco.Collaboration.IntegrationTests.csproj
+          -c Release -p:UmbracoChannel=17 --filter "FullyQualifiedName~DistributedPresenceIntegrationTests"
+          --logger "trx;LogFileName=distributed-U17.trx" --results-directory artifacts/collaboration-redis-recovery
+
+      - name: Upload cross-node Redis evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collaboration-redis-recovery
+          path: artifacts/collaboration-redis-recovery/*.trx
+          if-no-files-found: warn
 
   # Linux: the same script passes there in about 4.5 minutes; on windows-latest it ran past 25 minutes.
   starter-kit-cms-validation:

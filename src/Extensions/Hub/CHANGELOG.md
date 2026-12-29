@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 1.1.1
+
+Needs `UMBFY.Umbraco.Shared` 1.2.0, like 1.1.0. Nothing else changes: same contracts, settings and data.
+
+### Fixed
+
+- **The UMBFY login images and logo show under `dotnet run`.** With branding on (the default with the Starter Kit),
+  every backoffice image was a 404 when the site ran from its project: Umbraco looked up `/umbraco/../App_Plugins/…`
+  among the files packages ship, and that lookup does not resolve `..`. A published site was not affected. The three
+  images now ship in `wwwroot/umbraco/umbfy-hub/branding/` and are set as `umbfy-hub/branding/…`, which works in both.
+  They are no longer in `/App_Plugins/UMBFY.Hub/assets/branding/`; the login script stays there.
+
 ## 1.1.0
 
 Needs `UMBFY.Umbraco.Shared` 1.2.0, so publish that first.

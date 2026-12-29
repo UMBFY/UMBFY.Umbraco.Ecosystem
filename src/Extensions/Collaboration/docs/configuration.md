@@ -82,7 +82,9 @@ the configured creation age in UTC, never unread notifications or discussions, t
 An old notification becomes eligible when it is read or dismissed. Muted and expired mentions retain minimal
 participant receipts; muted and expired reminder stages retain minimal deduplication receipts. Receipts are not
 inbox entries and are removed on permanent resource deletion. Invalid retention ranges pause the cleanup worker.
-Set Enabled=false to retain inbox history indefinitely; configure the same retention policy on every node.
+Set Enabled=false to retain inbox history indefinitely (subject to permanent resource deletion). Hub → Settings → Collaboration stores the site's retention policy in the shared Umbraco database, overriding initial appsettings values on the next maintenance sweep. Appsettings still control the interval; configure the same sweep cadence on every node. Shortening retention can permanently delete eligible rows.
+
+For optional Activity History (disabled by default) and its independently configurable retention, see [Activity History](ACTIVITY-HISTORY.md).
 
 ## Hub throttling
 

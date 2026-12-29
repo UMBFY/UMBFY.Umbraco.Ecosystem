@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Mail;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,7 +29,7 @@ public sealed class DevelopmentEmailSender : IEmailSender
             message.To,
             message.Subject,
             message.PlainTextBody?.Length ?? 0);
-        LastMessage = message;
+        Record(message);
         try
         {
             // Local/dev convenience for manual verification flows; never used in production provider.
@@ -44,8 +45,48 @@ public sealed class DevelopmentEmailSender : IEmailSender
         return Task.CompletedTask;
     }
 
-    /// <summary>Test hook for capturing the last message in-process.</summary>
-    public static EmailMessage? LastMessage { get; set; }
+    private const int MaxRecipients = 1024;
+    private static readonly ConcurrentDictionary<string, EmailMessage> LastByRecipient = new(StringComparer.OrdinalIgnoreCase);
+    private static EmailMessage? _lastMessage;
+
+    /// <summary>
+    /// Test hook: the last message sent in-process, to anyone. Background work (the commercial outbox) also sends
+    /// email, so a test that waits for a particular message should use <see cref="LastMessageTo"/>. Setting this to
+    /// <c>null</c> also forgets the per-recipient messages.
+    /// </summary>
+    public static EmailMessage? LastMessage
+    {
+        get => _lastMessage;
+        set
+        {
+            _lastMessage = value;
+            if (value is null)
+            {
+                LastByRecipient.Clear();
+            }
+        }
+    }
+
+    /// <summary>Test hook: the last message sent in-process to <paramref name="to"/> (case-insensitive), if any.</summary>
+    public static EmailMessage? LastMessageTo(string to) =>
+        LastByRecipient.TryGetValue(to.Trim(), out EmailMessage? message) ? message : null;
+
+    private static void Record(EmailMessage message)
+    {
+        _lastMessage = message;
+        if (string.IsNullOrWhiteSpace(message.To))
+        {
+            return;
+        }
+
+        // Development only, but a long-running dev host should not grow without bound.
+        if (LastByRecipient.Count >= MaxRecipients)
+        {
+            LastByRecipient.Clear();
+        }
+
+        LastByRecipient[message.To.Trim()] = message;
+    }
 }
 
 public sealed class UnconfiguredEmailSender : IEmailSender

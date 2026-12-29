@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+## 1.0.0-rc.3
+
+Third V1 release candidate. Requires UMBFY.Umbraco.Hub 1.1.1 (was 1.1.0) and UMBFY.Umbraco.Shared 1.2.0, Umbraco 17
+or 18. No schema, content or code change in the Starter Kit itself: install it over 1.0.0-rc.2, rc.1 or any 0.x
+version.
+
+### Fixed
+
+- **The UMBFY login screen and logos show when a site runs with `dotnet run`.** The Hub 1.1.0 images were served only
+  from a published site; under `dotnet run` the login banner and logos were missing. Hub 1.1.1 fixes it, and the
+  Starter Kit now requires that version, so a new install gets it. A site that already has Hub 1.1.1 needs nothing.
+
+## 1.0.0-rc.2
+
+Second V1 release candidate. Same requirements as 1.0.0-rc.1: UMBFY.Umbraco.Shared 1.2.0 and UMBFY.Umbraco.Hub 1.1.0
+(or later 1.x), Umbraco 17 or 18. Install it over 1.0.0-rc.1 (published as a pre-release on 2026-12-28) or any 0.x
+version.
+
+### Added
+
+- **Reset for theme colours.** A colour you changed can go back to its palette's or design's own: one colour, a block
+  (Brand, Text, Page and sections) or all of them on the **Colours** tab, one colour on its own field, and one colour or
+  a block while you edit one of your own palettes.
+
 ### Fixed
 
 - **Saving a theme no longer loses its dropdown choices.** Corners, shadows, heading scale, content width, button shape
@@ -9,10 +33,11 @@
   and the site fell back to the defaults. This hit new websites (Umbraco 17 and 18), designs picked under **Based on**,
   and the named button and section styles of themes upgraded from before the style libraries. All of them are now stored
   the way the backoffice stores its own picks.
-- **Picking another design under Based on replaces the previous one completely.** Fields the new design leaves empty are
-  cleared, so no spacing, motion or shadow setting of the previous design stays behind. This includes a value you set by
-  hand in a field that any design sets. Fields no design sets are kept: custom CSS and JavaScript, logo size and height,
-  heading and link colours, card and field corners, and your named styles. Nothing is saved until you save the theme.
+- **Picking another design or palette asks before it replaces your changes.** A dialog lists the values you changed, the
+  colours of the palette in use and what the previous design leaves behind, each with what it becomes. Choose Keep,
+  Replace or Cancel. Nothing is asked when only the previous design's or palette's own values are replaced, and nothing
+  is saved until you save the theme. Custom CSS and JavaScript, logo size and height, card and field corners and your
+  named styles are always kept.
 
 ### Upgrading
 
@@ -22,11 +47,6 @@
 - **Choices already lost are not restored.** An empty field that was lost looks the same as one left empty on purpose, so
   the upgrade leaves both empty. If a theme was saved in the backoffice on an earlier version, open it, check its choices
   (or pick its design again under **Based on**) and publish.
-
-## 1.0.0-rc.2
-
-Second V1 release candidate; replaces 1.0.0-rc.1, which was tagged but never published. Same requirements:
-UMBFY.Umbraco.Shared 1.2.0 and UMBFY.Umbraco.Hub 1.1.0 (or later 1.x), Umbraco 17 or 18.
 
 ### Changed
 

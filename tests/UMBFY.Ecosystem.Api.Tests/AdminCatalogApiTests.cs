@@ -448,7 +448,7 @@ public sealed class AdminCatalogApiTests
             "/api/portal/v1/auth/register",
             new { email, displayName, password, organizationName = orgName });
         Assert.Equal(HttpStatusCode.OK, register.StatusCode);
-        EmailMessage? message = DevelopmentEmailSender.LastMessage;
+        EmailMessage? message = DevelopmentEmailSender.LastMessageTo(email);
         Assert.NotNull(message);
         Match match = Regex.Match(message.PlainTextBody, @"token=([A-Za-z0-9_\-]+)");
         Assert.True(match.Success);

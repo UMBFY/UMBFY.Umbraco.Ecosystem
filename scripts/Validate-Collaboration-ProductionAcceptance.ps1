@@ -20,6 +20,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# Historical COL-14 writes V1 release records and permits skipped gates. Never use it for V2.
+if ($Version -notmatch '^1\.') {
+    throw 'Historical COL-14 accepts V1 only. Use Collaboration docs/HUMAN-RELEASE-CHECKLIST.md for V2.'
+}
 Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot 'common.ps1')
 

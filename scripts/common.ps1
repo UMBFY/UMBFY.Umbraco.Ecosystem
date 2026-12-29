@@ -61,7 +61,7 @@ $UmbfySharedDependencyRangeByPackage = @{
 # An older Hub does not know the plan's limits, so they would not apply.
 $UmbfyHubDependencyRangeByPackage = @{
     'ContentStudio' = '[1.1.0,2.0.0)'
-    'StarterKit' = '[1.1.0,2.0.0)'
+    'StarterKit' = '[1.1.1,2.0.0)' # login images under dotnet run (Hub 1.1.1)
 }
 
 function Get-UmbfySharedDependencyRange {
@@ -415,4 +415,13 @@ function Invoke-Native {
             Pop-Location
         }
     }
+}
+
+function Get-FreeLoopbackPort {
+    # Ask the OS for a loopback port that is free now. A random pick in 51000-58000 can land on a port the runner's own
+    # outgoing connections already hold (it is inside Linux's ephemeral range), and the host then fails to bind.
+    $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+    $listener.Start()
+    try { return ([Net.IPEndPoint]$listener.LocalEndpoint).Port }
+    finally { $listener.Stop() }
 }

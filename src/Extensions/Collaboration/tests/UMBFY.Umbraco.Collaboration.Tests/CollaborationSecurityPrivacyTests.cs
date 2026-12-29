@@ -1,3 +1,6 @@
+using System.Reflection;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.Collaboration.Configuration;
 using UMBFY.Umbraco.Collaboration.Contracts;
@@ -6,12 +9,34 @@ using UMBFY.Umbraco.Collaboration.Presence;
 using UMBFY.Umbraco.Collaboration.Realtime;
 using UMBFY.Umbraco.Collaboration.Resources;
 using UMBFY.Umbraco.Collaboration.Services;
+using UMBFY.Umbraco.Collaboration.Teamwork;
 using Xunit;
 
 namespace UMBFY.Umbraco.Collaboration.Tests;
 
 public sealed class CollaborationSecurityPrivacyTests
 {
+    [Fact]
+    public void AllCollaborationControllersAndHubs_RequireBackofficeAuthorization_AndRejectAnonymousOverrides()
+    {
+        Type[] endpoints = typeof(CollaborationHub).Assembly.GetTypes()
+            .Where(type => !type.IsAbstract && (typeof(ControllerBase).IsAssignableFrom(type) || typeof(Microsoft.AspNetCore.SignalR.Hub).IsAssignableFrom(type)))
+            .ToArray();
+
+        Assert.Contains(typeof(CollaborationHub), endpoints);
+        Assert.Contains(typeof(DiscussionsController), endpoints);
+        Assert.Contains(typeof(DiscussionInboxController), endpoints);
+        Assert.Contains(typeof(DiscussionNotificationPreferencesController), endpoints);
+        foreach (Type endpoint in endpoints)
+        {
+            Assert.Contains(endpoint.GetCustomAttributes<AuthorizeAttribute>(inherit: true),
+                attribute => attribute.Policy == "BackOfficeAccess");
+            Assert.False(endpoint.IsDefined(typeof(AllowAnonymousAttribute), inherit: true), endpoint.FullName);
+            foreach (MethodInfo method in endpoint.GetMethods(BindingFlags.Public | BindingFlags.Instance))
+                Assert.False(method.IsDefined(typeof(AllowAnonymousAttribute), inherit: true), $"{endpoint.Name}.{method.Name}");
+        }
+    }
+
     [Fact]
     public void DisplayName_Sanitize_Rejects_Email_Fallback()
     {

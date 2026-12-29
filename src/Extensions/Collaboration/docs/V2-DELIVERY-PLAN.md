@@ -285,3 +285,9 @@ COL-V2-08: native Overview tab in the existing Content/Media Collaboration dashb
 ## V2 release hardening — activity history
 
 After #585 merged, the next approved slice is hardening existing behavior rather than creating new integration or formal approval contracts. The queue discards all pending metadata when the worker observes a disabled policy; re-enabling must not deliver a stale backlog. Tests cover the additive upgrade and retry, independent settings instances, validation, SQL/UTC boundary and bounded cleanup, preservation of discussions, native saves with history enabled, and a restricted-language reader with an inaccessible event ahead of an accessible event. These are release checks, not a change in storage schema or permission policy. Browser evidence is captured for the restricted-language dashboard. All results must be confirmed on both channels and supported databases before release; formal approvals, cross-package integrations and automatic per-property conflict application remain parked pending explicit direction and lifecycle proof.
+
+## V2 release hardening — packed installation and upgrade
+
+The previous source-host hardening work merged in #588. The next gate tests a genuine NuGet consumer, using the exact locally packed candidate and published 1.0.2, no Collaboration project reference and isolated restore caches. Five phases per Umbraco channel verify a clean SQLite installation, restart, prior installation, upgrade of the existing database, and restart after upgrade. Evidence is recorded per channel and tied to package SHA256 and source commit. Existing package asset, uninstall and security checks are retained. [Upgrade runbook](upgrade.md).
+
+Pending before certification: the new packaged gate must pass in CI; real packaged SQL Server and two-node upgrade, load/soak and final acceptance remain separate gates. No version bump, publish or deployment is authorized here.

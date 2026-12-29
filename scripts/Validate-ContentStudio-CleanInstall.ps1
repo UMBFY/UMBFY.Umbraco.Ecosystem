@@ -104,7 +104,7 @@ $references
     Invoke-Native -FilePath 'dotnet' -ArgumentList @('publish', 'Site.csproj', '-c', 'Release', '-o', 'out', '--nologo', '-v', 'quiet') -WorkingDirectory $siteDir
 
     $out = Join-Path $siteDir 'out'
-    $url = "http://127.0.0.1:$(Get-Random -Minimum 51000 -Maximum 58000)"
+    $url = "http://127.0.0.1:$(Get-FreeLoopbackPort)"
     $start = [System.Diagnostics.ProcessStartInfo]::new('dotnet', "Site.dll --urls $url")
     $start.WorkingDirectory = $out
     $start.UseShellExecute = $false

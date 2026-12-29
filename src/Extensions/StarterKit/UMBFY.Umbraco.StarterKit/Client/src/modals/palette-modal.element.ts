@@ -2,6 +2,7 @@ import { css, html, customElement, nothing, state } from "@umbraco-cms/backoffic
 import { UmbModalBaseElement } from "@umbraco-cms/backoffice/modal";
 import { THEME_COLOUR_FIELDS, asHex } from "../shared/theme-swatches.js";
 import { MAX_NAME, cleanValues, paletteChecks, scaleFor } from "../shared/palette-library.js";
+import { sameValue } from "../shared/theme-sources.js";
 import type { PaletteModalAction, PaletteModalData, PaletteModalValue } from "./palette-modal.token.js";
 
 /** The palette's colours in the groups an editor thinks in, with what an empty field does. */
@@ -75,6 +76,15 @@ export class UmbfySkPaletteModalElement extends UmbModalBaseElement<PaletteModal
     this._values = next;
   }
 
+  /** Whether a colour differs from the one the palette was opened with. */
+  #changed(alias: string): boolean {
+    return this.#editable && !sameValue(this._values[alias], this.data?.palette.values[alias]);
+  }
+
+  #reset(aliases: string[]): void {
+    for (const alias of aliases) this.#set(alias, this.data?.palette.values[alias] ?? "");
+  }
+
   override render() {
     const data = this.data;
     if (!data) return nothing;
@@ -96,6 +106,15 @@ export class UmbfySkPaletteModalElement extends UmbModalBaseElement<PaletteModal
           ${data.inUse ? html`<p class="in-use"><uui-icon name="icon-check"></uui-icon> This theme uses this palette.</p>` : nothing}
         </uui-box>
         ${GROUPS.map((group) => html`<uui-box headline=${group.title}>
+          ${group.fields.some((field) => this.#changed(field.alias))
+            ? html`<uui-button
+                slot="header-actions"
+                compact
+                look="secondary"
+                label=${`Reset ${group.title} colours`}
+                @click=${() => this.#reset(group.fields.map((field) => field.alias))}
+              >Reset block</uui-button>`
+            : nothing}
           ${group.fields.map((field) => this.#row(field.alias, field.help, !!field.optional))}
         </uui-box>`)}
         ${this.#checks()}
@@ -132,9 +151,14 @@ export class UmbfySkPaletteModalElement extends UmbModalBaseElement<PaletteModal
         .value=${raw}
         @change=${(e: Event) => this.#set(alias, (e.target as HTMLInputElement).value)}
       ></uui-input>
-      ${optional && raw
-        ? html`<uui-button compact look="secondary" label=${`Clear ${label}`} @click=${() => this.#set(alias, "")}>Clear</uui-button>`
-        : html`<span class="spacer"></span>`}
+      <span class="row-actions">
+        ${optional && raw
+          ? html`<uui-button compact look="secondary" label=${`Clear ${label}`} @click=${() => this.#set(alias, "")}>Clear</uui-button>`
+          : nothing}
+        ${this.#changed(alias)
+          ? html`<uui-button compact look="secondary" label=${`Reset ${label}`} @click=${() => this.#reset([alias])}>Reset</uui-button>`
+          : nothing}
+      </span>
       </div>
       ${this.#scale(alias, label, hex)}`;
   }
@@ -223,8 +247,9 @@ export class UmbfySkPaletteModalElement extends UmbModalBaseElement<PaletteModal
       .help { margin: 6px 0 0; color: var(--uui-color-text-alt); font-size: 12px; }
       .in-use { display: flex; gap: 6px; align-items: center; margin: 8px 0 0; color: var(--uui-color-positive-standalone); font-size: 12px; }
       uui-input { width: 100%; }
-      .row { display: grid; grid-template-columns: 36px 1fr 120px 64px; gap: 10px; align-items: center; padding: 6px 0; }
+      .row { display: grid; grid-template-columns: 36px 1fr 120px 112px; gap: 10px; align-items: center; padding: 6px 0; }
       .row:not(:first-child) { border-top: 1px solid var(--uui-color-divider); }
+      .row-actions { display: flex; gap: 4px; }
       .scale { display: grid; grid-template-columns: 36px 1fr; gap: 10px; align-items: center; padding: 0 0 8px; }
       .scale-from { grid-column: 1; font-size: 10px; line-height: 1.1; color: var(--uui-color-text-alt); text-align: center; }
       .steps { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; }

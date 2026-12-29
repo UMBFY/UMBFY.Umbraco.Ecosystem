@@ -28,6 +28,7 @@ if (-not $packageVersion) { throw "Could not parse package version from $NupkgPa
 
 $workRoot = Join-Path $repo 'artifacts/col13-clean-install'
 $feedDir = Join-Path $workRoot 'local-feed'
+$packageCache = Join-Path $workRoot 'packages'
 Remove-Item $workRoot -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $feedDir | Out-Null
 Copy-Item $NupkgPath $feedDir
@@ -44,6 +45,14 @@ $nugetConfig = @"
     <add key="local-collaboration" value="$feedDir" />
     <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
   </packageSources>
+  <packageSourceMapping>
+    <packageSource key="local-collaboration">
+      <package pattern="UMBFY.Umbraco.Collaboration" />
+      <package pattern="UMBFY.Umbraco.Shared" />
+      <package pattern="UMBFY.Umbraco.Hub" />
+    </packageSource>
+    <packageSource key="nuget.org"><package pattern="*" /></packageSource>
+  </packageSourceMapping>
 </configuration>
 "@
 
@@ -75,7 +84,7 @@ function Test-CleanHostScenario {
     <PackageReference Include="Umbraco.Cms.Core" Version="$($Scenario.UmbracoVersion)" />
     <PackageReference Include="Umbraco.Cms.Infrastructure" Version="$($Scenario.UmbracoVersion)" />
     <PackageReference Include="Umbraco.Cms.Web.Common" Version="$($Scenario.UmbracoVersion)" />
-    <PackageReference Include="UMBFY.Umbraco.Collaboration" Version="$packageVersion" />
+    <PackageReference Include="UMBFY.Umbraco.Collaboration" Version="[$packageVersion]" />
   </ItemGroup>
 </Project>
 "@
@@ -98,7 +107,7 @@ app.Run();
 '@
     Set-Content -Path (Join-Path $hostDir 'Program.cs') -Value $program -Encoding UTF8
 
-    Invoke-Native -FilePath 'dotnet' -ArgumentList @('restore', 'CleanHost.csproj') -WorkingDirectory $hostDir
+    Invoke-Native -FilePath 'dotnet' -ArgumentList @('restore', 'CleanHost.csproj', '--configfile', (Join-Path $hostDir 'nuget.config'), '--packages', $packageCache) -WorkingDirectory $hostDir
     Invoke-Native -FilePath 'dotnet' -ArgumentList @('build', 'CleanHost.csproj', '-c', 'Release', '--no-restore') -WorkingDirectory $hostDir
 
     # Static web assets from NuGet install must resolve under App_Plugins.
@@ -116,7 +125,7 @@ app.Run();
     }
 
     # Boot smoke (no Redis): package identity endpoint must respond.
-    $urls = "http://127.0.0.1:$((Get-Random -Minimum 51000 -Maximum 58000))"
+    $urls = "http://127.0.0.1:$(Get-FreeLoopbackPort)"
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = 'dotnet'
     $psi.Arguments = "run --project CleanHost.csproj -c Release --no-build --urls $urls"
@@ -185,7 +194,7 @@ app.Run();
 '@
     Set-Content -Path (Join-Path $hostDir 'Program.cs') -Value $uninstallProgram -Encoding UTF8
     Invoke-Native -FilePath 'dotnet' -ArgumentList @('clean', 'CleanHost.csproj', '-c', 'Release') -WorkingDirectory $hostDir
-    Invoke-Native -FilePath 'dotnet' -ArgumentList @('restore', 'CleanHost.csproj') -WorkingDirectory $hostDir
+    Invoke-Native -FilePath 'dotnet' -ArgumentList @('restore', 'CleanHost.csproj', '--configfile', (Join-Path $hostDir 'nuget.config'), '--packages', $packageCache) -WorkingDirectory $hostDir
     Invoke-Native -FilePath 'dotnet' -ArgumentList @('build', 'CleanHost.csproj', '-c', 'Release', '--no-restore') -WorkingDirectory $hostDir
 
     $assetsAfter = @(Get-ChildItem -Path (Join-Path $hostDir 'obj') -Recurse -File -ErrorAction SilentlyContinue |

@@ -45,7 +45,7 @@ A 404 means never published. Compare each against the `<Version>` in its `.cspro
 | 4 | Collaboration | `Collaboration/v1.1.0` | |
 | 5 | Media Order | `MediaOrder/v2.0.0` | 0.1.1 → 2.0.0 is a large jump; see below |
 | — | Site Transfer | — | Release candidate. Do not GA yet |
-| 6 | Starter Kit | `StarterKit/v1.0.0-rc.2` | Needs **Shared 1.2.0** (`Shared/v1.2.0`) and **Hub 1.1.0** (`Hub/v1.1.0`) public first: its nuspec asks for `[1.2.0,2.0.0)` and `[1.1.0,2.0.0)`. Package checks for 1.0.0-rc.2 below. (`StarterKit/v1.0.0-rc.1` was tagged on 2026-12-28 but its release stopped at the dependency check, so rc.1 was never published; do not re-run it) |
+| 6 | Starter Kit | `StarterKit/v1.0.0-rc.3` | Needs **Shared 1.2.0** (`Shared/v1.2.0`) and **Hub 1.1.1** (`Hub/v1.1.1`) public first: its nuspec asks for `[1.2.0,2.0.0)` and `[1.1.1,2.0.0)`. Package checks for 1.0.0-rc.3 below. (rc.1 and rc.2 are on nuget.org as pre-releases; rc.3 requires the Hub that shows the login images under `dotnet run`) |
 
 > **Open before the first publication:** the licence each package ships under. An MIT grant on a published
 > version cannot be withdrawn for that version, and three packages gate paid features from inside MIT-licensed
@@ -103,13 +103,18 @@ minute or two; `Validate-ReleaseDependencies.ps1` reads the live feed, so going 
   gracefully, but a dead endpoint is a poor first impression.
 - The release is cut from `main` (the workflow filter is a tag on `main`).
 
+### Starter Kit 1.0.0-rc.3, 2026-12-29 (`release/starterkit-1.0.0-rc.3`)
+
+rc.2 with the Hub requirement raised to `[1.1.1,2.0.0)`, so a new install gets the Hub that shows the login images under `dotnet run`. No Starter Kit code or schema change. Tag `StarterKit/v1.0.0-rc.3` only after `Hub/v1.1.1` is on nuget.org.
+
+
 ### Starter Kit 1.0.0-rc.2, 2026-12-28 (`release/starterkit-1.0.0-rc.2`)
 
-rc.1 plus the UMBFY backoffice branding (#581). Shared 1.2.0 and Hub 1.1.0 are on nuget.org now.
+rc.1 plus the UMBFY backoffice branding (#581), the theme dropdown storage fix (#586) and the design-switch confirmation (#587). Shared 1.2.0 and Hub 1.1.0 are on nuget.org now. Checks re-run on `develop` `8d83768a` (with #586 and #587).
 
 | Check | Result |
 | --- | --- |
-| `Pack-Extension.ps1 -Name StarterKit` | packs `1.0.0-rc.2` (2521 tests in Release pass first), nupkg 2.52 MB; dependencies Hub `[1.1.0,2.0.0)`, Shared `[1.2.0,2.0.0)` |
+| `Pack-Extension.ps1 -Name StarterKit` | packs `1.0.0-rc.2` (2536 tests in Release pass first), nupkg 2.52 MB; dependencies Hub `[1.1.0,2.0.0)`, Shared `[1.2.0,2.0.0)` |
 | `Validate-Package.ps1` | VALID |
 | `Validate-StarterKitArtifactIntegrity.ps1 -SkipRepack` | PASS |
 | `Validate-ReleaseDependencies.ps1` | OK: both dependencies are on nuget.org |

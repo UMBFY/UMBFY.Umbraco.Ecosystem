@@ -1,12 +1,16 @@
 import { html, nothing, customElement, property, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
+import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
+import { UMB_PROPERTY_CONTEXT } from "@umbraco-cms/backoffice/property";
 import type { UmbPropertyEditorConfigCollection } from "@umbraco-cms/backoffice/property-editor";
 import { consumeDesignPalette } from "../shared/design-palette.js";
 import type { DesignPalette } from "../api/design.api.js";
 import { controlStyles } from "../shared/visual-controls.js";
 import { colourDots, colourFieldStyles, colourValueRow } from "../shared/colour-field.js";
 import { observeDocumentDraft } from "../shared/theme-draft.js";
+import { loadThemeSources, type ThemeSources } from "../api/theme-designer.api.js";
+import { colourSource, sameValue } from "../shared/theme-sources.js";
 import { paletteSwatches, readPaletteValue } from "../shared/palette-library.js";
 import { THEME_COLOUR_FIELDS, themeSwatches, type Swatch } from "../shared/theme-swatches.js";
 
@@ -64,6 +68,8 @@ export class UmbfySkThemeColorElement extends UmbLitElement {
   @state() private _words = false;
   @state() private _palette?: DesignPalette;
   @state() private _draft: Record<string, unknown> = {};
+  @state() private _alias = "";
+  @state() private _sources?: ThemeSources;
 
   constructor() {
     super();
@@ -76,11 +82,32 @@ export class UmbfySkThemeColorElement extends UmbLitElement {
     // Button or Section style block reaches it through its block manager, so its colours follow the theme too.
     observeDocumentDraft(
       this,
-      [...THEME_COLOUR_FIELDS.map(([alias]) => alias), "colorPalette"],
+      [...THEME_COLOUR_FIELDS.map(([alias]) => alias), "colorPalette", "basedOn"],
       (alias, value) => {
         this._draft = { ...this._draft, [alias]: value };
       },
     );
+    this.consumeContext(UMB_PROPERTY_CONTEXT, (property) => {
+      this._alias = property?.getAlias() ?? "";
+    });
+    // Reset is a convenience too: without the designs and palettes the field simply does not offer it.
+    this.consumeContext(UMB_AUTH_CONTEXT, (auth) => {
+      if (!auth) return;
+      loadThemeSources(async () => auth.getOpenApiConfiguration()).then(
+        (sources) => (this._sources = sources),
+        () => undefined,
+      );
+    });
+  }
+
+  /** Back to the palette's or design's colour, on one of the theme's own colour fields that differs from it. */
+  get #reset(): { title: string; onReset: () => void } | undefined {
+    if (!this._sources || !THEME_COLOUR_FIELDS.every(([alias]) => alias in this._draft)) return undefined;
+    if (!THEME_COLOUR_FIELDS.some(([alias]) => alias === this._alias)) return undefined;
+    const source = colourSource(this._draft, this._sources.palettes, this._sources.presets);
+    const original = source?.values[this._alias] ?? "";
+    if (!source || sameValue(this._value, original)) return undefined;
+    return { title: `Reset to ${source.name}: ${original || "empty"}`, onReset: () => this.#commit(original) };
   }
 
   /** The draft's colours and their variations; empty outside a theme or before it has colours. */
@@ -140,6 +167,7 @@ export class UmbfySkThemeColorElement extends UmbLitElement {
         onPick: (value) => this.#commit(expand(value)),
         onText: (event) => this.#typed(event),
         onClear: () => this.#commit(""),
+        reset: this.#reset,
       })}
       ${unknown
         ? html`<p class="note">This value is kept as it is: the backoffice does not recognise it as a colour.</p>`
