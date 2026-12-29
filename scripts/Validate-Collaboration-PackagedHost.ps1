@@ -3,7 +3,8 @@
 param(
     [Parameter(Mandatory)][string]$NupkgPath,
     [ValidateSet('17', '18', 'Both')][string]$UmbracoMajor = 'Both',
-    [string]$PreviousVersion = '1.0.2'
+    [string]$PreviousVersion = '1.0.2',
+    [ValidateSet('SQLite', 'SqlServer')][string]$Provider = 'SQLite'
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -19,7 +20,11 @@ if ($PreviousVersion -notmatch '^\d+\.\d+\.\d+$' -or $candidateVersion -notmatch
     throw 'Invalid package version.'
 }
 
-$work = Join-Path $repo 'artifacts/collaboration-packaged-host'
+if ($Provider -eq 'SqlServer' -and [string]::IsNullOrWhiteSpace($env:COLLABORATION_UPGRADE_SQLSERVER_CONNECTION)) {
+    throw 'A disposable loopback SQL Server connection is required in COLLABORATION_UPGRADE_SQLSERVER_CONNECTION.'
+}
+$workName = if ($Provider -eq 'SqlServer') { 'collaboration-packaged-host-sqlserver' } else { 'collaboration-packaged-host' }
+$work = Join-Path $repo "artifacts/$workName"
 $feed = Join-Path $work 'local-feed'
 $evidence = Join-Path $work 'evidence'
 if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
@@ -105,7 +110,7 @@ foreach ($channel in $channels) {
     $result = [ordered]@{
         channel = $channel
         umbracoVersion = Get-UmbracoHostVersion -Channel $channel
-        provider = 'SQLite'
+        provider = $Provider
         sourceCommit = $sourceCommit
         previousVersion = $PreviousVersion
         previousSha256 = $null
@@ -116,10 +121,16 @@ foreach ($channel in $channels) {
     }
     $recordPath = Join-Path $evidence "packaged-host-U$channel.json"
     function Save-Record { $result | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $recordPath -Encoding utf8 }
+    $candidate = $null
+    $databases = @{}
     try {
+        $result.phases['restore-build'] = 'running'
+        Save-Record
         $previous = New-PackagedProject $channel $false
         $result.previousSha256 = $previous.Hash
         $candidate = New-PackagedProject $channel $true
+        $result.phases['restore-build'] = 'passed'
+        Save-Record
         foreach ($scenario in @(
             @{ Name = 'fresh'; Root = 'fresh-site'; Phase = 'fresh'; Project = $candidate },
             @{ Name = 'fresh-restart'; Root = 'fresh-site'; Phase = 'restart'; Project = $candidate },
@@ -131,11 +142,17 @@ foreach ($channel in $channels) {
             Save-Record
             $site = Join-Path $work "$channel/$($scenario.Root)"
             # No process shares the prior host's service provider or statics.
-            Invoke-Native -FilePath 'dotnet' -ArgumentList @($scenario.Project.Dll, $scenario.Phase, $site) -WorkingDirectory $scenario.Project.Directory
+            $arguments = @($scenario.Project.Dll, $scenario.Phase, $site)
+            if ($Provider -eq 'SqlServer') {
+                if (-not $databases.ContainsKey($scenario.Root)) {
+                    $databases[$scenario.Root] = 'collab_upgrade_' + [Guid]::NewGuid().ToString('N')
+                }
+                $arguments += $databases[$scenario.Root]
+            }
+            Invoke-Native -FilePath 'dotnet' -ArgumentList $arguments -WorkingDirectory $scenario.Project.Directory
             $result.phases[$scenario.Name] = 'passed'
             Save-Record
         }
-        $result.passed = $true
     }
     catch {
         foreach ($name in @($result.phases.Keys)) {
@@ -144,8 +161,27 @@ foreach ($channel in $channels) {
         throw
     }
     finally {
+        if ($Provider -eq 'SqlServer' -and $null -ne $candidate) {
+            $result.phases['cleanup'] = 'running'
+            Save-Record
+            $cleanupFailed = $false
+            foreach ($rootName in $databases.Keys) {
+                try {
+                    Invoke-Native -FilePath 'dotnet' -ArgumentList @($candidate.Dll, 'cleanup', (Join-Path $work "$channel/$rootName"), $databases[$rootName]) -WorkingDirectory $candidate.Directory
+                }
+                catch {
+                    $cleanupFailed = $true
+                    Write-Warning "Disposable SQL cleanup failed: $rootName"
+                }
+            }
+            $result.phases['cleanup'] = if ($cleanupFailed) { 'failed' } else { 'passed' }
+            Save-Record
+            if ($cleanupFailed) { throw 'Disposable SQL cleanup failed.' }
+        }
         Save-Record
     }
+    $result.passed = $true
+    Save-Record
 }
 
 Write-Host 'COLLABORATION V2 PACKAGED HOST VALIDATION: PASS'
