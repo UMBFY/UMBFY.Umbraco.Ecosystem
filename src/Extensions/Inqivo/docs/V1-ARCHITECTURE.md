@@ -60,7 +60,7 @@ src/Extensions/Inqivo/
 
 The validation host may reference the extension; the extension must not reference the host, Core, another extension's implementation, or commercial platform. Shared must remain unchanged unless a genuine multi-package need is approved. Use host DB/Umbraco facilities; no mandatory queue server, Redis, CRM, SMTP or external service. Background work remains functional across multiple nodes, driven by durable DB state.
 
-**Decision INQ-OD-01 (open):** The original Inqivo milestone specifies no mandatory Hub, but accepted ADR-0005 requires the common Hub NuGet dependency (no Hub types) and the latest shared navigation. Recommendation: align with Hub's UMBFY navigation, package discovery/configuration/diagnostics and offline licence integration via Shared; the free product works disconnected and does not require other extensions beyond standard ecosystem dependencies. If owner chooses a wholly Hub-free package, record an explicit ADR exception/amendment and adjust the original clean-host acceptance instead of silently changing the package policy. Do not wire Hub or entitlement code before decision.
+**Decision INQ-OD-01 (accepted for foundation, 2026-12-29):** Proceed with the recommended ADR-0005-aligned design following the owner's go-ahead to begin development. Include Hub as the standard NuGet dependency; Inqivo code uses Shared contracts only and no Hub implementation types. Register Inqivo navigation in the existing UMBFY backoffice shell, preserving the package section permission and validating access server-side. Use existing package discovery, configuration and diagnostics conventions. Free capabilities work disconnected from the portal and without Starter Kit, Scheduler, Connect or other products. This resolves the original no-Hub assumption; no ADR exception is needed. This is not approval of specific paid feature keys, downgrade behavior, a new permission matrix, or a persistent schema; those remain separate gates.
 
 ### Runtime graph
 
@@ -152,7 +152,7 @@ Existing issues, not new duplicate tickets. Each task is a small reviewable bran
 
 | Gate | Existing issue | Scope and acceptance |
 | --- | --- | --- |
-| INQ-00 | Architecture review | Confirm Hub/distribution approach and milestone decisions; synchronization PR merged before implementation |
+| INQ-00 | Architecture review | Hub/distribution direction accepted; synchronization and architecture PRs merged before runtime implementation |
 | INQ-01 | #303 P0 | Scaffold RCL/Client/test projects and registration using latest package conventions, section/navigation, diagnostics and management auth proof; lock files, CI scope, clean install U17/U18 SQLite/SQL Server, repeat migrations after schema approval |
 | INQ-02 | #304 P0 | Form/field definitions, stable IDs, validation, templates, draft/publish/archive and immutable versions; optimistic concurrency and migration evidence |
 | INQ-03 | #305 P1 | Native accessible form editor and preview, version UX; client tests, browser screenshot and publish journey |
@@ -175,11 +175,11 @@ Dependencies: 01 -> 02 -> 03/04; 04 -> 05; 05 -> 06/07; 06+07 -> 08 -> 09. Start
 - Finalize consumer README, changelog, marketplace metadata, integration examples, operational recovery, retention and uninstall instructions. No brand asset changes here (logo work deferred). Validate package release conventions and dependency publication order.
 - Release gate: owner reviews passing INQ-01 through INQ-09 and complete evidence, then PR `feature/inqivo` -> `develop`, integrated ecosystem validation, owner promotion `develop` -> `main`, package-scoped tag/release only under existing policy. No automated merge or release.
 
-## 11. Owner decisions before implementation
+## 11. Owner decisions and implementation gates
 
 | Decision | Required before |
 | --- | --- |
-| INQ-OD-01 — Hub NuGet/navigation integration vs explicit standalone exception | Foundation dependency/registration change |
+| INQ-OD-01 — Hub NuGet/navigation integration via Shared (accepted 2026-12-29) | Record in foundation PR; no further ADR exception needed |
 | INQ-OD-02 — concrete tables, migration, site scope, authorization/retention policy | Persistent schema or permission changes |
 | INQ-OD-03 — free/Pro capability keys and downgrade behavior; exact terms | Licence / commercial catalogue changes |
 | INQ-OD-04 — public API and provider extension contracts; optional Starter Kit integration and webhook egress policy | Contract or secret-handling changes |
