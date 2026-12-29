@@ -268,15 +268,37 @@ export class UmbfyHubSectionElement extends UmbLitElement implements UmbSectionE
     css`
       :host {
         flex: 1 1 auto;
+        width: 100%;
+        min-width: 0;
         height: 100%;
         display: flex;
       }
 
+      /* The split panel must fill its flex parent, even when a hosted page is empty. */
       umb-split-panel {
+        flex: 1 1 0;
+        width: 100%;
+        min-width: 0;
         --umb-split-panel-start-min-width: 200px;
         --umb-split-panel-start-max-width: 400px;
         --umb-split-panel-end-min-width: 600px;
         --umb-split-panel-slot-overflow: visible;
+      }
+
+      umb-section-main[slot="end"] {
+        width: 100%;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      #router-slot {
+        display: block;
+        flex: 1 1 auto;
+        width: 100%;
+        min-width: 0;
+        align-self: stretch;
       }
 
       @media only screen and (min-width: 800px) {

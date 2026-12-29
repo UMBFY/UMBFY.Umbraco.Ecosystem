@@ -14,11 +14,29 @@ const packageId = "UMBFY.Umbraco.Inqivo";
 // At desktop width, the main view must span the shell rather than shrink to its contents.
 async function expectFullWidth(page: Page, view: Locator) {
   const width = page.viewportSize()!.width;
-  await expect.poll(async () => Math.round((await view.boundingBox())?.width ?? 0)).toBeGreaterThanOrEqual(width - 360);
-  await expect.poll(async () => {
-    const box = await view.boundingBox();
-    return box ? Math.round(box.x + box.width) : 0;
-  }).toBeGreaterThanOrEqual(width - 32);
+  try {
+    await expect.poll(async () => Math.round((await view.boundingBox())?.width ?? 0), { timeout: 5_000 }).toBeGreaterThanOrEqual(width - 360);
+    await expect.poll(async () => {
+      const box = await view.boundingBox();
+      return box ? Math.round(box.x + box.width) : 0;
+    }, { timeout: 5_000 }).toBeGreaterThanOrEqual(width - 32);
+  } catch (error) {
+    // Geometry only; no page contents, identities or tokens.
+    const layout = await view.evaluate(node => {
+      const chain: Array<{ tag: string; width: number; left: number; display: string; flex: string; cssWidth: string }> = [];
+      let element: Element | null = node;
+      while (element) {
+        const box = element.getBoundingClientRect(), style = getComputedStyle(element);
+        chain.push({ tag: element.tagName, width: Math.round(box.width), left: Math.round(box.x), display: style.display, flex: style.flex, cssWidth: style.width });
+        const parent = element.parentElement;
+        const root = element.getRootNode();
+        element = element.assignedSlot ?? parent ?? (root instanceof ShadowRoot ? root.host : null);
+      }
+      return chain;
+    });
+    console.log("Full-width layout chain:", JSON.stringify(layout));
+    throw error;
+  }
 }
 
 function scenarioEditor(seed: SeedManifest, scenario: "allowed" | "denied") {
