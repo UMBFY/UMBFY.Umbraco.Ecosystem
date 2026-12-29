@@ -10,6 +10,13 @@ describe("Inqivo Forms management client", () => {
     expect(fetcher).toHaveBeenCalledWith("https://example.test/umbraco/management/api/v1/umbfy/inqivo/forms/sites?page=1&pageSize=100",
       expect.objectContaining({ method: "GET", cache: "no-store", signal, headers: { Accept: "application/json", Authorization: "Bearer fixture-token" } }));
   });
+  it("calls browser fetch without the API object as receiver", async () => {
+    const fetcher: typeof fetch = function (this: unknown) {
+      expect(this).toBeUndefined();
+      return Promise.resolve(new Response(JSON.stringify({ total: 0, items: [] })));
+    };
+    await new InqivoFormsApi(config, fetcher).sites(1, 100, signal);
+  });
   it("sends only create inputs and encodes a root as one segment", async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ summary: {}, definition: {} }), { status: 201 }));
     await new InqivoFormsApi(config, fetcher).create("root/value", "Contact us", "contact", signal);

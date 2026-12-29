@@ -145,15 +145,32 @@ test("permitted editor creates scoped drafts and management API preserves immuta
   expect((await management(page, "/" + foreignRoot)).status).toBe(403);
   expect((await management(page, "/" + seed.articleKey)).status).toBe(403);
   expect((await management(page, "/" + foreignRoot, "POST", { displayName: "Foreign", templateKey: "blank" })).status).toBe(403);
+  const emptyList = await management(page, "/" + seed.homeKey);
+  expect(emptyList.status).toBe(200);
+  expect(emptyList.body).toEqual({ total: 0, items: [] });
   expect((await management(page, "/" + seed.homeKey + "?page=0")).status).toBe(400);
   expect((await management(page, "/" + seed.homeKey, "POST", { displayName: "Invalid", templateKey: "not-a-template" })).status).toBe(400);
 
   await page.goto(hubPath);
   const link = page.getByTestId("umbfy-navigation").locator('[data-group="umbfyInqivo"]').getByRole("link", { name: "Forms", exact: true });
   await expect(link).toHaveAttribute("href", formsViewPath);
+  const formResponses: Array<{ path: string; status: number }> = [];
+  page.on("response", response => {
+    const path = new URL(response.url()).pathname;
+    if (path.startsWith(formsPath)) formResponses.push({ path, status: response.status() });
+  });
   await link.click();
   const forms = page.getByTestId("inqivo-forms");
-  await expect(forms.getByTestId("inqivo-empty")).toBeVisible();
+  try {
+    await expect(forms).toBeVisible();
+    await expect(forms.getByTestId("inqivo-empty")).toBeVisible();
+  } catch (error) {
+    // Only collect diagnostic evidence after the disposable editor has authenticated.
+    console.log("Forms response statuses:", JSON.stringify(formResponses));
+    if (await forms.isVisible()) console.log("Forms visible alert:", await forms.getByRole("alert").allTextContents());
+    await capture(page, testInfo, "forms-load-failure");
+    throw error;
+  }
   await expect(forms.getByTestId("inqivo-site")).toHaveValue(seed.homeKey);
   await expect(link).toHaveAttribute("aria-current", "page");
   await capture(page, testInfo, "forms-empty");

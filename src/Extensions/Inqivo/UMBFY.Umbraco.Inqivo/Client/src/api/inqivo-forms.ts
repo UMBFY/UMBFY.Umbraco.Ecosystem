@@ -35,7 +35,9 @@ export class InqivoFormsApi {
     const token = await this.config.token();
     signal.throwIfAborted();
     if (!token) throw new FormsError("unauthorized");
-    const response = await this.fetchImpl(`${(this.config.base ?? "").replace(/\/$/, "")}${PATH}${path}`, {
+    // Browser fetch must be called without the client instance as its receiver.
+    const fetchImpl = this.fetchImpl;
+    const response = await fetchImpl(`${(this.config.base ?? "").replace(/\/$/, "")}${PATH}${path}`, {
       method: payload ? "POST" : "GET",
       credentials: this.config.credentials ?? "include",
       headers: { Accept: "application/json", Authorization: `Bearer ${token}`, ...(payload ? { "Content-Type": "application/json" } : {}) },
