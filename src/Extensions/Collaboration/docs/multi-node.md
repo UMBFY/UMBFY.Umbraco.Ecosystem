@@ -23,3 +23,25 @@ Sticky sessions are optional when the SignalR Redis backplane is enabled, but st
 Redis outage degrades Collaboration awareness only. Editors can continue to save and publish content.
 
 See [redis.md](redis.md) and [configuration.md](configuration.md).
+
+## Automated network recovery gate (V2)
+
+The integration suite runs two independent SignalR test hosts, each with its own production
+Collaboration Redis connection and Redis backplane, against a live Redis service. A test-only
+loopback TCP proxy severs both hosts' Redis network connections without stopping the shared service.
+The test requires cross-node presence before the fault, unreachable Redis and empty presence during
+the fault, restoration of both connections without recreating the hosts, and cross-node editing events
+after the editors reconnect. The proxy closes its sockets and the test deletes only its own random
+Redis key prefix. The CI Redis job runs the suite on Umbraco 17 and 18 and uploads TRX evidence.
+
+Run with Redis available on loopback port 6379:
+
+```bash
+dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.IntegrationTests -c Release --filter FullyQualifiedName~DistributedPresenceIntegrationTests
+dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.IntegrationTests -c Release -p:UmbracoChannel=17 --filter FullyQualifiedName~DistributedPresenceIntegrationTests
+```
+
+This tests network recovery of presence and SignalR using test authentication and separate in-process
+hosts. It does not certify a two-process packaged Umbraco upgrade, shared SQL Server migrations,
+native save/publish during a Redis outage, or load-balancer/browser reconnection. Those remain
+explicit production acceptance checks. The new recovery test is pending CI evidence.

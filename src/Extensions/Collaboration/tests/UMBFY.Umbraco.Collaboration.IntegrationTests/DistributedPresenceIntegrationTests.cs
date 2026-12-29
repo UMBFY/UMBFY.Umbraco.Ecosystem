@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -188,6 +189,88 @@ public sealed class DistributedPresenceIntegrationTests
     }
 
     [Fact]
+    public async Task Independent_Nodes_Degrade_And_Recover_After_Redis_Network_Outage()
+    {
+        string prefix = $"umbfy:collaboration:it:{Guid.NewGuid():N}:";
+        await using ConnectionMultiplexer observer = await ConnectRedisAsync();
+        await using RedisNetworkFaultProxy proxy = new();
+        string endpoint = $"127.0.0.1:{proxy.Port},abortConnect=false";
+        using CollaborationRedisConnection redisA = CreateProductionConnection(endpoint, prefix);
+        using CollaborationRedisConnection redisB = CreateProductionConnection(endpoint, prefix);
+        Assert.NotEqual(redisA.NodeId, redisB.NodeId);
+
+        try
+        {
+            await using DistributedNode nodeA = await DistributedNode.StartAsync(redisA, SarahKey, "Sarah", endpoint);
+            await using DistributedNode nodeB = await DistributedNode.StartAsync(redisB, JohnKey, "John", endpoint);
+            IPresenceStore storeA = nodeA.Services.GetRequiredService<IPresenceStore>();
+            IPresenceStore storeB = nodeB.Services.GetRequiredService<IPresenceStore>();
+
+            await using HubConnection sarah = nodeA.CreateClient();
+            await using HubConnection john = nodeB.CreateClient();
+            await sarah.StartAsync().WaitAsync(TimeSpan.FromSeconds(30));
+            await john.StartAsync().WaitAsync(TimeSpan.FromSeconds(30));
+            Assert.True(redisA.IsStoreReachable);
+            Assert.True(redisB.IsStoreReachable);
+            Assert.Contains(await storeB.GetAllSessionsAsync(), s => s.UserKey == SarahKey.ToString("D"));
+            Assert.Contains(await storeA.GetAllSessionsAsync(), s => s.UserKey == JohnKey.ToString("D"));
+
+            proxy.Disconnect();
+            try
+            {
+                await WaitUntilAsync(() => !redisA.IsStoreReachable && !redisB.IsStoreReachable, 30000);
+                // Production store degrades to empty results, not stale local presence or a thrown Redis exception.
+                Assert.Empty(await storeA.GetAllSessionsAsync().WaitAsync(TimeSpan.FromSeconds(10)));
+                Assert.Empty(await storeB.GetAllSessionsAsync().WaitAsync(TimeSpan.FromSeconds(10)));
+            }
+            finally
+            {
+                // Restore connectivity before disposing the SignalR clients/hosts, even on assertion failure.
+                proxy.Reconnect();
+            }
+            await WaitUntilAsync(() => redisA.IsStoreReachable && redisB.IsStoreReachable, 60000);
+
+            // Keep both server hosts and their original production Redis connections. Reconnect editors, as
+            // the backoffice does, and verify that the live SignalR backplane recovered as well as the store.
+            await sarah.StopAsync().WaitAsync(TimeSpan.FromSeconds(30));
+            await john.StopAsync().WaitAsync(TimeSpan.FromSeconds(30));
+            await using HubConnection recoveredSarah = nodeA.CreateClient();
+            await using HubConnection recoveredJohn = nodeB.CreateClient();
+            ConcurrentQueue<ResourceActivityChangeDto> received = new();
+            recoveredJohn.On<ResourceActivityChangeDto>(
+                SignalREditingAwarenessChangePublisher.ResourceActivityChangedMethod, received.Enqueue);
+            await recoveredSarah.StartAsync().WaitAsync(TimeSpan.FromSeconds(30));
+            await recoveredJohn.StartAsync().WaitAsync(TimeSpan.FromSeconds(30));
+
+            Guid resource = Guid.NewGuid();
+            SetResourceRequest claim = new() { ResourceType = "content", ResourceId = resource.ToString("D") };
+            Assert.True((await recoveredJohn.InvokeAsync<SetResourceAck>("SetCurrentResource", claim)).Accepted);
+            Assert.True((await recoveredSarah.InvokeAsync<SetResourceAck>("SetCurrentResource", claim)).Accepted);
+            Assert.True((await recoveredSarah.InvokeAsync<SetActivityAck>("SetActivity",
+                new SetActivityRequest { Activity = "Editing" })).Accepted);
+
+            await WaitUntilAsync(() => received.Any(c => c.Resource.ResourceKey == $"content:{resource:D}"
+                && c.User.UserKey == SarahKey.ToString("D") && c.User.Activity == "Editing"), 30000);
+            Assert.Contains(await storeB.GetSessionsForResourceAsync($"content:{resource:D}"),
+                s => s.UserKey == SarahKey.ToString("D") && s.ResourceActivity == ResourceActivity.Editing);
+        }
+        finally
+        {
+            // Only remove this test's keys; never flush or interrupt the shared Redis service.
+            proxy.Reconnect();
+            await CleanupPrefixAsync(observer, prefix);
+        }
+    }
+
+    private static CollaborationRedisConnection CreateProductionConnection(string endpoint, string prefix) =>
+        new(Options.Create(new DistributedCollaborationOptions
+        {
+            Enabled = true,
+            ConnectionString = endpoint,
+            KeyPrefix = prefix,
+        }), new ConfigurationBuilder().Build(), NullLogger<CollaborationRedisConnection>.Instance);
+
+    [Fact]
     public void Duplicate_Change_EventId_Is_Suppressed_By_Publisher()
     {
         BoundedEventIdDedupe dedupe = new(TimeSpan.FromMinutes(1));
@@ -272,9 +355,10 @@ public sealed class DistributedPresenceIntegrationTests
         public IServiceProvider Services { get; }
 
         public static async Task<DistributedNode> StartAsync(
-            SharedRedisConnection redis,
+            ICollaborationRedisConnection redis,
             Guid userKey,
-            string displayName)
+            string displayName,
+            string redisEndpoint = "127.0.0.1:6379,abortConnect=false")
         {
             PresenceOptions presence = new()
             {
@@ -331,7 +415,7 @@ public sealed class DistributedPresenceIntegrationTests
                             options.AddPolicy("BackOfficeAccess", policy => policy.RequireAuthenticatedUser());
                         });
 
-                        services.AddSignalR().AddStackExchangeRedis("127.0.0.1:6379,abortConnect=false", options =>
+                        services.AddSignalR().AddStackExchangeRedis(redisEndpoint, options =>
                         {
                             options.Configuration.AbortOnConnectFail = false;
                             options.Configuration.ChannelPrefix = RedisChannel.Literal(redis.KeyPrefix + "signalr:");
