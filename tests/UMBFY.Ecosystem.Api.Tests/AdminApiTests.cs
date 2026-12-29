@@ -407,7 +407,7 @@ public sealed class AdminApiTests
             "/api/portal/v1/auth/register",
             new { email, displayName, password, organizationName = orgName });
         Assert.Equal(HttpStatusCode.OK, register.StatusCode);
-        EmailMessage? message = DevelopmentEmailSender.LastMessage;
+        EmailMessage? message = DevelopmentEmailSender.LastMessageTo(email);
         Assert.NotNull(message);
         System.Text.RegularExpressions.Match match = System.Text.RegularExpressions.Regex.Match(
             message.PlainTextBody,

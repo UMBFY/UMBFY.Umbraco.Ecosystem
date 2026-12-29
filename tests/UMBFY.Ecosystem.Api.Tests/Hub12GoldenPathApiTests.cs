@@ -573,7 +573,7 @@ public sealed class Hub12GoldenPathApiTests
             "/api/portal/v1/auth/register",
             new { email, displayName, password, organizationName });
         Assert.Equal(HttpStatusCode.OK, register.StatusCode);
-        string token = ExtractTokenFromLastEmail();
+        string token = ExtractTokenFromLastEmail(email);
         using HttpResponseMessage verify = await client.PostAsJsonAsync(
             "/api/portal/v1/auth/verify-email",
             new { email, token });
@@ -656,9 +656,9 @@ public sealed class Hub12GoldenPathApiTests
             periodEnd = DateTimeOffset.UtcNow.AddMonths(1),
         });
 
-    private static string ExtractTokenFromLastEmail()
+    private static string ExtractTokenFromLastEmail(string email)
     {
-        EmailMessage? message = DevelopmentEmailSender.LastMessage;
+        EmailMessage? message = DevelopmentEmailSender.LastMessageTo(email);
         Assert.NotNull(message);
         Match match = Regex.Match(message.PlainTextBody, @"token=([A-Za-z0-9_\-]+)");
         Assert.True(match.Success);

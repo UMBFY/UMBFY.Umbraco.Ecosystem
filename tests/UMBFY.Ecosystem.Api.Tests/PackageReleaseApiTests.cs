@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Infrastructure.Services;
 using Xunit;
 
@@ -157,8 +158,9 @@ public sealed class PortalPackageReleaseApiTests
                 organizationName = orgName,
             });
         Assert.Equal(HttpStatusCode.OK, register.StatusCode);
-        Assert.NotNull(DevelopmentEmailSender.LastMessage);
-        Match match = Regex.Match(DevelopmentEmailSender.LastMessage.PlainTextBody, @"token=([A-Za-z0-9_\-]+)");
+        EmailMessage? message = DevelopmentEmailSender.LastMessageTo(email);
+        Assert.NotNull(message);
+        Match match = Regex.Match(message.PlainTextBody, @"token=([A-Za-z0-9_\-]+)");
         Assert.True(match.Success);
         string token = Uri.UnescapeDataString(match.Groups[1].Value);
 
