@@ -12,7 +12,6 @@
     <PackageReference Include="Umbraco.Cms.Web.Common" />
     <PackageReference Include="Umbraco.Cms.Api.Management" />
     <PackageReference Include="Microsoft.Bcl.Cryptography" />
-    <PackageReference Include="Microsoft.Data.SqlClient" />
     <PackageReference Include="Microsoft.AspNetCore.TestHost" />
     <PackageReference Include="UMBFY.Umbraco.Collaboration" />
   </ItemGroup>
