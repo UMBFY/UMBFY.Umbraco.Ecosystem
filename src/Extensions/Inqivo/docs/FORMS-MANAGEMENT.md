@@ -39,3 +39,5 @@ Mapper and client tests, and the existing dual-channel and dual-provider host te
 ### Evidence
 
 [Real desktop captures on Umbraco 17 and 18](evidence/inq-03a/README.md), with checksums and passing run references.
+
+[INQ-03B full-width Overview, Forms and Form Studio evidence (U17/U18)](evidence/inq-03b/README.md).
