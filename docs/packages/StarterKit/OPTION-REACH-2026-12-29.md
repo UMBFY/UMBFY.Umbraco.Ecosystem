@@ -116,6 +116,71 @@ changes). A countdown that stored a broken value keeps showing every unit until 
 Block-list properties are covered through the element types of their items. Pickers that are empty in the starter
 content (pages, media, forms) and structured editors without generated values were not changed by the script.
 
+## Gap run: the explained options, with the content they need, and screenshots
+
+The explained rows above say why a change could not show. A second run on the same two sites supplied what was missing
+and tried those options again, then restored every document (0 of 72 differ on both sites):
+
+- **Content filled in:** an outro heading on every block that has one, yearly prices on the pricing plans, three manual
+  Instagram post URLs, a webhook newsletter target, links on cards, features, logos, sessions and team members, images
+  on the Call to Action and Tab blocks, and a standard footer in place of the Custom Footer Layout.
+- **Public host:** SEO and tracking were checked by requesting the site as `gap.example` (resolved to the test server),
+  because `localhost` is a development host where every page is noindex and no tracking is loaded. Valid IDs were used
+  for every tracking provider.
+- **Screenshots:** for 218 Design, Layout and Responsive settings, the outermost component was captured before and after
+  the change at 1280 px wide with motion off, and the pixel difference measured.
+
+| Result | Umbraco 17.9.0 | Umbraco 18.4.0 |
+| --- | ---: | ---: |
+| VERIFIED (first run) | 3795 | 3795 |
+| VERIFIED (gap run) | 164 | 164 |
+| VERIFIED (focused check) | 7 | 7 |
+| Default value | 87 | 87 |
+| Not offered | 39 | 39 |
+| Depends on content | 11 | 11 |
+| Backoffice only | 8 | 8 |
+| Same output / checked separately | 6 | 6 |
+| Not page output | 4 | 4 |
+| Needs a connection | 4 | 4 |
+| Depends on settings | 3 | 3 |
+| DEFECT (fixed) | 3 | 3 |
+| By design | 2 | 2 |
+| Needs valid input | 2 | 2 |
+| NOT EXERCISED | 167 | 167 |
+| **Total value changes** | **4302** | **4302** |
+
+**3966 of the 4135 changes the script made (4302 less 167 not exercised) are now verified on both channels**, with
+identical results. The focused checks were done one at a time: Opening Hours in a multi-column footer, Show Page Banner
+off on About and an article, manual Instagram post URLs, and Team photo shape on the grid style (the round style is
+always round). No new defect was found.
+
+What remains unverified, and why:
+
+| Options | Why |
+| --- | --- |
+| Site Map › depth 3, 4, all; Page Listing › maxItems 13, 24 and sortOrder auto, newest, tree | The starter tree is shallow and has fewer items than the limit, so the list is the same. |
+| Logo › brandName | Shown only for a logo without an image; every logo has one. |
+| Footer Contact Details › showAddress, showHours | The showcase footer has no Contact block for these to switch. |
+| Instagram Feed › connectionId, maxPosts 3 and 5, showCaptions off | Need a live Instagram connection; manual posts are three and have no captions. |
+| Map & Location › coordinates, Safe Embed › embed | The test value was not valid input. |
+| Site Settings › analyticsHost; Button › interactionId; Theme › fontHosting | Used only by Plausible or Matomo, by a tracking setup with events, or by a theme with a Google font. |
+| Newsletter Signup › successMessage; Theme › customJs | Shown after a submit; published only with AllowThemeScripts on. |
+| Structured data type auto/WebPage (3 document types) | Auto already outputs WebPage. |
+
+**Screenshots** (Umbraco 18; 17 differs by two pairs): 158 of 218 settings visibly change the component; 156 on 17.
+The 60 without a visible change at 1280 px are:
+
+- **Component Design › shadow none** (28): these blocks have no shadow by default.
+- **Layout › container width full** (28–29): identical at 1280 px because the standard container is not narrower there;
+  at 1920 px the block widens (Card Grid height 637 → 771 px).
+- **Card Grid › Horizontal and Image Side** in three columns: by design, the image moves beside the text only when a
+  card is at least 28rem wide. With one column at 1920 px it does (637 → 1259 px).
+- **Text Section › narrow**, **Three Columns › vertical align end**, **Call to Action › brand background**: the text is
+  short, the columns are equal height, or the block already uses the brand background.
+
+Screenshots only show that the page changed visibly; whether each change looks right was judged by eye for a sample,
+not for all 218. They are local evidence from these two installs, not CI.
+
 ## Per component (Umbraco 18; Umbraco 17 matches)
 
 | Component / document | Options tested | Options with a verified change | Value changes | Verified |
@@ -192,3 +257,6 @@ content (pages, media, forms) and structured editors without generated values we
 - JSON-LD `datePublished` / `dateModified` are full timestamps on Umbraco 17 and dates on Umbraco 18. Both are valid.
 - Text style **h3** on an intro and **Eyebrow Align** are not editor choices (the data type offers p and div; Eyebrow
   Align follows Align); the script tried them anyway.
+- **Card › Horizontal / Image Side** look like Standard in a three-column grid on a desktop screen, because the image
+  moves beside the text only when a card is at least 28rem wide (a container query). The variant descriptions say "on
+  top when narrow"; a hint that this needs one or two columns would set expectations.
