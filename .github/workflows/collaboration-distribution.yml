@@ -101,6 +101,20 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          # Public, per-run test-container credential; never a production secret.
+          MSSQL_SA_PASSWORD: UmbfyCiOnly-${{ github.run_id }}-${{ github.run_attempt }}-aA!
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'UmbfyCiOnly-${{ github.run_id }}-${{ github.run_attempt }}-aA!' -C -Q 'SELECT 1' || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+          --health-start-period 30s
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -115,10 +129,11 @@ jobs:
         run: pwsh ./scripts/Pack-Extension.ps1 -Name Collaboration
         env:
           CI: true
-      - name: Validate packed artifact, U17/U18 install and reproducibility
-        run: pwsh ./scripts/Validate-Collaboration-Distribution.ps1 -SkipPack
+      - name: Validate packed artifact, U17/U18 SQLite and SQL Server install and reproducibility
+        run: pwsh ./scripts/Validate-Collaboration-Distribution.ps1 -SkipPack -DatabaseProvider Both
         env:
           CI: true
+          COLLABORATION_PACKAGED_SQLSERVER_CONNECTION: "Server=127.0.0.1,1433;User Id=sa;Password=UmbfyCiOnly-${{ github.run_id }}-${{ github.run_attempt }}-aA!;TrustServerCertificate=True;Encrypt=True"
       - name: Upload packaged-host gate evidence
         if: always()
         uses: actions/upload-artifact@v4
