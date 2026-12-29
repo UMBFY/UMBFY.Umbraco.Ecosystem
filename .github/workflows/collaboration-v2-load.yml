@@ -1,0 +1,120 @@
+name: Collaboration V2 Load
+
+on:
+  pull_request:
+    branches: [develop, package/collaboration]
+    paths:
+      - 'src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.HostTests/CollaborationV2LoadTests.cs'
+      - '.github/workflows/collaboration-v2-load.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: collaboration-v2-load-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  durable-load:
+    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        umbraco: ['17', '18']
+        provider: [sqlite, sqlserver]
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          # Public test-container-only fixture, never a production credential.
+          MSSQL_SA_PASSWORD: UmbfyLoad-${{ github.run_id }}-${{ github.run_attempt }}-aA!
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'UmbfyLoad-${{ github.run_id }}-${{ github.run_attempt }}-aA!' -C -Q 'SELECT 1' || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+          --health-start-period 30s
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: npm ci
+      - name: Durable V2 workload
+        env:
+          COLLABORATION_V2_LOAD_EXTENDED: '1'
+          COLLABORATION_V2_LOAD_EXPECT_PROVIDER: ${{ matrix.provider }}
+          COLLABORATION_V2_LOAD_EVIDENCE: ${{ github.workspace }}/artifacts/collaboration-v2-load/load.json
+          COLLABORATION_SQLSERVER_CONNECTION: ${{ matrix.provider == 'sqlserver' && format('Server=127.0.0.1,1433;User Id=sa;Password=UmbfyLoad-{0}-{1}-aA!;TrustServerCertificate=True;Encrypt=True', github.run_id, github.run_attempt) || '' }}
+        run: >-
+          dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.HostTests
+          -c Release -p:UmbracoChannel=${{ matrix.umbraco }}
+          --filter FullyQualifiedName~CollaborationV2LoadTests
+          --logger "trx;LogFileName=durable-load.trx"
+          --results-directory artifacts/collaboration-v2-load
+      - name: Upload durable load evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collaboration-load-U${{ matrix.umbraco }}-${{ matrix.provider }}
+          path: artifacts/collaboration-v2-load/
+          if-no-files-found: warn
+
+  presence-soak:
+    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        umbraco: ['17', '18']
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: npm ci
+      - name: Existing presence and Redis extended soak
+        env:
+          COLLABORATION_COL12_EXTENDED: '1'
+        run: >-
+          dotnet test src/Extensions/Collaboration/tests/UMBFY.Umbraco.Collaboration.Tests
+          -c Release -p:UmbracoChannel=${{ matrix.umbraco }}
+          --filter FullyQualifiedName~ProductionHardening
+          --logger "trx;LogFileName=presence-soak.trx"
+          --results-directory artifacts/collaboration-presence-soak
+      - name: Upload presence soak evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collaboration-presence-soak-U${{ matrix.umbraco }}
+          path: artifacts/collaboration-presence-soak/
+          if-no-files-found: warn
