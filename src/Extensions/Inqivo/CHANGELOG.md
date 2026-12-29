@@ -6,4 +6,7 @@
 - Expose non-secret foundation diagnostics; keep the registration-only preview visibly incomplete.
 - Add idempotency, metadata, diagnostics and dependency-boundary tests for both supported Umbraco channels.
 
-This is not a published package. Form rendering, submissions, workflows, backoffice navigation, management API and persistent schema are not implemented in this slice.
+- Add native Inqivo navigation, a read-only Overview and a section-protected Umbraco Management API status endpoint.
+- Build the Lit/Vite client through the existing npm workspace and RCL static-asset pipeline.
+
+This is not a published package. Form rendering, submissions, workflows, leads and persistent schema are not implemented.

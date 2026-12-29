@@ -1,0 +1,14 @@
+{
+  "id": "UMBFY.Umbraco.Inqivo",
+  "name": "Inqivo",
+  "version": "0.1.0-alpha.1",
+  "allowTelemetry": false,
+  "extensions": [
+    {
+      "name": "Inqivo Bundle",
+      "alias": "umbfyInqivo.Bundle",
+      "type": "bundle",
+      "js": "/App_Plugins/UMBFY.Inqivo/umbfy-inqivo.js"
+    }
+  ]
+}
