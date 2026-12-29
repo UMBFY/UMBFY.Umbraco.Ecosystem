@@ -12,6 +12,10 @@
     <Company>UMBFY</Company>
     <PackageTags>umbraco;umbfy;forms;workflow;leads</PackageTags>
     <Nullable>enable</Nullable>
+    <ClientDir>$(MSBuildProjectDirectory)\Client</ClientDir>
+    <ClientOutDir>$(MSBuildProjectDirectory)\wwwroot\App_Plugins\UMBFY.Inqivo</ClientOutDir>
+    <ClientEntryJs>$(ClientOutDir)\umbfy-inqivo.js</ClientEntryJs>
+    <SkipClientBuild Condition="'$(SkipClientBuild)' == ''">false</SkipClientBuild>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Umbraco.Cms.Core" />
@@ -26,4 +30,37 @@
     <ProjectReference Include="..\..\Hub\UMBFY.Umbraco.Hub\UMBFY.Umbraco.Hub.csproj" />
     <InternalsVisibleTo Include="UMBFY.Umbraco.Inqivo.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <Content Remove="Client\**" />
+    <Content Remove="packages.*.lock.json" />
+    <None Remove="packages.*.lock.json" />
+    <None Include="Client\**" Exclude="Client\node_modules\**;Client\dist\**" />
+    <ClientBuildInput Include="$(ClientDir)\src\**\*.*" />
+    <ClientBuildInput Include="$(ClientDir)\public\**\*.*" />
+    <ClientBuildInput Include="$(ClientDir)\package.json" />
+    <ClientBuildInput Include="$(ClientDir)\tsconfig.json" />
+    <ClientBuildInput Include="$(ClientDir)\vite.config.ts" />
+  </ItemGroup>
+
+  <!--
+    Standard RCL workflow: Vite emits App_Plugins into wwwroot before static web assets / pack.
+    Skip with: -p:SkipClientBuild=true
+  -->
+  <Target Name="RestoreInqivoNpm"
+          BeforeTargets="BuildInqivoClient"
+          Condition="'$(SkipClientBuild)' != 'true' And !Exists('$(RepoRoot)node_modules')">
+    <Message Importance="high" Text="UMBFY.Inqivo: restoring npm dependencies..." />
+    <Exec Command="npm ci" WorkingDirectory="$(RepoRoot)" />
+  </Target>
+
+  <Target Name="BuildInqivoClient"
+          BeforeTargets="ResolveStaticWebAssetsConfiguration;AssignTargetPaths;PrepareForBuild"
+          Condition="'$(SkipClientBuild)' != 'true'"
+          Inputs="@(ClientBuildInput)"
+          Outputs="$(ClientEntryJs)">
+    <Message Importance="high" Text="UMBFY.Inqivo: building App_Plugins into wwwroot..." />
+    <MakeDir Directories="$(ClientOutDir)" Condition="!Exists('$(ClientOutDir)')" />
+    <Exec Command="npm run build --workspace @umbfy/umbraco-inqivo" WorkingDirectory="$(RepoRoot)" />
+    <Error Text="Client build did not produce $(ClientEntryJs)." Condition="!Exists('$(ClientEntryJs)')" />
+  </Target>
 </Project>

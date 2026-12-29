@@ -40,6 +40,12 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - name: Validate Inqivo client
+        run: |
+          npm run lint --workspace @umbfy/umbraco-inqivo
+          npm run check --workspace @umbfy/umbraco-inqivo
+          npm run test --workspace @umbfy/umbraco-inqivo
+          npm run build --workspace @umbfy/umbraco-inqivo
       - uses: actions/setup-dotnet@v4
         env:
           DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet

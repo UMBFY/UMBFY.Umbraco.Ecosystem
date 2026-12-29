@@ -1,8 +1,8 @@
 # UMBFY Inqivo — Engineering Plan (V1)
 
-Status: INQ-01A implements the registration-only foundation; clean-host verification and the form, submission, and workflow engines are not complete. Brand/logo production is deliberately deferred.
+Status: INQ-01B adds the native Overview and protected status API to the registration foundation; clean-host verification and the form, submission, and workflow engines are not complete. Brand/logo production is deliberately deferred.
 
-See [foundation validation](docs/FOUNDATION-VALIDATION.md) for the exact scope and dual-channel checks. The extension remains non-packable pending the remainder of INQ-01 and approved packaging/licensing decisions.
+See [foundation validation](docs/FOUNDATION-VALIDATION.md) and [Overview validation](docs/OVERVIEW-VALIDATION.md) for the exact scope and dual-channel checks. The extension remains non-packable pending the remainder of INQ-01 and approved packaging/licensing decisions.
 
 Read the proposed [V1 implementation architecture and delivery contract](docs/V1-ARCHITECTURE.md) before starting INQ-01. It records module boundaries, workflow reliability, proposed data/API model, V1 commercial split, milestone acceptance and explicit owner decision gates. INQ-OD-01 confirms the existing ADR-0005 approach: standard Hub NuGet and Shared contracts, no Hub implementation types, and no portal connection required for free features. Other owner decision gates remain open.
 

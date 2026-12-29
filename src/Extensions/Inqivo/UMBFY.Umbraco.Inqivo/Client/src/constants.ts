@@ -1,0 +1,4 @@
+export const INQIVO_SECTION_ALIAS = "umbfyInqivo";
+export const INQIVO_PACKAGE_ID = "UMBFY.Umbraco.Inqivo";
+export const INQIVO_STATUS_PATH = "/umbraco/management/api/v1/umbfy/inqivo/status";
+export const INQIVO_OVERVIEW_PATH = "view/overview";

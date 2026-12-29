@@ -16,6 +16,7 @@
     "build:media-order": "npm run build --workspace @umbfy/umbraco-media-order",
     "build:collaboration": "npm run build --workspace @umbfy/umbraco-collaboration",
     "build:content-guard": "npm run build --workspace @umbfy/umbraco-content-guard",
+    "build:inqivo": "npm run build --workspace @umbfy/umbraco-inqivo",
     "build:content-studio": "npm run build --workspace @umbfy/umbraco-content-studio",
     "build:site-transfer": "npm run build --workspace @umbfy/umbraco-site-transfer",
     "build:hub": "npm run build --workspace @umbfy/umbraco-hub",
