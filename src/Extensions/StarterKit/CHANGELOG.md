@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Fixed
+
+- **Countdown › Units offered broken choices.** Its labels held commas ("Days, hours, minutes and seconds"), and the
+  Choice editor splits its list on commas, so the field showed seven options: "Days" twice, plus "hours",
+  "minutes and seconds" and "hours and minutes". Those three stored values the countdown does not know and rendered
+  every unit. The labels are now "Days to seconds", "Days to minutes", "Days and hours" and "Days only"; the data type
+  is reconciled on upgrade. A countdown that stored one of the broken values keeps showing every unit until a unit is
+  chosen again. A test now checks every Choice list the way the editor reads it.
+
 ## 1.0.0-rc.3
 
 Third V1 release candidate. Requires UMBFY.Umbraco.Hub 1.1.1 (was 1.1.0) and UMBFY.Umbraco.Shared 1.2.0, Umbraco 17
