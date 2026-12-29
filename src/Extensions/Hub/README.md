@@ -28,6 +28,24 @@ a link into the UMBFY section. The same rules make the dashboard's "Needs attent
 `Client/src/api/dashboard.ts`), so the two never disagree. Data comes from `umbfy/hub/notifications`, which reads only
 the Hub's caches. Only users with the UMBFY section see the button.
 
+## Connecting the UMBFY account
+
+**Connect account** (Dashboard or Licences) works without configuration. The first press registers the site with
+UMBFY, then opens the portal, where the customer confirms the connection. Until an administrator presses it, the Hub
+registers nothing and syncs nothing. Pressing it sends the site's address, the environment name and the Umbraco, Hub
+and UMBFY package versions; from then on the Hub also syncs licences, updates, installed versions, reports and ratings.
+The credential is kept in `umbraco/Data/UMBFY.Hub/ecosystem-install.json`; keep that folder out of deployments.
+
+The server needs outbound HTTPS to `api.umbfy.com`. Everything below is optional:
+
+| Setting (`UMBFY:Ecosystem`) | Default | |
+| --- | --- | --- |
+| `Enabled` | `true` | `false` removes the button and all platform traffic of this link. |
+| `BaseUrl` | `https://api.umbfy.com/` | https only. |
+| `PublicPortalBaseUrl` | `https://portal.umbfy.com/` | Portal links in the Hub. No default when `BaseUrl` is another API. |
+
+Load-balanced sites: the credential file is per server, so servers without a shared `umbraco/Data` do not see it.
+
 ## Reports from sites that are not connected
 
 A site that never connects to UMBFY keeps its bug reports and suggestions on its own server. On **Support › Report

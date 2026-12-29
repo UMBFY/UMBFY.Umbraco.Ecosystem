@@ -30,6 +30,7 @@ public sealed class HubController : ManagementApiControllerBase
     private readonly IUmbfyEcosystemClient _ecosystemClient;
     private readonly IUmbfyPackageUpdateService _updateService;
     private readonly UmbfyEcosystemOptions _ecosystemOptions;
+    private readonly UmbfyInstallationRegistrar _registrar;
 
     public HubController(
         IUmbfyPackageRegistry registry,
@@ -37,13 +38,15 @@ public sealed class HubController : ManagementApiControllerBase
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
         IUmbfyEcosystemClient ecosystemClient,
         IUmbfyPackageUpdateService updateService,
-        IOptions<UmbfyEcosystemOptions> ecosystemOptions)
+        IOptions<UmbfyEcosystemOptions> ecosystemOptions,
+        UmbfyInstallationRegistrar registrar)
     {
         _registry = registry;
         _configurationCatalog = configurationCatalog;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
         _ecosystemClient = ecosystemClient;
         _updateService = updateService;
+        _registrar = registrar ?? throw new ArgumentNullException(nameof(registrar));
         _ecosystemOptions = ecosystemOptions?.Value ?? throw new ArgumentNullException(nameof(ecosystemOptions));
     }
 
@@ -192,6 +195,8 @@ public sealed class HubController : ManagementApiControllerBase
             DisabledPackageCount = summary.DisabledPackageCount,
             PortalBaseUrl = portalBase,
             IsConnected = isConnected,
+            ConnectionAvailable = HttpUmbfyEcosystemClient.IsEnabled(_ecosystemOptions),
+            CanConnect = !isConnected && HttpUmbfyEcosystemClient.IsEnabled(_ecosystemOptions) && HubAccessEvaluator.CanConnect(user),
             OrganizationId = isConnected ? organizationId ?? _ecosystemOptions.OrganizationId : null,
             InstallationId = isConnected ? installationId : null,
             PortalLicensesUrl = BuildPortalUrl(portalBase, "/licenses"),
@@ -209,6 +214,7 @@ public sealed class HubController : ManagementApiControllerBase
     [ProducesResponseType(typeof(HubActivationStartResponseModel), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> StartActivation(
         [FromBody] HubActivationStartRequestModel? request,
         CancellationToken cancellationToken)
@@ -217,6 +223,26 @@ public sealed class HubController : ManagementApiControllerBase
         if (!HubAccessEvaluator.CanViewHub(user))
         {
             return Unauthorized();
+        }
+
+        if (!HubAccessEvaluator.CanConnect(user))
+        {
+            return Forbid();
+        }
+
+        if (!HttpUmbfyEcosystemClient.IsEnabled(_ecosystemOptions))
+        {
+            return BadRequest(new { error = "Connecting is turned off on this site (UMBFY:Ecosystem:Enabled)." });
+        }
+
+        // The first thing this site ever sends to the platform, and only because someone pressed Connect.
+        if (!await _registrar.EnsureRegisteredAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return BadRequest(new
+            {
+                error = "This site could not be registered with UMBFY. Check that the server can reach "
+                    + $"{_ecosystemOptions.BaseUrl} and try again; the Umbraco log has the details.",
+            });
         }
 
         UmbfyActivationStartResult result = await _ecosystemClient

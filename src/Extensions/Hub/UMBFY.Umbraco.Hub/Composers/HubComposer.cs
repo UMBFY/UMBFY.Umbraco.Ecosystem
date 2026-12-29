@@ -37,7 +37,9 @@ public sealed class HubComposer : IComposer
 
         builder.Services
             .AddOptions<UmbfyEcosystemOptions>()
-            .Bind(builder.Config.GetSection(UmbfyEcosystemOptions.SectionName));
+            .Configure(options => UmbfyEcosystemDefaults.Apply(
+                options,
+                builder.Config.GetSection(UmbfyEcosystemOptions.SectionName)));
 
         builder.Services
             .AddOptions<UmbfyHubBrandingOptions>()
@@ -66,6 +68,8 @@ public sealed class HubComposer : IComposer
 
             return ActivatorUtilities.CreateInstance<LocalUmbfyEcosystemClient>(sp);
         });
+
+        builder.Services.TryAddSingleton<UmbfyInstallationRegistrar>();
 
         // The licence says whether there is a limit; the same connection counts it when there is one. A replaced
         // ecosystem client that cannot count gives no permission.

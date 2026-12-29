@@ -2,16 +2,13 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using UMBFY.Umbraco.Hub.HubRegistration;
 using UMBFY.Umbraco.Shared.Ecosystem;
-using UMBFY.Umbraco.Shared.PackageRegistry;
-using Umbraco.Cms.Core.Configuration;
 
 namespace UMBFY.Umbraco.Hub.Ecosystem;
 
 /// <summary>
-/// Registers this Hub installation with the remote Ecosystem API when Enabled and credentials are missing.
-/// Secrets are written to ecosystem-install.json (not appsettings).
+/// Loads the credentials of a site that connected earlier (ecosystem-install.json, never appsettings) at start-up.
+/// It never registers: that happens when an administrator connects, see <see cref="UmbfyInstallationRegistrar"/>.
 /// </summary>
 public sealed class UmbfyEcosystemRegistrationHostedService : BackgroundService
 {
@@ -42,61 +39,10 @@ public sealed class UmbfyEcosystemRegistrationHostedService : BackgroundService
             UmbfyEcosystemInstallStore installStore =
                 scope.ServiceProvider.GetRequiredService<UmbfyEcosystemInstallStore>();
             await installStore.ApplyToOptionsAsync(stoppingToken).ConfigureAwait(false);
-            options = optionsAccessor.Value;
-
-            if (options.InstallationKey is { } existingKey
-                && existingKey != Guid.Empty
-                && !string.IsNullOrWhiteSpace(options.Credential))
-            {
-                return;
-            }
-
-            IUmbfyEcosystemClient client = scope.ServiceProvider.GetRequiredService<IUmbfyEcosystemClient>();
-            IUmbfyPackageRegistry registry = scope.ServiceProvider.GetRequiredService<IUmbfyPackageRegistry>();
-            IUmbracoVersion? umbracoVersion = scope.ServiceProvider.GetService<IUmbracoVersion>();
-
-            UmbfyInstallationRegistrationResult result = await client.RegisterInstallationAsync(
-                    new UmbfyInstallationRegistrationRequest
-                    {
-                        OrganizationName = null,
-                        UmbracoVersion = umbracoVersion?.SemanticVersion?.ToString(),
-                        HubVersion = UmbfyPackageVersion.FromType(typeof(HubUmbfyPackage)),
-                        Environment = scope.ServiceProvider.GetService<IHostEnvironment>()?.EnvironmentName ?? "Unknown",
-                        Packages = registry.GetAll()
-                            .Select(p => new UmbfyInstalledPackageDto { PackageId = p.Id, Version = p.Version })
-                            .ToArray(),
-                    },
-                    stoppingToken)
-                .ConfigureAwait(false);
-
-            if (!result.Succeeded
-                || result.InstallationId is null
-                || result.InstallationKey is null
-                || string.IsNullOrWhiteSpace(result.Credential)
-                || result.OrganizationId is null)
-            {
-                _logger.LogWarning("Ecosystem installation registration failed: {Message}", result.Message);
-                return;
-            }
-
-            await installStore.SaveAsync(
-                    new UmbfyEcosystemInstallState
-                    {
-                        InstallationId = result.InstallationId.Value,
-                        InstallationKey = result.InstallationKey.Value,
-                        Credential = result.Credential,
-                        OrganizationId = result.OrganizationId.Value,
-                    },
-                    stoppingToken)
-                .ConfigureAwait(false);
-
-            _logger.LogInformation(
-                "Registered Hub installation {InstallationId} with Ecosystem.",
-                result.InstallationId);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogWarning(ex, "Ecosystem installation registration crashed.");
+            _logger.LogWarning(ex, "The UMBFY installation file could not be read; the site counts as not connected.");
         }
     }
 }

@@ -97,6 +97,7 @@ public sealed class HubNotificationsController : ManagementApiControllerBase
         {
             Packages = packages,
             IsConnected = isConnected,
+            CanConnect = !isConnected && HttpUmbfyEcosystemClient.IsEnabled(_ecosystemOptions) && HubAccessEvaluator.CanConnect(user),
             IsDevelopmentHost = UmbfyLicenseHosts.IsDevelopment(HttpContext?.Request.Host.Host),
             PortalBaseUrl = HubController.NormalizePortalBaseUrl(_ecosystemOptions.PublicPortalBaseUrl),
             GeneratedUtc = DateTimeOffset.UtcNow,

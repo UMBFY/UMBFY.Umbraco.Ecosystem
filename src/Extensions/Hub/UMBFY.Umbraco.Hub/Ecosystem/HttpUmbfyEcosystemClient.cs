@@ -457,7 +457,8 @@ public sealed partial class HttpUmbfyEcosystemClient : IUmbfyEcosystemClient
             || key == Guid.Empty
             || string.IsNullOrWhiteSpace(options.Credential))
         {
-            return UmbfySubmissionResult.RemoteRejected("Installation credentials are not configured.");
+            // Not connected yet: the same answer as a site without a platform link.
+            return UmbfySubmissionResult.LocalOnly();
         }
 
         try
@@ -575,6 +576,18 @@ public sealed partial class HttpUmbfyEcosystemClient : IUmbfyEcosystemClient
         return string.Join("\n\n", parts);
     }
 
+    /// <summary>Whether the site has connected: only then does it send anything by itself.</summary>
+    public static bool IsConnected(UmbfyEcosystemOptions options) => IsEnabled(options) && HasCredentials(options);
+
+    public static bool HasCredentials(UmbfyEcosystemOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return options.InstallationKey is { } key
+            && key != Guid.Empty
+            && !string.IsNullOrWhiteSpace(options.Credential);
+    }
+
+    /// <summary>Whether the site may connect. True on a fresh install; it does not mean it has.</summary>
     public static bool IsEnabled(UmbfyEcosystemOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
