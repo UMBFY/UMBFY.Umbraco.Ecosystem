@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type Locator } from "@playwright/test";
 import { login, readRememberedBearer } from "../helpers/backoffice.js";
 import { capture, readSeed, type SeedManifest } from "../helpers/evidence.js";
 
@@ -10,6 +10,34 @@ const hubPath = "/umbraco/section/umbfy";
 const overviewPath = hubPath + "/inqivo/view/overview";
 const legacyOverviewPath = "/umbraco/section/inqivo/view/overview";
 const packageId = "UMBFY.Umbraco.Inqivo";
+
+// At desktop width, the main view must span the shell rather than shrink to its contents.
+async function expectFullWidth(page: Page, view: Locator) {
+  const width = page.viewportSize()!.width;
+  try {
+    await expect.poll(async () => Math.round((await view.boundingBox())?.width ?? 0), { timeout: 5_000 }).toBeGreaterThanOrEqual(width - 360);
+    await expect.poll(async () => {
+      const box = await view.boundingBox();
+      return box ? Math.round(box.x + box.width) : 0;
+    }, { timeout: 5_000 }).toBeGreaterThanOrEqual(width - 32);
+  } catch (error) {
+    // Geometry only; no page contents, identities or tokens.
+    const layout = await view.evaluate(node => {
+      const chain: Array<{ tag: string; width: number; left: number; display: string; flex: string; cssWidth: string }> = [];
+      let element: Element | null = node;
+      while (element) {
+        const box = element.getBoundingClientRect(), style = getComputedStyle(element);
+        chain.push({ tag: element.tagName, width: Math.round(box.width), left: Math.round(box.x), display: style.display, flex: style.flex, cssWidth: style.width });
+        const parent = element.parentElement;
+        const root = element.getRootNode();
+        element = element.assignedSlot ?? parent ?? (root instanceof ShadowRoot ? root.host : null);
+      }
+      return chain;
+    });
+    console.log("Full-width layout chain:", JSON.stringify(layout));
+    throw error;
+  }
+}
 
 function scenarioEditor(seed: SeedManifest, scenario: "allowed" | "denied") {
   const editor = seed.inqivoEditors?.[scenario];
@@ -76,6 +104,7 @@ test("permitted editor can open and refresh the real Inqivo Overview", async ({ 
   await expect(overview.getByTestId("inqivo-status")).toContainText(version!);
   await expect(overview.getByText("Foundation preview", { exact: true })).toBeVisible();
   await expect(link).toHaveAttribute("aria-current", "page");
+  await expectFullWidth(page, overview);
   await capture(page, testInfo, "overview");
 
   const refreshed = page.waitForResponse(r => new URL(r.url()).pathname === statusPath && r.request().method() === "GET");
@@ -173,6 +202,7 @@ test("permitted editor creates scoped drafts and management API preserves immuta
   }
   await expect(forms.getByTestId("inqivo-site")).toHaveValue(seed.homeKey);
   await expect(link).toHaveAttribute("aria-current", "page");
+  await expectFullWidth(page, forms);
   await capture(page, testInfo, "forms-empty");
 
   await forms.locator('uui-button[label="Create form"]').click();
@@ -219,6 +249,7 @@ test("permitted editor creates scoped drafts and management API preserves immuta
   await forms.locator('uui-button[label="Refresh forms"]').click();
   await expect(forms.getByTestId("inqivo-forms-table").getByRole("row", { name: /Contact us/ })).toContainText("Published");
   await expect(forms.getByTestId("inqivo-forms-table").getByRole("row", { name: /Newsletter signup/ })).toContainText("Draft");
+  await expectFullWidth(page, forms);
   await capture(page, testInfo, "forms-list");
 
   expect((await management(page, base + "/archive", "POST", { expectedRevision: 4 })).status).toBe(200);
@@ -227,4 +258,93 @@ test("permitted editor creates scoped drafts and management API preserves immuta
   await page.reload();
   await expect(forms.getByTestId("inqivo-forms-table").getByRole("row", { name: /Contact us/ })).toContainText("Archived");
   await capture(page, testInfo, "forms-archived");
+});
+
+test("Form Studio builds, previews, saves and publishes a full-width form", async ({ page }, testInfo) => {
+  const seed = await readSeed();
+  await login(page, scenarioEditor(seed, "allowed"));
+  const created = await management<FormDraft>(page, "/" + seed.homeKey, "POST", { displayName: "Studio demo", templateKey: "blank" });
+  expect(created.status).toBe(201);
+  const base = "/" + seed.homeKey + "/" + created.body!.summary.id;
+  await page.goto(formsViewPath);
+  const forms = page.getByTestId("inqivo-forms");
+  await forms.getByRole("button", { name: "Edit form Studio demo", exact: true }).click();
+  const editor = page.getByTestId("inqivo-form-editor");
+  const cards = editor.getByTestId("inqivo-field-card");
+  await expect(editor.getByTestId("inqivo-field-canvas")).toBeVisible();
+  await expectFullWidth(page, editor);
+  await editor.getByRole("button", { name: "Add Short text", exact: true }).click();
+  await editor.getByLabel("Field label").fill("Full name");
+  await editor.getByLabel("Help text").fill("Your first and last name");
+  await editor.getByRole("button", { name: "Add Email", exact: true }).click();
+  await editor.getByLabel("Field label").fill("Email address");
+  await editor.getByRole("button", { name: "Add Dropdown", exact: true }).dragTo(editor.getByTestId("inqivo-field-drop"));
+  await expect(cards).toHaveCount(3);
+  await editor.getByLabel("Field label").fill("Enquiry type");
+  await editor.getByLabel("Option 1", { exact: true }).fill("Support");
+  await editor.locator('uui-button[label="Add option"]').click();
+  await editor.getByLabel("Option 2", { exact: true }).fill("Support");
+  await editor.locator('uui-button[label="Save draft"]').click();
+  await expect(editor.getByRole("alert")).toContainText("use unique option labels");
+  await editor.getByLabel("Option 2", { exact: true }).fill("Sales");
+  await editor.getByRole("button", { name: "Move field 3 up" }).click();
+  await expect(cards.nth(1)).toContainText("Enquiry type");
+  await editor.getByRole("button", { name: "Drag field 2" }).dragTo(cards.first());
+  await expect(cards.first()).toContainText("Enquiry type");
+  await editor.getByRole("button", { name: /Form settings/ }).click();
+  await editor.getByLabel("Submit button label").fill("Send enquiry");
+  await editor.getByLabel("Success message").fill("Thanks for getting in touch.");
+  await cards.first().locator(".field-select").click();
+  await capture(page, testInfo, "form-studio-builder");
+  await editor.getByRole("button", { name: "Preview", exact: true }).click();
+  const preview = editor.getByTestId("inqivo-form-preview");
+  await expect(preview.getByTestId("preview-field")).toHaveCount(3);
+  await expect(preview.getByRole("button", { name: "Send enquiry" })).toBeDisabled();
+  await expect(preview).toContainText("No submissions are collected");
+  await capture(page, testInfo, "form-studio-preview");
+  await editor.getByRole("button", { name: "Builder", exact: true }).click();
+  page.once("dialog", dialog => dialog.dismiss());
+  await editor.getByRole("button", { name: /Back to forms/ }).click();
+  await expect(editor).toBeVisible();
+  await expect(editor.getByTestId("inqivo-unsaved")).toBeVisible();
+
+  const savedResponse = page.waitForResponse(r => new URL(r.url()).pathname === formsPath + base && r.request().method() === "PUT");
+  await editor.locator('uui-button[label="Save draft"]').click();
+  const saved = await savedResponse;
+  expect(saved.status()).toBe(200);
+  const savedDraft = await saved.json() as FormDraft;
+  expect(savedDraft.summary.revision).toBe(2);
+  expect(savedDraft.definition.fields.map(field => field.label)).toEqual(["Enquiry type", "Full name", "Email address"]);
+  await expect(editor.getByTestId("inqivo-unsaved")).toHaveCount(0);
+  await editor.locator('uui-button[label="Publish"]').click();
+  await expect(editor.getByTestId("inqivo-publish-confirm")).toBeVisible();
+  const publishedResponse = page.waitForResponse(r => new URL(r.url()).pathname === formsPath + base + "/publish" && r.request().method() === "POST");
+  await editor.locator('uui-button[label="Confirm publish"]').click();
+  const published = await publishedResponse;
+  expect(published.status()).toBe(200);
+  const publishedDraft = await published.json() as FormDraft;
+  expect(publishedDraft.summary).toMatchObject({ revision: 3, publishedVersionNumber: 1 });
+  await expect(editor).toContainText("Published v1");
+  expect((await management<{ definition: FormDraft["definition"] }>(page, base + "/versions/1")).body?.definition).toEqual(savedDraft.definition);
+  await capture(page, testInfo, "form-studio-published");
+
+  await cards.first().locator(".field-select").click();
+  await editor.getByLabel("Field label").fill("Local category");
+  const concurrent = await management<FormDraft>(page, base, "PUT", { expectedRevision: 3, displayName: "Studio demo", definition: { ...publishedDraft.definition, successMessage: "Updated elsewhere" } });
+  expect(concurrent.status).toBe(200);
+  await editor.locator('uui-button[label="Save draft"]').click();
+  await expect(editor.getByRole("alert")).toContainText("This form changed");
+  await expect(editor.getByLabel("Field label")).toHaveValue("Local category");
+  await capture(page, testInfo, "form-studio-conflict");
+  page.once("dialog", dialog => dialog.accept());
+  await editor.locator('uui-button[label="Reload latest draft"]').click();
+  await expect(cards.first()).toContainText("Enquiry type");
+  await expect(editor).toContainText("Revision 4");
+  await editor.getByRole("button", { name: /Back to forms/ }).click();
+  expect((await management(page, base + "/archive", "POST", { expectedRevision: 4 })).status).toBe(200);
+  await forms.locator('uui-button[label="Refresh forms"]').click();
+  await forms.getByRole("button", { name: "View form Studio demo", exact: true }).click();
+  await expect(editor).toContainText("The saved definition is read-only");
+  await expect(editor.getByRole("button", { name: "Add Short text", exact: true })).toBeDisabled();
+  await capture(page, testInfo, "form-studio-archived");
 });

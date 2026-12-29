@@ -22,15 +22,17 @@ export class InqivoSectionElement extends UmbLitElement implements UmbSectionEle
   ];
 
   override render() {
-    return html`<umb-section-main>
+    return html`<div class="section-content">
       <umb-router-slot .routes=${this._routes}></umb-router-slot>
-    </umb-section-main>`;
+    </div>`;
   }
 
   static override styles = css`
-    :host { display: flex; flex: 1 1 auto; height: 100%; min-width: 0; }
-    umb-section-main { display: flex; flex: 1; min-width: 0; overflow: auto; }
-    umb-router-slot { display: block; flex: 1; min-width: 0; }
+    :host { display: flex; flex: 1 1 auto; width: 100%; height: 100%; min-width: 0; }
+    /* The Hub/native backoffice already provides the section shell. A nested
+       umb-section-main shrinks its shadow main to intrinsic content width. */
+    .section-content { display: block; flex: 1 1 0; width: 100%; min-width: 0; min-height: 0; overflow: auto; }
+    umb-router-slot { display: block; width: 100%; min-width: 0; }
   `;
 }
 

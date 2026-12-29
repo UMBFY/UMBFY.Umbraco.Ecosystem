@@ -31,6 +31,33 @@ describe("Inqivo Forms management client", () => {
       expect(formsErrorMessage(new FormsError("failed"))).not.toContain("private diagnostic");
     },
   );
+  it("reads a scoped draft and writes only its expected revision and approved DTO", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => new Response(JSON.stringify({ summary: {}, definition: {} })));
+    const api = new InqivoFormsApi(config, fetcher);
+    const definition = { submitLabel: "Send", successMessage: "Thanks", fields: [] };
+    await api.get("root", "form/id", signal);
+    await api.save("root", "form/id", 7, "Contact", definition, signal);
+    await api.publish("root", "form/id", 8, signal);
+    expect(fetcher).toHaveBeenNthCalledWith(1, expect.stringContaining("/root/form%2Fid"), expect.objectContaining({ method: "GET", body: undefined }));
+    expect(fetcher).toHaveBeenNthCalledWith(2, expect.stringContaining("/root/form%2Fid"), expect.objectContaining({
+      method: "PUT", body: JSON.stringify({ expectedRevision: 7, displayName: "Contact", definition }),
+    }));
+    expect(fetcher).toHaveBeenNthCalledWith(3, expect.stringContaining("/root/form%2Fid/publish"), expect.objectContaining({
+      method: "POST", body: JSON.stringify({ expectedRevision: 8 }),
+    }));
+  });
+  it("accepts only allow-listed validation paths/codes and never raw diagnostic text", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ code: "invalid",
+      message: "private diagnostic", issues: [
+        { path: "fields[0].options[1].label", code: "duplicateOptionLabel" },
+        { path: "private diagnostic", code: "required" }, { path: "fields", code: "secret-value" },
+      ],
+    }), { status: 400 }));
+    await expect(new InqivoFormsApi(config, fetcher).save("root", "form", 1, "Contact",
+      { submitLabel: "Send", successMessage: "Thanks", fields: [] }, signal)).rejects.toMatchObject({
+        kind: "invalid", issues: [{ path: "fields[0].options[1].label", code: "duplicateOptionLabel" }],
+    });
+  });
   it("does not send requests without a token or after cancellation", async () => {
     const fetcher = vi.fn<typeof fetch>();
     await expect(new InqivoFormsApi({ token: async () => undefined }, fetcher).sites(1, 100, signal)).rejects.toMatchObject({ kind: "unauthorized" });

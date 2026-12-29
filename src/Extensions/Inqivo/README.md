@@ -44,7 +44,7 @@ Use host Umbraco database with supported providers SQLite and SQL Server for V1.
 ## Milestones
 - INQ-01 Foundation: project, registration, dependencies, migration, permissions and smoke tests.
 - INQ-02 Forms domain: immutable versions, validation, templates and publishing.
-- INQ-03 Backoffice form designer: UUI visual editor and preview.
+- INQ-03 Backoffice form designer: scoped Management API and full-width native Forms list (03A), visual editor and design-only preview with draft save/publish (03B), archive confirmation and version-history UI (03C).
 - INQ-04 Public renderer/submission engine and inbox.
 - INQ-05 Reliable workflow engine, provider abstraction and outbox.
 - INQ-06 Workflow designer and execution diagnostics.
