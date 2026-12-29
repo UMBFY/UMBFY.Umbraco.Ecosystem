@@ -273,6 +273,17 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
             [StarterKitConstants.CardGridComponentId] = ("image", ["$media:cover-1", "$media:cover-2", "$media:cover-3"]),
         };
 
+    /// <summary>
+    /// A picture the showcase puts on a component itself when the harvested fixture has none. Three of the CTA
+    /// Banner's five styles place its image (below the copy, beside it, behind it), and the shipped fixture carries
+    /// none, so Centred, Split and Full Background all rendered the same brand band. A block with an image keeps it.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, (string Property, string Ref)> BlockImages =
+        new Dictionary<string, (string, string)>(StringComparer.OrdinalIgnoreCase)
+        {
+            [StarterKitConstants.CtaBannerComponentId] = ("media", "$media:hero"),
+        };
+
     /// <summary>The harvested block, re-pointed at this variant, with links that would dangle sent to the index.</summary>
     private JsonObject VariantBlock(
         JsonObject fixture,
@@ -324,6 +335,12 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
                 entry[pictures.Property] = pictures.Refs[next % pictures.Refs.Count];
                 next++;
             }
+        }
+
+        if (componentId is not null && BlockImages.TryGetValue(componentId, out (string Property, string Ref) picture) &&
+            block[picture.Property] is null)
+        {
+            block[picture.Property] = picture.Ref;
         }
 
         Rewrite(block, mediaRefs);

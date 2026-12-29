@@ -822,11 +822,32 @@ public sealed class BlueprintValueConverter
         return udis.Count == 0 ? null : JsonValue.Create(string.Join(',', udis));
     }
 
-    private static JsonObject StyleValue(JsonObject value)
+    /// <summary>The media fields of a style value (a background's image, phone image and video poster).</summary>
+    private static readonly string[] StyleMediaKeys = ["mediaKey", "mobileMediaKey", "posterMediaKey"];
+
+    private JsonObject StyleValue(JsonObject value)
     {
         JsonObject result = (JsonObject)value.DeepClone();
         result["schemaVersion"] ??= StarterKitSchemaVersions.PropertyEditorValue;
         result["mode"] ??= "preset";
+        // A kit names its images ("$media:hero"); the stored value needs the key of the media item the import created,
+        // or the whole background is unreadable (its media fields are GUIDs).
+        foreach (string alias in StyleMediaKeys)
+        {
+            if (result[alias] is JsonValue reference && reference.TryGetValue(out string? text) &&
+                text.StartsWith(BlueprintTokens.Media, StringComparison.Ordinal))
+            {
+                if (MediaKey(text) is { } key)
+                {
+                    result[alias] = key.ToString();
+                }
+                else
+                {
+                    result.Remove(alias);
+                }
+            }
+        }
+
         return result;
     }
 
