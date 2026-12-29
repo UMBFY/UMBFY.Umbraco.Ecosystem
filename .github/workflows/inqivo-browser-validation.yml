@@ -1,0 +1,91 @@
+name: Inqivo browser validation
+on:
+  pull_request:
+    branches: [feature/inqivo, develop]
+    paths:
+      - 'src/Extensions/Inqivo/**'
+      - 'src/Extensions/Hub/**'
+      - 'src/Platform/UMBFY.Umbraco.Web/**'
+      - 'src/Shared/**'
+      - 'scripts/ci/**'
+      - 'tests/ci/ui/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'Directory.Build.props'
+      - 'Directory.Build.targets'
+      - 'Directory.Packages.props'
+      - 'global.json'
+      - '.github/workflows/inqivo-browser-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  inqivo-browser:
+    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
+    name: Inqivo browser / Umbraco ${{ matrix.channel }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: ['17', '18']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Restore opt-in host and capture NuGet-generated lock
+        shell: pwsh
+        run: |
+          $channel = '${{ matrix.channel }}'
+          $hostProject = 'src/Platform/UMBFY.Umbraco.Web/UMBFY.Umbraco.Web.csproj'
+          # Validate actual MSBuild evaluation, not just the textual Condition.
+          $default = dotnet msbuild $hostProject -nologo "-p:UmbracoChannel=$channel" '-getProperty:NuGetLockFilePath,BaseOutputPath,BaseIntermediateOutputPath' '-getItem:ProjectReference'
+          if ($LASTEXITCODE -ne 0) { throw 'Default host evaluation failed.' }
+          $preview = dotnet msbuild $hostProject -nologo "-p:UmbracoChannel=$channel" -p:IncludeInqivoPreview=true '-getProperty:NuGetLockFilePath,BaseOutputPath,BaseIntermediateOutputPath' '-getItem:ProjectReference'
+          if ($LASTEXITCODE -ne 0) { throw 'Preview host evaluation failed.' }
+          $normalGraph = $default | Out-String | ConvertFrom-Json
+          $previewGraph = $preview | Out-String | ConvertFrom-Json
+          if (@($normalGraph.Items.ProjectReference | Where-Object Identity -match 'Inqivo.*\.csproj$').Count -ne 0 -or
+              @($previewGraph.Items.ProjectReference | Where-Object Identity -match 'Inqivo.*\.csproj$').Count -ne 1 -or
+              (Split-Path -Leaf $normalGraph.Properties.NuGetLockFilePath) -ne "packages.$channel.lock.json" -or
+              (Split-Path -Leaf $previewGraph.Properties.NuGetLockFilePath) -ne "packages.inqivo.$channel.lock.json" -or
+              $normalGraph.Properties.BaseOutputPath -eq $previewGraph.Properties.BaseOutputPath -or
+              $normalGraph.Properties.BaseIntermediateOutputPath -eq $previewGraph.Properties.BaseIntermediateOutputPath) {
+            throw 'Inqivo preview must be isolated from the default host graph, outputs and lock.'
+          }
+          $evidence = Join-Path $env:RUNNER_TEMP 'inqivo-evidence'
+          $locks = Join-Path $evidence 'locks'
+          New-Item -ItemType Directory -Path $locks -Force | Out-Null
+          dotnet restore $hostProject "-p:UmbracoChannel=$channel" -p:IncludeInqivoPreview=true
+          if ($LASTEXITCODE -ne 0) { throw "Inqivo validation host restore failed ($LASTEXITCODE)." }
+          Copy-Item -LiteralPath "src/Platform/UMBFY.Umbraco.Web/packages.inqivo.$channel.lock.json" -Destination $locks
+      - name: Run Inqivo on fresh disposable SQLite host
+        shell: pwsh
+        run: ./scripts/ci/Invoke-InqivoBrowserValidation.ps1 -Channel '${{ matrix.channel }}' -EvidenceDirectory (Join-Path $env:RUNNER_TEMP 'inqivo-evidence')
+      - name: Upload browser evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: inqivo-browser-umbraco-${{ matrix.channel }}
+          path: |
+            ${{ runner.temp }}/inqivo-evidence/locks/
+            ${{ runner.temp }}/inqivo-evidence/screenshots/
+            ${{ runner.temp }}/inqivo-evidence/summary/
+            ${{ runner.temp }}/inqivo-evidence/logs/
+            ${{ runner.temp }}/inqivo-evidence/seed.json
+          if-no-files-found: warn
+          retention-days: 14

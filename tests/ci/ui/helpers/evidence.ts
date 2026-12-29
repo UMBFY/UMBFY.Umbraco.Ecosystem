@@ -23,6 +23,7 @@ export interface SeedManifest {
   homeSummary: string;
   articleSummary: string;
   packages: Array<{ id: string; version: string }>;
+  inqivoEditors?: Record<string, { email: string; key: string }>;
   collaborationEditors?: Record<string, { email: string; key: string }>;
   collaborationBlockPage?: string | null;
   collaborationVariant?: { key: string; englishCulture: string; arabicCulture: string } | null;
