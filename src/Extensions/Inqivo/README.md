@@ -1,6 +1,8 @@
 # UMBFY Inqivo — Engineering Plan (V1)
 
-Status: Foundation started. Brand/logo production is deliberately deferred.
+Status: Initial scaffold exists; runtime implementation and clean-host verification are not complete. Brand/logo production is deliberately deferred.
+
+Read the proposed [V1 implementation architecture and delivery contract](docs/V1-ARCHITECTURE.md) before starting INQ-01. It records module boundaries, workflow reliability, proposed data/API model, V1 commercial split, milestone acceptance and explicit owner decision gates. The original no-Hub assumption below conflicts with the current repository-wide ADR-0005; resolve INQ-OD-01 before modifying dependencies or registration.
 
 ## Product
 UMBFY Inqivo is an independent native Umbraco forms, submission workflows, contacts and business lead-management package.
