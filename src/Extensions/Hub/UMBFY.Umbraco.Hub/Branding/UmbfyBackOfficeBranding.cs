@@ -16,10 +16,15 @@ public sealed class UmbfyHubBrandingOptions
 
     /// <summary>
     /// Folder that holds the UMBFY backoffice images shipped with the Hub, as Umbraco expects it in
-    /// <see cref="ContentSettings"/>: Umbraco resolves those image paths relative to <c>/umbraco/</c> in the web root,
-    /// so <c>../App_Plugins/…</c> points at <c>/App_Plugins/UMBFY.Hub/assets/branding/</c>.
+    /// <see cref="ContentSettings"/>: Umbraco's backoffice graphics endpoint looks the value up in the web root's file
+    /// provider as <c>/umbraco/</c> + value, so the files ship in <c>wwwroot/umbraco/umbfy-hub/branding/</c>.
     /// </summary>
-    public const string AssetsPath = "../App_Plugins/UMBFY.Hub/assets/branding/";
+    /// <remarks>
+    /// Never use <c>../</c> here. A published app resolves it on disk, but under <c>dotnet run</c> the web root also
+    /// serves package files from the static web assets manifest, which does not resolve <c>..</c>: every image was a
+    /// 404 there (1.1.0).
+    /// </remarks>
+    public const string AssetsPath = "umbfy-hub/branding/";
 
     /// <summary>Use the UMBFY login banner, login logo and backoffice header logo.</summary>
     public bool Enabled { get; set; }

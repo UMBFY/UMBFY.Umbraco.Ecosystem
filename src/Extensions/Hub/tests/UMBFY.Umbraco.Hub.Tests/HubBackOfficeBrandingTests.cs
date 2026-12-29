@@ -76,23 +76,43 @@ public sealed class HubBackOfficeBrandingTests
         Assert.Equal(2, provider.GetServices<IPackageManifestReader>().Count());
     }
 
-    [Fact]
-    public void Shipped_Images_Exist_In_The_Client_Public_Folder()
+    public static TheoryData<string> Images =>
+    [
+        UmbfyBackOfficeBrandingConfigurer.LoginBackground,
+        UmbfyBackOfficeBrandingConfigurer.LogoOnDark,
+        UmbfyBackOfficeBrandingConfigurer.LogoOnLight,
+    ];
+
+    [Theory]
+    [MemberData(nameof(Images))]
+    public void Images_Resolve_Below_Umbraco_Without_Parent_Segments(string value)
     {
-        string root = FindHubProjectDirectory();
-        foreach (string url in new[]
-                 {
-                     UmbfyBackOfficeBrandingConfigurer.LoginBackground,
-                     UmbfyBackOfficeBrandingConfigurer.LogoOnDark,
-                     UmbfyBackOfficeBrandingConfigurer.LogoOnLight,
-                     UmbfyHubBrandingOptions.AssetsPath + "login-branding.js",
-                 })
-        {
-            // Client/public is copied to wwwroot/App_Plugins/UMBFY.Hub by the client build.
-            string relative = url["../App_Plugins/UMBFY.Hub/".Length..];
-            string path = Path.Combine(root, "Client", "public", relative.Replace('/', Path.DirectorySeparatorChar));
-            Assert.True(File.Exists(path), $"Missing {path}");
-        }
+        // Umbraco reads "/umbraco/" + value from the web root file provider. Under dotnet run that provider serves
+        // package files from the static web assets manifest, which matches paths literally: "../" never resolves.
+        Assert.DoesNotContain("..", value, StringComparison.Ordinal);
+        Assert.False(value.StartsWith('/'), value);
+        Assert.False(value.StartsWith('~'), value);
+
+        // The Hub's StaticWebAssetBasePath is "/", so wwwroot/umbraco/<value> is served as /umbraco/<value>.
+        string path = Path.Combine(FindHubProjectDirectory(), "wwwroot", "umbraco", value.Replace('/', Path.DirectorySeparatorChar));
+        Assert.True(File.Exists(path), $"Missing {path}");
+    }
+
+    [Fact]
+    public void Login_Script_Ships_In_The_Client_Public_Folder()
+    {
+        // Client/public is copied to wwwroot/App_Plugins/UMBFY.Hub by the client build.
+        string relative = UmbfyLoginBrandingManifestReader.ScriptPath["/App_Plugins/UMBFY.Hub/".Length..];
+        string path = Path.Combine(FindHubProjectDirectory(), "Client", "public", relative.Replace('/', Path.DirectorySeparatorChar));
+        Assert.True(File.Exists(path), $"Missing {path}");
+    }
+
+    [Fact]
+    public void Hub_Serves_Static_Web_Assets_From_The_Root()
+    {
+        // The image paths depend on it: with another base path they would no longer sit below /umbraco/.
+        string csproj = File.ReadAllText(Path.Combine(FindHubProjectDirectory(), "UMBFY.Umbraco.Hub.csproj"));
+        Assert.Contains("<StaticWebAssetBasePath>/</StaticWebAssetBasePath>", csproj, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -101,7 +121,7 @@ public sealed class HubBackOfficeBrandingTests
     public void Logos_Carry_Their_Own_Size_And_No_Script(string url)
     {
         // The install, upgrade and error screens show the image at its own size: without one it fills the screen.
-        string svg = File.ReadAllText(Path.Combine(FindHubProjectDirectory(), "Client", "public", url["../App_Plugins/UMBFY.Hub/".Length..]));
+        string svg = File.ReadAllText(Path.Combine(FindHubProjectDirectory(), "wwwroot", "umbraco", url));
         Assert.StartsWith("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"249\" height=\"60\"", svg, StringComparison.Ordinal);
         Assert.Contains("Technology for Growth", svg, StringComparison.Ordinal);
         Assert.DoesNotContain("<script", svg, StringComparison.OrdinalIgnoreCase);
