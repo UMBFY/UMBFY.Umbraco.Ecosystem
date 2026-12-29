@@ -1,0 +1,98 @@
+name: Inqivo migrations
+
+on:
+  pull_request:
+    branches: [feature/inqivo, develop]
+    paths:
+      - 'src/Extensions/Inqivo/**'
+      - 'src/Extensions/Hub/**'
+      - 'src/Shared/**'
+      - 'Directory.Build.props'
+      - 'Directory.Build.targets'
+      - 'Directory.Packages.props'
+      - 'build/ChannelVersions.props'
+      - 'global.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'UMBFY.Umbraco.Ecosystem.sln'
+      - '.github/workflows/inqivo-migrations.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  migrations:
+    name: Inqivo migrations / Umbraco ${{ matrix.channel }} / ${{ matrix.database }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: ['17', '18']
+        database: [sqlite, sqlserver]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Start disposable SQL Server
+        if: matrix.database == 'sqlserver'
+        shell: bash
+        run: |
+          set -euo pipefail
+          export MSSQL_SA_PASSWORD="$(openssl rand -hex 16)Aa1!"
+          echo "::add-mask::$MSSQL_SA_PASSWORD"
+          docker run -d --name inqivo-sqlserver \
+            -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD \
+            -p 127.0.0.1:1433:1433 mcr.microsoft.com/mssql/server:2022-latest
+          ready=false
+          for attempt in $(seq 1 40); do
+            if docker exec -e SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" inqivo-sqlserver \
+              /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -Q 'SELECT 1' >/dev/null 2>&1; then
+              ready=true
+              break
+            fi
+            sleep 3
+          done
+          if [[ "$ready" != true ]]; then
+            echo "SQL Server did not become ready."
+            exit 1
+          fi
+          connection="Server=127.0.0.1,1433;Initial Catalog=master;User Id=sa;Password=$MSSQL_SA_PASSWORD;TrustServerCertificate=True;Encrypt=True"
+          echo "::add-mask::$connection"
+          printf 'INQIVO_SQLSERVER_CONNECTION=%s\n' "$connection" >> "$GITHUB_ENV"
+      - name: Test actual Umbraco package migrations
+        env:
+          INQIVO_MIGRATION_PROVIDER: ${{ matrix.database }}
+        run: >-
+          dotnet test src/Extensions/Inqivo/tests/UMBFY.Umbraco.Inqivo.HostTests/UMBFY.Umbraco.Inqivo.HostTests.csproj
+          -c Release -p:UmbracoChannel=${{ matrix.channel }}
+          --logger "trx;LogFileName=migrations.trx" --results-directory artifacts/inqivo-migrations
+      - name: Upload host test evidence and generated lock
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: inqivo-migrations-u${{ matrix.channel }}-${{ matrix.database }}
+          path: |
+            artifacts/inqivo-migrations/*.trx
+            src/Extensions/Inqivo/tests/UMBFY.Umbraco.Inqivo.HostTests/packages.${{ matrix.channel }}.lock.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Remove disposable SQL Server
+        if: always() && matrix.database == 'sqlserver'
+        shell: bash
+        run: docker rm -f inqivo-sqlserver || true

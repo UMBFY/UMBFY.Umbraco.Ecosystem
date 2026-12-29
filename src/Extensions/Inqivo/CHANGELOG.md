@@ -11,4 +11,7 @@
 
 - Add opt-in validation-host integration and real browser smoke tests for allowed and denied Inqivo section access, anonymous status rejection, Overview navigation and screenshots on both Umbraco channels.
 
-This is not a published package. Form rendering, submissions, workflows, leads and persistent schema are not implemented.
+- Add the approved initial Forms persistence schema and package migration; validate actual host migration/replay and database constraints on both channels and both supported providers through CI.
+- Preserve the INQ-01C real-host screenshots with source run and checksums.
+
+This is not a published package. The Forms schema has no runtime write store or editor yet. Form rendering, submissions, workflows and leads are not implemented.
