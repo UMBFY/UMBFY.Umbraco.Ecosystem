@@ -3,7 +3,7 @@ using Umbraco.Cms.Infrastructure.Persistence.DatabaseAnnotations;
 
 namespace UMBFY.Umbraco.Inqivo.Persistence.Dtos;
 
-/// <summary>Immutable configuration snapshot bound to the exact form publication. No runtime writer or activation in this slice.</summary>
+/// <summary>Immutable configuration snapshot bound to the exact form publication. Append-only through the internal configuration store.</summary>
 [TableName(InqivoPersistenceConstants.WorkflowVersionTableName)]
 [PrimaryKey("id", AutoIncrement = false)]
 [ExplicitColumns]
