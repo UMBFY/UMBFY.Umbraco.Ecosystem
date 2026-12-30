@@ -50,6 +50,15 @@ public interface IMediaImportService
     Task<IReadOnlyList<MediaImportStatusResponse>> GetHistoryAsync(IUser user, int take, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The folder uploads should go to: <paramref name="preferredKey"/> (null = Media root) when the user may use it,
+    /// otherwise the first of their media start folders. Changes nothing.
+    /// </summary>
+    Task<MediaImportDefaultDestinationResponse> GetDefaultDestinationAsync(
+        IUser user,
+        Guid? preferredKey,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Finds or creates a chain of folders below <paramref name="baseKey"/> (null = Media root) and returns the last one.
     /// Used by the Smart Media Picker for per-content upload folders. Same permission rules as an import destination.
     /// </summary>
@@ -585,6 +594,38 @@ public sealed class MediaImportService : IMediaImportService
     {
         IReadOnlyList<MediaImportDto> operations = await _store.ListRecentAsync(user.Key, take, cancellationToken).ConfigureAwait(false);
         return operations.Select(op => ToStatus(op, [], includeItems: false)).ToList();
+    }
+
+    public async Task<MediaImportDefaultDestinationResponse> GetDefaultDestinationAsync(
+        IUser user,
+        Guid? preferredKey,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureEnabled();
+        MediaAccessScope scope = _authorization.GetScope(user);
+        ImportNode? preferred = preferredKey is { } key
+            ? await _tree.GetNodeAsync(key, cancellationToken).ConfigureAwait(false)
+            : null;
+
+        // A missing or non-folder preference is reported when the import is planned, not hidden here.
+        if (scope.Unrestricted)
+            return new MediaImportDefaultDestinationResponse(preferredKey, preferred?.Name, IsFallback: false, CanUseRoot: true);
+
+        if (preferred is { IsFolder: true } && scope.Contains(preferred.Path))
+            return new MediaImportDefaultDestinationResponse(preferred.Key, preferred.Name, IsFallback: false, CanUseRoot: false);
+
+        var startFolders = new List<ImportNode>();
+        foreach (Guid startKey in _authorization.GetStartNodeKeys(user))
+        {
+            ImportNode? node = await _tree.GetNodeAsync(startKey, cancellationToken).ConfigureAwait(false);
+            if (node is { IsFolder: true } && scope.Contains(node.Path))
+                startFolders.Add(node);
+        }
+
+        // Ordered by name so the same user always gets the same folder.
+        ImportNode folder = startFolders.OrderBy(n => n.Name, StringComparer.OrdinalIgnoreCase).ThenBy(n => n.Key).FirstOrDefault()
+            ?? throw new MediaImportException(MediaImportErrorCode.DestinationNotAllowed, "You don't have a media folder to upload to.", 403);
+        return new MediaImportDefaultDestinationResponse(folder.Key, folder.Name, IsFallback: true, CanUseRoot: false);
     }
 
     public const int MaxDestinationSegments = 5;

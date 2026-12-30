@@ -39,6 +39,20 @@ public sealed class MediaOrderAuthorizationService : IMediaOrderAuthorizationSer
         return MediaAccessScope.FromStartNodePaths(paths);
     }
 
+    public IReadOnlyList<Guid> GetStartNodeKeys(IUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        int[] startIds = user.CalculateMediaStartNodeIds(_entityService, _appCaches) ?? [];
+        if (startIds.Contains(Constants.System.Root))
+            return [];
+
+        return startIds
+            .Select(id => _entityService.GetKey(id, UmbracoObjectTypes.Media))
+            .Where(attempt => attempt.Success)
+            .Select(attempt => attempt.Result)
+            .ToArray();
+    }
+
     public string? GetPath(Guid mediaKey)
     {
         if (mediaKey == Guid.Empty)

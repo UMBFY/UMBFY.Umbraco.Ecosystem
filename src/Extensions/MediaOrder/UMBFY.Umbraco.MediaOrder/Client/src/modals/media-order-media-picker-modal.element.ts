@@ -14,7 +14,6 @@ import { createExtensionApiByAlias } from "@umbraco-cms/backoffice/extension-reg
 import { debounce, UmbPaginationManager } from "@umbraco-cms/backoffice/utils";
 import { observeMultiple } from "@umbraco-cms/backoffice/observable-api";
 import { UMB_CURRENT_USER_CONTEXT, type UmbCurrentUserContext } from "@umbraco-cms/backoffice/current-user";
-import { resolveMediaPickerStartLocation } from "./media-picker-start-location";
 import { UMB_PROPERTY_TYPE_BASED_PROPERTY_CONTEXT } from "@umbraco-cms/backoffice/content";
 import { UMB_VARIANT_CONTEXT } from "@umbraco-cms/backoffice/variant";
 import {
@@ -43,6 +42,7 @@ import type {
   MediaSortField,
 } from "../sorting/media-sort.model.js";
 import { formatMediaBytes } from "../utils/format-media-bytes.js";
+import { isInsideStartNodes, mediaPickerStartCandidates, trimToStartNode } from "./media-picker-start-location.js";
 
 type PickerEntity = {
   name: string;
@@ -56,6 +56,8 @@ type PickerItem = {
   name: string;
   entityType: string;
   hasChildren: boolean;
+  /** Shown only as the way to one of the user's start nodes; it can be opened but not picked. */
+  noAccess?: boolean;
   createDate?: Date | string;
   mediaType: { unique: string; icon?: string; alias?: string };
   values?: Array<{ alias?: string; value?: unknown }>;
@@ -194,39 +196,7 @@ export class UmbfyMediaOrderMediaPickerModalElement extends UmbPickerModalBaseEl
       await this.#mediaAccessReady;
     }
 
-    const startNode = (this.data as { startNode?: { unique?: string } } | undefined)?.startNode;
-    const locationFromMemory = this.#getLocationFromMemory();
-    const { startUnique, rememberedUnique } = resolveMediaPickerStartLocation(
-      startNode?.unique,
-      locationFromMemory?.entity.unique,
-      this.#hasMediaRootAccess,
-      this.#mediaStartNodeUniques,
-    );
-    const uniques = [startUnique, rememberedUnique].filter(
-      (value): value is string => Boolean(value),
-    );
-
-    if (uniques.length > 0) {
-      const { data } = await this.#mediaItemRepository.requestItems(uniques);
-      const items = (data ?? []) as Array<{
-        unique: string;
-        name: string;
-        entityType: string;
-        mediaType?: { unique?: string };
-      }>;
-      this._startNode = items.find((item) => item.unique === startUnique);
-      const source =
-        items.find((item) => item.unique === rememberedUnique) ?? this._startNode;
-      if (source) {
-        this._currentMediaEntity = {
-          name: source.name,
-          unique: source.unique,
-          entityType: source.entityType,
-          mediaType: { unique: source.mediaType?.unique },
-        };
-        this._searchFrom = { unique: source.unique, entityType: source.entityType };
-      }
-    }
+    await this.#openStartLocation();
 
     const rememberedView = this.#getViewFromMemory();
     if (rememberedView === "cards" || rememberedView === "table") {
@@ -252,37 +222,62 @@ export class UmbfyMediaOrderMediaPickerModalElement extends UmbPickerModalBaseEl
     persistSortState(this._configuration, initial, capabilities);
   }
 
-  async #checkMediaAccess() {
-    if (this.#hasMediaRootAccess) {
-      this._noAccess = false;
-      return;
-    }
-
-    if (this.#mediaStartNodeUniques.length === 0) {
-      this._noAccess = true;
-      return;
-    }
-
-    const unique = this._currentMediaEntity.unique;
-    if (unique === null) {
-      this._noAccess = true;
-      return;
-    }
-
-    if (this.#mediaStartNodeUniques.includes(unique)) {
-      this._noAccess = false;
-      return;
-    }
-
-    const { data } = await this.#mediaTreeRepository.requestTreeItemAncestors({
-      treeItem: { unique, entityType: this._currentMediaEntity.entityType },
+  async #openStartLocation() {
+    const configured = (this.data as { startNode?: { unique?: string } } | undefined)?.startNode?.unique;
+    const candidates = mediaPickerStartCandidates({
+      configured,
+      remembered: this.#getLocationFromMemory()?.entity.unique,
+      hasMediaRootAccess: this.#hasMediaRootAccess,
+      startNodes: this.#mediaStartNodeUniques,
     });
-    if (this._currentMediaEntity.unique !== unique) {
+    if (!candidates.length) {
       return;
     }
 
-    const path = ((data as Array<{ unique: string }> | undefined) ?? []).map((item) => item.unique);
-    this._noAccess = ![unique, ...path].some((id) => this.#mediaStartNodeUniques.includes(id));
+    const { data } = await this.#mediaItemRepository.requestItems([...new Set(candidates.map((c) => c.unique))]);
+    const items = (data ?? []) as Array<{
+      unique: string;
+      name: string;
+      entityType: string;
+      mediaType?: { unique?: string };
+    }>;
+    this._startNode = items.find((item) => item.unique === configured);
+
+    for (const candidate of candidates) {
+      const item = items.find((i) => i.unique === candidate.unique);
+      if (!item || (candidate.checkAccess && !(await this.#isInsideStartNodes(item)))) {
+        continue;
+      }
+      this._currentMediaEntity = {
+        name: item.name,
+        unique: item.unique,
+        entityType: item.entityType,
+        mediaType: { unique: item.mediaType?.unique },
+      };
+      this._searchFrom = { unique: item.unique, entityType: item.entityType };
+      return;
+    }
+  }
+
+  /** True when the user may use this folder: it is one of their start nodes or below one. */
+  async #isInsideStartNodes(entity: { unique: string | null; entityType: string }): Promise<boolean> {
+    const { unique, entityType } = entity;
+    const isInside = (ancestors: string[]) =>
+      isInsideStartNodes(unique, ancestors, this.#hasMediaRootAccess, this.#mediaStartNodeUniques);
+    if (unique === null || isInside([]) || !this.#mediaStartNodeUniques.length) {
+      return isInside([]);
+    }
+
+    const { data } = await this.#mediaTreeRepository.requestTreeItemAncestors({ treeItem: { unique, entityType } });
+    return isInside(((data as Array<{ unique: string }> | undefined) ?? []).map((item) => item.unique));
+  }
+
+  async #checkMediaAccess() {
+    const entity = this._currentMediaEntity;
+    const inside = await this.#isInsideStartNodes(entity);
+    if (this._currentMediaEntity === entity) {
+      this._noAccess = !inside;
+    }
   }
 
   async #loadFolderTypes() {
@@ -303,34 +298,69 @@ export class UmbfyMediaOrderMediaPickerModalElement extends UmbPickerModalBaseEl
   }
 
   async #loadChildren() {
-    const repository = await this.#ensureCollectionRepository();
-    const key = `${this._currentMediaEntity.entityType}:${this._currentMediaEntity.unique}`;
+    const entity = this._currentMediaEntity;
+    const key = `${entity.entityType}:${entity.unique}`;
     let pagination = this.#pagingMap.get(key);
     if (!pagination) {
       pagination = new UmbPaginationManager();
       pagination.setPageSize(100);
       this.#pagingMap.set(key, pagination);
     }
+    const paging = { skip: pagination.getSkip(), take: pagination.getPageSize() };
 
+    // The collection API refuses anything outside the user's start nodes, including the Media root. There the tree API
+    // decides what is listed, exactly as in the native picker: the way to the start nodes, or everything when the
+    // property's data type ignores user start nodes.
+    const page = (await this.#isInsideStartNodes(entity))
+      ? await this.#requestCollectionPage(entity, paging)
+      : await this.#requestTreePage(entity, paging);
+    if (this._currentMediaEntity !== entity) {
+      return; // Navigated on while this was loading.
+    }
+
+    this._currentChildren = page.items;
+    pagination.setTotalItems(page.total);
+    this._currentPage = pagination.getCurrentPageNumber();
+    this._currentTotalPages = pagination.getTotalPages();
+  }
+
+  async #requestCollectionPage(entity: PickerEntity, paging: { skip: number; take: number }) {
+    const repository = await this.#ensureCollectionRepository();
     // Do not pass the Media Picker property data type as dataTypeId — that id is not a
     // List View. Native collection APIs then fail (empty grid) when sorting by name.
     const { data, error } = await repository.requestCollection({
-      unique: this._currentMediaEntity.unique ?? undefined,
+      unique: entity.unique ?? undefined,
       orderBy: this._field,
       orderDirection: this._direction,
-      skip: pagination.getSkip(),
-      take: pagination.getPageSize(),
+      ...paging,
     });
-
     if (error || !data) {
       console.error("[UMBFY.MediaOrder] Media picker collection request failed", error);
-      return;
+      return { items: [], total: 0 };
     }
+    return { items: data.items.map((item) => this.#mapCollectionItem(item)), total: data.total ?? 0 };
+  }
 
-    this._currentChildren = data.items.map((item) => this.#mapCollectionItem(item));
-    pagination.setTotalItems(data.total ?? 0);
-    this._currentPage = pagination.getCurrentPageNumber();
-    this._currentTotalPages = pagination.getTotalPages();
+  /** The tree has its own order and no file sizes, so each page is sorted here by name or date. */
+  async #requestTreePage(entity: PickerEntity, paging: { skip: number; take: number }) {
+    const { data, error } = await this.#mediaTreeRepository.requestTreeItemsOf({
+      parent: { unique: entity.unique, entityType: entity.entityType },
+      dataType: this.#dataType?.unique ? { unique: this.#dataType.unique } : undefined,
+      ...paging,
+    } as Parameters<UmbMediaTreeRepository["requestTreeItemsOf"]>[0]);
+    if (error || !data) {
+      console.error("[UMBFY.MediaOrder] Media picker tree request failed", error);
+      return { items: [], total: 0 };
+    }
+    const items = data.items.map((item) => ({
+      ...this.#mapSearchItem(item as unknown as Record<string, unknown>),
+      noAccess: item.noAccess,
+    }));
+    return { items: this.#sortClient(items), total: data.total ?? 0 };
+  }
+
+  #isSelectable(item: PickerItem) {
+    return !item.noAccess && this._selectableFilter(item);
   }
 
   #mapCollectionItem(item: Record<string, unknown>): PickerItem {
@@ -532,10 +562,7 @@ export class UmbfyMediaOrderMediaPickerModalElement extends UmbPickerModalBaseEl
         entityType: this._currentMediaEntity.entityType,
       },
     ];
-    const startIndex = this._startNode && !this.#hasMediaRootAccess
-      ? path.findIndex((item) => item.unique === this._startNode?.unique)
-      : -1;
-    this._ancestors = startIndex >= 0 ? path.slice(startIndex) : path;
+    this._ancestors = trimToStartNode(path, this._startNode?.unique);
   }
 
   #onBreadcrumbClick(entity: PickerEntity) {
@@ -815,7 +842,7 @@ export class UmbfyMediaOrderMediaPickerModalElement extends UmbPickerModalBaseEl
 
   #renderCard(item: PickerItem) {
     const canNavigate = this.#canNavigate(item);
-    const selectable = this._selectableFilter(item);
+    const selectable = this.#isSelectable(item);
     const disabled = !(selectable || canNavigate);
     const size = this.#size(item);
     const selection = (this.value as { selection?: string[] } | undefined)?.selection ?? [];
@@ -848,7 +875,7 @@ export class UmbfyMediaOrderMediaPickerModalElement extends UmbPickerModalBaseEl
   #renderTable(items: PickerItem[]) {
     const tableItems = items.map((item) => {
       const canNavigate = this.#canNavigate(item);
-      const selectable = this._selectableFilter(item);
+      const selectable = this.#isSelectable(item);
       const selectableInTable = this._isSelectionMode ? selectable : !canNavigate && selectable;
       const size = this.#size(item);
 

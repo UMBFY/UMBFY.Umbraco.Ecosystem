@@ -1,25 +1,50 @@
 import { describe, expect, it } from "vitest";
-import { resolveMediaPickerStartLocation } from "./media-picker-start-location";
+import { isInsideStartNodes, mediaPickerStartCandidates, trimToStartNode } from "./media-picker-start-location.js";
+
+const uniques = (options: Partial<Parameters<typeof mediaPickerStartCandidates>[0]>) =>
+  mediaPickerStartCandidates({ hasMediaRootAccess: false, startNodes: [], ...options }).map((c) => c.unique);
 
 describe("media picker initial location", () => {
-  it("opens the first assigned folder when Media root access is denied", () => {
-    expect(resolveMediaPickerStartLocation(undefined, undefined, false, ["test-folder", "other-folder"])).toEqual({
-      startUnique: "test-folder",
-      rememberedUnique: undefined,
-    });
+  it("opens the assigned folder when Media root access is denied", () => {
+    expect(uniques({ startNodes: ["team"] })).toEqual(["team"]);
   });
 
-  it("does not reopen another user's remembered folder for a restricted user", () => {
-    expect(resolveMediaPickerStartLocation(undefined, "previous-user-folder", false, ["test-folder"])).toEqual({
-      startUnique: "test-folder",
-      rememberedUnique: undefined,
-    });
+  it("opens at the root, which lists every assigned folder, when there are several", () => {
+    expect(uniques({ startNodes: ["team", "press"] })).toEqual([]);
   });
 
-  it("preserves an explicit start node and unrestricted picker memory", () => {
-    expect(resolveMediaPickerStartLocation("configured-folder", "remembered-folder", true, [])).toEqual({
-      startUnique: "configured-folder",
-      rememberedUnique: "remembered-folder",
-    });
+  it("only reopens a remembered folder for a restricted user after checking access", () => {
+    expect(mediaPickerStartCandidates({ remembered: "last", hasMediaRootAccess: false, startNodes: ["team"] })).toEqual([
+      { unique: "last", checkAccess: true },
+      { unique: "team", checkAccess: false },
+    ]);
+    expect(mediaPickerStartCandidates({ remembered: "last", hasMediaRootAccess: true, startNodes: [] })).toEqual([
+      { unique: "last", checkAccess: false },
+    ]);
+  });
+
+  it("prefers the start node configured on the property over the user's own", () => {
+    expect(uniques({ configured: "configured", startNodes: ["team"] })).toEqual(["configured"]);
+    expect(uniques({ configured: "configured", hasMediaRootAccess: true })).toEqual(["configured"]);
+  });
+});
+
+describe("start node access", () => {
+  it("covers a start node and everything below it, not what is above or beside it", () => {
+    expect(isInsideStartNodes("team", ["shared"], false, ["team"])).toBe(true);
+    expect(isInsideStartNodes("sub", ["shared", "team"], false, ["team"])).toBe(true);
+    expect(isInsideStartNodes("shared", [], false, ["team"])).toBe(false);
+    expect(isInsideStartNodes("private", [], false, ["team"])).toBe(false);
+    expect(isInsideStartNodes(null, [], false, ["team"])).toBe(false);
+    expect(isInsideStartNodes(null, [], true, [])).toBe(true);
+  });
+});
+
+describe("breadcrumb", () => {
+  const path = [{ unique: null }, { unique: "shared" }, { unique: "team" }];
+  it("starts at the configured start node", () => {
+    expect(trimToStartNode(path, "team")).toEqual([{ unique: "team" }]);
+    expect(trimToStartNode(path)).toEqual(path);
+    expect(trimToStartNode(path, "elsewhere")).toEqual(path);
   });
 });
