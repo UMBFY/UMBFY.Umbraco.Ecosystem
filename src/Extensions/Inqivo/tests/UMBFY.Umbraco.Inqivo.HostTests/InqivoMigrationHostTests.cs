@@ -173,6 +173,40 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
     }
 
     [Fact]
+    public void FailedLeadErase_RollsBackLinksAndActivity()
+    {
+        QueuedWorkflow queued = CreateQueuedWorkflow();
+        var store = new NPocoLeadStore(host.Get<IScopeProvider>());
+        var lead = Success(store.CreateLead(queued.Access, "Independent opportunity"));
+        Assert.Equal(FormOperationStatus.Success, store.LinkSubmission(queued.Access, lead.Id, queued.Attempt.FormId, queued.Receipt.Id));
+        const string trigger = "inqivo_test_fail_lead_delete";
+        using (IScope setup = host.Get<IScopeProvider>().CreateScope())
+        {
+            string sql = host.UsesSqlServer
+                ? $"CREATE TRIGGER {trigger} ON umbfyInqivoLead AFTER DELETE AS BEGIN THROW 51000, 'Synthetic lead deletion failure', 1; END"
+                : $"CREATE TRIGGER {trigger} BEFORE DELETE ON umbfyInqivoLead BEGIN SELECT RAISE(ABORT, 'Synthetic lead deletion failure'); END";
+            setup.Database.Execute(sql);
+            setup.Complete();
+        }
+        try
+        {
+            Assert.ThrowsAny<Exception>(() => store.DeleteLead(queued.Access, lead.Id, lead.Revision));
+            Assert.Equal(1, CountAssociations(queued.Receipt.Id));
+            Assert.Single(store.History(queued.Access, lead.Id, 1, 20).Items);
+            Assert.Equal(lead.Id, Success(store.GetLead(queued.Access, lead.Id)).Id);
+            Assert.Equal(queued.Receipt.Id, Assert.Single(ReadSubmissions(queued.Attempt.FormId)).Id);
+        }
+        finally
+        {
+            using IScope cleanup = host.Get<IScopeProvider>().CreateScope();
+            cleanup.Database.Execute($"DROP TRIGGER {trigger}");
+            cleanup.Complete();
+        }
+        Assert.Equal(FormOperationStatus.Success, store.DeleteLead(queued.Access, lead.Id, lead.Revision));
+        Assert.Equal(0, CountAssociations(queued.Receipt.Id));
+    }
+
+    [Fact]
     public async Task LeadManagement_ApplicationRequiresIndependentGrantsAndSubmissionRead()
     {
         FormSiteAccess access = NewAccess();

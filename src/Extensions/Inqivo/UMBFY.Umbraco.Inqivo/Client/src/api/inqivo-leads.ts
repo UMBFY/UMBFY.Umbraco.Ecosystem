@@ -19,7 +19,8 @@ export class InqivoLeadsApi {
     const token = await this.config.token();
     signal.throwIfAborted();
     if (!token) throw new FormsError("unauthorized");
-    const response = await this.fetchImpl(`${(this.config.base ?? "").replace(/\/$/, "")}${PATH}${path}`, {
+    const fetchImpl = this.fetchImpl;
+    const response = await fetchImpl(`${(this.config.base ?? "").replace(/\/$/, "")}${PATH}${path}`, {
       method: payload ? "POST" : "GET", credentials: this.config.credentials ?? "include", cache: "no-store", signal,
       headers: { Accept: "application/json", Authorization: `Bearer ${token}`, ...(payload ? { "Content-Type": "application/json" } : {}) },
       ...(payload ? { body: JSON.stringify(payload) } : {}),

@@ -252,7 +252,7 @@ WHERE l.id = @0 AND l.siteRootKey = @1 AND (l.contactId IS NULL OR c.id IS NOT N
     public FormPage<InqivoContactDto> ListContacts(FormSiteAccess access, int page, int size, string search)
     {
         CheckAccess(access);
-        var sql = new Sql($@"SELECT * FROM {Contacts} WHERE siteRootKey = @0
+        var sql = new Sql($@"SELECT id, displayName, updatedUtc FROM {Contacts} WHERE siteRootKey = @0
 AND LOWER(displayName) LIKE LOWER(@1) ESCAPE '~' ORDER BY displayName, id", access.SiteRootKey, SearchPattern(search));
         using IScope scope = scopeProvider.CreateScope();
         Page<InqivoContactDto> rows = scope.Database.Page<InqivoContactDto>(page, size, sql);
@@ -299,7 +299,7 @@ AND l.status BETWEEN 0 AND 4 AND l.revision > 0 AND LOWER(l.displayName) LIKE LO
         DateTime next = now > row.UpdatedUtc.AddMilliseconds(10) ? now : row.UpdatedUtc.AddMilliseconds(10);
         int updated = scope.Database.Execute($@"UPDATE {Contacts}
 SET displayName = @0, email = @1, phone = @2, updatedUtc = @3 WHERE id = @4 AND siteRootKey = @5",
-            displayName.Trim(), OptionalText(email), OptionalText(phone), next, id, access.SiteRootKey);
+            displayName.Trim(), (object?)OptionalText(email) ?? DBNull.Value, (object?)OptionalText(phone) ?? DBNull.Value, next, id, access.SiteRootKey);
         if (updated != 1)
             return new(FormOperationStatus.Conflict);
         var saved = ReadContact(scope, access, id);
@@ -336,7 +336,7 @@ SET displayName = @0, email = @1, phone = @2, updatedUtc = @3 WHERE id = @4 AND 
         int updated = scope.Database.Execute($@"UPDATE {Leads}
 SET displayName = @0, contactId = @1, status = @2, revision = revision + 1, updatedUtc = @3
 WHERE id = @4 AND siteRootKey = @5 AND revision = @6",
-            displayName.Trim(), contactId, (int)status, now, id, access.SiteRootKey, expectedRevision);
+            displayName.Trim(), (object?)contactId ?? DBNull.Value, (int)status, now, id, access.SiteRootKey, expectedRevision);
         if (updated != 1)
             return new(FormOperationStatus.Conflict);
         row.DisplayName = displayName.Trim();
