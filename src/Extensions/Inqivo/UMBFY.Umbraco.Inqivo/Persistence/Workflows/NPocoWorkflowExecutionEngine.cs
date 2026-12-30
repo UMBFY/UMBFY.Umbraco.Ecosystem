@@ -289,11 +289,11 @@ WHERE s.id = @0 AND v.formId = @1", execution.SubmissionId, formId));
 
     private static void SetStep(IScope scope, Guid id, WorkflowRunState state, int attempts, DateTime now, DateTime? completed, WorkflowFailureCode? code) =>
         RequireOne(scope.Database.Execute($"UPDATE {Steps} SET status = @0, attemptCount = @1, updatedUtc = @2, completedUtc = @3, failureCode = @4 WHERE id = @5",
-            (int)state, attempts, now, completed, (int?)code, id));
+            (int)state, attempts, now, (object?)completed ?? DBNull.Value, (object?)(int?)code ?? DBNull.Value, id));
 
     private static void SetExecution(IScope scope, Guid id, WorkflowRunState state, int attempts, DateTime now, DateTime? completed, WorkflowFailureCode? code) =>
         RequireOne(scope.Database.Execute($"UPDATE {Executions} SET status = @0, attemptCount = @1, updatedUtc = @2, completedUtc = @3, failureCode = @4 WHERE id = @5",
-            (int)state, attempts, now, completed, (int?)code, id));
+            (int)state, attempts, now, (object?)completed ?? DBNull.Value, (object?)(int?)code ?? DBNull.Value, id));
 
     private static void ReleaseQueue(IScope scope, Guid id, DateTime available) =>
         RequireOne(scope.Database.Execute($"UPDATE {Outbox} SET availableUtc = @0, leaseToken = NULL, leaseExpiresUtc = NULL WHERE id = @1", available, id));
