@@ -53,14 +53,16 @@ jobs:
           $channel = '${{ matrix.channel }}'
           $hostProject = 'src/Platform/UMBFY.Umbraco.Web/UMBFY.Umbraco.Web.csproj'
           # Validate actual MSBuild evaluation, not just the textual Condition.
-          $default = dotnet msbuild $hostProject -nologo "-p:UmbracoChannel=$channel" '-getProperty:NuGetLockFilePath,BaseOutputPath,BaseIntermediateOutputPath' '-getItem:ProjectReference'
+          $default = dotnet msbuild $hostProject -nologo "-p:UmbracoChannel=$channel" '-getProperty:NuGetLockFilePath,BaseOutputPath,BaseIntermediateOutputPath' '-getItem:ProjectReference,PackageVersion'
           if ($LASTEXITCODE -ne 0) { throw 'Default host evaluation failed.' }
-          $preview = dotnet msbuild $hostProject -nologo "-p:UmbracoChannel=$channel" -p:IncludeInqivoPreview=true '-getProperty:NuGetLockFilePath,BaseOutputPath,BaseIntermediateOutputPath' '-getItem:ProjectReference'
+          $preview = dotnet msbuild $hostProject -nologo "-p:UmbracoChannel=$channel" -p:IncludeInqivoPreview=true '-getProperty:NuGetLockFilePath,BaseOutputPath,BaseIntermediateOutputPath' '-getItem:ProjectReference,PackageVersion'
           if ($LASTEXITCODE -ne 0) { throw 'Preview host evaluation failed.' }
           $normalGraph = $default | Out-String | ConvertFrom-Json
           $previewGraph = $preview | Out-String | ConvertFrom-Json
           if (@($normalGraph.Items.ProjectReference | Where-Object Identity -match 'Inqivo.*\.csproj$').Count -ne 0 -or
               @($previewGraph.Items.ProjectReference | Where-Object Identity -match 'Inqivo.*\.csproj$').Count -ne 1 -or
+              @($normalGraph.Items.PackageVersion | Where-Object Identity -eq 'Umbraco.Cms.Web.Website').Count -ne 0 -or
+              @($previewGraph.Items.PackageVersion | Where-Object Identity -eq 'Umbraco.Cms.Web.Website').Count -ne 1 -or
               (Split-Path -Leaf $normalGraph.Properties.NuGetLockFilePath) -ne "packages.$channel.lock.json" -or
               (Split-Path -Leaf $previewGraph.Properties.NuGetLockFilePath) -ne "packages.inqivo.$channel.lock.json" -or
               $normalGraph.Properties.BaseOutputPath -eq $previewGraph.Properties.BaseOutputPath -or
