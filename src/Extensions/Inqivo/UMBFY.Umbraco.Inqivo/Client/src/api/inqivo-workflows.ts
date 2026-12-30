@@ -14,6 +14,20 @@ export interface WorkflowDesigner {
 }
 export interface WorkflowVersion { id: string; formVersionId: string; versionNumber: number }
 
+export type WorkflowExecutionState = "pending" | "running" | "succeeded" | "deadLettered";
+export type WorkflowFailureCode = "retryable" | "permanent" | "attemptsExhausted" | "invalidStoredDefinition";
+export interface WorkflowExecution {
+  id: string; formVersionNumber: number; workflowVersionNumber: number; state: WorkflowExecutionState;
+  attemptCount: number; createdUtc: string; updatedUtc: string; completedUtc: string | null; failureCode: WorkflowFailureCode | null;
+}
+export interface WorkflowExecutionStep {
+  number: number; providerAlias: string | null; state: WorkflowExecutionState; attemptCount: number;
+  updatedUtc: string; completedUtc: string | null; failureCode: WorkflowFailureCode | null;
+}
+export interface WorkflowExecutionDetail { execution: WorkflowExecution; configurationAvailable: boolean; steps: WorkflowExecutionStep[] }
+export interface WorkflowExecutionPage { total: number; items: WorkflowExecution[] }
+export interface WorkflowExecutionFilters { state?: WorkflowExecutionState; executionId?: string; from?: string; before?: string }
+
 export class InqivoWorkflowsApi {
   constructor(private readonly config: InqivoAuthConfig, private readonly fetchImpl: typeof fetch = fetch) {}
   async #request<T>(path: string, signal: AbortSignal, payload?: object): Promise<T> {
@@ -38,6 +52,17 @@ export class InqivoWorkflowsApi {
 
   get(root: string, formId: string, signal: AbortSignal) {
     return this.#request<WorkflowDesigner>(formPath(root, formId), signal);
+  }
+  executions(root: string, formId: string, page: number, pageSize: number, filters: WorkflowExecutionFilters, signal: AbortSignal) {
+    const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+    if (filters.state) query.set("state", filters.state);
+    if (filters.executionId) query.set("executionId", filters.executionId);
+    if (filters.from) query.set("from", filters.from);
+    if (filters.before) query.set("before", filters.before);
+    return this.#request<WorkflowExecutionPage>(formPath(root, formId) + "/executions?" + query.toString(), signal);
+  }
+  execution(root: string, formId: string, executionId: string, signal: AbortSignal) {
+    return this.#request<WorkflowExecutionDetail>(formPath(root, formId) + "/executions/" + encodeURIComponent(executionId), signal);
   }
   publish(root: string, formId: string, formVersionId: string, expectedWorkflowVersion: number, actions: WorkflowAction[], signal: AbortSignal) {
     return this.#request<WorkflowVersion>(formPath(root, formId) + "/publish", signal, { formVersionId, expectedWorkflowVersion, actions });

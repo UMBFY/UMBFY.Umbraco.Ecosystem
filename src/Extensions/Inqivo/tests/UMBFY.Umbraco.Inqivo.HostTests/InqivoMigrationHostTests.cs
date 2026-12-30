@@ -460,25 +460,40 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
             [WorkflowAccessResolver.ManageGroupKeysPath + ":1"] = deniedSection.Groups.Single().Key.ToString(),
             [WorkflowAccessResolver.ViewGroupKeysPath + ":2"] = deniedBrowse.Groups.Single().Key.ToString(),
             [WorkflowAccessResolver.ManageGroupKeysPath + ":2"] = deniedBrowse.Groups.Single().Key.ToString(),
+            [WorkflowDiagnosticsAccessResolver.GroupKeysPath + ":0"] = allowed.Groups.Single().Key.ToString(),
+            [WorkflowDiagnosticsAccessResolver.GroupKeysPath + ":1"] = deniedSection.Groups.Single().Key.ToString(),
+            [WorkflowDiagnosticsAccessResolver.GroupKeysPath + ":2"] = deniedBrowse.Groups.Single().Key.ToString(),
         }).Build();
         var workflows = new WorkflowAccessResolver(accessor, configuration, resolver);
+        var diagnostics = new WorkflowDiagnosticsAccessResolver(accessor, configuration, workflows);
+        Assert.Equal(resolved, await diagnostics.ResolveAsync(rootA.Key, default));
+        Assert.Null(await diagnostics.ResolveAsync(rootB.Key, default));
+        configuration[WorkflowDiagnosticsAccessResolver.GroupKeysPath + ":0"] = Guid.NewGuid().ToString();
+        Assert.Null(await diagnostics.ResolveAsync(rootA.Key, default));
+        configuration[WorkflowDiagnosticsAccessResolver.GroupKeysPath + ":0"] = "invalid";
+        Assert.Null(await diagnostics.ResolveAsync(rootA.Key, default));
+        configuration[WorkflowDiagnosticsAccessResolver.GroupKeysPath + ":0"] = allowed.Groups.Single().Key.ToString();
         Assert.Equal(resolved, await workflows.ResolveViewAsync(rootA.Key, default));
         Assert.Equal(resolved, await workflows.ResolveManageAsync(rootA.Key, default));
         Assert.Null(await workflows.ResolveManageAsync(rootB.Key, default));
         configuration[WorkflowAccessResolver.ManageGroupKeysPath + ":0"] = Guid.NewGuid().ToString();
         Assert.Equal(resolved, await workflows.ResolveViewAsync(rootA.Key, default));
         Assert.Null(await workflows.ResolveManageAsync(rootA.Key, default));
+        Assert.Equal(resolved, await diagnostics.ResolveAsync(rootA.Key, default));
         configuration[WorkflowAccessResolver.ManageGroupKeysPath + ":0"] = allowed.Groups.Single().Key.ToString();
         configuration[WorkflowAccessResolver.ViewGroupKeysPath + ":0"] = "not-a-group";
+        Assert.Null(await diagnostics.ResolveAsync(rootA.Key, default));
         Assert.Null(await workflows.ResolveViewAsync(rootA.Key, default));
         Assert.Null(await workflows.ResolveManageAsync(rootA.Key, default));
         configuration[WorkflowAccessResolver.ViewGroupKeysPath + ":0"] = allowed.Groups.Single().Key.ToString();
 
         accessor.BackOfficeSecurity = new TestSecurity(deniedSection);
+        Assert.Null(await diagnostics.ResolveAsync(rootA.Key, default));
         Assert.Null(await workflows.ResolveViewAsync(rootA.Key, default));
         Assert.Null(await workflows.ResolveManageAsync(rootA.Key, default));
         Assert.Null(await resolver.ResolveAsync(rootA.Key));
         accessor.BackOfficeSecurity = new TestSecurity(deniedBrowse);
+        Assert.Null(await diagnostics.ResolveAsync(rootA.Key, default));
         Assert.Null(await workflows.ResolveViewAsync(rootA.Key, default));
         Assert.Null(await workflows.ResolveManageAsync(rootA.Key, default));
         Assert.Null(await resolver.ResolveAsync(rootA.Key));
@@ -1726,6 +1741,124 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
             using var body = System.Text.Json.JsonDocument.Parse(invalid);
             Assert.False(UMBFY.Umbraco.Inqivo.Api.Management.WorkflowManagementMapper.TryParse(body.RootElement, out _, out _));
         }
+    }
+
+
+    [Fact]
+    public async Task WorkflowDiagnostics_IsFormScopedReadOnlyRedactedAndErasureAware()
+    {
+        QueuedWorkflow queued = CreateQueuedWorkflow();
+        QueuedWorkflow foreign = CreateQueuedWorkflow();
+        Guid formId = queued.Attempt.FormId;
+        var store = new NPocoWorkflowDiagnosticsStore(host.Get<IScopeProvider>(), queued.Catalog);
+        var grants = new DiagnosticsGrant();
+        var service = new WorkflowDiagnostics(grants, store);
+        Assert.Equal(FormOperationStatus.Forbidden, (await service.ListAsync(queued.Access.SiteRootKey, formId, new(), default)).Status);
+        grants.Access = queued.Access;
+        Assert.Equal(FormOperationStatus.Forbidden, (await service.DetailAsync(foreign.Access.SiteRootKey, formId, queued.ExecutionId, default)).Status);
+        Assert.Equal(FormOperationStatus.Invalid, (await service.ListAsync(queued.Access.SiteRootKey, formId, new(PageSize: 101), default)).Status);
+        Assert.Equal(FormOperationStatus.Invalid, (await service.ListAsync(queued.Access.SiteRootKey, formId, new(State: (WorkflowRunState)99), default)).Status);
+        Assert.Equal(FormOperationStatus.NotFound, store.List(queued.Access, foreign.Attempt.FormId, new()).Status);
+        Assert.Equal(FormOperationStatus.NotFound, store.Detail(queued.Access, formId, foreign.ExecutionId).Status);
+        Assert.Equal(FormOperationStatus.NotFound, store.Detail(foreign.Access, formId, queued.ExecutionId).Status);
+
+        WorkflowExecutionSummary pending = Assert.Single(Success(await service.ListAsync(queued.Access.SiteRootKey, formId, new(), default)).Items);
+        Assert.Equal(queued.ExecutionId, pending.Id);
+        Assert.Equal(WorkflowRunState.Pending, pending.State);
+        Assert.Equal(0, pending.AttemptCount);
+        Assert.Empty(Success(store.List(queued.Access, formId, new(State: WorkflowRunState.Succeeded))).Items);
+        Assert.Empty(Success(store.List(queued.Access, formId, new(ExecutionId: Guid.NewGuid()))).Items);
+        Assert.Equal(queued.ExecutionId, Assert.Single(Success(store.List(queued.Access, formId, new(ExecutionId: queued.ExecutionId))).Items).Id);
+        Assert.Empty(Success(store.List(queued.Access, formId, new(Page: 2, PageSize: 1))).Items);
+        Assert.Empty(Success(store.List(queued.Access, formId, new(From: DateOnly.FromDateTime(queued.Receipt.AcceptedUtc).AddDays(1)))).Items);
+        Assert.Equal(2, Success(store.Detail(queued.Access, formId, queued.ExecutionId)).Steps.Count);
+
+        var clock = new ManualWorkflowClock(queued.Receipt.AcceptedUtc);
+        var engine = NewEngine(queued, clock);
+        WorkflowLease lease = Assert.IsType<WorkflowLease>(engine.TryClaimDue(queued.Access.SiteRootKey));
+        WorkflowExecutionDetail running = Success(store.Detail(queued.Access, formId, queued.ExecutionId));
+        Assert.Equal(WorkflowRunState.Running, running.Execution.State);
+        Assert.Equal(1, running.Execution.AttemptCount);
+        Assert.True(running.ConfigurationAvailable);
+        Assert.Equal("test-action", running.Steps[0].ProviderAlias);
+        Assert.Equal(WorkflowRunState.Running, running.Steps[0].State);
+        string json = System.Text.Json.JsonSerializer.Serialize(UMBFY.Umbraco.Inqivo.Api.Management.WorkflowExecutionMapper.Detail(running));
+        Assert.DoesNotContain(queued.Receipt.Id.ToString(), json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(lease.Token.ToString(), json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("SubmissionId", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("DefinitionJson", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Bindings", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Sample", json, StringComparison.OrdinalIgnoreCase);
+
+        Assert.Equal(WorkflowProcessResult.RetryScheduled, engine.ProcessClaim(lease, _ => WorkflowStepOutcome.RetryableFailure));
+        WorkflowExecutionDetail retry = Success(store.Detail(queued.Access, formId, queued.ExecutionId));
+        Assert.Equal(WorkflowRunState.Pending, retry.Execution.State);
+        Assert.Equal(WorkflowFailureCode.Retryable, retry.Execution.FailureCode);
+        clock.Advance(TimeSpan.FromSeconds(30));
+        Assert.Equal(WorkflowProcessResult.DeadLettered, engine.ProcessNext(queued.Access.SiteRootKey, _ => WorkflowStepOutcome.PermanentFailure));
+        WorkflowExecutionDetail terminal = Success(store.Detail(queued.Access, formId, queued.ExecutionId));
+        Assert.Equal(WorkflowRunState.DeadLettered, terminal.Execution.State);
+        Assert.Equal(WorkflowFailureCode.Permanent, terminal.Execution.FailureCode);
+        Assert.NotNull(terminal.Execution.CompletedUtc);
+        Assert.Equal(WorkflowRunState.DeadLettered, terminal.Steps[0].State);
+        Assert.Equal(WorkflowRunState.Pending, terminal.Steps[1].State);
+        Assert.Null(ReadWorkflowQueue(queued.ExecutionId));
+
+        using IServiceScope services = host.Services.CreateScope();
+        IFormStore forms = services.ServiceProvider.GetRequiredService<IFormStore>();
+        _ = Success(forms.Publish(queued.Access, formId, 2));
+        _ = Success(forms.Archive(queued.Access, formId, 3));
+        WorkflowExecutionDetail historical = Success(store.Detail(queued.Access, formId, queued.ExecutionId));
+        Assert.Equal(1, historical.Execution.FormVersionNumber);
+        Assert.Equal(1, historical.Execution.WorkflowVersionNumber);
+        Assert.True(historical.ConfigurationAvailable);
+        // A corrupt cross-form version reference must not be exposed by list or detail, even though both FKs exist.
+        using (IScope scope = host.Get<IScopeProvider>().CreateScope())
+        {
+            scope.Database.Execute("UPDATE umbfyInqivoWorkflowExecution SET workflowVersionId = @0 WHERE id = @1", foreign.Version.Id, queued.ExecutionId);
+            scope.Complete();
+        }
+        Assert.Empty(Success(store.List(queued.Access, formId, new())).Items);
+        Assert.Equal(FormOperationStatus.NotFound, store.Detail(queued.Access, formId, queued.ExecutionId).Status);
+        using (IScope scope = host.Get<IScopeProvider>().CreateScope())
+        {
+            scope.Database.Execute("UPDATE umbfyInqivoWorkflowExecution SET workflowVersionId = @0 WHERE id = @1", queued.Version.Id, queued.ExecutionId);
+            scope.Complete();
+        }
+
+        var erases = new NPocoSubmissionErasureStore(host.Get<IScopeProvider>());
+        Assert.Equal(FormOperationStatus.Success, erases.Erase(queued.Access, formId, queued.Receipt.Id));
+        Assert.Empty(Success(store.List(queued.Access, formId, new())).Items);
+        Assert.Equal(FormOperationStatus.NotFound, store.Detail(queued.Access, formId, queued.ExecutionId).Status);
+        Assert.Equal(foreign.ExecutionId, Assert.Single(Success(store.List(foreign.Access, foreign.Attempt.FormId, new())).Items).Id);
+    }
+
+    [Fact]
+    public void WorkflowDiagnostics_RedactsInvalidHistoricalConfigurationAndReportsSuccess()
+    {
+        QueuedWorkflow queued = CreateQueuedWorkflow();
+        var store = new NPocoWorkflowDiagnosticsStore(host.Get<IScopeProvider>(), queued.Catalog);
+        var engine = NewEngine(queued, new ManualWorkflowClock(queued.Receipt.AcceptedUtc));
+        Assert.Equal(WorkflowProcessResult.Advanced, engine.ProcessNext(queued.Access.SiteRootKey, _ => WorkflowStepOutcome.Succeeded));
+        Assert.Equal(WorkflowProcessResult.Completed, engine.ProcessNext(queued.Access.SiteRootKey, _ => WorkflowStepOutcome.Succeeded));
+        Assert.Equal(WorkflowRunState.Succeeded, Success(store.Detail(queued.Access, queued.Attempt.FormId, queued.ExecutionId)).Execution.State);
+        using (IScope scope = host.Get<IScopeProvider>().CreateScope())
+        {
+            scope.Database.Execute("UPDATE umbfyInqivoWorkflowVersion SET definitionJson = @0 WHERE id = @1", "corrupt-private-text", queued.Version.Id);
+            scope.Complete();
+        }
+        WorkflowExecutionDetail result = Success(store.Detail(queued.Access, queued.Attempt.FormId, queued.ExecutionId));
+        Assert.False(result.ConfigurationAvailable);
+        Assert.All(result.Steps, step => Assert.Null(step.ProviderAlias));
+        Assert.Equal(WorkflowRunState.Succeeded, result.Execution.State);
+        string json = System.Text.Json.JsonSerializer.Serialize(UMBFY.Umbraco.Inqivo.Api.Management.WorkflowExecutionMapper.Detail(result));
+        Assert.DoesNotContain("corrupt-private-text", json, StringComparison.Ordinal);
+    }
+
+    private sealed class DiagnosticsGrant : IWorkflowDiagnosticsAccessResolver
+    {
+        public FormSiteAccess? Access { get; set; }
+        public Task<FormSiteAccess?> ResolveAsync(Guid root, CancellationToken ct) => Task.FromResult(Access);
     }
 
     private sealed class DesignerGrants : IWorkflowAccessResolver

@@ -4,6 +4,7 @@ import {
   INQIVO_FORMS_PATH,
   INQIVO_SUBMISSION_DETAILS_MODAL_ALIAS,
   INQIVO_WORKFLOW_ACTION_MODAL_ALIAS,
+  INQIVO_WORKFLOW_EXECUTION_MODAL_ALIAS,
 } from "./constants.js";
 
 export const manifests: Array<UmbExtensionManifest> = [
@@ -58,5 +59,11 @@ export const manifests: Array<UmbExtensionManifest> = [
     alias: INQIVO_WORKFLOW_ACTION_MODAL_ALIAS,
     name: "Inqivo workflow action sidebar",
     element: () => import("./ui/inqivo-workflow-action.modal.element.js"),
+  },
+  {
+    type: "modal",
+    alias: INQIVO_WORKFLOW_EXECUTION_MODAL_ALIAS,
+    name: "Inqivo workflow execution sidebar",
+    element: () => import("./ui/inqivo-workflow-execution.modal.element.js"),
   },
 ];

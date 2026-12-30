@@ -1009,3 +1009,119 @@ test("workflow designer scopes permissions, maps ordered actions in a sidebar an
   await expect(designer).toContainText("Workflow v2 disabled");
   expect((await read()).body).toMatchObject({ latestWorkflowVersion: 2, actions: [], deliveryEnabled: false });
 });
+
+
+test("workflow execution diagnostics are read-only, form-scoped, redacted and erased with their submission", async ({ page, browser, request }, testInfo) => {
+  const seed = await readSeed();
+  const workflowPath = "/umbraco/management/api/v1/umbfy/inqivo/workflows";
+  await login(page, scenarioEditor(seed, "allowed"));
+  const created = await management<FormDraft>(page, "/" + seed.homeKey, "POST", { displayName: "Workflow history demo", templateKey: "contact" });
+  expect(created.status).toBe(201);
+  const draft = created.body!;
+  const root = "/" + seed.homeKey + "/" + draft.summary.id;
+  const executions = root + "/executions";
+  type Execution = { id: string; formVersionNumber: number; workflowVersionNumber: number; state: string; attemptCount: number; createdUtc: string; failureCode: string | null };
+  const read = <T = unknown>(relative = executions) => management<T>(page, relative, "GET", undefined, workflowPath);
+  expect((await request.get(workflowPath + executions, { maxRedirects: 0 })).status()).toBe(401);
+  expect((await read()).body).toEqual({ total: 0, items: [] });
+  expect((await management(page, root + "/publish", "POST", { expectedRevision: 1 })).status).toBe(200);
+  const designer = await read<{ formVersionId: string }>(root);
+  const email = draft.definition.fields.find(field => field.kind === "email")!.id;
+  const name = draft.definition.fields.find(field => field.kind === "shortText")!.id;
+  expect((await management(page, root + "/publish", "POST", {
+    formVersionId: designer.body!.formVersionId, expectedWorkflowVersion: 0,
+    actions: [{ id: "b9999999-0000-4000-8000-000000000001", providerAlias: "confirmation-email", bindings: [{ name: "recipient", fieldId: email }] },
+      { id: "b9999999-0000-4000-8000-000000000002", providerAlias: "create-lead", bindings: [{ name: "name", fieldId: name }] }],
+  }, workflowPath)).status).toBe(200);
+  const visitorContext = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL });
+  try {
+    const visitor = await visitorContext.newPage();
+    await visitor.goto("/ci-article/?inqivoForm=" + draft.summary.id);
+    const region = visitor.locator(".inqivo-form");
+    await region.getByLabel("Name", { exact: false }).fill("Synthetic Workflow Visitor");
+    await region.getByLabel("Email", { exact: false }).fill("workflow-visitor@example.invalid");
+    await region.getByLabel("Message", { exact: false }).fill("Synthetic private workflow message");
+    const accepted = await Promise.all([visitor.waitForNavigation(), region.getByRole("button", { name: draft.definition.submitLabel, exact: true }).click()]);
+    expect(accepted[0]?.status()).toBe(200);
+    await expect(region.getByRole("status")).toContainText(draft.definition.successMessage);
+  } finally { await visitorContext.close(); }
+
+  const history = await read<{ total: number; items: Execution[] }>();
+  expect(history.status).toBe(200);
+  expect(history.cacheControl).toContain("no-store");
+  expect(history.body?.total).toBe(1);
+  const entry = history.body!.items[0];
+  expect(entry).toMatchObject({ formVersionNumber: 1, workflowVersionNumber: 1, state: "pending", attemptCount: 0, failureCode: null });
+  expect((await read(executions + "?state=succeeded")).body).toEqual({ total: 0, items: [] });
+  expect((await read(executions + "?executionId=" + entry.id)).body).toEqual(history.body);
+  expect((await read(executions + "?pageSize=101")).status).toBe(400);
+  expect((await read(executions + "?state=unknown")).status).toBe(400);
+  expect((await read("/" + foreignRoot + "/" + draft.summary.id + "/executions/" + entry.id)).status).toBe(403);
+  const unrelated = await management<FormDraft>(page, "/" + seed.homeKey, "POST", { displayName: "Unrelated diagnostics form", templateKey: "blank" });
+  expect(unrelated.status).toBe(201);
+  expect((await read("/" + seed.homeKey + "/" + unrelated.body!.summary.id + "/executions/" + entry.id)).status).toBe(404);
+  const details = await read<{ execution: Execution; configurationAvailable: boolean; steps: Array<{ providerAlias: string; state: string }> }>(executions + "/" + entry.id);
+  expect(details.status).toBe(200);
+  expect(details.cacheControl).toContain("no-store");
+  expect(details.body?.configurationAvailable).toBe(true);
+  expect(details.body?.steps.map(step => step.providerAlias)).toEqual(["confirmation-email", "create-lead"]);
+  expect(details.body?.steps.map(step => step.state)).toEqual(["pending", "pending"]);
+  const encoded = JSON.stringify(details.body);
+  for (const forbidden of ["workflow-visitor@example.invalid", "Synthetic Workflow Visitor", "Synthetic private workflow message", "submissionId", "leaseToken", "definitionJson", "bindings", "valuesJson"]) expect(encoded).not.toContain(forbidden);
+  expect((await management(page, executions + "/" + entry.id + "/retry", "POST", {}, workflowPath)).status).toBe(404);
+
+  await page.goto(formsViewPath + root);
+  await page.getByTestId("inqivo-form-tabs").getByRole("button", { name: "Workflows", exact: true }).click();
+  const workflow = page.getByTestId("inqivo-workflow-designer");
+  await workflow.getByRole("button", { name: "Execution history", exact: true }).click();
+  const historyView = page.getByTestId("inqivo-workflow-history");
+  const table = historyView.getByTestId("inqivo-workflow-history-table");
+  await expect(table).toContainText(entry.id);
+  await expect(table).toContainText("Pending");
+  await capture(page, testInfo, "workflow-execution-history");
+  await historyView.getByLabel("Execution status").selectOption("succeeded");
+  await historyView.getByRole("button", { name: "Apply filters", exact: true }).click();
+  await expect(historyView.getByTestId("inqivo-workflow-history-empty")).toBeVisible();
+  await historyView.getByLabel("Execution status").selectOption("pending");
+  await historyView.getByLabel("Search execution ID").fill(entry.id);
+  await historyView.getByRole("button", { name: "Apply filters", exact: true }).click();
+  await expect(table).toContainText(entry.id);
+  await table.getByRole("button", { name: "View execution " + entry.id, exact: true }).click();
+  const sidebar = page.locator("umbfy-inqivo-workflow-execution-modal");
+  await expect(sidebar.getByTestId("inqivo-workflow-execution-sidebar")).toBeVisible();
+  await expect(sidebar.getByTestId("inqivo-workflow-checkpoint")).toHaveCount(2);
+  await expect(sidebar).toContainText("Send confirmation email");
+  await expect(sidebar).toContainText("Create lead");
+  await expect(sidebar).not.toContainText("workflow-visitor@example.invalid");
+  await expect(sidebar.getByRole("button", { name: /retry/i })).toHaveCount(0);
+  await capture(page, testInfo, "workflow-execution-sidebar");
+  await sidebar.getByRole("button", { name: "Close execution", exact: true }).click();
+  await expect(sidebar).toHaveCount(0);
+  for (const scenario of ["readOnly", "formsOnly", "exportOnly"] as const) {
+    const context = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL });
+    try {
+      const limited = await context.newPage();
+      await login(limited, scenarioEditor(seed, scenario));
+      expect((await management(limited, executions, "GET", undefined, workflowPath)).status).toBe(403);
+      expect((await management(limited, executions + "/" + entry.id, "GET", undefined, workflowPath)).status).toBe(403);
+      if (scenario === "readOnly") {
+        // An existing workflow-view grant by itself does not authorize execution history.
+        await limited.goto(formsViewPath + root);
+        await limited.getByTestId("inqivo-form-tabs").getByRole("button", { name: "Workflows", exact: true }).click();
+        await limited.getByTestId("inqivo-workflow-designer").getByRole("button", { name: "Execution history", exact: true }).click();
+        const denied = limited.getByTestId("inqivo-workflow-history");
+        await expect(denied.getByRole("alert")).toContainText("You do not have permission");
+        await expect(denied.getByTestId("inqivo-workflow-history-table")).toHaveCount(0);
+        await capture(limited, testInfo, "workflow-execution-denied");
+      }
+    } finally { await context.close(); }
+  }
+  const records = await management<{ total: number; items: Array<{ id: string }> }>(page, "/" + seed.homeKey + "?formId=" + draft.summary.id, "GET", undefined, inboxPath);
+  expect(records.body?.total).toBe(1);
+  expect(encoded).not.toContain(records.body!.items[0].id);
+  expect((await management(page, "/" + seed.homeKey + "/" + records.body!.items[0].id + "/erase", "POST", { formId: draft.summary.id, confirmed: true }, inboxPath)).status).toBe(200);
+  expect((await read()).body).toEqual({ total: 0, items: [] });
+  expect((await read(executions + "/" + entry.id)).status).toBe(404);
+  await historyView.getByRole("button", { name: "Refresh execution history", exact: true }).click();
+  await expect(historyView.getByTestId("inqivo-workflow-history-empty")).toBeVisible();
+});

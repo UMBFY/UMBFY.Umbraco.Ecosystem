@@ -7,6 +7,7 @@ import { FormsError } from "../api/inqivo-forms.js";
 import { InqivoWorkflowsApi, workflowError, type WorkflowAction, type WorkflowDesigner } from "../api/inqivo-workflows.js";
 import { shiftWorkflowAction, validWorkflow, workflowActionName, workflowDirty, WORKFLOW_ACTION_LIMIT } from "../builder/workflow-builder.model.js";
 import { INQIVO_WORKFLOW_ACTION_MODAL } from "./inqivo-workflow-action.modal.token.js";
+import "./inqivo-workflow-history.element.js";
 
 export const WORKFLOW_OUTSTANDING_CHANGED = "umbfy-inqivo-workflow-outstanding-changed";
 
@@ -21,6 +22,7 @@ export class InqivoWorkflowsElement extends UmbLitElement {
   @state() private _blocked = false;
   @state() private _notice = "";
   @state() private _error = "";
+  @state() private _historyOpen = false;
   #scope = "";
   #owner?: AbortController;
   #request?: AbortController;
@@ -35,6 +37,7 @@ export class InqivoWorkflowsElement extends UmbLitElement {
     const scope = `${this.root}/${this.formId}`;
     if (scope === this.#scope) return;
     this.#scope = scope;
+    this._historyOpen = false;
     void this.#load();
   }
   override updated(): void {
@@ -199,7 +202,12 @@ export class InqivoWorkflowsElement extends UmbLitElement {
     const snapshot = this._snapshot;
     const canEdit = this.#ready;
     const valid = snapshot && validWorkflow(this._actions, snapshot.providers, snapshot.fields);
-    return html`<section data-testid="inqivo-workflow-designer" aria-label="Workflow designer">
+    return html`<section data-testid="inqivo-workflow-designer" aria-label="Workflow workspace">
+      <nav class="views" aria-label="Workflow views">
+        <button type="button" aria-pressed=${!this._historyOpen ? "true" : "false"} ?disabled=${!!this._busy || this._modalOpen} @click=${() => { this._historyOpen = false; }}>Designer</button>
+        <button type="button" aria-pressed=${this._historyOpen ? "true" : "false"} ?disabled=${!!this._busy || this._modalOpen} @click=${() => { this._historyOpen = true; }}>Execution history</button>
+      </nav>
+      <div class="designer" ?hidden=${this._historyOpen}>
       <header>
         <div><h2>Workflow</h2>
           ${snapshot ? html`<div class="metadata"><span class="status">${this.#status(snapshot)}</span>
@@ -247,12 +255,19 @@ export class InqivoWorkflowsElement extends UmbLitElement {
             ${!this._actions.length ? html`<p class="muted">No actions configured.</p>` : nothing}
           </div>`}
       ` : nothing}
+      </div>
+      ${this._historyOpen ? html`<umbfy-inqivo-workflow-history .root=${this.root} .formId=${this.formId}></umbfy-inqivo-workflow-history>` : nothing}
     </section>`;
   }
 
   static override styles = [UmbTextStyles, css`
     :host { display: block; min-width: 0; }
-    section { display: grid; gap: var(--uui-size-space-4); }
+    section, .designer { display: grid; gap: var(--uui-size-space-4); }
+    .designer[hidden] { display: none; }
+    .views { display: flex; gap: var(--uui-size-space-2); border-bottom: 1px solid var(--uui-color-divider); }
+    .views button { font: inherit; font-weight: 600; cursor: pointer; padding: var(--uui-size-space-3); color: var(--uui-color-text); border: 0; border-bottom: 2px solid transparent; background: transparent; }
+    .views button[aria-pressed="true"] { border-color: var(--uui-color-current-contrast, var(--uui-color-interactive)); }
+    .views button:focus-visible { outline: 2px solid var(--uui-color-focus); outline-offset: 2px; }
     header, .metadata, .actions, .action-row { display: flex; flex-wrap: wrap; gap: var(--uui-size-space-3); align-items: center; }
     header { justify-content: space-between; }
     h2, p { margin: 0; }
