@@ -275,3 +275,10 @@ public sealed class MediaImportDestinationRequest
 }
 
 public sealed record MediaImportDestinationResponse(Guid Key, string Name);
+
+/// <summary>Where an upload goes for the current user when nothing else was chosen.</summary>
+/// <param name="Key">The folder, or null for the Media root (only when <paramref name="CanUseRoot"/>).</param>
+/// <param name="Name">The folder's name, or null for the Media root.</param>
+/// <param name="IsFallback">True when the preferred folder is not open to this user and one of theirs is used instead.</param>
+/// <param name="CanUseRoot">True when the user may upload to the Media root.</param>
+public sealed record MediaImportDefaultDestinationResponse(Guid? Key, string? Name, bool IsFallback, bool CanUseRoot);

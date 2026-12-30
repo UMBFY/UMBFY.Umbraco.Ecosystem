@@ -22,7 +22,7 @@ public interface IFoundationMarkupRenderer
     /// the Header Builder (SK-08.7); the default keeps custom implementations of this interface compiling.
     /// </summary>
     string RenderNavigation(ResolvedNavigation nav, string? id, string label, string extraClasses) => RenderNavigation(nav, id);
-    string RenderBranding(BrandIdentity brand, bool preferAlternate = false);
+    string RenderBranding(BrandIdentity brand, bool preferAlternate = false, bool darkModeLogo = false);
     string RenderButtonGroup(UmbfyButtonGroupRenderModel model);
     string RenderSocialLinks(IReadOnlyList<ResolvedSocialLink> links);
     string RenderBreadcrumbs(BreadcrumbTrail trail);
@@ -128,7 +128,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         }
 
         sb.Append("<div class=\"umbfy-header__inner umbfy-container\">");
-        sb.Append(RenderBranding(model.Brand));
+        sb.Append(RenderBranding(model.Brand, darkModeLogo: true));
         if (model.ShowNavigation)
         {
             sb.Append("<button type=\"button\" class=\"umbfy-header__menu-toggle\" aria-expanded=\"false\" aria-controls=\"umbfy-mobile-nav\" data-umbfy-nav-toggle>");
@@ -937,20 +937,31 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
     private static bool UsesAlternateFooterLogo(SiteBuilder.Footers.FooterDesign? design) =>
         design?.Logo is null && design?.Background is not ("light" or "subtle");
 
-    public string RenderBranding(BrandIdentity brand, bool preferAlternate = false)
+    // darkModeLogo (the header): also render the site's Logo for Dark Backgrounds, which CSS shows instead of the
+    // logo while the theme's dark mode is on; only one of the two is ever displayed, so a screen reader reads one.
+    public string RenderBranding(BrandIdentity brand, bool preferAlternate = false, bool darkModeLogo = false)
     {
         ArgumentNullException.ThrowIfNull(brand);
         bool alternate = preferAlternate && !string.IsNullOrWhiteSpace(brand.AlternateLogoUrl);
         string? logo = alternate ? brand.AlternateLogoUrl : brand.LogoUrl;
         bool hasLogo = !string.IsNullOrWhiteSpace(logo);
+        bool darkLogo = darkModeLogo && !alternate && hasLogo && !string.IsNullOrWhiteSpace(brand.AlternateLogoUrl)
+                        && !string.Equals(brand.AlternateLogoUrl, logo, StringComparison.Ordinal);
         StringBuilder sb = new();
-        sb.Append("<a class=\"umbfy-brand umbfy-brand--").Append(E(brand.LogoSize)).Append("\" href=\"")
-            .Append(E(brand.HomeUrl ?? "/")).Append("\">");
+        sb.Append("<a class=\"umbfy-brand umbfy-brand--").Append(E(brand.LogoSize)).Append(darkLogo ? " umbfy-brand--has-dark-logo" : string.Empty)
+            .Append("\" href=\"").Append(E(brand.HomeUrl ?? "/")).Append("\">");
         if (hasLogo)
         {
             sb.Append("<img class=\"umbfy-brand__logo").Append(alternate ? " umbfy-brand__logo--alt" : string.Empty).Append("\" src=\"").Append(E(logo))
                 .Append("\" alt=\"").Append(E(brand.AltText ?? brand.TextFallback))
                 .Append("\" width=\"160\" height=\"40\" loading=\"eager\" decoding=\"async\" />");
+        }
+
+        if (darkLogo)
+        {
+            sb.Append("<img class=\"umbfy-brand__logo umbfy-brand__logo--dark-mode\" src=\"").Append(E(brand.AlternateLogoUrl))
+                .Append("\" alt=\"").Append(E(brand.AltText ?? brand.TextFallback))
+                .Append("\" width=\"160\" height=\"40\" loading=\"lazy\" decoding=\"async\" />");
         }
 
         // Site name when there is no logo, or beside the logo when the theme asks for it.

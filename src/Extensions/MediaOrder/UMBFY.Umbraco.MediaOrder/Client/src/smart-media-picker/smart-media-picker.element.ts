@@ -12,17 +12,18 @@ import { UMB_DOCUMENT_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/document
 import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
 import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import { UMB_CURRENT_USER_CONTEXT } from "@umbraco-cms/backoffice/current-user";
-import { UMB_MEDIA_TREE_PICKER_MODAL } from "@umbraco-cms/backoffice/media";
 import "@umbraco-cms/backoffice/media";
 import { createAuthConfigLoader } from "../api/auth.js";
 import {
   describeError,
   fetchConfiguration,
+  fetchDefaultDestination,
   fetchPreview,
   planImport,
   resolveImportDestination,
   type MediaPreviewDto,
 } from "../api/media-order-api.js";
+import { chooseUploadFolder } from "../import/choose-destination.js";
 import { selectionFromDrop, selectionFromInput, type FolderSelection } from "../import/folder-selection.js";
 import { ImportRunner, newOperationKey, PHASE_LABELS, type ImportProgress } from "../import/import-runner.js";
 import { createImportTransport } from "../import/import-transport.js";
@@ -64,6 +65,9 @@ export class UmbfySmartMediaPickerPropertyEditorUiElement
   @state() private _notice?: Notice;
   @state() private _destinationKey: string | null = null;
   @state() private _destinationName?: string;
+  /** The configured upload folder is off limits for this user, so one of their own is used. */
+  @state() private _destinationFallback = false;
+  @state() private _canUseRoot = false;
   @state() private _details?: Map<string, MediaPreviewDto>;
   @state() private _showDetails = false;
   @state() private _concurrency = 3;
@@ -74,13 +78,15 @@ export class UmbfySmartMediaPickerPropertyEditorUiElement
   #runner?: ImportRunner;
   #document?: DocumentIdentity;
   #busy = false;
+  #destinationReady?: Promise<void>;
 
   set config(config: UmbPropertyEditorConfigCollection | undefined) {
     if (!config) return;
     this._config = parseConfig((alias) => config.getValueByAlias(alias));
     this._destinationKey = this._config.destinationKey;
     this._destinationName = undefined;
-    if (this._destinationKey) void this.#loadDestinationName(this._destinationKey);
+    this._destinationFallback = false;
+    this.#destinationReady = undefined;
   }
 
   constructor() {
@@ -103,6 +109,31 @@ export class UmbfySmartMediaPickerPropertyEditorUiElement
     void fetchConfiguration(this.#getAuth)
       .then((c) => (this._concurrency = (c.limits as { importUploadConcurrency?: number }).importUploadConcurrency ?? 3))
       .catch(() => undefined);
+  }
+
+  override updated(changed: Map<PropertyKey, unknown>) {
+    super.updated(changed as never);
+    if (this.#canUpload) void this.#ensureDestination();
+  }
+
+  /** Resolves, once per configuration, a folder this user may upload to: the configured one or one of their own. */
+  #ensureDestination(): Promise<void> {
+    return (this.#destinationReady ??= this.#useAccessibleDestination());
+  }
+
+  async #useAccessibleDestination() {
+    const configured = this._destinationKey;
+    try {
+      const destination = await fetchDefaultDestination(this.#getAuth, configured);
+      this._canUseRoot = destination.canUseRoot;
+      if (this._destinationKey !== configured) return; // Changed meanwhile.
+      this._destinationKey = destination.key;
+      this._destinationName = destination.name ?? undefined;
+      this._destinationFallback = destination.isFallback;
+    } catch {
+      // Uploading reports why the folder can't be used.
+      if (configured) await this.#loadDestinationName(configured);
+    }
   }
 
   override firstUpdated() {
@@ -146,18 +177,12 @@ export class UmbfySmartMediaPickerPropertyEditorUiElement
   }
 
   async #chooseDestination() {
-    try {
-      const value = await umbOpenModal(this, UMB_MEDIA_TREE_PICKER_MODAL, {
-        data: { headline: "Upload to", confirmLabel: "Choose", foldersOnly: true, multiple: false },
-      });
-      const key = value?.selection?.[0];
-      if (key === undefined) return;
-      this._destinationKey = key;
-      this._destinationName = undefined;
-      if (key) await this.#loadDestinationName(key);
-    } catch {
-      // Closed.
-    }
+    const key = await chooseUploadFolder(this, "Upload to", this._canUseRoot);
+    if (key === undefined) return;
+    this._destinationKey = key;
+    this._destinationName = undefined;
+    this._destinationFallback = false;
+    if (key) await this.#loadDestinationName(key);
   }
 
   #notify(notice: Notice) {
@@ -171,6 +196,7 @@ export class UmbfySmartMediaPickerPropertyEditorUiElement
 
   /** Base folder + optional pattern ("Products/{ContentKey}") → the folder uploads go to. */
   async #resolveDestination(): Promise<{ key: string | null; note?: string }> {
+    await this.#ensureDestination();
     const base = this._destinationKey;
     const pattern = this._config.destinationPattern;
     if (!pattern) return { key: base };
@@ -310,6 +336,7 @@ export class UmbfySmartMediaPickerPropertyEditorUiElement
       const value = await umbOpenModal(this, UMBFY_FOLDER_IMPORT_MODAL, {
         data: {
           destinationKey: destination.key,
+          destinationFallback: this._destinationFallback,
           lockDestination: !this._config.allowChooseDestination,
           selectionMode: this._config.autoSelect,
           includeRoot: this._config.includeRootFolder,

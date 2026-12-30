@@ -61,9 +61,11 @@ export default {
     // Shown instead of the connect prompt when the backoffice is served from localhost, a
     // loopback address, or a .localhost, .local or .test name.
     accountDevelopmentHint:
-      "This is a development site, so every feature is already enabled and no licence is needed. Connect your account on the live site, where the licence applies.",
+      "This is a development site, so every feature is already enabled and no licence is needed here. You can connect it to see it in your account, but it may use one of the sites your plan covers. The live site is the one that needs connecting.",
     accountNotConnectedHint: "The packages work without an account. Connect to bring in your licences and update checks.",
-    accountNoPortalHint: "The packages work without an account. Connecting is not set up on this site yet (UMBFY:Ecosystem:PublicPortalBaseUrl).",
+    accountNoPortalHint: "The packages work without an account. Connecting is turned off on this site (UMBFY:Ecosystem:Enabled).",
+    accountAskAdministrator: "The packages work without an account. An administrator can connect one to bring in your licences and update checks.",
+    openActivationPage: "Open the confirmation page",
     installationId: "Installation",
     licencesSubtitle: "The plan of every package on this site.",
     licencesPlan: "Plan",

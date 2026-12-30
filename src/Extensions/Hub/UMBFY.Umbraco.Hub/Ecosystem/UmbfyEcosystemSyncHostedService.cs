@@ -69,6 +69,10 @@ public sealed class UmbfyEcosystemSyncHostedService : BackgroundService
         UmbfyEcosystemInstallStore installStore =
             scope.ServiceProvider.GetRequiredService<UmbfyEcosystemInstallStore>();
         await installStore.ApplyToOptionsAsync(cancellationToken).ConfigureAwait(false);
+        if (!HttpUmbfyEcosystemClient.IsConnected(options.Value))
+        {
+            return;
+        }
 
         IUmbfyFeedbackStore store = scope.ServiceProvider.GetRequiredService<IUmbfyFeedbackStore>();
         IUmbfyEcosystemClient client = scope.ServiceProvider.GetRequiredService<IUmbfyEcosystemClient>();

@@ -11,6 +11,9 @@ public sealed class HubNotificationsResponseModel
     /// <summary>The installation holds account credentials (checked locally; the portal is not asked).</summary>
     public bool IsConnected { get; init; }
 
+    /// <summary>The site is not connected and this user may connect it.</summary>
+    public bool CanConnect { get; init; }
+
     public bool IsDevelopmentHost { get; init; }
 
     public string? PortalBaseUrl { get; init; }

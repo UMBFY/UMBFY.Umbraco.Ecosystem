@@ -128,7 +128,7 @@ public sealed class ShowcaseBlueprintTests
         ShowcasePlan plan = Plan();
         ILookup<string, string> byPage = MediaTokens(plan).ToLookup(t => t.Page, t => t.Ref, StringComparer.OrdinalIgnoreCase);
 
-        foreach (string page in new[] { "Card Grid", "Image Gallery", "Logo Wall" })
+        foreach (string page in new[] { "Card Grid", "Image Gallery", "Logo Wall", "CTA Banner" })
         {
             BlueprintPage? found = plan.Pages
                 .SelectMany(p => p.SelfAndDescendants())

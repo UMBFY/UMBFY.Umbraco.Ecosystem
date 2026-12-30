@@ -395,6 +395,28 @@ public sealed class StarterSitesTests
     }
 
     [Fact]
+    public void BuildGrid_ResolvesMediaReferencesInsideBackgroundSettings()
+    {
+        (BlueprintValueConverter converter, BlueprintReferences refs) = Converter();
+        JsonArray blocks = (JsonArray)JsonNode.Parse("""
+            [
+              { "type": "hero", "heading": "Parallax",
+                "settings": { "background": { "kind": "media", "mediaKey": "$media:hero", "mobileMediaKey": "$media:missing", "fit": "cover" } } }
+            ]
+            """)!;
+
+        JsonObject grid = converter.BuildGrid(FakeSchema.Grid, blocks);
+
+        JsonObject settings = (JsonObject)grid["settingsData"]![0]!;
+        JsonObject background = (JsonObject)((JsonArray)settings["values"]!).OfType<JsonObject>().First(v => (string?)v["alias"] == "background")["value"]!;
+        Assert.Equal("22222222-2222-2222-2222-222222222222", (string?)background["mediaKey"]);
+        Assert.Null(background["mobileMediaKey"]);
+        Assert.Contains(refs.Warnings, w => w.Contains("$media:missing", StringComparison.Ordinal));
+        Assert.NotNull(System.Text.Json.JsonSerializer.Deserialize<UMBFY.Umbraco.StarterKit.PropertyEditors.BackgroundStyleValue>(
+            background.ToJsonString(), UMBFY.Umbraco.StarterKit.PropertyEditors.PropertyEditorJson.Options));
+    }
+
+    [Fact]
     public void Converter_ExpandsMarketingKitShorthands()
     {
         (BlueprintValueConverter converter, BlueprintReferences refs) = Converter();

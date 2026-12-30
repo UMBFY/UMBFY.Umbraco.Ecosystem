@@ -9,7 +9,8 @@ unchanged. See the [ADR](ADR-SMART-MEDIA-PICKER.md) for the design.
 
 ## Install
 
-Install `UMBFY.Umbraco.MediaOrder` (2.0.0). Nothing else is required; UMBFY Hub and Content Guard are optional.
+Install `UMBFY.Umbraco.MediaOrder` (2.0.0). It is free: no licence, licence key or UMBFY account is needed. NuGet also
+installs the UMBFY Hub, which is free too. Content Guard is optional.
 
 ## Create a data type
 
@@ -43,7 +44,7 @@ Smart Media Picker settings:
 | Allowed file extensions | empty | e.g. `jpg, png, webp`. Only narrows; the site's upload settings always apply. |
 | Maximum file size (MB) | 0 | 0 = site limit. |
 | Maximum files per upload | 0 | 0 = no property limit; the server's `MaxImportFiles` still applies. |
-| Upload folder | empty | Base folder for uploads. Empty = Media root (only for users allowed to add media there). |
+| Upload folder | empty | Base folder for uploads. Empty = Media root. A user who can't use it uploads to their own media start node instead. |
 | Sub-folder pattern | empty | Folders below the upload folder: `{ContentKey}`, `{Year}`, `{Month}`, e.g. `Products/{ContentKey}`. |
 | Let editors change the upload folder | on | Within the folders they can access. Off locks uploads to the configured folder. |
 | Create the uploaded folder itself | on | Folder uploads: keep the top folder, or only its contents. |
@@ -111,7 +112,8 @@ changes data types or content automatically.
 ## Permissions
 
 - Uploading requires access to the **Media section** (the import API policy) and a destination inside the user's media
-  start nodes; otherwise the editor sees *You don't have access to that folder.* and nothing is created.
+  start nodes. When the configured folder is outside them, uploads go to the user's own start node (the first by name when
+  there are several); the property shows which folder is used. The server checks this again on every upload.
 - Choosing existing media follows the native picker rules (start nodes, *Ignore User Start Nodes*).
 
 ## Known limitations
@@ -126,6 +128,7 @@ changes data types or content automatically.
 | Symptom | Fix |
 | --- | --- |
 | No *Upload* buttons | The user lacks Media section access, the property is read-only, or uploads are turned off in the data type. |
-| *You don't have access to that folder.* | Set an upload folder inside the editors' media start nodes, or allow choosing the folder. |
+| Uploads go to another folder than the configured one | The editor's media start nodes don't include it, so their own folder is used. Extend their start nodes or change the upload folder. |
+| *You can't add media to the Media root* | The user has no media start node at all. Set one on the user or a user group. |
 | Uploaded but not selected | The media type is not accepted by the property, or the maximum was reached — the notice lists each file. |
 | Files rejected | Extension or size not allowed by the property or the site (`AllowedUploadedFileExtensions`). |

@@ -38,6 +38,15 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
     /// </summary>
     public const string TransientLockDiagnostic = "transient-database-lock";
 
+    /// <summary>Added when a save was refused because the copy was stale; the run is repeated with fresh copies.</summary>
+    public const string StaleCopyDiagnostic = "stale-content-type-copy";
+
+    /// <summary>Passes after one that refused a stale copy (each re-reads every type, so one is normally enough).</summary>
+    private const int StaleCopyRetries = 2;
+
+    private readonly IStarterKitContentTypeFreshness? _freshness;
+    private bool _staleCopyRefused;
+
     /// <summary>How long to wait before each resumed attempt after a busy database.</summary>
     private static readonly TimeSpan[] TransientLockBackoff =
         [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10)];
@@ -73,8 +82,10 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         ILanguageService? languages = null,
         ICoreScopeProvider? scopes = null,
         IContentTypeCommonRepository? commonContentTypes = null,
-        AppCaches? appCaches = null)
+        AppCaches? appCaches = null,
+        IStarterKitContentTypeFreshness? freshness = null)
     {
+        _freshness = freshness;
         _contentTypes = contentTypes;
         _shortStringHelper = shortStringHelper;
         _folders = folders;
@@ -95,15 +106,37 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
     internal Task<Attempt<ContentTypeOperationStatus>> CreateTypeAsync(IContentType type) =>
         SaveContentTypeAsync(() => _contentTypes.CreateAsync(type, Constants.Security.SuperUserKey));
 
-    private Task<Attempt<ContentTypeOperationStatus>> UpdateTypeAsync(IContentType type) =>
-        SaveContentTypeAsync(() => _contentTypes.UpdateAsync(type, Constants.Security.SuperUserKey));
+    internal Task<Attempt<ContentTypeOperationStatus>> UpdateTypeAsync(IContentType type) =>
+        SaveContentTypeAsync(() => StaleCopyProperty(type) is { } removed
+            ? Task.FromResult(RefuseStaleCopy(type, removed))
+            : _contentTypes.UpdateAsync(type, Constants.Security.SuperUserKey));
+
+    /// <summary>
+    /// Inside the write lock: a property the copy holds but the database no longer has means the copy was read
+    /// before a later save (a background reader refilled the cache with it). Saving it would drop that save's
+    /// changes and lose the property, so it is not saved.
+    /// </summary>
+    private string? StaleCopyProperty(IContentType type) =>
+        _freshness is null || !type.HasIdentity
+            ? null
+            : StarterKitContentTypeFreshness.RemovedSinceRead(type, _freshness.StoredPropertyTypeIds(type.Id));
+
+    private Attempt<ContentTypeOperationStatus> RefuseStaleCopy(IContentType type, string removed)
+    {
+        _staleCopyRefused = true;
+        _logger.LogWarning(
+            "UMBFY Starter Kit schema: not saving an out-of-date copy of {Alias} (it still has '{Property}', which a later save moved); the run repeats with a fresh copy",
+            type.Alias,
+            removed);
+        return Attempt.Fail(ContentTypeOperationStatus.NotFound);
+    }
 
     private async Task<Attempt<ContentTypeOperationStatus>> SaveContentTypeAsync(
         Func<Task<Attempt<ContentTypeOperationStatus>>> change)
     {
         Attempt<ContentTypeOperationStatus> result = await LockedAsync(Constants.Locks.ContentTypes, change)
             .ConfigureAwait(false);
-        if (result.Success)
+        if (result.Success || _staleCopyRefused)
         {
             // Umbraco clears these caches during the save, before the outer writer scope commits. A background
             // reader (e.g. Examine on a fresh host) can refill them from the pre-commit snapshot. Clear the
@@ -184,6 +217,19 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 result = await EnsureInstalledCoreAsync(cancellationToken).ConfigureAwait(false);
             }
 
+            // A save refused as stale left its step undone: repeat the run (every step is additive), now with
+            // fresh copies.
+            for (int attempt = 0;
+                 result.Diagnostics.Contains(StaleCopyDiagnostic)
+                     && attempt < StaleCopyRetries
+                     && !cancellationToken.IsCancellationRequested;
+                 attempt++)
+            {
+                _logger.LogInformation("UMBFY Starter Kit schema: repeating the run after an out-of-date copy was not saved");
+                InvalidateContentTypeCaches();
+                result = await EnsureInstalledCoreAsync(cancellationToken).ConfigureAwait(false);
+            }
+
             return result;
         }
         finally
@@ -198,6 +244,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         List<string> created = [];
         List<string> skipped = [];
         List<string> diagnostics = [];
+        _staleCopyRefused = false;
 
         try
         {
@@ -479,9 +526,14 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
             diagnostics.AddRange(validation.Select(v => "validate:" + v));
             diagnostics.Add("schema-version:" + ComponentSchemaAliases.SchemaInstallerVersion);
             diagnostics.Add("legacy-aliases-preserved:" + string.Join(",", LegacyPropertyValueAdapters.InventoryLegacyAliases()));
+            if (_staleCopyRefused)
+            {
+                // Not finished: a step's save was refused. Not stamped as done, so a later start repeats it too.
+                diagnostics.Add(StaleCopyDiagnostic);
+            }
 
             return new ComponentSchemaInstallationResult(
-                true,
+                !_staleCopyRefused,
                 ComponentSchemaAliases.SchemaInstallerVersion,
                 created,
                 skipped,

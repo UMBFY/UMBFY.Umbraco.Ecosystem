@@ -173,6 +173,20 @@ public sealed class DesignAdoptionTests
     }
 
     [Theory]
+    [InlineData("6", null, "--umbfy-grid-cols:6;--umbfy-grid-cols-md:4;")]
+    [InlineData("5", null, "--umbfy-grid-cols:5;--umbfy-grid-cols-md:4;")]
+    [InlineData("4", null, "--umbfy-grid-cols:4;")]
+    [InlineData("6", "6", "--umbfy-grid-cols:6;--umbfy-grid-cols-md:6;")]
+    public void GridLayout_OnATablet_FollowsTheDesktopUpToFourColumns(string desktop, string? tablet, string expected)
+    {
+        // Six desktop columns ran 8px past a 768px tablet. A tablet value of its own still wins.
+        string responsive = tablet is null ? string.Empty : ",\"responsive\":{\"tablet\":{\"columns\":\"" + tablet + "\"}}";
+        BlockAppearance look = Services().Appearance.Map(null, Fake.Element("s", (SiteBuilderAliases.GridLayout,
+            "{\"schemaVersion\":\"" + Pev + "\",\"base\":{\"columns\":\"" + desktop + "\"}" + responsive + "}")));
+        Assert.Equal(expected, look.InlineStyle);
+    }
+
+    [Theory]
     [InlineData("promo  dark-band", new[] { "promo", "dark-band" })]
     [InlineData("umbfy-btn x", new string[0])]
     [InlineData("a b c d e", new string[0])]
@@ -180,6 +194,39 @@ public sealed class DesignAdoptionTests
     [InlineData("bad\"><script> ok-class", new[] { "ok-class" })]
     public void CssClass_OnlyLetsSafeEditorClassesThrough(string value, string[] expected) =>
         Assert.Equal(expected, BlockAppearanceMapper.SafeCssClasses(value));
+
+    [Fact]
+    public void InvertedPanel_IsADarkSurface_UnlessTheBlockHasAColourScheme()
+    {
+        BlockAppearanceMapper mapper = new(new FakeMediaResolver(), new ComponentVariantResolver());
+        string Classes(params (string Alias, object? Value)[] values) =>
+            string.Join(' ', mapper.Map(null, Fake.Element("s", values)).Classes);
+
+        // The panel is dark, so its content needs the dark-surface text colours (issue: 1:1 accordion titles).
+        Assert.Contains("umbfy-on-dark", Classes((SiteBuilderAliases.ComponentDesign, "{\"preset\":\"inverted\"}")));
+        Assert.DoesNotContain("umbfy-on-dark", Classes((SiteBuilderAliases.ComponentDesign, "{\"preset\":\"card\"}")));
+        // The content sits on the panel, not on the block's own light background (Testimonials, Schedule and Tabs
+        // with a background colour were 1.03:1 to 3.3:1 on the panel).
+        Assert.Contains("umbfy-on-dark", Classes(
+            (SiteBuilderAliases.ComponentDesign, "{\"preset\":\"inverted\"}"),
+            ("background", Background("\"kind\":\"custom\",\"customColor\":\"#f1f5f9\""))));
+        Assert.Contains("umbfy-on-dark", Classes(
+            (SiteBuilderAliases.ComponentDesign, "{\"preset\":\"inverted\"}"),
+            ("background", Background("\"kind\":\"semantic\",\"colorTokenId\":\"surface.secondary\""))));
+        // A colour scheme keeps its own colours.
+        Assert.DoesNotContain("umbfy-on-dark", Classes(
+            (SiteBuilderAliases.ComponentDesign, "{\"preset\":\"inverted\"}"),
+            ("background", Background("\"kind\":\"scheme\",\"schemeId\":\"light\""))));
+    }
+
+    [Fact]
+    public void ATransparentBackground_IsMarked_SoAComponentsOwnBandStepsAside()
+    {
+        BlockAppearanceMapper mapper = new(new FakeMediaResolver(), new ComponentVariantResolver());
+        BlockAppearance look = mapper.Map(null, Fake.Element("s", ("background", Background("\"kind\":\"transparent\""))));
+        Assert.Contains("umbfy-bg-transparent", look.Classes);
+        Assert.DoesNotContain("umbfy-has-bg", look.Classes);
+    }
 
     [Fact]
     public void Overlap_IsAComponentDesignChoice_WithItsOptionsOnlyWhenSet()

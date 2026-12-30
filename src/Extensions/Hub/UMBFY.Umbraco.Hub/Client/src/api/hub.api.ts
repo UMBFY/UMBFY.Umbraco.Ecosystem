@@ -38,6 +38,10 @@ export interface HubSummaryDto {
   disabledPackageCount: number;
   portalBaseUrl?: string | null;
   isConnected?: boolean;
+  /** The site may connect (UMBFY:Ecosystem:Enabled is not false). */
+  connectionAvailable?: boolean;
+  /** This user may connect it now: available, not connected, and an administrator. */
+  canConnect?: boolean;
   isDevelopmentHost?: boolean;
   organizationId?: string | null;
   installationId?: string | null;
@@ -120,6 +124,16 @@ export function describeUpdateStatus(status: string | null | undefined): string 
 
 export type HubAuthConfigProvider = () => Promise<AuthConfig>;
 
+/** The sentence the Hub's API gives with a refusal (`{ "error": "…" }`), if there is one. */
+async function readError(response: Response): Promise<string | undefined> {
+  try {
+    const body = (await response.json()) as { error?: unknown };
+    return typeof body?.error === "string" && body.error.trim() ? body.error : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function hubFetch<T>(
   getConfig: HubAuthConfigProvider,
   path: string,
@@ -142,7 +156,7 @@ async function hubFetch<T>(
   });
 
   if (!response.ok) {
-    const error = new Error(`UMBFY Hub request failed (${response.status})`) as Error & {
+    const error = new Error((await readError(response)) ?? `UMBFY Hub request failed (${response.status})`) as Error & {
       status?: number;
     };
     error.status = response.status;
@@ -447,6 +461,7 @@ export function fetchHubPackageDiagnostics(
 export interface HubNotificationsDto {
   packages: HubPackageDto[];
   isConnected: boolean;
+  canConnect: boolean;
   isDevelopmentHost: boolean;
   portalBaseUrl: string | null;
   generatedUtc: string | null;
@@ -457,6 +472,7 @@ export async function fetchHubNotifications(getConfig: HubAuthConfigProvider, si
   const packages = (raw.packages ?? raw.Packages ?? []) as Array<Record<string, unknown>>;
   return {
     packages: packages.map(normalizePackage),
+    canConnect: Boolean(raw.canConnect ?? raw.CanConnect ?? false),
     isConnected: Boolean(raw.isConnected ?? raw.IsConnected ?? false),
     isDevelopmentHost: Boolean(raw.isDevelopmentHost ?? raw.IsDevelopmentHost ?? false),
     portalBaseUrl: (raw.portalBaseUrl ?? raw.PortalBaseUrl ?? null) as string | null,
@@ -476,6 +492,8 @@ export function normalizeSummary(raw: Record<string, unknown>): HubSummaryDto {
     disabledPackageCount: Number(raw.disabledPackageCount ?? raw.DisabledPackageCount ?? 0),
     portalBaseUrl: (raw.portalBaseUrl ?? raw.PortalBaseUrl ?? null) as string | null,
     isConnected: Boolean(raw.isConnected ?? raw.IsConnected ?? false),
+    connectionAvailable: Boolean(raw.connectionAvailable ?? raw.ConnectionAvailable ?? false),
+    canConnect: Boolean(raw.canConnect ?? raw.CanConnect ?? false),
     organizationId: (raw.organizationId ?? raw.OrganizationId ?? null) as string | null,
     installationId: (raw.installationId ?? raw.InstallationId ?? null) as string | null,
     portalLicensesUrl: (raw.portalLicensesUrl ?? raw.PortalLicensesUrl ?? null) as string | null,

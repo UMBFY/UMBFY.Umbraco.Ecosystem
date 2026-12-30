@@ -1,20 +1,13 @@
 # Changelog
 
-## Unreleased
+## 2.0.1
 
 ### Fixed
 
-- The index job no longer writes to the database when a run has nothing to do. Before, it wrote a "last success" time every 30 seconds.
-- It stands aside for 60 seconds after any content or media change.
-- It pauses its run when the database is busy, instead of moving on to the next item.
-- Why: on SQLite, a background commit during Umbraco's after-save relations update could hang the save for minutes. See the Starter Kit's RELEASE-GATES §26.
-
-### Changed
-
-- Collections paging now uses the shared UMBFY paging model (`@umbfy/umbraco-shared-backoffice`) instead of its
-  own copy of the page arithmetic, so page counts, offsets and item ranges behave identically to the other UMBFY
-  lists. No change to behaviour or to the rendered pager.
-
+- Media section: users limited to certain media folders saw their folders in the sidebar but a blank centre. The section
+  now opens the first folder they may use, in sidebar order, with its items; their other folders stay in the sidebar.
+- Media picker: folders that only lead to a folder the user may use are greyed out, as in the content tree, in the grid,
+  the table and the breadcrumb. They can still be opened, not selected.
 
 ## 2.0.0
 
@@ -41,6 +34,21 @@
 
 ### Fixed (finalization)
 
+- **Umbraco 17.0 and 17.1:** the Media section was blank, because the grid used a backoffice class those versions don't
+  export. The grid now works from 17.0.0, with image thumbnails on every supported version. 0.1.1 has the same fault.
+- **Media picker and media start nodes:** users without media root access (start node set on the user or on a user group)
+  saw an empty picker with Upload disabled. The picker now lists what the native picker lists: their start nodes and the
+  way to them, or everything when the data type has *Ignore User Start Nodes* on. With one start node it opens there.
+- The picker's breadcrumb no longer leads above the start node configured on the property.
+- **Uploads go to a folder the user can use:** *Upload files*, *Upload folder* and *Import folder* start from the
+  configured folder when the user may use it, otherwise from their own media start node (the first by name when there are
+  several). Before, they pointed at the Media root or the configured folder and the upload was refused.
+- *Change* (upload folder) no longer offers the Media root or folders the user can only pass through. New
+  `GET import/destination` endpoint.
+- The index job no longer writes to the database when a run has nothing to do. Before, it wrote a "last success" time every 30 seconds.
+- It stands aside for 60 seconds after any content or media change.
+- It pauses its run when the database is busy, instead of moving on to the next item.
+- Why: on SQLite, a background commit during Umbraco's after-save relations update could hang the save for minutes. See the Starter Kit's RELEASE-GATES §26.
 - Endpoints had no section policy: any backoffice user could rename, move or replace media.
 - Replacement accepted file types the site disallows and files that did not match the media type.
 - "Include sub-folders" returned the whole library; totals and aggregates ignored media start nodes; trashed media and
@@ -69,6 +77,9 @@
 
 ### Changed
 
+- Collections paging now uses the shared UMBFY paging model (`@umbfy/umbraco-shared-backoffice`) instead of its
+  own copy of the page arithmetic, so page counts, offsets and item ranges behave identically to the other UMBFY
+  lists. No change to behaviour or to the rendered pager.
 - Package version target `2.0.0`.
 - `MaxPageSize` validated range expanded to 1–200.
 - Configuration endpoint exposes feature flags and full sort option catalog to the backoffice client.

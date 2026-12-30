@@ -185,6 +185,17 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         // SK-08.4.6: styling and motion choices; an animated block asks the layout for the motion runtime.
         ComponentDesign design = ComponentDesign.Parse(PublishedValues.JsonText(settings, SiteBuilderAliases.ComponentDesign));
         classes.AddRange(design.CssClasses());
+
+        // An Inverted panel is a dark surface of its own, so its content takes the dark-surface text colours:
+        // headings, muted text, links, tabs, accordion titles and the cards inside it (they were left in the
+        // light theme's colours, some at 1:1 on the panel). The content sits on the panel, not on the block's
+        // background, so this holds when the block has a background or section style of its own too: the panel
+        // re-declares the text colours a light background would set (umbfy-site.css). A colour scheme keeps its
+        // own colours.
+        if (design.Preset == "inverted" && !classes.Contains("umbfy-scheme") && !classes.Contains("umbfy-on-dark"))
+        {
+            classes.Add("umbfy-on-dark");
+        }
         if (design.NeedsMotion && !hidden && _http?.HttpContext is { } http)
         {
             UmbfyMotion.Require(http);
@@ -396,6 +407,9 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         else if (background is not null && kind == BackgroundStyleValue.KindTransparent)
         {
             AppendStyle(style, "background", "transparent");
+            // A component with a band of its own colour (CTA Banner, Newsletter banner) drops that band and its
+            // light text with it; the inline background alone left white text on the page.
+            classes.Add("umbfy-bg-transparent");
         }
         else if (TokenVar(PublishedValues.Text(settings, "backgroundToken")) is { } legacy)
         {
@@ -630,8 +644,11 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
 
     /// <summary>
     /// SK-08.12: Grid Layout (Responsive editor, grid fields). Columns per device become variables read by
-    /// <c>.umbfy-grid--fixed</c>; a device without a value follows the larger one. Nothing set: no class, no style.
+    /// <c>.umbfy-grid--fixed</c>; a device without a value follows the larger one, except the columns: a phone shows one
+    /// and a tablet at most four unless they have their own. Nothing set: no class, no style.
     /// </summary>
+    private const int MaxTabletColumns = 4;
+
     private static void ApplyGridLayout(IPublishedElement settings, List<string> classes, StringBuilder style)
     {
         ResponsiveStyleValue? grid = PublishedValues.Json<ResponsiveStyleValue>(settings, SiteBuilderAliases.GridLayout);
@@ -649,13 +666,21 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         }
 
         bool any = false;
+        int? desktopColumns = null;
         foreach ((string? breakpoint, string suffix) in new (string?, string)[] { (null, string.Empty), ("tablet", "-md"), ("mobile", "-sm") })
         {
             if (int.TryParse(Read(breakpoint, "columns"), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int columns) &&
                 columns is >= 1 and <= 6)
             {
                 AppendStyle(style, "--umbfy-grid-cols" + suffix, columns.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                desktopColumns ??= breakpoint is null ? columns : null;
                 any = true;
+            }
+            else if (breakpoint == "tablet" && desktopColumns > MaxTabletColumns)
+            {
+                // A tablet without its own count follows the desktop up to four columns: six put an 8px overflow
+                // on a 768px screen.
+                AppendStyle(style, "--umbfy-grid-cols-md", MaxTabletColumns.ToString(System.Globalization.CultureInfo.InvariantCulture));
             }
 
             if (Read(breakpoint, "gap") is { } gap && GridGaps.TryGetValue(gap, out string? gapValue))

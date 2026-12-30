@@ -100,8 +100,8 @@ schema JSON, build-generated views or model ids. Reviews apply [REVIEW.md](REVIE
 
 - ContentStudio (proposed independent package): [architecture and delivery plan](docs/packages/ContentStudio/README.md); M0 package foundation in `src/Extensions/ContentStudio` (status dashboard only); ADR-0018 is still Proposed.\n\n## Current state (verify before relying on it; update when it changes)
 
-- Starter Kit is at `1.0.0-rc.2` (V1 release candidate; rc.1 is on nuget.org as a pre-release since 2026-12-28 without the branding and the theme dropdown fix, rc.2 adds both; publish order Shared 1.2.0 → Hub 1.1.0 → Starter Kit, Shared 1.2.0 and Hub 1.1.0 on nuget.org since 2026-12-28), integration branch `feature/starter-kit`. V1 checklist: `docs/packages/StarterKit/README.md#v1-release-checklist`.
-- Hub `1.0.0` is a dependency of every package; Shared `[1.1.0,2.0.0)`. Both are on nuget.org as of 2026-12-24
+- Starter Kit is at `1.0.0-rc.5` on develop (V1 release candidate, release PR prepared 2026-12-30; rc.1 to rc.4 are on nuget.org as pre-releases, rc.4 since 2026-12-30). rc.5 adds the hand-check fixes (#630, #634) and the fresh-install Description race fix (#637). rc.3 to rc.5 require Hub 1.1.1, which shows the login images under `dotnet run`. Shared 1.2.0 and Hub 1.1.0 on nuget.org since 2026-12-28, Hub 1.1.1 since 2026-12-29; develop's Hub project is 1.2.0, unreleased, so pack the Starter Kit with `scripts/Pack-Extension.ps1`, which writes Hub `[1.1.1,2.0.0)`), integration branch `feature/starter-kit`. V1 checklist: `docs/packages/StarterKit/README.md#v1-release-checklist`.
+- Hub is a dependency of every package (`[1.0.0,2.0.0)`; Starter Kit `[1.1.1,2.0.0)`, ContentStudio `[1.1.0,2.0.0)`); Shared `[1.1.0,2.0.0)`. Both are on nuget.org as of 2026-12-24
   (Shared 1.1.0 and Hub 1.0.0, published by `release-package.yml` with Trusted Publishing; the repository is public).
 - **Actions runs that end in the same second with no job created are a workflow parse error, not a
   billing block.** `runner.*` is not available in job-level `env:` — GitHub rejects the whole file with

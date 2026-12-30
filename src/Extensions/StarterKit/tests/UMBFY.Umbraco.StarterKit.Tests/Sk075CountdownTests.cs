@@ -111,7 +111,8 @@ public sealed class Sk075CountdownTests
         Assert.DoesNotContain("variant-minimal .umbfy-countdown__label { display: none; }", Css, StringComparison.Ordinal);
         Assert.Contains(".umbfy-text-end .umbfy-section-header { margin-inline: auto 0; }", Css, StringComparison.Ordinal);
         // Inline units wrap whole on phones instead of squeezing their side-by-side labels into grid cells.
-        Assert.Contains(".umbfy-countdown--inline .umbfy-countdown__units { display: flex; }", Css, StringComparison.Ordinal);
+        // The base rule is nowrap, so the wrap has to be stated: without it the last unit ran off a 390 px screen.
+        Assert.Contains(".umbfy-countdown--inline .umbfy-countdown__units { display: flex; flex-wrap: wrap;", Css, StringComparison.Ordinal);
     }
 
     private sealed class EmptySchema : IBlueprintSchema

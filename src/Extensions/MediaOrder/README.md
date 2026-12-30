@@ -18,6 +18,9 @@ NuGet dependency range: `[17.0.0,19.0.0)`.
 dotnet add package UMBFY.Umbraco.MediaOrder
 ```
 
+Media Order is **free**: every feature works without a licence, a licence key or an UMBFY account. The package also installs
+the free UMBFY Hub, the shared backoffice section for UMBFY packages.
+
 Consumers do not need Node.js.
 
 ## What’s in 2.0
@@ -31,8 +34,8 @@ Consumers do not need Node.js.
 | Duplicates | Streaming SHA-256 index + duplicate groups (no auto-delete) |
 | Bulk | Rename preview/execute, move, favorite add/remove with per-item auth |
 | Replacement | *Replace file…* keeps the media item (URLs/crops may still change); site upload rules enforced |
-| Folder import | Upload a whole folder with its hierarchy, conflict handling, preview, progress, retry and report ([guide](docs/FOLDER-IMPORT.md)) |
-| Smart Media Picker | Property editor: choose media, upload files or folders and drag-and-drop from the content editor; native Media Picker values ([guide](docs/SMART-MEDIA-PICKER.md)) |
+| Folder import | Upload a whole folder with its hierarchy, conflict handling, preview, progress, retry and report ([guide](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/src/Extensions/MediaOrder/docs/FOLDER-IMPORT.md)) |
+| Smart Media Picker | Property editor: choose media, upload files or folders and drag-and-drop from the content editor; native Media Picker values ([guide](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/src/Extensions/MediaOrder/docs/SMART-MEDIA-PICKER.md)) |
 | Insights | Index health and rebuild, totals, type breakdown, large files, missing metadata, duplicate groups, CSV report |
 | Content Guard | Optional soft adapter — package works without Content Guard |
 
@@ -83,7 +86,7 @@ Default sort remains **Upload Date descending** so newly uploaded media appears 
 
 ## Upgrade from 0.x / 1.x
 
-1. Update the NuGet package to `2.0.0`.
+1. Update the NuGet package to `2.0.1`.
 2. Restart the site so package migrations create `umbfyMediaOrder*` tables (SQL Server and SQLite).
 3. Existing sort preferences in localStorage continue to work for `name` / `createDate` / `umbracoBytes`.
 4. New feature flags default to enabled; disable individually if needed.
@@ -99,7 +102,7 @@ Breaking / behavioural notes:
 
 - Does not replace the native Media section tree, upload, or permissions model.
 - **Browse vs Collections:** Browse uses the native media collection + Media Order toolbar. Advanced filters run in **Collections** (Apply in Collections / Save search).
-- Large folder imports need SQL Server; on SQLite, Umbraco's cache sync can stall under sustained media creation (see [docs/FOLDER-IMPORT.md](docs/FOLDER-IMPORT.md)).
+- Large folder imports need SQL Server; on SQLite, Umbraco's cache sync can stall under sustained media creation (see [docs/FOLDER-IMPORT.md](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/src/Extensions/MediaOrder/docs/FOLDER-IMPORT.md)).
 - Folder import resolves name conflicts when it plans; items created by someone else during an import are not re-checked (nothing is ever overwritten).
 - Requires Media section access. Users with restricted media start nodes see only their folders, and their figures are labelled as scoped.
 - Media Picker uses a package modal override with the same alias — preserve selection values; re-validate after Umbraco upgrades.
@@ -108,7 +111,7 @@ Breaking / behavioural notes:
 - Multi-server hashing coordination uses package operation/index status rows — ensure a shared database.
 - CSV exports omit storage paths and only include media keys the current user can access.
 
-See also [`docs/FEATURES.md`](docs/FEATURES.md) and [`docs/UPGRADE.md`](docs/UPGRADE.md).
+See also [`docs/FEATURES.md`](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/src/Extensions/MediaOrder/docs/FEATURES.md) and [`docs/UPGRADE.md`](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/src/Extensions/MediaOrder/docs/UPGRADE.md).
 
 ## Identity
 
@@ -121,4 +124,4 @@ See also [`docs/FEATURES.md`](docs/FEATURES.md) and [`docs/UPGRADE.md`](docs/UPG
 
 ## License
 
-MIT
+MIT. No paid features.

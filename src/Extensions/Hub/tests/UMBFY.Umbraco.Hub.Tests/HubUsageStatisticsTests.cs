@@ -81,11 +81,20 @@ public sealed class HubUsageStatisticsTests
         notAllowed.SetEnabled(true, Now);
         Assert.False(await notAllowed.SendIfDueAsync(Now));
 
-        (UmbfyUsageStatisticsService connected, _, RecordingHandler cHttp) = Create(ecosystem: new UmbfyEcosystemOptions { Enabled = true, BaseUrl = "https://eco.test/" });
+        (UmbfyUsageStatisticsService connected, _, RecordingHandler cHttp) = Create(ecosystem: new UmbfyEcosystemOptions { Enabled = true, BaseUrl = "https://eco.test/", InstallationKey = Guid.NewGuid(), Credential = "c" });
         connected.SetEnabled(true, Now);
         Assert.False(await connected.SendIfDueAsync(Now));
 
         Assert.Equal(0, offHttp.Calls + naHttp.Calls + cHttp.Calls);
+    }
+
+    [Fact]
+    public async Task StillSends_WhenTheSiteCouldConnectButHasNot()
+    {
+        (UmbfyUsageStatisticsService service, _, RecordingHandler http) = Create(ecosystem: new UmbfyEcosystemOptions { Enabled = true, BaseUrl = "https://eco.test/" });
+        service.SetEnabled(true, Now);
+        Assert.True(await service.SendIfDueAsync(Now));
+        Assert.Equal(1, http.Calls);
     }
 
     [Fact]

@@ -1,6 +1,6 @@
 import { css, customElement, html, nothing, state } from "@umbraco-cms/backoffice/external/lit";
-import { UmbModalBaseElement, umbOpenModal } from "@umbraco-cms/backoffice/modal";
-import { UMB_MEDIA_TREE_PICKER_MODAL, UmbMediaItemRepository } from "@umbraco-cms/backoffice/media";
+import { UmbModalBaseElement } from "@umbraco-cms/backoffice/modal";
+import { UmbMediaItemRepository } from "@umbraco-cms/backoffice/media";
 import { UMB_ACTION_EVENT_CONTEXT } from "@umbraco-cms/backoffice/action";
 import { UmbRequestReloadChildrenOfEntityEvent } from "@umbraco-cms/backoffice/entity-action";
 import { createAuthConfigLoader } from "../api/auth.js";
@@ -8,6 +8,7 @@ import {
   describeError,
   downloadImportReport,
   fetchConfiguration,
+  fetchDefaultDestination,
   planImport,
   type FileConflictPolicy,
   type FolderConflictPolicy,
@@ -15,6 +16,7 @@ import {
   type MediaImportPlanRequestDto,
   type MediaImportStatusDto,
 } from "../api/media-order-api.js";
+import { chooseUploadFolder } from "../import/choose-destination.js";
 import { selectionFromDrop, selectionFromInput, supportsFolderPicker, type FolderSelection } from "../import/folder-selection.js";
 import { canHash, countFolders, hashFiles } from "../import/file-hash.js";
 import { createImportTransport } from "../import/import-transport.js";
@@ -60,6 +62,8 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
   @state() private _selection?: FolderSelection;
   @state() private _destinationKey: string | null = null;
   @state() private _destinationName?: string;
+  @state() private _destinationFallback = false;
+  @state() private _canUseRoot = false;
   @state() private _includeRoot = true;
   @state() private _folderConflict: FolderConflictPolicy = "merge";
   @state() private _fileConflict: FileConflictPolicy = "rename";
@@ -84,6 +88,7 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
   #operationKey = newOperationKey();
   #createdItems: Array<{ clientItemId: string; mediaKey: string }> = [];
   #folderPicker = supportsFolderPicker();
+  #destinationReady: Promise<void> = Promise.resolve();
 
   override connectedCallback() {
     super.connectedCallback();
@@ -93,7 +98,8 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
     if (this.data?.fileConflict) this._fileConflict = this.data.fileConflict;
     if (this.data?.initialSelection) queueMicrotask(() => this.#setSelection(this.data!.initialSelection!));
     this._destinationName = this.data?.destinationName ?? undefined;
-    if (this._destinationKey && !this._destinationName) void this.#loadDestinationName(this._destinationKey);
+    this._destinationFallback = this.data?.destinationFallback ?? false;
+    this.#destinationReady = this.#useAccessibleDestination();
     void fetchConfiguration(this.#getAuth)
       .then((config) => {
         const limits = config.limits as typeof config.limits & { maxImportFiles?: number; maxImportDepth?: number; importUploadConcurrency?: number };
@@ -111,6 +117,22 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
   override disconnectedCallback() {
     super.disconnectedCallback();
     if (this._step === "running") void this.#runner?.cancel();
+  }
+
+  /** Starts from a folder the user may upload to: the requested one, or one of their own media start folders. */
+  async #useAccessibleDestination() {
+    const requested = this._destinationKey;
+    try {
+      const destination = await fetchDefaultDestination(this.#getAuth, requested);
+      this._canUseRoot = destination.canUseRoot;
+      if (this._destinationKey !== requested) return; // Changed meanwhile.
+      this._destinationKey = destination.key;
+      this._destinationName = destination.name ?? undefined;
+      this._destinationFallback ||= destination.isFallback;
+    } catch {
+      // Planning reports why the destination can't be used.
+      if (requested && !this._destinationName) await this.#loadDestinationName(requested);
+    }
   }
 
   async #loadDestinationName(key: string) {
@@ -175,19 +197,13 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
   }
 
   async #chooseDestination() {
-    try {
-      const value = await umbOpenModal(this, UMB_MEDIA_TREE_PICKER_MODAL, {
-        data: { headline: "Import into", confirmLabel: "Choose", foldersOnly: true, multiple: false },
-      });
-      const key = value?.selection?.[0];
-      if (key === undefined) return;
-      this._destinationKey = key;
-      this._destinationName = undefined;
-      if (key) await this.#loadDestinationName(key);
-      if (this._selection) void this.#plan();
-    } catch {
-      // Picker closed.
-    }
+    const key = await chooseUploadFolder(this, "Import into", this._canUseRoot);
+    if (key === undefined) return;
+    this._destinationKey = key;
+    this._destinationName = undefined;
+    this._destinationFallback = false;
+    if (key) await this.#loadDestinationName(key);
+    if (this._selection) void this.#plan();
   }
 
   #useRoot() {
@@ -217,6 +233,7 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
     this._planning = true;
     this._error = undefined;
     try {
+      await this.#destinationReady;
       this._plan = await planImport(this.#getAuth, this.#request());
       this._step = "preview";
     } catch (error) {
@@ -415,9 +432,9 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
             <uui-icon name=${this._destinationKey ? "icon-folder" : "icon-home"}></uui-icon>
             <strong>${this._destinationKey ? (this._destinationName ?? "Selected folder") : "Media root"}</strong>
             ${this.data?.lockDestination
-              ? html`<small class="muted">Set by this property</small>`
+              ? html`<small class="muted">${this._destinationFallback ? "Your media folder" : "Set by this property"}</small>`
               : html`<uui-button compact look="secondary" label="Choose a folder" @click=${() => this.#chooseDestination()}>Change</uui-button>`}
-            ${this._destinationKey && !this.data?.lockDestination
+            ${this._destinationKey && this._canUseRoot && !this.data?.lockDestination
               ? html`<uui-button compact look="placeholder" label="Use the Media root" @click=${() => this.#useRoot()}>Use root</uui-button>`
               : nothing}
           </div>

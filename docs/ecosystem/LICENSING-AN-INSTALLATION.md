@@ -25,29 +25,26 @@ Signing is configured by `Ecosystem:LicenceSigning` and, in Production, accepts 
 managed identity therefore cannot sign without placing a service-principal secret in a plain-text
 settings file, which is why the online path is the one to use wherever it will do.
 
-## 1. The Hub registers itself
+## 1. The site registers when an administrator connects
 
-Set on the site, under `UMBFY:Ecosystem`:
+Nothing to configure from Hub 1.2.0 on: it ships with `https://api.umbfy.com/` and `https://portal.umbfy.com/`.
+`UMBFY:Ecosystem` in appsettings is only needed to point at another platform or to turn the link off:
 
 ```json
 "Ecosystem": {
   "Enabled": true,
-  "BaseUrl": "https://api.umbfy.com/",
-  "PublicPortalBaseUrl": "https://portal.umbfy.com/"
+  "BaseUrl": "https://api.staging.example/",
+  "PublicPortalBaseUrl": "https://portal.staging.example/"
 }
 ```
 
-`HttpUmbfyEcosystemClient.IsEnabled` requires all three of: `Enabled` true, a `BaseUrl`, and that
-`BaseUrl` being **absolute HTTPS**. Miss any one and the client stays inert — the Hub's Connect
-action renders but does nothing, with no error to explain it. That silence is the usual reason a new
-site never appears in the portal.
+A `BaseUrl` that is not absolute HTTPS, or `Enabled: false`, removes the Connect button. The options are read once at
+startup, so the app has to restart after a change.
 
-The options bind through `IOptions<T>`, read once at startup, and registration runs in a hosted
-service during boot: **editing the file is not enough, the app has to restart.**
-
-`UmbfyEcosystemRegistrationHostedService` then posts to `/api/v1/installations/register` with the
-Umbraco version, Hub version, environment name and every installed UMBFY package, and writes the
-returned identifiers to:
+A site sends nothing at startup. When an administrator presses **Connect account**, `UmbfyInstallationRegistrar` posts
+to `/api/v1/installations/register` with the Umbraco version, Hub version, environment name and every installed UMBFY
+package, and writes the returned identifiers to the file below. (Hub 1.1 and earlier did this at startup, once
+`Enabled` was set.) A site nobody connected therefore does not appear in Admin › Installations.
 
 ```
 umbraco/Data/UMBFY.Hub/ecosystem-install.json
@@ -60,7 +57,7 @@ site as a brand new installation.
 ## 2. The customer links it to an organization
 
 Registration does not attach the installation to anyone: it registers with `OrganizationName: null`.
-Linking is the activation flow — **Connect UMBFY Account** in the Hub starts it
+Linking is the activation flow, which the same press of **Connect account** starts
 (`POST /api/v1/installations/activation/start`), and the customer completes it from the portal's
 Activation page while signed in. Until that is done the installation exists but belongs to nobody,
 so no entitlement can reach it.
