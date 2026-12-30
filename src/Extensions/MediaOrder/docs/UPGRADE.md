@@ -1,6 +1,6 @@
 # Upgrade Media Order 0.x / 1.x → 2.0
 
-1. Update the NuGet package to `UMBFY.Umbraco.MediaOrder` `2.0.0`.
+1. Update the NuGet package to `UMBFY.Umbraco.MediaOrder` `2.0.1`.
 2. Restart the site so `MediaOrderPackageMigrationPlan` creates `umbfyMediaOrder*` tables (SQL Server and SQLite). Schema creation is idempotent.
 3. Existing browser sort preferences for `name` / `createDate` / `umbracoBytes` continue to work.
 4. New feature flags default to **enabled**. Disable via `appsettings` or Hub configuration if needed:

@@ -86,7 +86,7 @@ Default sort remains **Upload Date descending** so newly uploaded media appears 
 
 ## Upgrade from 0.x / 1.x
 
-1. Update the NuGet package to `2.0.0`.
+1. Update the NuGet package to `2.0.1`.
 2. Restart the site so package migrations create `umbfyMediaOrder*` tables (SQL Server and SQLite).
 3. Existing sort preferences in localStorage continue to work for `name` / `createDate` / `umbracoBytes`.
 4. New feature flags default to enabled; disable individually if needed.

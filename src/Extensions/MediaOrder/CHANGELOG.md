@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.1
+
+### Fixed
+
+- Media section: users limited to certain media folders saw their folders in the sidebar but a blank centre. The section
+  now opens the first folder they may use, in sidebar order, with its items; their other folders stay in the sidebar.
+- Media picker: folders that only lead to a folder the user may use are greyed out, as in the content tree, in the grid,
+  the table and the breadcrumb. They can still be opened, not selected.
+
 ## 2.0.0
 
 ### Added (finalization)
