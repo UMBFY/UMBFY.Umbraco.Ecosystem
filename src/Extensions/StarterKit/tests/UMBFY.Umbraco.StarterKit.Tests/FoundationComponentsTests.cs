@@ -291,4 +291,22 @@ public sealed class FoundationComponentsTests
         Assert.Contains("umbfy-brand__text", withLogo, StringComparison.Ordinal);
         Assert.Contains("Acme Co", withLogo, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void HeaderBranding_CarriesTheLogoForDarkBackgrounds_ForDarkMode()
+    {
+        FoundationMarkupRenderer markup = new();
+        BrandIdentity brand = new("/media/logo.svg", "/media/logo-light.svg", "Acme Co", "Acme", "/");
+
+        string header = markup.RenderBranding(brand, darkModeLogo: true);
+        Assert.Contains("umbfy-brand--has-dark-logo", header, StringComparison.Ordinal);
+        Assert.Contains("class=\"umbfy-brand__logo umbfy-brand__logo--dark-mode\" src=\"/media/logo-light.svg\"", header, StringComparison.Ordinal);
+        Assert.Contains("src=\"/media/logo.svg\"", header, StringComparison.Ordinal);
+
+        // Without a Logo for Dark Backgrounds, or outside the header, there is one logo.
+        Assert.DoesNotContain("dark-mode", markup.RenderBranding(brand with { AlternateLogoUrl = null }, darkModeLogo: true), StringComparison.Ordinal);
+        Assert.DoesNotContain("dark-mode", markup.RenderBranding(brand), StringComparison.Ordinal);
+        Assert.DoesNotContain("dark-mode", markup.RenderBranding(brand, preferAlternate: true, darkModeLogo: true), StringComparison.Ordinal);
+        Assert.Contains("umbfy-brand__logo--dark-mode", markup.RenderHeader(new HeaderRenderModel(brand, ResolvedNavigation.Empty, null, HeaderConfiguration.CreateDefault(), "standard", StarterKitConstants.DefaultThemeId, "umbfy-component umbfy-component--header")), StringComparison.Ordinal);
+    }
 }
