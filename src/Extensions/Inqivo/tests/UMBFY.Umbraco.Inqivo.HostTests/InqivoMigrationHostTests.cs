@@ -390,6 +390,33 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         Assert.Equal(SubmissionStatus.Unavailable, submissions.Accept(site, attempt with { FormVersionId = latest.Summary.Id, IdempotencyKey = Guid.NewGuid() }).Status);
         Assert.Equal(2, ReadSubmissions(formId).Count);
         Assert.Equal(definition.Fields[1].Label, Assert.Single(ReadConsents(receipt.Id)).Label);
+
+        // Read through the real provider after archive, retaining each immutable publication.
+        var inbox = services.ServiceProvider.GetRequiredService<ISubmissionInboxStore>();
+        var query = new InboxQuery(1, 1, formId, null, null);
+        var firstPage = inbox.List(access, query);
+        var secondPage = inbox.List(access, query with { Page = 2 });
+        Assert.Equal(2, firstPage.Total);
+        Assert.NotEqual(Assert.Single(firstPage.Items).Id, Assert.Single(secondPage.Items).Id);
+        Assert.Empty(inbox.List(NewAccess(), query).Items);
+        Assert.Empty(inbox.List(access, query with { FormId = Guid.NewGuid() }).Items);
+        Assert.Empty(inbox.List(access, query with { Before = DateOnly.FromDateTime(receipt.AcceptedUtc) }).Items);
+        Assert.Equal(2, inbox.List(access, query with { From = DateOnly.FromDateTime(receipt.AcceptedUtc) }).Total);
+        var old = Success(inbox.Detail(access, receipt.Id));
+        Assert.Equal("Inquiry", old.Summary.FormName);
+        Assert.Equal(1, old.Summary.VersionNumber);
+        Assert.Equal(definition.Fields[0].Label, old.Fields[0].Label);
+        Assert.Equal("Sample", Assert.Single(old.Fields[0].Values));
+        Assert.Equal(definition.Fields[1].Label, Assert.Single(old.Consents).Label);
+        Assert.True(Assert.Single(old.Consents).Granted);
+        Assert.Equal("New consent wording", Assert.Single(Success(inbox.Detail(access, next.Receipt!.Id)).Consents).Label);
+        Assert.Equal(FormOperationStatus.NotFound, inbox.Detail(NewAccess(), receipt.Id).Status);
+        using (IScope corrupt = host.Get<IScopeProvider>().CreateScope())
+        {
+            corrupt.Database.Execute("UPDATE umbfyInqivoConsent SET granted = @0 WHERE submissionId = @1", false, receipt.Id);
+            corrupt.Complete();
+        }
+        Assert.Equal(FormOperationStatus.InvalidStoredDefinition, inbox.Detail(access, receipt.Id).Status);
     }
 
     [Fact]

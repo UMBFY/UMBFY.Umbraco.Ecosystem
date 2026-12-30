@@ -3,6 +3,8 @@ import { login, readRememberedBearer } from "../helpers/backoffice.js";
 import { capture, readSeed, type SeedManifest } from "../helpers/evidence.js";
 
 const formsPath = "/umbraco/management/api/v1/umbfy/inqivo/forms";
+const inboxPath = "/umbraco/management/api/v1/umbfy/inqivo/submissions";
+const inboxViewPath = "/umbraco/section/umbfy/inqivo/view/submissions";
 const foreignRoot = "c1d1a002-0000-4000-8000-000000000010";
 const formsViewPath = "/umbraco/section/umbfy/inqivo/view/forms";
 const statusPath = "/umbraco/management/api/v1/umbfy/inqivo/status";
@@ -39,7 +41,7 @@ async function expectFullWidth(page: Page, view: Locator) {
   }
 }
 
-function scenarioEditor(seed: SeedManifest, scenario: "allowed" | "denied") {
+function scenarioEditor(seed: SeedManifest, scenario: "allowed" | "denied" | "formsOnly") {
   const editor = seed.inqivoEditors?.[scenario];
   const password = process.env.UMBFY_CI_INQIVO_EDITOR_PASSWORD;
   if (!editor?.email || !editor.key || !password)
@@ -69,13 +71,14 @@ test("Inqivo is published and anonymous status requests are rejected", async ({ 
   const seed = await readSeed();
   expect(seed.hostKind).toBe("validation-host-project-reference");
   expect(seed.umbracoChannel).toBe(process.env.UMBFY_CI_UMBRACO_CHANNEL);
-  expect(Object.keys(seed.inqivoEditors ?? {}).sort()).toEqual(["allowed", "denied"]);
+  expect(Object.keys(seed.inqivoEditors ?? {}).sort()).toEqual(["allowed", "denied", "formsOnly"]);
   const version = seed.packages.find(p => p.id === packageId)?.version.split("+")[0];
   expect(version).toBe("0.1.0-alpha.1");
   const manifest = await request.get("/App_Plugins/UMBFY.Inqivo/umbraco-package.json");
   expect(manifest.status()).toBe(200);
   expect(await manifest.json()).toMatchObject({ id: packageId, version });
   expect((await request.get("/App_Plugins/UMBFY.Inqivo/umbfy-inqivo.js")).status()).toBe(200);
+  expect((await request.get(inboxPath + "/sites", { maxRedirects: 0 })).status()).toBe(401);
   const anonymous = await request.get(statusPath, { maxRedirects: 0 });
   expect(anonymous.status(), "anonymous requests must not read package metadata").toBe(401);
   expect((await request.get(formsPath + "/sites", { maxRedirects: 0 })).status()).toBe(401);
@@ -129,6 +132,7 @@ test("Hub access alone cannot open Inqivo or read its management endpoint", asyn
   expect(denied.status).toBe(403);
   expect(denied.body).toBeNull();
   expect((await management(page, '/sites')).status).toBe(403);
+  expect((await management(page, '/sites', 'GET', undefined, inboxPath)).status).toBe(403);
   expect((await management(page, '/' + seed.homeKey)).status).toBe(403);
   expect((await management(page, '/' + seed.homeKey, 'POST', { displayName: 'Denied', templateKey: 'blank' })).status).toBe(403);
 
@@ -152,7 +156,7 @@ interface FormDraft {
   definition: { submitLabel: string; successMessage: string; fields: Array<{ id: string; kind: string; label: string; required: boolean; helpText: string; options: unknown[] }> };
 }
 
-async function management<T = unknown>(page: Page, path: string, method = "GET", body?: object) {
+async function management<T = unknown>(page: Page, path: string, method = "GET", body?: object, apiPath = formsPath) {
   const token = readRememberedBearer(page);
   if (!token) throw new Error("No backoffice access token handle captured.");
   return page.evaluate(async ({ path, token, method, body }) => {
@@ -161,7 +165,7 @@ async function management<T = unknown>(page: Page, path: string, method = "GET",
       credentials: "include", cache: "no-store", body: body ? JSON.stringify(body) : undefined,
     });
     return { status: response.status, cacheControl: response.headers.get("cache-control"), body: response.ok ? await response.json() as T : null };
-  }, { path: formsPath + path, token, method, body });
+  }, { path: apiPath + path, token, method, body });
 }
 
 test("permitted editor creates scoped drafts and management API preserves immutable versions", async ({ page }, testInfo) => {
@@ -604,7 +608,117 @@ test("published Inqivo form renders and submits through the native anonymous pag
     expect((await post(url, latest)).status()).toBe(404);
     await visitor.goto(url);
     await expect(region).toHaveCount(0);
+
+    // The actual anonymous acceptance is now visible exactly once to the permitted group, after archive/republish.
+    type InboxRow = { id: string; formId: string; formName: string; versionNumber: number; acceptedUtc: string };
+    const readInbox = <T = unknown>(relative: string) => management<T>(page, relative, "GET", undefined, inboxPath);
+    const scoped = await readInbox<{ total: number; items: InboxRow[] }>("/" + seed.homeKey + "?formId=" + draft.summary.id);
+    expect(scoped.status).toBe(200);
+    expect(scoped.cacheControl).toContain("no-store");
+    expect(scoped.body?.total).toBe(1);
+    const item = scoped.body!.items[0];
+    expect(item).toMatchObject({ formId: draft.summary.id, formName: "Get in touch", versionNumber: 1 });
+    expect(JSON.stringify(scoped.body)).not.toContain("casey@example.invalid");
+    expect((await readInbox("/" + foreignRoot + "/" + item.id)).status).toBe(403);
+    expect((await readInbox("/" + seed.homeKey + "?pageSize=101")).status).toBe(400);
+    expect((await readInbox("/" + seed.homeKey + "/" + item.id)).cacheControl).toContain("no-store");
+    await page.goto(hubPath);
+    const submissionsLink = page.getByTestId("umbfy-navigation").locator('[data-group="umbfyInqivo"]').getByRole("link", { name: "Submissions", exact: true });
+    await expect(submissionsLink).toHaveAttribute("href", inboxViewPath);
+    await submissionsLink.click();
+    const inbox = page.getByTestId("inqivo-submissions");
+    await expect(inbox.getByTestId("inqivo-inbox-table")).toContainText("Get in touch");
+    await expectFullWidth(page, inbox);
+    await expect(inbox.getByTestId("inqivo-inbox-table")).not.toContainText("Casey Example");
+    await capture(page, testInfo, "submissions-inbox");
+    await inbox.getByLabel("Form", { exact: true }).selectOption(draft.summary.id);
+    await inbox.getByRole("button", { name: "Apply filters" }).click();
+    await expect(inbox.getByTestId("inqivo-inbox-table").getByRole("row")).toHaveCount(2);
+    const tableWidth = (await inbox.getByTestId("inqivo-inbox-table").boundingBox())!.width;
+    const openDetail = inbox.getByRole("button", { name: "View submission " + item.id });
+    await openDetail.click();
+    // Native modal manager renders the right-hand sidebar outside the inbox, leaving its table full width.
+    const detail = page.locator("umbfy-inqivo-submission-details-modal");
+    await expect(detail.getByTestId("inqivo-submission-detail")).toBeVisible();
+    await expect(detail).toContainText("Casey Example");
+    await expect(detail).toContainText("casey@example.invalid");
+    await expect(detail).toContainText("Granted");
+    await expect(detail).toContainText("We will use your details to respond to your message.");
+    await expect(inbox.getByTestId("inqivo-submission-detail")).toHaveCount(0);
+    await expect.poll(async () => Math.abs((await inbox.getByTestId("inqivo-inbox-table").boundingBox())!.width - tableWidth)).toBeLessThan(24);
+    await expect.poll(async () => {
+      const box = await detail.boundingBox();
+      return !!box && box.x > 0 && Math.abs(box.x + box.width - page.viewportSize()!.width) < 24;
+    }).toBe(true);
+    await expect(detail.locator('uui-button[label="Close submission"]')).toBeInViewport({ ratio: 1 });
+    await capture(page, testInfo, "submission-native-sidebar");
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await detail.locator('uui-button[label="Copy reference"]').click();
+    await expect(detail.getByRole("status")).toContainText("Reference copied.");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(item.id);
+    const lookup = "**" + inboxPath + "/" + seed.homeKey + "/" + item.id;
+    const refreshed = page.waitForResponse(response => new URL(response.url()).pathname === inboxPath + "/" + seed.homeKey + "/" + item.id);
+    await detail.locator('uui-button[label="Refresh details"]').click();
+    expect((await refreshed).status()).toBe(200);
+    await expect(detail).toContainText("Casey Example");
+    await detail.getByTestId("inqivo-consent-evidence").scrollIntoViewIfNeeded();
+    await expect(detail.getByText("We will use your details to respond to your message.")).toBeInViewport();
+    await expect(detail.locator('uui-button[label="Close submission"]')).toBeInViewport({ ratio: 1 });
+    await capture(page, testInfo, "submission-sidebar-consent");
+    await page.setViewportSize({ width: 1000, height: 900 });
+    await expect.poll(async () => (await detail.boundingBox())?.width ?? Infinity).toBeLessThanOrEqual(1000);
+    await capture(page, testInfo, "submission-sidebar-narrow");
+    await detail.locator('uui-button[label="Close submission"]').click();
+    await expect(detail).toHaveCount(0);
+    await expect(openDetail).toBeFocused();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(openDetail).toBeFocused();
+    // Reopen using the restored keyboard focus; Escape must restore it too.
+    await page.keyboard.press("Enter");
+    await expect(detail).toContainText("Casey Example");
+    await page.keyboard.press("Escape");
+    await expect(detail).toHaveCount(0);
+    await expect(openDetail).toBeFocused();
+    await inbox.getByLabel("Before (UTC)").fill(item.acceptedUtc.slice(0, 10));
+    await inbox.getByRole("button", { name: "Apply filters" }).click();
+    await expect(inbox.getByTestId("inqivo-inbox-empty")).toBeVisible();
+    await capture(page, testInfo, "submissions-filtered-empty");
+    await inbox.locator('uui-button[label="Clear filters"]').click();
+    await expect(inbox.getByTestId("inqivo-inbox-table")).toContainText("Get in touch");
+    // Revocation during an already-open sidebar must clear the sensitive data and the underlying list.
+    await inbox.getByRole("button", { name: "View submission " + item.id }).click();
+    await expect(detail).toContainText("Casey Example");
+    await page.route(lookup, route => route.fulfill({ status: 403, body: "private diagnostic" }));
+    await detail.locator('uui-button[label="Refresh details"]').click();
+    await expect(inbox.getByRole("alert")).toContainText("You do not have permission to read submissions");
+    await expect(inbox.getByTestId("inqivo-inbox-table")).toHaveCount(0);
+    await expect(detail).toHaveCount(0);
+    await page.unroute(lookup);
+    // The initial detail read independently fails closed too.
+    await inbox.locator('uui-button[label="Refresh submissions"]').click();
+    await expect(inbox.getByTestId("inqivo-inbox-table")).toContainText("Get in touch");
+    await page.route(lookup, route => route.fulfill({ status: 403, body: "private diagnostic" }));
+    await inbox.getByRole("button", { name: "View submission " + item.id }).click();
+    await expect(inbox.getByRole("alert")).toContainText("You do not have permission to read submissions");
+    await expect(inbox.getByRole("alert")).not.toContainText("private diagnostic");
+    await expect(inbox.getByTestId("inqivo-inbox-table")).toHaveCount(0);
+    await expect(detail).toHaveCount(0);
+    await page.unroute(lookup);
   } finally {
     await visitorContext.close();
   }
+});
+
+test("section access without the explicit inbox group cannot read submissions", async ({ page }, testInfo) => {
+  const seed = await readSeed();
+  await login(page, scenarioEditor(seed, "formsOnly"));
+  expect((await management(page, "/sites")).status).toBe(200);
+  expect((await management(page, "/sites", "GET", undefined, inboxPath)).status).toBe(403);
+  expect((await management(page, "/" + seed.homeKey, "GET", undefined, inboxPath)).status).toBe(403);
+  expect((await management(page, "/" + seed.homeKey + "/00000000-0000-0000-0000-000000000001", "GET", undefined, inboxPath)).status).toBe(403);
+  await page.goto(inboxViewPath);
+  const inbox = page.getByTestId("inqivo-submissions");
+  await expect(inbox.getByRole("alert")).toContainText("You do not have permission to read submissions");
+  await expect(inbox.getByTestId("inqivo-inbox-table")).toHaveCount(0);
+  await capture(page, testInfo, "submissions-permission-denied");
 });

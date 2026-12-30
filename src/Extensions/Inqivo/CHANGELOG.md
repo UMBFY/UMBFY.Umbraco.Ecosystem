@@ -27,4 +27,10 @@
 
 - Add the owner-approved independent Razor renderer and native same-page secure public submission flow, scoped immutable publications, protected expiring context, antiforgery, bounded visitor inputs and local abuse controls. Add real anonymous-browser regression journeys and screenshot capture on both channels. No new permissions or database migration.
 
-This is not a published package. Inbox, workflows and leads remain pending.
+- Add the approved deny-by-default group allowlist and native root-scoped submission read API, metadata-only list and historical detail/consent evidence, full-width Submissions UI with filters, pagination and accessible sidebar. No new schema or mutation. Add scoped provider tests and real-browser inbox/denied-state evidence capture.
+
+- Refine the submission inspector to a native Umbraco right sidebar rather than splitting the inbox. Group original metadata, values and consent evidence, keep Close/Refresh/Copy reference in the sidebar footer, preserve full table width, and clear details on close, scope change or access denial.
+
+- Preserve the submission action's focus through the native sidebar closing transition and verify Close and Escape return keyboard focus in the real browser tests.
+
+This is not a published package. CSV export, workflows and leads remain pending.
