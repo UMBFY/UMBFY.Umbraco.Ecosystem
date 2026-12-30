@@ -43,3 +43,5 @@ This is not a published package. Automated retention, workflows and leads remain
 
 
 - INQ-05A: additive immutable workflow-version, execution, outbox lease and step checkpoint persistence on SQLite and SQL Server; erase dependent workflow records atomically with the existing confirmed submission deletion. No automatic enqueue, worker, delivery, new permission or retention. Verify fresh install, upgrade/replay, constraints and rollback on both Umbraco channels.
+
+- Add INQ-05B internal strict workflow configuration, append-only publication with optimistic concurrency, and atomic execution/outbox/ordered checkpoint enqueue inside acceptance; no concrete providers, worker, external effects, schema changes or permission changes. Extend actual database host coverage for configuration validation, scope, idempotency, publication, rollback and erasure.

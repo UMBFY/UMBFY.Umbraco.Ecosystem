@@ -1,0 +1,49 @@
+using UMBFY.Umbraco.Inqivo.Domain.Forms;
+
+namespace UMBFY.Umbraco.Inqivo.Domain.Workflows;
+
+/// <summary>Ordered configuration only. No literal values, destinations, credentials or visitor data.</summary>
+internal sealed record WorkflowDefinition(IReadOnlyList<WorkflowAction> Actions);
+internal sealed record WorkflowAction(Guid Id, string ProviderAlias, IReadOnlyList<WorkflowFieldBinding> Bindings);
+internal sealed record WorkflowFieldBinding(string Name, Guid FieldId);
+
+internal sealed record WorkflowInputSpec(string Name, bool Required, IReadOnlyList<FormFieldKind> AllowedKinds);
+internal sealed record WorkflowActionDescriptor(string Alias, IReadOnlyList<WorkflowInputSpec> Inputs);
+
+/// <summary>Internal declarative provider contract. Execution and external I/O are intentionally not supported yet.</summary>
+internal interface IWorkflowActionProvider
+{
+    WorkflowActionDescriptor Descriptor { get; }
+}
+
+internal sealed class WorkflowActionCatalog
+{
+    private readonly Dictionary<string, WorkflowActionDescriptor> descriptors = new(StringComparer.Ordinal);
+
+    public WorkflowActionCatalog(IEnumerable<IWorkflowActionProvider> providers)
+    {
+        foreach (IWorkflowActionProvider provider in providers)
+        {
+            WorkflowActionDescriptor descriptor = provider.Descriptor;
+            if (descriptor is null || !WorkflowDefinitionCodec.IsAlias(descriptor.Alias)
+                || descriptor.Inputs is null || descriptor.Inputs.Count > WorkflowDefinitionCodec.MaxBindings
+                || descriptor.Inputs.Any(input => input is null || !WorkflowDefinitionCodec.IsAlias(input.Name)
+                    || input.AllowedKinds is null || input.AllowedKinds.Count == 0
+                    || input.AllowedKinds.Any(kind => !Enum.IsDefined(kind)))
+                || descriptor.Inputs.Select(input => input.Name).Distinct(StringComparer.Ordinal).Count() != descriptor.Inputs.Count)
+                throw new InvalidOperationException("Invalid workflow provider descriptor.");
+
+            var snapshot = new WorkflowActionDescriptor(descriptor.Alias,
+                descriptor.Inputs.Select(input => input with { AllowedKinds = input.AllowedKinds.ToArray() }).ToArray());
+            if (!descriptors.TryAdd(snapshot.Alias, snapshot))
+                throw new InvalidOperationException("Duplicate workflow provider alias.");
+        }
+    }
+
+    public WorkflowActionDescriptor? Find(string alias) => descriptors.GetValueOrDefault(alias);
+}
+
+internal enum WorkflowPendingState
+{
+    Pending = 0,
+}

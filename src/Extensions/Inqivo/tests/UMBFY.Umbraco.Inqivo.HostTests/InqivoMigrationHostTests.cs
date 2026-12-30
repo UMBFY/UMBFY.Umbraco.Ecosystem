@@ -5,8 +5,11 @@ using UMBFY.Umbraco.Inqivo.Application.Forms;
 using UMBFY.Umbraco.Inqivo.Application.Submissions;
 using UMBFY.Umbraco.Inqivo.Domain.Forms;
 using UMBFY.Umbraco.Inqivo.Domain.Submissions;
+using UMBFY.Umbraco.Inqivo.Domain.Workflows;
 using UMBFY.Umbraco.Inqivo.Persistence;
 using UMBFY.Umbraco.Inqivo.Persistence.Dtos;
+using UMBFY.Umbraco.Inqivo.Persistence.Submissions;
+using UMBFY.Umbraco.Inqivo.Persistence.Workflows;
 using UMBFY.Umbraco.Inqivo.Security;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Actions;
@@ -742,14 +745,14 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         var forms = services.ServiceProvider.GetRequiredService<IFormStore>();
         var site = new SubmissionSite(access.SiteRootKey);
         var receipt = Assert.IsType<SubmissionReceipt>(accepts.Accept(site, attempt).Receipt);
-        var snapshot = NewWorkflowVersion(attempt.FormId, attempt.FormVersionId);
-        Insert(snapshot);
         var secondAttempt = attempt with { IdempotencyKey = Guid.NewGuid() };
         var second = Assert.IsType<SubmissionReceipt>(accepts.Accept(site, secondAttempt).Receipt);
         var original = Success(forms.GetDraft(access, attempt.FormId));
-        // Even with a stored snapshot, acceptance cannot activate or enqueue work in this slice.
+        // Historical receipts accepted without configuration are never backfilled.
         AssertNoWorkflowExecution(receipt.Id);
         AssertNoWorkflowExecution(second.Id);
+        var snapshot = NewWorkflowVersion(attempt.FormId, attempt.FormVersionId);
+        Insert(snapshot);
         var firstWorkflow = InsertWorkflowRecords(receipt.Id, snapshot.Id);
         var secondWorkflow = InsertWorkflowRecords(second.Id, snapshot.Id);
         Assert.Equal(FormOperationStatus.NotFound, erases.Erase(NewAccess(), attempt.FormId, receipt.Id));
@@ -902,6 +905,243 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         Assert.Null(reader.Read(site, id));
     }
 
+    [Fact]
+    public void WorkflowConfiguration_IsStrictlyValidatedAgainstThePublishedFields()
+    {
+        FormDefinition form = SubmissionDefinition();
+        var catalog = TestWorkflowCatalog();
+        WorkflowDefinition valid = TestWorkflow(form);
+        Assert.True(WorkflowDefinitionCodec.TryWrite(valid, form, catalog, out string json));
+        Assert.True(WorkflowDefinitionCodec.TryRead(1, json, form, catalog, out WorkflowDefinition? read));
+        Assert.Equal(valid.Actions.Select(action => action.Id), read!.Actions.Select(action => action.Id));
+        Assert.False(WorkflowDefinitionCodec.TryRead(2, json, form, catalog, out _));
+        Assert.False(WorkflowDefinitionCodec.TryRead(1, "{\"actions\":[],\"actions\":[]}", form, catalog, out _));
+        Assert.False(WorkflowDefinitionCodec.TryRead(1, "{\"actions\":[],\"destination\":\"not-allowed\"}", form, catalog, out _));
+        Assert.False(WorkflowDefinitionCodec.TryRead(1, "{\"actions\":[null]}", form, catalog, out _));
+        Assert.False(WorkflowDefinitionCodec.TryRead(1, new string(' ', WorkflowDefinitionCodec.MaxUtf8Bytes + 1), form, catalog, out _));
+        WorkflowAction action = valid.Actions[0];
+        foreach (WorkflowDefinition invalid in new WorkflowDefinition[]
+        {
+            new([action, action]),
+            new([action with { Id = Guid.Empty }]),
+            new([action with { ProviderAlias = "unknown" }]),
+            new([action with { Bindings = [] }]),
+            new([action with { Bindings = [new("name", Guid.NewGuid())] }]),
+            new([action with { Bindings = [new("name", form.Fields[1].Id)] }]),
+            new([action with { Bindings = [new("other", form.Fields[0].Id)] }]),
+            new([action with { Bindings = [action.Bindings[0], action.Bindings[0]] }]),
+            new(Enumerable.Range(0, WorkflowDefinitionCodec.MaxActions + 1).Select(_ => action with { Id = Guid.NewGuid() }).ToArray()),
+        })
+            Assert.False(WorkflowDefinitionCodec.TryWrite(invalid, form, catalog, out _));
+
+        Assert.False(WorkflowDefinitionCodec.TryWrite(valid, form, new WorkflowActionCatalog([]), out _));
+        Assert.True(WorkflowDefinitionCodec.TryWrite(new([]), form, new WorkflowActionCatalog([]), out _));
+        Assert.Throws<InvalidOperationException>(() => new WorkflowActionCatalog([new TestWorkflowProvider(), new TestWorkflowProvider()]));
+    }
+
+    [Fact]
+    public void WorkflowConfiguration_IsScopedAppendOnlyAndNeverRebindsExistingReceipts()
+    {
+        FormSiteAccess access = NewAccess();
+        FormDefinition form = SubmissionDefinition();
+        SubmissionAttempt attempt = CreatePublishedAttempt(access, form);
+        var site = new SubmissionSite(access.SiteRootKey);
+        var catalog = TestWorkflowCatalog();
+        var configurations = new NPocoWorkflowConfigurationStore(host.Get<IScopeProvider>(), catalog);
+        var accepts = new NPocoSubmissionStore(host.Get<IScopeProvider>(), catalog);
+        WorkflowDefinition definition = TestWorkflow(form);
+
+        var historical = Assert.IsType<SubmissionReceipt>(accepts.Accept(site, attempt).Receipt);
+        AssertNoWorkflowExecution(historical.Id);
+        Assert.Equal(FormOperationStatus.NotFound, configurations.Publish(NewAccess(), attempt.FormId, attempt.FormVersionId, 0, definition).Status);
+        Assert.Equal(FormOperationStatus.Conflict, configurations.Publish(access, attempt.FormId, Guid.NewGuid(), 0, definition).Status);
+        Assert.Equal(FormOperationStatus.Invalid, configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, new([definition.Actions[0] with { Bindings = [] }])).Status);
+        var first = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, definition));
+        Assert.Equal(1, first.VersionNumber);
+        Assert.Equal(FormOperationStatus.Conflict, configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, definition).Status);
+        Assert.Equal(SubmissionStatus.AlreadyAccepted, accepts.Accept(site, attempt).Status);
+        AssertNoWorkflowExecution(historical.Id);
+
+        var queuedAttempt = attempt with { IdempotencyKey = Guid.NewGuid() };
+        var queued = Assert.IsType<SubmissionReceipt>(accepts.Accept(site, queuedAttempt).Receipt);
+        AssertQueuedWorkflow(queued, first.Id, definition);
+
+        var reordered = new WorkflowDefinition(definition.Actions.Reverse().ToArray());
+        var second = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 1, reordered));
+        Assert.Equal(2, second.VersionNumber);
+        Assert.Equal(SubmissionStatus.AlreadyAccepted, accepts.Accept(site, queuedAttempt).Status);
+        AssertQueuedWorkflow(queued, first.Id, definition);
+        var next = Assert.IsType<SubmissionReceipt>(accepts.Accept(site, attempt with { IdempotencyKey = Guid.NewGuid() }).Receipt);
+        AssertQueuedWorkflow(next, second.Id, reordered);
+
+        _ = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 2, new([])));
+        var disabled = Assert.IsType<SubmissionReceipt>(accepts.Accept(site, attempt with { IdempotencyKey = Guid.NewGuid() }).Receipt);
+        AssertNoWorkflowExecution(disabled.Id);
+
+        _ = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 3, definition));
+        using IServiceScope services = host.Services.CreateScope();
+        var forms = services.ServiceProvider.GetRequiredService<IFormStore>();
+        Assert.Equal(2, Success(forms.GetDraft(access, attempt.FormId)).Summary.Revision);
+        _ = Success(forms.Publish(access, attempt.FormId, 2));
+        Guid publication = Success(forms.GetVersion(access, attempt.FormId, 2)).Summary.Id;
+        Assert.Equal(FormOperationStatus.Conflict, configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 4, definition).Status);
+        var newerAttempt = attempt with { FormVersionId = publication, IdempotencyKey = Guid.NewGuid() };
+        var notInherited = Assert.IsType<SubmissionReceipt>(accepts.Accept(site, newerAttempt).Receipt);
+        AssertNoWorkflowExecution(notInherited.Id);
+        var fifth = Success(configurations.Publish(access, attempt.FormId, publication, 4, definition));
+        var newer = Assert.IsType<SubmissionReceipt>(accepts.Accept(site, newerAttempt with { IdempotencyKey = Guid.NewGuid() }).Receipt);
+        AssertQueuedWorkflow(newer, fifth.Id, definition);
+
+        using IScope scope = host.Get<IScopeProvider>().CreateScope(autoComplete: true);
+        var versions = scope.Database.Fetch<InqivoWorkflowVersionDto>(new Sql(
+            "SELECT * FROM umbfyInqivoWorkflowVersion WHERE formId = @0 ORDER BY versionNumber", attempt.FormId));
+        Assert.Equal(new[] { 1, 2, 3, 4, 5 }, versions.Select(version => version.VersionNumber));
+        Assert.All(versions, version => Assert.Equal(access.ActorKey, version.PublishedBy));
+        Assert.Equal(first.Id, versions[0].Id);
+        Assert.True(WorkflowDefinitionCodec.TryRead(versions[0].SchemaVersion, versions[0].DefinitionJson, form, catalog, out WorkflowDefinition? original));
+        Assert.Equal(definition.Actions.Select(action => action.Id), original!.Actions.Select(action => action.Id));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CorruptWorkflowConfiguration_FailsClosedWithoutAcceptingSubmission(bool foreignPublication)
+    {
+        FormSiteAccess access = NewAccess();
+        FormDefinition form = SubmissionDefinition();
+        SubmissionAttempt attempt = CreatePublishedAttempt(access, form);
+        SubmissionAttempt other = CreatePublishedAttempt(access, form);
+        var catalog = TestWorkflowCatalog();
+        var snapshot = NewWorkflowVersion(attempt.FormId, foreignPublication ? other.FormVersionId : attempt.FormVersionId);
+        if (foreignPublication)
+        {
+            Assert.True(WorkflowDefinitionCodec.TryWrite(TestWorkflow(form), form, catalog, out string json));
+            snapshot.DefinitionJson = json;
+        }
+        Insert(snapshot);
+
+        var accepts = new NPocoSubmissionStore(host.Get<IScopeProvider>(), catalog);
+        Assert.Equal(SubmissionStatus.InvalidStoredDefinition, accepts.Accept(new(access.SiteRootKey), attempt).Status);
+        Assert.Empty(ReadSubmissions(attempt.FormId));
+        Assert.Empty(ReadSubmissions(other.FormId));
+    }
+
+    [Fact]
+    public async Task ConcurrentWorkflowAcceptance_CreatesExactlyOneExecutionAndOrderedSteps()
+    {
+        FormSiteAccess access = NewAccess();
+        FormDefinition form = SubmissionDefinition();
+        SubmissionAttempt attempt = CreatePublishedAttempt(access, form);
+        WorkflowDefinition definition = TestWorkflow(form);
+        var catalog = TestWorkflowCatalog();
+        var configurations = new NPocoWorkflowConfigurationStore(host.Get<IScopeProvider>(), catalog);
+        var version = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, definition));
+
+        using var start = new Barrier(2);
+        Task<SubmissionResult> SubmitAsync() => Task.Run(() =>
+        {
+            var accepts = new NPocoSubmissionStore(host.Get<IScopeProvider>(), catalog);
+            Assert.True(start.SignalAndWait(TimeSpan.FromSeconds(30)));
+            return accepts.Accept(new(access.SiteRootKey), attempt);
+        });
+        SubmissionResult[] results = await Task.WhenAll(SubmitAsync(), SubmitAsync());
+        Assert.Single(results, result => result.Status == SubmissionStatus.Accepted);
+        Assert.Single(results, result => result.Status == SubmissionStatus.AlreadyAccepted);
+        Assert.Equal(results[0].Receipt, results[1].Receipt);
+        Assert.Single(ReadSubmissions(attempt.FormId));
+        var receipt = Assert.IsType<SubmissionReceipt>(results[0].Receipt);
+        Assert.Single(ReadConsents(receipt.Id));
+        AssertQueuedWorkflow(receipt, version.Id, definition);
+    }
+
+    [Fact]
+    public void FailedWorkflowOutboxInsert_RollsBackAcceptanceAndPermitsSafeRetryAndErasure()
+    {
+        FormSiteAccess access = NewAccess();
+        FormDefinition form = SubmissionDefinition();
+        SubmissionAttempt attempt = CreatePublishedAttempt(access, form);
+        WorkflowDefinition definition = TestWorkflow(form);
+        var catalog = TestWorkflowCatalog();
+        var configurations = new NPocoWorkflowConfigurationStore(host.Get<IScopeProvider>(), catalog);
+        var version = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, definition));
+        var accepts = new NPocoSubmissionStore(host.Get<IScopeProvider>(), catalog);
+        var site = new SubmissionSite(access.SiteRootKey);
+        const string trigger = "inqivo_test_fail_workflow_outbox";
+        using (IScope setup = host.Get<IScopeProvider>().CreateScope())
+        {
+            string sql = host.UsesSqlServer
+                ? $"CREATE TRIGGER {trigger} ON umbfyInqivoWorkflowOutbox AFTER INSERT AS BEGIN THROW 51000, 'Synthetic outbox failure', 1; END"
+                : $"CREATE TRIGGER {trigger} BEFORE INSERT ON umbfyInqivoWorkflowOutbox BEGIN SELECT RAISE(ABORT, 'Synthetic outbox failure'); END";
+            setup.Database.Execute(sql);
+            setup.Complete();
+        }
+        try
+        {
+            Assert.ThrowsAny<Exception>(() => accepts.Accept(site, attempt));
+            Assert.Empty(ReadSubmissions(attempt.FormId));
+            using IScope scope = host.Get<IScopeProvider>().CreateScope(autoComplete: true);
+            Assert.Equal(0, scope.Database.ExecuteScalar<int>("SELECT COUNT(*) FROM umbfyInqivoWorkflowExecution WHERE workflowVersionId = @0", version.Id));
+        }
+        finally
+        {
+            using IScope cleanup = host.Get<IScopeProvider>().CreateScope();
+            cleanup.Database.Execute($"DROP TRIGGER {trigger}");
+            cleanup.Complete();
+        }
+        var receipt = Assert.IsType<SubmissionReceipt>(accepts.Accept(site, attempt).Receipt);
+        Guid executionId = AssertQueuedWorkflow(receipt, version.Id, definition);
+        using IServiceScope services = host.Services.CreateScope();
+        var erases = services.ServiceProvider.GetRequiredService<ISubmissionErasureStore>();
+        Assert.Equal(FormOperationStatus.Success, erases.Erase(access, attempt.FormId, receipt.Id));
+        AssertWorkflowRecords(executionId, 0);
+        Assert.Empty(ReadConsents(receipt.Id));
+        Assert.Empty(ReadSubmissions(attempt.FormId));
+        Assert.Equal(SubmissionStatus.IdempotencyConflict, accepts.Accept(site, attempt).Status);
+    }
+
+    private static WorkflowDefinition TestWorkflow(FormDefinition form) => new(
+    [
+        new(Guid.NewGuid(), "test-action", [new("name", form.Fields[0].Id)]),
+        new(Guid.NewGuid(), "test-action", [new("name", form.Fields[0].Id)]),
+    ]);
+
+    private static WorkflowActionCatalog TestWorkflowCatalog() => new([new TestWorkflowProvider()]);
+
+    private sealed class TestWorkflowProvider : IWorkflowActionProvider
+    {
+        public WorkflowActionDescriptor Descriptor => new("test-action", [new("name", true, [FormFieldKind.ShortText])]);
+    }
+
+    private Guid AssertQueuedWorkflow(SubmissionReceipt receipt, Guid versionId, WorkflowDefinition definition)
+    {
+        using IScope scope = host.Get<IScopeProvider>().CreateScope(autoComplete: true);
+        var execution = Assert.Single(scope.Database.Fetch<InqivoWorkflowExecutionDto>(new Sql(
+            "SELECT * FROM umbfyInqivoWorkflowExecution WHERE submissionId = @0", receipt.Id)));
+        Assert.Equal(versionId, execution.WorkflowVersionId);
+        Assert.Equal(0, execution.Status);
+        Assert.Equal(0, execution.AttemptCount);
+        Assert.Equal(receipt.AcceptedUtc, execution.CreatedUtc);
+        Assert.Null(execution.CompletedUtc);
+        Assert.Null(execution.FailureCode);
+        var queue = Assert.Single(scope.Database.Fetch<InqivoWorkflowOutboxDto>(new Sql(
+            "SELECT * FROM umbfyInqivoWorkflowOutbox WHERE executionId = @0", execution.Id)));
+        Assert.Equal(receipt.AcceptedUtc, queue.AvailableUtc);
+        Assert.Null(queue.LeaseToken);
+        Assert.Null(queue.LeaseExpiresUtc);
+        var steps = scope.Database.Fetch<InqivoWorkflowStepDto>(new Sql(
+            "SELECT * FROM umbfyInqivoWorkflowStep WHERE executionId = @0 ORDER BY stepNumber", execution.Id));
+        Assert.Equal(definition.Actions.Select(action => action.Id), steps.Select(step => step.ActionId));
+        Assert.Equal(Enumerable.Range(1, definition.Actions.Count), steps.Select(step => step.StepNumber));
+        Assert.All(steps, step =>
+        {
+            Assert.Equal(0, step.Status);
+            Assert.Equal(0, step.AttemptCount);
+            Assert.Null(step.CompletedUtc);
+            Assert.Null(step.FailureCode);
+        });
+        return execution.Id;
+    }
+
     private SubmissionAttempt CreatePublishedAttempt(FormSiteAccess access, FormDefinition definition)
     {
         using IServiceScope services = host.Services.CreateScope();
@@ -947,7 +1187,7 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow,
     };
 
-    // Seed only synthetic rows through the persistence mappings. No application API, enqueue hook or worker is enabled.
+    // Seed only synthetic rows through the persistence mappings. These synthetic rows exercise schema and erasure independently of the validated enqueue path.
     private (Guid ExecutionId, Guid QueueId, Guid ActionId) InsertWorkflowRecords(Guid submissionId, Guid versionId)
     {
         using IScope scope = host.Get<IScopeProvider>().CreateScope();

@@ -2,14 +2,16 @@ using NPoco;
 using UMBFY.Umbraco.Inqivo.Application.Submissions;
 using UMBFY.Umbraco.Inqivo.Domain.Forms;
 using UMBFY.Umbraco.Inqivo.Domain.Submissions;
+using UMBFY.Umbraco.Inqivo.Domain.Workflows;
 using UMBFY.Umbraco.Inqivo.Persistence.Dtos;
+using UMBFY.Umbraco.Inqivo.Persistence.Workflows;
 using Umbraco.Cms.Infrastructure.Scoping;
 
 namespace UMBFY.Umbraco.Inqivo.Persistence.Submissions;
 
 /// <summary>Serializes acceptance with publication/archive on the parent form row and writes evidence atomically.
 /// Public transport is separate; this store never registers routes or executes external work.</summary>
-internal sealed class NPocoSubmissionStore(IScopeProvider scopeProvider) : ISubmissionStore
+internal sealed class NPocoSubmissionStore(IScopeProvider scopeProvider, WorkflowActionCatalog catalog) : ISubmissionStore
 {
     private const string Forms = InqivoPersistenceConstants.FormTableName;
     private const string Versions = InqivoPersistenceConstants.FormVersionTableName;
@@ -87,6 +89,10 @@ WHERE formId = @0 AND siteRootKey = @1 AND idempotencyKey = @2",
             return new(SubmissionStatus.AlreadyAccepted, Receipt(previous));
         }
 
+        // Only new receipts select the current configuration; replays never enqueue or rebind an execution.
+        if (!WorkflowEnqueue.TrySelect(scope, site.SiteRootKey, publication, definition!, catalog, out WorkflowEnqueue? workflow))
+            return new(SubmissionStatus.InvalidStoredDefinition);
+
         DateTime now = DateTime.UtcNow;
         var submission = new InqivoSubmissionDto
         {
@@ -113,8 +119,8 @@ WHERE formId = @0 AND siteRootKey = @1 AND idempotencyKey = @2",
                 HelpText = evidence.HelpText,
             });
         }
-        // INQ-05A creates the durable schema only. No workflow is activated or queued yet.
-        // A subsequent activation slice must enqueue in this same transaction, never after acceptance.
+        // Preserve the immutable workflow identity and atomically enqueue with the receipt and consent.
+        workflow?.Insert(scope, submission);
         scope.Complete();
         return new(SubmissionStatus.Accepted, Receipt(submission));
     }
