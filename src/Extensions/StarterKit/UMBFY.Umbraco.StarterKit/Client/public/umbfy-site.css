@@ -58,6 +58,10 @@ body.umbfy-site {
   --umbfy-color-text-secondary: var(--umbfy-band-fg, var(--umbfy-color-text-inverse, #f8fafc));
   --umbfy-color-text-muted: var(--umbfy-band-fg, var(--umbfy-color-text-inverse, #f8fafc));
   --umbfy-color-text-heading: var(--umbfy-band-fg, var(--umbfy-color-text-inverse, #f8fafc));
+  /* Links already take the band's text colour (below); the token follows, so text set to the Link colour role
+     (Heading or Text style) is readable too. It was the theme's link colour: 1:1 on a Brand band. A colour scheme
+     sets its own link colour, which wins (.umbfy-scheme comes later). */
+  --umbfy-color-text-link: var(--umbfy-band-fg, var(--umbfy-color-text-inverse, #f8fafc));
 }
 /* A nested block carries data-umbfy-theme, which re-declares the theme's token values and would otherwise
    cancel the flip above for everything inside a dark band. Re-apply it to descendants that do not paint a
@@ -86,6 +90,11 @@ body.umbfy-site {
 }
 :is(.umbfy-on-dark, .umbfy-has-bg-image, .umbfy-component--hero.umbfy-component--variant-background, .umbfy-component--hero.umbfy-hero--has-video) :is(.umbfy-hero__description, .umbfy-hero__support, .umbfy-lead) :where(*) {
   color: inherit !important;
+}
+/* ...except inside the light panel of a dark band (Card, Elevated or Tinted look, Float overlap), which takes the
+   light surface's text colours back (see "the light panel of the whole block" below): the lead stayed white on it. */
+:is(.umbfy-on-dark, .umbfy-has-bg-image):not(.umbfy-component--hero):is(.umbfy-cd--panel:is(.umbfy-cd--preset-card, .umbfy-cd--preset-elevated, .umbfy-cd--preset-tinted), .umbfy-cd--overlap-float) > .umbfy-container :is(.umbfy-lead, .umbfy-hero__description, .umbfy-hero__support) {
+  color: var(--umbfy-scheme-surface-fg, #0f172a) !important;
 }
 /* Lead text and statistic descriptions stay full strength: dimmed, they fall below WCAG AA (4.5:1) on mid-tone brand colours. */
 .umbfy-site :focus-visible {
@@ -361,6 +370,9 @@ body.umbfy-site {
 /* On coloured schemes accents (eyebrows, figures) follow the text colour, like dark sections. */
 :is(.umbfy-scheme--brand,.umbfy-scheme--brand-secondary,.umbfy-scheme--accent,.umbfy-scheme--dark,.umbfy-scheme--success,.umbfy-scheme--warning,.umbfy-scheme--error, .umbfy-scheme--custom) .umbfy-stat__value { color: inherit; }
 :is(.umbfy-scheme--brand,.umbfy-scheme--brand-secondary,.umbfy-scheme--accent,.umbfy-scheme--dark,.umbfy-scheme--success,.umbfy-scheme--warning,.umbfy-scheme--error, .umbfy-scheme--custom) .umbfy-eyebrow { color: var(--umbfy-eyebrow-color, inherit); }
+/* Icons and star ratings are painted in the brand or a status colour, so on a band of that colour they vanish
+   (1:1 on Brand). On the coloured schemes they follow the text colour; a light card inside the band keeps its own. */
+:is(.umbfy-scheme--brand,.umbfy-scheme--brand-secondary,.umbfy-scheme--accent,.umbfy-scheme--success,.umbfy-scheme--warning,.umbfy-scheme--error, .umbfy-scheme--custom) :is(.umbfy-icon-list [data-icon], .umbfy-map__line > [data-icon], .umbfy-map__label > [data-icon], .umbfy-map__pin, .umbfy-testimonial__rating) { color: inherit; }
 .umbfy-scheme a:not(.umbfy-btn) { color: var(--umbfy-color-text-link); }
 /* Destructive buttons (SK-08.12) use the theme's error scheme. */
 .umbfy-btn.umbfy-btn--destructive { background: var(--umbfy-scheme-error-bg, #b91c1c); color: var(--umbfy-scheme-error-fg, #fff); border-color: var(--umbfy-scheme-error-bg, #b91c1c); }
@@ -553,6 +565,13 @@ html:not(.umbfy-js) :is(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav .
   .umbfy-component--header.umbfy-component--variant-centered .umbfy-header__inner > .umbfy-nav { margin-inline: auto; }
   .umbfy-component--header.umbfy-component--variant-split .umbfy-header__inner > .umbfy-nav { order: -1; margin-inline: 0 auto; }
   .umbfy-component--header.umbfy-component--variant-split .umbfy-brand { position: absolute; left: 50%; transform: translateX(-50%); }
+  /* The Split menu keeps to the space left of the centred logo. A longer menu wraps there, and
+     umbfy-mobile-nav.js then tightens it or moves it behind the menu button instead of running under the logo. */
+  .umbfy-component--header.umbfy-component--variant-split:not(.umbfy-header--logo-center) .umbfy-header__inner > .umbfy-nav {
+    max-width: calc(50% - var(--umbfy-header-logo-space, 12rem) / 2 - var(--umbfy-space-6, 1.5rem));
+  }
+  /* Collapsed, its menu button takes the menu's place on the left: button, logo in the middle, header button. */
+  .umbfy-component--header.umbfy-component--variant-split.umbfy-header--collapsed:not(.umbfy-header--logo-center) .umbfy-header__menu-toggle { order: -2; margin-inline: 0 auto; }
   .umbfy-component--header.umbfy-component--variant-minimal .umbfy-header__inner { min-height: var(--umbfy-header-min-height, 3.5rem); }
 }
 .umbfy-mobile-nav { position: fixed; inset: 0; z-index: 100; background: rgba(15, 23, 42, .45); }
@@ -1761,9 +1780,12 @@ html.umbfy-nav-open { overflow: hidden; }
 }
 .umbfy-gap-none .umbfy-feature-grid__items, .umbfy-gap-none .umbfy-card-grid__items { gap: 0; }
 /* Grid Layout (SK-08.12): columns, gap and alignment per device. Each device falls back to the larger one;
-   desktop falls back to the block's Columns. Spans never exceed the columns (clamped on render), so no overflow. */
+   desktop falls back to the block's Columns. Spans never exceed the columns (clamped on render), so no overflow.
+   Columns are the exception on a phone: without a phone value it shows one column, as without Grid Layout. Before,
+   setting only the desktop columns, gap or alignment put three or more cramped columns on a 390px screen, wider
+   than it (found by the every-option visual pass). */
 .umbfy-grid--fixed :is(.umbfy-feature-grid__items, .umbfy-card-grid__items, .umbfy-statistics__list, .umbfy-team__list:not(.umbfy-team__list--list), .umbfy-process__list:is(.umbfy-process__list--horizontal, .umbfy-process__list--cards, .umbfy-process__list--icons), .umbfy-case-study__list:not(.umbfy-case-study__list--alternating, .umbfy-case-study__list--carousel), .umbfy-gallery__list:is(.umbfy-gallery__list--grid, .umbfy-gallery__list--featured), .umbfy-icon-list:is(.umbfy-icon-list--two-column, .umbfy-icon-list--grid)) {
-  grid-template-columns: repeat(var(--umbfy-grid-cols-sm, var(--umbfy-grid-cols-md, var(--umbfy-grid-cols, var(--umbfy-cols, 3)))), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--umbfy-grid-cols-sm, 1), minmax(0, 1fr));
   gap: var(--umbfy-grid-gap-sm, var(--umbfy-grid-gap-md, var(--umbfy-grid-gap, var(--umbfy-card-gap, var(--umbfy-space-6, 1.5rem)))));
   align-items: var(--umbfy-grid-align-sm, var(--umbfy-grid-align-md, var(--umbfy-grid-align, stretch)));
 }
@@ -2051,27 +2073,27 @@ html.umbfy-nav-open { overflow: hidden; }
    0.81: one layout per style. The renderer writes .umbfy-cta-banner--{style}, --has-media / --no-media, and the
    alignment (umbfy-text-*) on __inner, so the Alignment setting moves the copy, the buttons and the image together. */
 .umbfy-component--cta-banner { container: umbfy-cta / inline-size; }
-.umbfy-component--cta-banner:not(.umbfy-has-bg) { background: var(--umbfy-color-primary, #2563eb); color: var(--umbfy-color-button-primary-fg, #fff); }
+.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent) { background: var(--umbfy-color-primary, #2563eb); color: var(--umbfy-color-button-primary-fg, #fff); }
 /* Headings read the text variables, so they flip with the brand band (except over a Full Background image). */
-.umbfy-component--cta-banner:not(.umbfy-has-bg):not(.umbfy-cta-banner--backdrop) {
+.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent):not(.umbfy-cta-banner--backdrop) {
   --umbfy-color-text-primary: var(--umbfy-color-button-primary-fg, #fff);
   --umbfy-color-text-secondary: var(--umbfy-color-button-primary-fg, #fff);
   --umbfy-color-text-heading: var(--umbfy-color-button-primary-fg, #fff);
 }
 /* Full-strength text on the brand colour: dimmed text fails WCAG AA (4.5:1) on mid-tone brands such as orange. */
-.umbfy-component--cta-banner:not(.umbfy-has-bg) .umbfy-lead, .umbfy-component--cta-banner:not(.umbfy-has-bg) .umbfy-eyebrow { color: inherit; }
+.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent) .umbfy-lead, .umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent) .umbfy-eyebrow { color: inherit; }
 /* On the default brand band a Primary button would match the band: it takes the band's text colour, and an Outline
    button becomes a light outline so the pair stays distinct (a button given its own Button Style keeps it). */
-.umbfy-component--cta-banner:not(.umbfy-has-bg):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--primary:not([class*="umbfy-btn--umbfy-b"]) {
+.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--primary:not([class*="umbfy-btn--umbfy-b"]) {
   background: var(--umbfy-color-button-primary-fg, #fff); color: var(--umbfy-color-primary, #2563eb); border-color: var(--umbfy-color-button-primary-fg, #fff);
 }
-.umbfy-component--cta-banner:not(.umbfy-has-bg):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--primary:not([class*="umbfy-btn--umbfy-b"]):hover {
+.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--primary:not([class*="umbfy-btn--umbfy-b"]):hover {
   background: color-mix(in srgb, var(--umbfy-color-button-primary-fg, #fff) 88%, var(--umbfy-color-primary, #2563eb)); color: var(--umbfy-color-primary, #2563eb);
 }
-.umbfy-component--cta-banner:not(.umbfy-has-bg):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--outline:not([class*="umbfy-btn--umbfy-b"]) {
+.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--outline:not([class*="umbfy-btn--umbfy-b"]) {
   background: transparent; color: var(--umbfy-color-button-primary-fg, #fff); border-color: currentColor;
 }
-.umbfy-component--cta-banner:not(.umbfy-has-bg):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--outline:not([class*="umbfy-btn--umbfy-b"]):hover {
+.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--outline:not([class*="umbfy-btn--umbfy-b"]):hover {
   background: color-mix(in srgb, var(--umbfy-color-button-primary-fg, #fff) 14%, transparent); color: var(--umbfy-color-button-primary-fg, #fff);
 }
 /* Inside a Section / Columns the band keeps its colour, so it needs its own padding. */
@@ -2551,11 +2573,11 @@ html.umbfy-nav-open { overflow: hidden; }
   padding: var(--umbfy-card-padding-large, var(--umbfy-space-8, 2rem)); background: var(--umbfy-color-surface-elevated, #fff); color: var(--umbfy-color-text-primary, #0f172a);
   border: var(--umbfy-card-border-width, var(--umbfy-border-width, 1px)) solid var(--umbfy-color-border-subtle, #e2e8f0); border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem)); box-shadow: var(--umbfy-shadow-large, 0 10px 24px rgba(15,23,42,.16));
 }
-.umbfy-newsletter--banner:not(.umbfy-has-bg) { background: var(--umbfy-color-primary, #2563eb); color: var(--umbfy-color-button-primary-fg, #fff); }
+.umbfy-newsletter--banner:not(.umbfy-has-bg, .umbfy-bg-transparent) { background: var(--umbfy-color-primary, #2563eb); color: var(--umbfy-color-button-primary-fg, #fff); }
 .umbfy-newsletter--banner .umbfy-newsletter__layout { max-width: var(--umbfy-container-standard, 72rem); }
 .umbfy-newsletter--banner .umbfy-newsletter__description { color: inherit; }
 .umbfy-newsletter--banner a { color: inherit; }
-.umbfy-newsletter--banner .umbfy-btn--primary { background: var(--umbfy-color-button-primary-fg, #fff); color: var(--umbfy-color-primary, #2563eb); border-color: transparent; }
+.umbfy-newsletter--banner:not(.umbfy-bg-transparent) .umbfy-btn--primary { background: var(--umbfy-color-button-primary-fg, #fff); color: var(--umbfy-color-primary, #2563eb); border-color: transparent; }
 @media (min-width: 64rem) {
   .umbfy-newsletter--banner .umbfy-newsletter__layout { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; }
 }
@@ -3063,6 +3085,9 @@ html:not(.umbfy-js) .umbfy-dock__item--menu { display: none; }
   background: rgb(255 255 255 / var(--umbfy-tint, .06)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2); border-color: transparent; color: inherit;
 }
 :is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-embed-frame > .umbfy-embed, .umbfy-embed__icon, .umbfy-schedule__list--timeline .umbfy-schedule__time) { color: inherit; }
+/* The map's light canvas sits behind its placeholder, so on a dark band it goes too: the placeholder's light text
+   was left on a light panel. The grid lines already follow the band's text colour. */
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-map__canvas { background-color: transparent; }
 /* Ghost and text buttons have the page's surface and the section's text colour, which are the same in a dark one. */
 :is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-btn.umbfy-btn--ghost, .umbfy-btn.umbfy-btn--text) { background: transparent; color: inherit; }
 :is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-btn.umbfy-btn--ghost { border-color: color-mix(in srgb, currentColor 45%, transparent); }
@@ -3591,7 +3616,9 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
 }
 
 /* Comparison Table: plans as columns, features as rows; scrolls sideways on phones with the feature names pinned. */
-.umbfy-pricing__compare { overflow-x: auto; border: 1px solid var(--umbfy-color-border-default, #cbd5e1); border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem)); background: var(--umbfy-color-surface-primary, #fff); }
+/* position: relative keeps the screen-reader labels (positioned absolutely) inside the scrolling frame: without it they
+   took the section as their box and widened the whole page on phones. */
+.umbfy-pricing__compare { position: relative; overflow-x: auto; border: 1px solid var(--umbfy-color-border-default, #cbd5e1); border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem)); background: var(--umbfy-color-surface-primary, #fff); }
 .umbfy-pricing__compare:focus-visible { outline: 2px solid var(--umbfy-color-focus-ring, #2563eb); outline-offset: 2px; }
 .umbfy-pricing__table { width: 100%; border-collapse: separate; border-spacing: 0; }
 .umbfy-pricing__table thead th { min-width: 9rem; }
@@ -4125,7 +4152,7 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
 @media (max-width: 29.99rem) {
   .umbfy-countdown--minimal .umbfy-countdown__units { display: flex; flex-wrap: nowrap; }
   /* Inline reads as one strip: units wrap whole rather than squeezing their labels into a grid cell. */
-  .umbfy-countdown--inline .umbfy-countdown__units { display: flex; }
+  .umbfy-countdown--inline .umbfy-countdown__units { display: flex; flex-wrap: wrap; row-gap: var(--umbfy-space-2, .5rem); }
   .umbfy-countdown--inline .umbfy-countdown__unit { white-space: nowrap; }
   .umbfy-countdown--minimal :is(.umbfy-countdown__value, .umbfy-countdown__unit + .umbfy-countdown__unit::before) { font-size: 1.75rem; }
 }

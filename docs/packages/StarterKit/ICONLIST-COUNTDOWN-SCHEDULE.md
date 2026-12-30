@@ -53,7 +53,8 @@ unchanged, so Feature Grid is unaffected.
 New fields:
 
 - **Units:**
-  - The choices are days, hours, minutes and seconds (default); days, hours and minutes; days and hours; or days only.
+  - The choices are **Days to seconds** (default), **Days to minutes**, **Days and hours** and **Days only**
+    (stored as `all`, `no-seconds`, `days-hours`, `days`).
   - The largest unit shown holds all the time above it (Days only: 12 days).
   - Every unit rounds down. While time is left the timer never reads all zeros: the smallest unit then shows 1 (the
     last day reads 1 day).

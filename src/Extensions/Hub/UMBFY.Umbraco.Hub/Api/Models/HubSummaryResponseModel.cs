@@ -34,6 +34,12 @@ public sealed class HubSummaryResponseModel
 
     public string? PortalInstallationsUrl { get; init; }
 
+    /// <summary>The site may connect to UMBFY (<c>UMBFY:Ecosystem:Enabled</c> is not false).</summary>
+    public bool ConnectionAvailable { get; init; }
+
+    /// <summary>This user may connect it now: the connection is available and they are an administrator.</summary>
+    public bool CanConnect { get; init; }
+
     /// <summary>
     /// Whether the backoffice is being served from a development host.
     /// </summary>

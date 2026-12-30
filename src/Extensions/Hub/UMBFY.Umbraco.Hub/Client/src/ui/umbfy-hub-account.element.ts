@@ -14,6 +14,7 @@ export class UmbfyHubAccountElement extends UmbLitElement {
 
   @state() private _connecting = false;
   @state() private _connectError?: string;
+  @state() private _activationUrl?: string;
 
   #pollTimer?: number;
 
@@ -29,15 +30,24 @@ export class UmbfyHubAccountElement extends UmbLitElement {
   }
 
   async connect(): Promise<void> {
+    if (this._connecting) return;
     this._connecting = true;
     this._connectError = undefined;
+    this._activationUrl = undefined;
+    // Opened inside the click: the first connection registers the site first, and a tab opened after that wait is
+    // blocked as a pop-up. If it is blocked anyway, the card shows the link.
+    const tab = window.open("", "_blank");
+    if (tab) tab.opener = null;
     try {
       const getConfig = await this.#config();
       const started = await startHubActivation(getConfig);
       if (!started.activationUrl) throw new Error("Activation URL was empty.");
-      window.open(started.activationUrl, "_blank", "noopener,noreferrer");
+      if (!/^https?:\/\//i.test(started.activationUrl)) throw new Error(this.localize.term("umbfyHub_connectError"));
+      this._activationUrl = started.activationUrl;
+      if (tab && !tab.closed) tab.location.replace(started.activationUrl);
       this.#startPolling(getConfig);
     } catch (error) {
+      tab?.close();
       this._connectError = error instanceof Error ? error.message : this.localize.term("umbfyHub_connectError");
       this._connecting = false;
     }
@@ -81,8 +91,7 @@ export class UmbfyHubAccountElement extends UmbLitElement {
     const summary = this.summary;
     if (!summary) return nothing;
     const connected = Boolean(summary.isConnected);
-    // On a development host every feature is already on and no licence applies, so inviting someone
-    // to connect here offers to spend a site of their allowance on a machine that never needed one.
+    // On a development host every feature is already on and no licence applies: connecting is offered, not promoted.
     const developmentHost = Boolean(summary.isDevelopmentHost) && !connected;
     return html`
       <uui-box headline=${this.localize.term("umbfyHub_accountTitle")}>
@@ -95,15 +104,22 @@ export class UmbfyHubAccountElement extends UmbLitElement {
             ? this.localize.term("umbfyHub_accountConnectedHint")
             : developmentHost
               ? this.localize.term("umbfyHub_accountDevelopmentHint")
-              : summary.portalBaseUrl
-                ? this.localize.term("umbfyHub_accountNotConnectedHint")
-                : this.localize.term("umbfyHub_accountNoPortalHint")}
+              : this.localize.term(
+                  summary.canConnect
+                    ? "umbfyHub_accountNotConnectedHint"
+                    : summary.connectionAvailable
+                      ? "umbfyHub_accountAskAdministrator"
+                      : "umbfyHub_accountNoPortalHint",
+                )}
         </p>
         ${this._connectError ? html`<p role="alert" class="error">${this._connectError}</p>` : nothing}
-        ${this._connecting ? html`<p role="status" class="muted">${this.localize.term("umbfyHub_connecting")}</p>` : nothing}
+        ${this._connecting ? html`<p role="status" class="muted">${this.localize.term("umbfyHub_connecting")}
+              ${this._activationUrl
+                ? html`<a href=${this._activationUrl} target="_blank" rel="noopener noreferrer">${this.localize.term("umbfyHub_openActivationPage")}</a>`
+                : nothing}</p>` : nothing}
         <div class="stack">
-          ${!connected && !developmentHost && summary.portalBaseUrl
-            ? html`<uui-button look="primary" label=${this.localize.term("umbfyHub_openPortalConnect")} .disabled=${this._connecting}
+          ${!connected && summary.canConnect
+            ? html`<uui-button look=${developmentHost ? "secondary" : "primary"} label=${this.localize.term("umbfyHub_openPortalConnect")} .disabled=${this._connecting}
                 @click=${() => void this.connect()}>${this.localize.term("umbfyHub_openPortalConnect")}</uui-button>`
             : nothing}
           ${this.#portalLink(summary.portalLicensesUrl, "umbfyHub_openPortalLicenses")}

@@ -1,4 +1,5 @@
 using Umbraco.Cms.Core.Models.Membership;
+using Umbraco.Extensions;
 
 namespace UMBFY.Umbraco.Hub.Configuration;
 
@@ -25,6 +26,9 @@ public static class HubAccessEvaluator
 
     /// <summary>Section-access users may include sanitized diagnostics in feedback.</summary>
     public static bool CanIncludeDiagnostics(IUser? user) => HasSectionAccess(user);
+
+    /// <summary>Connecting ties the site to a customer account, so it is for administrators with the Hub section.</summary>
+    public static bool CanConnect(IUser? user) => HasSectionAccess(user) && user!.IsAdmin();
 
     public static string? GetLocalUserKey(IUser? user) =>
         user is null ? null : user.Key.ToString("N");

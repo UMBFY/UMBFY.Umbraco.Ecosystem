@@ -130,7 +130,7 @@ public sealed class UmbfyUsageStatisticsService
 
     public bool Allowed => EndpointUri(_options.Value) is not null;
 
-    public bool Connected => HttpUmbfyEcosystemClient.IsEnabled(_ecosystem.Value);
+    public bool Connected => HttpUmbfyEcosystemClient.IsConnected(_ecosystem.Value);
 
     public UmbfyUsageStatus GetStatus()
     {

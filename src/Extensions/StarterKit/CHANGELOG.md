@@ -2,6 +2,60 @@
 
 ## Unreleased
 
+## 1.0.0-rc.4
+
+Fourth V1 release candidate. Same requirements as rc.3: UMBFY.Umbraco.Shared 1.2.0, UMBFY.Umbraco.Hub 1.1.1,
+Umbraco 17 or 18. Install it over rc.3, rc.2, rc.1 or any 0.x version. The fixes below come from checking every
+backoffice option on the website at desktop, tablet and phone widths. The only schema change is the Countdown Units
+labels, which the upgrade reconciles in place; no content is rewritten.
+
+### Fixed
+
+- **Countdown › Units offered broken choices.** Its labels held commas ("Days, hours, minutes and seconds"), and the
+  Choice editor splits its list on commas, so the field showed seven options: "Days" twice, plus "hours",
+  "minutes and seconds" and "hours and minutes". Those three stored values the countdown does not know and rendered
+  every unit. The labels are now "Days to seconds", "Days to minutes", "Days and hours" and "Days only"; the data type
+  is reconciled on upgrade. A countdown that stored one of the broken values keeps showing every unit until a unit is
+  chosen again. A test now checks every Choice list the way the editor reads it.
+- **Header › Split put the logo over the menu.** On screens from 1024 px the menu ran from the left edge under the
+  centred logo once it had more than three or four entries. The menu now keeps to the space left of the logo; a
+  longer one moves behind the menu button, which then sits on the left (button, logo in the middle, header button).
+  **Logo: Centre** (the menu split around the logo) is unchanged.
+- **Icons and star ratings vanished on a Brand background.** They are painted in the brand colour (or the warning
+  colour for stars), so on a Brand, Accent or status band they had no contrast at all: the Icon List icons, the icons
+  of an Icon List inside Two or Three Columns, the Map's address icons and pin, and Testimonial stars. On those bands
+  they now take the band's text colour; cards inside the band keep their own.
+- **Map › on a dark or Brand background its placeholder text was unreadable.** The light map panel stayed light while
+  its message and "Open in OpenStreetMap" link turned light. The panel is now transparent on dark bands, with the grid
+  lines in the band's colour.
+- **Phones › the Pricing Table comparison widened the whole page.** Its hidden "Included" / "Not included" labels for
+  screen readers were placed relative to the section, outside the table's scrolling frame, so a 390 px phone could
+  scroll the page sideways by 114 px. They now stay inside the frame; only the table scrolls.
+- **Phones › Countdown › Inline ran 7 px off the screen.** Its units are meant to wrap whole on a narrow screen and
+  now do.
+- **Component Showcase › the Parallax demonstrations had no image.** The three bands named the image by its starter
+  reference (`$media:hero`), which the import did not resolve inside a Background value, so the stored background
+  was unreadable. Background, phone and poster images in style values are now resolved like every other image. Sites
+  created before this keep the empty bands: choose an image for them in the Background setting.
+- **Component Showcase › CTA Banner showed no image,** so Centred, Split and Full Background looked the same. The
+  demonstration now carries the shipped hero picture, as Card Grid does.
+- **Design & Motion › Look › Inverted left text unreadable on 62 of 384 components.** The panel was painted dark
+  but its content kept the light theme's colours: accordion questions at 1:1, card text white on white cards,
+  schedule times, inactive tabs, site map and page listing links, form consent links. The renderer now marks an
+  Inverted panel as a dark surface (`umbfy-on-dark`), so the same readable colours and translucent cards apply as
+  on the Dark scheme. A block with a background of its own keeps the colours that background gives it.
+- **Grid Layout put the desktop column count on phones.** Setting only the desktop columns, gap or alignment of a
+  Feature Grid, Card Grid, Statistics, Team and the other grid components gave a 390px screen three to six cramped
+  columns, up to 76px wider than the screen. A phone without its own column count now shows one column, as without
+  Grid Layout; gap and alignment still follow the larger device, and a phone value still wins.
+- **CTA Banner: unreadable text after five choices.**
+  - *Look › Card, Elevated or Tinted, and Overlap › Float:* the intro line stayed white on the light panel (1.02:1).
+  - *Background › Transparent:* the banner's own orange band went but its white heading, intro and outline button
+    stayed (1.05:1 on the page). A transparent background is now marked (`umbfy-bg-transparent`) and the banner's
+    default band steps aside with its colours. The Newsletter banner does the same.
+  - *Heading Style › Colour › Link* on a dark band: the theme's link colour, 1:1 on a Brand band. On a dark band the
+    link colour now follows the band's text colour, as links already did; a colour scheme keeps its own link colour.
+
 ## 1.0.0-rc.3
 
 Third V1 release candidate. Requires UMBFY.Umbraco.Hub 1.1.1 (was 1.1.0) and UMBFY.Umbraco.Shared 1.2.0, Umbraco 17

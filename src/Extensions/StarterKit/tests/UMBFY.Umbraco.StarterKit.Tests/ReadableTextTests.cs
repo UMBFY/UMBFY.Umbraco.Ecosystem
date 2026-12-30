@@ -26,6 +26,34 @@ public sealed class ReadableTextTests
     }
 
     [Fact]
+    public void TheLeadInALightPanelOfADarkBand_IsDarkToo()
+    {
+        // The lead is forced to the band's light colour (!important); in a Card, Elevated or Tinted panel, or a
+        // floating one, that left it white on white (CTA Banner, 1.02:1).
+        Assert.Matches(
+            new Regex(@":is\(\.umbfy-on-dark, \.umbfy-has-bg-image\):not\(\.umbfy-component--hero\):is\(\.umbfy-cd--panel:is\(\.umbfy-cd--preset-card, \.umbfy-cd--preset-elevated, \.umbfy-cd--preset-tinted\), \.umbfy-cd--overlap-float\) > \.umbfy-container :is\(\.umbfy-lead[^{]*\{\n  color: var\(--umbfy-scheme-surface-fg, #0f172a\) !important;"),
+            Css);
+    }
+
+    [Fact]
+    public void ATransparentBackground_DropsTheBandsOwnColourAndItsLightText()
+    {
+        // CTA Banner and the Newsletter banner paint a band of their own when the block has no background. With a
+        // transparent background chosen, the band went but its white text stayed (1.05:1 on the page).
+        Assert.DoesNotMatch(new Regex(@"\.umbfy-component--cta-banner:not\(\.umbfy-has-bg\)"), Css);
+        Assert.Contains(".umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent):not(.umbfy-cta-banner--backdrop) {", Css, StringComparison.Ordinal);
+        Assert.Contains(".umbfy-newsletter--banner:not(.umbfy-has-bg, .umbfy-bg-transparent) {", Css, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void OnADarkBand_TheLinkColourRoleFollowsTheBand()
+    {
+        // Text set to the Link colour role read the theme's link colour, 1:1 on a Brand band.
+        Match onDark = Regex.Match(Css, @"\n\.umbfy-on-dark,\n\.umbfy-has-bg-image,[^{]*\{(?<body>[^}]*)\}");
+        Assert.Contains("--umbfy-color-text-link: var(--umbfy-band-fg, var(--umbfy-color-text-inverse, #f8fafc));", onDark.Groups["body"].Value, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ALightPanelInADarkSection_TakesDarkTextBack()
     {
         Match rule = Regex.Match(Css, @":not\(\.umbfy-cd--preset-inverted\)\):not\([^{]*\.umbfy-cd--panel[^{]*\{(?<body>[^}]*)\}");

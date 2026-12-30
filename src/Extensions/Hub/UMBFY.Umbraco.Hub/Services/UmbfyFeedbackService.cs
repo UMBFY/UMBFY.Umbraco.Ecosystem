@@ -81,7 +81,7 @@ public sealed class UmbfyFeedbackService
                 .ConfigureAwait(false);
         }
 
-        bool remoteEnabled = HttpUmbfyEcosystemClient.IsEnabled(_ecosystemOptions.Value);
+        bool remoteEnabled = HttpUmbfyEcosystemClient.IsConnected(_ecosystemOptions.Value);
         var submission = new UmbfyFeedbackSubmission
         {
             Id = Guid.NewGuid(),
@@ -183,7 +183,7 @@ public sealed class UmbfyFeedbackService
     /// report anyway) and the option is on.
     /// </summary>
     public bool CanSendPublicReport =>
-        !HttpUmbfyEcosystemClient.IsEnabled(_ecosystemOptions.Value) && _publicReports?.IsAvailable == true;
+        !HttpUmbfyEcosystemClient.IsConnected(_ecosystemOptions.Value) && _publicReports?.IsAvailable == true;
 
     private async Task<UmbfyFeedbackSubmitResult> SendPublicReportAsync(
         UmbfyFeedbackSubmission submission,

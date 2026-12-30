@@ -17,8 +17,8 @@ UMBFY.Umbraco.Collaboration / ContentGuard / SiteTransfer / MediaOrder / Starter
 ```
 
 Installing any UMBFY package installs the **UMBFY Hub**: the UMBFY backoffice section, the portal connection
-("Connect UMBFY Account"), licences and update checks. The Hub only contacts the UMBFY portal once it is configured
-(`UMBFY:Ecosystem`) and connected, so Free capabilities need no portal connection.
+("Connect UMBFY Account"), licences and update checks. The Hub needs no configuration and registers or syncs nothing
+until an administrator connects the account, so Free capabilities need no portal connection.
 
 ## How the dependency is declared
 

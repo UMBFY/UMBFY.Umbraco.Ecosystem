@@ -91,11 +91,23 @@ public sealed class HubPublicReportTests
     public async Task ConnectedSite_NeverUsesThePublicRoute()
     {
         RecordingClient client = new();
-        UmbfyEcosystemOptions connected = new() { Enabled = true, BaseUrl = "https://api.umbfy.test/" };
+        UmbfyEcosystemOptions connected = new() { Enabled = true, BaseUrl = "https://api.umbfy.test/", InstallationKey = Guid.NewGuid(), Credential = "c" };
         (UmbfyFeedbackService service, _) = Create(client, connected);
 
         Assert.False(service.CanSendPublicReport);
         await service.SubmitAsync(Report(send: true));
+        Assert.Equal(0, client.Calls);
+    }
+
+    [Fact]
+    public async Task SiteThatCouldConnectButHasNot_KeepsReportsLocal_AndOffersThePublicRoute()
+    {
+        RecordingClient client = new();
+        (UmbfyFeedbackService service, _) = Create(client, new UmbfyEcosystemOptions { Enabled = true, BaseUrl = "https://api.umbfy.test/" });
+
+        Assert.True(service.CanSendPublicReport);
+        UmbfyFeedbackSubmitResult result = await service.SubmitAsync(Report(send: false));
+        Assert.Equal(UmbfyFeedbackStatus.SubmittedLocally, result.Submission!.Status);
         Assert.Equal(0, client.Calls);
     }
 
