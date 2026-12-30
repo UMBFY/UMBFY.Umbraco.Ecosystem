@@ -14,6 +14,7 @@ import { createExtensionApiByAlias } from "@umbraco-cms/backoffice/extension-reg
 import { debounce, UmbPaginationManager } from "@umbraco-cms/backoffice/utils";
 import { observeMultiple } from "@umbraco-cms/backoffice/observable-api";
 import { UMB_CURRENT_USER_CONTEXT, type UmbCurrentUserContext } from "@umbraco-cms/backoffice/current-user";
+import { resolveMediaPickerStartLocation } from "./media-picker-start-location";
 import { UMB_PROPERTY_TYPE_BASED_PROPERTY_CONTEXT } from "@umbraco-cms/backoffice/content";
 import { UMB_VARIANT_CONTEXT } from "@umbraco-cms/backoffice/variant";
 import {
@@ -84,6 +85,10 @@ export class UmbfyMediaOrderMediaPickerModalElement extends UmbPickerModalBaseEl
   #folderTypeUniques = new Set<string>();
   #hasMediaRootAccess = false;
   #mediaStartNodeUniques: string[] = [];
+  #resolveMediaAccess?: () => void;
+  #mediaAccessReady = new Promise<void>((resolve) => {
+    this.#resolveMediaAccess = resolve;
+  });
   #dataType?: { unique?: string };
   #pagingMap = new Map<string, UmbPaginationManager>();
   #contextCulture?: string;
@@ -149,9 +154,15 @@ export class UmbfyMediaOrderMediaPickerModalElement extends UmbPickerModalBaseEl
       this.observe(
         observeMultiple([currentUser.hasMediaRootAccess, currentUser.mediaStartNodeUniques]),
         ([hasMediaRootAccess, mediaStartNodeUniques]) => {
-          this.#hasMediaRootAccess = Boolean(hasMediaRootAccess);
+          // These observables emit undefined before the current-user request completes.
+          if (typeof hasMediaRootAccess !== "boolean" || !Array.isArray(mediaStartNodeUniques)) {
+            return;
+          }
+          this.#hasMediaRootAccess = hasMediaRootAccess;
           this.#mediaStartNodeUniques =
-            (mediaStartNodeUniques as Array<{ unique: string }> | undefined)?.map((item) => item.unique) ?? [];
+            (mediaStartNodeUniques as Array<{ unique: string }>).map((item) => item.unique);
+          this.#resolveMediaAccess?.();
+          this.#resolveMediaAccess = undefined;
           void this.#checkMediaAccess();
         },
         "umbfyPickerUserMediaAccess",
@@ -177,9 +188,21 @@ export class UmbfyMediaOrderMediaPickerModalElement extends UmbPickerModalBaseEl
   override async firstUpdated(changed: Map<PropertyKey, unknown>) {
     super.firstUpdated(changed);
 
+    // The user's start nodes may arrive after the modal's first render. Wait for them
+    // before loading a collection, otherwise restricted users query the Media root.
+    if (await this.getContext(UMB_CURRENT_USER_CONTEXT).catch(() => undefined)) {
+      await this.#mediaAccessReady;
+    }
+
     const startNode = (this.data as { startNode?: { unique?: string } } | undefined)?.startNode;
     const locationFromMemory = this.#getLocationFromMemory();
-    const uniques = [startNode?.unique, locationFromMemory?.entity.unique].filter(
+    const { startUnique, rememberedUnique } = resolveMediaPickerStartLocation(
+      startNode?.unique,
+      locationFromMemory?.entity.unique,
+      this.#hasMediaRootAccess,
+      this.#mediaStartNodeUniques,
+    );
+    const uniques = [startUnique, rememberedUnique].filter(
       (value): value is string => Boolean(value),
     );
 
@@ -191,9 +214,9 @@ export class UmbfyMediaOrderMediaPickerModalElement extends UmbPickerModalBaseEl
         entityType: string;
         mediaType?: { unique?: string };
       }>;
-      this._startNode = items.find((item) => item.unique === startNode?.unique);
+      this._startNode = items.find((item) => item.unique === startUnique);
       const source =
-        items.find((item) => item.unique === locationFromMemory?.entity.unique) ?? this._startNode;
+        items.find((item) => item.unique === rememberedUnique) ?? this._startNode;
       if (source) {
         this._currentMediaEntity = {
           name: source.name,
@@ -500,7 +523,7 @@ export class UmbfyMediaOrderMediaPickerModalElement extends UmbPickerModalBaseEl
       }),
     );
 
-    this._ancestors = [
+    const path = [
       mediaRoot,
       ...ancestors.filter((item) => item.unique !== this._currentMediaEntity.unique),
       {
@@ -509,6 +532,10 @@ export class UmbfyMediaOrderMediaPickerModalElement extends UmbPickerModalBaseEl
         entityType: this._currentMediaEntity.entityType,
       },
     ];
+    const startIndex = this._startNode && !this.#hasMediaRootAccess
+      ? path.findIndex((item) => item.unique === this._startNode?.unique)
+      : -1;
+    this._ancestors = startIndex >= 0 ? path.slice(startIndex) : path;
   }
 
   #onBreadcrumbClick(entity: PickerEntity) {
