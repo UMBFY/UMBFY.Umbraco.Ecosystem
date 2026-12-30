@@ -4,6 +4,13 @@
 
 ### Fixed
 
+- **A first install could lose a section's Description (seen on Card Grid in CI).** The installer moves each
+  section's own Description into the Intro Text composition. On a fresh host a background reader could put a
+  copy read before that move back into the cache, and a later step saved it: the old field's row no longer
+  existed, so the Description was dropped and the starter content's descriptions were skipped. The installer
+  now checks, inside the write lock, that a copy it saves has no field the database has since removed; such a
+  copy is not saved, and the run repeats with fresh copies (every step is additive). Sites already installed
+  are not affected.
 - **Design & Motion › Look › Inverted on a block with its own background was still unreadable.** rc.4 treated
   the Inverted panel as a dark surface only when the block had no background or section style of its own. With
   one, the panel was dark but its text kept the background's dark colours: Testimonials quotes and stars at
