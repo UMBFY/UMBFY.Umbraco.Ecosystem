@@ -36,6 +36,15 @@ describe("UMBFY section navigation", () => {
     expect(labels(["A.Section", "Umb.Section.Settings"])).toEqual(["Overview", "Settings"]);
   });
 
+  it("keeps child navigation opt-in and gated by the parent section", () => {
+    const packageNav = navigation("A.Section", 10);
+    packageNav.meta.items[1].childrenElement = "umbfy-a-child-navigation";
+    const granted = hostedPackages([packageNav], sections, [], ["A.Section", "Umb.Section.Settings"]);
+    expect(granted[0].navigation.meta.items[1].childrenElement).toBe("umbfy-a-child-navigation");
+    expect(hostedPackages([packageNav], sections, [], ["A.Section"])[0].navigation.meta.items).toHaveLength(1);
+    expect(hostedPackages([packageNav], sections, [], ["Umb.Section.Settings"])).toEqual([]);
+  });
+
   it("puts one item in the top bar: the Hub, or the first package without Hub access", () => {
     const all = ["A.Section", "B.Section"];
     expect(carrierAlias(hostedPackages(navigations, sections, [], [...all, HUB]), [...all, HUB])).toBe(HUB);

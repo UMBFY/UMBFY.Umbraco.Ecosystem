@@ -2,6 +2,9 @@ import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { css, html, customElement, state, property, nothing, repeat } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
+import { umbOpenModal, UMB_CONFIRM_MODAL } from "@umbraco-cms/backoffice/modal";
+import { formsBasePath, notifyFormsChanged } from "./inqivo-form-route.js";
+import "./inqivo-submissions.element.js";
 import { FormsError, InqivoFormsApi, formsErrorMessage, type FormDraft, type FormDefinition, type FormField, type FormFieldKind, type FormIssue, type FormVersionSummary, type FormVersion } from "../api/inqivo-forms.js";
 import { FIELD_TYPES, FIELD_LIMIT, OPTION_LIMIT, LABEL_LIMIT, HELP_LIMIT, appendOption, insertField, isChoice, isDirty, issueMessage, kindName, makeField, moveField, shiftField, updateField, validateForm } from "../builder/form-builder.model.js";
 import { renderFormPreview } from "../builder/form-preview.js";
@@ -12,7 +15,7 @@ type EditorTab = "builder" | "preview" | "versions";
 type Confirmation = "publish" | "archive";
 const VERSION_PAGE_SIZE = 10;
 const dateFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-type NavigationEvent = Event & { navigationType?: string; destination?: { url?: string } };
+type NavigationEvent = Event & { navigationType?: string; destination?: { url?: string; key?: string } };
 
 @customElement("umbfy-inqivo-form-editor")
 export class InqivoFormEditorElement extends UmbLitElement {
@@ -25,6 +28,10 @@ export class InqivoFormEditorElement extends UmbLitElement {
   @state() private _displayName = "";
   @state() private _selected = "";
   @state() private _tab: EditorTab = "builder";
+  @state() private _workspaceTab: "fields" | "records" = "fields";
+  @state() private _confirming = false;
+  #loadedScope = "";
+  #allowLeave = false;
   @state() private _busy: Busy = "loading";
   @state() private _blocked = false;
   @state() private _confirmAction?: Confirmation;
@@ -46,25 +53,35 @@ export class InqivoFormEditorElement extends UmbLitElement {
     return !!this._saved && !!this._definition && isDirty(this._displayName, this._definition, this._saved.summary.displayName, this._saved.definition);
   }
   get #archived(): boolean { return !!this._saved?.summary.archivedUtc; }
-  get #readOnly(): boolean { return this.#archived || this._blocked || !!this._busy || !!this._confirmAction || this._tab === "versions"; }
+  get #readOnly(): boolean { return this.#archived || this._blocked || !!this._busy || !!this._confirmAction || this._confirming || this._workspaceTab === "records" || this._tab === "versions"; }
   get #hasOutstanding(): boolean { return this.#dirty || this._busy === "saving" || this._busy === "publishing" || this._busy === "archiving"; }
 
   // Scoped to this mounted editor. Guard in-app links, explicit return/reload, and browser unload.
   #beforeUnload = (event: BeforeUnloadEvent) => {
-    if (this.#hasOutstanding) { event.preventDefault(); event.returnValue = ""; }
+    if (!this.#allowLeave && this.#hasOutstanding) { event.preventDefault(); event.returnValue = ""; }
   };
   #onNavigationLink = (event: MouseEvent) => {
-    if (!this.#hasOutstanding || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (this.#allowLeave || !this.#hasOutstanding || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const anchor = event.composedPath().find(node => node instanceof HTMLAnchorElement) as HTMLAnchorElement | undefined;
     if (!anchor || anchor.target && anchor.target !== "_self" || anchor.hasAttribute("download")) return;
     const url = new URL(anchor.href, location.href);
     if (url.origin !== location.origin || url.pathname === location.pathname) return;
-    if (!this.#confirmLeave()) { event.preventDefault(); event.stopImmediatePropagation(); }
+    event.preventDefault(); event.stopImmediatePropagation();
+    void this.#confirmLeave().then(confirmed => {
+      if (!confirmed || !this.isConnected || !anchor.isConnected) return;
+      this.#approvedNavigation(() => anchor.click());
+    });
   };
-  #navigation = (window as Window & { navigation?: EventTarget }).navigation;
+  #navigation = (window as Window & { navigation?: EventTarget & { traverseTo?: (key: string) => unknown } }).navigation;
   #onHistoryNavigate = (event: Event) => {
     const nav = event as NavigationEvent;
-    if (nav.cancelable && nav.navigationType === "traverse" && nav.destination?.url !== location.href && this.#hasOutstanding && !this.#confirmLeave()) nav.preventDefault();
+    if (this.#allowLeave || !nav.cancelable || nav.navigationType !== "traverse" || nav.destination?.url === location.href || !this.#hasOutstanding) return;
+    const key = nav.destination?.key;
+    if (!key || !this.#navigation?.traverseTo) return;
+    nav.preventDefault();
+    void this.#confirmLeave().then(confirmed => {
+      if (confirmed && this.isConnected) this.#approvedNavigation(() => this.#navigation?.traverseTo?.(key));
+    });
   };
 
   override connectedCallback(): void {
@@ -73,26 +90,53 @@ export class InqivoFormEditorElement extends UmbLitElement {
     document.addEventListener("click", this.#onNavigationLink, true);
     this.#navigation?.addEventListener("navigate", this.#onHistoryNavigate);
   }
-  override firstUpdated(): void { void this.#load(); }
+  override willUpdate(): void {
+    const scope = `${this.root}/${this.formId}`;
+    if (this.#loadedScope === scope) return;
+    this.#loadedScope = scope;
+    this.#allowLeave = false;
+    if (this.root && this.formId) void this.#load();
+    else {
+      this.#request?.abort();
+      this.#clearDraft();
+      this._busy = "";
+      this._error = "Form not found.";
+    }
+  }
   override disconnectedCallback(): void {
     this.#request?.abort();
     this.#request = undefined;
-    this.#clearHistory();
+    this.#loadedScope = "";
+    this.#clearDraft();
     window.removeEventListener("beforeunload", this.#beforeUnload);
     document.removeEventListener("click", this.#onNavigationLink, true);
     this.#navigation?.removeEventListener("navigate", this.#onHistoryNavigate);
     super.disconnectedCallback();
   }
 
-  #confirmLeave(): boolean {
-    if (!this.#hasOutstanding) return true;
-    return window.confirm(this._busy === "saving" || this._busy === "publishing" || this._busy === "archiving"
-      ? "A request is still in progress. Leaving may not cancel a server write. Leave Form Studio?"
-      : "You have unsaved form changes. Discard them?");
+  #approvedNavigation(navigate: () => unknown) {
+    this.#allowLeave = true;
+    try { navigate(); }
+    finally { window.setTimeout(() => { this.#allowLeave = false; }, 1000); }
   }
-  #back(): void {
-    if (!this.#confirmLeave()) return;
-    this.dispatchEvent(new CustomEvent("inqivo-editor-close", { bubbles: true, composed: true }));
+  async #confirmLeave(): Promise<boolean> {
+    if (!this.#hasOutstanding) return true;
+    if (this._confirming || this._confirmAction) return false;
+    this._confirming = true;
+    try {
+      await umbOpenModal(this, UMB_CONFIRM_MODAL, { data: {
+        headline: "Discard unsaved changes?",
+        content: this._busy === "saving" || this._busy === "publishing" || this._busy === "archiving"
+          ? "A request is still in progress. Leaving may not cancel the server write."
+          : "Your unsaved form changes will be discarded. Published versions remain unchanged.",
+        confirmLabel: "Discard changes", cancelLabel: "Cancel", color: "warning",
+      } });
+      return this.isConnected;
+    } catch { return false; }
+    finally { this._confirming = false; }
+  }
+  async #reload(): Promise<void> {
+    if (await this.#confirmLeave() && this.isConnected) await this.#load();
   }
   #begin(): AbortController {
     this.#request?.abort();
@@ -136,6 +180,8 @@ export class InqivoFormEditorElement extends UmbLitElement {
     this._confirmAction = undefined;
     this.#clearHistory();
     this._tab = "builder";
+    this._workspaceTab = "fields";
+    this._confirming = false;
   }
   async #load(): Promise<void> {
     const request = this.#begin();
@@ -183,9 +229,21 @@ export class InqivoFormEditorElement extends UmbLitElement {
   #update(id: string, patch: Partial<Pick<FormField, "label" | "required" | "helpText" | "options">>): void {
     if (this._definition) this.#setFields(updateField(this._definition.fields, id, patch));
   }
-  #remove(id: string): void {
-    if (this.#readOnly || !this._definition || !window.confirm("Remove this field from the draft? Published versions are unchanged.")) return;
-    this.#setFields(this._definition.fields.filter(field => field.id !== id));
+  async #remove(id: string): Promise<void> {
+    if (this.#readOnly || !this._definition) return;
+    const definition = this._definition;
+    this._confirming = true;
+    let confirmed = false;
+    try {
+      await umbOpenModal(this, UMB_CONFIRM_MODAL, { data: {
+        headline: "Remove field?", content: "Remove this field from the draft? Published versions are unchanged.",
+        confirmLabel: "Remove field", cancelLabel: "Cancel", color: "danger",
+      } });
+      confirmed = true;
+    } catch { /* Cancel is not an error. */ }
+    finally { this._confirming = false; }
+    if (!confirmed || !this.isConnected || this.#readOnly || this._definition !== definition) return;
+    this.#setFields(definition.fields.filter(field => field.id !== id));
     this._selected = "";
   }
   #shift(id: string, delta: -1 | 1): void {
@@ -219,27 +277,26 @@ export class InqivoFormEditorElement extends UmbLitElement {
     this._error = this._issues.length ? "Check the form before continuing." : "";
     return !this._issues.length;
   }
-  #askPublish(): void {
-    if (this.#readOnly || this.#dirty || !this.#validate(true)) return;
-    this._confirmAction = "publish";
-    this.#focusConfirmation("Cancel publication");
-  }
-  #focusConfirmation(label: string): void {
-    // The initiating action becomes disabled while the inline confirmation is open.
-    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(`uui-button[label="${label}"]`)?.focus());
-  }
-  #cancelConfirmation(): void {
-    const action = this._confirmAction;
-    this._confirmAction = undefined;
-    this.#focusConfirmation(action === "archive" ? "Archive form" : "Publish");
-  }
-  #askArchive(): void {
-    if (this.#readOnly || this.#dirty || !this._saved) return;
-    this._confirmAction = "archive";
-    this.#focusConfirmation("Cancel archive");
+  async #confirmOperation(operation: Confirmation): Promise<void> {
+    if (this.#readOnly || this.#dirty || !this._saved || (operation === "publish" && !this.#validate(true))) return;
+    const saved = this._saved;
+    this._confirmAction = operation;
+    try {
+      await umbOpenModal(this, UMB_CONFIRM_MODAL, { data: operation === "publish" ? {
+        headline: "Publish saved draft",
+        content: "Create a new immutable published version of this form? The current published version will be replaced for new public submissions.",
+        confirmLabel: "Publish version", cancelLabel: "Cancel", color: "warning",
+      } : {
+        headline: "Archive form",
+        content: html`<p>Archive “${saved.summary.displayName}”? This prevents further editing and publication. Published versions and records are retained.</p><p>Archive cannot be undone in V1.</p>`,
+        confirmLabel: "Archive form", cancelLabel: "Cancel", color: "danger",
+      } });
+      if (this.isConnected && this._saved === saved && this._confirmAction === operation) await this.#write(operation);
+    } catch { /* Cancel is not an error. */ }
+    finally { if (this._confirmAction === operation) this._confirmAction = undefined; }
   }
   async #write(operation: "save" | Confirmation): Promise<void> {
-    if (!this._saved || !this._definition || this._busy || this.#archived || this._blocked || this._tab === "versions") return;
+    if (!this._saved || !this._definition || this._busy || this.#archived || this._blocked || this._workspaceTab !== "fields" || this._tab === "versions") return;
     if (operation === "save" && (this._confirmAction || !this.#dirty)) return;
     if (operation !== "save" && (this._confirmAction !== operation || this.#dirty)) return;
     this._confirmAction = undefined;
@@ -260,6 +317,7 @@ export class InqivoFormEditorElement extends UmbLitElement {
       if (!this.#current(request)) return;
       if (operation === "archive" && !updated.summary.archivedUtc) throw new FormsError("failed");
       this.#accept(updated);
+      notifyFormsChanged(this.root);
       this._notice = operation === "save" ? "Draft saved. Published versions are unchanged."
         : operation === "archive" ? "Form archived. Published versions and history are retained."
           : `Version ${updated.summary.publishedVersionNumber} published.`;
@@ -285,10 +343,16 @@ export class InqivoFormEditorElement extends UmbLitElement {
   }
 
   #selectTab(tab: EditorTab): void {
-    if (this._busy || this._confirmAction || !this._saved || tab === this._tab) return;
+    if (this._busy || this._confirmAction || this._confirming || !this._saved || tab === this._tab) return;
     this.#clearHistory();
     this._tab = tab;
     if (tab === "versions") void this.#loadHistory(1);
+  }
+  #selectWorkspace(tab: "fields" | "records"): void {
+    if (this._busy || this._confirmAction || this._confirming || !this._saved || this._workspaceTab === tab) return;
+    this.#clearHistory();
+    this._tab = "builder";
+    this._workspaceTab = tab;
   }
   #beginHistory(busy: "list" | "snapshot"): AbortController {
     this.#historyRequest?.abort();
@@ -444,7 +508,7 @@ export class InqivoFormEditorElement extends UmbLitElement {
           </div>`)}
           <uui-button label="Add option" look="secondary" ?disabled=${this.#readOnly || field.options.length >= OPTION_LIMIT} @click=${() => this.#update(field.id, { options: appendOption(field.options) })}>Add option</uui-button>
         </div>` : nothing}
-        <uui-button label="Remove field" look="secondary" color="danger" ?disabled=${this.#readOnly} @click=${() => this.#remove(field.id)}>Remove field</uui-button>
+        <uui-button label="Remove field" look="secondary" color="danger" ?disabled=${this.#readOnly} @click=${() => void this.#remove(field.id)}>Remove field</uui-button>
       ` : html`
         <div class="control"><label for="display-name">Form name</label><input id="display-name" maxlength=${LABEL_LIMIT} .value=${this._displayName} ?disabled=${this.#readOnly}
           @input=${(e: Event) => this.#setName((e.target as HTMLInputElement).value)}></div>
@@ -459,16 +523,16 @@ export class InqivoFormEditorElement extends UmbLitElement {
     const draft = this._saved;
     const definition = this._definition;
     return html`<main data-testid="inqivo-form-editor" aria-label="Form Studio">
-      <div class="breadcrumb"><button type="button" class="text-button" @click=${() => this.#back()}>← Back to forms</button><span>${this.siteName}</span></div>
+      <div class="breadcrumb"><a class="text-button" href=${formsBasePath()}>← Back to forms</a><span>${this.siteName}</span></div>
       <header>
         <div class="title"><h1>${this._displayName || "Form Studio"}</h1>
           ${draft ? html`<div class="metadata"><span class="status">${this.#archived ? "Archived" : draft.summary.publishedVersionNumber ? `Published v${draft.summary.publishedVersionNumber}` : "Draft"}</span>
             <span>Revision ${draft.summary.revision}</span>${this.#dirty ? html`<strong class="dirty" data-testid="inqivo-unsaved">Unsaved changes</strong>` : nothing}</div>` : nothing}</div>
-        ${draft ? html`<div class="actions">
-          <uui-button label="Reload latest draft" look="secondary" ?disabled=${!!this._busy} @click=${() => { if (this.#confirmLeave()) void this.#load(); }}>Reload</uui-button>
+        ${draft && this._workspaceTab === "fields" ? html`<div class="actions">
+          <uui-button label="Reload latest draft" look="secondary" ?disabled=${!!this._busy || this._confirming || !!this._confirmAction} @click=${() => void this.#reload()}>Reload</uui-button>
           <uui-button label="Save draft" look="secondary" ?disabled=${this.#readOnly || !this.#dirty} @click=${() => void this.#write("save")}>${this._busy === "saving" ? "Saving…" : "Save draft"}</uui-button>
-          <uui-button label="Publish" look="primary" color="positive" ?disabled=${this.#readOnly || this.#dirty} @click=${() => this.#askPublish()}>${this._busy === "publishing" ? "Publishing…" : "Publish"}</uui-button>
-          ${!this.#archived ? html`<uui-button label="Archive form" look="secondary" color="danger" ?disabled=${this.#readOnly || this.#dirty} @click=${() => this.#askArchive()}>${this._busy === "archiving" ? "Archiving…" : "Archive"}</uui-button>` : nothing}
+          <uui-button label="Publish" look="primary" color="positive" ?disabled=${this.#readOnly || this.#dirty} @click=${() => void this.#confirmOperation("publish")}>${this._busy === "publishing" ? "Publishing…" : "Publish"}</uui-button>
+          ${!this.#archived ? html`<uui-button label="Archive form" look="secondary" color="danger" ?disabled=${this.#readOnly || this.#dirty} @click=${() => void this.#confirmOperation("archive")}>${this._busy === "archiving" ? "Archiving…" : "Archive"}</uui-button>` : nothing}
         </div>` : nothing}
       </header>
       ${this._busy === "loading" ? html`<p role="status"><uui-loader></uui-loader> Loading form…</p>` : nothing}
@@ -478,24 +542,20 @@ export class InqivoFormEditorElement extends UmbLitElement {
       </div>` : nothing}
       ${this._notice ? html`<p class="notice" role="status">${this._notice}</p>` : nothing}
       ${this.#archived ? html`<p class="notice" role="status">This form is archived. The saved definition is read-only.</p>` : nothing}
-      ${this._confirmAction === "publish" && definition ? html`<uui-box headline="Publish saved draft" data-testid="inqivo-publish-confirm">
-        <p>Create a new immutable published version of this form? This does not expose a public submission endpoint.</p>
-        <div class="actions"><uui-button label="Cancel publication" look="secondary" @click=${() => this.#cancelConfirmation()}>Cancel</uui-button>
-          <uui-button label="Confirm publish" look="primary" color="positive" @click=${() => void this.#write("publish")}>Publish version</uui-button></div>
-      </uui-box>` : nothing}
-      ${this._confirmAction === "archive" && draft ? html`<uui-box headline="Archive form" class="archive-confirm" data-testid="inqivo-archive-confirm">
-        <p>Archive “${draft.summary.displayName}”? This prevents further editing and publication. Published versions remain available in history. Archive cannot be undone in V1.</p>
-        <div class="actions"><uui-button label="Cancel archive" look="secondary" @click=${() => this.#cancelConfirmation()}>Cancel</uui-button>
-          <uui-button label="Confirm archive" look="primary" color="danger" @click=${() => void this.#write("archive")}>Archive form</uui-button></div>
-      </uui-box>` : nothing}
-      ${definition ? html`<nav class="tabs" aria-label="Editor view">
+      ${draft && definition ? html`<nav class="tabs" aria-label="Form workspace" data-testid="inqivo-form-tabs">
+        <button type="button" aria-pressed=${this._workspaceTab === "fields" ? "true" : "false"} ?disabled=${!!this._busy || !!this._confirmAction || this._confirming}
+          @click=${() => this.#selectWorkspace("fields")}>Form fields</button>
+        <button type="button" aria-pressed=${this._workspaceTab === "records" ? "true" : "false"} ?disabled=${!!this._busy || !!this._confirmAction || this._confirming}
+          @click=${() => this.#selectWorkspace("records")}>Records</button>
+      </nav>
+      ${this._workspaceTab === "records" ? html`<umbfy-inqivo-submissions .root=${this.root} .formId=${this.formId} .formName=${draft.summary.displayName}></umbfy-inqivo-submissions>` : html`<nav class="field-tools" aria-label="Form field tools">
         ${(["builder", "preview", "versions"] as const).map(tab => html`<button type="button"
-          aria-pressed=${this._tab === tab ? "true" : "false"} ?disabled=${!!this._busy || !!this._confirmAction}
+          aria-pressed=${this._tab === tab ? "true" : "false"} ?disabled=${!!this._busy || !!this._confirmAction || this._confirming}
           @click=${() => this.#selectTab(tab)}>${tab === "builder" ? "Builder" : tab === "preview" ? "Preview" : "Versions"}</button>`)}
       </nav>
       ${this._tab === "builder" ? html`<div class="workspace">${this.#renderPalette()}${this.#renderCanvas(definition)}${this.#renderProperties(definition)}</div>`
         : this._tab === "preview" ? html`<uui-box>${renderFormPreview(this._displayName, definition)}</uui-box>` : this.#renderHistory()}
-      ${this.#dirty ? html`<p class="muted">Save the draft before publishing or archiving.</p>` : nothing}` : nothing}
+      ${this.#dirty ? html`<p class="muted">Save the draft before publishing or archiving.</p>` : nothing}`}` : nothing}
     </main>`;
   }
 
@@ -513,11 +573,14 @@ export class InqivoFormEditorElement extends UmbLitElement {
     button, input, select, textarea { font: inherit; color: var(--uui-color-text); }
     button { cursor: pointer; }
     button:disabled { opacity: .5; cursor: not-allowed; }
-    button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--uui-color-focus); outline-offset: 2px; }
+    a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--uui-color-focus); outline-offset: 2px; }
     .text-button { padding: 5px 0; border: 0; background: transparent; text-decoration: underline; color: var(--uui-color-interactive); font-weight: 600; }
     .tabs { display: flex; flex-wrap: wrap; gap: var(--uui-size-space-2); border-bottom: 1px solid var(--uui-color-divider); }
     .tabs button { padding: 10px 20px; border: 0; background: transparent; border-bottom: 3px solid transparent; font-weight: 600; }
     .tabs button[aria-pressed="true"] { border-bottom-color: var(--uui-color-current-contrast, var(--uui-color-interactive)); color: var(--uui-color-interactive); }
+    .field-tools { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .field-tools button { border:1px solid var(--uui-color-border); border-radius:var(--uui-border-radius); padding:6px 12px; background:var(--uui-color-surface); }
+    .field-tools button[aria-pressed="true"] { color:var(--uui-color-interactive); border-color:var(--uui-color-interactive); font-weight:600; }
     .workspace { display: grid; grid-template-columns: minmax(170px, 210px) minmax(0, 1fr) minmax(230px, 290px); gap: var(--uui-size-space-4); align-items: start; }
     uui-box { min-width: 0; }
     h3 { font-size: var(--uui-type-small-size); margin: 15px 0 8px; }
@@ -557,8 +620,6 @@ export class InqivoFormEditorElement extends UmbLitElement {
     .alert, .notice { background: var(--uui-color-surface); border-left: 4px solid var(--uui-color-danger); padding: var(--uui-size-space-4); overflow-wrap: anywhere; }
     .alert ul { margin-bottom: 0; }
     .notice { border-color: var(--uui-color-positive); }
-    .archive-confirm { border-left: 4px solid var(--uui-color-danger); }
-    .archive-confirm .actions { margin-top: var(--uui-size-space-4); }
     .history { display: grid; grid-template-columns: minmax(240px, 340px) minmax(0, 1fr); gap: var(--uui-size-space-4); align-items: start; }
     .history-head { display: flex; gap: var(--uui-size-space-3); flex-wrap: wrap; justify-content: space-between; align-items: center; }
     .version-list { list-style: none; padding: 0; display: grid; gap: 7px; }

@@ -1,26 +1,22 @@
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
-import { css, html, customElement, state, nothing } from "@umbraco-cms/backoffice/external/lit";
+import { css, html, customElement, state, property, nothing } from "@umbraco-cms/backoffice/external/lit";
 import { umbOpenModal, UMB_CONFIRM_MODAL } from "@umbraco-cms/backoffice/modal";
 import { INQIVO_SUBMISSION_DETAILS_MODAL } from "./inqivo-submission-details.modal.token.js";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
-import { FormsError, InqivoFormsApi, type FormSummary, type SiteRoot } from "../api/inqivo-forms.js";
+import { FormsError } from "../api/inqivo-forms.js";
 import { InqivoSubmissionsApi, inboxError, exportError, EXPORT_MAX_SUBMISSIONS, type InboxFilters, type SubmissionSummary, type SubmissionErasureEvent } from "../api/inqivo-submissions.js";
 
 const PAGE_SIZE = 20;
-const PICKER_SIZE = 100;
 const dates = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 const emptyFilters = (): InboxFilters => ({ formId: "", from: "", before: "" });
 
 @customElement("umbfy-inqivo-submissions")
 export class InqivoSubmissionsElement extends UmbLitElement {
-  @state() private _sites: SiteRoot[] = [];
-  @state() private _sitePage = 1;
-  @state() private _siteTotal = 0;
+  @property({ attribute: false }) root = "";
+  @property({ attribute: false }) formId = "";
+  @property({ attribute: false }) formName = "";
   @state() private _root = "";
-  @state() private _forms: FormSummary[] = [];
-  @state() private _formPage = 1;
-  @state() private _formTotal = 0;
   @state() private _filters = emptyFilters();
   @state() private _applied = emptyFilters();
   @state() private _items: SubmissionSummary[] = [];
@@ -49,9 +45,13 @@ export class InqivoSubmissionsElement extends UmbLitElement {
   #request?: AbortController;
   #detailRequest?: AbortController;
 
-  override connectedCallback(): void {
-    super.connectedCallback();
-    void this.#loadSites();
+  #loadedScope = "";
+  override willUpdate(): void {
+    const scope = `${this.root}/${this.formId}`;
+    if (scope !== this.#loadedScope) {
+      this.#loadedScope = scope;
+      void this.#loadForm();
+    }
   }
   override disconnectedCallback(): void {
     this.#request?.abort();
@@ -61,7 +61,7 @@ export class InqivoSubmissionsElement extends UmbLitElement {
     this._canExport = false; this._canDelete = false;
     this.#cancelHistory(); this._deletionFeedback = "";
     this.#clearList();
-    this._sites = []; this._forms = []; this._root = ""; this._filters = emptyFilters(); this._applied = emptyFilters();
+    this.#loadedScope = ""; this._root = ""; this._filters = emptyFilters(); this._applied = emptyFilters();
     super.disconnectedCallback();
   }
   #clearList() { this._items = []; this._total = 0; }
@@ -107,12 +107,12 @@ export class InqivoSubmissionsElement extends UmbLitElement {
     request.signal.throwIfAborted();
     if (!auth) throw new FormsError("unauthorized");
     const config = auth.getOpenApiConfiguration();
-    return { inbox: new InqivoSubmissionsApi(config), forms: new InqivoFormsApi(config) };
+    return { inbox: new InqivoSubmissionsApi(config) };
   }
   #clearScope() {
     this.#closeDetail(); this.#clearList(); this.#cancelExport(); this._canExport = false; this._canDelete = false;
     this.#cancelHistory(); this._deletionFeedback = "";
-    this._sites = []; this._siteTotal = 0; this._root = ""; this._forms = []; this._formTotal = 0;
+    this._root = "";
     this._filters = emptyFilters(); this._applied = emptyFilters();
   }
   #fail(error: unknown) {
@@ -122,6 +122,7 @@ export class InqivoSubmissionsElement extends UmbLitElement {
   async #readList(inbox: InqivoSubmissionsApi, request: AbortController) {
     const result = await inbox.list(this._root, this._page, PAGE_SIZE, this._applied, request.signal);
     if (!this.#current(request)) return;
+    if (result.items.some(item => item.formId !== this.formId)) throw new FormsError("failed");
     this._items = result.items; this._total = result.total;
     try {
       const permission = await inbox.exportAccess(this._root, request.signal);
@@ -140,44 +141,23 @@ export class InqivoSubmissionsElement extends UmbLitElement {
       if (this.#current(request)) this._canDelete = false;
     }
   }
-  async #readForms(forms: InqivoFormsApi, request: AbortController) {
-    const result = await forms.list(this._root, this._formPage, PICKER_SIZE, request.signal);
-    if (this.#current(request)) { this._forms = result.items; this._formTotal = result.total; }
-  }
-  async #loadSites(page = 1) {
+  // A records tab has exactly one form/site. No request may fall back to an all-form inbox.
+  #fixedFilters(): InboxFilters { return { ...emptyFilters(), formId: this.formId }; }
+  async #loadForm() {
     const request = this.#begin();
-    this._sites = []; this._forms = []; this._siteTotal = 0; this._formTotal = 0;
-    this._filters = emptyFilters(); this._applied = emptyFilters(); this._formPage = 1; this._page = 1;
+    this._root = this.root; this._filters = this.#fixedFilters(); this._applied = this.#fixedFilters(); this._page = 1;
     try {
-      const { inbox, forms } = await this.#clients(request);
-      const sites = await inbox.sites(page, PICKER_SIZE, request.signal);
-      if (!this.#current(request)) return;
-      this._sites = sites.items; this._siteTotal = sites.total; this._sitePage = page;
-      this._root = sites.items.some(site => site.key === this._root) ? this._root : sites.items[0]?.key ?? "";
-      if (this._root) {
-        await this.#readForms(forms, request);
-        if (this.#current(request)) await this.#readList(inbox, request);
-      }
-    } catch (error) {
-      if (this.#current(request)) { this.#clearScope(); this.#fail(error); }
-    } finally { if (this.#current(request)) this._loading = false; }
-  }
-  async #changeRoot(root: string, formPage = 1) {
-    const request = this.#begin();
-    this._root = root; this._formPage = formPage; this._forms = []; this._formTotal = 0;
-    this._filters = emptyFilters(); this._applied = emptyFilters(); this._page = 1;
-    try {
-      const { inbox, forms } = await this.#clients(request);
-      await this.#readForms(forms, request);
+      if (!this._root || !this.formId) throw new FormsError("invalid");
+      const { inbox } = await this.#clients(request);
       if (this.#current(request)) await this.#readList(inbox, request);
-    } catch (error) { if (this.#current(request)) this.#fail(error); }
+    } catch (error) { if (this.#current(request)) { this.#clearScope(); this.#fail(error); } }
     finally { if (this.#current(request)) this._loading = false; }
   }
   async #loadPage(page: number, apply = false) {
-    if (!this._root) return;
+    if (!this._root || !this.formId || this._root !== this.root) return;
     const request = this.#begin();
     this._page = page;
-    if (apply) this._applied = { ...this._filters };
+    if (apply) this._applied = { ...this._filters, formId: this.formId };
     try {
       if (this._applied.from && this._applied.before && this._applied.from >= this._applied.before) throw new FormsError("invalid");
       const { inbox } = await this.#clients(request);
@@ -186,7 +166,7 @@ export class InqivoSubmissionsElement extends UmbLitElement {
     finally { if (this.#current(request)) this._loading = false; }
   }
   async #openDetail(item: SubmissionSummary, event: Event) {
-    if (this._loading || this.#detailRequest || !this._root) return;
+    if (this._loading || this.#detailRequest || !this._root || item.formId !== this.formId) return;
     this.#cancelExport(); // A prepared CSV must not survive a possible erasure in this view.
     const request = new AbortController();
     this.#detailRequest = request;
@@ -244,8 +224,8 @@ export class InqivoSubmissionsElement extends UmbLitElement {
   }
   #renderHistory() {
     if (!this._historyOpen) return nothing;
-    return html`<uui-box headline="Deletion history" data-testid="inqivo-deletion-history">
-      <p class="muted">Successful deletions for this site. No submitted values, consent evidence or submission references are retained in this history.</p>
+    return html`<uui-box headline="Site deletion history" data-testid="inqivo-deletion-history">
+      <p class="muted">Successful deletions across this site (not only this form). No submitted values, consent evidence or submission references are retained in this history.</p>
       ${this._historyLoading ? html`<p role="status"><uui-loader></uui-loader> Loading deletion history…</p>` : nothing}
       ${this._historyError ? html`<p role="alert" class="error">${this._historyError}</p>` : nothing}
       ${!this._historyLoading && !this._historyError ? this._historyItems.length ? html`
@@ -279,7 +259,7 @@ export class InqivoSubmissionsElement extends UmbLitElement {
     (event.currentTarget as HTMLButtonElement).focus({ preventScroll: true });
     this._exporting = true; this._exportError = ""; this._exportFeedback = "";
     const root = this._root, filters = { ...this._applied };
-    const form = this._forms.find(item => item.id === filters.formId)?.displayName ?? "Selected form";
+    const form = this.formName || "Selected form";
     try {
       try {
         await umbOpenModal(this, UMB_CONFIRM_MODAL, {
@@ -339,20 +319,10 @@ export class InqivoSubmissionsElement extends UmbLitElement {
   #renderFilters() {
     if (!this._root) return nothing;
     return html`<form class="filters" @submit=${(event: SubmitEvent) => { event.preventDefault(); void this.#loadPage(1, true); }}>
-      <div class="form-picker"><label for="inbox-form">Form</label>
-        <select id="inbox-form" ?disabled=${this._loading} @change=${(event: Event) => this.#setFilter("formId", event)}>
-          <option value="" ?selected=${!this._filters.formId}>All forms</option>
-          ${this._forms.map(form => html`<option value=${form.id} ?selected=${this._filters.formId === form.id}>${form.displayName}${form.archivedUtc ? " (archived)" : ""}</option>`)}
-        </select>
-        ${this._formTotal > PICKER_SIZE ? html`<div class="actions">
-          <uui-button label="Previous forms" ?disabled=${this._loading || this._formPage === 1} @click=${() => void this.#changeRoot(this._root, this._formPage - 1)}>Previous forms</uui-button>
-          <uui-button label="Next forms" ?disabled=${this._loading || this._formPage * PICKER_SIZE >= this._formTotal} @click=${() => void this.#changeRoot(this._root, this._formPage + 1)}>Next forms</uui-button>
-        </div>` : nothing}
-      </div>
       <div><label for="inbox-from">From (UTC)</label><input id="inbox-from" type="date" min="1753-01-01" .value=${this._filters.from} ?disabled=${this._loading} @input=${(event: Event) => this.#setFilter("from", event)}></div>
       <div><label for="inbox-before">Before (UTC)</label><input id="inbox-before" type="date" min="1753-01-01" .value=${this._filters.before} ?disabled=${this._loading} @input=${(event: Event) => this.#setFilter("before", event)}></div>
       <div class="actions"><button type="submit" class="primary" ?disabled=${this._loading}>Apply filters</button>
-        <uui-button label="Clear filters" look="secondary" ?disabled=${this._loading} @click=${() => { this._filters = emptyFilters(); void this.#loadPage(1, true); }}>Clear</uui-button></div>
+        <uui-button label="Clear filters" look="secondary" ?disabled=${this._loading} @click=${() => { this._filters = this.#fixedFilters(); void this.#loadPage(1, true); }}>Clear</uui-button></div>
     </form>`;
   }
   #renderList() {
@@ -362,7 +332,7 @@ export class InqivoSubmissionsElement extends UmbLitElement {
       <uui-icon name="icon-inbox"></uui-icon><h2>No submissions found</h2><p>Accepted submissions matching these filters will appear here.</p>
       ${this._page > 1 ? html`<uui-button label="First page" @click=${() => void this.#loadPage(1)}>First page</uui-button>` : nothing}
     </div>`;
-    return html`<div class="table-scroll" tabindex="0" aria-label="Submissions list"><table data-testid="inqivo-inbox-table">
+    return html`<div class="table-scroll" tabindex="0" aria-label="Form records"><table data-testid="inqivo-inbox-table">
       <thead><tr><th scope="col">Form</th><th scope="col">Version</th><th scope="col">Received (UTC)</th><th scope="col">Reference</th><th scope="col" class="action-cell">Action</th></tr></thead>
       <tbody>${this._items.map(item => html`<tr class=${this._selected === item.id ? "selected" : ""}>
         <th scope="row">${item.formName}</th><td>v${item.versionNumber}</td>
@@ -376,14 +346,14 @@ export class InqivoSubmissionsElement extends UmbLitElement {
         <uui-button label="Next page" look="secondary" ?disabled=${this._page * PAGE_SIZE >= this._total} @click=${() => void this.#loadPage(this._page + 1)}>Next</uui-button></div></footer>`;
   }
   override render() {
-    return html`<main aria-label="Inqivo submissions" data-testid="inqivo-submissions">
-      <header><div><h1>Submissions</h1><p>Review accepted enquiries for your authorized sites.</p></div>
+    return html`<section aria-label="Form records" data-testid="inqivo-submissions">
+      <header><div><h2>Records</h2><p>Accepted submissions for this form.</p></div>
         <div class="actions">
           ${this._canExport ? html`<button type="button" class="secondary" aria-haspopup="dialog" aria-disabled=${!this.#canStartExport() || this._exporting}
             @click=${(event: Event) => void this.#confirmExport(event)}><uui-icon name="icon-download"></uui-icon> ${this._exporting ? "Exporting…" : "Export CSV"}</button>` : nothing}
-          ${this._canDelete || this._historyOpen ? html`<uui-button label="Deletion history" look="secondary"
+          ${this._canDelete || this._historyOpen ? html`<uui-button label="Site deletion history" look="secondary"
             ?disabled=${this._loading} @click=${() => this._historyOpen ? this.#cancelHistory() : void this.#loadHistory()}> ${this._historyOpen ? "Hide deletion history" : "Deletion history"}</uui-button>` : nothing}
-          <uui-button label="Refresh submissions" look="secondary" ?disabled=${this._loading} @click=${() => void this.#loadSites(this._sitePage)}>Refresh</uui-button>
+          <uui-button label="Refresh submissions" look="secondary" ?disabled=${this._loading} @click=${() => void this.#loadForm()}>Refresh</uui-button>
         </div></header>
       ${this._deletionFeedback ? html`<p role="status">${this._deletionFeedback}</p>` : nothing}
       ${this._exportError ? html`<p role="alert" class="error">${this._exportError}</p>` : nothing}
@@ -391,26 +361,19 @@ export class InqivoSubmissionsElement extends UmbLitElement {
         ${this._preparedUrl ? html`<a class="secondary" href=${this._preparedUrl} download="inqivo-submissions.csv" target="_blank" rel="noopener noreferrer"
           @click=${(event: MouseEvent) => this.#downloadPrepared(event)}><uui-icon name="icon-download"></uui-icon> Download CSV</a>` : nothing}
       </div>` : nothing}
-      ${this._canExport && (!this._applied.formId || !this.#filtersApplied()) ? html`<p class="muted export-hint">Select one form and apply filters to export.</p>` : nothing}
+      ${this._canExport && (!this._applied.formId || !this.#filtersApplied()) ? html`<p class="muted export-hint">Apply date filters to export.</p>` : nothing}
       ${this._canExport && this._applied.formId && this._total > EXPORT_MAX_SUBMISSIONS ? html`<p class="muted export-hint">Narrow the date filters to at most 1,000 submissions to export.</p>` : nothing}
       ${this._error ? html`<p role="alert" class="error">${this._error}</p>` : nothing}
-      ${this._sites.length || this._loading ? html`<uui-box><div class="site"><div class="site-picker"><label for="inbox-site">Site</label>
-        <select id="inbox-site" ?disabled=${this._loading} @change=${(event: Event) => void this.#changeRoot((event.target as HTMLSelectElement).value)}>
-          ${this._sites.map(site => html`<option value=${site.key} ?selected=${this._root === site.key}>${site.name}</option>`)}
-        </select></div>
-        ${this._siteTotal > PICKER_SIZE ? html`<div class="actions">
-          <uui-button label="Previous sites" ?disabled=${this._loading || this._sitePage === 1} @click=${() => void this.#loadSites(this._sitePage - 1)}>Previous sites</uui-button>
-          <uui-button label="Next sites" ?disabled=${this._loading || this._sitePage * PICKER_SIZE >= this._siteTotal} @click=${() => void this.#loadSites(this._sitePage + 1)}>Next sites</uui-button>
-        </div>` : nothing}</div>${this.#renderFilters()}</uui-box>` : nothing}
-      ${!this._loading && !this._error && !this._root ? html`<p role="status">No authorized site roots are available.</p>` : nothing}
+      ${this._root && !this._error ? html`<uui-box>${this.#renderFilters()}</uui-box>` : nothing}
+      ${!this._loading && !this._error && !this._root ? html`<p role="status">No records are available for this form.</p>` : nothing}
       ${this._root || this._loading ? html`<uui-box headline="Accepted submissions" aria-busy=${this._loading}>${this.#renderList()}</uui-box>` : nothing}
       ${this.#renderHistory()}
-    </main>`;
+    </section>`;
   }
 
   static override styles = [UmbTextStyles, css`
     :host { display: block; width: 100%; min-width: 0; flex: 1 1 auto; color: var(--uui-color-text); }
-    main { width: 100%; box-sizing: border-box; padding: var(--uui-size-layout-1); display: grid; grid-template-columns: minmax(0,1fr); gap: var(--uui-size-space-5); }
+    section { width: 100%; box-sizing: border-box; padding: 0; display: grid; grid-template-columns: minmax(0,1fr); gap: var(--uui-size-space-5); }
     header, footer, .site { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--uui-size-space-4); }
     h1, h2, header p { margin:0; } header p, .muted, footer { color:var(--uui-color-text-alt); }
     header p { margin-top:var(--uui-size-space-2); } .actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--uui-size-space-3); }

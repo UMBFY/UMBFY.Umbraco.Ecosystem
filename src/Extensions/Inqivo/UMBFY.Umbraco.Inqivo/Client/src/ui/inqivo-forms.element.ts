@@ -4,7 +4,7 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { FormsError, InqivoFormsApi, formsErrorMessage, type FormSummary, type SiteRoot, type TemplateKey } from "../api/inqivo-forms.js";
 
-import "./inqivo-form-editor.element.js";
+import { formHref, formsBasePath, notifyFormsChanged } from "./inqivo-form-route.js";
 
 const PAGE_SIZE = 20;
 const SITE_PAGE_SIZE = 100;
@@ -12,7 +12,6 @@ const dateFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", 
 
 @customElement("umbfy-inqivo-forms")
 export class InqivoFormsElement extends UmbLitElement {
-  @state() private _opened?: FormSummary;
   @state() private _sites: SiteRoot[] = [];
   @state() private _siteTotal = 0;
   @state() private _sitePage = 1;
@@ -58,7 +57,7 @@ export class InqivoFormsElement extends UmbLitElement {
   #resetCreate() { this._createOpen = false; this._name = ""; this._template = "blank"; }
   async #readList(api: InqivoFormsApi, request: AbortController) {
     const result = await api.list(this._root, this._page, PAGE_SIZE, request.signal);
-    if (this.#current(request)) { this._forms = result.items; this._total = result.total; }
+    if (this.#current(request)) { this._forms = result.items; this._total = result.total; notifyFormsChanged(this._root); }
   }
   async #loadSites(page = 1): Promise<void> {
     const request = this.#begin();
@@ -124,15 +123,6 @@ export class InqivoFormsElement extends UmbLitElement {
       if (this.#current(request)) this._creating = false;
     }
   }
-  #open(form: FormSummary): void {
-    if (this._loading || this._creating) return;
-    this.#resetCreate();
-    this._opened = form;
-  }
-  #closeEditor(): void {
-    this._opened = undefined;
-    void this.#loadForms(this._root, 1);
-  }
   #renderCreate() {
     if (!this._createOpen) return nothing;
     return html`<uui-box headline="Create form">
@@ -169,8 +159,8 @@ export class InqivoFormsElement extends UmbLitElement {
         <table data-testid="inqivo-forms-table">
           <thead><tr><th scope="col">Form name</th><th scope="col">Status</th><th scope="col">Published version</th><th scope="col">Modified</th></tr></thead>
           <tbody>${this._forms.map(form => html`<tr>
-            <th scope="row"><button type="button" class="form-link" aria-label=${(form.archivedUtc ? "View form " : "Edit form ") + form.displayName}
-              ?disabled=${this._creating} @click=${() => this.#open(form)}>${form.displayName}</button></th>
+            <th scope="row"><a class="form-link" aria-label=${(form.archivedUtc ? "View form " : "Edit form ") + form.displayName}
+              href=${formHref(formsBasePath(), form.siteRootKey, form.id)} @click=${(event: MouseEvent) => { if (this._creating) event.preventDefault(); }}>${form.displayName}</a></th>
             <td><span class="status ${form.archivedUtc ? "archived" : form.publishedVersionNumber ? "published" : "draft"}">${form.archivedUtc ? "Archived" : form.publishedVersionNumber ? "Published" : "Draft"}</span></td>
             <td>${form.publishedVersionNumber == null ? "—" : "v" + form.publishedVersionNumber}</td>
             <td><time datetime=${form.updatedUtc}>${dateFormatter.format(new Date(form.updatedUtc))}</time></td>
@@ -188,9 +178,6 @@ export class InqivoFormsElement extends UmbLitElement {
       </footer>`;
   }
   override render() {
-    if (this._opened) return html`<umbfy-inqivo-form-editor .root=${this._opened.siteRootKey} .formId=${this._opened.id}
-      .siteName=${this._sites.find(site => site.key === this._opened?.siteRootKey)?.name ?? ""}
-      @inqivo-editor-close=${() => this.#closeEditor()}></umbfy-inqivo-form-editor>`;
     const busy = this._loading || this._creating;
     return html`<main aria-label="Inqivo forms" data-testid="inqivo-forms">
       <header>
@@ -233,7 +220,7 @@ export class InqivoFormsElement extends UmbLitElement {
     label { display: block; font-weight: 600; margin-bottom: var(--uui-size-space-2); }
     input, select { font: inherit; color: var(--uui-color-text); background: var(--uui-color-surface);
       border: 1px solid var(--uui-color-border); border-radius: var(--uui-border-radius); padding: 9px 12px; width: 100%; box-sizing: border-box; min-height: 36px; }
-    input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--uui-color-focus); outline-offset: 2px; }
+    input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--uui-color-focus); outline-offset: 2px; }
     .site-select { width: min(100%, 360px); }
     form { max-width: 520px; }
     form label:not(:first-child) { margin-top: var(--uui-size-space-4); }

@@ -31,3 +31,6 @@ The audit table contains an independent event ID, site root key, authenticated a
 The active detail sidebar is closed and the inbox refreshed after successful erasure; prepared CSV links in that view are revoked before opening detail. This cannot retract previously downloaded files, independent sessions, external copies or historic backups. Operators must handle those separately; this is not a claim of regulatory compliance. Future lead relationships, workflows, queued or external processing must integrate the erasure contract before being enabled. No licence or package dependency changes are introduced.
 
 Provider regression tests cover migration from the existing schema, consent and submission erasure, failure rollback, scoped history, archived forms and replay/concurrent deletion. Client and disposable real-host tests cover distinct read/export/delete roles, authorization denial, confirmation cancellation, successful erasure, refreshed lists and metadata-only history.
+
+
+The owner subsequently requested records within each form. Erasure, export and audit remain governed by the same server contracts; the Records tab is fixed to the selected form and site. Site deletion history remains site-wide rather than acquiring an identifier that would weaken the approved metadata-only contract.

@@ -226,6 +226,7 @@ export class UmbfyHubSectionElement extends UmbLitElement implements UmbSectionE
           label: item.label,
           icon: item.icon,
           heading: item.heading,
+          childrenElement: item.childrenElement,
           href: `${base}/${pathname}/${item.path}`,
         })),
       })),

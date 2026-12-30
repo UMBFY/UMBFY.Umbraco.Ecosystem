@@ -185,3 +185,8 @@ Dependencies: 01 -> 02 -> 03/04; 04 -> 05; 05 -> 06/07; 06+07 -> 08 -> 09. Start
 | INQ-OD-04 — scoped backoffice Forms management contract approved 2026-12-29; public visitor API/provider contracts, optional Starter Kit integration and webhook egress policy remain open | Contract or secret-handling changes |
 
 Planning reviews may refine these items. This proposal does not authorize changing an existing ADR, schema, permission policy, commercial entitlement, secrets handling or public contract. Maintain a decision record on the relevant issue and PR before implementation.
+
+
+### Form-centric backoffice refinement (owner direction, 30 December 2026)
+
+All authorized created forms are browsable beneath Forms, with pagination and site selection. Opening a form uses a durable scoped address and two primary tabs: Form fields and Records. Preview and immutable version history are tools inside Form fields. Records has no cross-form/site picker; its list/export/detail/erase use the existing server authorization and selected form. Native modal confirmation applies to publication, archive, removal of a draft field, unsaved in-app navigation, export and erasure; the browser-controlled unload warning remains necessary for hard reload/close. No new data model, grant, retention, or public endpoint. Future assignment/status/review and visual permissions configuration remain separately gated.

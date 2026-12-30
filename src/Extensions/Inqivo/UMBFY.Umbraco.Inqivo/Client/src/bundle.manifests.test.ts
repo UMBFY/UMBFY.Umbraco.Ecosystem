@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { manifests } from "./bundle.manifests.js";
-import { INQIVO_OVERVIEW_PATH, INQIVO_FORMS_PATH, INQIVO_SUBMISSIONS_PATH, INQIVO_SUBMISSION_DETAILS_MODAL_ALIAS, INQIVO_SECTION_ALIAS } from "./constants.js";
+import { INQIVO_OVERVIEW_PATH, INQIVO_FORMS_PATH, INQIVO_SUBMISSION_DETAILS_MODAL_ALIAS, INQIVO_SECTION_ALIAS } from "./constants.js";
 
 describe("Inqivo native navigation", () => {
   it("uses the stable section identity and a matching protected Overview route", () => {
-    expect(manifests).toHaveLength(6);
+    expect(manifests).toHaveLength(5);
     expect(manifests.find(item => item.type === "section")).toMatchObject({
       alias: INQIVO_SECTION_ALIAS, meta: { pathname: "inqivo" },
     });
     expect(manifests.find(item => item.type === "umbfyPackageNavigation")).toMatchObject({
-      meta: { section: INQIVO_SECTION_ALIAS, items: [{ path: INQIVO_OVERVIEW_PATH }, { path: INQIVO_FORMS_PATH }, { path: INQIVO_SUBMISSIONS_PATH }] },
+      meta: { section: INQIVO_SECTION_ALIAS, items: [{ path: INQIVO_OVERVIEW_PATH }, { path: INQIVO_FORMS_PATH, childrenElement: "umbfy-inqivo-form-navigation" }] },
     });
     expect(manifests.find(item => item.type === "sectionView")).toMatchObject({
       conditions: [{ alias: "Umb.Condition.SectionAlias", match: INQIVO_SECTION_ALIAS }],
@@ -19,10 +19,7 @@ describe("Inqivo native navigation", () => {
       conditions: [{ alias: "Umb.Condition.SectionAlias", match: INQIVO_SECTION_ALIAS }],
       meta: { pathname: "forms" },
     });
-    expect(manifests.find(item => item.alias === "umbfyInqivo.SectionView.Submissions")).toMatchObject({
-      conditions: [{ alias: "Umb.Condition.SectionAlias", match: INQIVO_SECTION_ALIAS }],
-      meta: { pathname: "submissions" },
-    });
+    expect(manifests.find(item => item.alias === "umbfyInqivo.SectionView.Submissions")).toBeUndefined();
     expect(manifests.find(item => item.alias === INQIVO_SUBMISSION_DETAILS_MODAL_ALIAS)).toMatchObject({ type: "modal" });
   });
 });
