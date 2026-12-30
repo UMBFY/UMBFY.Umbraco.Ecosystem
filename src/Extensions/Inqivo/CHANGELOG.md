@@ -31,4 +31,6 @@
 
 - Refine the submission inspector to a native Umbraco right sidebar rather than splitting the inbox. Group original metadata, values and consent evidence, keep Close/Refresh/Copy reference in the sidebar footer, preserve full table width, and clear details on close, scope change or access denial.
 
+- Preserve the submission action's focus through the native sidebar closing transition and verify Close and Escape return keyboard focus in the real browser tests.
+
 This is not a published package. CSV export, workflows and leads remain pending.

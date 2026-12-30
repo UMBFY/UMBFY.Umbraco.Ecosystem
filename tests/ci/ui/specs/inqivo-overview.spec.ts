@@ -670,7 +670,14 @@ test("published Inqivo form renders and submits through the native anonymous pag
     await capture(page, testInfo, "submission-sidebar-narrow");
     await detail.locator('uui-button[label="Close submission"]').click();
     await expect(detail).toHaveCount(0);
+    await expect(openDetail).toBeFocused();
     await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(openDetail).toBeFocused();
+    // Reopen using the restored keyboard focus; Escape must restore it too.
+    await page.keyboard.press("Enter");
+    await expect(detail).toContainText("Casey Example");
+    await page.keyboard.press("Escape");
+    await expect(detail).toHaveCount(0);
     await expect(openDetail).toBeFocused();
     await inbox.getByLabel("Before (UTC)").fill(item.acceptedUtc.slice(0, 10));
     await inbox.getByRole("button", { name: "Apply filters" }).click();

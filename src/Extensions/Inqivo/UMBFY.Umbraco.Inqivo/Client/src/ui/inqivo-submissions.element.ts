@@ -127,7 +127,10 @@ export class InqivoSubmissionsElement extends UmbLitElement {
     if (this._loading || this.#detailRequest || !this._root) return;
     const request = new AbortController();
     this.#detailRequest = request;
-    const opener = event.currentTarget as HTMLElement;
+    const opener = event.currentTarget as HTMLButtonElement;
+    // Native sidebar dialogs remember the focused element when they open. Keep it focusable
+    // until the closing transition has actually ended so the browser can restore focus.
+    opener.focus({ preventScroll: true });
     this._selected = item.id;
     try {
       const result = await umbOpenModal(this, INQIVO_SUBMISSION_DETAILS_MODAL, {
@@ -137,13 +140,9 @@ export class InqivoSubmissionsElement extends UmbLitElement {
         this.#fail(new FormsError(result.denied));
     } catch { /* Native sidebar cancellation (including Escape/backdrop) is not an error. */ }
     finally {
-      if (this.#detailRequest === request) {
-        this.#closeDetail();
-        if (this.isConnected && opener.isConnected) {
-          await this.updateComplete;
-          opener.focus();
-        }
-      }
+      // The promise settles before the native sidebar finishes closing; focusing here
+      // would target the inert background. Let the native dialog restore its opener.
+      if (this.#detailRequest === request) this.#closeDetail();
     }
   }
   #setFilter(key: keyof InboxFilters, event: Event) {
@@ -182,7 +181,7 @@ export class InqivoSubmissionsElement extends UmbLitElement {
         <td><time datetime=${item.acceptedUtc}>${dates.format(new Date(item.acceptedUtc))}</time></td>
         <td><span class="reference">${item.id.slice(0, 8)}</span></td>
         <td class="action-cell"><button type="button" class="link" aria-label=${"View submission " + item.id} aria-haspopup="dialog"
-          ?disabled=${!!this._selected} @click=${(event: Event) => void this.#openDetail(item, event)}>View details <uui-icon name="icon-arrow-right"></uui-icon></button></td>
+          aria-disabled=${!!this._selected} @click=${(event: Event) => void this.#openDetail(item, event)}>View details <uui-icon name="icon-arrow-right"></uui-icon></button></td>
       </tr>`)}</tbody></table></div>
       <footer><span>${(this._page - 1) * PAGE_SIZE + 1}–${Math.min(this._page * PAGE_SIZE, this._total)} of ${this._total} submissions</span>
         <div class="actions"><uui-button label="Previous page" look="secondary" ?disabled=${this._page === 1} @click=${() => void this.#loadPage(this._page - 1)}>Previous</uui-button>
@@ -223,7 +222,7 @@ export class InqivoSubmissionsElement extends UmbLitElement {
     table { width:100%; border-collapse:collapse; text-align:left; min-width:540px; } th, td { padding:14px 10px; border-bottom:1px solid var(--uui-color-border); overflow-wrap:anywhere; }
     thead th { color:var(--uui-color-text-alt); font-weight:600; } tbody th { font-weight:600; } .selected { background:var(--uui-color-surface-alt); }
     .link { font:inherit; color:var(--uui-color-interactive); text-decoration:underline; background:transparent; border:0; cursor:pointer; padding:0; }
-    .reference { font-size:.85em; color:var(--uui-color-text-alt); font-family:monospace; } .action-cell { text-align:right; } .link:disabled { opacity:.55; cursor:not-allowed; } .link uui-icon { vertical-align:middle; } footer { padding-top:var(--uui-size-space-5); }
+    .reference { font-size:.85em; color:var(--uui-color-text-alt); font-family:monospace; } .action-cell { text-align:right; } .link[aria-disabled="true"] { opacity:.55; cursor:not-allowed; } .link uui-icon { vertical-align:middle; } footer { padding-top:var(--uui-size-space-5); }
     .empty { text-align:center; padding:var(--uui-size-layout-2); } .empty uui-icon { font-size:36px; color:var(--uui-color-text-alt); }
     .error { background:var(--uui-color-surface); border-left:4px solid var(--uui-color-danger); margin:0; padding:var(--uui-size-space-4); }
   `];
