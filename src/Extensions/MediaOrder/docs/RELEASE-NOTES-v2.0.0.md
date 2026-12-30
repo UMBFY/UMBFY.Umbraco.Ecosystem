@@ -23,6 +23,12 @@ Works with **Umbraco 17.x and 18.x**. Free, with no licence or account needed. I
   the page being edited. Uploads can go to a folder per page (`Products/{ContentKey}`) and are selected automatically
   within the property's limits. It stores normal Media Picker values, so templates and the Delivery API need no changes.
 
+## Fixed since 0.1.1
+
+- **Umbraco 17.0 and 17.1:** the Media section was blank. It now works from 17.0.0.
+- **Media start nodes:** the media picker was empty for users limited to certain folders. It now lists the same folders as
+  the native picker, and uploads go to a folder the user can use.
+
 ## Security and reliability
 
 - Every endpoint requires Media section access; changes and library-wide figures require the Media section itself.
@@ -35,23 +41,12 @@ Works with **Umbraco 17.x and 18.x**. Free, with no licence or account needed. I
 ## Requirements and upgrade
 
 - Umbraco CMS 17.x or 18.x, .NET 10. SQL Server / Azure SQL recommended; SQLite supported for development and small
-  imports (see [FOLDER-IMPORT.md](FOLDER-IMPORT.md#databases)).
-- Package migrations run automatically and are additive. See [UPGRADE.md](UPGRADE.md) for permission changes.
+  imports (see [FOLDER-IMPORT.md](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/src/Extensions/MediaOrder/docs/FOLDER-IMPORT.md#databases)).
+- Package migrations run automatically and are additive. See [UPGRADE.md](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/src/Extensions/MediaOrder/docs/UPGRADE.md) for permission changes.
 
 ## Known limitations
 
+- A new Umbraco 17.3.0 site without a `wwwroot/media` folder stops at startup; create the folder or use another version.
 - Browsers do not report empty folders, so folder import cannot create folders that contain no files.
 - "Potentially unused" media needs UMBFY Content Guard; without it that collection stays empty rather than guessing.
 - Large folder imports on SQLite can make Umbraco's cache sync stall; use SQL Server for large imports.
-
-## Release checklist (owner)
-
-| Item | Evidence | Status |
-| --- | --- | --- |
-| Unit tests on Umbraco 17 and 18 | `docs/V2-PROGRESS.md` | Passed locally |
-| Client typecheck, lint, tests, build | `docs/V2-PROGRESS.md` | Passed locally |
-| Migrations on SQL Server and SQLite | `docs/V2-PROGRESS.md` | Passed locally |
-| Live backoffice tests on 17 and 18 | `docs/V2-PROGRESS.md`, screenshots in the PR | Passed locally |
-| NuGet pack (2.0.0, `[17.0.0,19.0.0)`; packed before the Hub dependency was added) | `docs/V2-PROGRESS.md` | Packed locally, not published |
-| CI on GitHub | Actions billing-blocked for the org | **Owner to re-run** |
-| Publish to NuGet, tag, Marketplace listing | — | **Owner action** |

@@ -37,6 +37,12 @@ automatically. An existing Media Picker data type can be switched to it (and bac
 - Browse keeps native collection sorting; "Apply in Collections" runs the Browse filters once in Collections and no
   longer creates a saved search per click.
 
+## Known issue: new sites on Umbraco 17.3.0
+
+A new Umbraco 17.3.0 site without a `wwwroot/media` folder stops at startup with `DirectoryNotFoundException` when this
+package is installed. Create the folder, or use another 17.x version (17.2.2, 17.3.5 and 17.4.0 start normally). Sites that
+already have the folder are not affected.
+
 ## Rollback notes
 
 Downgrading to 0.x leaves V2 tables in place (harmless). Remove the package and drop `umbfyMediaOrder*` tables only if you intentionally discard index/favorites data.
