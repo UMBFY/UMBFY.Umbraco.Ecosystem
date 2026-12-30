@@ -54,10 +54,20 @@ public sealed class CssVariableGenerator : ICssGenerator
                     "Cannot generate dark CSS for unresolved token references: " + string.Join("; ", darkErrors));
             }
 
-            AppendBlock(builder, "[data-umbfy-color-scheme=\"dark\"]", resolvedDark);
-            builder.AppendLf("@media (prefers-color-scheme: dark) {");
-            AppendBlock(builder, "  :root:not([data-umbfy-color-scheme=\"light\"])", resolvedDark, indent: "  ");
-            builder.AppendLf("}");
+            // Only what dark mode changes: both blocks style the same element as the light block, and their
+            // selectors are more specific than the responsive :root blocks below, so repeating an unchanged token
+            // (the container gutter, say) put its base value back over the tablet and desktop values.
+            IReadOnlyDictionary<string, string> darkOnly = resolvedDark
+                .Where(pair => !resolvedLight.TryGetValue(pair.Key, out string? light) || !string.Equals(light, pair.Value, StringComparison.Ordinal))
+                .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+            // A theme without dark mode has a dark map equal to its light one: then there is no dark mode to write.
+            if (darkOnly.Count > 0)
+            {
+                AppendBlock(builder, "[data-umbfy-color-scheme=\"dark\"]", darkOnly, chrome: DarkModeChrome);
+                builder.AppendLf("@media (prefers-color-scheme: dark) {");
+                AppendBlock(builder, "  :root:not([data-umbfy-color-scheme=\"light\"])", darkOnly, indent: "  ", chrome: DarkModeChrome);
+                builder.AppendLf("}");
+            }
         }
 
         // prefers-reduced-motion: collapse durations
@@ -113,16 +123,34 @@ public sealed class CssVariableGenerator : ICssGenerator
         return builder.ToString();
     }
 
+    /// <summary>
+    /// What dark mode changes besides the colour tokens: the header turns dark, and a logo is designed for a light
+    /// background, so the header shows the site's Logo for Dark Backgrounds, or its logo in white when there is
+    /// none, as dark footers do (umbfy-site.css reads these).
+    /// </summary>
+    private static readonly (string Name, string Value)[] DarkModeChrome =
+    [
+        ("--umbfy-header-logo-filter", "brightness(0) invert(1)"),
+        ("--umbfy-dark-mode-logo-display", "block"),
+        ("--umbfy-dark-mode-main-logo-display", "none"),
+    ];
+
     private static void AppendBlock(
         StringBuilder builder,
         string selector,
         IReadOnlyDictionary<string, string> tokens,
-        string indent = "")
+        string indent = "",
+        IReadOnlyList<(string Name, string Value)>? chrome = null)
     {
         builder.Append(indent).Append(selector).AppendLf(" {");
         foreach (KeyValuePair<string, string> token in tokens.OrderBy(pair => pair.Key, StringComparer.Ordinal))
         {
             AppendDeclaration(builder, token.Key, token.Value, indent + "  ");
+        }
+
+        foreach ((string name, string value) in chrome ?? [])
+        {
+            builder.Append(indent).Append("  ").Append(name).Append(": ").Append(value).AppendLf(";");
         }
 
         builder.Append(indent).AppendLf("}");

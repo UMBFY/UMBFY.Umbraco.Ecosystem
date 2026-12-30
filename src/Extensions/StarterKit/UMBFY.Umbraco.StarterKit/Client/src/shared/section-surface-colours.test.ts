@@ -56,4 +56,19 @@ describe("section surface swatches", () => {
     expect(gradient.background).toMatch(/^linear-gradient\(135deg,#102030,#/);
     expect(gradient.text).toBe("#FFFFFF");
   });
+
+  it("draws a section with no colour scheme on the theme's page colours, as the website does", () => {
+    const withPage = palette("#2563EB");
+    withPage.schemes.push({ id: "page", name: "Page", builtIn: true, background: "#FFFBF5", foreground: "#1C1917",
+      muted: "#57534E", link: "#0369A1", border: "#E7E5E4", hover: "#F5F5F4", checks: [] });
+    const look = sectionLook({}, {}, withPage);
+    expect(look.background).toBe("#FFFBF5");
+    expect(look.text).toBe("#1C1917");
+    expect(look.link).toBe("#0369A1");
+    expect(look.button.background).toBe("#0369A1");
+    expect(look.button.text).toBe("#ffffff");
+    // A chosen scheme still wins, and without a Page scheme the generic look stays.
+    expect(sectionLook({ scheme: "brand" }, {}, withPage).background).toBe("#2563EB");
+    expect(sectionLook({}, {}, palette("#2563EB")).background).toBe("#ffffff");
+  });
 });

@@ -242,7 +242,7 @@ public sealed class HeaderBuilderBlockMapper : IUmbfyBlockMapper
                 string size = HeaderBuilderChoices.Pick(HeaderBuilderChoices.LogoSizes, PublishedValues.Text(c, "size"));
                 BrandIdentity brand = size == "site" ? state.Header.Brand : state.Header.Brand with { LogoSize = size };
                 HeaderLogoRenderModel model = new(frame, brand);
-                return View("HeaderLogo", model, () => HeaderBuilderMarkup.RenderLogo(model, _foundation.RenderBranding(brand)));
+                return View("HeaderLogo", model, () => HeaderBuilderMarkup.RenderLogo(model, _foundation.RenderBranding(brand, darkModeLogo: true)));
             }
 
             case HeaderBuilderAliases.Menu:
