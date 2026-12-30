@@ -29,4 +29,6 @@
 
 - Add the approved deny-by-default group allowlist and native root-scoped submission read API, metadata-only list and historical detail/consent evidence, full-width Submissions UI with filters, pagination and accessible sidebar. No new schema or mutation. Add scoped provider tests and real-browser inbox/denied-state evidence capture.
 
+- Refine the submission inspector to a native Umbraco right sidebar rather than splitting the inbox. Group original metadata, values and consent evidence, keep Close/Refresh/Copy reference in the sidebar footer, preserve full table width, and clear details on close, scope change or access denial.
+
 This is not a published package. CSV export, workflows and leads remain pending.

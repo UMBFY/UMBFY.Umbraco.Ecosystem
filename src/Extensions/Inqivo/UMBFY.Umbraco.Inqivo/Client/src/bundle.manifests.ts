@@ -3,6 +3,7 @@ import {
   INQIVO_OVERVIEW_PATH,
   INQIVO_FORMS_PATH,
   INQIVO_SUBMISSIONS_PATH,
+  INQIVO_SUBMISSION_DETAILS_MODAL_ALIAS,
 } from "./constants.js";
 
 export const manifests: Array<UmbExtensionManifest> = [
@@ -55,5 +56,11 @@ export const manifests: Array<UmbExtensionManifest> = [
     weight: 80,
     meta: { label: "Submissions", pathname: "submissions", icon: "icon-inbox" },
     conditions: [{ alias: "Umb.Condition.SectionAlias", match: INQIVO_SECTION_ALIAS }],
+  },
+  {
+    type: "modal",
+    alias: INQIVO_SUBMISSION_DETAILS_MODAL_ALIAS,
+    name: "Inqivo submission details sidebar",
+    element: () => import("./ui/inqivo-submission-details.modal.element.js"),
   },
 ];

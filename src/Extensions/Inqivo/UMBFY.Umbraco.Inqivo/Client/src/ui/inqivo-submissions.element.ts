@@ -1,9 +1,11 @@
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { css, html, customElement, state, nothing } from "@umbraco-cms/backoffice/external/lit";
+import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
+import { INQIVO_SUBMISSION_DETAILS_MODAL } from "./inqivo-submission-details.modal.token.js";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { FormsError, InqivoFormsApi, type FormSummary, type SiteRoot } from "../api/inqivo-forms.js";
-import { InqivoSubmissionsApi, inboxError, type InboxFilters, type SubmissionSummary, type SubmissionDetail } from "../api/inqivo-submissions.js";
+import { InqivoSubmissionsApi, inboxError, type InboxFilters, type SubmissionSummary } from "../api/inqivo-submissions.js";
 
 const PAGE_SIZE = 20;
 const PICKER_SIZE = 100;
@@ -27,12 +29,8 @@ export class InqivoSubmissionsElement extends UmbLitElement {
   @state() private _loading = true;
   @state() private _error = "";
   @state() private _selected = "";
-  @state() private _detail?: SubmissionDetail;
-  @state() private _detailLoading = false;
-  @state() private _detailError = "";
   #request?: AbortController;
   #detailRequest?: AbortController;
-  #opener?: HTMLElement;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -41,21 +39,20 @@ export class InqivoSubmissionsElement extends UmbLitElement {
   override disconnectedCallback(): void {
     this.#request?.abort();
     this.#request = undefined;
-    this.#closeDetail(false);
+    this.#closeDetail();
     this.#clearList();
     this._sites = []; this._forms = []; this._root = ""; this._filters = emptyFilters(); this._applied = emptyFilters();
     super.disconnectedCallback();
   }
   #clearList() { this._items = []; this._total = 0; }
-  #closeDetail(restore = true) {
-    this.#detailRequest?.abort(); this.#detailRequest = undefined;
-    this._detail = undefined; this._selected = ""; this._detailLoading = false; this._detailError = "";
-    if (restore) this.#opener?.focus();
-    this.#opener = undefined;
+  #closeDetail() {
+    this.#detailRequest?.abort();
+    this.#detailRequest = undefined;
+    this._selected = "";
   }
   #begin() {
     this.#request?.abort();
-    this.#closeDetail(false);
+    this.#closeDetail();
     const request = new AbortController();
     this.#request = request; this._loading = true; this._error = ""; this.#clearList();
     return request;
@@ -69,7 +66,7 @@ export class InqivoSubmissionsElement extends UmbLitElement {
     return { inbox: new InqivoSubmissionsApi(config), forms: new InqivoFormsApi(config) };
   }
   #clearScope() {
-    this.#closeDetail(false); this.#clearList();
+    this.#closeDetail(); this.#clearList();
     this._sites = []; this._siteTotal = 0; this._root = ""; this._forms = []; this._formTotal = 0;
     this._filters = emptyFilters(); this._applied = emptyFilters();
   }
@@ -127,26 +124,27 @@ export class InqivoSubmissionsElement extends UmbLitElement {
     finally { if (this.#current(request)) this._loading = false; }
   }
   async #openDetail(item: SubmissionSummary, event: Event) {
-    if (this._loading) return;
-    this.#closeDetail(false);
+    if (this._loading || this.#detailRequest || !this._root) return;
     const request = new AbortController();
     this.#detailRequest = request;
-    this.#opener = event.currentTarget as HTMLElement;
-    this._selected = item.id; this._detailLoading = true;
+    const opener = event.currentTarget as HTMLElement;
+    this._selected = item.id;
     try {
-      const { inbox } = await this.#clients(request);
-      const detail = await inbox.detail(this._root, item.id, request.signal);
-      if (this.#detailRequest === request && !request.signal.aborted) this._detail = detail;
-    } catch (error) {
-      if (this.#detailRequest !== request || request.signal.aborted) return;
-      if (error instanceof FormsError && (error.kind === "forbidden" || error.kind === "unauthorized")) this.#fail(error);
-      else this._detailError = inboxError(error);
-    } finally {
-      if (this.#detailRequest === request && !request.signal.aborted) this._detailLoading = false;
+      const result = await umbOpenModal(this, INQIVO_SUBMISSION_DETAILS_MODAL, {
+        data: { root: this._root, submissionId: item.id, ownerSignal: request.signal },
+      });
+      if (this.isConnected && this.#detailRequest === request && !request.signal.aborted && result?.denied)
+        this.#fail(new FormsError(result.denied));
+    } catch { /* Native sidebar cancellation (including Escape/backdrop) is not an error. */ }
+    finally {
+      if (this.#detailRequest === request) {
+        this.#closeDetail();
+        if (this.isConnected && opener.isConnected) {
+          await this.updateComplete;
+          opener.focus();
+        }
+      }
     }
-    await this.updateComplete;
-    if (this.#detailRequest === request && !request.signal.aborted)
-      this.renderRoot.querySelector<HTMLElement>("#submission-heading")?.focus();
   }
   #setFilter(key: keyof InboxFilters, event: Event) {
     this._filters = { ...this._filters, [key]: (event.target as HTMLInputElement | HTMLSelectElement).value };
@@ -178,35 +176,17 @@ export class InqivoSubmissionsElement extends UmbLitElement {
       ${this._page > 1 ? html`<uui-button label="First page" @click=${() => void this.#loadPage(1)}>First page</uui-button>` : nothing}
     </div>`;
     return html`<div class="table-scroll" tabindex="0" aria-label="Submissions list"><table data-testid="inqivo-inbox-table">
-      <thead><tr><th scope="col">Form</th><th scope="col">Version</th><th scope="col">Received (UTC)</th><th scope="col">Submission</th></tr></thead>
+      <thead><tr><th scope="col">Form</th><th scope="col">Version</th><th scope="col">Received (UTC)</th><th scope="col">Reference</th><th scope="col" class="action-cell">Action</th></tr></thead>
       <tbody>${this._items.map(item => html`<tr class=${this._selected === item.id ? "selected" : ""}>
         <th scope="row">${item.formName}</th><td>v${item.versionNumber}</td>
         <td><time datetime=${item.acceptedUtc}>${dates.format(new Date(item.acceptedUtc))}</time></td>
-        <td><button type="button" class="link" aria-label=${"View submission " + item.id} aria-expanded=${this._selected === item.id}
-          @click=${(event: Event) => void this.#openDetail(item, event)}>View <span class="reference">${item.id.slice(0, 8)}</span></button></td>
+        <td><span class="reference">${item.id.slice(0, 8)}</span></td>
+        <td class="action-cell"><button type="button" class="link" aria-label=${"View submission " + item.id} aria-haspopup="dialog"
+          ?disabled=${!!this._selected} @click=${(event: Event) => void this.#openDetail(item, event)}>View details <uui-icon name="icon-arrow-right"></uui-icon></button></td>
       </tr>`)}</tbody></table></div>
       <footer><span>${(this._page - 1) * PAGE_SIZE + 1}–${Math.min(this._page * PAGE_SIZE, this._total)} of ${this._total} submissions</span>
         <div class="actions"><uui-button label="Previous page" look="secondary" ?disabled=${this._page === 1} @click=${() => void this.#loadPage(this._page - 1)}>Previous</uui-button>
         <uui-button label="Next page" look="secondary" ?disabled=${this._page * PAGE_SIZE >= this._total} @click=${() => void this.#loadPage(this._page + 1)}>Next</uui-button></div></footer>`;
-  }
-  #renderDetail() {
-    if (!this._selected) return nothing;
-    const detail = this._detail;
-    return html`<aside data-testid="inqivo-submission-detail" aria-labelledby="submission-heading" @keydown=${(event: KeyboardEvent) => { if (event.key === "Escape") this.#closeDetail(); }}>
-      <uui-box><header class="detail-header"><h2 id="submission-heading" tabindex="-1">Submission details</h2>
-        <uui-button label="Close submission" look="secondary" @click=${() => this.#closeDetail()}>Close</uui-button></header>
-        ${this._detailLoading ? html`<p role="status"><uui-loader></uui-loader> Loading detail…</p>` : nothing}
-        ${this._detailError ? html`<p class="error" role="alert">${this._detailError}</p>` : nothing}
-        ${detail ? html`<p class="muted">Original published version · read-only</p>
-          <dl class="metadata"><dt>Form</dt><dd>${detail.summary.formName}</dd><dt>Version</dt><dd>v${detail.summary.versionNumber}</dd>
-          <dt>Received (UTC)</dt><dd>${dates.format(new Date(detail.summary.acceptedUtc))}</dd><dt>Reference</dt><dd>${detail.summary.id}</dd></dl>
-          <h3>Submitted values</h3><dl class="values">${detail.fields.map(field => html`<dt>${field.label}</dt>
-            <dd>${field.values.length ? field.values.map(value => html`<div>${(field.kind === "consent" || field.kind === "checkbox") ? (value === "true" ? "Yes" : "No") : value}</div>`) : html`<span class="muted">Not provided</span>`}</dd>`)}</dl>
-          <h3>Consent evidence</h3>
-          ${detail.consents.length ? detail.consents.map(consent => html`<div class="consent"><strong>${consent.granted ? "Granted" : "Not granted"}</strong>
-            <div>${consent.label}</div>${consent.helpText ? html`<p class="muted">${consent.helpText}</p>` : nothing}</div>`) : html`<p class="muted">No consent fields in this publication.</p>`}
-        ` : nothing}
-      </uui-box></aside>`;
   }
   override render() {
     return html`<main aria-label="Inqivo submissions" data-testid="inqivo-submissions">
@@ -222,8 +202,7 @@ export class InqivoSubmissionsElement extends UmbLitElement {
           <uui-button label="Next sites" ?disabled=${this._loading || this._sitePage * PICKER_SIZE >= this._siteTotal} @click=${() => void this.#loadSites(this._sitePage + 1)}>Next sites</uui-button>
         </div>` : nothing}</div>${this.#renderFilters()}</uui-box>` : nothing}
       ${!this._loading && !this._error && !this._root ? html`<p role="status">No authorized site roots are available.</p>` : nothing}
-      ${this._root || this._loading ? html`<div class="content ${this._selected ? "with-detail" : ""}">
-        <uui-box headline="Accepted submissions" aria-busy=${this._loading}>${this.#renderList()}</uui-box>${this.#renderDetail()}</div>` : nothing}
+      ${this._root || this._loading ? html`<uui-box headline="Accepted submissions" aria-busy=${this._loading}>${this.#renderList()}</uui-box>` : nothing}
     </main>`;
   }
 
@@ -240,20 +219,13 @@ export class InqivoSubmissionsElement extends UmbLitElement {
     .form-picker { flex:1 1 220px; max-width:400px; } .filters > div { min-width:0; }
     .primary { font:inherit; font-weight:600; border:0; border-radius:var(--uui-border-radius); cursor:pointer; color:var(--uui-color-positive-contrast); background:var(--uui-color-positive); padding:10px 16px; }
     .primary:disabled { opacity:.55; cursor:not-allowed; }
-    .content { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--uui-size-space-5); align-items:start; }
-    .with-detail { grid-template-columns:minmax(0,1.4fr) minmax(290px,1fr); }
-    uui-box, aside { min-width:0; } .table-scroll { max-width:100%; overflow-x:auto; }
-    table { width:100%; border-collapse:collapse; text-align:left; min-width:440px; } th, td { padding:14px 10px; border-bottom:1px solid var(--uui-color-border); overflow-wrap:anywhere; }
+    uui-box { min-width:0; } .table-scroll { max-width:100%; overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; text-align:left; min-width:540px; } th, td { padding:14px 10px; border-bottom:1px solid var(--uui-color-border); overflow-wrap:anywhere; }
     thead th { color:var(--uui-color-text-alt); font-weight:600; } tbody th { font-weight:600; } .selected { background:var(--uui-color-surface-alt); }
     .link { font:inherit; color:var(--uui-color-interactive); text-decoration:underline; background:transparent; border:0; cursor:pointer; padding:0; }
-    .reference { font-size:.85em; } footer { padding-top:var(--uui-size-space-5); }
+    .reference { font-size:.85em; color:var(--uui-color-text-alt); font-family:monospace; } .action-cell { text-align:right; } .link:disabled { opacity:.55; cursor:not-allowed; } .link uui-icon { vertical-align:middle; } footer { padding-top:var(--uui-size-space-5); }
     .empty { text-align:center; padding:var(--uui-size-layout-2); } .empty uui-icon { font-size:36px; color:var(--uui-color-text-alt); }
     .error { background:var(--uui-color-surface); border-left:4px solid var(--uui-color-danger); margin:0; padding:var(--uui-size-space-4); }
-    .metadata { display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px 12px; } dt { font-weight:600; } dd { margin:0; overflow-wrap:anywhere; }
-    .values dd { background:var(--uui-color-surface-alt); padding:12px; border-radius:var(--uui-border-radius); margin:5px 0 15px; white-space:pre-wrap; }
-    .consent { padding:12px; border:1px solid var(--uui-color-border); border-radius:var(--uui-border-radius); margin:8px 0; overflow-wrap:anywhere; }
-    .consent p { margin:6px 0 0; }
-    @media (max-width: 1150px) { .with-detail { grid-template-columns:minmax(0,1fr); } }
   `];
 }
 
