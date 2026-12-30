@@ -17,10 +17,16 @@ describe("Inqivo submissions inbox API", () => {
       expect.objectContaining({ cache: "no-store" }));
   });
   it("downloads only the selected form with UTC filters and an authenticated no-store request", async () => {
-    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => new Response("header\\r\\n", { headers: { "Content-Type": "text/csv; charset=utf-8" } }));
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => new Response("header\r\n", { headers: { "Content-Type": "text/csv; charset=utf-8" } }));
     const api = new InqivoSubmissionsApi(config, fetcher);
     const blob = await api.exportCsv("root/key", { formId: "form/id", from: "2026-12-01", before: "2027-01-01" }, signal);
-    expect(await blob.text()).toBe("header\\r\\n");
+    const text = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsText(blob);
+    });
+    expect(text).toBe("header\r\n");
     expect(fetcher).toHaveBeenCalledWith(expect.stringContaining("/submissions/root%2Fkey/export?formId=form%2Fid&from=2026-12-01&before=2027-01-01"),
       expect.objectContaining({ method: "GET", cache: "no-store", signal, headers: { Accept: "text/csv", Authorization: "Bearer fixture-token" } }));
     await expect(api.exportCsv("root", { formId: "", from: "", before: "" }, signal)).rejects.toMatchObject({ kind: "invalid" });
