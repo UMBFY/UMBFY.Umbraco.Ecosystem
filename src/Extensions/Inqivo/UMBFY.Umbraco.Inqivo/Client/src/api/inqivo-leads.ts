@@ -7,9 +7,14 @@ export type LeadStatus = typeof leadStatuses[number];
 export type LeadRecordKind = "contacts" | "opportunities";
 export interface ContactSummary { id: string; displayName: string; updatedUtc: string }
 export interface ContactDetail extends ContactSummary { email: string | null; phone: string | null }
-export interface LeadRecord extends ContactSummary { contactId: string | null; status: LeadStatus; revision: number }
+export interface LeadRecord extends ContactSummary { contactId: string | null; status: LeadStatus; revision: number; hasAssignment?: boolean; assignedToMe?: boolean; followUpDate?: string | null }
+export type LeadWorkFilter = "all" | "mine" | "unassigned" | "upcoming" | "overdue";
+export interface LeadAssignee { key: string; displayName: string }
+export interface LeadWork { hasAssignment: boolean; assigneeKey: string | null; assigneeName: string | null; followUpDate: string | null }
+export interface LeadNote { id: string; actorKey: string; body: string; createdUtc: string }
+export interface LeadErasure { id: string; actorKey: string; kind: "lead" | "contact" | "note"; occurredUtc: string }
 export interface LeadCapabilities { canManage: boolean; canDelete: boolean; canReadSubmissions: boolean }
-export interface LeadActivity { id: string; revision: number; actorKey: string; kind: "created" | "statusChanged"; previousStatus: LeadStatus | null; currentStatus: LeadStatus; occurredUtc: string }
+export interface LeadActivity { id: string; revision: number; actorKey: string; kind: "created" | "statusChanged" | "assignmentChanged" | "followUpChanged" | "noteAdded" | "noteRemoved"; previousStatus: LeadStatus | null; currentStatus: LeadStatus; occurredUtc: string }
 export interface LeadSubmission { submissionId: string; formId: string; formName: string; acceptedUtc: string }
 export const statusLabel = (status: LeadStatus) => status.charAt(0).toUpperCase() + status.slice(1);
 
@@ -38,8 +43,8 @@ export class InqivoLeadsApi {
   contacts(root: string, page: number, pageSize: number, search: string, signal: AbortSignal) {
     return this.#request<PageResult<ContactSummary>>(this.#path(root, "contacts") + "/search", signal, { page, pageSize, search, status: null });
   }
-  leads(root: string, page: number, pageSize: number, search: string, status: LeadStatus | null, signal: AbortSignal) {
-    return this.#request<PageResult<LeadRecord>>(this.#path(root, "opportunities") + "/search", signal, { page, pageSize, search, status });
+  leads(root: string, page: number, pageSize: number, search: string, status: LeadStatus | null, signal: AbortSignal, workFilter: LeadWorkFilter = "all") {
+    return this.#request<PageResult<LeadRecord>>(this.#path(root, "opportunities") + "/search", signal, { page, pageSize, search, status, workFilter });
   }
   contact(root: string, id: string, signal: AbortSignal) {
     return this.#request<ContactDetail>(this.#path(root, "contacts", id), signal);
@@ -73,6 +78,30 @@ export class InqivoLeadsApi {
   }
   eraseLead(root: string, id: string, expectedRevision: number, signal: AbortSignal) {
     return this.#request<void>(this.#path(root, "opportunities", id) + "/erase", signal, { expectedRevision, confirmed: true });
+  }
+  assignees(root: string, search: string, signal: AbortSignal) {
+    return this.#request<{ items: LeadAssignee[]; truncated: boolean }>(`/${encodeURIComponent(root)}/assignees/search`, signal, { search });
+  }
+  work(root: string, id: string, signal: AbortSignal) {
+    return this.#request<LeadWork>(this.#path(root, "opportunities", id) + "/work", signal);
+  }
+  assign(root: string, id: string, expectedRevision: number, userKey: string | null, signal: AbortSignal) {
+    return this.#request<LeadRecord>(this.#path(root, "opportunities", id) + "/assignment", signal, { expectedRevision, userKey, confirmed: true });
+  }
+  followUp(root: string, id: string, expectedRevision: number, followUpDate: string | null, signal: AbortSignal) {
+    return this.#request<LeadRecord>(this.#path(root, "opportunities", id) + "/follow-up", signal, { expectedRevision, followUpDate });
+  }
+  notes(root: string, id: string, page: number, pageSize: number, signal: AbortSignal) {
+    return this.#request<PageResult<LeadNote>>(this.#path(root, "opportunities", id) + `/notes?page=${page}&pageSize=${pageSize}`, signal);
+  }
+  addNote(root: string, id: string, expectedRevision: number, body: string, signal: AbortSignal) {
+    return this.#request<LeadRecord>(this.#path(root, "opportunities", id) + "/notes", signal, { expectedRevision, body });
+  }
+  eraseNote(root: string, id: string, noteId: string, expectedRevision: number, signal: AbortSignal) {
+    return this.#request<LeadRecord>(this.#path(root, "opportunities", id) + `/notes/${encodeURIComponent(noteId)}/erase`, signal, { expectedRevision, confirmed: true });
+  }
+  erasures(root: string, page: number, pageSize: number, signal: AbortSignal) {
+    return this.#request<PageResult<LeadErasure>>(`/${encodeURIComponent(root)}/erasure-history?page=${page}&pageSize=${pageSize}`, signal);
   }
   #path(root: string, kind: LeadRecordKind, id?: string) {
     return `/${encodeURIComponent(root)}/${kind}${id ? "/" + encodeURIComponent(id) : ""}`;

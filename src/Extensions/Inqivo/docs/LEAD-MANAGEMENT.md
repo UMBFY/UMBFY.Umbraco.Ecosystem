@@ -31,3 +31,7 @@ The independent deletion grant and explicit user confirmation are required. Dele
 Native Leads navigation under Inqivo with Leads/Contacts views, site selector, name/status filters and pagination. Native sidebar for detail/create/edit, scoped contact selector, status history and authorized associated submission metadata with a paginated record selector. Native confirmation popups for status change, association removal/addition, unsaved-change discard and permanent deletion. On root change or disconnect, abort work and clear private state. Unauthorized actions are not displayed and are also rejected server-side.
 
 Assignment, follow-up, notes, reviewed merge, lead analytics and automatic workflow actions remain gated.
+
+## INQ-07C
+
+See [Lead ownership, follow-up and notes](LEAD-FOLLOW-UP.md) for the additive migration, native picker, independent grants and deletion-audit contract.

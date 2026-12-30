@@ -4,7 +4,7 @@ import { INQIVO_OVERVIEW_PATH, INQIVO_FORMS_PATH, INQIVO_LEADS_PATH, INQIVO_LEAD
 
 describe("Inqivo native navigation", () => {
   it("uses the stable section identity and a matching protected Overview route", () => {
-    expect(manifests).toHaveLength(9);
+    expect(manifests).toHaveLength(10);
     expect(manifests.find(item => item.type === "section")).toMatchObject({
       alias: INQIVO_SECTION_ALIAS, meta: { pathname: "inqivo" },
     });

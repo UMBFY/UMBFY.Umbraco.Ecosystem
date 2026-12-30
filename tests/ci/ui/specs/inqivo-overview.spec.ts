@@ -1169,6 +1169,29 @@ test("lead management independently authorizes view, edit and confirmed privacy 
   await workspace.getByRole("button", { name: "Synthetic CRM Opportunity", exact: true }).click();
   await expect(sidebar).toContainText("Status changed to Qualified");
   await capture(page, testInfo, "inqivo-lead-activity-sidebar");
+  const assignees = await management<{ items: Array<{ key: string; displayName: string }> }>(page,
+    root + "/assignees/search", "POST", { search: "" }, leadPath);
+  expect(assignees.status).toBe(200);
+  const eligible = assignees.body!.items;
+  const self = seed.inqivoEditors!.allowed.key;
+  expect(eligible.some(user => user.key.toLowerCase() === self.toLowerCase())).toBe(true);
+  expect(eligible.some(user => user.key.toLowerCase() === seed.inqivoEditors!.readOnly.key.toLowerCase())).toBe(false);
+  await sidebar.getByRole("button", { name: "Select assignee", exact: true }).click();
+  const picker = page.getByTestId("inqivo-lead-assignee-picker");
+  await expect(picker.locator("uui-ref-node-user").first()).toBeVisible();
+  await capture(page, testInfo, "inqivo-lead-assignee-picker");
+  await page.locator("umbfy-inqivo-lead-assignee-modal").getByRole("button", { name: "Cancel user selection", exact: true }).click();
+  await expect(picker).toHaveCount(0);
+  const due = new Date(Date.now() + 86400_000 * 2).toISOString().slice(0, 10);
+  await sidebar.getByLabel("Follow-up date (UTC)", { exact: true }).fill(due);
+  await sidebar.getByRole("button", { name: "Save follow-up date", exact: true }).click();
+  await page.locator("umb-confirm-modal").getByRole("button", { name: "Save date", exact: true }).click();
+  await expect(sidebar).toContainText("Follow-up date changed");
+  await sidebar.getByLabel("New note", { exact: true }).fill("Synthetic follow-up note");
+  await sidebar.getByRole("button", { name: "Add note", exact: true }).click();
+  await expect(sidebar).toContainText("Internal note added");
+  await expect(sidebar).toContainText("Synthetic follow-up note");
+  await capture(page, testInfo, "inqivo-lead-follow-up-notes");
   await sidebar.getByRole("button", { name: "Close", exact: true }).click();
   await expect(sidebar).toHaveCount(0);
 
@@ -1176,7 +1199,24 @@ test("lead management independently authorizes view, edit and confirmed privacy 
   const list = await management<{ total: number; items: Array<{ id: string; revision: number; contactId: string }> }>(page,
     root + "/opportunities/search", "POST", search, leadPath);
   expect(list.body?.total).toBe(1);
-  const lead = list.body!.items[0];
+  let lead = list.body!.items[0];
+  const leadUrl = root + "/opportunities/" + lead.id;
+  expect((await management(page, leadUrl + "/assignment", "POST",
+    { userKey: seed.inqivoEditors!.readOnly.key, expectedRevision: lead.revision, confirmed: true }, leadPath)).status).toBe(400);
+  const assigned = await management<typeof lead>(page, leadUrl + "/assignment", "POST",
+    { userKey: self, expectedRevision: lead.revision, confirmed: true }, leadPath);
+  expect(assigned.status).toBe(200);
+  lead = assigned.body!;
+  const owner = await management<{ assigneeKey: string; followUpDate: string }>(page, leadUrl + "/work", "GET", undefined, leadPath);
+  expect(owner.body?.assigneeKey.toLowerCase()).toBe(self.toLowerCase());
+  expect(owner.body?.followUpDate).toBe(due);
+  const mine = await management<{ total: number }>(page, root + "/opportunities/search", "POST", { ...search, workFilter: "mine" }, leadPath);
+  expect(mine.body?.total).toBe(1);
+  const upcoming = await management<{ total: number }>(page, root + "/opportunities/search", "POST", { ...search, workFilter: "upcoming" }, leadPath);
+  expect(upcoming.body?.total).toBe(1);
+  const notes = await management<{ items: Array<{ id: string; body: string }> }>(page, leadUrl + "/notes", "GET", undefined, leadPath);
+  expect(notes.body!.items).toHaveLength(1);
+  const note = notes.body!.items[0];
   const contact = await management<{ updatedUtc: string; email: string }>(page, root + "/contacts/" + lead.contactId, "GET", undefined, leadPath);
   expect(contact.body?.email).toBe("synthetic-crm@example.invalid");
   expect((await management(page, root + "/contacts/" + lead.contactId + "/erase", "POST",
@@ -1199,6 +1239,12 @@ test("lead management independently authorizes view, edit and confirmed privacy 
           .toBe(scenario === "readOnly" ? 200 : 403);
         expect((await management(limited, root + "/opportunities/" + lead.id + "/update", "POST",
           { displayName: "Unauthorized", contactId: null, status: "lost", expectedRevision: lead.revision }, leadPath)).status).toBe(403);
+        expect((await management(limited, leadUrl + "/notes", "GET", undefined, leadPath)).status).toBe(200);
+        expect((await management(limited, leadUrl + "/notes", "POST", { body: "Denied", expectedRevision: lead.revision }, leadPath)).status).toBe(403);
+        expect((await management(limited, root + "/assignees/search", "POST", { search: "" }, leadPath)).status).toBe(403);
+        expect((await management(limited, root + "/erasure-history", "GET", undefined, leadPath)).status).toBe(scenario === "formsOnly" ? 200 : 403);
+        if (scenario === "readOnly") expect((await management(limited, leadUrl + "/notes/" + note.id + "/erase", "POST",
+          { expectedRevision: lead.revision, confirmed: true }, leadPath)).status).toBe(403);
         if (scenario === "readOnly") expect((await management(limited, root + "/opportunities/" + lead.id + "/erase", "POST",
           { expectedRevision: lead.revision, confirmed: true }, leadPath)).status).toBe(403);
       }
@@ -1206,6 +1252,11 @@ test("lead management independently authorizes view, edit and confirmed privacy 
   }
 
   await workspace.getByRole("button", { name: "Synthetic CRM Opportunity", exact: true }).click();
+  await expect(sidebar).toContainText("Synthetic follow-up note");
+  await sidebar.getByRole("button", { name: "Delete note", exact: true }).click();
+  await page.locator("umb-confirm-modal").getByRole("button", { name: "Delete note", exact: true }).click();
+  await expect(sidebar).toContainText("Internal note deleted");
+  await expect(sidebar).not.toContainText("Synthetic follow-up note");
   await sidebar.getByRole("button", { name: "Delete record", exact: true }).click();
   const confirmation = page.locator("umb-confirm-modal");
   await expect(confirmation).toContainText("original submissions are preserved");
@@ -1215,4 +1266,10 @@ test("lead management independently authorizes view, edit and confirmed privacy 
   expect((await management(page, root + "/contacts/" + lead.contactId, "GET", undefined, leadPath)).status).toBe(200);
   expect((await management(page, root + "/contacts/" + lead.contactId + "/erase", "POST",
     { expectedUpdatedUtc: contact.body!.updatedUtc, confirmed: true }, leadPath)).status).toBe(204);
+  const audit = await management<{ items: Array<{ kind: string }> }>(page, root + "/erasure-history", "GET", undefined, leadPath);
+  expect(audit.body!.items.map(item => item.kind)).toEqual(expect.arrayContaining(["lead", "contact", "note"]));
+  expect(JSON.stringify(audit.body)).not.toContain("Synthetic");
+  await workspace.getByRole("button", { name: "Deletion history", exact: true }).click();
+  await expect(workspace).toContainText("Note deleted");
+  await capture(page, testInfo, "inqivo-lead-deletion-history");
 });

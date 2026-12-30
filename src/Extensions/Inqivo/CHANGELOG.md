@@ -2,6 +2,8 @@
 
 ## Unreleased — V1 foundation (0.1.0-alpha.1)
 
+- INQ-07C: Site-scoped lead ownership, manual UTC follow-up filters, private notes, extended metadata-only timeline and transactional deletion audit. No automated reminders or external delivery.
+
 - INQ-07B: Add scoped Leads and Contacts management, independent view/manage/delete grants, native detail/create/edit sidebar, name/status search, activity and submission associations with separate submission-read access. Confirmed manual privacy operations preserve original submissions and independently entered contacts. No automated merging, delivery, retention or schema changes.
 
 - INQ-07A: Add inactive site-scoped contact, lead, submission association and metadata-only activity persistence. Stable New, Contacted, Qualified, Won and Lost statuses; transactional revision/activity changes and association cleanup in existing individual submission erasure. No automatic matching/merging, delivery, retention, new permissions or management API.

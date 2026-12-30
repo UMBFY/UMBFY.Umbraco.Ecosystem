@@ -24,11 +24,12 @@ namespace UMBFY.Umbraco.Inqivo.Api.Management;
 [Authorize(Policy = AuthorizationPolicies.BackOfficeAccess)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [RequestSizeLimit(16 * 1024)]
-public sealed class InqivoLeadsController(IContentService contentService, IServiceProvider services) : ManagementApiControllerBase
+public sealed partial class InqivoLeadsController(IContentService contentService, IServiceProvider services) : ManagementApiControllerBase
 {
     private readonly LeadManagement _management = services.GetRequiredService<LeadManagement>();
     private readonly ILeadAccessResolver _access = services.GetRequiredService<ILeadAccessResolver>();
     private readonly NPocoLeadStore _store = services.GetRequiredService<NPocoLeadStore>();
+    private readonly LeadAssigneeDirectory _directory = services.GetRequiredService<LeadAssigneeDirectory>();
 
     [HttpGet("sites")]
     [MapToApiVersion("1.0")]
@@ -65,7 +66,7 @@ public sealed class InqivoLeadsController(IContentService contentService, IServi
     [MapToApiVersion("1.0")]
     public async Task<IActionResult> Contacts(Guid root, [FromBody] JsonElement body, CancellationToken ct)
     {
-        if (!LeadManagementMapper.TryParse<LeadSearchRequest>(body, out var request) || !LeadManagementMapper.ValidSearch(request) || request.Status is not null)
+        if (!LeadManagementMapper.TryParse<LeadSearchRequest>(body, out var request) || !LeadManagementMapper.ValidSearch(request) || request.Status is not null || request.WorkFilter is not null)
             return Error(StatusCodes.Status400BadRequest, "invalidRequest");
         return Reply(await _management.ExecuteAsync(root, LeadGrant.View, false,
             access => new FormResult<FormPage<InqivoContactDto>>(FormOperationStatus.Success,
@@ -79,6 +80,8 @@ public sealed class InqivoLeadsController(IContentService contentService, IServi
     {
         if (!LeadManagementMapper.TryParse<LeadSearchRequest>(body, out var request) || !LeadManagementMapper.ValidSearch(request))
             return Error(StatusCodes.Status400BadRequest, "invalidRequest");
+        if (!LeadManagementMapper.TryWorkFilter(request.WorkFilter, out var workFilter))
+            return Error(StatusCodes.Status400BadRequest, "invalidRequest");
         LeadStatus? filter = null;
         if (request.Status is not null)
         {
@@ -86,10 +89,19 @@ public sealed class InqivoLeadsController(IContentService contentService, IServi
                 return Error(StatusCodes.Status400BadRequest, "invalidRequest");
             filter = status;
         }
-        return Reply(await _management.ExecuteAsync(root, LeadGrant.View, false,
-            access => new FormResult<FormPage<InqivoLeadDto>>(FormOperationStatus.Success,
-                _store.ListLeads(access, request.Page, request.PageSize, request.Search.Trim(), filter)), ct),
-            value => new PageResponse<LeadResponse>(value.Total, value.Items.Select(LeadManagementMapper.Lead).ToArray()));
+        return Reply(await _management.ExecuteAsync(root, LeadGrant.View, false, access =>
+        {
+            var rows = _store.ListLeads(access, request.Page, request.PageSize, request.Search.Trim(), filter, workFilter);
+            var summaries = rows.Items.Select(row =>
+            {
+                var work = _store.GetWork(access, row.Id).Value;
+                var lead = LeadManagementMapper.Lead(row);
+                return new LeadListResponse(lead.Id, lead.DisplayName, lead.ContactId, lead.Status, lead.Revision,
+                    lead.UpdatedUtc, work?.AssignedUserKey is not null, work?.AssignedUserKey == access.ActorKey,
+                    LeadManagementMapper.Due(work));
+            }).ToArray();
+            return new FormResult<PageResponse<LeadListResponse>>(FormOperationStatus.Success, new(rows.Total, summaries));
+        }, ct), value => value);
     }
 
     [HttpGet("{root:guid}/contacts/{id:guid}")]

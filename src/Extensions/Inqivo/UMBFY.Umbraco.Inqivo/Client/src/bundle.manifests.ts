@@ -2,6 +2,7 @@ import {
   INQIVO_SECTION_ALIAS,
   INQIVO_LEADS_PATH,
   INQIVO_LEAD_RECORD_MODAL_ALIAS,
+  INQIVO_LEAD_ASSIGNEE_MODAL_ALIAS,
   INQIVO_OVERVIEW_PATH,
   INQIVO_FORMS_PATH,
   INQIVO_SUBMISSION_DETAILS_MODAL_ALIAS,
@@ -65,6 +66,12 @@ export const manifests: Array<UmbExtensionManifest> = [
     alias: INQIVO_LEAD_RECORD_MODAL_ALIAS,
     name: "Inqivo lead and contact sidebar",
     element: () => import("./ui/inqivo-lead-record.modal.element.js"),
+  },
+  {
+    type: "modal",
+    alias: INQIVO_LEAD_ASSIGNEE_MODAL_ALIAS,
+    name: "Inqivo eligible lead assignee picker",
+    element: () => import("./ui/inqivo-lead-assignee.modal.element.js"),
   },
   {
     type: "modal",
