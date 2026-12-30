@@ -16,7 +16,7 @@ Editor guides:
 - [Smart Media Picker](../../../src/Extensions/MediaOrder/docs/SMART-MEDIA-PICKER.md) — property editor with upload files / folders / drag-and-drop
 - [Features](../../../src/Extensions/MediaOrder/docs/FEATURES.md) — Browse, Collections, Insights, bulk actions, replace, picker
 - [Upgrade](../../../src/Extensions/MediaOrder/docs/UPGRADE.md) — from 0.x / 1.x / 2.0 previews, permissions changes
-- [Release notes 2.0.0](../../../src/Extensions/MediaOrder/docs/RELEASE-NOTES-2.0.0.md)
+- [Release notes 2.0.0](../../../src/Extensions/MediaOrder/docs/RELEASE-NOTES-v2.0.0.md)
 
 Architecture / audit for maintainers:
 
