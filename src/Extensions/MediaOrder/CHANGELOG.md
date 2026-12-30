@@ -4,6 +4,16 @@
 
 ### Fixed
 
+- **Media picker and media start nodes:** users without media root access (start node set on the user or on a user group)
+  saw an empty picker with Upload disabled. The picker now lists what the native picker lists: their start nodes and the
+  way to them, or everything when the data type has *Ignore User Start Nodes* on. With one start node it opens there.
+- The picker's breadcrumb no longer leads above the start node configured on the property.
+- **Uploads go to a folder the user can use:** *Upload files*, *Upload folder* and *Import folder* start from the
+  configured folder when the user may use it, otherwise from their own media start node (the first by name when there are
+  several). Before, they pointed at the Media root or the configured folder and the upload was refused.
+- *Change* (upload folder) no longer offers the Media root or folders the user can only pass through. New
+  `GET import/destination` endpoint.
+
 - The index job no longer writes to the database when a run has nothing to do. Before, it wrote a "last success" time every 30 seconds.
 - It stands aside for 60 seconds after any content or media change.
 - It pauses its run when the database is busy, instead of moving on to the next item.

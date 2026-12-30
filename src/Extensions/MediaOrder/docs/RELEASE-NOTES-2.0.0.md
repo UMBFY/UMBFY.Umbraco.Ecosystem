@@ -1,7 +1,7 @@
 # Media Order for Umbraco 2.0.0 — release notes
 
 Media Order 2.0 turns the Umbraco Media section into a productivity workspace for editors, without replacing it.
-Works with **Umbraco 17.x and 18.x**. Standalone: UMBFY Hub and Content Guard are optional.
+Works with **Umbraco 17.x and 18.x**. Free, with no licence or account needed. Installs the UMBFY Hub (also free); Content Guard is optional.
 
 ## Highlights
 
@@ -52,6 +52,6 @@ Works with **Umbraco 17.x and 18.x**. Standalone: UMBFY Hub and Content Guard ar
 | Client typecheck, lint, tests, build | `docs/V2-PROGRESS.md` | Passed locally |
 | Migrations on SQL Server and SQLite | `docs/V2-PROGRESS.md` | Passed locally |
 | Live backoffice tests on 17 and 18 | `docs/V2-PROGRESS.md`, screenshots in the PR | Passed locally |
-| NuGet pack (2.0.0, `[17.0.0,19.0.0)`, no Hub dependency) | `docs/V2-PROGRESS.md` | Packed locally, not published |
+| NuGet pack (2.0.0, `[17.0.0,19.0.0)`; packed before the Hub dependency was added) | `docs/V2-PROGRESS.md` | Packed locally, not published |
 | CI on GitHub | Actions billing-blocked for the org | **Owner to re-run** |
 | Publish to NuGet, tag, Marketplace listing | — | **Owner action** |

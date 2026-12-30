@@ -18,6 +18,9 @@ NuGet dependency range: `[17.0.0,19.0.0)`.
 dotnet add package UMBFY.Umbraco.MediaOrder
 ```
 
+Media Order is **free**: every feature works without a licence, a licence key or an UMBFY account. The package also installs
+the free UMBFY Hub, the shared backoffice section for UMBFY packages.
+
 Consumers do not need Node.js.
 
 ## What’s in 2.0
@@ -121,4 +124,4 @@ See also [`docs/FEATURES.md`](docs/FEATURES.md) and [`docs/UPGRADE.md`](docs/UPG
 
 ## License
 
-MIT
+MIT. No paid features.

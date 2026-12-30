@@ -38,6 +38,21 @@ public sealed class MediaOrderModuleTests
     }
 
     [Fact]
+    public void Package_IsFree_AndNeverAsksForALicence()
+    {
+        // Media Order installs the Hub (ADR-0005) but is free: no code in it may depend on a licence contract.
+        System.Reflection.Assembly assembly = typeof(MediaOrderConstants).Assembly;
+        const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static
+            | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly;
+        IEnumerable<Type> used = assembly.GetTypes().SelectMany(type => type.GetInterfaces()
+            .Concat(type.GetFields(all).Select(f => f.FieldType))
+            .Concat(type.GetConstructors(all).SelectMany(c => c.GetParameters()).Select(p => p.ParameterType))
+            .Concat(type.GetMethods(all).SelectMany(m => m.GetParameters()).Select(p => p.ParameterType)));
+
+        Assert.DoesNotContain(used, type => type.FullName?.Contains("Licen", StringComparison.OrdinalIgnoreCase) == true);
+    }
+
+    [Fact]
     public void OptionsValidator_RejectsInvalidConfiguration()
     {
         MediaOrderOptionsValidator validator = new();
