@@ -80,7 +80,7 @@ public sealed class InqivoPublicController(
         if (result.Status == SubmissionStatus.Invalid)
         {
             HttpContext.Items[PublicFormFeedback.ItemKey] =
-                new PublicFormFeedback(context, post.Token, false, result.Issues ?? [], post.Fields);
+                new PublicFormFeedback(context, publication, post.Token, false, result.Issues ?? [], post.Fields);
             return CurrentUmbracoPage();
         }
 
