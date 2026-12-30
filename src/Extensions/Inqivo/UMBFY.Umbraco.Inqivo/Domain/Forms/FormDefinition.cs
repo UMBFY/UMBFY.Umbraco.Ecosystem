@@ -1,6 +1,6 @@
 namespace UMBFY.Umbraco.Inqivo.Domain.Forms;
 
-/// <summary>Internal definition format. No public API or renderer consumes this yet.</summary>
+/// <summary>Internal definition format; the public renderer consumes only the current immutable publication.</summary>
 internal enum FormFieldKind
 {
     ShortText,

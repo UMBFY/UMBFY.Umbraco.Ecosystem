@@ -1,0 +1,25 @@
+/* Optional, scoped, responsive baseline; website owners may instead style the semantic markup. */
+.inqivo-form { width: 100%; min-width: 0; color: inherit; font: inherit; }
+.inqivo-form h2 { margin: 0 0 1.25rem; line-height: 1.25; }
+.inqivo-form__body { display: grid; gap: 1.25rem; }
+.inqivo-form__field { display: grid; gap: .4rem; min-width: 0; }
+.inqivo-form__field > label, .inqivo-form legend { font-weight: 600; }
+.inqivo-form input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+.inqivo-form select, .inqivo-form textarea {
+    font: inherit; color: inherit; background: transparent; width: 100%; box-sizing: border-box;
+    padding: .7rem .85rem; min-height: 2.75rem; border: 1px solid currentColor; border-radius: .4rem;
+}
+.inqivo-form textarea { resize: vertical; }
+.inqivo-form fieldset { display: grid; gap: .5rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+.inqivo-form legend { margin-bottom: .4rem; padding: 0; }
+.inqivo-form__choice { display: flex; gap: .65rem; align-items: flex-start; cursor: pointer; }
+.inqivo-form__choice input { flex: none; width: 1.15rem; height: 1.15rem; margin: .2rem 0 0; }
+.inqivo-form__help, .inqivo-form__error { margin: 0; font-size: .9em; overflow-wrap: anywhere; }
+.inqivo-form__error, .inqivo-form__error-summary { color: var(--inqivo-error, #b42318); }
+.inqivo-form [aria-invalid="true"] { outline: 2px solid var(--inqivo-error, #b42318); outline-offset: 2px; }
+.inqivo-form button { justify-self: start; cursor: pointer; font: inherit; font-weight: 600; padding: .75rem 1.4rem;
+    color: var(--inqivo-button-text, #fff); background: var(--inqivo-button, #174c53); border: 1px solid transparent; border-radius: .4rem; }
+.inqivo-form :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.inqivo-form__success { border-inline-start: .25rem solid var(--inqivo-success, #16804e); padding: 1rem; margin: 0; }
+.inqivo-form__error-summary { border-inline-start: .25rem solid currentColor; padding: .8rem; margin: 0 0 1rem; }
+@media (max-width: 480px) { .inqivo-form button { width: 100%; } }

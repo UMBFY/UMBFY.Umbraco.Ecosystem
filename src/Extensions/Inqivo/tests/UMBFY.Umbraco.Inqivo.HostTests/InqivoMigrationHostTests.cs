@@ -557,6 +557,33 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         Assert.Single(ReadConsents(retry.Receipt!.Id));
     }
 
+    [Fact]
+    public void PublicReaderExposesOnlyCurrentPublicationWithinTheResolvedSite()
+    {
+        FormSiteAccess access = NewAccess();
+        FormDefinition definition = SubmissionDefinition();
+        using IServiceScope services = host.Services.CreateScope();
+        IFormStore forms = services.ServiceProvider.GetRequiredService<IFormStore>();
+        IPublicFormReader reader = services.ServiceProvider.GetRequiredService<IPublicFormReader>();
+        Guid id = Success(forms.Create(access, "Public contact", definition)).Summary.Id;
+        var site = new SubmissionSite(access.SiteRootKey);
+        Assert.Null(reader.Read(site, id));
+        _ = Success(forms.Publish(access, id, 1));
+        PublicFormPublication first = Assert.IsType<PublicFormPublication>(reader.Read(site, id));
+        Assert.Equal("Public contact", first.DisplayName);
+        Assert.Equal(Success(forms.GetVersion(access, id, 1)).Summary.Id, first.VersionId);
+        Assert.Null(reader.Read(new(Guid.NewGuid()), id));
+
+        _ = Success(forms.SaveDraft(access, id, 2, "Changed draft", definition with { SubmitLabel = "Send updated" }));
+        Assert.Equal(first.VersionId, reader.Read(site, id)!.VersionId);
+        Assert.Equal("Public contact", reader.Read(site, id)!.DisplayName);
+        _ = Success(forms.Publish(access, id, 3));
+        Assert.NotEqual(first.VersionId, reader.Read(site, id)!.VersionId);
+        Assert.Equal("Send updated", reader.Read(site, id)!.Definition.SubmitLabel);
+        _ = Success(forms.Archive(access, id, 4));
+        Assert.Null(reader.Read(site, id));
+    }
+
     private SubmissionAttempt CreatePublishedAttempt(FormSiteAccess access, FormDefinition definition)
     {
         using IServiceScope services = host.Services.CreateScope();

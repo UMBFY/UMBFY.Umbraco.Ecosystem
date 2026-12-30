@@ -8,7 +8,7 @@ using Umbraco.Cms.Infrastructure.Scoping;
 namespace UMBFY.Umbraco.Inqivo.Persistence.Submissions;
 
 /// <summary>Serializes acceptance with publication/archive on the parent form row and writes evidence atomically.
-/// No public HTTP route or external work is registered by this milestone.</summary>
+/// Public transport is separate; this store never registers routes or executes external work.</summary>
 internal sealed class NPocoSubmissionStore(IScopeProvider scopeProvider) : ISubmissionStore
 {
     private const string Forms = InqivoPersistenceConstants.FormTableName;

@@ -14,6 +14,7 @@
     <PackageVersion Include="Umbraco.Cms.Core" Version="$(UmbracoHostVersion)" />
     <PackageVersion Include="Umbraco.Cms.Infrastructure" Version="$(UmbracoHostVersion)" />
     <PackageVersion Include="Umbraco.Cms.Web.Common" Version="$(UmbracoHostVersion)" />
+    <PackageVersion Include="Umbraco.Cms.Web.Website" Version="$(UmbracoHostVersion)" />
     <PackageVersion Include="Umbraco.Cms.Api.Management" Version="$(UmbracoHostVersion)" />
     <PackageVersion Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="$(UmbracoHostVersion)" />
     <PackageVersion Include="Umbraco.Cms.Persistence.Sqlite" Version="$(UmbracoHostVersion)" />

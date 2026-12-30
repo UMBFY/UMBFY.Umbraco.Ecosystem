@@ -21,6 +21,7 @@
     <PackageReference Include="Umbraco.Cms.Core" />
     <PackageReference Include="Umbraco.Cms.Infrastructure" />
     <PackageReference Include="Umbraco.Cms.Web.Common" />
+    <PackageReference Include="Umbraco.Cms.Web.Website" />
     <PackageReference Include="Umbraco.Cms.Api.Management" />
   </ItemGroup>
   <!-- Standard install dependencies per ADR-0005. Runtime code talks to Shared only.

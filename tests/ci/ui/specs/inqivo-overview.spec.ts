@@ -511,3 +511,100 @@ test("Form Studio reads immutable version history and archives only confirmed sa
   await expect(editor.getByRole("heading", { name: "Form Studio" })).toBeVisible();
   await page.unroute(deniedUrl);
 });
+
+
+test("published Inqivo form renders and submits through the native anonymous page route", async ({ page, browser }, testInfo) => {
+  const seed = await readSeed();
+  await login(page, scenarioEditor(seed, "allowed"));
+  const created = await management<FormDraft>(page, "/" + seed.homeKey, "POST", { displayName: "Get in touch", templateKey: "contact" });
+  expect(created.status).toBe(201);
+  const draft = created.body!;
+  const path = "/" + seed.homeKey + "/" + draft.summary.id;
+  const definition = {
+    ...draft.definition, submitLabel: "Send enquiry", successMessage: "Thank you. Your enquiry has been received.",
+    fields: [...draft.definition.fields, {
+      id: "a9999999-0000-4000-8000-000000000001", kind: "consent", label: "I agree to be contacted about this enquiry",
+      required: true, helpText: "We will use your details to respond to your message.", options: [],
+    }],
+  };
+  const saved = await management<FormDraft>(page, path, "PUT", { expectedRevision: 1, displayName: "Get in touch", definition });
+  expect(saved.status).toBe(200);
+  const url = "/ci-article/?inqivoForm=" + draft.summary.id;
+  const otherPage = "/?inqivoForm=" + draft.summary.id;
+  const visitorContext = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL, viewport: { width: 1440, height: 900 } });
+  try {
+    const visitor = await visitorContext.newPage();
+    const region = visitor.locator(".inqivo-form");
+    const form = region.locator("form");
+    await visitor.goto(url);
+    await expect(region).toHaveCount(0);
+    const published = await management<FormDraft>(page, path + "/publish", "POST", { expectedRevision: 2 });
+    expect(published.status).toBe(200);
+    const response = await visitor.goto(url);
+    expect(response?.status()).toBe(200);
+    expect(response?.headers()["cache-control"]).toContain("no-store");
+    await expect(region.getByRole("heading", { name: "Get in touch" })).toBeVisible();
+    await expect(form).toHaveAttribute("method", "post");
+    await expect(form).toHaveAttribute("enctype", "application/x-www-form-urlencoded");
+    await expect(region.getByLabel("Name", { exact: false })).toBeVisible();
+    await expect(region.getByLabel("Email", { exact: false })).toHaveAttribute("type", "email");
+    await capture(visitor, testInfo, "public-form-desktop");
+    await visitor.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(() => visitor.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await capture(visitor, testInfo, "public-form-mobile");
+    await visitor.setViewportSize({ width: 1440, height: 900 });
+
+    // The browser runs the real SurfaceController, not a mocked public API.
+    // Disable HTML constraint validation once to exercise server-side errors.
+    await form.evaluate(node => (node as HTMLFormElement).noValidate = true);
+    await Promise.all([visitor.waitForNavigation(), region.getByRole("button", { name: "Send enquiry" }).click()]);
+    await expect(region.getByRole("alert")).toContainText("Please check your answers");
+    await expect(region.locator(".inqivo-form__error")).toHaveCount(4);
+    await capture(visitor, testInfo, "public-form-validation");
+    await region.getByLabel("Name", { exact: false }).fill("Casey Example");
+    await region.getByLabel("Email", { exact: false }).fill("casey@example.invalid");
+    await region.getByLabel("Message", { exact: false }).fill("A synthetic enquiry for CI.");
+    await region.getByLabel("I agree to be contacted", { exact: false }).check();
+
+    // Retain only synthetic values and the opaque request inputs within the isolated test.
+    // Do not log tokens or payloads, even on assertion failures.
+    const entries = await form.evaluate(node => Array.from(new FormData(node as HTMLFormElement).entries(), ([key, value]) => [key, String(value)] as [string, string]));
+    const post = async (target: string, values: [string, string][], origin?: string) => {
+      const result = await visitorContext.request.post(target, {
+        data: new URLSearchParams(values).toString(), maxRedirects: 0,
+        headers: { "content-type": "application/x-www-form-urlencoded", ...(origin ? { origin } : {}) },
+      });
+      return result;
+    };
+    const trap = entries.map(([key, value]): [string, string] => [key, key === "inqivo.website" ? "bot" : value]);
+    expect((await post(url, trap)).status()).toBe(400);
+    expect((await post(url, entries, "https://other.invalid")).status()).toBe(400);
+    expect((await post(otherPage, entries)).status()).toBe(400);
+    const noCsrf = entries.filter(([key]) => key !== "__RequestVerificationToken");
+    expect((await post(url, noCsrf)).status()).toBe(400);
+
+    const accepted = await Promise.all([visitor.waitForNavigation(), region.getByRole("button", { name: "Send enquiry" }).click()]);
+    expect(accepted[0]?.status()).toBe(200);
+    await expect(region.getByRole("status")).toHaveText("Thank you. Your enquiry has been received.");
+    await expect(form).toHaveCount(0);
+    await capture(visitor, testInfo, "public-form-success");
+    const duplicate = await post(url, entries);
+    expect(duplicate.status()).toBe(200);
+    expect((await duplicate.text()).includes("Thank you. Your enquiry has been received.")).toBe(true);
+    const changed = entries.map(([key, value]): [string, string] => [key, key === "inqivo.field." + draft.definition.fields[0].id ? "Different example" : value]);
+    expect((await post(url, changed)).status()).toBe(409);
+
+    const next = await management<FormDraft>(page, path + "/publish", "POST", { expectedRevision: 3 });
+    expect(next.status).toBe(200);
+    expect((await post(url, entries)).status()).toBe(409);
+    await visitor.goto(url);
+    await expect(form).toBeVisible();
+    const latest = await form.evaluate(node => Array.from(new FormData(node as HTMLFormElement).entries(), ([key, value]) => [key, String(value)] as [string, string]));
+    expect((await management(page, path + "/archive", "POST", { expectedRevision: 4 })).status).toBe(200);
+    expect((await post(url, latest)).status()).toBe(404);
+    await visitor.goto(url);
+    await expect(region).toHaveCount(0);
+  } finally {
+    await visitorContext.close();
+  }
+});

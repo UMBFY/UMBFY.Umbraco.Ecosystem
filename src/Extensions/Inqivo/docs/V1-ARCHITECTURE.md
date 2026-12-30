@@ -116,7 +116,7 @@ Do not relabel submissions when fields change, store submissions as Umbraco cont
 
 ## 6. API and acceptance
 
-Separate authenticated management from anonymous published-form submission; DTOs rather than returning persistence records. INQ-03A's authenticated editor-only routes and payloads are approved under INQ-OD-04 (see [Forms management](FORMS-MANAGEMENT.md)). Public visitor APIs, SDK and provider contracts still require review before becoming stable.
+Separate authenticated management from anonymous published-form submission; DTOs rather than returning persistence records. INQ-03A's authenticated editor-only routes and payloads are approved under INQ-OD-04 (see [Forms management](FORMS-MANAGEMENT.md)). INQ-04B's independent Razor renderer/native same-page submission contract is approved under INQ-OD-04 (see [public forms](PUBLIC-FORMS.md)); no standalone public API, SDK or provider contract is approved.
 
 - Management operations: list/read/edit drafts; validate/publish/archive/version history; inbox list/detail/export/privacy; workflow edit/history/retry; leads/contacts/assignment/activity and settings. All enforce identity, operation permission and resource site scope server-side. Deny by default; never trust a client user ID, site root ID or hidden form value for authorization.
 - Public operations: render/read only the allowed published form definition for resolved site/culture; accept typed values only for that published version with bounded field counts, input lengths and request body. Do not expose internal workflow configuration, credentials or submission data. Closed/unpublished/foreign forms must fail safely.

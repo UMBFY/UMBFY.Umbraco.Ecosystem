@@ -1778,7 +1778,8 @@
           "Umbraco.Cms.Api.Management": "[17.9.0, )",
           "Umbraco.Cms.Core": "[17.9.0, )",
           "Umbraco.Cms.Infrastructure": "[17.9.0, )",
-          "Umbraco.Cms.Web.Common": "[17.9.0, )"
+          "Umbraco.Cms.Web.Common": "[17.9.0, )",
+          "Umbraco.Cms.Web.Website": "[17.9.0, )"
         }
       },
       "umbfy.umbraco.shared": {
