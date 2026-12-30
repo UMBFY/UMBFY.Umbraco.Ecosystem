@@ -42,13 +42,20 @@ import type {
   MediaSortField,
 } from "../sorting/media-sort.model.js";
 import { formatMediaBytes } from "../utils/format-media-bytes.js";
-import { isInsideStartNodes, mediaPickerStartCandidates, trimToStartNode } from "./media-picker-start-location.js";
+import {
+  isInsideStartNodes,
+  markNoAccess,
+  mediaPickerStartCandidates,
+  trimToStartNode,
+} from "./media-picker-start-location.js";
 
 type PickerEntity = {
   name: string;
   unique: string | null;
   entityType: string;
   mediaType?: { unique?: string };
+  /** Above the user's start nodes: shown greyed out, as in the content tree. */
+  noAccess?: boolean;
 };
 
 type PickerItem = {
@@ -562,7 +569,10 @@ export class UmbfyMediaOrderMediaPickerModalElement extends UmbPickerModalBaseEl
         entityType: this._currentMediaEntity.entityType,
       },
     ];
-    this._ancestors = trimToStartNode(path, this._startNode?.unique);
+    this._ancestors = trimToStartNode(
+      markNoAccess(path, this.#hasMediaRootAccess, this.#mediaStartNodeUniques),
+      this._startNode?.unique,
+    );
   }
 
   #onBreadcrumbClick(entity: PickerEntity) {
@@ -850,7 +860,7 @@ export class UmbfyMediaOrderMediaPickerModalElement extends UmbPickerModalBaseEl
     return html`
       <div class="card-wrap">
         <uui-card-media
-          class=${ifDefined(disabled ? "not-allowed" : undefined)}
+          class=${ifDefined(disabled ? "not-allowed" : item.noAccess ? "no-access" : undefined)}
           title=${item.name}
           .name=${item.name}
           data-mark="${item.entityType}:${item.unique}"
@@ -891,6 +901,7 @@ export class UmbfyMediaOrderMediaPickerModalElement extends UmbPickerModalBaseEl
                 ? html`<uui-button
                     look="default"
                     compact
+                    class=${ifDefined(item.noAccess ? "no-access" : undefined)}
                     label=${item.name}
                     @click=${(event: Event) => {
                       event.stopPropagation();
@@ -947,6 +958,7 @@ export class UmbfyMediaOrderMediaPickerModalElement extends UmbPickerModalBaseEl
             <uui-button
               compact
               look="default"
+              class=${ifDefined(entity.noAccess ? "no-access" : undefined)}
               label=${entity.name}
               ?disabled=${index === this._ancestors.length - 1}
               @click=${() => this.#onBreadcrumbClick(entity)}
@@ -1014,6 +1026,9 @@ export class UmbfyMediaOrderMediaPickerModalElement extends UmbPickerModalBaseEl
       .not-allowed {
         cursor: not-allowed;
         opacity: 0.5;
+      }
+      .no-access {
+        opacity: 0.6;
       }
       uui-pagination {
         margin-top: var(--uui-size-layout-1);

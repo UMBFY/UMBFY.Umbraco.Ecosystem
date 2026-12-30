@@ -39,3 +39,20 @@ export function trimToStartNode<T extends { unique: string | null }>(path: T[], 
   const index = startNodeUnique ? path.findIndex((item) => item.unique === startNodeUnique) : -1;
   return index > 0 ? path.slice(index) : path;
 }
+
+/** Marks the folders of a root-first path that lie above the user's start nodes. */
+export function markNoAccess<T extends { unique: string | null }>(
+  path: T[],
+  hasMediaRootAccess: boolean,
+  startNodes: readonly string[],
+): Array<T & { noAccess: boolean }> {
+  return path.map((entity, index) => ({
+    ...entity,
+    noAccess: !isInsideStartNodes(
+      entity.unique,
+      path.slice(0, index).flatMap((parent) => parent.unique ?? []),
+      hasMediaRootAccess,
+      startNodes,
+    ),
+  }));
+}

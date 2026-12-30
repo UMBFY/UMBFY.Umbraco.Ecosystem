@@ -1,5 +1,7 @@
 import { UMB_ACTION_EVENT_CONTEXT } from "@umbraco-cms/backoffice/action";
 import { UmbCollectionDefaultElement } from "@umbraco-cms/backoffice/collection";
+import { UMB_CURRENT_USER_CONTEXT } from "@umbraco-cms/backoffice/current-user";
+import { UMB_ENTITY_CONTEXT } from "@umbraco-cms/backoffice/entity";
 import { css, customElement, html, ref, state, when } from "@umbraco-cms/backoffice/external/lit";
 import { UmbRequestReloadChildrenOfEntityEvent } from "@umbraco-cms/backoffice/entity-action";
 import {
@@ -7,7 +9,11 @@ import {
   UMB_MEDIA_ENTITY_TYPE,
   UMB_MEDIA_ROOT_ENTITY_TYPE,
   UMB_MEDIA_WORKSPACE_CONTEXT,
+  UmbMediaTreeRepository,
 } from "@umbraco-cms/backoffice/media";
+import { observeMultiple } from "@umbraco-cms/backoffice/observable-api";
+import { editMediaPath } from "../utils/navigation.js";
+import { findFirstAllowedMedia } from "./first-allowed-media.js";
 import "./../components/media-order-toolbar.element.js";
 
 @customElement("umbfy-media-order-media-collection")
@@ -19,6 +25,9 @@ export class UmbfyMediaOrderMediaCollectionElement extends UmbCollectionDefaultE
   private _unique: string | null = null;
 
   #collectionContext?: typeof UMB_MEDIA_COLLECTION_CONTEXT.TYPE;
+  #isMediaRoot = false;
+  #isRestricted = false;
+  #openingFirstAllowed = false;
   #toolbar?: HTMLElement & { triggerUploadRefresh?: () => void };
 
   constructor() {
@@ -33,6 +42,51 @@ export class UmbfyMediaOrderMediaCollectionElement extends UmbCollectionDefaultE
         this._unique = unique ?? null;
       });
     });
+
+    this.consumeContext(UMB_ENTITY_CONTEXT, (context) => {
+      this.observe(context?.entityType, (entityType) => {
+        this.#isMediaRoot = entityType === UMB_MEDIA_ROOT_ENTITY_TYPE;
+        void this.#openFirstAllowedMedia();
+      });
+    });
+
+    this.consumeContext(UMB_CURRENT_USER_CONTEXT, (context) => {
+      if (!context) {
+        return;
+      }
+      this.observe(
+        observeMultiple([context.hasMediaRootAccess, context.mediaStartNodeUniques]),
+        ([hasMediaRootAccess, startNodes]) => {
+          // Both are undefined until the current user has loaded.
+          this.#isRestricted = hasMediaRootAccess === false && !!startNodes?.length;
+          void this.#openFirstAllowedMedia();
+        },
+        "_observeMediaOrderMediaAccess",
+      );
+    });
+  }
+
+  /** A user limited to certain folders gets nothing listed at the Media root, so their first folder is opened instead. */
+  async #openFirstAllowedMedia() {
+    if (!this.#isMediaRoot || !this.#isRestricted || this.#openingFirstAllowed) {
+      return;
+    }
+    this.#openingFirstAllowed = true;
+
+    const tree = new UmbMediaTreeRepository(this);
+    const first = await findFirstAllowedMedia(async (parent) => {
+      const { data } = await tree.requestTreeItemsOf({
+        parent: { unique: parent, entityType: parent ? UMB_MEDIA_ENTITY_TYPE : UMB_MEDIA_ROOT_ENTITY_TYPE },
+        skip: 0,
+        take: 100,
+      });
+      return data?.items ?? [];
+    });
+
+    // Replaced, not pushed: Back must leave the Media section instead of returning here.
+    if (first && this.isConnected) {
+      window.history.replaceState(null, "", editMediaPath(first));
+    }
   }
 
   #observeProgressItems = (element?: Element) => {
