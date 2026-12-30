@@ -1,11 +1,11 @@
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { css, html, customElement, state, nothing } from "@umbraco-cms/backoffice/external/lit";
-import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
+import { umbOpenModal, UMB_CONFIRM_MODAL } from "@umbraco-cms/backoffice/modal";
 import { INQIVO_SUBMISSION_DETAILS_MODAL } from "./inqivo-submission-details.modal.token.js";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { FormsError, InqivoFormsApi, type FormSummary, type SiteRoot } from "../api/inqivo-forms.js";
-import { InqivoSubmissionsApi, inboxError, type InboxFilters, type SubmissionSummary } from "../api/inqivo-submissions.js";
+import { InqivoSubmissionsApi, inboxError, exportError, EXPORT_MAX_SUBMISSIONS, type InboxFilters, type SubmissionSummary } from "../api/inqivo-submissions.js";
 
 const PAGE_SIZE = 20;
 const PICKER_SIZE = 100;
@@ -29,6 +29,14 @@ export class InqivoSubmissionsElement extends UmbLitElement {
   @state() private _loading = true;
   @state() private _error = "";
   @state() private _selected = "";
+  @state() private _canExport = false;
+  @state() private _exporting = false;
+  @state() private _exportFeedback = "";
+  @state() private _exportError = "";
+  @state() private _preparedUrl = "";
+  #preparedExpiry?: ReturnType<typeof setTimeout>;
+  #preparedUsed = false;
+  #exportRequest?: AbortController;
   #request?: AbortController;
   #detailRequest?: AbortController;
 
@@ -40,6 +48,8 @@ export class InqivoSubmissionsElement extends UmbLitElement {
     this.#request?.abort();
     this.#request = undefined;
     this.#closeDetail();
+    this.#cancelExport();
+    this._canExport = false;
     this.#clearList();
     this._sites = []; this._forms = []; this._root = ""; this._filters = emptyFilters(); this._applied = emptyFilters();
     super.disconnectedCallback();
@@ -50,9 +60,26 @@ export class InqivoSubmissionsElement extends UmbLitElement {
     this.#detailRequest = undefined;
     this._selected = "";
   }
+  #clearPreparedExport() {
+    clearTimeout(this.#preparedExpiry);
+    this.#preparedExpiry = undefined;
+    if (this._preparedUrl) URL.revokeObjectURL(this._preparedUrl);
+    this._preparedUrl = "";
+    this.#preparedUsed = false;
+  }
+  #cancelExport() {
+    this.#clearPreparedExport();
+    this.#exportRequest?.abort();
+    this.#exportRequest = undefined;
+    this._exporting = false;
+    this._exportFeedback = "";
+    this._exportError = "";
+  }
   #begin() {
     this.#request?.abort();
     this.#closeDetail();
+    this.#cancelExport();
+    this._canExport = false;
     const request = new AbortController();
     this.#request = request; this._loading = true; this._error = ""; this.#clearList();
     return request;
@@ -66,7 +93,7 @@ export class InqivoSubmissionsElement extends UmbLitElement {
     return { inbox: new InqivoSubmissionsApi(config), forms: new InqivoFormsApi(config) };
   }
   #clearScope() {
-    this.#closeDetail(); this.#clearList();
+    this.#closeDetail(); this.#clearList(); this.#cancelExport(); this._canExport = false;
     this._sites = []; this._siteTotal = 0; this._root = ""; this._forms = []; this._formTotal = 0;
     this._filters = emptyFilters(); this._applied = emptyFilters();
   }
@@ -76,7 +103,16 @@ export class InqivoSubmissionsElement extends UmbLitElement {
   }
   async #readList(inbox: InqivoSubmissionsApi, request: AbortController) {
     const result = await inbox.list(this._root, this._page, PAGE_SIZE, this._applied, request.signal);
-    if (this.#current(request)) { this._items = result.items; this._total = result.total; }
+    if (!this.#current(request)) return;
+    this._items = result.items; this._total = result.total;
+    try {
+      const permission = await inbox.exportAccess(this._root, request.signal);
+      if (this.#current(request)) this._canExport = permission.allowed === true;
+    } catch (error) {
+      if (error instanceof FormsError && (error.kind === "unauthorized" || error.kind === "forbidden")) throw error;
+      // Export availability is optional; a transient capability failure cannot grant access or break reads.
+      if (this.#current(request)) this._canExport = false;
+    }
   }
   async #readForms(forms: InqivoFormsApi, request: AbortController) {
     const result = await forms.list(this._root, this._formPage, PICKER_SIZE, request.signal);
@@ -145,7 +181,79 @@ export class InqivoSubmissionsElement extends UmbLitElement {
       if (this.#detailRequest === request) this.#closeDetail();
     }
   }
+  #filtersApplied() {
+    return this._filters.formId === this._applied.formId && this._filters.from === this._applied.from && this._filters.before === this._applied.before;
+  }
+  #canStartExport() {
+    return this._canExport && !this._loading && !this._error && !!this._root && !!this._applied.formId
+      && this.#filtersApplied() && this._total <= EXPORT_MAX_SUBMISSIONS;
+  }
+  #exportCurrent(request: AbortController) {
+    return this.isConnected && this.#exportRequest === request && !request.signal.aborted;
+  }
+  async #confirmExport(event: Event) {
+    if (!this.#canStartExport() || this.#exportRequest || this.#detailRequest) return;
+    this.#clearPreparedExport();
+    const request = new AbortController();
+    this.#exportRequest = request;
+    (event.currentTarget as HTMLButtonElement).focus({ preventScroll: true });
+    this._exporting = true; this._exportError = ""; this._exportFeedback = "";
+    const root = this._root, filters = { ...this._applied };
+    const form = this._forms.find(item => item.id === filters.formId)?.displayName ?? "Selected form";
+    try {
+      try {
+        await umbOpenModal(this, UMB_CONFIRM_MODAL, {
+          data: {
+            headline: "Export submissions",
+            content: html`<p>Download the matching submissions for <strong>${form}</strong> at the selected site.</p>
+              <p>UTC dates: ${filters.from || "Any date"} to ${filters.before ? filters.before + " (before)" : "Any date"}.</p>
+              <p>Includes personal information and original consent evidence. Keep the downloaded file secure. Maximum 1,000 submissions or 10 MiB.</p>`,
+            confirmLabel: "Prepare CSV", cancelLabel: "Cancel", color: "warning",
+          },
+        });
+      } catch { return; }
+      if (!this.#exportCurrent(request) || !this.#canStartExport() || this._root !== root) return;
+      const { inbox } = await this.#clients(request);
+      const blob = await inbox.exportCsv(root, filters, request.signal);
+      if (!this.#exportCurrent(request)) return;
+      // Keep file hand-off on a real user gesture rather than a synthetic click after an
+      // asynchronous authenticated request. The single-use link never leaves this view.
+      this._preparedUrl = URL.createObjectURL(blob);
+      this._exportFeedback = "CSV is ready. Download it within 60 seconds.";
+      this.#preparedExpiry = setTimeout(() => {
+        this.#clearPreparedExport();
+        this._exportFeedback = "The prepared CSV expired. Export again to download a fresh file.";
+      }, 60000);
+    } catch (error) {
+      if (!this.#exportCurrent(request)) return;
+      if (error instanceof FormsError && error.kind === "unauthorized") {
+        this.#fail(error);
+      } else {
+        if (error instanceof FormsError && error.kind === "forbidden") this._canExport = false;
+        this._exportError = exportError(error);
+      }
+    } finally {
+      if (this.#exportCurrent(request)) { this.#exportRequest = undefined; this._exporting = false; }
+    }
+  }
+  #downloadPrepared(event: MouseEvent) {
+    // Do not hand a Blob URL to the backoffice router. Allow the native anchor's download default.
+    event.stopPropagation();
+    if (!this._preparedUrl || this.#preparedUsed || !this.#canStartExport()) {
+      event.preventDefault();
+      return;
+    }
+    this.#preparedUsed = true;
+    clearTimeout(this.#preparedExpiry);
+    const url = this._preparedUrl;
+    this._exportFeedback = "CSV download started.";
+    this.#preparedExpiry = setTimeout(() => {
+      if (this._preparedUrl === url) this.#clearPreparedExport();
+      else URL.revokeObjectURL(url);
+    }, 1000);
+  }
   #setFilter(key: keyof InboxFilters, event: Event) {
+    this.#cancelExport();
     this._filters = { ...this._filters, [key]: (event.target as HTMLInputElement | HTMLSelectElement).value };
   }
   #renderFilters() {
@@ -190,7 +298,18 @@ export class InqivoSubmissionsElement extends UmbLitElement {
   override render() {
     return html`<main aria-label="Inqivo submissions" data-testid="inqivo-submissions">
       <header><div><h1>Submissions</h1><p>Review accepted enquiries for your authorized sites.</p></div>
-        <uui-button label="Refresh submissions" look="secondary" ?disabled=${this._loading} @click=${() => void this.#loadSites(this._sitePage)}>Refresh</uui-button></header>
+        <div class="actions">
+          ${this._canExport ? html`<button type="button" class="secondary" aria-haspopup="dialog" aria-disabled=${!this.#canStartExport() || this._exporting}
+            @click=${(event: Event) => void this.#confirmExport(event)}><uui-icon name="icon-download"></uui-icon> ${this._exporting ? "Exporting…" : "Export CSV"}</button>` : nothing}
+          <uui-button label="Refresh submissions" look="secondary" ?disabled=${this._loading} @click=${() => void this.#loadSites(this._sitePage)}>Refresh</uui-button>
+        </div></header>
+      ${this._exportError ? html`<p role="alert" class="error">${this._exportError}</p>` : nothing}
+      ${this._exportFeedback ? html`<div class="export-ready"><p role="status">${this._exportFeedback}</p>
+        ${this._preparedUrl ? html`<a class="secondary" href=${this._preparedUrl} download="inqivo-submissions.csv" target="_blank" rel="noopener noreferrer"
+          @click=${(event: MouseEvent) => this.#downloadPrepared(event)}><uui-icon name="icon-download"></uui-icon> Download CSV</a>` : nothing}
+      </div>` : nothing}
+      ${this._canExport && (!this._applied.formId || !this.#filtersApplied()) ? html`<p class="muted export-hint">Select one form and apply filters to export.</p>` : nothing}
+      ${this._canExport && this._applied.formId && this._total > EXPORT_MAX_SUBMISSIONS ? html`<p class="muted export-hint">Narrow the date filters to at most 1,000 submissions to export.</p>` : nothing}
       ${this._error ? html`<p role="alert" class="error">${this._error}</p>` : nothing}
       ${this._sites.length || this._loading ? html`<uui-box><div class="site"><div class="site-picker"><label for="inbox-site">Site</label>
         <select id="inbox-site" ?disabled=${this._loading} @change=${(event: Event) => void this.#changeRoot((event.target as HTMLSelectElement).value)}>
@@ -213,11 +332,17 @@ export class InqivoSubmissionsElement extends UmbLitElement {
     header p { margin-top:var(--uui-size-space-2); } .actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--uui-size-space-3); }
     label { display:block; font-weight:600; margin-bottom:var(--uui-size-space-2); }
     input, select { font:inherit; color:var(--uui-color-text); background:var(--uui-color-surface); border:1px solid var(--uui-color-border); border-radius:var(--uui-border-radius); padding:9px 12px; width:100%; box-sizing:border-box; min-height:36px; }
-    button:focus-visible, input:focus-visible, select:focus-visible, h2:focus-visible { outline:2px solid var(--uui-color-focus); outline-offset:2px; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, h2:focus-visible { outline:2px solid var(--uui-color-focus); outline-offset:2px; }
     .site-picker { width:min(100%,360px); } .filters { margin-top:var(--uui-size-space-4); display:flex; align-items:end; flex-wrap:wrap; gap:var(--uui-size-space-4); }
     .form-picker { flex:1 1 220px; max-width:400px; } .filters > div { min-width:0; }
     .primary { font:inherit; font-weight:600; border:0; border-radius:var(--uui-border-radius); cursor:pointer; color:var(--uui-color-positive-contrast); background:var(--uui-color-positive); padding:10px 16px; }
     .primary:disabled { opacity:.55; cursor:not-allowed; }
+    .secondary { font:inherit; font-weight:600; border:1px solid var(--uui-color-border); border-radius:var(--uui-border-radius); cursor:pointer; color:var(--uui-color-text); background:var(--uui-color-surface); padding:9px 15px; display:inline-flex; align-items:center; gap:6px; }
+    .secondary[aria-disabled="true"] { opacity:.55; cursor:not-allowed; }
+    .export-hint { margin:0; }
+    .export-ready { display:flex; align-items:center; gap:var(--uui-size-space-4); flex-wrap:wrap; }
+    .export-ready p { margin:0; }
+    .export-ready a { text-decoration:none; }
     uui-box { min-width:0; } .table-scroll { max-width:100%; overflow-x:auto; }
     table { width:100%; border-collapse:collapse; text-align:left; min-width:540px; } th, td { padding:14px 10px; border-bottom:1px solid var(--uui-color-border); overflow-wrap:anywhere; }
     thead th { color:var(--uui-color-text-alt); font-weight:600; } tbody th { font-weight:600; } .selected { background:var(--uui-color-surface-alt); }

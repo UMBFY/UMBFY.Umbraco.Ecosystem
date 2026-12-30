@@ -329,7 +329,7 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
 
 
     [Fact]
-    public void SubmissionAcceptance_IsScopedVersionedIdempotentAndConsentIsHistorical()
+    public async Task SubmissionAcceptance_IsScopedVersionedIdempotentAndConsentIsHistorical()
     {
         using IServiceScope services = host.Services.CreateScope();
         IFormStore forms = services.ServiceProvider.GetRequiredService<IFormStore>();
@@ -411,12 +411,29 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         Assert.True(Assert.Single(old.Consents).Granted);
         Assert.Equal("New consent wording", Assert.Single(Success(inbox.Detail(access, next.Receipt!.Id)).Consents).Label);
         Assert.Equal(FormOperationStatus.NotFound, inbox.Detail(NewAccess(), receipt.Id).Status);
+        var exportStore = services.ServiceProvider.GetRequiredService<ISubmissionExportStore>();
+        var exportQuery = new SubmissionExportQuery(formId, null, null);
+        Assert.Equal(2, exportStore.SelectForExport(access, exportQuery).Total);
+        Assert.Empty(exportStore.SelectForExport(NewAccess(), exportQuery).Items);
+        Assert.Empty(exportStore.SelectForExport(access, exportQuery with { FormId = Guid.NewGuid() }).Items);
+        Assert.Empty(exportStore.SelectForExport(access, exportQuery with { Before = DateOnly.FromDateTime(receipt.AcceptedUtc) }).Items);
+        var exporter = new SubmissionCsvExport(new TestExportResolver(access), exportStore);
+        var export = await exporter.ExportAsync(access.SiteRootKey, exportQuery, default);
+        Assert.Equal(SubmissionExportStatus.Success, export.Status);
+        string csv = System.Text.Encoding.UTF8.GetString(Assert.IsType<byte[]>(export.Content));
+        Assert.Contains("Original consent wording", csv);
+        Assert.Contains("New consent wording", csv);
+        Assert.Contains(receipt.Id.ToString("D"), csv);
+        Assert.Contains(next.Receipt!.Id.ToString("D"), csv);
         using (IScope corrupt = host.Get<IScopeProvider>().CreateScope())
         {
             corrupt.Database.Execute("UPDATE umbfyInqivoConsent SET granted = @0 WHERE submissionId = @1", false, receipt.Id);
             corrupt.Complete();
         }
         Assert.Equal(FormOperationStatus.InvalidStoredDefinition, inbox.Detail(access, receipt.Id).Status);
+        var corruptExport = await exporter.ExportAsync(access.SiteRootKey, exportQuery, default);
+        Assert.Equal(SubmissionExportStatus.Unavailable, corruptExport.Status);
+        Assert.Null(corruptExport.Content);
     }
 
     [Fact]
@@ -705,6 +722,12 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
     }
 
     private static FormSiteAccess NewAccess() => new(Guid.NewGuid(), Guid.NewGuid());
+
+    private sealed class TestExportResolver(FormSiteAccess access) : ISubmissionExportAccessResolver
+    {
+        public Task<FormSiteAccess?> ResolveExportAsync(Guid root, CancellationToken ct) =>
+            Task.FromResult<FormSiteAccess?>(root == access.SiteRootKey ? access : null);
+    }
 
     private sealed class TestResolver(FormSiteAccess? access) : IFormSiteAccessResolver
     {

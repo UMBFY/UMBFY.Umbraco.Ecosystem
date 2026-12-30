@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import { login, readRememberedBearer } from "../helpers/backoffice.js";
 import { capture, readSeed, type SeedManifest } from "../helpers/evidence.js";
@@ -41,7 +42,7 @@ async function expectFullWidth(page: Page, view: Locator) {
   }
 }
 
-function scenarioEditor(seed: SeedManifest, scenario: "allowed" | "denied" | "formsOnly") {
+function scenarioEditor(seed: SeedManifest, scenario: "allowed" | "denied" | "formsOnly" | "readOnly") {
   const editor = seed.inqivoEditors?.[scenario];
   const password = process.env.UMBFY_CI_INQIVO_EDITOR_PASSWORD;
   if (!editor?.email || !editor.key || !password)
@@ -71,7 +72,7 @@ test("Inqivo is published and anonymous status requests are rejected", async ({ 
   const seed = await readSeed();
   expect(seed.hostKind).toBe("validation-host-project-reference");
   expect(seed.umbracoChannel).toBe(process.env.UMBFY_CI_UMBRACO_CHANNEL);
-  expect(Object.keys(seed.inqivoEditors ?? {}).sort()).toEqual(["allowed", "denied", "formsOnly"]);
+  expect(Object.keys(seed.inqivoEditors ?? {}).sort()).toEqual(["allowed", "denied", "formsOnly", "readOnly"]);
   const version = seed.packages.find(p => p.id === packageId)?.version.split("+")[0];
   expect(version).toBe("0.1.0-alpha.1");
   const manifest = await request.get("/App_Plugins/UMBFY.Inqivo/umbraco-package.json");
@@ -79,6 +80,7 @@ test("Inqivo is published and anonymous status requests are rejected", async ({ 
   expect(await manifest.json()).toMatchObject({ id: packageId, version });
   expect((await request.get("/App_Plugins/UMBFY.Inqivo/umbfy-inqivo.js")).status()).toBe(200);
   expect((await request.get(inboxPath + "/sites", { maxRedirects: 0 })).status()).toBe(401);
+  expect((await request.get(inboxPath + "/" + seed.homeKey + "/export?formId=00000000-0000-0000-0000-000000000001", { maxRedirects: 0 })).status()).toBe(401);
   const anonymous = await request.get(statusPath, { maxRedirects: 0 });
   expect(anonymous.status(), "anonymous requests must not read package metadata").toBe(401);
   expect((await request.get(formsPath + "/sites", { maxRedirects: 0 })).status()).toBe(401);
@@ -567,7 +569,7 @@ test("published Inqivo form renders and submits through the native anonymous pag
     await capture(visitor, testInfo, "public-form-validation");
     await region.getByLabel("Name", { exact: false }).fill("Casey Example");
     await region.getByLabel("Email", { exact: false }).fill("casey@example.invalid");
-    await region.getByLabel("Message", { exact: false }).fill("A synthetic enquiry for CI.");
+    await region.getByLabel("Message", { exact: false }).fill("=1+1 (synthetic enquiry for CI)");
     await region.getByLabel("I agree to be contacted", { exact: false }).check();
 
     // Retain only synthetic values and the opaque request inputs within the isolated test.
@@ -622,6 +624,28 @@ test("published Inqivo form renders and submits through the native anonymous pag
     expect((await readInbox("/" + foreignRoot + "/" + item.id)).status).toBe(403);
     expect((await readInbox("/" + seed.homeKey + "?pageSize=101")).status).toBe(400);
     expect((await readInbox("/" + seed.homeKey + "/" + item.id)).cacheControl).toContain("no-store");
+    const exportResponse = async (relative: string) => {
+      const token = readRememberedBearer(page);
+      if (!token) throw new Error("No backoffice access token handle captured.");
+      return page.evaluate(async ({ url, token }) => {
+        const response = await fetch(url, { headers: { Authorization: "Bearer " + token, Accept: "text/csv" }, credentials: "include", cache: "no-store" });
+        return { status: response.status, cacheControl: response.headers.get("cache-control"), type: response.headers.get("content-type"),
+          disposition: response.headers.get("content-disposition"), csv: response.ok ? await response.text() : null };
+      }, { url: inboxPath + relative, token });
+    };
+    expect((await exportResponse("/" + foreignRoot + "/export?formId=" + draft.summary.id)).status).toBe(403);
+    expect((await exportResponse("/" + seed.homeKey + "/export")).status).toBe(400);
+    const emptyExport = await exportResponse("/" + seed.homeKey + "/export?formId=" + draft.summary.id + "&before=" + item.acceptedUtc.slice(0, 10));
+    expect(emptyExport.status).toBe(200);
+    expect(emptyExport.cacheControl).toContain("no-store");
+    expect(emptyExport.type).toContain("text/csv");
+    expect(emptyExport.disposition).toContain("inqivo-submissions.csv");
+    expect(emptyExport.csv).toContain("Published form name");
+    expect(emptyExport.csv).not.toContain("casey@example.invalid");
+    const completeExport = await exportResponse("/" + seed.homeKey + "/export?formId=" + draft.summary.id);
+    expect(completeExport.status).toBe(200);
+    expect(completeExport.csv).toContain("Casey Example");
+    expect(completeExport.csv).toContain("\"'=1+1 (synthetic enquiry for CI)\"");
     await page.goto(hubPath);
     const submissionsLink = page.getByTestId("umbfy-navigation").locator('[data-group="umbfyInqivo"]').getByRole("link", { name: "Submissions", exact: true });
     await expect(submissionsLink).toHaveAttribute("href", inboxViewPath);
@@ -634,6 +658,37 @@ test("published Inqivo form renders and submits through the native anonymous pag
     await inbox.getByLabel("Form", { exact: true }).selectOption(draft.summary.id);
     await inbox.getByRole("button", { name: "Apply filters" }).click();
     await expect(inbox.getByTestId("inqivo-inbox-table").getByRole("row")).toHaveCount(2);
+    const exportAction = inbox.getByRole("button", { name: "Export CSV", exact: true });
+    await expect(exportAction).toHaveAttribute("aria-disabled", "false");
+    await exportAction.click();
+    const confirmExport = page.locator("umb-confirm-modal");
+    await expect(confirmExport).toContainText("Get in touch");
+    await expect(confirmExport).toContainText("personal information");
+    await capture(page, testInfo, "submissions-export-confirmation");
+    await confirmExport.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(confirmExport).toHaveCount(0);
+    await expect(exportAction).toHaveAttribute("aria-disabled", "false");
+    await exportAction.click();
+    const exportRequest = page.waitForResponse(response => new URL(response.url()).pathname === inboxPath + "/" + seed.homeKey + "/export", { timeout: 15000 });
+    await confirmExport.getByRole("button", { name: "Prepare CSV", exact: true }).click();
+    expect((await exportRequest).status()).toBe(200);
+    await expect(inbox.getByRole("status")).toContainText("CSV is ready");
+    const downloadLink = inbox.getByRole("link", { name: "Download CSV", exact: true });
+    await expect(downloadLink).toBeVisible();
+    await capture(page, testInfo, "submissions-export-ready");
+    const [download] = await Promise.all([
+      page.waitForEvent("download", { timeout: 15000 }),
+      downloadLink.click(),
+    ]);
+    expect(download.suggestedFilename()).toBe("inqivo-submissions.csv");
+    const csv = await readFile(await download.path(), "utf8");
+    expect(csv).toContain("Casey Example");
+    expect(csv).toContain("We will use your details to respond to your message.");
+    expect(csv).toContain("\"'=1+1 (synthetic enquiry for CI)\"");
+    expect(csv).toContain(item.id);
+    await download.delete();
+    await expect(downloadLink).toHaveCount(0);
+    await expect(exportAction).toHaveAttribute("aria-disabled", "false");
     const tableWidth = (await inbox.getByTestId("inqivo-inbox-table").boundingBox())!.width;
     const openDetail = inbox.getByRole("button", { name: "View submission " + item.id });
     await openDetail.click();
@@ -720,5 +775,23 @@ test("section access without the explicit inbox group cannot read submissions", 
   const inbox = page.getByTestId("inqivo-submissions");
   await expect(inbox.getByRole("alert")).toContainText("You do not have permission to read submissions");
   await expect(inbox.getByTestId("inqivo-inbox-table")).toHaveCount(0);
+  await expect(inbox.getByRole("button", { name: "Export CSV", exact: true })).toHaveCount(0);
+  expect((await management(page, "/" + seed.homeKey + "/export?formId=00000000-0000-0000-0000-000000000001", "GET", undefined, inboxPath)).status).toBe(403);
   await capture(page, testInfo, "submissions-permission-denied");
+});
+
+
+test("read-only group can read submissions but cannot export even via direct API", async ({ page }, testInfo) => {
+  const seed = await readSeed();
+  await login(page, scenarioEditor(seed, "readOnly"));
+  expect((await management(page, "/" + seed.homeKey, "GET", undefined, inboxPath)).status).toBe(200);
+  const capability = await management<{ allowed: boolean }>(page, "/" + seed.homeKey + "/export-access", "GET", undefined, inboxPath);
+  expect(capability.status).toBe(200);
+  expect(capability.body?.allowed).toBe(false);
+  expect((await management(page, "/" + seed.homeKey + "/export?formId=00000000-0000-0000-0000-000000000001", "GET", undefined, inboxPath)).status).toBe(403);
+  await page.goto(inboxViewPath);
+  const inbox = page.getByTestId("inqivo-submissions");
+  await expect(inbox.getByTestId("inqivo-inbox-table").or(inbox.getByTestId("inqivo-inbox-empty"))).toBeVisible();
+  await expect(inbox.getByRole("button", { name: "Export CSV", exact: true })).toHaveCount(0);
+  await capture(page, testInfo, "submissions-export-read-only");
 });
