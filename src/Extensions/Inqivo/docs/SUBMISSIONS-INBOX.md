@@ -39,3 +39,6 @@ See [real browser evidence](evidence/inq-04c/README.md) for the exact source run
 
 
 INQ-04C.2 subsequently implements a separate list-level [CSV export contract](SUBMISSIONS-EXPORT.md); the sidebar remains read-only and does not export an individual submission.
+
+
+INQ-04C.3 subsequently extends the sidebar with an independently authorized, individually confirmed manual erasure action and a scoped metadata-only history view. The original read-only contract remains the default for readers without deletion permission. See [manual erasure](SUBMISSIONS-ERASURE.md).

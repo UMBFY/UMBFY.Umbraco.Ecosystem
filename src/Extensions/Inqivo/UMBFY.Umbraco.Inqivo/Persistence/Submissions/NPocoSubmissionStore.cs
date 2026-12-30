@@ -14,6 +14,7 @@ internal sealed class NPocoSubmissionStore(IScopeProvider scopeProvider) : ISubm
     private const string Forms = InqivoPersistenceConstants.FormTableName;
     private const string Versions = InqivoPersistenceConstants.FormVersionTableName;
     private const string Submissions = InqivoPersistenceConstants.SubmissionTableName;
+    private const string Erasures = InqivoPersistenceConstants.ErasureTableName;
 
     public SubmissionResult Accept(SubmissionSite site, SubmissionAttempt attempt)
     {
@@ -62,6 +63,13 @@ WHERE f.id = @0 AND f.siteRootKey = @1 AND v.versionNumber = @2",
         SubmissionValidation validation = SubmissionValueValidator.Normalize(definition!, attempt.Fields);
         if (validation.Value is not { } normalized)
             return new(SubmissionStatus.Invalid, Issues: validation.Issues);
+
+        // An erased receipt must never be recreated by replaying the original protected context.
+        // Held under the same form write fence as erasure; only the high-entropy key fingerprint is retained.
+        string fingerprint = SubmissionReplayFingerprint.Create(site.SiteRootKey, attempt.FormId, attempt.IdempotencyKey);
+        if (scope.Database.ExecuteScalar<int>($"SELECT COUNT(*) FROM {Erasures} WHERE siteRootKey = @0 AND replayFingerprint = @1",
+                site.SiteRootKey, fingerprint) != 0)
+            return new(SubmissionStatus.IdempotencyConflict);
 
         // The parent write lock serializes simultaneous use of the same key, even across hosts.
         // Compare canonical stored values without storing a separate potentially guessable payload hash.

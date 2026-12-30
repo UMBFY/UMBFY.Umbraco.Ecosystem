@@ -5,7 +5,7 @@ import { INQIVO_SUBMISSION_DETAILS_MODAL } from "./inqivo-submission-details.mod
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { FormsError, InqivoFormsApi, type FormSummary, type SiteRoot } from "../api/inqivo-forms.js";
-import { InqivoSubmissionsApi, inboxError, exportError, EXPORT_MAX_SUBMISSIONS, type InboxFilters, type SubmissionSummary } from "../api/inqivo-submissions.js";
+import { InqivoSubmissionsApi, inboxError, exportError, EXPORT_MAX_SUBMISSIONS, type InboxFilters, type SubmissionSummary, type SubmissionErasureEvent } from "../api/inqivo-submissions.js";
 
 const PAGE_SIZE = 20;
 const PICKER_SIZE = 100;
@@ -30,6 +30,15 @@ export class InqivoSubmissionsElement extends UmbLitElement {
   @state() private _error = "";
   @state() private _selected = "";
   @state() private _canExport = false;
+  @state() private _canDelete = false;
+  @state() private _deletionFeedback = "";
+  @state() private _historyOpen = false;
+  @state() private _historyItems: SubmissionErasureEvent[] = [];
+  @state() private _historyPage = 1;
+  @state() private _historyTotal = 0;
+  @state() private _historyLoading = false;
+  @state() private _historyError = "";
+  #historyRequest?: AbortController;
   @state() private _exporting = false;
   @state() private _exportFeedback = "";
   @state() private _exportError = "";
@@ -49,7 +58,8 @@ export class InqivoSubmissionsElement extends UmbLitElement {
     this.#request = undefined;
     this.#closeDetail();
     this.#cancelExport();
-    this._canExport = false;
+    this._canExport = false; this._canDelete = false;
+    this.#cancelHistory(); this._deletionFeedback = "";
     this.#clearList();
     this._sites = []; this._forms = []; this._root = ""; this._filters = emptyFilters(); this._applied = emptyFilters();
     super.disconnectedCallback();
@@ -75,11 +85,18 @@ export class InqivoSubmissionsElement extends UmbLitElement {
     this._exportFeedback = "";
     this._exportError = "";
   }
+  #cancelHistory() {
+    this.#historyRequest?.abort();
+    this.#historyRequest = undefined;
+    this._historyOpen = false; this._historyItems = []; this._historyTotal = 0; this._historyPage = 1;
+    this._historyError = ""; this._historyLoading = false;
+  }
   #begin() {
     this.#request?.abort();
     this.#closeDetail();
     this.#cancelExport();
-    this._canExport = false;
+    this._canExport = false; this._canDelete = false;
+    this.#cancelHistory(); this._deletionFeedback = "";
     const request = new AbortController();
     this.#request = request; this._loading = true; this._error = ""; this.#clearList();
     return request;
@@ -93,7 +110,8 @@ export class InqivoSubmissionsElement extends UmbLitElement {
     return { inbox: new InqivoSubmissionsApi(config), forms: new InqivoFormsApi(config) };
   }
   #clearScope() {
-    this.#closeDetail(); this.#clearList(); this.#cancelExport(); this._canExport = false;
+    this.#closeDetail(); this.#clearList(); this.#cancelExport(); this._canExport = false; this._canDelete = false;
+    this.#cancelHistory(); this._deletionFeedback = "";
     this._sites = []; this._siteTotal = 0; this._root = ""; this._forms = []; this._formTotal = 0;
     this._filters = emptyFilters(); this._applied = emptyFilters();
   }
@@ -112,6 +130,14 @@ export class InqivoSubmissionsElement extends UmbLitElement {
       if (error instanceof FormsError && (error.kind === "unauthorized" || error.kind === "forbidden")) throw error;
       // Export availability is optional; a transient capability failure cannot grant access or break reads.
       if (this.#current(request)) this._canExport = false;
+    }
+    if (!this.#current(request)) return;
+    try {
+      const permission = await inbox.deleteAccess(this._root, request.signal);
+      if (this.#current(request)) this._canDelete = permission.allowed === true;
+    } catch (error) {
+      if (error instanceof FormsError && (error.kind === "unauthorized" || error.kind === "forbidden")) throw error;
+      if (this.#current(request)) this._canDelete = false;
     }
   }
   async #readForms(forms: InqivoFormsApi, request: AbortController) {
@@ -161,8 +187,11 @@ export class InqivoSubmissionsElement extends UmbLitElement {
   }
   async #openDetail(item: SubmissionSummary, event: Event) {
     if (this._loading || this.#detailRequest || !this._root) return;
+    this.#cancelExport(); // A prepared CSV must not survive a possible erasure in this view.
     const request = new AbortController();
     this.#detailRequest = request;
+    const root = this._root;
+    let attempted = false, erased = false, refresh = false;
     const opener = event.currentTarget as HTMLButtonElement;
     // Native sidebar dialogs remember the focused element when they open. Keep it focusable
     // until the closing transition has actually ended so the browser can restore focus.
@@ -170,16 +199,67 @@ export class InqivoSubmissionsElement extends UmbLitElement {
     this._selected = item.id;
     try {
       const result = await umbOpenModal(this, INQIVO_SUBMISSION_DETAILS_MODAL, {
-        data: { root: this._root, submissionId: item.id, ownerSignal: request.signal },
+        data: { root, submissionId: item.id, ownerSignal: request.signal, onErasureAttempt: () => { attempted = true; } },
       });
-      if (this.isConnected && this.#detailRequest === request && !request.signal.aborted && result?.denied)
-        this.#fail(new FormsError(result.denied));
+      if (this.isConnected && this.#detailRequest === request && !request.signal.aborted) {
+        if (result?.denied) this.#fail(new FormsError(result.denied));
+        else { erased = result?.erased === true; refresh = result?.refresh === true; }
+      }
     } catch { /* Native sidebar cancellation (including Escape/backdrop) is not an error. */ }
     finally {
       // The promise settles before the native sidebar finishes closing; focusing here
       // would target the inert background. Let the native dialog restore its opener.
-      if (this.#detailRequest === request) this.#closeDetail();
+      if (this.#detailRequest === request) {
+        this.#closeDetail();
+        if (this.isConnected && this._root === root && (erased || refresh || attempted)) {
+          const page = this._items.length === 1 && erased ? Math.max(1, this._page - 1) : this._page;
+          await this.#loadPage(page);
+          if (this.isConnected && this._root === root && !this._error && erased)
+            this._deletionFeedback = "Submission permanently deleted.";
+        }
+      }
     }
+  }
+  async #loadHistory(page = 1) {
+    if (!this._canDelete || !this._root || this._loading) return;
+    this.#historyRequest?.abort();
+    const request = new AbortController();
+    this.#historyRequest = request;
+    const root = this._root;
+    this._historyOpen = true; this._historyLoading = true; this._historyError = "";
+    this._historyItems = []; this._historyTotal = 0; this._historyPage = page;
+    const current = () => this.isConnected && this.#historyRequest === request && !request.signal.aborted && this._root === root;
+    try {
+      const { inbox } = await this.#clients(request);
+      const result = await inbox.deletionHistory(root, page, PAGE_SIZE, request.signal);
+      if (current()) { this._historyItems = result.items; this._historyTotal = result.total; }
+    } catch (error) {
+      if (!current()) return;
+      if (error instanceof FormsError && error.kind === "unauthorized") this.#fail(error);
+      else if (error instanceof FormsError && error.kind === "forbidden") {
+        this._canDelete = false;
+        this._historyError = "You no longer have permission to view deletion history.";
+      } else this._historyError = "Unable to load deletion history. Please try again.";
+    } finally { if (current()) this._historyLoading = false; }
+  }
+  #renderHistory() {
+    if (!this._historyOpen) return nothing;
+    return html`<uui-box headline="Deletion history" data-testid="inqivo-deletion-history">
+      <p class="muted">Successful deletions for this site. No submitted values, consent evidence or submission references are retained in this history.</p>
+      ${this._historyLoading ? html`<p role="status"><uui-loader></uui-loader> Loading deletion history…</p>` : nothing}
+      ${this._historyError ? html`<p role="alert" class="error">${this._historyError}</p>` : nothing}
+      ${!this._historyLoading && !this._historyError ? this._historyItems.length ? html`
+        <div class="table-scroll"><table aria-label="Deletion history">
+          <thead><tr><th scope="col">Deleted (UTC)</th><th scope="col">Deleted by (user key)</th><th scope="col">Audit event</th></tr></thead>
+          <tbody>${this._historyItems.map(item => html`<tr>
+            <td><time datetime=${item.deletedUtc}>${dates.format(new Date(item.deletedUtc))}</time></td>
+            <td><code class="reference">${item.actorKey}</code></td><td><code class="reference">${item.id}</code></td>
+          </tr>`)}</tbody></table></div>
+        <footer><span>${(this._historyPage - 1) * PAGE_SIZE + 1}–${Math.min(this._historyPage * PAGE_SIZE, this._historyTotal)} of ${this._historyTotal} events</span>
+          <div class="actions"><uui-button label="Previous deletion events" ?disabled=${this._historyPage === 1} @click=${() => void this.#loadHistory(this._historyPage - 1)}>Previous</uui-button>
+            <uui-button label="Next deletion events" ?disabled=${this._historyPage * PAGE_SIZE >= this._historyTotal} @click=${() => void this.#loadHistory(this._historyPage + 1)}>Next</uui-button></div></footer>
+      ` : html`<p>No deletions recorded.</p>` : nothing}
+    </uui-box>`;
   }
   #filtersApplied() {
     return this._filters.formId === this._applied.formId && this._filters.from === this._applied.from && this._filters.before === this._applied.before;
@@ -301,8 +381,11 @@ export class InqivoSubmissionsElement extends UmbLitElement {
         <div class="actions">
           ${this._canExport ? html`<button type="button" class="secondary" aria-haspopup="dialog" aria-disabled=${!this.#canStartExport() || this._exporting}
             @click=${(event: Event) => void this.#confirmExport(event)}><uui-icon name="icon-download"></uui-icon> ${this._exporting ? "Exporting…" : "Export CSV"}</button>` : nothing}
+          ${this._canDelete || this._historyOpen ? html`<uui-button label="Deletion history" look="secondary"
+            ?disabled=${this._loading} @click=${() => this._historyOpen ? this.#cancelHistory() : void this.#loadHistory()}> ${this._historyOpen ? "Hide deletion history" : "Deletion history"}</uui-button>` : nothing}
           <uui-button label="Refresh submissions" look="secondary" ?disabled=${this._loading} @click=${() => void this.#loadSites(this._sitePage)}>Refresh</uui-button>
         </div></header>
+      ${this._deletionFeedback ? html`<p role="status">${this._deletionFeedback}</p>` : nothing}
       ${this._exportError ? html`<p role="alert" class="error">${this._exportError}</p>` : nothing}
       ${this._exportFeedback ? html`<div class="export-ready"><p role="status">${this._exportFeedback}</p>
         ${this._preparedUrl ? html`<a class="secondary" href=${this._preparedUrl} download="inqivo-submissions.csv" target="_blank" rel="noopener noreferrer"
@@ -321,6 +404,7 @@ export class InqivoSubmissionsElement extends UmbLitElement {
         </div>` : nothing}</div>${this.#renderFilters()}</uui-box>` : nothing}
       ${!this._loading && !this._error && !this._root ? html`<p role="status">No authorized site roots are available.</p>` : nothing}
       ${this._root || this._loading ? html`<uui-box headline="Accepted submissions" aria-busy=${this._loading}>${this.#renderList()}</uui-box>` : nothing}
+      ${this.#renderHistory()}
     </main>`;
   }
 

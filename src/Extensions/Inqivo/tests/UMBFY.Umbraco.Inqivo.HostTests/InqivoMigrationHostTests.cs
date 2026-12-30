@@ -35,7 +35,7 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         Assert.Equal(host.UsesSqlServer, scope.Database.DatabaseType != DatabaseType.SQLite);
         string[] tables = [.. scope.SqlContext.SqlSyntax.GetTablesInSchema(scope.Database)];
         Assert.Equal(
-            new[] { "umbfyInqivoConsent", "umbfyInqivoForm", "umbfyInqivoFormVersion", "umbfyInqivoSubmission" },
+            new[] { "umbfyInqivoConsent", "umbfyInqivoForm", "umbfyInqivoFormVersion", "umbfyInqivoSubmission", "umbfyInqivoSubmissionErasure" },
             tables.Where(t => t.StartsWith("umbfyInqivo", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal));
     }
 
@@ -599,6 +599,131 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         Assert.Equal(SubmissionStatus.Accepted, retry.Status);
         Assert.Single(ReadSubmissions(attempt.FormId));
         Assert.Single(ReadConsents(retry.Receipt!.Id));
+    }
+
+    [Fact]
+    public void Erasure_IsScopedAtomicAndRejectsReplay_WithoutRemovingFormsOrOtherSubmissions()
+    {
+        FormSiteAccess access = NewAccess();
+        FormDefinition definition = SubmissionDefinition();
+        SubmissionAttempt attempt = CreatePublishedAttempt(access, definition);
+        using IServiceScope services = host.Services.CreateScope();
+        var accepts = services.ServiceProvider.GetRequiredService<ISubmissionStore>();
+        var erases = services.ServiceProvider.GetRequiredService<ISubmissionErasureStore>();
+        var forms = services.ServiceProvider.GetRequiredService<IFormStore>();
+        var site = new SubmissionSite(access.SiteRootKey);
+        var receipt = Assert.IsType<SubmissionReceipt>(accepts.Accept(site, attempt).Receipt);
+        var secondAttempt = attempt with { IdempotencyKey = Guid.NewGuid() };
+        var second = Assert.IsType<SubmissionReceipt>(accepts.Accept(site, secondAttempt).Receipt);
+        var original = Success(forms.GetDraft(access, attempt.FormId));
+        Assert.Equal(FormOperationStatus.NotFound, erases.Erase(NewAccess(), attempt.FormId, receipt.Id));
+        Assert.Equal(FormOperationStatus.NotFound, erases.Erase(access, Guid.NewGuid(), receipt.Id));
+        Assert.Equal(2, ReadSubmissions(attempt.FormId).Count);
+        Assert.Empty(erases.History(access, 1, 20).Items);
+        Assert.Equal(FormOperationStatus.Success, erases.Erase(access, attempt.FormId, receipt.Id));
+        Assert.Empty(ReadConsents(receipt.Id));
+        Assert.Equal(second.Id, Assert.Single(ReadSubmissions(attempt.FormId)).Id);
+        Assert.Single(ReadConsents(second.Id));
+        Assert.Equal(FormOperationStatus.NotFound, erases.Erase(access, attempt.FormId, receipt.Id));
+        Assert.Equal(SubmissionStatus.IdempotencyConflict, accepts.Accept(site, attempt).Status);
+        Assert.Equal(SubmissionStatus.IdempotencyConflict, accepts.Accept(site, attempt with { Fields = SubmissionFields(definition, "Different") }).Status);
+        Assert.Equal(original.Summary.Revision, Success(forms.GetDraft(access, attempt.FormId)).Summary.Revision);
+        Assert.Equal(attempt.FormVersionId, Success(forms.GetVersion(access, attempt.FormId, 1)).Summary.Id);
+
+        var audit = Assert.Single(erases.History(access, 1, 20).Items);
+        Assert.Equal(access.ActorKey, audit.ActorKey);
+        Assert.NotEqual(receipt.Id, audit.Id);
+        Assert.Equal(DateTimeKind.Utc, audit.DeletedUtc.Kind);
+        Assert.Empty(erases.History(NewAccess(), 1, 20).Items);
+        using (IScope auditScope = host.Get<IScopeProvider>().CreateScope(autoComplete: true))
+        {
+            var stored = Assert.Single(auditScope.Database.Fetch<InqivoSubmissionErasureDto>(
+                new Sql("SELECT * FROM umbfyInqivoSubmissionErasure WHERE siteRootKey = @0", access.SiteRootKey)));
+            Assert.Equal(64, stored.ReplayFingerprint.Length);
+            Assert.DoesNotContain(attempt.IdempotencyKey.ToString("N"), stored.ReplayFingerprint, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // Historical submissions may be erased after a form has been archived.
+        _ = Success(forms.Archive(access, attempt.FormId, original.Summary.Revision));
+        Assert.Equal(FormOperationStatus.Success, erases.Erase(access, attempt.FormId, second.Id));
+        Assert.Empty(ReadSubmissions(attempt.FormId));
+        Assert.Empty(ReadConsents(second.Id));
+        Assert.Equal(2, erases.History(access, 1, 20).Total);
+    }
+
+    [Fact]
+    public void FailedErasureAuditInsert_RollsBackBothDeletesAndPermitsSafeRetry()
+    {
+        FormSiteAccess access = NewAccess();
+        SubmissionAttempt attempt = CreatePublishedAttempt(access, SubmissionDefinition());
+        using IServiceScope services = host.Services.CreateScope();
+        var accepts = services.ServiceProvider.GetRequiredService<ISubmissionStore>();
+        var erases = services.ServiceProvider.GetRequiredService<ISubmissionErasureStore>();
+        var receipt = Assert.IsType<SubmissionReceipt>(accepts.Accept(new(access.SiteRootKey), attempt).Receipt);
+        const string trigger = "inqivo_test_fail_erasure_audit";
+        using (IScope setup = host.Get<IScopeProvider>().CreateScope())
+        {
+            string sql = host.UsesSqlServer
+                ? $"CREATE TRIGGER {trigger} ON umbfyInqivoSubmissionErasure AFTER INSERT AS BEGIN THROW 51000, 'Synthetic audit failure', 1; END"
+                : $"CREATE TRIGGER {trigger} BEFORE INSERT ON umbfyInqivoSubmissionErasure BEGIN SELECT RAISE(ABORT, 'Synthetic audit failure'); END";
+            setup.Database.Execute(sql);
+            setup.Complete();
+        }
+        try
+        {
+            Assert.ThrowsAny<Exception>(() => erases.Erase(access, attempt.FormId, receipt.Id));
+            Assert.Equal(receipt.Id, Assert.Single(ReadSubmissions(attempt.FormId)).Id);
+            Assert.Single(ReadConsents(receipt.Id));
+            Assert.Empty(erases.History(access, 1, 20).Items);
+            Assert.Equal(SubmissionStatus.AlreadyAccepted, accepts.Accept(new(access.SiteRootKey), attempt).Status);
+        }
+        finally
+        {
+            using IScope cleanup = host.Get<IScopeProvider>().CreateScope();
+            cleanup.Database.Execute($"DROP TRIGGER {trigger}");
+            cleanup.Complete();
+        }
+        Assert.Equal(FormOperationStatus.Success, erases.Erase(access, attempt.FormId, receipt.Id));
+        Assert.Empty(ReadSubmissions(attempt.FormId));
+        Assert.Empty(ReadConsents(receipt.Id));
+        Assert.Single(erases.History(access, 1, 20).Items);
+    }
+
+    [Fact]
+    public async Task ConcurrentErasureAndReplay_CannotRecreateSubmissionOrDuplicateAudit()
+    {
+        FormSiteAccess access = NewAccess();
+        SubmissionAttempt attempt = CreatePublishedAttempt(access, SubmissionDefinition());
+        var site = new SubmissionSite(access.SiteRootKey);
+        Guid id;
+        using (IServiceScope services = host.Services.CreateScope())
+        {
+            id = Assert.IsType<SubmissionReceipt>(
+                services.ServiceProvider.GetRequiredService<ISubmissionStore>().Accept(site, attempt).Receipt).Id;
+        }
+
+        using var start = new Barrier(3);
+        Task<FormOperationStatus> Erase() => Task.Run(() =>
+        {
+            using IServiceScope services = host.Services.CreateScope();
+            Assert.True(start.SignalAndWait(TimeSpan.FromSeconds(30)));
+            return services.ServiceProvider.GetRequiredService<ISubmissionErasureStore>().Erase(access, attempt.FormId, id);
+        });
+        Task<FormOperationStatus> first = Erase(), second = Erase();
+        Task<SubmissionResult> replay = Task.Run(() =>
+        {
+            using IServiceScope services = host.Services.CreateScope();
+            Assert.True(start.SignalAndWait(TimeSpan.FromSeconds(30)));
+            return services.ServiceProvider.GetRequiredService<ISubmissionStore>().Accept(site, attempt);
+        });
+        await Task.WhenAll(first, second, replay);
+        Assert.Contains((await replay).Status, new[] { SubmissionStatus.AlreadyAccepted, SubmissionStatus.IdempotencyConflict });
+        Assert.Contains(FormOperationStatus.Success, new[] { await first, await second });
+        Assert.Contains(FormOperationStatus.NotFound, new[] { await first, await second });
+        Assert.Empty(ReadSubmissions(attempt.FormId));
+        Assert.Empty(ReadConsents(id));
+        using IServiceScope check = host.Services.CreateScope();
+        Assert.Single(check.ServiceProvider.GetRequiredService<ISubmissionErasureStore>().History(access, 1, 20).Items);
     }
 
     [Fact]

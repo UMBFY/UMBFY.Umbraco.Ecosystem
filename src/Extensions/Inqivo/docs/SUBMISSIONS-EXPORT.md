@@ -30,3 +30,6 @@ The limit is 1,000 submissions and 10 MiB including headers and BOM. A zero-resu
 ## Validation
 
 Unit tests cover CSV quoting, formula prefixes, versioned labels, multiselect, consent, limits, corrupt data and revocation. Provider tests cover scoped selection and historical evidence. The disposable real-host browser suite exercises a download, confirmation/cancellation, anonymous and foreign scope rejection, read-only and export-without-read denial, and date filtering on both supported Umbraco channels. Evidence uses synthetic data only.
+
+
+INQ-04C.3 adds [manual erasure](SUBMISSIONS-ERASURE.md), not an export permission. Prepared links in the current inbox are revoked before opening the sidebar; erasure cannot retract copies previously downloaded or prepared in independent sessions.

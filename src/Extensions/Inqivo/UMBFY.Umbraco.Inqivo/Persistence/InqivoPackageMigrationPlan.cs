@@ -16,7 +16,8 @@ public sealed class InqivoPackageMigrationPlan : PackageMigrationPlan
     {
         From(string.Empty)
             .To<CreateInqivoFormTables>(InqivoPersistenceConstants.InitialFormsState)
-            .To<CreateInqivoSubmissionTables>(InqivoPersistenceConstants.SubmissionsState);
+            .To<CreateInqivoSubmissionTables>(InqivoPersistenceConstants.SubmissionsState)
+            .To<CreateInqivoSubmissionErasureTable>(InqivoPersistenceConstants.ErasureState);
     }
 }
 
@@ -53,6 +54,22 @@ public sealed class CreateInqivoSubmissionTables : AsyncMigrationBase
 
         if (!TableExists(InqivoPersistenceConstants.ConsentTableName))
             Create.Table<InqivoConsentDto>().Do();
+
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class CreateInqivoSubmissionErasureTable : AsyncMigrationBase
+{
+    public CreateInqivoSubmissionErasureTable(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(InqivoPersistenceConstants.ErasureTableName))
+            Create.Table<InqivoSubmissionErasureDto>().Do();
 
         return Task.CompletedTask;
     }

@@ -45,6 +45,24 @@ describe("Inqivo submissions inbox API", () => {
     await expect(api.exportCsv("root", filters, signal)).rejects.toMatchObject({ code: "exportLimit" });
     await expect(api.exportCsv("root", filters, signal)).rejects.toMatchObject({ code: "exportLimit" });
   });
+  it("requires authenticated confirmed JSON erasure and scopes metadata-only history", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(JSON.stringify({ allowed: true })))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ total: 0, items: [] })))
+      .mockResolvedValueOnce(new Response("private diagnostic", { status: 403 }));
+    const api = new InqivoSubmissionsApi(config, fetcher);
+    expect(await api.deleteAccess("root/key", signal)).toEqual({ allowed: true });
+    await api.erase("root/key", "form-id", "submission/id", signal);
+    await api.deletionHistory("root/key", 2, 20, signal);
+    expect(fetcher).toHaveBeenNthCalledWith(2, expect.stringContaining("/submissions/root%2Fkey/submission%2Fid/erase"),
+      expect.objectContaining({ method: "POST", cache: "no-store", signal, body: JSON.stringify({ formId: "form-id", confirmed: true }),
+        headers: { Accept: "application/json", Authorization: "Bearer fixture-token", "Content-Type": "application/json" } }));
+    expect(fetcher).toHaveBeenNthCalledWith(3, expect.stringContaining("/submissions/root%2Fkey/deletion-history?page=2&pageSize=20"),
+      expect.objectContaining({ method: "GET", cache: "no-store" }));
+    await expect(api.erase("root", "form-id", "submission-id", signal)).rejects.toMatchObject({ kind: "forbidden" });
+    await expect(api.erase("root", "", "submission-id", signal)).rejects.toMatchObject({ kind: "invalid" });
+    expect(fetcher).toHaveBeenCalledTimes(4);
+  });
   it("does not read raw error bodies or issue unauthorized requests", async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response("private diagnostic", { status: 403 }));
     const error = await new InqivoSubmissionsApi(config, fetcher).detail("root", "id", signal).catch((value: unknown) => value);

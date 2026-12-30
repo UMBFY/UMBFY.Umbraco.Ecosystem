@@ -10,6 +10,7 @@ export interface SubmissionSummary {
 export interface SubmissionField { fieldId: string; label: string; kind: string; values: string[] }
 export interface SubmissionConsent { fieldId: string; granted: boolean; label: string; helpText: string }
 export interface SubmissionDetail { summary: SubmissionSummary; fields: SubmissionField[]; consents: SubmissionConsent[] }
+export interface SubmissionErasureEvent { id: string; actorKey: string; deletedUtc: string }
 export interface InboxFilters { formId: string; from: string; before: string }
 
 export function inboxError(error: unknown): string {
@@ -35,14 +36,15 @@ export function exportError(error: unknown): string {
 
 export class InqivoSubmissionsApi {
   constructor(private readonly config: InqivoAuthConfig, private readonly fetchImpl: typeof fetch = fetch) {}
-  async #request(path: string, signal: AbortSignal, accept = "application/json"): Promise<Response> {
+  async #request(path: string, signal: AbortSignal, accept = "application/json", body?: object): Promise<Response> {
     const token = await this.config.token();
     signal.throwIfAborted();
     if (!token) throw new FormsError("unauthorized");
     const fetchImpl = this.fetchImpl;
     const response = await fetchImpl(`${(this.config.base ?? "").replace(/\/$/, "")}${PATH}${path}`, {
-      method: "GET", credentials: this.config.credentials ?? "include", signal, cache: "no-store",
-      headers: { Accept: accept, Authorization: `Bearer ${token}` },
+      method: body ? "POST" : "GET", credentials: this.config.credentials ?? "include", signal, cache: "no-store",
+      headers: { Accept: accept, Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}),
     });
     // Do not read/log server error bodies, which might accidentally contain private data.
     if (response.status === 413) throw new FormsError("invalid", [], "exportLimit");
@@ -97,6 +99,17 @@ export class InqivoSubmissionsApi {
       await reader.cancel().catch(() => undefined);
       reader.releaseLock();
     }
+  }
+  deleteAccess(root: string, signal: AbortSignal) {
+    return this.#get<{ allowed: boolean }>(`/${encodeURIComponent(root)}/delete-access`, signal);
+  }
+  deletionHistory(root: string, page: number, pageSize: number, signal: AbortSignal) {
+    return this.#get<PageResult<SubmissionErasureEvent>>(`/${encodeURIComponent(root)}/deletion-history?page=${page}&pageSize=${pageSize}`, signal);
+  }
+  async erase(root: string, formId: string, submissionId: string, signal: AbortSignal): Promise<void> {
+    if (!root || !formId || !submissionId) throw new FormsError("invalid");
+    await this.#request(`/${encodeURIComponent(root)}/${encodeURIComponent(submissionId)}/erase`, signal,
+      "application/json", { formId, confirmed: true });
   }
   detail(root: string, id: string, signal: AbortSignal) {
     return this.#get<SubmissionDetail>(`/${encodeURIComponent(root)}/${encodeURIComponent(id)}`, signal);

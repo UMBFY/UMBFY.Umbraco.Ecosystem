@@ -27,6 +27,9 @@ public sealed class InqivoComposer : IComposer
         builder.Services.TryAddScoped<ISubmissionExportAccessResolver, SubmissionExportAccessResolver>();
         builder.Services.TryAddScoped<ISubmissionExportStore, NPocoSubmissionInboxStore>();
         builder.Services.TryAddScoped<SubmissionCsvExport>();
+        builder.Services.TryAddScoped<ISubmissionDeleteAccessResolver, SubmissionDeleteAccessResolver>();
+        builder.Services.TryAddScoped<ISubmissionErasureStore, NPocoSubmissionErasureStore>();
+        builder.Services.TryAddScoped<SubmissionErasure>();
         builder.Services.TryAddScoped<IPublicFormReader, NPocoPublicFormReader>();
         builder.Services.TryAddScoped<PublicPageResolver>();
         builder.Services.TryAddSingleton<PublicFormTokens>();
