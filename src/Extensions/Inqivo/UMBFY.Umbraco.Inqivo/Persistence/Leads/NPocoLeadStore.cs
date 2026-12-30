@@ -40,8 +40,11 @@ internal sealed class NPocoLeadStore(IScopeProvider scopeProvider)
         using IScope scope = scopeProvider.CreateScope();
         // Deliberately no unique email or phone key, lookup, merge or copied submission values.
         scope.Database.Insert(row);
+        var saved = ReadContact(scope, access, row.Id);
+        if (saved is null)
+            return new(FormOperationStatus.InvalidStoredDefinition);
         scope.Complete();
-        return new(FormOperationStatus.Success, row);
+        return new(FormOperationStatus.Success, saved);
     }
 
     public FormResult<InqivoContactDto> GetContact(FormSiteAccess access, Guid contactId)
@@ -60,7 +63,7 @@ internal sealed class NPocoLeadStore(IScopeProvider scopeProvider)
             return new(FormOperationStatus.Invalid);
 
         using IScope scope = scopeProvider.CreateScope();
-        if (contactId is Guid contact && ReadContact(scope, access, contact) is null)
+        if (contactId is Guid contact && !LockContact(scope, access, contact))
             return new(FormOperationStatus.NotFound);
 
         DateTime now = DateTime.UtcNow;
@@ -152,8 +155,10 @@ WHERE id = @2 AND siteRootKey = @3 AND revision = @4",
 INNER JOIN {Forms} f ON f.id = s.formId AND f.siteRootKey = s.siteRootKey
 INNER JOIN {Versions} v ON v.id = s.formVersionId AND v.formId = s.formId
 WHERE s.id = @0 AND s.formId = @1 AND s.siteRootKey = @2", submissionId, formId, access.SiteRootKey);
+        if (count != 1 || !LockLead(scope, access, leadId))
+            return FormOperationStatus.NotFound;
         InqivoLeadDto? lead = ReadLead(scope, access, leadId);
-        if (count != 1 || lead is null)
+        if (lead is null)
             return FormOperationStatus.NotFound;
         if (!ValidLead(lead))
             return FormOperationStatus.InvalidStoredDefinition;
@@ -242,4 +247,212 @@ WHERE l.id = @0 AND l.siteRootKey = @1 AND (l.contactId IS NULL OR c.id IS NOT N
         if (access.SiteRootKey == Guid.Empty || access.ActorKey == Guid.Empty)
             throw new ArgumentException("A verified site and actor are required.", nameof(access));
     }
+
+
+    public FormPage<InqivoContactDto> ListContacts(FormSiteAccess access, int page, int size, string search)
+    {
+        CheckAccess(access);
+        var sql = new Sql($@"SELECT * FROM {Contacts} WHERE siteRootKey = @0
+AND LOWER(displayName) LIKE LOWER(@1) ESCAPE '~' ORDER BY displayName, id", access.SiteRootKey, SearchPattern(search));
+        using IScope scope = scopeProvider.CreateScope();
+        Page<InqivoContactDto> rows = scope.Database.Page<InqivoContactDto>(page, size, sql);
+        scope.Complete();
+        return new(rows.TotalItems, rows.Items);
+    }
+
+    public FormPage<InqivoLeadDto> ListLeads(FormSiteAccess access, int page, int size, string search, LeadStatus? status)
+    {
+        CheckAccess(access);
+        var sql = new Sql($@"SELECT l.* FROM {Leads} l LEFT JOIN {Contacts} c ON c.id = l.contactId AND c.siteRootKey = l.siteRootKey
+WHERE l.siteRootKey = @0 AND (l.contactId IS NULL OR c.id IS NOT NULL)
+AND l.status BETWEEN 0 AND 4 AND l.revision > 0 AND LOWER(l.displayName) LIKE LOWER(@1) ESCAPE '~'", access.SiteRootKey, SearchPattern(search));
+        if (status.HasValue)
+            sql.Append("AND l.status = @0", (int)status.Value);
+        sql.Append("ORDER BY l.updatedUtc DESC, l.id");
+        using IScope scope = scopeProvider.CreateScope();
+        Page<InqivoLeadDto> rows = scope.Database.Page<InqivoLeadDto>(page, size, sql);
+        scope.Complete();
+        return new(rows.TotalItems, rows.Items);
+    }
+
+    public FormResult<InqivoContactDto> UpdateContact(FormSiteAccess access, Guid id, DateTime expectedUpdatedUtc,
+        string displayName, string? email, string? phone)
+    {
+        CheckAccess(access);
+        if (!ValidText(displayName, 200) || !ValidOptionalText(email, 254) || !ValidOptionalText(phone, 50)
+            || expectedUpdatedUtc == default || id == Guid.Empty)
+            return new(FormOperationStatus.Invalid);
+        using IScope scope = scopeProvider.CreateScope();
+        if (!LockContact(scope, access, id))
+            return new(FormOperationStatus.NotFound);
+        var row = ReadContact(scope, access, id);
+        if (row is null)
+            return new(FormOperationStatus.NotFound);
+        if (row.UpdatedUtc.Ticks != expectedUpdatedUtc.Ticks)
+            return new(FormOperationStatus.Conflict);
+
+        // Use the persisted timestamp as a concurrency token; advance by at least a representable
+        // SQL Server datetime increment, and round-trip the stored value for the next request.
+        DateTime now = DateTime.UtcNow;
+        if (row.UpdatedUtc > DateTime.MaxValue.AddSeconds(-1))
+            return new(FormOperationStatus.InvalidStoredDefinition);
+        DateTime next = now > row.UpdatedUtc.AddMilliseconds(10) ? now : row.UpdatedUtc.AddMilliseconds(10);
+        int updated = scope.Database.Execute($@"UPDATE {Contacts}
+SET displayName = @0, email = @1, phone = @2, updatedUtc = @3 WHERE id = @4 AND siteRootKey = @5",
+            displayName.Trim(), OptionalText(email), OptionalText(phone), next, id, access.SiteRootKey);
+        if (updated != 1)
+            return new(FormOperationStatus.Conflict);
+        var saved = ReadContact(scope, access, id);
+        if (saved is null)
+            return new(FormOperationStatus.InvalidStoredDefinition);
+        scope.Complete();
+        return new(FormOperationStatus.Success, saved);
+    }
+
+    public FormResult<InqivoLeadDto> UpdateLead(FormSiteAccess access, Guid id, int expectedRevision,
+        string displayName, Guid? contactId, LeadStatus status)
+    {
+        CheckAccess(access);
+        if (!ValidText(displayName, 200) || contactId == Guid.Empty || id == Guid.Empty || expectedRevision < 1
+            || !Enum.IsDefined(status))
+            return new(FormOperationStatus.Invalid);
+        using IScope scope = scopeProvider.CreateScope();
+        // Contact first: contact erasure cannot race a new attachment. No form lock is needed here.
+        if (contactId is Guid contact && !LockContact(scope, access, contact))
+            return new(FormOperationStatus.NotFound);
+        if (!LockLead(scope, access, id))
+            return new(FormOperationStatus.NotFound);
+
+        var row = ReadLead(scope, access, id);
+        if (row is null)
+            return new(FormOperationStatus.NotFound);
+        if (!ValidLead(row) || row.Revision == int.MaxValue)
+            return new(FormOperationStatus.InvalidStoredDefinition);
+        if (row.Revision != expectedRevision)
+            return new(FormOperationStatus.Conflict);
+
+        int previous = row.Status;
+        DateTime now = DateTime.UtcNow;
+        int updated = scope.Database.Execute($@"UPDATE {Leads}
+SET displayName = @0, contactId = @1, status = @2, revision = revision + 1, updatedUtc = @3
+WHERE id = @4 AND siteRootKey = @5 AND revision = @6",
+            displayName.Trim(), contactId, (int)status, now, id, access.SiteRootKey, expectedRevision);
+        if (updated != 1)
+            return new(FormOperationStatus.Conflict);
+        row.DisplayName = displayName.Trim();
+        row.ContactId = contactId;
+        row.Status = (int)status;
+        row.Revision++;
+        row.UpdatedUtc = now;
+        if (previous != row.Status)
+            AppendActivity(scope, access, row, LeadActivityKind.StatusChanged, previous, now);
+        scope.Complete();
+        return new(FormOperationStatus.Success, row);
+    }
+
+    public FormResult<FormPage<LeadSubmissionRow>> ListAssociations(FormSiteAccess access, Guid leadId, int page, int size)
+    {
+        CheckAccess(access);
+        using IScope scope = scopeProvider.CreateScope();
+        if (ReadLead(scope, access, leadId) is not { } lead || !ValidLead(lead))
+            return new(FormOperationStatus.NotFound);
+        var sql = new Sql($@"SELECT s.id AS SubmissionId, s.formId AS FormId, v.displayName AS FormName, s.acceptedUtc AS AcceptedUtc
+FROM {Associations} a INNER JOIN {Submissions} s ON s.id = a.submissionId AND s.siteRootKey = a.siteRootKey
+INNER JOIN {Forms} f ON f.id = s.formId AND f.siteRootKey = s.siteRootKey
+INNER JOIN {Versions} v ON v.id = s.formVersionId AND v.formId = s.formId
+INNER JOIN {Leads} l ON l.id = a.leadId AND l.siteRootKey = a.siteRootKey
+WHERE a.leadId = @0 AND a.siteRootKey = @1 ORDER BY s.acceptedUtc DESC, s.id", leadId, access.SiteRootKey);
+        Page<LeadSubmissionRow> rows = scope.Database.Page<LeadSubmissionRow>(page, size, sql);
+        scope.Complete();
+        return new(FormOperationStatus.Success, new(rows.TotalItems, rows.Items));
+    }
+
+    public FormOperationStatus UnlinkSubmission(FormSiteAccess access, Guid leadId, Guid formId, Guid submissionId)
+    {
+        CheckAccess(access);
+        if (leadId == Guid.Empty || formId == Guid.Empty || submissionId == Guid.Empty)
+            return FormOperationStatus.Invalid;
+        using IScope scope = scopeProvider.CreateScope();
+        // Same order as link and submission erasure: form fence, then lead fence.
+        int locked = scope.Database.Execute($"UPDATE {Forms} SET revision = revision WHERE id = @0 AND siteRootKey = @1",
+            formId, access.SiteRootKey);
+        if (locked != 1 || !LockLead(scope, access, leadId))
+            return FormOperationStatus.NotFound;
+        if (ReadLead(scope, access, leadId) is not { } lead || !ValidLead(lead))
+            return FormOperationStatus.NotFound;
+        int count = scope.Database.ExecuteScalar<int>($@"SELECT COUNT(*) FROM {Submissions} s
+INNER JOIN {Forms} f ON f.id = s.formId AND f.siteRootKey = s.siteRootKey
+INNER JOIN {Versions} v ON v.id = s.formVersionId AND v.formId = s.formId
+WHERE s.id = @0 AND s.formId = @1 AND s.siteRootKey = @2", submissionId, formId, access.SiteRootKey);
+        if (count != 1)
+            return FormOperationStatus.NotFound;
+        int removed = scope.Database.Execute($"DELETE FROM {Associations} WHERE leadId = @0 AND siteRootKey = @1 AND submissionId = @2",
+            leadId, access.SiteRootKey, submissionId);
+        if (removed != 1)
+            return FormOperationStatus.NotFound;
+        scope.Complete();
+        return FormOperationStatus.Success;
+    }
+
+    public FormOperationStatus DeleteLead(FormSiteAccess access, Guid id, int expectedRevision)
+    {
+        CheckAccess(access);
+        if (id == Guid.Empty || expectedRevision < 1)
+            return FormOperationStatus.Invalid;
+        using IScope scope = scopeProvider.CreateScope();
+        if (!LockLead(scope, access, id))
+            return FormOperationStatus.NotFound;
+        var row = ReadLead(scope, access, id);
+        if (row is null)
+            return FormOperationStatus.NotFound;
+        if (row.Revision != expectedRevision)
+            return FormOperationStatus.Conflict;
+
+        // Verified owner; remove only dependent identity links and operational activity.
+        // The lead fence serializes against linking and status updates. No submission or contact is deleted.
+        scope.Database.Execute($"DELETE FROM {Associations} WHERE leadId = @0", id);
+        scope.Database.Execute($"DELETE FROM {Activity} WHERE leadId = @0", id);
+        if (scope.Database.Execute($"DELETE FROM {Leads} WHERE id = @0 AND siteRootKey = @1", id, access.SiteRootKey) != 1)
+            return FormOperationStatus.Conflict;
+        scope.Complete();
+        return FormOperationStatus.Success;
+    }
+
+    public FormOperationStatus DeleteContact(FormSiteAccess access, Guid id, DateTime expectedUpdatedUtc)
+    {
+        CheckAccess(access);
+        if (id == Guid.Empty || expectedUpdatedUtc == default)
+            return FormOperationStatus.Invalid;
+        using IScope scope = scopeProvider.CreateScope();
+        if (!LockContact(scope, access, id))
+            return FormOperationStatus.NotFound;
+        var contact = ReadContact(scope, access, id);
+        if (contact is null)
+            return FormOperationStatus.NotFound;
+        if (contact.UpdatedUtc.Ticks != expectedUpdatedUtc.Ticks ||
+            scope.Database.ExecuteScalar<int>($"SELECT COUNT(*) FROM {Leads} WHERE contactId = @0", id) != 0)
+            return FormOperationStatus.Conflict;
+        if (scope.Database.Execute($"DELETE FROM {Contacts} WHERE id = @0 AND siteRootKey = @1", id, access.SiteRootKey) != 1)
+            return FormOperationStatus.Conflict;
+        scope.Complete();
+        return FormOperationStatus.Success;
+    }
+
+    private static bool LockContact(IScope scope, FormSiteAccess access, Guid id) =>
+        scope.Database.Execute($"UPDATE {Contacts} SET updatedUtc = updatedUtc WHERE id = @0 AND siteRootKey = @1", id, access.SiteRootKey) == 1;
+
+    private static bool LockLead(IScope scope, FormSiteAccess access, Guid id) =>
+        scope.Database.Execute($"UPDATE {Leads} SET revision = revision WHERE id = @0 AND siteRootKey = @1", id, access.SiteRootKey) == 1;
+
+    private static string SearchPattern(string value) =>
+        "%" + value.Replace("~", "~~", StringComparison.Ordinal).Replace("%", "~%", StringComparison.Ordinal)
+            .Replace("_", "~_", StringComparison.Ordinal).Replace("[", "~[", StringComparison.Ordinal) + "%";
+}
+
+internal sealed class LeadSubmissionRow
+{
+    public Guid SubmissionId { get; set; }
+    public Guid FormId { get; set; }
+    public string FormName { get; set; } = string.Empty;
+    public DateTime AcceptedUtc { get; set; }
 }

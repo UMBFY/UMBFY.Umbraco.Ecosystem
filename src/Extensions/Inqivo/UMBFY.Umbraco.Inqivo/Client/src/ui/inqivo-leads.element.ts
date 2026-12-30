@@ -1,0 +1,146 @@
+import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
+import { css, html, customElement, state, nothing } from "@umbraco-cms/backoffice/external/lit";
+import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
+import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
+import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
+import { FormsError, type SiteRoot } from "../api/inqivo-forms.js";
+import { InqivoLeadsApi, leadError, leadStatuses, statusLabel, type LeadCapabilities, type LeadRecordKind, type ContactSummary, type LeadRecord, type LeadStatus } from "../api/inqivo-leads.js";
+import { INQIVO_LEAD_RECORD_MODAL } from "./inqivo-lead-record.modal.token.js";
+
+const SIZE = 20, ROOT_SIZE = 100;
+const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+@customElement("umbfy-inqivo-leads")
+export class InqivoLeadsElement extends UmbLitElement {
+  @state() private _sites: SiteRoot[] = [];
+  @state() private _sitePage = 1;
+  @state() private _siteTotal = 0;
+  @state() private _root = "";
+  @state() private _kind: LeadRecordKind = "opportunities";
+  @state() private _search = "";
+  @state() private _status: LeadStatus | "" = "";
+  @state() private _items: (LeadRecord | ContactSummary)[] = [];
+  @state() private _cap?: LeadCapabilities;
+  @state() private _page = 1;
+  @state() private _total = 0;
+  @state() private _busy = false;
+  @state() private _error = "";
+  #request?: AbortController;
+  #sidebar?: AbortController;
+
+  override connectedCallback(): void { super.connectedCallback(); void this.#loadSites(1); }
+  override disconnectedCallback(): void {
+    this.#request?.abort(); this.#sidebar?.abort(); this._items = []; this._sites = [];
+    this._root = ""; this._search = ""; this._cap = undefined;
+    super.disconnectedCallback();
+  }
+  #begin() {
+    this.#request?.abort(); this.#sidebar?.abort(); this.#sidebar = undefined;
+    const request = new AbortController(); this.#request = request;
+    this._busy = true; this._items = []; this._total = 0; this._cap = undefined; this._error = "";
+    return request;
+  }
+  #current(request: AbortController) { return this.isConnected && this.#request === request && !request.signal.aborted; }
+  async #api(signal: AbortSignal) {
+    const auth = await this.getContext(UMB_AUTH_CONTEXT); signal.throwIfAborted();
+    if (!auth) throw new FormsError("unauthorized");
+    return new InqivoLeadsApi(auth.getOpenApiConfiguration());
+  }
+  async #read(api: InqivoLeadsApi, request: AbortController) {
+    const cap = await api.access(this._root, request.signal);
+    const result = this._kind === "contacts"
+      ? await api.contacts(this._root, this._page, SIZE, this._search.trim(), request.signal)
+      : await api.leads(this._root, this._page, SIZE, this._search.trim(), this._status || null, request.signal);
+    if (this.#current(request)) { this._cap = cap; this._items = result.items; this._total = result.total; }
+  }
+  #failed(request: AbortController, error: unknown) {
+    if (!this.#current(request)) return;
+    this._items = []; this._cap = undefined; this._total = 0; this._error = leadError(error);
+    if (error instanceof FormsError && (error.kind === "forbidden" || error.kind === "unauthorized")) {
+      this._sites = []; this._root = ""; this._siteTotal = 0; this._search = "";
+    }
+  }
+  async #loadSites(page: number) {
+    const request = this.#begin(); this._sites = []; this._siteTotal = 0; this._search = "";
+    try {
+      const api = await this.#api(request.signal);
+      const result = await api.sites(page, ROOT_SIZE, request.signal);
+      if (!this.#current(request)) return;
+      this._sites = result.items; this._sitePage = page; this._siteTotal = result.total;
+      this._root = result.items.some(site => site.key === this._root) ? this._root : result.items[0]?.key ?? "";
+      this._page = 1;
+      if (this._root) await this.#read(api, request);
+    } catch (error) { this.#failed(request, error); }
+    finally { if (this.#current(request)) this._busy = false; }
+  }
+  async #load(root = this._root, page = 1) {
+    if (!this._sites.some(site => site.key === root)) return;
+    const request = this.#begin();
+    if (root !== this._root) { this._search = ""; this._status = ""; }
+    this._root = root; this._page = page;
+    try { await this.#read(await this.#api(request.signal), request); }
+    catch (error) { this.#failed(request, error); }
+    finally { if (this.#current(request)) this._busy = false; }
+  }
+  async #open(id?: string) {
+    if (!this._root || this._busy || (!id && !this._cap?.canManage) || this.#sidebar) return;
+    const owner = new AbortController(); this.#sidebar = owner;
+    try {
+      await umbOpenModal(this, INQIVO_LEAD_RECORD_MODAL, { data: { root: this._root, kind: this._kind, id, ownerSignal: owner.signal } });
+    } catch { /* Refresh even when a mutation was interrupted or the modal was dismissed. */ }
+    finally {
+      if (this.#sidebar === owner && !owner.signal.aborted && this.isConnected) {
+        this.#sidebar = undefined; owner.abort(); void this.#load(this._root, 1);
+      }
+    }
+  }
+  override render() {
+    const contacts = this._kind === "contacts";
+    return html`<section class="page" aria-label="Leads and contacts" data-testid="inqivo-leads">
+      <header class="heading"><div><h1>Leads</h1><p class="muted">Manage opportunities and contacts for the selected site.</p></div>
+        ${this._cap?.canManage ? html`<uui-button look="primary" color="positive" label=${contacts ? "Create contact" : "Create lead"} ?disabled=${this._busy} @click=${() => void this.#open()}>${contacts ? "Create contact" : "Create lead"}</uui-button>` : nothing}
+      </header>
+      <uui-box>
+        <div class="toolbar">
+          <label>Site <select aria-label="Site" .value=${this._root} ?disabled=${this._busy || !this._sites.length} @change=${(e: Event) => void this.#load((e.target as HTMLSelectElement).value)}>${this._sites.map(s => html`<option value=${s.key} ?selected=${s.key === this._root}>${s.name}</option>`)}</select></label>
+          ${this._siteTotal > ROOT_SIZE ? html`<uui-button label="Previous sites" ?disabled=${this._sitePage === 1 || this._busy} @click=${() => void this.#loadSites(this._sitePage - 1)}>Previous sites</uui-button><uui-button label="Next sites" ?disabled=${this._sitePage * ROOT_SIZE >= this._siteTotal || this._busy} @click=${() => void this.#loadSites(this._sitePage + 1)}>Next sites</uui-button>` : nothing}
+          <uui-button label="Refresh" look="secondary" ?disabled=${this._busy} @click=${() => void this.#loadSites(this._sitePage)}>Refresh</uui-button>
+        </div>
+        <div class="tabs" role="group" aria-label="Record type">
+          <uui-button label="Leads" look=${contacts ? "secondary" : "primary"} ?disabled=${this._busy} @click=${() => { this._kind = "opportunities"; this._search = ""; void this.#load(); }}>Leads</uui-button>
+          <uui-button label="Contacts" look=${contacts ? "primary" : "secondary"} ?disabled=${this._busy} @click=${() => { this._kind = "contacts"; this._search = ""; void this.#load(); }}>Contacts</uui-button>
+        </div>
+        ${this._root ? html`<form class="toolbar" @submit=${(e: SubmitEvent) => { e.preventDefault(); void this.#load(); }}>
+          <label class="search">Search by name<input maxlength="200" .value=${this._search} @input=${(e: Event) => this._search = (e.target as HTMLInputElement).value} ?disabled=${this._busy}></label>
+          ${contacts ? nothing : html`<label>Status<select .value=${this._status} @change=${(e: Event) => this._status = (e.target as HTMLSelectElement).value as LeadStatus | ""} ?disabled=${this._busy}><option value="">All statuses</option>${leadStatuses.map(s => html`<option value=${s} ?selected=${s === this._status}>${statusLabel(s)}</option>`)}</select></label>`}
+          <button type="submit" class="apply" ?disabled=${this._busy}>Apply filters</button>
+        </form>` : nothing}
+      </uui-box>
+      ${this._busy ? html`<uui-box><p role="status"><uui-loader></uui-loader> Loading…</p></uui-box>` : this._error ? html`<uui-box><p role="alert">${this._error}</p></uui-box>` : !this._root ? html`<uui-box><p>No authorized site is available.</p></uui-box>` : html`
+        <uui-box><div class="results"><h2>${contacts ? "Contacts" : "Leads"} <span class="muted">(${this._total})</span></h2></div>
+          ${this._items.length ? html`<div class="table"><table><thead><tr><th>Name</th>${contacts ? nothing : html`<th>Status</th>`}<th>Updated</th><th></th></tr></thead>
+          <tbody>${this._items.map(item => html`<tr><td><button class="record" type="button" @click=${() => void this.#open(item.id)}>${item.displayName}</button></td>
+            ${"status" in item ? html`<td><span class="status ${item.status}">${statusLabel(item.status)}</span></td>` : nothing}
+            <td>${date.format(new Date(item.updatedUtc))}</td><td><uui-button label="Open details" look="secondary" @click=${() => void this.#open(item.id)}>Details</uui-button></td></tr>`)}</tbody></table></div>` : html`<p class="muted">No ${contacts ? "contacts" : "leads"} match the current filters.</p>`}
+          ${this._total > SIZE ? html`<div class="pager"><uui-button label="Previous page" ?disabled=${this._page === 1} @click=${() => void this.#load(this._root, this._page - 1)}>Previous</uui-button><span>Page ${this._page}</span><uui-button label="Next page" ?disabled=${this._page * SIZE >= this._total} @click=${() => void this.#load(this._root, this._page + 1)}>Next</uui-button></div>` : nothing}
+        </uui-box>`}
+    </section>`;
+  }
+  static override styles = [UmbTextStyles, css`
+    :host { display:block; width:100%; min-width:0; }
+    .page { display:grid; gap:var(--uui-size-space-4); padding:var(--uui-size-space-5); color:var(--uui-color-text); }
+    .heading,.toolbar,.tabs,.pager,.results { display:flex; align-items:center; gap:var(--uui-size-space-3); flex-wrap:wrap; }
+    .heading { justify-content:space-between; } h1,h2,p { margin:0; } h1 { font-size:1.6rem; } h2 { font-size:1.1rem; }
+    .muted { color:var(--uui-color-text-alt); } .tabs,.toolbar + .toolbar { margin-top:var(--uui-size-space-4); }
+    .toolbar { align-items:end; margin-top:var(--uui-size-space-2); } label { display:grid; gap:4px; }
+    input,select { font:inherit; color:inherit; background:var(--uui-color-surface); border:1px solid var(--uui-color-border); border-radius:var(--uui-border-radius); padding:8px; max-width:100%; }
+    .apply { padding:8px 14px; border:1px solid var(--uui-color-border); border-radius:var(--uui-border-radius); background:var(--uui-color-surface); color:inherit; cursor:pointer; font:inherit; } .search { flex:1; min-width:200px; } .table { overflow:auto; margin-top:var(--uui-size-space-3); }
+    table { width:100%; border-collapse:collapse; text-align:start; } th,td { padding:12px; border-bottom:1px solid var(--uui-color-divider); text-align:start; }
+    .record { background:none; border:0; color:var(--uui-color-interactive); cursor:pointer; text-align:start; padding:0; font:inherit; font-weight:600; overflow-wrap:anywhere; }
+    .status { border:1px solid var(--uui-color-border); border-radius:999px; padding:4px 10px; white-space:nowrap; }
+    .won { color:var(--uui-color-positive); } .lost { color:var(--uui-color-danger); } .pager { justify-content:flex-end; margin-top:12px; }
+  `];
+}
+declare global { interface HTMLElementTagNameMap { "umbfy-inqivo-leads": InqivoLeadsElement; } }
+export default InqivoLeadsElement;
+export { InqivoLeadsElement as element };

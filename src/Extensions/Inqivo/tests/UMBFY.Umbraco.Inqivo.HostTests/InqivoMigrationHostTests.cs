@@ -2,6 +2,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
 using NPoco;
 using UMBFY.Umbraco.Inqivo.Application.Forms;
+using UMBFY.Umbraco.Inqivo.Application.Leads;
 using UMBFY.Umbraco.Inqivo.Application.Submissions;
 using UMBFY.Umbraco.Inqivo.Application.Workflows;
 using UMBFY.Umbraco.Inqivo.Domain.Forms;
@@ -117,6 +118,104 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         Assert.Equal(contact.Id, Success(store.GetContact(access, contact.Id)).Id);
         Assert.Equal(lead.Id, Success(store.GetLead(access, lead.Id)).Id);
         AssertWorkflowRecords(queued.ExecutionId, 0);
+    }
+
+    [Fact]
+    public void LeadManagement_SearchAndEditAreScoped_AndErasurePreservesIndependentData()
+    {
+        QueuedWorkflow queued = CreateQueuedWorkflow();
+        FormSiteAccess access = queued.Access;
+        FormSiteAccess foreign = NewAccess();
+        using IServiceScope services = host.Services.CreateScope();
+        var store = services.ServiceProvider.GetRequiredService<NPocoLeadStore>();
+        var contact = Success(store.CreateContact(access, "Contact 100%_sample", "initial@example.invalid", null));
+        _ = Success(store.CreateContact(access, "Contact 100XXsample", null, null));
+        var other = Success(store.CreateContact(foreign, "Foreign contact 100%_sample", null, null));
+        Assert.Equal(contact.Id, Assert.Single(store.ListContacts(access, 1, 20, "%_").Items).Id);
+        Assert.DoesNotContain(store.ListContacts(access, 1, 20, "").Items, item => item.Id == other.Id);
+
+        Assert.Equal(FormOperationStatus.NotFound, store.UpdateContact(foreign, contact.Id, contact.UpdatedUtc, "Not allowed", null, null).Status);
+        var edited = Success(store.UpdateContact(access, contact.Id, contact.UpdatedUtc, "Edited Contact", "new@example.invalid", "123"));
+        Assert.Equal("new@example.invalid", edited.Email);
+        Assert.Equal(FormOperationStatus.Conflict, store.UpdateContact(access, contact.Id, contact.UpdatedUtc, "Stale", null, null).Status);
+        var lead = Success(store.CreateLead(access, "Original lead", contact.Id));
+        Assert.Equal(FormOperationStatus.NotFound, store.UpdateLead(access, lead.Id, lead.Revision, "Invalid", other.Id, LeadStatus.Won).Status);
+        Assert.Equal(FormOperationStatus.Conflict, store.DeleteContact(access, contact.Id, edited.UpdatedUtc));
+        lead = Success(store.UpdateLead(access, lead.Id, lead.Revision, "Qualified opportunity", contact.Id, LeadStatus.Qualified));
+        Assert.Equal((int)LeadStatus.Qualified, lead.Status);
+        Assert.Equal(lead.Id, Assert.Single(store.ListLeads(access, 1, 20, "qualified", LeadStatus.Qualified).Items).Id);
+        Assert.Empty(store.ListLeads(access, 1, 20, "", LeadStatus.New).Items);
+        Assert.Empty(store.ListLeads(foreign, 1, 20, "", null).Items);
+        Assert.Equal(new[] { 2, 1 }, store.History(access, lead.Id, 1, 20).Items.Select(item => item.Revision));
+        Assert.Equal(FormOperationStatus.Conflict, store.DeleteLead(access, lead.Id, 1));
+        Assert.Equal(FormOperationStatus.NotFound, store.DeleteLead(foreign, lead.Id, lead.Revision));
+
+        Assert.Equal(FormOperationStatus.Success, store.LinkSubmission(access, lead.Id, queued.Attempt.FormId, queued.Receipt.Id));
+        Assert.Equal(queued.Receipt.Id, Assert.Single(Success(store.ListAssociations(access, lead.Id, 1, 20)).Items).SubmissionId);
+        Assert.Equal(FormOperationStatus.NotFound, store.ListAssociations(foreign, lead.Id, 1, 20).Status);
+        Assert.Equal(FormOperationStatus.NotFound, store.UnlinkSubmission(foreign, lead.Id, queued.Attempt.FormId, queued.Receipt.Id));
+        Assert.Equal(FormOperationStatus.Success, store.UnlinkSubmission(access, lead.Id, queued.Attempt.FormId, queued.Receipt.Id));
+        Assert.Equal(0, CountAssociations(queued.Receipt.Id));
+        Assert.Equal(FormOperationStatus.Success, store.LinkSubmission(access, lead.Id, queued.Attempt.FormId, queued.Receipt.Id));
+
+        Assert.Equal(FormOperationStatus.Success, store.DeleteLead(access, lead.Id, lead.Revision));
+        Assert.Equal(FormOperationStatus.NotFound, store.GetLead(access, lead.Id).Status);
+        Assert.Equal(0, CountAssociations(queued.Receipt.Id));
+        Assert.Empty(store.History(access, lead.Id, 1, 20).Items);
+        Assert.Equal(queued.Receipt.Id, Assert.Single(ReadSubmissions(queued.Attempt.FormId)).Id);
+        AssertWorkflowRecords(queued.ExecutionId, 1);
+        Assert.Single(ReadConsents(queued.Receipt.Id));
+        Assert.Equal(edited.Id, Success(store.GetContact(access, contact.Id)).Id);
+        Assert.Equal(FormOperationStatus.NotFound, store.DeleteContact(foreign, contact.Id, edited.UpdatedUtc));
+        Assert.Equal(FormOperationStatus.Conflict, store.DeleteContact(access, contact.Id, contact.UpdatedUtc));
+        Assert.Equal(FormOperationStatus.Success, store.DeleteContact(access, contact.Id, edited.UpdatedUtc));
+        Assert.Equal(FormOperationStatus.NotFound, store.GetContact(access, contact.Id).Status);
+    }
+
+    [Fact]
+    public async Task LeadManagement_ApplicationRequiresIndependentGrantsAndSubmissionRead()
+    {
+        FormSiteAccess access = NewAccess();
+        var grants = new LeadGrants(access);
+        var submissions = new LeadSubmissionGrant(null);
+        var management = new LeadManagement(grants, submissions);
+        int executed = 0;
+        FormOperationStatus Operation(FormSiteAccess _) { executed++; return FormOperationStatus.Success; }
+        Assert.Equal(FormOperationStatus.Forbidden, await management.ExecuteStatusAsync(access.SiteRootKey, LeadGrant.Manage, false, Operation, default));
+        Assert.Equal(FormOperationStatus.Forbidden, await management.ExecuteStatusAsync(access.SiteRootKey, LeadGrant.Delete, false, Operation, default));
+        Assert.Equal(FormOperationStatus.Forbidden, await management.ExecuteStatusAsync(access.SiteRootKey, LeadGrant.View, true, Operation, default));
+        grants.Manage = true;
+        Assert.Equal(FormOperationStatus.Success, await management.ExecuteStatusAsync(access.SiteRootKey, LeadGrant.Manage, false, Operation, default));
+        Assert.Equal(FormOperationStatus.Forbidden, await management.ExecuteStatusAsync(access.SiteRootKey, LeadGrant.Manage, true, Operation, default));
+        submissions.Access = new(access.SiteRootKey, Guid.NewGuid());
+        Assert.Equal(FormOperationStatus.Forbidden, await management.ExecuteStatusAsync(access.SiteRootKey, LeadGrant.Manage, true, Operation, default));
+        submissions.Access = access;
+        Assert.Equal(FormOperationStatus.Success, await management.ExecuteStatusAsync(access.SiteRootKey, LeadGrant.Manage, true, Operation, default));
+        grants.Manage = false;
+        grants.Delete = true;
+        Assert.Equal(FormOperationStatus.Success, await management.ExecuteStatusAsync(access.SiteRootKey, LeadGrant.Delete, false, Operation, default));
+        Assert.Equal(FormOperationStatus.Forbidden, await management.ExecuteStatusAsync(access.SiteRootKey, LeadGrant.Manage, false, Operation, default));
+        grants.View = false;
+        Assert.Equal(FormOperationStatus.Forbidden, await management.ExecuteStatusAsync(access.SiteRootKey, LeadGrant.Delete, false, Operation, default));
+        Assert.Equal(3, executed);
+    }
+
+    private sealed class LeadGrants(FormSiteAccess access) : ILeadAccessResolver
+    {
+        public bool View { get; set; } = true;
+        public bool Manage { get; set; }
+        public bool Delete { get; set; }
+        public bool CanView() => View;
+        public Task<FormSiteAccess?> ResolveAsync(Guid root, LeadGrant grant, CancellationToken ct) =>
+            Task.FromResult<FormSiteAccess?>(root == access.SiteRootKey && View &&
+                (grant == LeadGrant.View || grant == LeadGrant.Manage && Manage || grant == LeadGrant.Delete && Delete) ? access : null);
+    }
+
+    private sealed class LeadSubmissionGrant(FormSiteAccess? access) : ISubmissionAccessResolver
+    {
+        public FormSiteAccess? Access { get; set; } = access;
+        public bool CanRead() => Access is not null;
+        public Task<FormSiteAccess?> ResolveReadAsync(Guid root, CancellationToken ct) => Task.FromResult(Access);
     }
 
     [Fact]
@@ -607,6 +706,11 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
 
         IConfiguration configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
+            [LeadAccessResolver.ViewGroupKeysPath + ":0"] = allowed.Groups.Single().Key.ToString(),
+            [LeadAccessResolver.ViewGroupKeysPath + ":1"] = deniedBrowse.Groups.Single().Key.ToString(),
+            [LeadAccessResolver.ViewGroupKeysPath + ":2"] = deniedSection.Groups.Single().Key.ToString(),
+            [LeadAccessResolver.ManageGroupKeysPath + ":0"] = allowed.Groups.Single().Key.ToString(),
+            [LeadAccessResolver.DeleteGroupKeysPath + ":0"] = allowed.Groups.Single().Key.ToString(),
             [WorkflowAccessResolver.ViewGroupKeysPath + ":0"] = allowed.Groups.Single().Key.ToString(),
             [WorkflowAccessResolver.ManageGroupKeysPath + ":0"] = allowed.Groups.Single().Key.ToString(),
             [WorkflowAccessResolver.ViewGroupKeysPath + ":1"] = deniedSection.Groups.Single().Key.ToString(),
@@ -617,6 +721,19 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
             [WorkflowDiagnosticsAccessResolver.GroupKeysPath + ":1"] = deniedSection.Groups.Single().Key.ToString(),
             [WorkflowDiagnosticsAccessResolver.GroupKeysPath + ":2"] = deniedBrowse.Groups.Single().Key.ToString(),
         }).Build();
+        var leadAccess = new LeadAccessResolver(accessor, configuration, resolver);
+        Assert.Equal(resolved, await leadAccess.ResolveAsync(rootA.Key, LeadGrant.View, default));
+        Assert.Equal(resolved, await leadAccess.ResolveAsync(rootA.Key, LeadGrant.Manage, default));
+        Assert.Equal(resolved, await leadAccess.ResolveAsync(rootA.Key, LeadGrant.Delete, default));
+        Assert.Null(await leadAccess.ResolveAsync(rootB.Key, LeadGrant.View, default));
+        configuration[LeadAccessResolver.ManageGroupKeysPath + ":0"] = Guid.NewGuid().ToString();
+        Assert.Null(await leadAccess.ResolveAsync(rootA.Key, LeadGrant.Manage, default));
+        Assert.Equal(resolved, await leadAccess.ResolveAsync(rootA.Key, LeadGrant.Delete, default));
+        configuration[LeadAccessResolver.ViewGroupKeysPath + ":0"] = "invalid";
+        Assert.Null(await leadAccess.ResolveAsync(rootA.Key, LeadGrant.Delete, default));
+        configuration[LeadAccessResolver.ViewGroupKeysPath + ":0"] = allowed.Groups.Single().Key.ToString();
+        configuration[LeadAccessResolver.DeleteGroupKeysPath + ":0"] = Guid.NewGuid().ToString();
+        Assert.Null(await leadAccess.ResolveAsync(rootA.Key, LeadGrant.Delete, default));
         var workflows = new WorkflowAccessResolver(accessor, configuration, resolver);
         var diagnostics = new WorkflowDiagnosticsAccessResolver(accessor, configuration, workflows);
         Assert.Equal(resolved, await diagnostics.ResolveAsync(rootA.Key, default));
@@ -641,11 +758,13 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         configuration[WorkflowAccessResolver.ViewGroupKeysPath + ":0"] = allowed.Groups.Single().Key.ToString();
 
         accessor.BackOfficeSecurity = new TestSecurity(deniedSection);
+        Assert.Null(await leadAccess.ResolveAsync(rootA.Key, LeadGrant.View, default));
         Assert.Null(await diagnostics.ResolveAsync(rootA.Key, default));
         Assert.Null(await workflows.ResolveViewAsync(rootA.Key, default));
         Assert.Null(await workflows.ResolveManageAsync(rootA.Key, default));
         Assert.Null(await resolver.ResolveAsync(rootA.Key));
         accessor.BackOfficeSecurity = new TestSecurity(deniedBrowse);
+        Assert.Null(await leadAccess.ResolveAsync(rootA.Key, LeadGrant.View, default));
         Assert.Null(await diagnostics.ResolveAsync(rootA.Key, default));
         Assert.Null(await workflows.ResolveViewAsync(rootA.Key, default));
         Assert.Null(await workflows.ResolveManageAsync(rootA.Key, default));

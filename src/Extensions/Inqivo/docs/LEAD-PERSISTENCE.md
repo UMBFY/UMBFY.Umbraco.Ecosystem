@@ -24,3 +24,6 @@ Individual submission erasure retains the independent deletion grant and existin
 ## Validation and next gates
 
 Host tests cover fresh schema, upgrade/replay, site isolation, duplicate contact independence, bounded status revisions, metadata activity, association uniqueness/FKs, rollback of lead and erasure transactions and concurrent link/erasure. CI uses the existing Umbraco 17/18 and SQLite/SQL Server matrix. The create-lead workflow descriptor remains metadata-only; no production invocation. Assignment, follow-up, notes, reviewed merging, privacy operations, independent lead permissions and native sidebar/management screens require subsequent approval.
+
+
+INQ-07B activates the separately owner-approved [management contract](LEAD-MANAGEMENT.md) with independent permissions and confirmed manual privacy operations. The internal schema stays unchanged; automated matching, merging, delivery and retention remain disabled.
