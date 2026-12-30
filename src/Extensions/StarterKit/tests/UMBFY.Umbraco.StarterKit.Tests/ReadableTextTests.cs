@@ -159,6 +159,18 @@ public sealed class ReadableTextTests
         Assert.True(ColorMath.Contrast(p.OnPrimary, p.Primary) >= 4.5);
     }
 
+    [Fact]
+    public void InvertedPanel_TakesTheDarkSurfaceTextColoursBack_FromABlocksLightBackground()
+    {
+        int at = Css.IndexOf(".umbfy-on-dark.umbfy-cd--panel.umbfy-cd--preset-inverted:not(.umbfy-scheme) > .umbfy-container {", StringComparison.Ordinal);
+        Assert.True(at > 0);
+        string rule = Css[at..Css.IndexOf('}', at)];
+        foreach (string token in new[] { "--umbfy-band-fg", "--umbfy-color-text-primary", "--umbfy-color-text-muted", "--umbfy-color-text-heading", "--umbfy-color-text-link" })
+        {
+            Assert.Contains(token + ": var(--umbfy-color-text-inverse", rule, StringComparison.Ordinal);
+        }
+    }
+
     private static string Root()
     {
         string? dir = AppContext.BaseDirectory;

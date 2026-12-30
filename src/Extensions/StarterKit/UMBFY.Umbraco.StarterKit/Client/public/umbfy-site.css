@@ -2907,6 +2907,18 @@ html:not(.umbfy-js) .umbfy-dock__item--menu { display: none; }
 .umbfy-cd--preset-tinted { --umbfy-cd-bg: color-mix(in srgb, var(--umbfy-color-primary, #2563eb) 7%, var(--umbfy-color-surface-primary, #fff)); --umbfy-cd-radius: var(--umbfy-radius-large, 1rem); }
 .umbfy-cd--preset-inverted { --umbfy-cd-bg: var(--umbfy-color-surface-inverse, #0f172a); --umbfy-cd-radius: var(--umbfy-radius-large, 1rem); }
 .umbfy-cd--preset-inverted > .umbfy-container { color: var(--umbfy-color-text-inverse, #f8fafc); }
+/* The panel is the surface its content sits on, whatever the block's own background: a light background or section
+   style sets dark text tokens on the block (through --umbfy-band-fg), which the panel's content would inherit. The
+   renderer marks an Inverted panel umbfy-on-dark; here the panel takes the dark-surface text colours back. A colour
+   scheme keeps its own. */
+.umbfy-on-dark.umbfy-cd--panel.umbfy-cd--preset-inverted:not(.umbfy-scheme) > .umbfy-container {
+  --umbfy-band-fg: var(--umbfy-color-text-inverse, #f8fafc);
+  --umbfy-color-text-primary: var(--umbfy-color-text-inverse, #f8fafc);
+  --umbfy-color-text-secondary: var(--umbfy-color-text-inverse, #f8fafc);
+  --umbfy-color-text-muted: var(--umbfy-color-text-inverse, #f8fafc);
+  --umbfy-color-text-heading: var(--umbfy-color-text-inverse, #f8fafc);
+  --umbfy-color-text-link: var(--umbfy-color-text-inverse, #f8fafc);
+}
 .umbfy-cd--preset-inverted > .umbfy-container :is(h1, h2, h3, h4, p, li, .umbfy-lead, .umbfy-hero__description, .umbfy-hero__eyebrow, .umbfy-eyebrow) { color: inherit; }
 
 /* Hero height presets (Layout › Height). Applied to the band, or to the floating panel when panel-surface. */
