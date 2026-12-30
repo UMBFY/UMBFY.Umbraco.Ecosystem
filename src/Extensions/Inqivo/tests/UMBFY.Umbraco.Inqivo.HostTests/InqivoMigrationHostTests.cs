@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using NPoco;
 using UMBFY.Umbraco.Inqivo.Application.Forms;
 using UMBFY.Umbraco.Inqivo.Application.Submissions;
+using UMBFY.Umbraco.Inqivo.Application.Workflows;
 using UMBFY.Umbraco.Inqivo.Domain.Forms;
 using UMBFY.Umbraco.Inqivo.Domain.Submissions;
 using UMBFY.Umbraco.Inqivo.Domain.Workflows;
@@ -451,9 +452,35 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         Assert.Null(await resolver.ResolveAsync(Guid.Empty));
         Assert.Null(await resolver.ResolveAsync(Guid.NewGuid()));
 
+        IConfiguration configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            [WorkflowAccessResolver.ViewGroupKeysPath + ":0"] = allowed.Groups.Single().Key.ToString(),
+            [WorkflowAccessResolver.ManageGroupKeysPath + ":0"] = allowed.Groups.Single().Key.ToString(),
+            [WorkflowAccessResolver.ViewGroupKeysPath + ":1"] = deniedSection.Groups.Single().Key.ToString(),
+            [WorkflowAccessResolver.ManageGroupKeysPath + ":1"] = deniedSection.Groups.Single().Key.ToString(),
+            [WorkflowAccessResolver.ViewGroupKeysPath + ":2"] = deniedBrowse.Groups.Single().Key.ToString(),
+            [WorkflowAccessResolver.ManageGroupKeysPath + ":2"] = deniedBrowse.Groups.Single().Key.ToString(),
+        }).Build();
+        var workflows = new WorkflowAccessResolver(accessor, configuration, resolver);
+        Assert.Equal(resolved, await workflows.ResolveViewAsync(rootA.Key, default));
+        Assert.Equal(resolved, await workflows.ResolveManageAsync(rootA.Key, default));
+        Assert.Null(await workflows.ResolveManageAsync(rootB.Key, default));
+        configuration[WorkflowAccessResolver.ManageGroupKeysPath + ":0"] = Guid.NewGuid().ToString();
+        Assert.Equal(resolved, await workflows.ResolveViewAsync(rootA.Key, default));
+        Assert.Null(await workflows.ResolveManageAsync(rootA.Key, default));
+        configuration[WorkflowAccessResolver.ManageGroupKeysPath + ":0"] = allowed.Groups.Single().Key.ToString();
+        configuration[WorkflowAccessResolver.ViewGroupKeysPath + ":0"] = "not-a-group";
+        Assert.Null(await workflows.ResolveViewAsync(rootA.Key, default));
+        Assert.Null(await workflows.ResolveManageAsync(rootA.Key, default));
+        configuration[WorkflowAccessResolver.ViewGroupKeysPath + ":0"] = allowed.Groups.Single().Key.ToString();
+
         accessor.BackOfficeSecurity = new TestSecurity(deniedSection);
+        Assert.Null(await workflows.ResolveViewAsync(rootA.Key, default));
+        Assert.Null(await workflows.ResolveManageAsync(rootA.Key, default));
         Assert.Null(await resolver.ResolveAsync(rootA.Key));
         accessor.BackOfficeSecurity = new TestSecurity(deniedBrowse);
+        Assert.Null(await workflows.ResolveViewAsync(rootA.Key, default));
+        Assert.Null(await workflows.ResolveManageAsync(rootA.Key, default));
         Assert.Null(await resolver.ResolveAsync(rootA.Key));
         accessor.BackOfficeSecurity = new TestSecurity(null);
         Assert.Null(await resolver.ResolveAsync(rootA.Key));
@@ -1628,6 +1655,85 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         }
 
         return host.Get<IUserService>().GetByEmail(email)!;
+    }
+
+
+    [Fact]
+    public async Task WorkflowDesigner_IsScopedAndBoundToCurrentPublication_WithIndependentManageGrant()
+    {
+        using IServiceScope services = host.Services.CreateScope();
+        IFormStore forms = services.ServiceProvider.GetRequiredService<IFormStore>();
+        FormSiteAccess access = NewAccess();
+        FormDefinition definition = SubmissionDefinition();
+        var email = new FormField(Guid.NewGuid(), FormFieldKind.Email, "Email", true, "", []);
+        definition = definition with { Fields = [.. definition.Fields, email] };
+        Guid formId = Success(forms.Create(access, "Workflow designer", definition)).Summary.Id;
+        var catalog = new WorkflowActionCatalog([new ConfirmationEmailWorkflowDescriptor(), new CreateLeadWorkflowDescriptor()]);
+        var store = new NPocoWorkflowConfigurationStore(host.Get<IScopeProvider>(), catalog);
+        var grants = new DesignerGrants { View = access };
+        var service = new WorkflowManagement(grants, store);
+        var initial = Success(await service.GetAsync(access.SiteRootKey, formId, default));
+        Assert.False(initial.CanManage);
+        Assert.Null(initial.Snapshot.FormVersionId);
+        Assert.Empty(initial.Snapshot.Fields);
+        Assert.Equal(2, initial.Snapshot.Providers.Count);
+        _ = Success(forms.Publish(access, formId, 1));
+        Guid publication = Success(forms.GetVersion(access, formId, 1)).Summary.Id;
+        var configuration = new WorkflowDefinition([
+            new(Guid.NewGuid(), "create-lead", [new("name", definition.Fields[0].Id)]),
+            new(Guid.NewGuid(), "confirmation-email", [new("recipient", email.Id)]),
+        ]);
+        Assert.Equal(FormOperationStatus.Forbidden, (await service.PublishAsync(access.SiteRootKey, formId, publication, 0, configuration, default)).Status);
+        grants.Manage = access;
+        Assert.True(Success(await service.GetAsync(access.SiteRootKey, formId, default)).CanManage);
+        Assert.Equal(FormOperationStatus.Forbidden, (await service.GetAsync(Guid.NewGuid(), formId, default)).Status);
+        Assert.Equal(FormOperationStatus.NotFound, (await service.GetAsync(access.SiteRootKey, Guid.NewGuid(), default)).Status);
+        var unsafeMapping = new WorkflowDefinition([new(Guid.NewGuid(), "confirmation-email", [new("recipient", definition.Fields[0].Id)])]);
+        Assert.Equal(FormOperationStatus.Invalid, (await service.PublishAsync(access.SiteRootKey, formId, publication, 0, unsafeMapping, default)).Status);
+        Assert.Equal(FormOperationStatus.Conflict, (await service.PublishAsync(access.SiteRootKey, formId, Guid.NewGuid(), 0, configuration, default)).Status);
+        Assert.Equal(1, Success(await service.PublishAsync(access.SiteRootKey, formId, publication, 0, configuration, default)).VersionNumber);
+        var active = Success(await service.GetAsync(access.SiteRootKey, formId, default)).Snapshot;
+        Assert.True(active.HasCurrentConfiguration);
+        Assert.Equal(configuration.Actions.Select(action => action.Id).ToArray(), active.Definition.Actions.Select(action => action.Id).ToArray());
+        Assert.Equal(FormOperationStatus.Conflict, (await service.PublishAsync(access.SiteRootKey, formId, publication, 0, configuration, default)).Status);
+        Assert.Equal(2, Success(await service.PublishAsync(access.SiteRootKey, formId, publication, 1, new([]), default)).VersionNumber);
+        Assert.Empty(Success(await service.GetAsync(access.SiteRootKey, formId, default)).Snapshot.Definition.Actions);
+        _ = Success(forms.SaveDraft(access, formId, 2, "Updated", definition));
+        _ = Success(forms.Publish(access, formId, 3));
+        var newer = Success(await service.GetAsync(access.SiteRootKey, formId, default)).Snapshot;
+        Assert.False(newer.HasCurrentConfiguration);
+        Assert.Equal(2, newer.LatestWorkflowVersion);
+        Assert.Empty(newer.Definition.Actions);
+        Assert.Equal(FormOperationStatus.Conflict, (await service.PublishAsync(access.SiteRootKey, formId, publication, 2, configuration, default)).Status);
+        Assert.Equal(FormOperationStatus.NotFound, store.GetDesigner(NewAccess(), formId).Status);
+    }
+
+    [Fact]
+    public void WorkflowPublishRequest_RejectsDuplicateUnknownAndMissingProperties()
+    {
+        Guid version = Guid.NewGuid();
+        string valid = $$"""{"formVersionId":"{{version}}","expectedWorkflowVersion":0,"actions":[]}""";
+        using var good = System.Text.Json.JsonDocument.Parse(valid);
+        Assert.True(UMBFY.Umbraco.Inqivo.Api.Management.WorkflowManagementMapper.TryParse(good.RootElement, out _, out _));
+        foreach (string invalid in new[]
+        {
+            valid.Replace("\"actions\":[]", "\"actions\":[],\"actions\":[]"),
+            valid.Replace("\"actions\":[]", "\"actions\":[],\"destination\":\"secret\""),
+            valid.Replace(",\"actions\":[]", ""),
+            valid.Replace("\"actions\":[]", "\"actions\":[null]"),
+        })
+        {
+            using var body = System.Text.Json.JsonDocument.Parse(invalid);
+            Assert.False(UMBFY.Umbraco.Inqivo.Api.Management.WorkflowManagementMapper.TryParse(body.RootElement, out _, out _));
+        }
+    }
+
+    private sealed class DesignerGrants : IWorkflowAccessResolver
+    {
+        public FormSiteAccess? View { get; set; }
+        public FormSiteAccess? Manage { get; set; }
+        public Task<FormSiteAccess?> ResolveViewAsync(Guid root, CancellationToken ct) => Task.FromResult(View);
+        public Task<FormSiteAccess?> ResolveManageAsync(Guid root, CancellationToken ct) => Task.FromResult(View == Manage ? Manage : null);
     }
 
     private sealed class TestSecurityAccessor(IUser user) : IBackOfficeSecurityAccessor

@@ -5,6 +5,7 @@ import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { umbOpenModal, UMB_CONFIRM_MODAL } from "@umbraco-cms/backoffice/modal";
 import { formsBasePath, notifyFormsChanged } from "./inqivo-form-route.js";
 import "./inqivo-submissions.element.js";
+import "./inqivo-workflows.element.js";
 import { FormsError, InqivoFormsApi, formsErrorMessage, type FormDraft, type FormDefinition, type FormField, type FormFieldKind, type FormIssue, type FormVersionSummary, type FormVersion } from "../api/inqivo-forms.js";
 import { FIELD_TYPES, FIELD_LIMIT, OPTION_LIMIT, LABEL_LIMIT, HELP_LIMIT, appendOption, insertField, isChoice, isDirty, issueMessage, kindName, makeField, moveField, shiftField, updateField, validateForm } from "../builder/form-builder.model.js";
 import { renderFormPreview } from "../builder/form-preview.js";
@@ -28,7 +29,8 @@ export class InqivoFormEditorElement extends UmbLitElement {
   @state() private _displayName = "";
   @state() private _selected = "";
   @state() private _tab: EditorTab = "builder";
-  @state() private _workspaceTab: "fields" | "records" = "fields";
+  @state() private _workspaceTab: "fields" | "records" | "workflows" = "fields";
+  @state() private _workflowOutstanding = false;
   @state() private _confirming = false;
   #loadedScope = "";
   #allowLeave = false;
@@ -53,8 +55,8 @@ export class InqivoFormEditorElement extends UmbLitElement {
     return !!this._saved && !!this._definition && isDirty(this._displayName, this._definition, this._saved.summary.displayName, this._saved.definition);
   }
   get #archived(): boolean { return !!this._saved?.summary.archivedUtc; }
-  get #readOnly(): boolean { return this.#archived || this._blocked || !!this._busy || !!this._confirmAction || this._confirming || this._workspaceTab === "records" || this._tab === "versions"; }
-  get #hasOutstanding(): boolean { return this.#dirty || this._busy === "saving" || this._busy === "publishing" || this._busy === "archiving"; }
+  get #readOnly(): boolean { return this.#archived || this._blocked || !!this._busy || !!this._confirmAction || this._confirming || this._workspaceTab !== "fields" || this._tab === "versions"; }
+  get #hasOutstanding(): boolean { return this.#dirty || this._workflowOutstanding || this._busy === "saving" || this._busy === "publishing" || this._busy === "archiving"; }
 
   // Scoped to this mounted editor. Guard in-app links, explicit return/reload, and browser unload.
   #beforeUnload = (event: BeforeUnloadEvent) => {
@@ -128,7 +130,7 @@ export class InqivoFormEditorElement extends UmbLitElement {
         headline: "Discard unsaved changes?",
         content: this._busy === "saving" || this._busy === "publishing" || this._busy === "archiving"
           ? "A request is still in progress. Leaving may not cancel the server write."
-          : "Your unsaved form changes will be discarded. Published versions remain unchanged.",
+          : this._workflowOutstanding ? "Unpublished workflow or form changes will be discarded. If a workflow write is in progress, leaving may not cancel the server write." : "Your unsaved form changes will be discarded. Published versions remain unchanged.",
         confirmLabel: "Discard changes", cancelLabel: "Cancel", color: "warning",
       } });
       return this.isConnected;
@@ -181,6 +183,7 @@ export class InqivoFormEditorElement extends UmbLitElement {
     this.#clearHistory();
     this._tab = "builder";
     this._workspaceTab = "fields";
+    this._workflowOutstanding = false;
     this._confirming = false;
   }
   async #load(): Promise<void> {
@@ -348,11 +351,27 @@ export class InqivoFormEditorElement extends UmbLitElement {
     this._tab = tab;
     if (tab === "versions") void this.#loadHistory(1);
   }
-  #selectWorkspace(tab: "fields" | "records"): void {
+  async #selectWorkspace(tab: "fields" | "records" | "workflows"): Promise<void> {
     if (this._busy || this._confirmAction || this._confirming || !this._saved || this._workspaceTab === tab) return;
+    const scope = this.#loadedScope;
+    if (this._workspaceTab === "workflows" && this._workflowOutstanding) {
+      this._confirming = true;
+      try {
+        await umbOpenModal(this, UMB_CONFIRM_MODAL, { data: {
+          headline: "Leave workflow designer?", content: "Unpublished action changes will be discarded. If a workflow write is in progress, leaving may not cancel the server write.",
+          confirmLabel: "Leave designer", cancelLabel: "Cancel", color: "warning",
+        } });
+      } catch { return; }
+      finally { this._confirming = false; }
+    }
+    if (!this.isConnected || scope !== this.#loadedScope) return;
+    this._workflowOutstanding = false;
     this.#clearHistory();
     this._tab = "builder";
     this._workspaceTab = tab;
+  }
+  #workflowChanged(event: Event) {
+    this._workflowOutstanding = (event as CustomEvent<{ outstanding: boolean }>).detail.outstanding === true;
   }
   #beginHistory(busy: "list" | "snapshot"): AbortController {
     this.#historyRequest?.abort();
@@ -544,11 +563,13 @@ export class InqivoFormEditorElement extends UmbLitElement {
       ${this.#archived ? html`<p class="notice" role="status">This form is archived. The saved definition is read-only.</p>` : nothing}
       ${draft && definition ? html`<nav class="tabs" aria-label="Form workspace" data-testid="inqivo-form-tabs">
         <button type="button" aria-pressed=${this._workspaceTab === "fields" ? "true" : "false"} ?disabled=${!!this._busy || !!this._confirmAction || this._confirming}
-          @click=${() => this.#selectWorkspace("fields")}>Form fields</button>
+          @click=${() => void this.#selectWorkspace("fields")}>Form fields</button>
         <button type="button" aria-pressed=${this._workspaceTab === "records" ? "true" : "false"} ?disabled=${!!this._busy || !!this._confirmAction || this._confirming}
-          @click=${() => this.#selectWorkspace("records")}>Records</button>
+          @click=${() => void this.#selectWorkspace("records")}>Records</button>
+        <button type="button" aria-pressed=${this._workspaceTab === "workflows" ? "true" : "false"} ?disabled=${!!this._busy || !!this._confirmAction || this._confirming}
+          @click=${() => void this.#selectWorkspace("workflows")}>Workflows</button>
       </nav>
-      ${this._workspaceTab === "records" ? html`<umbfy-inqivo-submissions .root=${this.root} .formId=${this.formId} .formName=${draft.summary.displayName}></umbfy-inqivo-submissions>` : html`<nav class="field-tools" aria-label="Form field tools">
+      ${this._workspaceTab === "records" ? html`<umbfy-inqivo-submissions .root=${this.root} .formId=${this.formId} .formName=${draft.summary.displayName}></umbfy-inqivo-submissions>` : this._workspaceTab === "workflows" ? html`<umbfy-inqivo-workflows .root=${this.root} .formId=${this.formId} @umbfy-inqivo-workflow-outstanding-changed=${(event: Event) => this.#workflowChanged(event)}></umbfy-inqivo-workflows>` : html`<nav class="field-tools" aria-label="Form field tools">
         ${(["builder", "preview", "versions"] as const).map(tab => html`<button type="button"
           aria-pressed=${this._tab === tab ? "true" : "false"} ?disabled=${!!this._busy || !!this._confirmAction || this._confirming}
           @click=${() => this.#selectTab(tab)}>${tab === "builder" ? "Builder" : tab === "preview" ? "Preview" : "Versions"}</button>`)}

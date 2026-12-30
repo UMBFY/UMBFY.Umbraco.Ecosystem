@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { manifests } from "./bundle.manifests.js";
-import { INQIVO_OVERVIEW_PATH, INQIVO_FORMS_PATH, INQIVO_SUBMISSION_DETAILS_MODAL_ALIAS, INQIVO_SECTION_ALIAS } from "./constants.js";
+import { INQIVO_OVERVIEW_PATH, INQIVO_FORMS_PATH, INQIVO_SUBMISSION_DETAILS_MODAL_ALIAS, INQIVO_WORKFLOW_ACTION_MODAL_ALIAS, INQIVO_SECTION_ALIAS } from "./constants.js";
 
 describe("Inqivo native navigation", () => {
   it("uses the stable section identity and a matching protected Overview route", () => {
-    expect(manifests).toHaveLength(5);
+    expect(manifests).toHaveLength(6);
     expect(manifests.find(item => item.type === "section")).toMatchObject({
       alias: INQIVO_SECTION_ALIAS, meta: { pathname: "inqivo" },
     });
@@ -21,5 +21,6 @@ describe("Inqivo native navigation", () => {
     });
     expect(manifests.find(item => item.alias === "umbfyInqivo.SectionView.Submissions")).toBeUndefined();
     expect(manifests.find(item => item.alias === INQIVO_SUBMISSION_DETAILS_MODAL_ALIAS)).toMatchObject({ type: "modal" });
+    expect(manifests.find(item => item.alias === INQIVO_WORKFLOW_ACTION_MODAL_ALIAS)).toMatchObject({ type: "modal" });
   });
 });

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using UMBFY.Umbraco.Inqivo.Application.Forms;
 using UMBFY.Umbraco.Inqivo.Application.Submissions;
+using UMBFY.Umbraco.Inqivo.Application.Workflows;
 using UMBFY.Umbraco.Inqivo.Domain.Workflows;
 using UMBFY.Umbraco.Inqivo.Persistence.Forms;
 using UMBFY.Umbraco.Inqivo.Persistence.Submissions;
@@ -22,9 +23,13 @@ public sealed class InqivoComposer : IComposer
         builder.Services.TryAddScoped<IFormSiteAccessResolver, FormSiteAccessResolver>();
         builder.Services.TryAddScoped<IFormStore, NPocoFormStore>();
         builder.Services.TryAddScoped<FormService>();
-        // No action providers or background worker are registered in INQ-05B.
+        // Metadata-only action declarations: no executor, hosted worker, or external delivery.
+        builder.Services.TryAddEnumerable(Microsoft.Extensions.DependencyInjection.ServiceDescriptor.Scoped<IWorkflowActionProvider, ConfirmationEmailWorkflowDescriptor>());
+        builder.Services.TryAddEnumerable(Microsoft.Extensions.DependencyInjection.ServiceDescriptor.Scoped<IWorkflowActionProvider, CreateLeadWorkflowDescriptor>());
         builder.Services.TryAddScoped<WorkflowActionCatalog>();
         builder.Services.TryAddScoped<NPocoWorkflowConfigurationStore>();
+        builder.Services.TryAddScoped<IWorkflowAccessResolver, WorkflowAccessResolver>();
+        builder.Services.TryAddScoped<WorkflowManagement>();
         builder.Services.TryAddScoped<ISubmissionStore, NPocoSubmissionStore>();
         builder.Services.TryAddScoped<ISubmissionAccessResolver, SubmissionAccessResolver>();
         builder.Services.TryAddScoped<ISubmissionInboxStore, NPocoSubmissionInboxStore>();

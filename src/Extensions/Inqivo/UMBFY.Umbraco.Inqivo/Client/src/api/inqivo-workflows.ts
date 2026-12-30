@@ -1,0 +1,60 @@
+import type { InqivoAuthConfig } from "./inqivo-status.js";
+import { FormsError, type FormErrorKind, type FormFieldKind } from "./inqivo-forms.js";
+
+const PATH = "/umbraco/management/api/v1/umbfy/inqivo/workflows";
+export interface WorkflowField { id: string; label: string; kind: FormFieldKind }
+export interface WorkflowInput { name: string; required: boolean; allowedKinds: FormFieldKind[] }
+export interface WorkflowProvider { alias: string; inputs: WorkflowInput[] }
+export interface WorkflowBinding { name: string; fieldId: string }
+export interface WorkflowAction { id: string; providerAlias: string; bindings: WorkflowBinding[] }
+export interface WorkflowDesigner {
+  formId: string; siteRootKey: string; archived: boolean; formVersionId: string | null; formVersionNumber: number | null;
+  latestWorkflowVersion: number; latestWorkflowFormVersionId: string | null; hasCurrentConfiguration: boolean;
+  canManage: boolean; fields: WorkflowField[]; providers: WorkflowProvider[]; actions: WorkflowAction[]; deliveryEnabled: false;
+}
+export interface WorkflowVersion { id: string; formVersionId: string; versionNumber: number }
+
+export class InqivoWorkflowsApi {
+  constructor(private readonly config: InqivoAuthConfig, private readonly fetchImpl: typeof fetch = fetch) {}
+  async #request<T>(path: string, signal: AbortSignal, payload?: object): Promise<T> {
+    const token = await this.config.token();
+    signal.throwIfAborted();
+    if (!token) throw new FormsError("unauthorized");
+    const fetchImpl = this.fetchImpl;
+    const response = await fetchImpl(`${(this.config.base ?? "").replace(/\/$/, "")}${PATH}${path}`, {
+      method: payload ? "POST" : "GET", credentials: this.config.credentials ?? "include",
+      headers: { Accept: "application/json", Authorization: `Bearer ${token}`, ...(payload ? { "Content-Type": "application/json" } : {}) },
+      body: payload ? JSON.stringify(payload) : undefined, cache: "no-store", signal,
+    });
+    if (!response.ok) {
+      const kind: FormErrorKind = response.status === 401 ? "unauthorized" : response.status === 403 ? "forbidden"
+        : response.status === 400 || response.status === 413 ? "invalid" : response.status === 409 ? "conflict"
+          : response.status === 404 ? "notFound" : "failed";
+      // Do not expose raw server problem details.
+      throw new FormsError(kind);
+    }
+    return await response.json() as T;
+  }
+
+  get(root: string, formId: string, signal: AbortSignal) {
+    return this.#request<WorkflowDesigner>(formPath(root, formId), signal);
+  }
+  publish(root: string, formId: string, formVersionId: string, expectedWorkflowVersion: number, actions: WorkflowAction[], signal: AbortSignal) {
+    return this.#request<WorkflowVersion>(formPath(root, formId) + "/publish", signal, { formVersionId, expectedWorkflowVersion, actions });
+  }
+}
+
+function formPath(root: string, formId: string): string {
+  return `/${encodeURIComponent(root)}/${encodeURIComponent(formId)}`;
+}
+
+export function workflowError(error: unknown): string {
+  switch (error instanceof FormsError ? error.kind : "failed") {
+    case "unauthorized": return "Your session has expired. Sign in again.";
+    case "forbidden": return "You do not have permission to access or manage workflows for this site.";
+    case "invalid": return "Check the action types and field mappings. The workflow was not published.";
+    case "conflict": return "The published form or workflow has changed, or the saved configuration is unavailable. Refresh before editing.";
+    case "notFound": return "The form is unavailable or archived. Refresh to check its status.";
+    default: return "The request could not be confirmed. Refresh to check the current workflow before retrying.";
+  }
+}

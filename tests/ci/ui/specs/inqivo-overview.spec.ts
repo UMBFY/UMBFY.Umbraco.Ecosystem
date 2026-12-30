@@ -321,7 +321,8 @@ test("Form Studio builds, previews, saves and publishes a full-width form", asyn
   await expect(editor).toBeVisible();
   await expect(editor.getByTestId("inqivo-unsaved")).toBeVisible();
   const workspaceTabs = editor.getByTestId("inqivo-form-tabs");
-  await expect(workspaceTabs.getByRole("button")).toHaveCount(2);
+  await expect(workspaceTabs.getByRole("button")).toHaveCount(3);
+  await expect(workspaceTabs.getByRole("button", { name: "Workflows", exact: true })).toBeVisible();
   await workspaceTabs.getByRole("button", { name: "Records", exact: true }).click();
   await expect(editor.getByTestId("inqivo-inbox-empty")).toBeVisible();
   await workspaceTabs.getByRole("button", { name: "Form fields", exact: true }).click();
@@ -926,4 +927,85 @@ test("read-only group can read submissions but cannot export even via direct API
     { formId: "00000000-0000-0000-0000-000000000001", confirmed: true }, inboxPath)).status).toBe(403);
   await expect(inbox.locator('uui-button[label="Site deletion history"]')).toHaveCount(0);
   await capture(page, testInfo, "submissions-export-read-only");
+});
+
+
+test("workflow designer scopes permissions, maps ordered actions in a sidebar and requires confirmation", async ({ page, browser }, testInfo) => {
+  const seed = await readSeed();
+  const workflowPath = "/umbraco/management/api/v1/umbfy/inqivo/workflows";
+  await login(page, scenarioEditor(seed, "allowed"));
+  const created = await management<FormDraft>(page, "/" + seed.homeKey, "POST", { displayName: "Workflow designer demo", templateKey: "contact" });
+  expect(created.status).toBe(201);
+  const root = "/" + seed.homeKey + "/" + created.body!.summary.id;
+  const read = () => management<{ formVersionId: string | null; latestWorkflowVersion: number; canManage: boolean; deliveryEnabled: boolean; actions: Array<{ providerAlias: string }> }>(page, root, "GET", undefined, workflowPath);
+  expect((await read()).body).toMatchObject({ formVersionId: null, canManage: true, deliveryEnabled: false, actions: [] });
+  expect((await management(page, root + "/publish", "POST", { expectedRevision: 1 })).status).toBe(200);
+  const initial = await read();
+  expect(initial.status).toBe(200);
+  expect(initial.cacheControl).toContain("no-store");
+  expect(initial.body).toMatchObject({ latestWorkflowVersion: 0, canManage: true, deliveryEnabled: false, actions: [] });
+  expect((await management(page, "/" + foreignRoot + "/" + created.body!.summary.id, "GET", undefined, workflowPath)).status).toBe(403);
+  const email = created.body!.definition.fields.find(field => field.kind === "email")!.id;
+  const name = created.body!.definition.fields.find(field => field.kind === "shortText")!.id;
+  await page.goto(formsViewPath + root);
+  await page.getByTestId("inqivo-form-tabs").getByRole("button", { name: "Workflows", exact: true }).click();
+  const designer = page.getByTestId("inqivo-workflow-designer");
+  await expect(designer).toContainText("Delivery disabled");
+  const add = designer.getByRole("button", { name: "Add workflow action", exact: true });
+  await expect(add).toBeEnabled();
+  await add.click();
+  const modal = page.locator("umbfy-inqivo-workflow-action-modal");
+  await expect(modal.getByTestId("inqivo-workflow-action-sidebar")).toBeVisible();
+  await modal.getByLabel("Action type").selectOption("confirmation-email");
+  const apply = modal.getByRole("button", { name: "Apply action", exact: true });
+  // Assert the real native button state inside the UUI shadow DOM, not the custom host.
+  await expect(apply).toBeDisabled();
+  await modal.getByLabel("Map recipient").selectOption(email);
+  await expect(apply).toBeEnabled();
+  await capture(page, testInfo, "workflow-action-sidebar");
+  await apply.click();
+  await expect(modal).toHaveCount(0);
+  await add.click();
+  await modal.getByLabel("Action type").selectOption("create-lead");
+  await modal.getByLabel("Map name").selectOption(name);
+  await expect(apply).toBeEnabled();
+  await apply.click();
+  const cards = designer.getByTestId("inqivo-workflow-action");
+  await expect(cards).toHaveCount(2);
+  await cards.nth(1).locator('uui-button[label="Move action up"]').click();
+  await expect(cards.first()).toContainText("Create lead");
+  await cards.first().locator('uui-button[label="Remove action"]').click();
+  const confirm = page.locator("umb-confirm-modal");
+  await expect(confirm).toContainText("Remove workflow action?");
+  await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(cards).toHaveCount(2);
+  await designer.locator('uui-button[label="Publish workflow"]').click();
+  await expect(confirm).toContainText("Publish workflow?");
+  await capture(page, testInfo, "workflow-publish-confirmation");
+  await confirm.getByRole("button", { name: "Publish workflow", exact: true }).click();
+  await expect(designer).toContainText("Workflow v1 published");
+  expect((await read()).body?.actions.map(action => action.providerAlias)).toEqual(["create-lead", "confirmation-email"]);
+  await capture(page, testInfo, "workflow-designer-published");
+  const update = { formVersionId: initial.body!.formVersionId, expectedWorkflowVersion: 1, actions: [] };
+  for (const scenario of ["readOnly", "formsOnly", "exportOnly"] as const) {
+    const context = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL });
+    try {
+      const limited = await context.newPage();
+      await login(limited, scenarioEditor(seed, scenario));
+      const access = await management<{ canManage: boolean }>(limited, root, "GET", undefined, workflowPath);
+      expect(access.status).toBe(scenario === "readOnly" ? 200 : 403);
+      if (scenario === "readOnly") expect(access.body?.canManage).toBe(false);
+      expect((await management(limited, root + "/publish", "POST", update, workflowPath)).status).toBe(403);
+      await limited.goto(formsViewPath + root);
+      await limited.getByTestId("inqivo-form-tabs").getByRole("button", { name: "Workflows", exact: true }).click();
+      const limitedDesigner = limited.getByTestId("inqivo-workflow-designer");
+      await expect(limitedDesigner).toContainText(scenario === "readOnly" ? "view-only workflow access" : "You do not have permission");
+      await expect(limitedDesigner.locator('uui-button[label="Publish workflow"]')).toHaveCount(0);
+    } finally { await context.close(); }
+  }
+  await designer.locator('uui-button[label="Disable workflow"]').click();
+  await expect(confirm).toContainText("Disable workflow?");
+  await confirm.getByRole("button", { name: "Disable workflow", exact: true }).click();
+  await expect(designer).toContainText("Workflow v2 disabled");
+  expect((await read()).body).toMatchObject({ latestWorkflowVersion: 2, actions: [], deliveryEnabled: false });
 });
