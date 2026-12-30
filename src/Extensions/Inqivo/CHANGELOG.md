@@ -2,6 +2,8 @@
 
 ## Unreleased — V1 foundation (0.1.0-alpha.1)
 
+- INQ-07A: Add inactive site-scoped contact, lead, submission association and metadata-only activity persistence. Stable New, Contacted, Qualified, Won and Lost statuses; transactional revision/activity changes and association cleanup in existing individual submission erasure. No automatic matching/merging, delivery, retention, new permissions or management API.
+
 - INQ-06B: Add secure read-only per-form workflow execution history, bounded filters/pagination, separately granted diagnostics viewing and native checkpoint sidebar. Only metadata and validated action aliases; no submission identities/values, raw configuration, secrets, lease details, mutation, retry or delivery. Erasure continues to remove dependent history.
 
 - INQ-06A: Add the form-specific Workflows tab, scoped management API, separate workflow view and management group grants, native action sidebar, typed mappings, ordered actions and confirmed immutable publication/disable. Actions are configuration only; no external delivery, automated processing, retry, new persistence or changes to record deletion permissions.

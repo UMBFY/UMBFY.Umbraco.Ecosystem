@@ -47,6 +47,10 @@ public sealed class InqivoWorkflowUpgradeHostTests(InqivoMigrationHost host) : I
         using (IScope before = host.Get<IScopeProvider>().CreateScope())
         {
             // Recreate the last approved schema shape in a dedicated disposable host.
+            before.Database.Execute("DROP TABLE umbfyInqivoLeadActivity");
+            before.Database.Execute("DROP TABLE umbfyInqivoLeadSubmission");
+            before.Database.Execute("DROP TABLE umbfyInqivoLead");
+            before.Database.Execute("DROP TABLE umbfyInqivoContact");
             before.Database.Execute("DROP TABLE umbfyInqivoWorkflowOutbox");
             before.Database.Execute("DROP TABLE umbfyInqivoWorkflowStep");
             before.Database.Execute("DROP TABLE umbfyInqivoWorkflowExecution");

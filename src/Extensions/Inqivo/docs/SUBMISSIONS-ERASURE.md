@@ -37,3 +37,6 @@ The owner subsequently requested records within each form. Erasure, export and a
 
 
 INQ-05A adds the inactive [workflow persistence](WORKFLOW-PERSISTENCE.md) schema. The erasure transaction removes the verified submission's queue/checkpoint/execution rows before deleting consent and submission, with the same authorization, writer fence, replay protection and audit record. It does not erase workflow version configuration or other submissions. There is no active delivery; in-flight coordination must be approved before enabling workers.
+
+
+INQ-07A adds inactive [lead persistence](LEAD-PERSISTENCE.md). Erasure deletes the verified submission's identity-only lead association under the same form fence and audit transaction, including rollback on failure. No submission data or identifier is stored in lead activity. Independently entered contact and lead records remain independent; their separate privacy operations are gated before management activation. No deletion grant or retention policy changes.

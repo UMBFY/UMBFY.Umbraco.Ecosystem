@@ -12,6 +12,11 @@ internal static class InqivoPersistenceConstants
     public const string WorkflowExecutionTableName = "umbfyInqivoWorkflowExecution";
     public const string WorkflowOutboxTableName = "umbfyInqivoWorkflowOutbox";
     public const string WorkflowStepTableName = "umbfyInqivoWorkflowStep";
+    public const string ContactTableName = "umbfyInqivoContact";
+    public const string LeadTableName = "umbfyInqivoLead";
+    public const string LeadSubmissionTableName = "umbfyInqivoLeadSubmission";
+    public const string LeadActivityTableName = "umbfyInqivoLeadActivity";
+    public const string LeadPersistenceState = "inqivo-lead-persistence-v1";
     public const string WorkflowPersistenceState = "inqivo-workflow-persistence-v1";
     public const string ErasureState = "inqivo-submission-erasure-v1";
     public const string SubmissionsState = "inqivo-submissions-v1";
