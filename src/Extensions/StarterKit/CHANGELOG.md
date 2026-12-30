@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Fixed
+
+- **Design & Motion › Look › Inverted on a block with its own background was still unreadable.** rc.4 treated
+  the Inverted panel as a dark surface only when the block had no background or section style of its own. With
+  one, the panel was dark but its text kept the background's dark colours: Testimonials quotes and stars at
+  1.03:1, Schedule times at 1.94:1, inactive Tabs at 3.3:1. The content sits on the panel, so the panel now
+  takes the dark-surface text colours whatever the block's background. A colour scheme keeps its own colours.
+- **Grid Layout put six columns on a tablet.** A tablet without its own column count followed the desktop, and
+  six columns ran 8px past a 768px screen. It now follows the desktop up to four columns; a tablet value still
+  wins.
+
 ## 1.0.0-rc.4
 
 Fourth V1 release candidate. Same requirements as rc.3: UMBFY.Umbraco.Shared 1.2.0, UMBFY.Umbraco.Hub 1.1.1,
