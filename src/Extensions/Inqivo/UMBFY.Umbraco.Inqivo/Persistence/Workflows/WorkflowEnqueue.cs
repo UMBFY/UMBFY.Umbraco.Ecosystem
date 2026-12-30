@@ -29,7 +29,7 @@ internal sealed record WorkflowEnqueue(Guid WorkflowVersionId, WorkflowDefinitio
         var execution = new InqivoWorkflowExecutionDto
         {
             Id = Guid.NewGuid(), SubmissionId = submission.Id, WorkflowVersionId = WorkflowVersionId,
-            Status = (int)WorkflowPendingState.Pending, AttemptCount = 0,
+            Status = (int)WorkflowRunState.Pending, AttemptCount = 0,
             CreatedUtc = submission.AcceptedUtc, UpdatedUtc = submission.AcceptedUtc,
         };
         scope.Database.Insert(execution);
@@ -42,7 +42,7 @@ internal sealed record WorkflowEnqueue(Guid WorkflowVersionId, WorkflowDefinitio
             scope.Database.Insert(new InqivoWorkflowStepDto
             {
                 Id = Guid.NewGuid(), ExecutionId = execution.Id, ActionId = Definition.Actions[i].Id,
-                StepNumber = i + 1, Status = (int)WorkflowPendingState.Pending, AttemptCount = 0,
+                StepNumber = i + 1, Status = (int)WorkflowRunState.Pending, AttemptCount = 0,
                 UpdatedUtc = submission.AcceptedUtc,
             });
         }
