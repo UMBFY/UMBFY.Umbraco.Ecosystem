@@ -185,6 +185,16 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         // SK-08.4.6: styling and motion choices; an animated block asks the layout for the motion runtime.
         ComponentDesign design = ComponentDesign.Parse(PublishedValues.JsonText(settings, SiteBuilderAliases.ComponentDesign));
         classes.AddRange(design.CssClasses());
+
+        // An Inverted panel is a dark surface of its own, so its content takes the dark-surface text colours:
+        // headings, muted text, links, tabs, accordion titles and the cards inside it (they were left in the
+        // light theme's colours, some at 1:1 on the panel). A block that paints its own background keeps the
+        // colours that background gives it.
+        if (design.Preset == "inverted" && !classes.Contains("umbfy-has-bg") && !classes.Contains("umbfy-scheme")
+            && !classes.Exists(c => c.StartsWith("umbfy-section-style--", StringComparison.Ordinal)))
+        {
+            classes.Add("umbfy-on-dark");
+        }
         if (design.NeedsMotion && !hidden && _http?.HttpContext is { } http)
         {
             UmbfyMotion.Require(http);
@@ -396,6 +406,9 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         else if (background is not null && kind == BackgroundStyleValue.KindTransparent)
         {
             AppendStyle(style, "background", "transparent");
+            // A component with a band of its own colour (CTA Banner, Newsletter banner) drops that band and its
+            // light text with it; the inline background alone left white text on the page.
+            classes.Add("umbfy-bg-transparent");
         }
         else if (TokenVar(PublishedValues.Text(settings, "backgroundToken")) is { } legacy)
         {
@@ -630,7 +643,8 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
 
     /// <summary>
     /// SK-08.12: Grid Layout (Responsive editor, grid fields). Columns per device become variables read by
-    /// <c>.umbfy-grid--fixed</c>; a device without a value follows the larger one. Nothing set: no class, no style.
+    /// <c>.umbfy-grid--fixed</c>; a device without a value follows the larger one, except the phone's columns,
+    /// which are one unless set. Nothing set: no class, no style.
     /// </summary>
     private static void ApplyGridLayout(IPublishedElement settings, List<string> classes, StringBuilder style)
     {

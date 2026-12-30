@@ -32,6 +32,22 @@
   created before this keep the empty bands: choose an image for them in the Background setting.
 - **Component Showcase › CTA Banner showed no image,** so Centred, Split and Full Background looked the same. The
   demonstration now carries the shipped hero picture, as Card Grid does.
+- **Design & Motion › Look › Inverted left text unreadable on 62 of 384 components.** The panel was painted dark
+  but its content kept the light theme's colours: accordion questions at 1:1, card text white on white cards,
+  schedule times, inactive tabs, site map and page listing links, form consent links. The renderer now marks an
+  Inverted panel as a dark surface (`umbfy-on-dark`), so the same readable colours and translucent cards apply as
+  on the Dark scheme. A block with a background of its own keeps the colours that background gives it.
+- **Grid Layout put the desktop column count on phones.** Setting only the desktop columns, gap or alignment of a
+  Feature Grid, Card Grid, Statistics, Team and the other grid components gave a 390px screen three to six cramped
+  columns, up to 76px wider than the screen. A phone without its own column count now shows one column, as without
+  Grid Layout; gap and alignment still follow the larger device, and a phone value still wins.
+- **CTA Banner: unreadable text after five choices.**
+  - *Look › Card, Elevated or Tinted, and Overlap › Float:* the intro line stayed white on the light panel (1.02:1).
+  - *Background › Transparent:* the banner's own orange band went but its white heading, intro and outline button
+    stayed (1.05:1 on the page). A transparent background is now marked (`umbfy-bg-transparent`) and the banner's
+    default band steps aside with its colours. The Newsletter banner does the same.
+  - *Heading Style › Colour › Link* on a dark band: the theme's link colour, 1:1 on a Brand band. On a dark band the
+    link colour now follows the band's text colour, as links already did; a colour scheme keeps its own link colour.
 
 ## 1.0.0-rc.3
 
