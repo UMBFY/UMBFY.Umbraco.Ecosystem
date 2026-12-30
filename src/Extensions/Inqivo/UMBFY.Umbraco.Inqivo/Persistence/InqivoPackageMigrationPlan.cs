@@ -18,7 +18,8 @@ public sealed class InqivoPackageMigrationPlan : PackageMigrationPlan
             .To<CreateInqivoFormTables>(InqivoPersistenceConstants.InitialFormsState)
             .To<CreateInqivoSubmissionTables>(InqivoPersistenceConstants.SubmissionsState)
             .To<CreateInqivoSubmissionErasureTable>(InqivoPersistenceConstants.ErasureState)
-            .To<CreateInqivoWorkflowTables>(InqivoPersistenceConstants.WorkflowPersistenceState);
+            .To<CreateInqivoWorkflowTables>(InqivoPersistenceConstants.WorkflowPersistenceState)
+            .To<CreateInqivoLeadTables>(InqivoPersistenceConstants.LeadPersistenceState);
     }
 }
 
@@ -96,6 +97,31 @@ public sealed class CreateInqivoWorkflowTables : AsyncMigrationBase
 
         if (!TableExists(InqivoPersistenceConstants.WorkflowStepTableName))
             Create.Table<InqivoWorkflowStepDto>().Do();
+
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class CreateInqivoLeadTables : AsyncMigrationBase
+{
+    public CreateInqivoLeadTables(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(InqivoPersistenceConstants.ContactTableName))
+            Create.Table<InqivoContactDto>().Do();
+
+        if (!TableExists(InqivoPersistenceConstants.LeadTableName))
+            Create.Table<InqivoLeadDto>().Do();
+
+        if (!TableExists(InqivoPersistenceConstants.LeadSubmissionTableName))
+            Create.Table<InqivoLeadSubmissionDto>().Do();
+
+        if (!TableExists(InqivoPersistenceConstants.LeadActivityTableName))
+            Create.Table<InqivoLeadActivityDto>().Do();
 
         return Task.CompletedTask;
     }

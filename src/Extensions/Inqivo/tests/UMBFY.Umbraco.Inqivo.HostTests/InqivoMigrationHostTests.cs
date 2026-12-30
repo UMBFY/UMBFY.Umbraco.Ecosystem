@@ -5,10 +5,12 @@ using UMBFY.Umbraco.Inqivo.Application.Forms;
 using UMBFY.Umbraco.Inqivo.Application.Submissions;
 using UMBFY.Umbraco.Inqivo.Application.Workflows;
 using UMBFY.Umbraco.Inqivo.Domain.Forms;
+using UMBFY.Umbraco.Inqivo.Domain.Leads;
 using UMBFY.Umbraco.Inqivo.Domain.Submissions;
 using UMBFY.Umbraco.Inqivo.Domain.Workflows;
 using UMBFY.Umbraco.Inqivo.Persistence;
 using UMBFY.Umbraco.Inqivo.Persistence.Dtos;
+using UMBFY.Umbraco.Inqivo.Persistence.Leads;
 using UMBFY.Umbraco.Inqivo.Persistence.Submissions;
 using UMBFY.Umbraco.Inqivo.Persistence.Workflows;
 using UMBFY.Umbraco.Inqivo.Security;
@@ -39,8 +41,149 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         Assert.Equal(host.UsesSqlServer, scope.Database.DatabaseType != DatabaseType.SQLite);
         string[] tables = [.. scope.SqlContext.SqlSyntax.GetTablesInSchema(scope.Database)];
         Assert.Equal(
-            new[] { "umbfyInqivoConsent", "umbfyInqivoForm", "umbfyInqivoFormVersion", "umbfyInqivoSubmission", "umbfyInqivoSubmissionErasure", "umbfyInqivoWorkflowExecution", "umbfyInqivoWorkflowOutbox", "umbfyInqivoWorkflowStep", "umbfyInqivoWorkflowVersion" },
+            new[] { "umbfyInqivoConsent", "umbfyInqivoContact", "umbfyInqivoForm", "umbfyInqivoFormVersion", "umbfyInqivoLead", "umbfyInqivoLeadActivity", "umbfyInqivoLeadSubmission", "umbfyInqivoSubmission", "umbfyInqivoSubmissionErasure", "umbfyInqivoWorkflowExecution", "umbfyInqivoWorkflowOutbox", "umbfyInqivoWorkflowStep", "umbfyInqivoWorkflowVersion" },
             tables.Where(t => t.StartsWith("umbfyInqivo", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void LeadFoundation_SeparatesIdentityAndOpportunity_AndScopesMetadataAndAssociations()
+    {
+        QueuedWorkflow queued = CreateQueuedWorkflow();
+        FormSiteAccess access = queued.Access;
+        FormSiteAccess foreign = NewAccess();
+        using IServiceScope services = host.Services.CreateScope();
+        var store = services.ServiceProvider.GetRequiredService<NPocoLeadStore>();
+        var contact = Success(store.CreateContact(access, "Synthetic contact", "person@example.invalid", null));
+        var duplicate = Success(store.CreateContact(access, "Another contact", "person@example.invalid", null));
+        Assert.NotEqual(contact.Id, duplicate.Id);
+        Assert.Equal(FormOperationStatus.NotFound, store.GetContact(foreign, contact.Id).Status);
+        Assert.Equal(FormOperationStatus.Invalid, store.CreateContact(access, new string('x', 201), null, null).Status);
+        Assert.Equal(FormOperationStatus.NotFound, store.CreateLead(foreign, "Foreign lead", contact.Id).Status);
+
+        var lead = Success(store.CreateLead(access, "Independently entered lead", contact.Id));
+        var other = Success(store.CreateLead(access, "Unassociated lead"));
+        var foreignLead = Success(store.CreateLead(foreign, "Foreign lead"));
+        Assert.Null(other.ContactId);
+        Assert.Equal((int)LeadStatus.New, lead.Status);
+        Assert.Equal(FormOperationStatus.NotFound, store.GetLead(foreign, lead.Id).Status);
+        Assert.Equal(FormOperationStatus.NotFound, store.ChangeStatus(foreign, lead.Id, 1, LeadStatus.Won).Status);
+        Assert.Equal(FormOperationStatus.Invalid, store.ChangeStatus(access, lead.Id, 1, (LeadStatus)99).Status);
+
+        foreach (LeadStatus status in new[] { LeadStatus.Contacted, LeadStatus.Qualified, LeadStatus.Won, LeadStatus.Lost })
+        {
+            int revision = lead.Revision;
+            lead = Success(store.ChangeStatus(access, lead.Id, revision, status));
+            Assert.Equal((int)status, lead.Status);
+            Assert.Equal(revision + 1, lead.Revision);
+            Assert.Equal(FormOperationStatus.Conflict, store.ChangeStatus(access, lead.Id, revision, LeadStatus.New).Status);
+            Assert.Equal(lead.Revision, Success(store.ChangeStatus(access, lead.Id, lead.Revision, status)).Revision);
+        }
+
+        Assert.Equal(FormOperationStatus.NotFound, store.LinkSubmission(foreign, foreignLead.Id, queued.Attempt.FormId, queued.Receipt.Id));
+        Assert.Equal(FormOperationStatus.NotFound, store.LinkSubmission(access, foreignLead.Id, queued.Attempt.FormId, queued.Receipt.Id));
+        Assert.Equal(FormOperationStatus.NotFound, store.LinkSubmission(access, lead.Id, Guid.NewGuid(), queued.Receipt.Id));
+        Assert.Equal(FormOperationStatus.NotFound, store.LinkSubmission(access, lead.Id, queued.Attempt.FormId, Guid.NewGuid()));
+        Assert.Equal(FormOperationStatus.Success, store.LinkSubmission(access, lead.Id, queued.Attempt.FormId, queued.Receipt.Id));
+        Assert.Equal(FormOperationStatus.Success, store.LinkSubmission(access, lead.Id, queued.Attempt.FormId, queued.Receipt.Id));
+        Assert.Equal(FormOperationStatus.Conflict, store.LinkSubmission(access, other.Id, queued.Attempt.FormId, queued.Receipt.Id));
+        AssertConstraint(Assert.ThrowsAny<Exception>(() => Insert(new InqivoLeadSubmissionDto
+        {
+            Id = Guid.NewGuid(), SiteRootKey = access.SiteRootKey, LeadId = other.Id, SubmissionId = queued.Receipt.Id,
+        })), unique: true);
+        AssertConstraint(Assert.ThrowsAny<Exception>(() => Insert(new InqivoLeadSubmissionDto
+        {
+            Id = Guid.NewGuid(), SiteRootKey = access.SiteRootKey, LeadId = lead.Id, SubmissionId = Guid.NewGuid(),
+        })), unique: false);
+
+        Assert.Empty(store.History(foreign, lead.Id, 1, 20).Items);
+        var history = store.History(access, lead.Id, 1, 20).Items;
+        Assert.Equal(new[] { 5, 4, 3, 2, 1 }, history.Select(item => item.Revision));
+        Assert.All(history, item =>
+        {
+            Assert.Equal(access.SiteRootKey, item.SiteRootKey);
+            Assert.Equal(access.ActorKey, item.ActorKey);
+            Assert.Equal(lead.Id, item.LeadId);
+        });
+        Assert.Null(history.Last().PreviousStatus);
+        Assert.Equal((int)LeadActivityKind.Created, history.Last().Kind);
+        Assert.Equal((int)LeadStatus.Won, history.First().PreviousStatus);
+        Assert.Equal((int)LeadStatus.Lost, history.First().CurrentStatus);
+
+        var erases = services.ServiceProvider.GetRequiredService<ISubmissionErasureStore>();
+        Assert.Equal(FormOperationStatus.Success, erases.Erase(access, queued.Attempt.FormId, queued.Receipt.Id));
+        Assert.Equal(FormOperationStatus.NotFound, store.LinkSubmission(access, lead.Id, queued.Attempt.FormId, queued.Receipt.Id));
+        Assert.Equal(0, CountAssociations(queued.Receipt.Id));
+        Assert.Equal(5, store.History(access, lead.Id, 1, 20).Items.Count);
+        Assert.Equal(contact.Id, Success(store.GetContact(access, contact.Id)).Id);
+        Assert.Equal(lead.Id, Success(store.GetLead(access, lead.Id)).Id);
+        AssertWorkflowRecords(queued.ExecutionId, 0);
+    }
+
+    [Fact]
+    public async Task LeadAssociation_ConcurrentErasureCannotLeaveDanglingLink()
+    {
+        QueuedWorkflow queued = CreateQueuedWorkflow();
+        var store = new NPocoLeadStore(host.Get<IScopeProvider>());
+        var lead = Success(store.CreateLead(queued.Access, "Concurrent lead"));
+        using var start = new Barrier(2);
+        Task<FormOperationStatus> link = Task.Run(() =>
+        {
+            Assert.True(start.SignalAndWait(TimeSpan.FromSeconds(30)));
+            return new NPocoLeadStore(host.Get<IScopeProvider>()).LinkSubmission(queued.Access, lead.Id,
+                queued.Attempt.FormId, queued.Receipt.Id);
+        });
+        Task<FormOperationStatus> erase = Task.Run(() =>
+        {
+            Assert.True(start.SignalAndWait(TimeSpan.FromSeconds(30)));
+            return new NPocoSubmissionErasureStore(host.Get<IScopeProvider>()).Erase(queued.Access,
+                queued.Attempt.FormId, queued.Receipt.Id);
+        });
+        await Task.WhenAll(link, erase);
+        Assert.Equal(FormOperationStatus.Success, await erase);
+        Assert.Contains(await link, new[] { FormOperationStatus.Success, FormOperationStatus.NotFound });
+        Assert.Equal(0, CountAssociations(queued.Receipt.Id));
+        Assert.Single(store.History(queued.Access, lead.Id, 1, 20).Items);
+    }
+
+    [Fact]
+    public void LeadActivityFailure_RollsBackLeadCreationAndStatusChange()
+    {
+        FormSiteAccess access = NewAccess();
+        var store = new NPocoLeadStore(host.Get<IScopeProvider>());
+        var lead = Success(store.CreateLead(access, "Existing opportunity"));
+        const string trigger = "inqivo_test_fail_lead_activity";
+        using (IScope setup = host.Get<IScopeProvider>().CreateScope())
+        {
+            string sql = host.UsesSqlServer
+                ? $"CREATE TRIGGER {trigger} ON umbfyInqivoLeadActivity AFTER INSERT AS BEGIN THROW 51000, 'Synthetic activity failure', 1; END"
+                : $"CREATE TRIGGER {trigger} BEFORE INSERT ON umbfyInqivoLeadActivity BEGIN SELECT RAISE(ABORT, 'Synthetic activity failure'); END";
+            setup.Database.Execute(sql);
+            setup.Complete();
+        }
+        try
+        {
+            Assert.ThrowsAny<Exception>(() => store.CreateLead(access, "Failed opportunity"));
+            Assert.ThrowsAny<Exception>(() => store.ChangeStatus(access, lead.Id, 1, LeadStatus.Qualified));
+            Assert.Equal(1, Success(store.GetLead(access, lead.Id)).Revision);
+            Assert.Equal((int)LeadStatus.New, Success(store.GetLead(access, lead.Id)).Status);
+            Assert.Single(store.History(access, lead.Id, 1, 20).Items);
+            using IScope check = host.Get<IScopeProvider>().CreateScope(autoComplete: true);
+            Assert.Equal(1, check.Database.ExecuteScalar<int>("SELECT COUNT(*) FROM umbfyInqivoLead WHERE siteRootKey = @0", access.SiteRootKey));
+        }
+        finally
+        {
+            using IScope cleanup = host.Get<IScopeProvider>().CreateScope();
+            cleanup.Database.Execute($"DROP TRIGGER {trigger}");
+            cleanup.Complete();
+        }
+
+        Assert.Equal(2, Success(store.ChangeStatus(access, lead.Id, 1, LeadStatus.Qualified)).Revision);
+    }
+
+    private int CountAssociations(Guid submissionId)
+    {
+        using IScope scope = host.Get<IScopeProvider>().CreateScope(autoComplete: true);
+        return scope.Database.ExecuteScalar<int>("SELECT COUNT(*) FROM umbfyInqivoLeadSubmission WHERE submissionId = @0", submissionId);
     }
 
     [Fact]
@@ -64,6 +207,12 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         Insert(snapshot);
         var workflow = InsertWorkflowRecords(submission.Id, snapshot.Id);
 
+        var access = new FormSiteAccess(form.SiteRootKey, Guid.NewGuid());
+        var leads = new NPocoLeadStore(host.Get<IScopeProvider>());
+        var contact = Success(leads.CreateContact(access, "Replay contact", null, null));
+        var lead = Success(leads.CreateLead(access, "Replay opportunity", contact.Id));
+        Assert.Equal(FormOperationStatus.Success, leads.LinkSubmission(access, lead.Id, form.Id, submission.Id));
+
         using (ICoreScope scope = host.Get<ICoreScopeProvider>().CreateCoreScope())
         {
             scope.EagerWriteLock(Constants.Locks.KeyValues);
@@ -73,6 +222,10 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
             scope.Complete();
         }
 
+        Assert.Equal(contact.Id, Success(leads.GetContact(access, contact.Id)).Id);
+        Assert.Equal(lead.Id, Success(leads.GetLead(access, lead.Id)).Id);
+        Assert.Single(leads.History(access, lead.Id, 1, 20).Items);
+        Assert.Equal(1, CountAssociations(submission.Id));
         using IScope after = host.Get<IScopeProvider>().CreateScope(autoComplete: true);
         InqivoFormDto draft = Assert.Single(after.Database.Fetch<InqivoFormDto>(new Sql("SELECT * FROM umbfyInqivoForm WHERE id = @0", form.Id)));
         InqivoFormVersionDto published = Assert.Single(after.Database.Fetch<InqivoFormVersionDto>(new Sql("SELECT * FROM umbfyInqivoFormVersion WHERE id = @0", version.Id)));
@@ -852,6 +1005,9 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         var snapshot = NewWorkflowVersion(attempt.FormId, attempt.FormVersionId);
         Insert(snapshot);
         var workflow = InsertWorkflowRecords(receipt.Id, snapshot.Id);
+        var leads = services.ServiceProvider.GetRequiredService<NPocoLeadStore>();
+        var lead = Success(leads.CreateLead(access, "Independent opportunity"));
+        Assert.Equal(FormOperationStatus.Success, leads.LinkSubmission(access, lead.Id, attempt.FormId, receipt.Id));
         const string trigger = "inqivo_test_fail_erasure_audit";
         using (IScope setup = host.Get<IScopeProvider>().CreateScope())
         {
@@ -866,6 +1022,7 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
             Assert.ThrowsAny<Exception>(() => erases.Erase(access, attempt.FormId, receipt.Id));
             Assert.Equal(receipt.Id, Assert.Single(ReadSubmissions(attempt.FormId)).Id);
             AssertWorkflowRecords(workflow.ExecutionId, 1);
+            Assert.Equal(1, CountAssociations(receipt.Id));
             Assert.Single(ReadConsents(receipt.Id));
             Assert.Empty(erases.History(access, 1, 20).Items);
             Assert.Equal(SubmissionStatus.AlreadyAccepted, accepts.Accept(new(access.SiteRootKey), attempt).Status);
@@ -878,6 +1035,8 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         }
         Assert.Equal(FormOperationStatus.Success, erases.Erase(access, attempt.FormId, receipt.Id));
         AssertWorkflowRecords(workflow.ExecutionId, 0);
+        Assert.Equal(0, CountAssociations(receipt.Id));
+        Assert.Single(leads.History(access, lead.Id, 1, 20).Items);
         Assert.Empty(ReadSubmissions(attempt.FormId));
         Assert.Empty(ReadConsents(receipt.Id));
         Assert.Single(erases.History(access, 1, 20).Items);

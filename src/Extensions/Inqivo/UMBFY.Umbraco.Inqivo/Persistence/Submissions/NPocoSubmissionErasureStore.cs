@@ -15,6 +15,7 @@ internal sealed class NPocoSubmissionErasureStore(IScopeProvider scopeProvider) 
     private const string Erasures = InqivoPersistenceConstants.ErasureTableName;
     private const string WorkflowExecutions = InqivoPersistenceConstants.WorkflowExecutionTableName;
     private const string WorkflowOutbox = InqivoPersistenceConstants.WorkflowOutboxTableName;
+    private const string LeadSubmissions = InqivoPersistenceConstants.LeadSubmissionTableName;
     private const string WorkflowSteps = InqivoPersistenceConstants.WorkflowStepTableName;
 
     public FormOperationStatus Erase(FormSiteAccess access, Guid formId, Guid submissionId)
@@ -51,6 +52,9 @@ WHERE s.siteRootKey = @0 AND s.formId = @1 AND s.id = @2", access.SiteRootKey, f
             scope.Database.Execute($"DELETE FROM {WorkflowOutbox} WHERE executionId IN (SELECT id FROM {WorkflowExecutions} WHERE submissionId = @0)", submissionId);
             scope.Database.Execute($"DELETE FROM {WorkflowSteps} WHERE executionId IN (SELECT id FROM {WorkflowExecutions} WHERE submissionId = @0)", submissionId);
             scope.Database.Execute($"DELETE FROM {WorkflowExecutions} WHERE submissionId = @0", submissionId);
+            // The submission's identity-only association is erased as a dependent row.
+            // Independently entered contacts/leads and status-only activity are not submission data.
+            scope.Database.Execute($"DELETE FROM {LeadSubmissions} WHERE submissionId = @0", submissionId);
             scope.Database.Execute($"DELETE FROM {Consents} WHERE submissionId = @0", submissionId);
             int deleted = scope.Database.Execute($"DELETE FROM {Submissions} WHERE siteRootKey = @0 AND formId = @1 AND id = @2",
                 access.SiteRootKey, formId, submissionId);
