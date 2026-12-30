@@ -30,6 +30,9 @@ public sealed class InqivoComposer : IComposer
         builder.Services.TryAddScoped<NPocoWorkflowConfigurationStore>();
         builder.Services.TryAddScoped<IWorkflowAccessResolver, WorkflowAccessResolver>();
         builder.Services.TryAddScoped<WorkflowManagement>();
+        builder.Services.TryAddScoped<IWorkflowDiagnosticsAccessResolver, WorkflowDiagnosticsAccessResolver>();
+        builder.Services.TryAddScoped<IWorkflowDiagnosticsStore, NPocoWorkflowDiagnosticsStore>();
+        builder.Services.TryAddScoped<WorkflowDiagnostics>();
         builder.Services.TryAddScoped<ISubmissionStore, NPocoSubmissionStore>();
         builder.Services.TryAddScoped<ISubmissionAccessResolver, SubmissionAccessResolver>();
         builder.Services.TryAddScoped<ISubmissionInboxStore, NPocoSubmissionInboxStore>();
