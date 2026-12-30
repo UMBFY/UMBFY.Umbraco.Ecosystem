@@ -4,6 +4,7 @@ using System.Text;
 using UMBFY.Umbraco.StarterKit.Components.Links;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using Umbraco.Cms.Core.Models.PublishedContent;
+using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 
 namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
 
@@ -265,7 +266,7 @@ public sealed class SiteBuilderMarkupRenderer : ISiteBuilderMarkupRenderer
                 .Append(optInId).Append("\">").Append(E(m.NewsletterOptIn)).Append("</label></div>");
         }
 
-        sb.Append("</div><div class=\"umbfy-contact-form__actions\"><button class=\"umbfy-btn umbfy-btn--primary\" type=\"submit\">")
+        sb.Append("</div><div class=\"umbfy-contact-form__actions\"><button class=\"" + StyleRegistry.ThemeDefaultButtonClasses + "\" type=\"submit\">")
             .Append(E(m.SubmitLabel)).Append("</button></div></form></div></div></div></section>");
         return sb.ToString();
     }
@@ -350,7 +351,7 @@ public sealed class SiteBuilderMarkupRenderer : ISiteBuilderMarkupRenderer
         }
 
         Field(sb, id, Marketing.NewsletterBlockFields.Email, t[Forms.FormTexts.Email], "email", "email", required: true, Forms.ContactFormValidator.MaxEmail);
-        sb.Append("<div class=\"umbfy-newsletter__actions\"><button class=\"umbfy-btn umbfy-btn--primary\" type=\"submit\">")
+        sb.Append("<div class=\"umbfy-newsletter__actions\"><button class=\"" + StyleRegistry.ThemeDefaultButtonClasses + "\" type=\"submit\">")
             .Append(E(m.ButtonLabel)).Append("</button></div></div>");
 
         if (!string.IsNullOrWhiteSpace(m.ConsentText))

@@ -41,8 +41,28 @@ public sealed class ReadableTextTests
         // CTA Banner and the Newsletter banner paint a band of their own when the block has no background. With a
         // transparent background chosen, the band went but its white text stayed (1.05:1 on the page).
         Assert.DoesNotMatch(new Regex(@"\.umbfy-component--cta-banner:not\(\.umbfy-has-bg\)"), Css);
-        Assert.Contains(".umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent):not(.umbfy-cta-banner--backdrop) {", Css, StringComparison.Ordinal);
-        Assert.Contains(".umbfy-newsletter--banner:not(.umbfy-has-bg, .umbfy-bg-transparent) {", Css, StringComparison.Ordinal);
+        Assert.Contains(".umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent, .umbfy-section-colours):not(.umbfy-cta-banner--backdrop) {", Css, StringComparison.Ordinal);
+        Assert.Contains(".umbfy-newsletter--banner:not(.umbfy-has-bg, .umbfy-bg-transparent, .umbfy-section-colours) {", Css, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ASectionStyleWithColours_ReplacesTheBuiltInBrandBand_AndItsInvertedButtons()
+    {
+        // ADR-0034: a Section style the editor picked for its colours paints the band; the CTA Banner's and the
+        // Newsletter banner's own brand colour, and the buttons inverted on it, step aside.
+        foreach (Match rule in Regex.Matches(Css, @"(?<sel>\.umbfy-(component--cta-banner|newsletter--banner):not\([^)]*\))"))
+        {
+            Assert.Contains("umbfy-section-colours", rule.Groups["sel"].Value, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void OnABrandBand_AButtonOnThemeDefault_IsInvertedLikePrimary()
+    {
+        // A button left on Theme default carries the Base Button class; on a brand band it was brand on brand.
+        const string guard = ".umbfy-btn.umbfy-btn--primary:not([class*=\"umbfy-btn--umbfy-b\"]:not(.umbfy-btn--umbfy-button-default))";
+        Assert.Contains(".umbfy-scheme--brand " + guard + " {", Css, StringComparison.Ordinal);
+        Assert.Contains(":not(.umbfy-cta-banner--backdrop) " + guard + " {", Css, StringComparison.Ordinal);
     }
 
     [Fact]

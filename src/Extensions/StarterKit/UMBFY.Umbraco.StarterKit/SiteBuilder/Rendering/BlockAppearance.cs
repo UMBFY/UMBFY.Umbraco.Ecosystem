@@ -135,15 +135,30 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         List<string> classes = [];
         StringBuilder style = new();
 
-        bool darkSurface = ApplyBackground(settings, classes, style);
+        // ADR-0022 (amended by ADR-0034): the block's section style (level 3) is the band it starts from, its own
+        // Background (level 5) wins. One exception: the older "Theme colour" Background (kind semantic, which the
+        // editor marks "Older setting", and the pre-0.67 free-text token) gives way to a Section style the editor
+        // picked on the block when that style has colours of its own. Starter content set that older colour on
+        // most bands, so picking a coloured style changed nothing. A colour scheme, gradient, custom colour,
+        // image, video or Transparent chosen in the current Background picker still wins.
+        bool styleColours = ExplicitSectionStyle(settings) is { } picked && _sections?.PaintsColours(picked) == true;
+        bool darkSurface = styleColours && HasOlderColour(settings)
+            ? false
+            : ApplyBackground(settings, classes, style);
 
-        // ADR-0022: the block's section style (level 3) is the band it starts from, its own Background
-        // (level 5) wins. A block that paints its own surface keeps the style's padding, frame and alignment
-        // but not its colour scheme, so the two never put competing scheme classes on one element.
+        // A block that paints its own surface keeps the style's padding, frame and alignment but not its colour
+        // scheme, so the two never put competing scheme classes on one element.
         bool ownSurface = classes.Contains("umbfy-has-bg");
         if (ApplySectionStyle(settings, classes, ownSurface) && !ownSurface)
         {
             darkSurface = true;
+        }
+
+        // The colours of the band are the style's: a component's own built-in band (the CTA Banner's and the
+        // Newsletter banner's brand colour, and the buttons inverted on it) steps aside for them (umbfy-site.css).
+        if (styleColours && !ownSurface)
+        {
+            classes.Add(SectionColoursClass);
         }
 
         if (darkSurface)
@@ -207,6 +222,30 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
             style.Length == 0 ? null : style.ToString(),
             anchor,
             hidden);
+    }
+
+    /// <summary>On a block whose picked Section style paints its colours (ADR-0034).</summary>
+    public const string SectionColoursClass = "umbfy-section-colours";
+
+    /// <summary>The style id the editor picked on the block itself; null for "Theme default".</summary>
+    private static string? ExplicitSectionStyle(IPublishedElement settings)
+    {
+        SectionStyleValue? value = PublishedValues.Json<SectionStyleValue>(settings, "sectionStyle");
+        return value is null || value.Mode == StyleValueMode.Inherit || string.IsNullOrWhiteSpace(value.StyleId)
+            ? null
+            : value.StyleId;
+    }
+
+    /// <summary>
+    /// Whether the block's Background is the older "Theme colour" option, or the pre-0.67 free-text token that
+    /// stands in when no Background is chosen.
+    /// </summary>
+    internal static bool HasOlderColour(IPublishedElement settings)
+    {
+        BackgroundStyleValue? background = PublishedValues.Json<BackgroundStyleValue>(settings, "background");
+        string? kind = background?.Kind?.ToLowerInvariant();
+        return kind == BackgroundStyleValue.KindSemantic
+               || (kind is null or BackgroundStyleValue.KindInherit && TokenVar(PublishedValues.Text(settings, "backgroundToken")) is not null);
     }
 
     /// <summary>
@@ -288,7 +327,12 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
 
     internal static bool IsDarkSurface(string? tokenId) => tokenId is not null && DarkSurfaceTokens.Contains(tokenId);
 
-    internal static bool IsDarkScheme(string? schemeId) => schemeId is not null && DarkSchemes.Contains(schemeId);
+    /// <summary>
+    /// A built-in dark scheme, or the scheme a Section style generates for a dark hex colour (a navy band: its
+    /// ghost and text-link buttons, and everything else that reads <c>umbfy-on-dark</c>, switch to light text).
+    /// </summary>
+    internal static bool IsDarkScheme(string? schemeId) =>
+        schemeId is not null && (DarkSchemes.Contains(schemeId) || SectionSurfaceColours.IsDarkLiteral(schemeId));
 
     /// <summary>Applies the background and returns whether the surface needs light (inverse) text.</summary>
     private bool ApplyBackground(IPublishedElement settings, List<string> classes, StringBuilder style)

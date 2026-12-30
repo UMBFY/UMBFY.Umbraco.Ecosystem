@@ -29,6 +29,13 @@ public interface IActiveSectionStyles
     /// empty, is the Base Content Section, or names a style this theme does not define.
     /// </summary>
     IReadOnlyList<string> ClassesFor(string? styleId);
+
+    /// <summary>
+    /// Whether the style sets colours of its own (background, gradient or text colours), so that picking it on a
+    /// block is a colour choice. False for an empty or unknown id and for a style that only sets spacing, frame or
+    /// alignment.
+    /// </summary>
+    bool PaintsColours(string? styleId) => false;
 }
 
 /// <inheritdoc />
@@ -61,5 +68,18 @@ public sealed class ActiveSectionStyles : IActiveSectionStyles
 
         RecipeSectionStyle? style = SectionStyleCatalog.Find(id, Sections);
         return style is null ? [] : SectionStyleCatalog.ClassesFor(style);
+    }
+
+    public bool PaintsColours(string? styleId)
+    {
+        string? id = styleId?.Trim();
+        if (string.IsNullOrEmpty(id) || (SectionStyleCatalog.IsDefault(id) && !SectionStyleCatalog.DeclaresBase(Sections)))
+        {
+            return false;
+        }
+
+        return SectionStyleCatalog.Find(id, Sections) is { } style
+            && SectionStyleCatalog.Resolved(Sections).FirstOrDefault(s => s.Id == style.Id) is { } resolved
+            && SectionStyleCatalog.PaintsColours(resolved);
     }
 }

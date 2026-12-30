@@ -348,11 +348,11 @@ body.umbfy-site {
    component contract and Minimal's transparent band painted over it before 0.72). */
 .umbfy-component.umbfy-scheme.umbfy-scheme { background-color: var(--umbfy-s-bg); color: var(--umbfy-s-fg); }
 /* On the Brand scheme a Primary button is the same colour as the band: show it in the scheme's text colour
-   instead (a button given its own Button Style keeps it). */
-.umbfy-scheme--brand .umbfy-btn.umbfy-btn--primary:not([class*="umbfy-btn--umbfy-b"]) {
+   instead (a button given its own Button Style keeps it; one left on Theme default is shown the same way). */
+.umbfy-scheme--brand .umbfy-btn.umbfy-btn--primary:not([class*="umbfy-btn--umbfy-b"]:not(.umbfy-btn--umbfy-button-default)) {
   background: var(--umbfy-s-fg); color: var(--umbfy-s-bg); border-color: var(--umbfy-s-fg);
 }
-.umbfy-scheme--brand .umbfy-btn.umbfy-btn--primary:not([class*="umbfy-btn--umbfy-b"]):hover {
+.umbfy-scheme--brand .umbfy-btn.umbfy-btn--primary:not([class*="umbfy-btn--umbfy-b"]:not(.umbfy-btn--umbfy-button-default)):hover {
   background: color-mix(in srgb, var(--umbfy-s-fg) 88%, var(--umbfy-s-bg)); color: var(--umbfy-s-bg);
 }
 .umbfy-scheme--page { --umbfy-s-bg: var(--umbfy-scheme-page-bg); --umbfy-s-fg: var(--umbfy-scheme-page-fg); --umbfy-s-muted: var(--umbfy-scheme-page-muted); --umbfy-s-link: var(--umbfy-scheme-page-link); --umbfy-s-border: var(--umbfy-scheme-page-border); --umbfy-s-hover: var(--umbfy-scheme-page-hover); }
@@ -2087,27 +2087,27 @@ html.umbfy-nav-open { overflow: hidden; }
    0.81: one layout per style. The renderer writes .umbfy-cta-banner--{style}, --has-media / --no-media, and the
    alignment (umbfy-text-*) on __inner, so the Alignment setting moves the copy, the buttons and the image together. */
 .umbfy-component--cta-banner { container: umbfy-cta / inline-size; }
-.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent) { background: var(--umbfy-color-primary, #2563eb); color: var(--umbfy-color-button-primary-fg, #fff); }
+.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent, .umbfy-section-colours) { background: var(--umbfy-color-primary, #2563eb); color: var(--umbfy-color-button-primary-fg, #fff); }
 /* Headings read the text variables, so they flip with the brand band (except over a Full Background image). */
-.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent):not(.umbfy-cta-banner--backdrop) {
+.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent, .umbfy-section-colours):not(.umbfy-cta-banner--backdrop) {
   --umbfy-color-text-primary: var(--umbfy-color-button-primary-fg, #fff);
   --umbfy-color-text-secondary: var(--umbfy-color-button-primary-fg, #fff);
   --umbfy-color-text-heading: var(--umbfy-color-button-primary-fg, #fff);
 }
 /* Full-strength text on the brand colour: dimmed text fails WCAG AA (4.5:1) on mid-tone brands such as orange. */
-.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent) .umbfy-lead, .umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent) .umbfy-eyebrow { color: inherit; }
+.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent, .umbfy-section-colours) .umbfy-lead, .umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent, .umbfy-section-colours) .umbfy-eyebrow { color: inherit; }
 /* On the default brand band a Primary button would match the band: it takes the band's text colour, and an Outline
    button becomes a light outline so the pair stays distinct (a button given its own Button Style keeps it). */
-.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--primary:not([class*="umbfy-btn--umbfy-b"]) {
+.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent, .umbfy-section-colours):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--primary:not([class*="umbfy-btn--umbfy-b"]:not(.umbfy-btn--umbfy-button-default)) {
   background: var(--umbfy-color-button-primary-fg, #fff); color: var(--umbfy-color-primary, #2563eb); border-color: var(--umbfy-color-button-primary-fg, #fff);
 }
-.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--primary:not([class*="umbfy-btn--umbfy-b"]):hover {
+.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent, .umbfy-section-colours):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--primary:not([class*="umbfy-btn--umbfy-b"]:not(.umbfy-btn--umbfy-button-default)):hover {
   background: color-mix(in srgb, var(--umbfy-color-button-primary-fg, #fff) 88%, var(--umbfy-color-primary, #2563eb)); color: var(--umbfy-color-primary, #2563eb);
 }
-.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--outline:not([class*="umbfy-btn--umbfy-b"]) {
+.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent, .umbfy-section-colours):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--outline:not([class*="umbfy-btn--umbfy-b"]) {
   background: transparent; color: var(--umbfy-color-button-primary-fg, #fff); border-color: currentColor;
 }
-.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--outline:not([class*="umbfy-btn--umbfy-b"]):hover {
+.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent, .umbfy-section-colours):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--outline:not([class*="umbfy-btn--umbfy-b"]):hover {
   background: color-mix(in srgb, var(--umbfy-color-button-primary-fg, #fff) 14%, transparent); color: var(--umbfy-color-button-primary-fg, #fff);
 }
 /* Inside a Section / Columns the band keeps its colour, so it needs its own padding. */
@@ -2587,11 +2587,11 @@ html.umbfy-nav-open { overflow: hidden; }
   padding: var(--umbfy-card-padding-large, var(--umbfy-space-8, 2rem)); background: var(--umbfy-color-surface-elevated, #fff); color: var(--umbfy-color-text-primary, #0f172a);
   border: var(--umbfy-card-border-width, var(--umbfy-border-width, 1px)) solid var(--umbfy-color-border-subtle, #e2e8f0); border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem)); box-shadow: var(--umbfy-shadow-large, 0 10px 24px rgba(15,23,42,.16));
 }
-.umbfy-newsletter--banner:not(.umbfy-has-bg, .umbfy-bg-transparent) { background: var(--umbfy-color-primary, #2563eb); color: var(--umbfy-color-button-primary-fg, #fff); }
+.umbfy-newsletter--banner:not(.umbfy-has-bg, .umbfy-bg-transparent, .umbfy-section-colours) { background: var(--umbfy-color-primary, #2563eb); color: var(--umbfy-color-button-primary-fg, #fff); }
 .umbfy-newsletter--banner .umbfy-newsletter__layout { max-width: var(--umbfy-container-standard, 72rem); }
 .umbfy-newsletter--banner .umbfy-newsletter__description { color: inherit; }
 .umbfy-newsletter--banner a { color: inherit; }
-.umbfy-newsletter--banner:not(.umbfy-bg-transparent) .umbfy-btn--primary { background: var(--umbfy-color-button-primary-fg, #fff); color: var(--umbfy-color-primary, #2563eb); border-color: transparent; }
+.umbfy-newsletter--banner:not(.umbfy-bg-transparent, .umbfy-section-colours) .umbfy-btn--primary { background: var(--umbfy-color-button-primary-fg, #fff); color: var(--umbfy-color-primary, #2563eb); border-color: transparent; }
 @media (min-width: 64rem) {
   .umbfy-newsletter--banner .umbfy-newsletter__layout { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; }
 }

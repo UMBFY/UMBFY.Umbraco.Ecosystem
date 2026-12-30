@@ -11,7 +11,7 @@ import { consumeDesignPalette, contrastLabel } from "../shared/design-palette.js
 import { contrastRatio, type DesignPalette, type DesignScheme } from "../api/design.api.js";
 import { backgroundSummary, previewBackground, schemeById } from "../shared/background.js";
 import { fitLabel, normalizePlacement, PLACEMENT_ANCHORS } from "../shared/background-placement.js";
-import { BACKGROUND_REPEATS, backgroundKindChoices, GRADIENT_DIRECTIONS, OVERLAY_STOPS, imageReadability, overlayText, showsContentOverlay } from "../shared/background-choices.js";
+import { BACKGROUND_REPEATS, backgroundKindChoices, GRADIENT_DIRECTIONS, OVERLAY_STOPS, imageReadability, inheritDetail, overlayText, showsContentOverlay } from "../shared/background-choices.js";
 import { controlStyles, optionGrid, segmented, stopSlider, swatchPicker } from "../shared/visual-controls.js";
 import { UMB_BLOCK_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/block";
 
@@ -235,13 +235,13 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
             hideLabel: true,
             value: kind === "inherit" ? null : kind,
             options,
-            inherit: { label: "Theme", detail: "Page background", visual: this.#kindVisual("inherit") },
+            inherit: { label: "Theme", detail: inheritDetail(this._contentTypeKey), visual: this.#kindVisual("inherit") },
             layout: "tiles",
             onChange: (value) => this.#setKind((value ?? "inherit") as BackgroundKind),
           })}
           <span class="sk-help">
             ${["scheme", "gradient", "transparent", "custom", "semantic"].includes(kind)
-              ? "This block uses an older colour background, which still works. Colours now come from Settings › Section style: pick one there and choose Theme, Image or Video here."
+              ? "This block uses an older colour background, which still works. A Section style with colours of its own (Settings › Section style) now replaces it on the website; choose Theme here to remove it."
               : "Colours come from Settings › Section style. Add a photo or a video behind the text here."}
           </span>
 

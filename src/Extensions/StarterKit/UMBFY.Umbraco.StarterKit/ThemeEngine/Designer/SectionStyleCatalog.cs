@@ -308,6 +308,15 @@ public static class SectionStyleCatalog
     }
 
     /// <summary>Whether a style sets any of its own text-role colours.</summary>
+    /// <summary>
+    /// Whether the style paints the band's colours itself: a background colour or gradient, or any text colour.
+    /// A style that only sets padding, frame or alignment does not, and leaves a block's own colour alone.
+    /// </summary>
+    public static bool PaintsColours(RecipeSectionStyle style) =>
+        style.Scheme is not null
+        || (style.GradientFrom is not null && style.GradientTo is not null)
+        || HasInk(style);
+
     internal static bool HasInk(RecipeSectionStyle style) =>
         style.HeadingColor is not null
         || style.TextColor is not null
@@ -466,9 +475,12 @@ public static class SectionStyleCatalog
     }
 
     /// <summary>
-    /// The band's own button style (V1 issue #433): the chosen style compiled again under the band, for buttons
-    /// that carry no named style of their own. The <c>:not</c> is the same guard the colour schemes already use
-    /// to leave a named style alone, so a button the editor styled is never overruled by the band it sits in.
+    /// The band's own button style (V1 issue #433): the chosen style compiled again under the band, for the
+    /// buttons left on "Theme default", which carry the Base Button's class (<c>umbfy-btn--umbfy-button-default</c>).
+    /// A style the editor picked on the button itself, built-in (Outline, Secondary…) or one of the theme's, is a
+    /// level-5 choice (ADR-0022) and keeps its look in any band. Before ADR-0034 the rule skipped the Base Button
+    /// class and restyled the built-in ones instead, so a band's button style missed most buttons and overruled
+    /// the ones an editor had styled.
     /// </summary>
     private static void AppendBandButtons(StringBuilder css, RecipeSectionStyle s, RecipeButtons? buttons)
     {
@@ -479,7 +491,7 @@ public static class SectionStyleCatalog
 
         ButtonStyleCatalog.AppendButtonBlock(
             css,
-            "." + ClassFor(s.Id) + " .umbfy-btn:not([class*=\"umbfy-btn--umbfy-b\"])",
+            "." + ClassFor(s.Id) + " .umbfy-btn.umbfy-btn--" + StyleRegistry.ButtonDefaultId,
             style);
     }
 
