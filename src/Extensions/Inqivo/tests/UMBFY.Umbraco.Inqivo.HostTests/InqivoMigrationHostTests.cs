@@ -163,7 +163,7 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         Assert.Equal(0, CountAssociations(queued.Receipt.Id));
         Assert.Empty(store.History(access, lead.Id, 1, 20).Items);
         Assert.Equal(queued.Receipt.Id, Assert.Single(ReadSubmissions(queued.Attempt.FormId)).Id);
-        AssertWorkflowRecords(queued.ExecutionId, 1);
+        Assert.Equal(queued.ExecutionId, AssertQueuedWorkflow(queued.Receipt, queued.Version.Id, queued.Definition));
         Assert.Single(ReadConsents(queued.Receipt.Id));
         Assert.Equal(edited.Id, Success(store.GetContact(access, contact.Id)).Id);
         Assert.Equal(FormOperationStatus.NotFound, store.DeleteContact(foreign, contact.Id, edited.UpdatedUtc));
