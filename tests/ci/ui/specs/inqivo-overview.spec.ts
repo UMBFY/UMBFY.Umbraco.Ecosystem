@@ -642,6 +642,10 @@ test("published Inqivo form renders and submits through the native anonymous pag
     expect(emptyExport.disposition).toContain("inqivo-submissions.csv");
     expect(emptyExport.csv).toContain("Published form name");
     expect(emptyExport.csv).not.toContain("casey@example.invalid");
+    const completeExport = await exportResponse("/" + seed.homeKey + "/export?formId=" + draft.summary.id);
+    expect(completeExport.status).toBe(200);
+    expect(completeExport.csv).toContain("Casey Example");
+    expect(completeExport.csv).toContain("\"'=1+1 (synthetic enquiry for CI)\"");
     await page.goto(hubPath);
     const submissionsLink = page.getByTestId("umbfy-navigation").locator('[data-group="umbfyInqivo"]').getByRole("link", { name: "Submissions", exact: true });
     await expect(submissionsLink).toHaveAttribute("href", inboxViewPath);
@@ -665,9 +669,16 @@ test("published Inqivo form renders and submits through the native anonymous pag
     await expect(confirmExport).toHaveCount(0);
     await expect(exportAction).toHaveAttribute("aria-disabled", "false");
     await exportAction.click();
+    const exportRequest = page.waitForResponse(response => new URL(response.url()).pathname === inboxPath + "/" + seed.homeKey + "/export", { timeout: 15000 });
+    await confirmExport.getByRole("button", { name: "Prepare CSV", exact: true }).click();
+    expect((await exportRequest).status()).toBe(200);
+    await expect(inbox.getByRole("status")).toContainText("CSV is ready");
+    const downloadLink = inbox.getByRole("link", { name: "Download CSV", exact: true });
+    await expect(downloadLink).toBeVisible();
+    await capture(page, testInfo, "submissions-export-ready");
     const [download] = await Promise.all([
-      page.waitForEvent("download"),
-      confirmExport.getByRole("button", { name: "Download CSV", exact: true }).click(),
+      page.waitForEvent("download", { timeout: 15000 }),
+      downloadLink.click(),
     ]);
     expect(download.suggestedFilename()).toBe("inqivo-submissions.csv");
     const csv = await readFile(await download.path(), "utf8");
@@ -676,6 +687,7 @@ test("published Inqivo form renders and submits through the native anonymous pag
     expect(csv).toContain("\"'=1+1 (synthetic enquiry for CI)\"");
     expect(csv).toContain(item.id);
     await download.delete();
+    await expect(downloadLink).toHaveCount(0);
     await expect(exportAction).toHaveAttribute("aria-disabled", "false");
     const tableWidth = (await inbox.getByTestId("inqivo-inbox-table").boundingBox())!.width;
     const openDetail = inbox.getByRole("button", { name: "View submission " + item.id });

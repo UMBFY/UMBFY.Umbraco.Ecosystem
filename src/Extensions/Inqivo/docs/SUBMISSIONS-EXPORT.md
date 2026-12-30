@@ -19,7 +19,7 @@ An authenticated backoffice actor must satisfy both the read allowlist and the i
 }
 ```
 
-Use a single selected site and form, including archived forms, and the applied optional date filters (UTC inclusive From, exclusive Before). All matching submissions, not just the displayed page, are exported. The server revalidates actor and site authorization before delivering the complete file. No cross-site or all-form exports. GET root/export-access reports capability only to authorized readers; GET root/export?formId=...&from=...&before=... delivers a fixed attachment under the authenticated submissions management API. Both use no-store. The browser confirms the scope and personal-data warning, aborts stale downloads and does not persist data.
+Use a single selected site and form, including archived forms, and the applied optional date filters (UTC inclusive From, exclusive Before). All matching submissions, not just the displayed page, are exported. The server revalidates actor and site authorization before delivering the complete file. No cross-site or all-form exports. GET root/export-access reports capability only to authorized readers; GET root/export?formId=...&from=...&before=... delivers a fixed attachment under the authenticated submissions management API. Both use no-store. The browser confirms the scope and personal-data warning, then prepares a short-lived, single-use native download link (60 seconds) so the browser can download through a real user gesture. The link is revoked on scope change, refresh, navigation, expiry or after download; no persistent data.
 
 ## Data format and limits
 

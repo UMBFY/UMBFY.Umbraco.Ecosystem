@@ -33,6 +33,9 @@ export class InqivoSubmissionsElement extends UmbLitElement {
   @state() private _exporting = false;
   @state() private _exportFeedback = "";
   @state() private _exportError = "";
+  @state() private _preparedUrl = "";
+  #preparedExpiry?: ReturnType<typeof setTimeout>;
+  #preparedUsed = false;
   #exportRequest?: AbortController;
   #request?: AbortController;
   #detailRequest?: AbortController;
@@ -57,7 +60,15 @@ export class InqivoSubmissionsElement extends UmbLitElement {
     this.#detailRequest = undefined;
     this._selected = "";
   }
+  #clearPreparedExport() {
+    clearTimeout(this.#preparedExpiry);
+    this.#preparedExpiry = undefined;
+    if (this._preparedUrl) URL.revokeObjectURL(this._preparedUrl);
+    this._preparedUrl = "";
+    this.#preparedUsed = false;
+  }
   #cancelExport() {
+    this.#clearPreparedExport();
     this.#exportRequest?.abort();
     this.#exportRequest = undefined;
     this._exporting = false;
@@ -182,6 +193,7 @@ export class InqivoSubmissionsElement extends UmbLitElement {
   }
   async #confirmExport(event: Event) {
     if (!this.#canStartExport() || this.#exportRequest || this.#detailRequest) return;
+    this.#clearPreparedExport();
     const request = new AbortController();
     this.#exportRequest = request;
     (event.currentTarget as HTMLButtonElement).focus({ preventScroll: true });
@@ -196,7 +208,7 @@ export class InqivoSubmissionsElement extends UmbLitElement {
             content: html`<p>Download the matching submissions for <strong>${form}</strong> at the selected site.</p>
               <p>UTC dates: ${filters.from || "Any date"} to ${filters.before ? filters.before + " (before)" : "Any date"}.</p>
               <p>Includes personal information and original consent evidence. Keep the downloaded file secure. Maximum 1,000 submissions or 10 MiB.</p>`,
-            confirmLabel: "Download CSV", cancelLabel: "Cancel", color: "warning",
+            confirmLabel: "Prepare CSV", cancelLabel: "Cancel", color: "warning",
           },
         });
       } catch { return; }
@@ -204,17 +216,14 @@ export class InqivoSubmissionsElement extends UmbLitElement {
       const { inbox } = await this.#clients(request);
       const blob = await inbox.exportCsv(root, filters, request.signal);
       if (!this.#exportCurrent(request)) return;
-      const url = URL.createObjectURL(blob);
-      try {
-        const link = document.createElement("a");
-        link.href = url; link.download = "inqivo-submissions.csv";
-        document.body.append(link);
-        try { link.click(); } finally { link.remove(); }
-        this._exportFeedback = "CSV download started.";
-      } finally {
-        // Keep the URL alive for the browser's download hand-off, then release the in-memory file.
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      }
+      // Keep file hand-off on a real user gesture rather than a synthetic click after an
+      // asynchronous authenticated request. The single-use link never leaves this view.
+      this._preparedUrl = URL.createObjectURL(blob);
+      this._exportFeedback = "CSV is ready. Download it within 60 seconds.";
+      this.#preparedExpiry = setTimeout(() => {
+        this.#clearPreparedExport();
+        this._exportFeedback = "The prepared CSV expired. Export again to download a fresh file.";
+      }, 60000);
     } catch (error) {
       if (!this.#exportCurrent(request)) return;
       if (error instanceof FormsError && error.kind === "unauthorized") {
@@ -226,6 +235,22 @@ export class InqivoSubmissionsElement extends UmbLitElement {
     } finally {
       if (this.#exportCurrent(request)) { this.#exportRequest = undefined; this._exporting = false; }
     }
+  }
+  #downloadPrepared(event: MouseEvent) {
+    // Do not hand a Blob URL to the backoffice router. Allow the native anchor's download default.
+    event.stopPropagation();
+    if (!this._preparedUrl || this.#preparedUsed || !this.#canStartExport()) {
+      event.preventDefault();
+      return;
+    }
+    this.#preparedUsed = true;
+    clearTimeout(this.#preparedExpiry);
+    const url = this._preparedUrl;
+    this._exportFeedback = "CSV download started.";
+    this.#preparedExpiry = setTimeout(() => {
+      if (this._preparedUrl === url) this.#clearPreparedExport();
+      else URL.revokeObjectURL(url);
+    }, 1000);
   }
   #setFilter(key: keyof InboxFilters, event: Event) {
     this.#cancelExport();
@@ -279,7 +304,10 @@ export class InqivoSubmissionsElement extends UmbLitElement {
           <uui-button label="Refresh submissions" look="secondary" ?disabled=${this._loading} @click=${() => void this.#loadSites(this._sitePage)}>Refresh</uui-button>
         </div></header>
       ${this._exportError ? html`<p role="alert" class="error">${this._exportError}</p>` : nothing}
-      ${this._exportFeedback ? html`<p role="status">${this._exportFeedback}</p>` : nothing}
+      ${this._exportFeedback ? html`<div class="export-ready"><p role="status">${this._exportFeedback}</p>
+        ${this._preparedUrl ? html`<a class="secondary" href=${this._preparedUrl} download="inqivo-submissions.csv" target="_blank" rel="noopener noreferrer"
+          @click=${(event: MouseEvent) => this.#downloadPrepared(event)}><uui-icon name="icon-download"></uui-icon> Download CSV</a>` : nothing}
+      </div>` : nothing}
       ${this._canExport && (!this._applied.formId || !this.#filtersApplied()) ? html`<p class="muted export-hint">Select one form and apply filters to export.</p>` : nothing}
       ${this._canExport && this._applied.formId && this._total > EXPORT_MAX_SUBMISSIONS ? html`<p class="muted export-hint">Narrow the date filters to at most 1,000 submissions to export.</p>` : nothing}
       ${this._error ? html`<p role="alert" class="error">${this._error}</p>` : nothing}
@@ -304,7 +332,7 @@ export class InqivoSubmissionsElement extends UmbLitElement {
     header p { margin-top:var(--uui-size-space-2); } .actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--uui-size-space-3); }
     label { display:block; font-weight:600; margin-bottom:var(--uui-size-space-2); }
     input, select { font:inherit; color:var(--uui-color-text); background:var(--uui-color-surface); border:1px solid var(--uui-color-border); border-radius:var(--uui-border-radius); padding:9px 12px; width:100%; box-sizing:border-box; min-height:36px; }
-    button:focus-visible, input:focus-visible, select:focus-visible, h2:focus-visible { outline:2px solid var(--uui-color-focus); outline-offset:2px; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, h2:focus-visible { outline:2px solid var(--uui-color-focus); outline-offset:2px; }
     .site-picker { width:min(100%,360px); } .filters { margin-top:var(--uui-size-space-4); display:flex; align-items:end; flex-wrap:wrap; gap:var(--uui-size-space-4); }
     .form-picker { flex:1 1 220px; max-width:400px; } .filters > div { min-width:0; }
     .primary { font:inherit; font-weight:600; border:0; border-radius:var(--uui-border-radius); cursor:pointer; color:var(--uui-color-positive-contrast); background:var(--uui-color-positive); padding:10px 16px; }
@@ -312,6 +340,9 @@ export class InqivoSubmissionsElement extends UmbLitElement {
     .secondary { font:inherit; font-weight:600; border:1px solid var(--uui-color-border); border-radius:var(--uui-border-radius); cursor:pointer; color:var(--uui-color-text); background:var(--uui-color-surface); padding:9px 15px; display:inline-flex; align-items:center; gap:6px; }
     .secondary[aria-disabled="true"] { opacity:.55; cursor:not-allowed; }
     .export-hint { margin:0; }
+    .export-ready { display:flex; align-items:center; gap:var(--uui-size-space-4); flex-wrap:wrap; }
+    .export-ready p { margin:0; }
+    .export-ready a { text-decoration:none; }
     uui-box { min-width:0; } .table-scroll { max-width:100%; overflow-x:auto; }
     table { width:100%; border-collapse:collapse; text-align:left; min-width:540px; } th, td { padding:14px 10px; border-bottom:1px solid var(--uui-color-border); overflow-wrap:anywhere; }
     thead th { color:var(--uui-color-text-alt); font-weight:600; } tbody th { font-weight:600; } .selected { background:var(--uui-color-surface-alt); }
