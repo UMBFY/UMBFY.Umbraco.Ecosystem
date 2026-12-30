@@ -168,7 +168,7 @@ async function management<T = unknown>(page: Page, path: string, method = "GET",
       method, headers: { Authorization: "Bearer " + token, Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) },
       credentials: "include", cache: "no-store", body: body ? JSON.stringify(body) : undefined,
     });
-    return { status: response.status, cacheControl: response.headers.get("cache-control"), body: response.ok ? await response.json() as T : null };
+    return { status: response.status, cacheControl: response.headers.get("cache-control"), body: response.ok && response.status !== 204 ? await response.json() as T : null };
   }, { path: apiPath + path, token, method, body });
 }
 
@@ -1119,7 +1119,7 @@ test("workflow execution diagnostics are read-only, form-scoped, redacted and er
   const records = await management<{ total: number; items: Array<{ id: string }> }>(page, "/" + seed.homeKey + "?formId=" + draft.summary.id, "GET", undefined, inboxPath);
   expect(records.body?.total).toBe(1);
   expect(encoded).not.toContain(records.body!.items[0].id);
-  expect((await management(page, "/" + seed.homeKey + "/" + records.body!.items[0].id + "/erase", "POST", { formId: draft.summary.id, confirmed: true }, inboxPath)).status).toBe(200);
+  expect((await management(page, "/" + seed.homeKey + "/" + records.body!.items[0].id + "/erase", "POST", { formId: draft.summary.id, confirmed: true }, inboxPath)).status).toBe(204);
   expect((await read()).body).toEqual({ total: 0, items: [] });
   expect((await read(executions + "/" + entry.id)).status).toBe(404);
   await historyView.getByRole("button", { name: "Refresh execution history", exact: true }).click();
