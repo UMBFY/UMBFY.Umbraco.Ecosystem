@@ -163,8 +163,8 @@ Tune to business needs; measure restore drills rather than assuming defaults. Do
 
 ## Admin: which websites use UMBFY
 
-**Admin › Installations** lists the websites whose Hub registered with the platform (`UMBFY:Ecosystem:Enabled` on the
-site). Sites that never connect send nothing and are not listed; NuGet download counts are the only signal for them.
+**Admin › Installations** lists the websites whose Hub registered with the platform: from Hub 1.2.0 on when an
+administrator presses **Connect account**, before that at startup with `UMBFY:Ecosystem:Enabled`. Sites that never connect send nothing and are not listed; NuGet download counts are the only signal for them.
 
 | Column / filter | Meaning |
 | --- | --- |

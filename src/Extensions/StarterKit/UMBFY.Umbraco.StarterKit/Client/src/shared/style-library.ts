@@ -289,7 +289,11 @@ export function sectionLook(own: Record<string, unknown>, base: Record<string, u
   const gradientFrom = str("gradientFrom");
   const gradientTo = str("gradientTo");
   const generatedGradient = !schemeId && gradientTo && (gradientFrom.startsWith("#") || gradientFrom.startsWith("shade:"));
-  const scheme = resolveSectionSurface(schemeId || (generatedGradient ? gradientFrom : ""), palette);
+  // No colour scheme and no gradient: the section sits on the page, so it takes the theme's Page colours (the
+  // site's link and button colour), not a generic white and slate.
+  const onPage = !schemeId && !(gradientFrom && gradientTo);
+  const scheme = resolveSectionSurface(schemeId || (generatedGradient ? gradientFrom : ""), palette)
+    ?? (onPage ? palette?.schemes.find((s) => s.id === "page") : undefined);
   const generated = schemeId.startsWith("#") || schemeId.startsWith("shade:") || !!generatedGradient;
   const surface = scheme?.background ?? "#ffffff";
   const ink = scheme?.foreground ?? "#1f2937";

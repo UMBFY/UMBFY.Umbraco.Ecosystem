@@ -25,6 +25,7 @@ public sealed class MediaImportServiceTests
     private static readonly ImportNode Allowed = new(Guid.NewGuid(), "Allowed", "-1,10", FolderType, IsFolder: true);
     private static readonly ImportNode Outside = new(Guid.NewGuid(), "Outside", "-1,20", FolderType, IsFolder: true);
     private static readonly ImportNode Picture = new(Guid.NewGuid(), "photo", "-1,10,11", ImageType, IsFolder: false);
+    private static readonly ImportNode AllowedToo = new(Guid.NewGuid(), "A press folder", "-1,30", FolderType, IsFolder: true);
 
     // ----- fakes -----------------------------------------------------------------------------------------------
 
@@ -91,7 +92,7 @@ public sealed class MediaImportServiceTests
     private sealed class Tree : IMediaImportTreeReader
     {
         public Task<ImportNode?> GetNodeAsync(Guid key, CancellationToken cancellationToken) =>
-            Task.FromResult(new[] { Allowed, Outside, Picture }.FirstOrDefault(n => n.Key == key));
+            Task.FromResult(new[] { Allowed, Outside, Picture, AllowedToo }.FirstOrDefault(n => n.Key == key));
 
         public Task<IReadOnlyList<ImportNode>> GetChildrenAsync(Guid? parentKey, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<ImportNode>>([]);
@@ -131,6 +132,7 @@ public sealed class MediaImportServiceTests
         public Dictionary<string, int> KnownHashes { get; } = new(StringComparer.OrdinalIgnoreCase);
         public MediaOrderOptions Options { get; } = new();
         public MediaAccessScope Scope { get; set; } = MediaAccessScope.All;
+        public IReadOnlyList<Guid> StartNodeKeys { get; set; } = [];
 
         public MediaImportService Service()
         {
@@ -143,7 +145,12 @@ public sealed class MediaImportServiceTests
                 return Task.FromResult(OnCreate(model));
             });
             IMediaOrderAuthorizationService auth = Fake<IMediaOrderAuthorizationService>.Create((m, _) =>
-                m.Name == nameof(IMediaOrderAuthorizationService.GetScope) ? Scope : null);
+                m.Name switch
+                {
+                    nameof(IMediaOrderAuthorizationService.GetScope) => Scope,
+                    nameof(IMediaOrderAuthorizationService.GetStartNodeKeys) => StartNodeKeys,
+                    _ => null,
+                });
             IMediaMetadataStore metadata = Fake<IMediaMetadataStore>.Create((m, a) =>
             {
                 if (m.Name != nameof(IMediaMetadataStore.CountByContentHashAsync))
@@ -205,6 +212,45 @@ public sealed class MediaImportServiceTests
 
         MediaImportPlan inside = await service.PlanAsync(User(), Request(Allowed.Key, files: ("S/a.jpg", null)));
         Assert.Equal(1, inside.Summary.FilesToUpload);
+    }
+
+    [Fact]
+    public async Task DefaultDestination_UsesThePreferredFolder_WhenTheUserMayUseIt()
+    {
+        MediaImportService unrestricted = new Harness().Service();
+        Assert.Equal(new MediaImportDefaultDestinationResponse(null, null, false, true), await unrestricted.GetDefaultDestinationAsync(User(), null));
+        Assert.Equal(
+            new MediaImportDefaultDestinationResponse(Outside.Key, "Outside", false, true),
+            await unrestricted.GetDefaultDestinationAsync(User(), Outside.Key));
+
+        var h = new Harness { Scope = MediaAccessScope.FromStartNodePaths(["-1,10", "-1,30"]), StartNodeKeys = [Allowed.Key, AllowedToo.Key] };
+        Assert.Equal(
+            new MediaImportDefaultDestinationResponse(Allowed.Key, "Allowed", false, false),
+            await h.Service().GetDefaultDestinationAsync(User(), Allowed.Key));
+    }
+
+    [Fact]
+    public async Task DefaultDestination_FallsBackToTheUsersOwnFolder()
+    {
+        var h = new Harness { Scope = MediaAccessScope.FromStartNodePaths(["-1,10"]), StartNodeKeys = [Allowed.Key] };
+        var own = new MediaImportDefaultDestinationResponse(Allowed.Key, "Allowed", true, false);
+
+        // The Media root, a folder outside the start nodes, a deleted folder and a file are all unusable.
+        foreach (Guid? preferred in new Guid?[] { null, Outside.Key, Guid.NewGuid(), Picture.Key })
+            Assert.Equal(own, await h.Service().GetDefaultDestinationAsync(User(), preferred));
+
+        // Several start nodes: always the same one, and files used as start nodes are ignored.
+        h.Scope = MediaAccessScope.FromStartNodePaths(["-1,10", "-1,30"]);
+        h.StartNodeKeys = [Picture.Key, Allowed.Key, AllowedToo.Key];
+        Assert.Equal(AllowedToo.Key, (await h.Service().GetDefaultDestinationAsync(User(), null)).Key);
+    }
+
+    [Fact]
+    public async Task DefaultDestination_IsRefused_WhenTheUserHasNoMediaFolder()
+    {
+        var h = new Harness { Scope = MediaAccessScope.None };
+        MediaImportException ex = await Assert.ThrowsAsync<MediaImportException>(() => h.Service().GetDefaultDestinationAsync(User(), Outside.Key));
+        Assert.Equal((MediaImportErrorCode.DestinationNotAllowed, 403), (ex.Code, ex.StatusCode));
     }
 
     [Fact]

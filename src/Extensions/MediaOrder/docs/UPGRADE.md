@@ -1,6 +1,6 @@
 # Upgrade Media Order 0.x / 1.x → 2.0
 
-1. Update the NuGet package to `UMBFY.Umbraco.MediaOrder` `2.0.0`.
+1. Update the NuGet package to `UMBFY.Umbraco.MediaOrder` `2.0.1`.
 2. Restart the site so `MediaOrderPackageMigrationPlan` creates `umbfyMediaOrder*` tables (SQL Server and SQLite). Schema creation is idempotent.
 3. Existing browser sort preferences for `name` / `createDate` / `umbracoBytes` continue to work.
 4. New feature flags default to **enabled**. Disable via `appsettings` or Hub configuration if needed:
@@ -36,6 +36,12 @@ automatically. An existing Media Picker data type can be switched to it (and bac
 - Insights totals are **logical indexed sizes**, not physical disk usage.
 - Browse keeps native collection sorting; "Apply in Collections" runs the Browse filters once in Collections and no
   longer creates a saved search per click.
+
+## Known issue: new sites on Umbraco 17.3.0
+
+A new Umbraco 17.3.0 site without a `wwwroot/media` folder stops at startup with `DirectoryNotFoundException` when this
+package is installed. Create the folder, or use another 17.x version (17.2.2, 17.3.5 and 17.4.0 start normally). Sites that
+already have the folder are not affected.
 
 ## Rollback notes
 

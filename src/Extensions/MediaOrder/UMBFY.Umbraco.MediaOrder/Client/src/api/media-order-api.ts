@@ -656,6 +656,21 @@ export async function replaceMediaFile(getConfig: () => Promise<AuthConfig>, med
   throw error;
 }
 
+export interface MediaImportDefaultDestinationDto {
+  /** null = Media root. */
+  key: string | null;
+  name: string | null;
+  /** The preferred folder is off limits for this user; one of their own is used instead. */
+  isFallback: boolean;
+  canUseRoot: boolean;
+}
+
+/** Where uploads go for the current user: the preferred folder when they may use it, otherwise one of their own. */
+export function fetchDefaultDestination(getConfig: () => Promise<AuthConfig>, preferredKey: string | null) {
+  const query = preferredKey ? `?preferredKey=${encodeURIComponent(preferredKey)}` : "";
+  return requestJson<MediaImportDefaultDestinationDto>(getConfig, `/import/destination${query}`);
+}
+
 export function resolveImportDestination(
   getConfig: () => Promise<AuthConfig>,
   baseKey: string | null,

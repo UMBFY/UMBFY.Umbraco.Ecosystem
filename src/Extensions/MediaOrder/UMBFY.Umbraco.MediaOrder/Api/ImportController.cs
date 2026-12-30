@@ -108,6 +108,13 @@ public sealed class ImportController : ManagementApiControllerBase
     public Task<IActionResult> Destination([FromBody] MediaImportDestinationRequest request, CancellationToken cancellationToken = default) =>
         Run(user => _imports.ResolveFolderPathAsync(user, request.BaseKey, request.Segments ?? [], cancellationToken));
 
+    /// <summary>The folder uploads go to for the current user: the preferred one, or one of their own when it is off limits.</summary>
+    [HttpGet("destination")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(MediaImportDefaultDestinationResponse), StatusCodes.Status200OK)]
+    public Task<IActionResult> DefaultDestination([FromQuery] Guid? preferredKey = null, CancellationToken cancellationToken = default) =>
+        Run(user => _imports.GetDefaultDestinationAsync(user, preferredKey, cancellationToken));
+
     [HttpGet("history")]
     [MapToApiVersion("1.0")]
     [ProducesResponseType(typeof(IReadOnlyList<MediaImportStatusResponse>), StatusCodes.Status200OK)]

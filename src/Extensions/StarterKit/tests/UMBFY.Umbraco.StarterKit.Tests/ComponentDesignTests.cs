@@ -131,6 +131,20 @@ public sealed partial class ComponentDesignTests
     }
 
     [Fact]
+    public void GridLayout_OnAPhone_ShowsOneColumnUnlessThePhoneHasItsOwn()
+    {
+        string css = File.ReadAllText(Path.Combine(Root(), "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-site.css"));
+        string grid = css[css.IndexOf("/* Grid Layout (SK-08.12)", StringComparison.Ordinal)..];
+        grid = grid[..grid.IndexOf("@media (min-width: 40rem)", StringComparison.Ordinal)];
+
+        // Setting only the desktop columns, gap or alignment put the desktop column count on a 390px screen,
+        // wider than the screen. The phone's columns no longer fall back to the larger devices.
+        Assert.Contains("grid-template-columns: repeat(var(--umbfy-grid-cols-sm, 1), minmax(0, 1fr));", grid, StringComparison.Ordinal);
+        // Gap and alignment still follow the larger device.
+        Assert.Contains("gap: var(--umbfy-grid-gap-sm, var(--umbfy-grid-gap-md, var(--umbfy-grid-gap,", grid, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Runtime_IsSmall_AndBacksOffForReducedMotion()
     {
         string js = File.ReadAllText(Path.Combine(Root(), "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public", UmbfyMotion.ScriptFile));

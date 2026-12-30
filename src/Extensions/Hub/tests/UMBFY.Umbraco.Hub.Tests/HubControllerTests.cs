@@ -191,7 +191,7 @@ public sealed class HubControllerTests
     public async Task StartActivation_SendsTheSiteAddress_SoThePortalShowsTheDomain()
     {
         StubEcosystemClient client = new();
-        HubController controller = CreateController(user: CreateUser(), client);
+        HubController controller = CreateController(FakeUser.Administrator(), client);
         controller.ControllerContext = new ControllerContext { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext() };
         controller.HttpContext.Request.Host = new Microsoft.AspNetCore.Http.HostString("www.client-site.com");
 
@@ -201,8 +201,55 @@ public sealed class HubControllerTests
         Assert.Equal("www.client-site.com", client.LastActivationRequest?.DisplayName);
     }
 
-    private static HubController CreateController(IUser? user, StubEcosystemClient? client = null)
+    [Fact]
+    public async Task Connect_IsForAdministrators_AndSendsNothingForAnyoneElse()
     {
+        StubEcosystemClient client = new();
+        HubController controller = CreateController(CreateUser(), client);
+        controller.ControllerContext = new ControllerContext { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext() };
+
+        Assert.IsType<ForbidResult>(await controller.StartActivation(null, CancellationToken.None));
+        Assert.Equal(0, client.Registrations);
+        Assert.Null(client.LastActivationRequest);
+    }
+
+    [Fact]
+    public async Task Connect_SaysSo_WhenTheSiteCannotBeRegistered()
+    {
+        StubEcosystemClient client = new() { RegistrationSucceeds = false };
+        HubController controller = CreateController(FakeUser.Administrator(), client);
+        controller.ControllerContext = new ControllerContext { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext() };
+
+        BadRequestObjectResult result = Assert.IsType<BadRequestObjectResult>(await controller.StartActivation(null, CancellationToken.None));
+        Assert.Contains("https://api.umbfy.test/", System.Text.Json.JsonSerializer.Serialize(result.Value));
+        Assert.Null(client.LastActivationRequest);
+    }
+
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    public async Task Summary_OffersConnecting_ToAdministrators_UnlessTurnedOff(bool enabled, bool admin, bool canConnect)
+    {
+        StubEcosystemClient client = new();
+        HubController controller = CreateController(admin ? FakeUser.Administrator() : CreateUser(), client, enabled);
+        HubSummaryResponseModel summary = Assert.IsType<HubSummaryResponseModel>(
+            Assert.IsType<OkObjectResult>(await controller.GetSummary(CancellationToken.None)).Value);
+
+        Assert.Equal(canConnect, summary.CanConnect);
+        Assert.Equal(enabled, summary.ConnectionAvailable);
+        Assert.Equal(0, client.Registrations);
+    }
+
+    private static HubController CreateController(IUser? user, StubEcosystemClient? client = null, bool enabled = true)
+    {
+        client ??= new StubEcosystemClient();
+        IOptions<UmbfyEcosystemOptions> options = Options.Create(new UmbfyEcosystemOptions
+        {
+            Enabled = enabled,
+            BaseUrl = "https://api.umbfy.test/",
+            PublicPortalBaseUrl = "https://portal.umbfy.test",
+        });
         IUmbfyPackageRegistry registry = new UmbfyPackageRegistry(
         [
             new MediaOrderUmbfyPackage(),
@@ -225,12 +272,10 @@ public sealed class HubControllerTests
             registry,
             catalog,
             new FakeBackOfficeSecurityAccessor(user),
-            client ?? new StubEcosystemClient(),
+            client,
             new StubPackageUpdateService(),
-            Options.Create(new UmbfyEcosystemOptions
-            {
-                PublicPortalBaseUrl = "https://portal.umbfy.test",
-            }));
+            options,
+            UmbfyInstallationRegistrarTests.CreateRegistrar(client, options));
     }
 
     private static IUser CreateUser(bool withConfigure = true)

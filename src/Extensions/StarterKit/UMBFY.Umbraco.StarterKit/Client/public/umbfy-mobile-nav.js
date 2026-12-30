@@ -13,7 +13,8 @@
  *   modal drawer / full screen, or a non-modal panel under the header ("dropdown").
  * - Tight desktop header (0.105): when the brand, menu and buttons do not fit on one row (a long menu in a narrow
  *   container), the header gets --tight, which narrows the menu gap; if that is still not enough it gets --collapsed:
- *   the menu moves behind the menu button, exactly as on a tablet. Items never break mid-label.
+ *   the menu moves behind the menu button, exactly as on a tablet. Items never break mid-label. With the logo in the
+ *   middle, the menu's split point first moves entry by entry until the logo covers no entry or button.
  * - Bottom dock (0.95): its Menu entry is a second toggle for the same phone menu; focus returns to whichever
  *   toggle opened it. A dock set to hide on scroll slides away while scrolling down.
  *
@@ -272,8 +273,38 @@
       if (!desktop.matches) return;
       const list = inner.querySelector(":scope > .umbfy-nav .umbfy-nav__list");
       const first = list && list.firstElementChild;
+      // A logo in the middle sits over the page centre while the menu is split around it by count: the logo must
+      // not cover a menu entry or the buttons.
+      const brand = inner.querySelector(":scope > .umbfy-brand");
+      const cta = inner.querySelector(":scope > .umbfy-header__cta");
+      const items = list ? Array.from(list.children) : [];
+      const covered = () => {
+        if (!brand || getComputedStyle(brand).position !== "absolute") return false;
+        const b = brand.getBoundingClientRect();
+        return [...items, cta].some((el) => {
+          if (!el) return false;
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.left < b.right && r.right > b.left;
+        });
+      };
       const tooFull = () => (!!first && list.getBoundingClientRect().height > first.getBoundingClientRect().height * 1.5)
-        || inner.scrollWidth > inner.clientWidth + 1;
+        || inner.scrollWidth > inner.clientWidth + 1 || covered();
+      if (header.classList.contains("umbfy-header--logo-center") && items.length > 1) {
+        // Start from the server's split each time (the width may have grown), then move it entry by entry
+        // until the logo sits in the gap.
+        const marked = items.findIndex((li) => li.classList.contains("umbfy-nav__item--split"));
+        if (list.dataset.umbfySplit === undefined && marked > 0) list.dataset.umbfySplit = String(marked);
+        const origin = Number(list.dataset.umbfySplit || marked);
+        const splitAt = (i) => items.forEach((li, j) => li.classList.toggle("umbfy-nav__item--split", j === i));
+        if (origin > 0) {
+          splitAt(origin);
+          for (let step = 1; covered() && step < items.length; step++) {
+            const tries = [origin + step, origin - step].filter((i) => i > 0 && i < items.length);
+            const fits = tries.find((i) => { splitAt(i); return !covered(); });
+            if (fits === undefined) splitAt(origin);
+          }
+        }
+      }
       if (!tooFull()) return;
       header.classList.add("umbfy-header--tight");
       if (tooFull()) header.classList.add("umbfy-header--collapsed");

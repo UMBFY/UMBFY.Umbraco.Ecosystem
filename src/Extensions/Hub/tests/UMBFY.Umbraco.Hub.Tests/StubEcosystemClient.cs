@@ -6,10 +6,21 @@ namespace UMBFY.Umbraco.Hub.Tests;
 
 internal sealed class StubEcosystemClient : IUmbfyEcosystemClient
 {
-    public Task<UmbfyInstallationRegistrationResult> RegisterInstallationAsync(
+    /// <summary>How often the Hub registered the installation.</summary>
+    public int Registrations { get; private set; }
+
+    public bool RegistrationSucceeds { get; init; } = true;
+
+    public async Task<UmbfyInstallationRegistrationResult> RegisterInstallationAsync(
         UmbfyInstallationRegistrationRequest request,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(UmbfyInstallationRegistrationResult.Failed("stub"));
+        CancellationToken cancellationToken = default)
+    {
+        Registrations++;
+        await Task.Yield();
+        return RegistrationSucceeds
+            ? UmbfyInstallationRegistrationResult.Ok(Guid.NewGuid(), Guid.NewGuid(), "credential", Guid.NewGuid())
+            : UmbfyInstallationRegistrationResult.Failed("stub");
+    }
 
     public Task<UmbfySubmissionResult> HeartbeatAsync(
         UmbfyInstallationHeartbeatRequest request,

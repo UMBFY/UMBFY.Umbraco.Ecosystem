@@ -73,7 +73,7 @@ export function packageLicenceDetails(pkg: HubPackageDto): { plan?: string; stat
 
 /** Everything that needs a person, most serious first. Empty when all is well. */
 /** The account facts the attention list needs: the dashboard passes its summary, the header app its notifications. */
-export type HubAttentionAccount = Pick<HubSummaryDto, "isConnected" | "isDevelopmentHost" | "portalBaseUrl">;
+export type HubAttentionAccount = Pick<HubSummaryDto, "isConnected" | "isDevelopmentHost" | "canConnect">;
 
 export function attentionItems(packages: HubPackageDto[], summary?: HubAttentionAccount): HubAttentionItem[] {
   const items: HubAttentionItem[] = [];
@@ -125,9 +125,9 @@ export function attentionItems(packages: HubPackageDto[], summary?: HubAttention
     }
   }
 
-  // Not on a development host: everything is enabled there and no licence applies, so asking to
-  // connect would invite spending a site of the allowance on a machine that never needed one.
-  if (summary && !summary.isConnected && !summary.isDevelopmentHost && summary.portalBaseUrl) {
+  // Not on a development host: everything is enabled there and no licence applies, so it does not need attention.
+  // The account card still offers the button there.
+  if (summary && !summary.isConnected && !summary.isDevelopmentHost && summary.canConnect) {
     items.push({
       id: "account",
       tone: "default",

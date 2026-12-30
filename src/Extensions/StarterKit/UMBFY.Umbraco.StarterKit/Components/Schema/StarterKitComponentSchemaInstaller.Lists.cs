@@ -19,8 +19,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
     internal const string CountdownUnitsHelp =
         "Which units the timer shows. The largest holds all the time above it (e.g. Days only: 12 days).";
 
+    // A label must not contain a comma: the Choice editor splits the list on commas, so "Days, hours, …" became
+    // extra options that stored "hours" or "minutes and seconds" and rendered as All.
     internal const string CountdownUnitItems =
-        "all|Days, hours, minutes and seconds,no-seconds|Days, hours and minutes,days-hours|Days and hours,days|Days only";
+        "all|Days to seconds,no-seconds|Days to minutes,days-hours|Days and hours,days|Days only";
 
     internal const string CountdownEndHelp =
         "At the target moment: show the Expired message (default; zeros when there is none), hide the whole block, or keep showing zeros.";

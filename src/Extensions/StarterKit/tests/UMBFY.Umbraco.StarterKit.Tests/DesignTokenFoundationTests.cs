@@ -26,21 +26,24 @@ public sealed class DesignTokenFoundationTests
     /// Again for 0.107: the primary colour as text (color.text.link and its hover, and the focus ring that follows it)
     /// is held to AA on the subtle surfaces too, and outline buttons use it through tokens of their own
     /// (color.button.outline.fg and .hover). Primaries that already passed kept every value (see ReadableTextTests).
+    /// Again after rc.4: the dark-mode blocks carry only what dark mode changes, plus the header logo variables, and
+    /// a theme without dark mode has none. Everything outside them is byte for byte the same (see
+    /// DarkMode_ChangesOnlyColours_SoTheTabletAndDesktopGutterStill).
     /// </summary>
     public static TheoryData<string, string> Schema1Golden() => new()
     {
-        { "preset:umbfy.theme.neutral", "b2d14fd2046ac8ee449847ec71d43db5888c02631c4421395812defbef49020b" },
-        { "preset:umbfy.theme.studio", "d4e8e332a18d9de8e247b103a33ad3033bf84e59792d1e878353a42fa6d290d5" },
-        { "preset:umbfy.theme.launch", "4ed50a39d9c08971920b1237b0aada396e02d13731b9033ddb5807b3c7de8e66" },
-        { "preset:umbfy.theme.harbor", "0a233afbdbd751fee31ee939529904300145a1da1f3062c7df635885675090f6" },
-        { "preset:umbfy.theme.advisor", "a8d7046b9d933df8f8866293e8dc6ff94dcf5c3231dd1f270fad387e7d8a41e9" },
-        { "preset:umbfy.preset.bold", "aca4fe51fe7dda949ee1aa9c1f496d6c3d92e76a97d0d560cdb0a094575a922a" },
-        { "preset:umbfy.preset.minimal", "42ff882a2a22a3090b5686921a8bef1b7b05226baa307124380d0c07577e2a3a" },
-        { """{"colors":{"primary":"#2563EB","background":"white"}}""", "b2d14fd2046ac8ee449847ec71d43db5888c02631c4421395812defbef49020b" },
-        { """{"schemaVersion":1,"colors":{"primary":"#C2410C","accent":"#0F766E","background":"warm","text":"#111111","dark":"#111111"},"fonts":{"heading":{"id":"google:fraunces"},"body":{"id":"google:inter"},"hosting":"self"},"type":{"baseSize":17,"scale":"dramatic","headingWeight":800,"uppercaseHeadings":true,"lineHeight":"relaxed"},"shape":{"corners":"extra","buttons":"pill","buttonCase":"uppercase","shadows":"strong"},"layout":{"width":"wide","density":"airy"},"darkMode":"auto"}""", "eafacaa8ec98113280b04902995f6a3894b73605395232a06f3969ca389dd00a" },
-        { """{"schemaVersion":1,"colors":{"primary":"#0F766E","background":"cool"},"type":{"baseSize":15,"scale":"compact","headingWeight":600,"lineHeight":"tight"},"shape":{"corners":"sharp","buttons":"square","shadows":"none"},"layout":{"width":"narrow","density":"compact"},"overrides":{"color.status.error":"#B91C1C","radius.large":"0.6rem"}}""", "7e5d9c6c90c11a054259d8da4f52a9d114cd5022a4410ca12713f04b1c69f4a3" },
-        { """{"schemaVersion":1,"colors":{"primary":"#7C3AED","background":"tinted","secondary":"#DB2777"},"shape":{"corners":"rounded","buttons":"rounded","shadows":"subtle"},"layout":{"width":"standard","density":"balanced"}}""", "2e988a9d5c499997b07fa539ef8b60974f1bae5f3d2ce501281552951db73b4b" },
-        { """{"schemaVersion":1,"colors":{"primary":"#FACC15","background":"#0B1020"},"darkMode":"auto","shape":{"corners":"soft"}}""", "b57cc10e418ce4a86206eaa7f0667e61b364c949b84a2f27424683a1932ad871" },
+        { "preset:umbfy.theme.neutral", "7b203863048a570b5f9b66506699cc4042d55f5fd253213c441c766bc7aac9bf" },
+        { "preset:umbfy.theme.studio", "b80b6ebc23f6085523e115392ce7640f6c6ee4097ff4d7fa8a95367b4b54bc69" },
+        { "preset:umbfy.theme.launch", "74eaf99b870417388034685d4ecba78fb4033646948de11711b26e35f8f35735" },
+        { "preset:umbfy.theme.harbor", "55c2c27f6011d43067f4e47a5c64e141c907827acc383623a32319f22b128cb9" },
+        { "preset:umbfy.theme.advisor", "7d86051fd7ec6d0e2e92295a3a6be1d00aaadf1774490d218bd87cd917c1d477" },
+        { "preset:umbfy.preset.bold", "dc80993a06f8682bae387799020ceb20d617abb80694252bd3e9bf60b558f58f" },
+        { "preset:umbfy.preset.minimal", "8933172eb30b40d82fb59364184256cae2e56f7b8cc3cde05599f521fd70277b" },
+        { """{"colors":{"primary":"#2563EB","background":"white"}}""", "7b203863048a570b5f9b66506699cc4042d55f5fd253213c441c766bc7aac9bf" },
+        { """{"schemaVersion":1,"colors":{"primary":"#C2410C","accent":"#0F766E","background":"warm","text":"#111111","dark":"#111111"},"fonts":{"heading":{"id":"google:fraunces"},"body":{"id":"google:inter"},"hosting":"self"},"type":{"baseSize":17,"scale":"dramatic","headingWeight":800,"uppercaseHeadings":true,"lineHeight":"relaxed"},"shape":{"corners":"extra","buttons":"pill","buttonCase":"uppercase","shadows":"strong"},"layout":{"width":"wide","density":"airy"},"darkMode":"auto"}""", "c2f9cbfc9aac91f89abb600849d4581394940b0b9fb46176b20dc5fdef44239a" },
+        { """{"schemaVersion":1,"colors":{"primary":"#0F766E","background":"cool"},"type":{"baseSize":15,"scale":"compact","headingWeight":600,"lineHeight":"tight"},"shape":{"corners":"sharp","buttons":"square","shadows":"none"},"layout":{"width":"narrow","density":"compact"},"overrides":{"color.status.error":"#B91C1C","radius.large":"0.6rem"}}""", "d8bea098e058d8ffe95561a8b219374ebbe639bf41217fbdeba186b07bf0ac92" },
+        { """{"schemaVersion":1,"colors":{"primary":"#7C3AED","background":"tinted","secondary":"#DB2777"},"shape":{"corners":"rounded","buttons":"rounded","shadows":"subtle"},"layout":{"width":"standard","density":"balanced"}}""", "dbb20fa1e21a0ec640c1c04d82ffe50c21fd321c80f859c9263c61ed1e968efe" },
+        { """{"schemaVersion":1,"colors":{"primary":"#FACC15","background":"#0B1020"},"darkMode":"auto","shape":{"corners":"soft"}}""", "d45ae64fe7249d7413b52dd75f6a2475834932927a72cc7c7b6c269fee9106fb" },
     };
 
     [Theory]
@@ -233,6 +236,41 @@ public sealed class DesignTokenFoundationTests
         string reduced = css[css.IndexOf("prefers-reduced-motion", StringComparison.Ordinal)..];
         Assert.Contains("--umbfy-motion-hover: 0.01ms", reduced, StringComparison.Ordinal);
         Assert.Contains("--umbfy-motion-menu: 0.01ms", reduced, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DarkMode_ChangesOnlyColours_SoTheTabletAndDesktopGutterStill()
+    {
+        // The dark blocks are more specific than the responsive :root blocks: repeating the base gutter in them
+        // put 1rem back over the desktop gutter for every visitor in dark mode.
+        ThemeBuildResult build = ThemeRecipeBuilder.Build(new ThemeRecipe { DarkMode = "auto" }, "umbfy.design.test", "Test");
+        string css = new CssVariableGenerator().GenerateFromDesignTokens(build.Effective.Tokens);
+
+        string media = css[css.IndexOf("@media (prefers-color-scheme: dark)", StringComparison.Ordinal)..];
+        media = media[..(media.IndexOf("\n}\n", StringComparison.Ordinal) + 3)];
+        string forced = css[css.IndexOf("[data-umbfy-color-scheme=\"dark\"] {", StringComparison.Ordinal)..];
+        forced = forced[..(forced.IndexOf("\n}\n", StringComparison.Ordinal) + 3)];
+        foreach (string block in new[] { media, forced })
+        {
+            Assert.Contains("--umbfy-color-background:", block, StringComparison.Ordinal);
+            Assert.DoesNotContain("--umbfy-container-gutter:", block, StringComparison.Ordinal);
+            Assert.DoesNotContain("--umbfy-breakpoint-", block, StringComparison.Ordinal);
+            // The header turns dark: the Logo for Dark Backgrounds, or the logo in white.
+            Assert.Contains("--umbfy-header-logo-filter: brightness(0) invert(1);", block, StringComparison.Ordinal);
+            Assert.Contains("--umbfy-dark-mode-logo-display: block;", block, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("--umbfy-container-gutter:", css[..css.IndexOf("[data-umbfy-color-scheme=\"dark\"]", StringComparison.Ordinal)], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DarkModeOff_LeavesTheHeaderLogoAlone()
+    {
+        ThemeBuildResult build = ThemeRecipeBuilder.Build(new ThemeRecipe(), "umbfy.design.test", "Test");
+        string css = new CssVariableGenerator().GenerateFromDesignTokens(build.Effective.Tokens);
+
+        Assert.DoesNotContain("--umbfy-dark-mode-logo-display", css, StringComparison.Ordinal);
+        Assert.DoesNotContain("--umbfy-header-logo-filter", css, StringComparison.Ordinal);
     }
 
     [Fact]
