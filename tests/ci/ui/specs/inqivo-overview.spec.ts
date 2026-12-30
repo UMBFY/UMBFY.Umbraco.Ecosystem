@@ -677,7 +677,11 @@ test("published Inqivo form renders and submits through the native anonymous pag
     const formNavigation = navigation.getByTestId("inqivo-form-navigation");
     const otherLink = formNavigation.getByRole("link", { name: "Other records demo", exact: true });
     const formLink = formNavigation.getByRole("link", { name: "Get in touch", exact: true });
+    await expect(otherLink).toHaveAttribute("href", formsViewPath + "/" + seed.homeKey + "/" + otherForm.body!.summary.id);
+    // An archive changes the form status, not its accessible navigation name or records address.
     await expect(formLink).toHaveAttribute("href", formsViewPath + "/" + seed.homeKey + "/" + item.formId);
+    await expect(formLink.getByText("Archived", { exact: true })).toBeVisible();
+    await expect(formLink).toHaveAccessibleDescription("Archived");
     await capture(page, testInfo, "form-navigation-tree");
     await otherLink.click();
     const workspace = page.getByTestId("inqivo-form-editor");

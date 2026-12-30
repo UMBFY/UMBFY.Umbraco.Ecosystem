@@ -109,7 +109,8 @@ export class InqivoFormNavigationElement extends UmbLitElement {
           const href = formHref(this.basePath, form.siteRootKey, form.id);
           const active = this._location.replace(/\/$/, "") === href;
           return html`<li><a href=${href} aria-current=${active ? "page" : "false"} class=${active ? "active" : ""}
-            title=${form.displayName}><umb-icon name="icon-document"></umb-icon><span>${form.displayName}</span>${form.archivedUtc ? html`<small>Archived</small>` : nothing}</a></li>`;
+            aria-label=${form.displayName} aria-description=${form.archivedUtc ? "Archived" : nothing}
+            title=${form.displayName}><umb-icon name="icon-document"></umb-icon><span>${form.displayName}</span>${form.archivedUtc ? html`<small aria-hidden="true">Archived</small>` : nothing}</a></li>`;
         })}</ul>` : html`<p>No forms available.</p>`}
       ${this._total > SIZE ? html`<div class="pager"><button type="button" ?disabled=${this._loading || this._page === 1} @click=${() => void this.#loadForms(this._root, this._page - 1)}>Previous forms</button>
         <button type="button" ?disabled=${this._loading || this._page * SIZE >= this._total} @click=${() => void this.#loadForms(this._root, this._page + 1)}>Next forms</button></div>` : nothing}
