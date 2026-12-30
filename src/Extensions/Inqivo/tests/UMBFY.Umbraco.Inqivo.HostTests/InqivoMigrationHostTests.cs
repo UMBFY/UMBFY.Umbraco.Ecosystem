@@ -35,7 +35,7 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         Assert.Equal(host.UsesSqlServer, scope.Database.DatabaseType != DatabaseType.SQLite);
         string[] tables = [.. scope.SqlContext.SqlSyntax.GetTablesInSchema(scope.Database)];
         Assert.Equal(
-            new[] { "umbfyInqivoConsent", "umbfyInqivoForm", "umbfyInqivoFormVersion", "umbfyInqivoSubmission", "umbfyInqivoSubmissionErasure" },
+            new[] { "umbfyInqivoConsent", "umbfyInqivoForm", "umbfyInqivoFormVersion", "umbfyInqivoSubmission", "umbfyInqivoSubmissionErasure", "umbfyInqivoWorkflowExecution", "umbfyInqivoWorkflowOutbox", "umbfyInqivoWorkflowStep", "umbfyInqivoWorkflowVersion" },
             tables.Where(t => t.StartsWith("umbfyInqivo", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal));
     }
 
@@ -56,6 +56,9 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
             Granted = true, Label = "Sample consent text", HelpText = "Sample help",
         };
         Insert(consent);
+        var snapshot = NewWorkflowVersion(form.Id, version.Id);
+        Insert(snapshot);
+        var workflow = InsertWorkflowRecords(submission.Id, snapshot.Id);
 
         using (ICoreScope scope = host.Get<ICoreScopeProvider>().CreateCoreScope())
         {
@@ -81,6 +84,13 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
             new Sql("SELECT * FROM umbfyInqivoConsent WHERE submissionId = @0", submission.Id)));
         Assert.Equal((consent.FieldId, consent.Granted, consent.Label, consent.HelpText),
             (evidence.FieldId, evidence.Granted, evidence.Label, evidence.HelpText));
+        var workflowSnapshot = Assert.Single(after.Database.Fetch<InqivoWorkflowVersionDto>(
+            new Sql("SELECT * FROM umbfyInqivoWorkflowVersion WHERE id = @0", snapshot.Id)));
+        Assert.Equal(snapshot.DefinitionJson, workflowSnapshot.DefinitionJson);
+        Assert.Equal(snapshot.Id, after.Database.FirstOrDefault<InqivoWorkflowExecutionDto>(
+            new Sql("SELECT * FROM umbfyInqivoWorkflowExecution WHERE id = @0", workflow.ExecutionId))!.WorkflowVersionId);
+        Assert.Equal(1, after.Database.ExecuteScalar<int>("SELECT COUNT(*) FROM umbfyInqivoWorkflowOutbox WHERE executionId = @0", workflow.ExecutionId));
+        Assert.Equal(1, after.Database.ExecuteScalar<int>("SELECT COUNT(*) FROM umbfyInqivoWorkflowStep WHERE executionId = @0", workflow.ExecutionId));
     }
 
     [Fact]
@@ -97,6 +107,125 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         AssertConstraint(duplicate, unique: true);
         Exception orphan = Assert.ThrowsAny<Exception>(() => Insert(NewVersion(Guid.NewGuid())));
         AssertConstraint(orphan, unique: false);
+    }
+
+    [Fact]
+    public void WorkflowPersistence_PinsSnapshots_AndEnforcesExecutionQueueAndStepIdentity()
+    {
+        InqivoFormDto form = NewForm();
+        InqivoFormVersionDto publication = NewVersion(form.Id);
+        Insert(form);
+        Insert(publication);
+        InqivoSubmissionDto submission = NewSubmission(form, publication);
+        Insert(submission);
+        var snapshot = NewWorkflowVersion(form.Id, publication.Id);
+        Insert(snapshot);
+        var next = NewWorkflowVersion(form.Id, publication.Id);
+        next.VersionNumber = 2;
+        next.DefinitionJson = "{\"actions\":[]}";
+        Insert(next);
+        AssertConstraint(Assert.ThrowsAny<Exception>(() => Insert(NewWorkflowVersion(form.Id, publication.Id))), unique: true);
+        var orphanVersion = NewWorkflowVersion(form.Id, Guid.NewGuid());
+        orphanVersion.VersionNumber = 3;
+        AssertConstraint(Assert.ThrowsAny<Exception>(() => Insert(orphanVersion)), unique: false);
+
+        var (executionId, queueId, actionId) = InsertWorkflowRecords(submission.Id, snapshot.Id);
+        var duplicate = new InqivoWorkflowExecutionDto
+        {
+            Id = Guid.NewGuid(), SubmissionId = submission.Id, WorkflowVersionId = next.Id,
+            CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow,
+        };
+        AssertConstraint(Assert.ThrowsAny<Exception>(() => Insert(duplicate)), unique: true);
+        duplicate.SubmissionId = Guid.NewGuid();
+        AssertConstraint(Assert.ThrowsAny<Exception>(() => Insert(duplicate)), unique: false);
+        AssertConstraint(Assert.ThrowsAny<Exception>(() => Insert(new InqivoWorkflowOutboxDto
+        {
+            Id = Guid.NewGuid(), ExecutionId = executionId, AvailableUtc = DateTime.UtcNow,
+        })), unique: true);
+        AssertConstraint(Assert.ThrowsAny<Exception>(() => Insert(new InqivoWorkflowOutboxDto
+        {
+            Id = Guid.NewGuid(), ExecutionId = Guid.NewGuid(), AvailableUtc = DateTime.UtcNow,
+        })), unique: false);
+        var repeated = new InqivoWorkflowStepDto
+        {
+            Id = Guid.NewGuid(), ExecutionId = executionId, ActionId = actionId, StepNumber = 2, UpdatedUtc = DateTime.UtcNow,
+        };
+        AssertConstraint(Assert.ThrowsAny<Exception>(() => Insert(repeated)), unique: true);
+        repeated.ActionId = Guid.NewGuid();
+        repeated.StepNumber = 1;
+        AssertConstraint(Assert.ThrowsAny<Exception>(() => Insert(repeated)), unique: true);
+        repeated.ExecutionId = Guid.NewGuid();
+        AssertConstraint(Assert.ThrowsAny<Exception>(() => Insert(repeated)), unique: false);
+
+        using IScope scope = host.Get<IScopeProvider>().CreateScope(autoComplete: true);
+        var retained = Assert.Single(scope.Database.Fetch<InqivoWorkflowVersionDto>(
+            new Sql("SELECT * FROM umbfyInqivoWorkflowVersion WHERE id = @0", snapshot.Id)));
+        Assert.Equal((snapshot.FormId, snapshot.FormVersionId, 1, snapshot.DefinitionJson),
+            (retained.FormId, retained.FormVersionId, retained.VersionNumber, retained.DefinitionJson));
+        var execution = Assert.Single(scope.Database.Fetch<InqivoWorkflowExecutionDto>(
+            new Sql("SELECT * FROM umbfyInqivoWorkflowExecution WHERE id = @0", executionId)));
+        Assert.Equal(snapshot.Id, execution.WorkflowVersionId);
+        Assert.Null(execution.CompletedUtc);
+        var queued = Assert.Single(scope.Database.Fetch<InqivoWorkflowOutboxDto>(
+            new Sql("SELECT * FROM umbfyInqivoWorkflowOutbox WHERE id = @0", queueId)));
+        Assert.Null(queued.LeaseToken);
+        Assert.Null(queued.LeaseExpiresUtc);
+    }
+
+    [Fact]
+    public void WorkflowOutbox_SupportsDueClaimExpiryAndStaleTokenFencing()
+    {
+        var form = NewForm();
+        var publication = NewVersion(form.Id);
+        Insert(form);
+        Insert(publication);
+        var submission = NewSubmission(form, publication);
+        Insert(submission);
+        var snapshot = NewWorkflowVersion(form.Id, publication.Id);
+        Insert(snapshot);
+        var (_, queueId, _) = InsertWorkflowRecords(submission.Id, snapshot.Id);
+        var now = new DateTime(2030, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        Guid first = Guid.NewGuid(), second = Guid.NewGuid();
+        // SQL shape/capability check only; this does not run or register a worker.
+        const string claim = "UPDATE umbfyInqivoWorkflowOutbox SET leaseToken = @0, leaseExpiresUtc = @1 WHERE id = @2 AND availableUtc <= @3 AND (leaseExpiresUtc IS NULL OR leaseExpiresUtc <= @3)";
+        const string finish = "DELETE FROM umbfyInqivoWorkflowOutbox WHERE id = @0 AND leaseToken = @1 AND leaseExpiresUtc > @2";
+        using IScope scope = host.Get<IScopeProvider>().CreateScope();
+        scope.Database.Execute("UPDATE umbfyInqivoWorkflowOutbox SET availableUtc = @0 WHERE id = @1", now, queueId);
+        Assert.Equal(0, scope.Database.Execute(claim, first, now.AddMinutes(1), queueId, now.AddSeconds(-1)));
+        Assert.Equal(1, scope.Database.Execute(claim, first, now.AddMinutes(1), queueId, now));
+        Assert.Equal(0, scope.Database.Execute(claim, second, now.AddMinutes(2), queueId, now.AddSeconds(1)));
+        Assert.Equal(0, scope.Database.Execute(finish, queueId, first, now.AddMinutes(1)));
+        Assert.Equal(1, scope.Database.Execute(claim, second, now.AddMinutes(2), queueId, now.AddMinutes(1)));
+        Assert.Equal(0, scope.Database.Execute(finish, queueId, first, now.AddMinutes(1)));
+        Assert.Equal(1, scope.Database.Execute(finish, queueId, second, now.AddMinutes(1)));
+        scope.Complete();
+    }
+
+    [Fact]
+    public void WorkflowPersistence_IncompleteScopeRollsBackSyntheticSubmissionAndQueue()
+    {
+        var form = NewForm();
+        var publication = NewVersion(form.Id);
+        Insert(form);
+        Insert(publication);
+        var snapshot = NewWorkflowVersion(form.Id, publication.Id);
+        Insert(snapshot);
+        var submission = NewSubmission(form, publication);
+        using (IScope scope = host.Get<IScopeProvider>().CreateScope())
+        {
+            scope.Database.Insert(submission);
+            var execution = NewWorkflowExecution(submission.Id, snapshot.Id);
+            scope.Database.Insert(execution);
+            scope.Database.Insert(new InqivoWorkflowOutboxDto
+            {
+                Id = Guid.NewGuid(), ExecutionId = execution.Id, AvailableUtc = DateTime.UtcNow,
+            });
+            // An uncompleted transaction must not expose submission or queued work.
+        }
+        using IScope read = host.Get<IScopeProvider>().CreateScope(autoComplete: true);
+        Assert.Equal(0, read.Database.ExecuteScalar<int>("SELECT COUNT(*) FROM umbfyInqivoSubmission WHERE id = @0", submission.Id));
+        Assert.Equal(0, read.Database.ExecuteScalar<int>("SELECT COUNT(*) FROM umbfyInqivoWorkflowExecution WHERE submissionId = @0", submission.Id));
+        Assert.Equal(0, read.Database.ExecuteScalar<int>("SELECT COUNT(*) FROM umbfyInqivoWorkflowOutbox WHERE executionId NOT IN (SELECT id FROM umbfyInqivoWorkflowExecution)"));
     }
 
     [Fact]
@@ -613,14 +742,26 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         var forms = services.ServiceProvider.GetRequiredService<IFormStore>();
         var site = new SubmissionSite(access.SiteRootKey);
         var receipt = Assert.IsType<SubmissionReceipt>(accepts.Accept(site, attempt).Receipt);
+        var snapshot = NewWorkflowVersion(attempt.FormId, attempt.FormVersionId);
+        Insert(snapshot);
         var secondAttempt = attempt with { IdempotencyKey = Guid.NewGuid() };
         var second = Assert.IsType<SubmissionReceipt>(accepts.Accept(site, secondAttempt).Receipt);
         var original = Success(forms.GetDraft(access, attempt.FormId));
+        // Even with a stored snapshot, acceptance cannot activate or enqueue work in this slice.
+        AssertNoWorkflowExecution(receipt.Id);
+        AssertNoWorkflowExecution(second.Id);
+        var firstWorkflow = InsertWorkflowRecords(receipt.Id, snapshot.Id);
+        var secondWorkflow = InsertWorkflowRecords(second.Id, snapshot.Id);
         Assert.Equal(FormOperationStatus.NotFound, erases.Erase(NewAccess(), attempt.FormId, receipt.Id));
         Assert.Equal(FormOperationStatus.NotFound, erases.Erase(access, Guid.NewGuid(), receipt.Id));
         Assert.Equal(2, ReadSubmissions(attempt.FormId).Count);
         Assert.Empty(erases.History(access, 1, 20).Items);
+        AssertWorkflowRecords(firstWorkflow.ExecutionId, 1);
+        AssertWorkflowRecords(secondWorkflow.ExecutionId, 1);
         Assert.Equal(FormOperationStatus.Success, erases.Erase(access, attempt.FormId, receipt.Id));
+        AssertWorkflowRecords(firstWorkflow.ExecutionId, 0);
+        AssertWorkflowRecords(secondWorkflow.ExecutionId, 1);
+        AssertNoWorkflowExecution(receipt.Id);
         Assert.Empty(ReadConsents(receipt.Id));
         Assert.Equal(second.Id, Assert.Single(ReadSubmissions(attempt.FormId)).Id);
         Assert.Single(ReadConsents(second.Id));
@@ -646,6 +787,9 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         // Historical submissions may be erased after a form has been archived.
         _ = Success(forms.Archive(access, attempt.FormId, original.Summary.Revision));
         Assert.Equal(FormOperationStatus.Success, erases.Erase(access, attempt.FormId, second.Id));
+        AssertWorkflowRecords(secondWorkflow.ExecutionId, 0);
+        using (IScope preserved = host.Get<IScopeProvider>().CreateScope(autoComplete: true))
+            Assert.Equal(1, preserved.Database.ExecuteScalar<int>("SELECT COUNT(*) FROM umbfyInqivoWorkflowVersion WHERE id = @0", snapshot.Id));
         Assert.Empty(ReadSubmissions(attempt.FormId));
         Assert.Empty(ReadConsents(second.Id));
         Assert.Equal(2, erases.History(access, 1, 20).Total);
@@ -660,6 +804,9 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         var accepts = services.ServiceProvider.GetRequiredService<ISubmissionStore>();
         var erases = services.ServiceProvider.GetRequiredService<ISubmissionErasureStore>();
         var receipt = Assert.IsType<SubmissionReceipt>(accepts.Accept(new(access.SiteRootKey), attempt).Receipt);
+        var snapshot = NewWorkflowVersion(attempt.FormId, attempt.FormVersionId);
+        Insert(snapshot);
+        var workflow = InsertWorkflowRecords(receipt.Id, snapshot.Id);
         const string trigger = "inqivo_test_fail_erasure_audit";
         using (IScope setup = host.Get<IScopeProvider>().CreateScope())
         {
@@ -673,6 +820,7 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         {
             Assert.ThrowsAny<Exception>(() => erases.Erase(access, attempt.FormId, receipt.Id));
             Assert.Equal(receipt.Id, Assert.Single(ReadSubmissions(attempt.FormId)).Id);
+            AssertWorkflowRecords(workflow.ExecutionId, 1);
             Assert.Single(ReadConsents(receipt.Id));
             Assert.Empty(erases.History(access, 1, 20).Items);
             Assert.Equal(SubmissionStatus.AlreadyAccepted, accepts.Accept(new(access.SiteRootKey), attempt).Status);
@@ -684,6 +832,7 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
             cleanup.Complete();
         }
         Assert.Equal(FormOperationStatus.Success, erases.Erase(access, attempt.FormId, receipt.Id));
+        AssertWorkflowRecords(workflow.ExecutionId, 0);
         Assert.Empty(ReadSubmissions(attempt.FormId));
         Assert.Empty(ReadConsents(receipt.Id));
         Assert.Single(erases.History(access, 1, 20).Items);
@@ -784,6 +933,53 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
     {
         using IScope scope = host.Get<IScopeProvider>().CreateScope(autoComplete: true);
         return scope.Database.Fetch<InqivoConsentDto>(new Sql("SELECT * FROM umbfyInqivoConsent WHERE submissionId = @0", submissionId));
+    }
+
+    private static InqivoWorkflowVersionDto NewWorkflowVersion(Guid formId, Guid publicationId) => new()
+    {
+        Id = Guid.NewGuid(), FormId = formId, FormVersionId = publicationId, VersionNumber = 1,
+        DefinitionJson = "{\"actions\":[{}]}", PublishedUtc = DateTime.UtcNow, PublishedBy = Guid.NewGuid(),
+    };
+
+    private static InqivoWorkflowExecutionDto NewWorkflowExecution(Guid submissionId, Guid versionId) => new()
+    {
+        Id = Guid.NewGuid(), SubmissionId = submissionId, WorkflowVersionId = versionId,
+        CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow,
+    };
+
+    // Seed only synthetic rows through the persistence mappings. No application API, enqueue hook or worker is enabled.
+    private (Guid ExecutionId, Guid QueueId, Guid ActionId) InsertWorkflowRecords(Guid submissionId, Guid versionId)
+    {
+        using IScope scope = host.Get<IScopeProvider>().CreateScope();
+        var execution = NewWorkflowExecution(submissionId, versionId);
+        scope.Database.Insert(execution);
+        var queue = new InqivoWorkflowOutboxDto
+        {
+            Id = Guid.NewGuid(), ExecutionId = execution.Id, AvailableUtc = DateTime.UtcNow,
+        };
+        scope.Database.Insert(queue);
+        var step = new InqivoWorkflowStepDto
+        {
+            Id = Guid.NewGuid(), ExecutionId = execution.Id, ActionId = Guid.NewGuid(), StepNumber = 1,
+            UpdatedUtc = DateTime.UtcNow,
+        };
+        scope.Database.Insert(step);
+        scope.Complete();
+        return (execution.Id, queue.Id, step.ActionId);
+    }
+
+    private void AssertNoWorkflowExecution(Guid submissionId)
+    {
+        using IScope scope = host.Get<IScopeProvider>().CreateScope(autoComplete: true);
+        Assert.Equal(0, scope.Database.ExecuteScalar<int>("SELECT COUNT(*) FROM umbfyInqivoWorkflowExecution WHERE submissionId = @0", submissionId));
+    }
+
+    private void AssertWorkflowRecords(Guid executionId, int count)
+    {
+        using IScope scope = host.Get<IScopeProvider>().CreateScope(autoComplete: true);
+        Assert.Equal(count, scope.Database.ExecuteScalar<int>("SELECT COUNT(*) FROM umbfyInqivoWorkflowExecution WHERE id = @0", executionId));
+        Assert.Equal(count, scope.Database.ExecuteScalar<int>("SELECT COUNT(*) FROM umbfyInqivoWorkflowOutbox WHERE executionId = @0", executionId));
+        Assert.Equal(count, scope.Database.ExecuteScalar<int>("SELECT COUNT(*) FROM umbfyInqivoWorkflowStep WHERE executionId = @0", executionId));
     }
 
     private static InqivoSubmissionDto NewSubmission(InqivoFormDto form, InqivoFormVersionDto version) => new()
