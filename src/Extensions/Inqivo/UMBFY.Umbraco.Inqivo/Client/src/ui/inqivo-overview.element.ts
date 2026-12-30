@@ -60,7 +60,7 @@ export class InqivoOverviewElement extends UmbLitElement {
         <dt>Installed version</dt><dd>${this._status.version}</dd>
         <dt>Availability</dt><dd>Foundation preview</dd>
       </dl>
-      <p>Design, save and publish form definitions in Forms. Open each form’s Records tab to review accepted enquiries if your group has access. Workflows and leads are still in development.</p>
+      <p>Design, save and publish form definitions in Forms. Open a form’s Records or Workflows tab to review accepted enquiries or configure workflows, subject to your permissions. Use Leads to manage authorized contacts and opportunities. Automatic delivery and retention remain disabled.</p>
     `;
   }
 

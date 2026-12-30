@@ -1,5 +1,7 @@
 import {
   INQIVO_SECTION_ALIAS,
+  INQIVO_LEADS_PATH,
+  INQIVO_LEAD_RECORD_MODAL_ALIAS,
   INQIVO_OVERVIEW_PATH,
   INQIVO_FORMS_PATH,
   INQIVO_SUBMISSION_DETAILS_MODAL_ALIAS,
@@ -27,6 +29,7 @@ export const manifests: Array<UmbExtensionManifest> = [
       items: [
         { label: "Overview", icon: "icon-home", path: INQIVO_OVERVIEW_PATH },
         { label: "Forms", icon: "icon-document", path: INQIVO_FORMS_PATH, childrenElement: "umbfy-inqivo-form-navigation" },
+        { label: "Leads", icon: "icon-users", path: INQIVO_LEADS_PATH },
       ],
     },
   } as unknown as UmbExtensionManifest,
@@ -47,6 +50,21 @@ export const manifests: Array<UmbExtensionManifest> = [
     weight: 90,
     meta: { label: "Forms", pathname: "forms", icon: "icon-document" },
     conditions: [{ alias: "Umb.Condition.SectionAlias", match: INQIVO_SECTION_ALIAS }],
+  },
+  {
+    type: "sectionView",
+    alias: "umbfyInqivo.SectionView.Leads",
+    name: "Inqivo Leads",
+    element: () => import("./ui/inqivo-leads.element.js"),
+    weight: 80,
+    meta: { label: "Leads", pathname: "leads", icon: "icon-users" },
+    conditions: [{ alias: "Umb.Condition.SectionAlias", match: INQIVO_SECTION_ALIAS }],
+  },
+  {
+    type: "modal",
+    alias: INQIVO_LEAD_RECORD_MODAL_ALIAS,
+    name: "Inqivo lead and contact sidebar",
+    element: () => import("./ui/inqivo-lead-record.modal.element.js"),
   },
   {
     type: "modal",

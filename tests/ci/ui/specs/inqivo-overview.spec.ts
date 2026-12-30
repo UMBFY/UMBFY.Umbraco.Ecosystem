@@ -1125,3 +1125,94 @@ test("workflow execution diagnostics are read-only, form-scoped, redacted and er
   await historyView.getByRole("button", { name: "Refresh execution history", exact: true }).click();
   await expect(historyView.getByTestId("inqivo-workflow-history-empty")).toBeVisible();
 });
+
+test("lead management independently authorizes view, edit and confirmed privacy operations", async ({ page, browser, request }, testInfo) => {
+  const seed = await readSeed();
+  const leadPath = "/umbraco/management/api/v1/umbfy/inqivo/leads";
+  const root = "/" + seed.homeKey;
+  expect((await request.get(leadPath + "/sites", { maxRedirects: 0 })).status()).toBe(401);
+  await login(page, scenarioEditor(seed, "allowed"));
+  expect((await management(page, root + "/access", "GET", undefined, leadPath)).body)
+    .toEqual({ canManage: true, canDelete: true, canReadSubmissions: true });
+  expect((await management(page, "/" + foreignRoot + "/access", "GET", undefined, leadPath)).status).toBe(403);
+  expect((await management(page, root + "/contacts", "POST", { displayName: "Invalid", email: null, phone: null, siteRootKey: foreignRoot }, leadPath)).status).toBe(400);
+  await page.goto(hubPath);
+  await page.getByTestId("umbfy-navigation").locator('[data-group="umbfyInqivo"]').getByRole("link", { name: "Leads", exact: true }).click();
+  const workspace = page.getByTestId("inqivo-leads");
+  await expect(workspace).toBeVisible();
+  await workspace.getByRole("button", { name: "Contacts", exact: true }).click();
+  await workspace.getByRole("button", { name: "Create contact", exact: true }).click();
+  const sidebar = page.locator("umbfy-inqivo-lead-record-modal");
+  await sidebar.getByLabel("Name", { exact: true }).fill("Synthetic CRM Contact");
+  await sidebar.getByLabel("Email", { exact: true }).fill("synthetic-crm@example.invalid");
+  await sidebar.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(sidebar).toHaveCount(0);
+  await expect(workspace.getByRole("button", { name: "Synthetic CRM Contact", exact: true })).toBeVisible();
+  await workspace.getByRole("button", { name: "Synthetic CRM Contact", exact: true }).click();
+  await expect(sidebar.getByLabel("Email", { exact: true })).toHaveValue("synthetic-crm@example.invalid");
+  await capture(page, testInfo, "inqivo-contact-sidebar");
+  await sidebar.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(sidebar).toHaveCount(0);
+  await workspace.getByRole("button", { name: "Leads", exact: true }).click();
+  await workspace.getByRole("button", { name: "Create lead", exact: true }).click();
+  await sidebar.getByLabel("Name", { exact: true }).fill("Synthetic CRM Opportunity");
+  await sidebar.getByLabel("Contact", { exact: true }).selectOption({ label: "Synthetic CRM Contact" });
+  await sidebar.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(sidebar).toHaveCount(0);
+  await workspace.getByRole("button", { name: "Synthetic CRM Opportunity", exact: true }).click();
+  await sidebar.getByLabel("Status", { exact: true }).selectOption("qualified");
+  await sidebar.getByRole("button", { name: "Save", exact: true }).click();
+  await page.locator("umb-confirm-modal").getByRole("button", { name: "Change status", exact: true }).click();
+  await expect(sidebar).toHaveCount(0);
+  await expect(workspace.getByRole("row", { name: /Synthetic CRM Opportunity/ })).toContainText("Qualified");
+  await capture(page, testInfo, "inqivo-leads-list");
+  await workspace.getByRole("button", { name: "Synthetic CRM Opportunity", exact: true }).click();
+  await expect(sidebar).toContainText("Status changed to Qualified");
+  await capture(page, testInfo, "inqivo-lead-activity-sidebar");
+  await sidebar.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(sidebar).toHaveCount(0);
+
+  const search = { page: 1, pageSize: 20, search: "Synthetic CRM Opportunity", status: "qualified" };
+  const list = await management<{ total: number; items: Array<{ id: string; revision: number; contactId: string }> }>(page,
+    root + "/opportunities/search", "POST", search, leadPath);
+  expect(list.body?.total).toBe(1);
+  const lead = list.body!.items[0];
+  const contact = await management<{ updatedUtc: string; email: string }>(page, root + "/contacts/" + lead.contactId, "GET", undefined, leadPath);
+  expect(contact.body?.email).toBe("synthetic-crm@example.invalid");
+  expect((await management(page, root + "/contacts/" + lead.contactId + "/erase", "POST",
+    { expectedUpdatedUtc: contact.body!.updatedUtc, confirmed: true }, leadPath)).status).toBe(409);
+  expect((await management(page, root + "/opportunities/" + lead.id + "/erase", "POST",
+    { expectedRevision: lead.revision, confirmed: false }, leadPath)).status).toBe(400);
+
+  for (const scenario of ["readOnly", "formsOnly", "exportOnly"] as const) {
+    const context = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL });
+    try {
+      const limited = await context.newPage();
+      await login(limited, scenarioEditor(seed, scenario));
+      const grants = await management(limited, root + "/access", "GET", undefined, leadPath);
+      if (scenario === "exportOnly") {
+        expect(grants.status).toBe(403); // Management configuration alone does not grant view.
+      } else {
+        expect(grants.body).toEqual({ canManage: false, canDelete: scenario === "formsOnly", canReadSubmissions: scenario === "readOnly" });
+        expect((await management(limited, root + "/opportunities/" + lead.id, "GET", undefined, leadPath)).status).toBe(200);
+        expect((await management(limited, root + "/opportunities/" + lead.id + "/submissions", "GET", undefined, leadPath)).status)
+          .toBe(scenario === "readOnly" ? 200 : 403);
+        expect((await management(limited, root + "/opportunities/" + lead.id + "/update", "POST",
+          { displayName: "Unauthorized", contactId: null, status: "lost", expectedRevision: lead.revision }, leadPath)).status).toBe(403);
+        if (scenario === "readOnly") expect((await management(limited, root + "/opportunities/" + lead.id + "/erase", "POST",
+          { expectedRevision: lead.revision, confirmed: true }, leadPath)).status).toBe(403);
+      }
+    } finally { await context.close(); }
+  }
+
+  await workspace.getByRole("button", { name: "Synthetic CRM Opportunity", exact: true }).click();
+  await sidebar.getByRole("button", { name: "Delete record", exact: true }).click();
+  const confirmation = page.locator("umb-confirm-modal");
+  await expect(confirmation).toContainText("original submissions are preserved");
+  await confirmation.getByRole("button", { name: "Permanently delete", exact: true }).click();
+  await expect(sidebar).toHaveCount(0);
+  await expect(workspace.getByRole("button", { name: "Synthetic CRM Opportunity", exact: true })).toHaveCount(0);
+  expect((await management(page, root + "/contacts/" + lead.contactId, "GET", undefined, leadPath)).status).toBe(200);
+  expect((await management(page, root + "/contacts/" + lead.contactId + "/erase", "POST",
+    { expectedUpdatedUtc: contact.body!.updatedUtc, confirmed: true }, leadPath)).status).toBe(204);
+});

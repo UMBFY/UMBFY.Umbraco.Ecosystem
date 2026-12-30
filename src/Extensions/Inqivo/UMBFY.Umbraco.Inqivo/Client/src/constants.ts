@@ -7,3 +7,5 @@ export const INQIVO_SUBMISSIONS_PATH = "view/submissions";
 export const INQIVO_SUBMISSION_DETAILS_MODAL_ALIAS = "UMBFY.Inqivo.Modal.SubmissionDetails";
 export const INQIVO_WORKFLOW_ACTION_MODAL_ALIAS = "UMBFY.Inqivo.Modal.WorkflowAction";
 export const INQIVO_WORKFLOW_EXECUTION_MODAL_ALIAS = "UMBFY.Inqivo.Modal.WorkflowExecution";
+export const INQIVO_LEADS_PATH = "view/leads";
+export const INQIVO_LEAD_RECORD_MODAL_ALIAS = "UMBFY.Inqivo.Modal.LeadRecord";

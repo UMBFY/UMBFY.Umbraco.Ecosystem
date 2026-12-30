@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using UMBFY.Umbraco.Inqivo.Application.Forms;
+using UMBFY.Umbraco.Inqivo.Application.Leads;
 using UMBFY.Umbraco.Inqivo.Application.Submissions;
 using UMBFY.Umbraco.Inqivo.Application.Workflows;
 using UMBFY.Umbraco.Inqivo.Domain.Workflows;
@@ -30,6 +31,8 @@ public sealed class InqivoComposer : IComposer
         builder.Services.TryAddScoped<WorkflowActionCatalog>();
         builder.Services.TryAddScoped<NPocoWorkflowConfigurationStore>();
         builder.Services.TryAddScoped<NPocoLeadStore>();
+        builder.Services.TryAddScoped<ILeadAccessResolver, LeadAccessResolver>();
+        builder.Services.TryAddScoped<LeadManagement>();
         builder.Services.TryAddScoped<IWorkflowAccessResolver, WorkflowAccessResolver>();
         builder.Services.TryAddScoped<WorkflowManagement>();
         builder.Services.TryAddScoped<IWorkflowDiagnosticsAccessResolver, WorkflowDiagnosticsAccessResolver>();
