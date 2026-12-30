@@ -41,6 +41,8 @@ internal sealed class WorkflowActionCatalog
     }
 
     public WorkflowActionDescriptor? Find(string alias) => descriptors.GetValueOrDefault(alias);
+
+    public IReadOnlyList<WorkflowActionDescriptor> List() => descriptors.Values.OrderBy(value => value.Alias, StringComparer.Ordinal).ToArray();
 }
 
 // Persisted codes; pending remains compatible with every INQ-05B receipt.

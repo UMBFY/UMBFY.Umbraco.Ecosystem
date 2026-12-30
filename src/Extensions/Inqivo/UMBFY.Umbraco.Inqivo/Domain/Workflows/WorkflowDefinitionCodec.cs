@@ -88,7 +88,7 @@ internal static class WorkflowDefinitionCodec
         return true;
     }
 
-    private static bool HasUniqueProperties(JsonElement element)
+    internal static bool HasUniqueProperties(JsonElement element)
     {
         if (element.ValueKind == JsonValueKind.Object)
         {
