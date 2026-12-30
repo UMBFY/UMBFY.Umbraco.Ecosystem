@@ -1,0 +1,112 @@
+@using UMBFY.Umbraco.Inqivo.Domain.Forms
+@using UMBFY.Umbraco.Inqivo.PublicForms
+@using Umbraco.Extensions
+@using Microsoft.AspNetCore.Mvc.Rendering
+@using System.Collections.Generic
+@using System.Linq
+@model PublicFormView
+<section class="inqivo-form" aria-labelledby="@(Model.DomId)-title">
+    <h2 id="@(Model.DomId)-title">@Model.Publication.DisplayName</h2>
+    @if (Model.Success)
+    {
+        <p class="inqivo-form__success" role="status">@Model.Publication.Definition.SuccessMessage</p>
+    }
+    else
+    {
+        if (Model.HasErrors)
+        {
+            <p class="inqivo-form__error-summary" role="alert">We couldn't submit your form. Please check your answers and try again.</p>
+        }
+        using (Html.BeginUmbracoForm<InqivoPublicController>(nameof(InqivoPublicController.Submit), null,
+            new Dictionary<string, object?> { ["class"] = "inqivo-form__fields", ["action"] = Model.Action, ["enctype"] = "application/x-www-form-urlencoded" }, FormMethod.Post))
+        {
+            <div class="inqivo-form__body">
+            <input type="hidden" name="@PublicFormTransport.ContextName" value="@Model.Token" />
+            <div hidden aria-hidden="true">
+                <label for="@(Model.DomId)-website">Leave this field empty</label>
+                <input id="@(Model.DomId)-website" name="@PublicFormTransport.TrapName" type="text" value="" tabindex="-1" autocomplete="off" />
+            </div>
+            @foreach (var field in Model.Publication.Definition.Fields)
+            {
+                string name = PublicFormTransport.FieldPrefix + field.Id.ToString("D");
+                string id = Model.DomId + "-" + field.Id.ToString("N");
+                var values = Model.Values(field.Id);
+                string value = values.FirstOrDefault() ?? string.Empty;
+                string? error = Model.Error(field.Id);
+                string? describedby = string.Join(" ", new[] { string.IsNullOrWhiteSpace(field.HelpText) ? "" : id + "-help", error is null ? "" : id + "-error" }.Where(s => s.Length > 0));
+                if (string.IsNullOrEmpty(describedby)) { describedby = null; }
+                string? invalid = error is null ? null : "true";
+                string label = field.Label + (field.Required ? " *" : "");
+                <div class="inqivo-form__field">
+                    @if (field.Kind is FormFieldKind.Radio or FormFieldKind.Checkboxes)
+                    {
+                        <fieldset aria-describedby="@describedby" aria-invalid="@invalid">
+                            <legend>@label</legend>
+                            @foreach (var option in field.Options)
+                            {
+                                string optionId = id + "-" + option.Id.ToString("N");
+                                string optionValue = option.Id.ToString("D");
+                                <label class="inqivo-form__choice" for="@optionId">
+                                    <input id="@optionId" name="@name" type="@(field.Kind == FormFieldKind.Radio ? "radio" : "checkbox")"
+                                           value="@optionValue" checked="@values.Contains(optionValue)" required="@(field.Required && field.Kind == FormFieldKind.Radio)" />
+                                    <span>@option.Label</span>
+                                </label>
+                            }
+                        </fieldset>
+                    }
+                    else if (field.Kind is FormFieldKind.Checkbox or FormFieldKind.Consent)
+                    {
+                        <label class="inqivo-form__choice" for="@id">
+                            <input id="@id" name="@name" type="checkbox" value="true" checked="@(value == "true")"
+                                   required="@field.Required" aria-describedby="@describedby" aria-invalid="@invalid" />
+                            <span>@label</span>
+                        </label>
+                    }
+                    else
+                    {
+                        <label for="@id">@label</label>
+                        @if (field.Kind == FormFieldKind.LongText)
+                        {
+                            <textarea id="@id" name="@name" rows="5" maxlength="@PublicFormView.MaxLength(field.Kind)" required="@field.Required"
+                                      aria-describedby="@describedby" aria-invalid="@invalid">@value</textarea>
+                        }
+                        else if (field.Kind == FormFieldKind.Select)
+                        {
+                            <select id="@id" name="@name" required="@field.Required" aria-describedby="@describedby" aria-invalid="@invalid">
+                                <option value="" selected="@(value.Length == 0)">Select an option</option>
+                                @foreach (var option in field.Options)
+                                {
+                                    string optionValue = option.Id.ToString("D");
+                                    <option value="@optionValue" selected="@(value == optionValue)">@option.Label</option>
+                                }
+                            </select>
+                        }
+                        else
+                        {
+                            string type = field.Kind switch
+                            {
+                                FormFieldKind.Email => "email",
+                                FormFieldKind.Telephone => "tel",
+                                FormFieldKind.Date => "date",
+                                _ => "text",
+                            };
+                            string? inputmode = field.Kind == FormFieldKind.Number ? "decimal" : null;
+                            <input id="@id" name="@name" type="@type" value="@value" maxlength="@PublicFormView.MaxLength(field.Kind)"
+                                   inputmode="@inputmode" required="@field.Required" aria-describedby="@describedby" aria-invalid="@invalid" />
+                        }
+                    }
+                    @if (!string.IsNullOrWhiteSpace(field.HelpText))
+                    {
+                        <p class="inqivo-form__help" id="@(id)-help">@field.HelpText</p>
+                    }
+                    @if (error is not null)
+                    {
+                        <p class="inqivo-form__error" id="@(id)-error">@error</p>
+                    }
+                </div>
+            }
+            <button type="submit">@Model.Publication.Definition.SubmitLabel</button>
+            </div>
+        }
+    }
+</section>

@@ -203,7 +203,7 @@ public sealed partial class CiDisposableSeedHandler
             return existing;
         }
 
-        const string markup = """
+        string markup = """
             @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage
             @{
                 Layout = null;
@@ -232,6 +232,33 @@ public sealed partial class CiDisposableSeedHandler
             </body>
             </html>
             """;
+
+#if UMBFY_INQIVO_PREVIEW
+        // Only the disposable Inqivo validation host gets an embeddable fixture. The query selector is test-only.
+        if (CiDisposableConfiguration.IsEnabled && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("UMBFY_CI_INQIVO_EDITOR_PASSWORD")))
+        {
+            markup = markup.Replace("</head>", """
+                @if (System.Guid.TryParse(Context.Request.Query["inqivoForm"].ToString(), out _))
+                {
+                    <link rel="stylesheet" href="/App_Plugins/UMBFY.Inqivo/public-form.css" />
+                    <style>
+                        body { font-family: system-ui, sans-serif; line-height: 1.5; margin: 0; background: #f3f6f7; color: #18333b; }
+                        main { box-sizing: border-box; max-width: 50rem; margin: 2.5rem auto; padding: clamp(1rem, 5vw, 2.5rem); background: white; border-radius: .75rem; }
+                        main > nav { margin-bottom: 1.5rem; }
+                        main > nav a { color: #174c53; }
+                        main > h1 { font-size: 1.2rem; margin-top: 0; }
+                    </style>
+                }
+                </head>
+                """, StringComparison.Ordinal).Replace("</main>", """
+                @if (System.Guid.TryParse(Context.Request.Query["inqivoForm"].ToString(), out var formId))
+                {
+                    @await Component.InvokeAsync("InqivoForm", new { formId, instance = "ci-contact" })
+                }
+                </main>
+                """, StringComparison.Ordinal);
+        }
+#endif
 
         Attempt<ITemplate, TemplateOperationStatus> created = await LockedAsync(() => _templates.CreateAsync(
                 "CI Page",

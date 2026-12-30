@@ -14,6 +14,14 @@
     <PackageVersion Include="Umbraco.Cms.Core" Version="$(UmbracoHostVersion)" />
     <PackageVersion Include="Umbraco.Cms.Infrastructure" Version="$(UmbracoHostVersion)" />
     <PackageVersion Include="Umbraco.Cms.Web.Common" Version="$(UmbracoHostVersion)" />
+    <!-- Inqivo's native Razor transport uses Website. Scope the pin to its opt-in graph so
+         unrelated packages and the default host keep their existing lock metadata. -->
+    <PackageVersion Include="Umbraco.Cms.Web.Website" Version="$(UmbracoHostVersion)"
+                    Condition="'$(MSBuildProjectName)' == 'UMBFY.Umbraco.Inqivo' Or
+                               '$(MSBuildProjectName)' == 'UMBFY.Umbraco.Inqivo.Tests' Or
+                               '$(MSBuildProjectName)' == 'UMBFY.Umbraco.Inqivo.HostTests' Or
+                               '$(MSBuildProjectName)' == 'UMBFY.Umbraco.Inqivo.Umbraco17.Tests' Or
+                               ('$(MSBuildProjectName)' == 'UMBFY.Umbraco.Web' And '$(IncludeInqivoPreview)' == 'true')" />
     <PackageVersion Include="Umbraco.Cms.Api.Management" Version="$(UmbracoHostVersion)" />
     <PackageVersion Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="$(UmbracoHostVersion)" />
     <PackageVersion Include="Umbraco.Cms.Persistence.Sqlite" Version="$(UmbracoHostVersion)" />

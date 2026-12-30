@@ -25,4 +25,6 @@
 
 - Add the approved additive submission/consent migration and internal acceptance store: validate normalized values against the current immutable publication, serialize with publish/archive, preserve consent evidence, and deduplicate equivalent attempts by form/request key. No public routes or inbox permissions are introduced.
 
-This is not a published package. Public form rendering and submission transport, inbox, workflows and leads remain pending.
+- Add the owner-approved independent Razor renderer and native same-page secure public submission flow, scoped immutable publications, protected expiring context, antiforgery, bounded visitor inputs and local abuse controls. Add real anonymous-browser regression journeys and screenshot capture on both channels. No new permissions or database migration.
+
+This is not a published package. Inbox, workflows and leads remain pending.

@@ -4,6 +4,7 @@ using UMBFY.Umbraco.Inqivo.Application.Submissions;
 using UMBFY.Umbraco.Inqivo.Persistence.Forms;
 using UMBFY.Umbraco.Inqivo.Persistence.Submissions;
 using UMBFY.Umbraco.Inqivo.Security;
+using UMBFY.Umbraco.Inqivo.PublicForms;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
 
@@ -20,5 +21,9 @@ public sealed class InqivoComposer : IComposer
         builder.Services.TryAddScoped<IFormStore, NPocoFormStore>();
         builder.Services.TryAddScoped<FormService>();
         builder.Services.TryAddScoped<ISubmissionStore, NPocoSubmissionStore>();
+        builder.Services.TryAddScoped<IPublicFormReader, NPocoPublicFormReader>();
+        builder.Services.TryAddScoped<PublicPageResolver>();
+        builder.Services.TryAddSingleton<PublicFormTokens>();
+        builder.Services.TryAddSingleton<PublicFormRateGate>();
     }
 }
