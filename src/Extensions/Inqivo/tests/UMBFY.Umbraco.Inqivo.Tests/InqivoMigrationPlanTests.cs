@@ -13,13 +13,15 @@ public sealed class InqivoMigrationPlanTests
     {
         var plan = new InqivoPackageMigrationPlan();
         Assert.Equal(InqivoConstants.PackageId, plan.PackageId);
-        Assert.Equal("inqivo-forms-v1", plan.FinalState);
+        Assert.Equal("inqivo-submissions-v1", plan.FinalState);
     }
 
     [Theory]
     [InlineData(typeof(InqivoFormDto), "umbfyInqivoForm")]
     [InlineData(typeof(InqivoFormVersionDto), "umbfyInqivoFormVersion")]
-    public void MapsOnlyTheApprovedFormsTables(Type dto, string table)
+    [InlineData(typeof(InqivoSubmissionDto), "umbfyInqivoSubmission")]
+    [InlineData(typeof(InqivoConsentDto), "umbfyInqivoConsent")]
+    public void MapsOnlyTheApprovedTables(Type dto, string table)
     {
         Assert.True(dto.IsSealed);
         Assert.Equal(table, dto.GetCustomAttribute<TableNameAttribute>()?.Value);

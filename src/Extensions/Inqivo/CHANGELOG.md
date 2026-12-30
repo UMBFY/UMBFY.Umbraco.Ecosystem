@@ -23,4 +23,6 @@
 
 - Add explicit saved-revision archive confirmation and read-only, paginated published-version history. Keep unsaved edits isolated from snapshots, handle denied reads and archive conflicts, and polish the single-choice icon and responsive history layout.
 
-This is not a published package. Public form rendering, submissions, workflows and leads remain pending.
+- Add the approved additive submission/consent migration and internal acceptance store: validate normalized values against the current immutable publication, serialize with publish/archive, preserve consent evidence, and deduplicate equivalent attempts by form/request key. No public routes or inbox permissions are introduced.
+
+This is not a published package. Public form rendering and submission transport, inbox, workflows and leads remain pending.

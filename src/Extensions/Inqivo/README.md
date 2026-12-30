@@ -1,10 +1,10 @@
 # UMBFY Inqivo — Engineering Plan (V1)
 
-Status: INQ-01 delivered the preview host, Overview/status API and Forms migrations. INQ-02 adds the internal Forms domain and scope-checked application engine. INQ-03A adds the authenticated Forms management API, authorized site selector, list and template-based draft creation. INQ-03B/C add the full-width visual designer, draft save/publish, explicit archive and read-only version history. Public rendering, submission and workflow engines remain pending. Brand/logo production is deliberately deferred.
+Status: INQ-01 delivered the preview host, Overview/status API and Forms migrations. INQ-02 adds the internal Forms domain and scope-checked application engine. INQ-03A adds the authenticated Forms management API, authorized site selector, list and template-based draft creation. INQ-03B/C add the full-width visual designer, draft save/publish, explicit archive and read-only version history. INQ-04A adds internal normalized submission acceptance and consent persistence; public rendering, inbox, workflows and lead management remain pending. Brand/logo production is deliberately deferred.
 
 See [foundation validation](docs/FOUNDATION-VALIDATION.md) and [Overview validation](docs/OVERVIEW-VALIDATION.md) and [disposable host validation](docs/HOST-VALIDATION.md) for the exact scope and dual-channel checks. The extension remains non-packable pending full V1 validation and approved packaging/licensing decisions. See the [Forms domain and scope decision](docs/FORMS-DOMAIN.md) and [approved Forms management contract](docs/FORMS-MANAGEMENT.md).
 
-Read the proposed [V1 implementation architecture and delivery contract](docs/V1-ARCHITECTURE.md) before starting INQ-01. It records module boundaries, workflow reliability, proposed data/API model, V1 commercial split, milestone acceptance and explicit owner decision gates. INQ-OD-01 confirms the existing ADR-0005 approach: standard Hub NuGet and Shared contracts, no Hub implementation types, and no portal connection required for free features. Other owner decision gates remain open.
+Read the proposed [V1 implementation architecture and delivery contract](docs/V1-ARCHITECTURE.md) before starting INQ-01. It records module boundaries, workflow reliability, proposed data/API model, V1 commercial split, milestone acceptance and explicit owner decision gates. INQ-OD-01 confirms the existing ADR-0005 approach: standard Hub NuGet and Shared contracts, no Hub implementation types, and no portal connection required for free features. Additional decision gates for the public visitor contract, inbox permissions, retention and commercial capabilities remain open.
 
 ## Product
 UMBFY Inqivo is an independent native Umbraco forms, submission workflows, contacts and business lead-management package.
@@ -37,15 +37,15 @@ UMBFY Inqivo is an independent native Umbraco forms, submission workflows, conta
 - Package upgrades need idempotent migrations; multi-node job leasing and recovery tested.
 
 ## Proposed persistence model
-`umbfyInqivoForm`, `umbfyInqivoFormVersion`, `uflSubmission`, `uflConsent`, `uflContact`, `uflLead`, `uflLeadSubmission`, `uflLeadActivity`, `uflWorkflowDefinition`, `uflWorkflowExecution`, `uflWorkflowStepExecution`, `uflOutbox`, `uflAudit`, `uflSettings`.
-The initial Forms tables are now named `umbfyInqivoForm` and `umbfyInqivoFormVersion` to match the existing UMBFY convention; other names remain provisional. See the [approved first persistence slice](docs/FORMS-PERSISTENCE.md) and [real U17/U18 browser screenshots](docs/evidence/inq-01c/README.md).
+`umbfyInqivoForm`, `umbfyInqivoFormVersion`, `umbfyInqivoSubmission`, `umbfyInqivoConsent`, `uflContact`, `uflLead`, `uflLeadSubmission`, `uflLeadActivity`, `uflWorkflowDefinition`, `uflWorkflowExecution`, `uflWorkflowStepExecution`, `uflOutbox`, `uflAudit`, `uflSettings`.
+The initial Forms tables are now named `umbfyInqivoForm` and `umbfyInqivoFormVersion` to match the existing UMBFY convention; the approved submission and consent tables follow the same convention. Other names remain provisional. See [submission persistence and validation](docs/SUBMISSIONS-PERSISTENCE.md). See the [approved first persistence slice](docs/FORMS-PERSISTENCE.md) and [real U17/U18 browser screenshots](docs/evidence/inq-01c/README.md).
 Use host Umbraco database with supported providers SQLite and SQL Server for V1.
 
 ## Milestones
 - INQ-01 Foundation: project, registration, dependencies, migration, permissions and smoke tests.
 - INQ-02 Forms domain: immutable versions, validation, templates and publishing.
 - INQ-03 Backoffice form designer: scoped Management API and full-width native Forms list (03A), visual editor and design-only preview with draft save/publish (03B), archive confirmation and version-history UI (03C).
-- INQ-04 Public renderer/submission engine and inbox.
+- INQ-04A Submission persistence and internal acceptance; INQ-04B independent Razor renderer and secure public submission contract; INQ-04C scoped inbox/detail/export and privacy controls (later slices require owner approval).
 - INQ-05 Reliable workflow engine, provider abstraction and outbox.
 - INQ-06 Workflow designer and execution diagnostics.
 - INQ-07 Contacts/leads, ownership and follow-up.
