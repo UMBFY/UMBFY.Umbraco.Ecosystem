@@ -1099,6 +1099,373 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         Assert.Equal(SubmissionStatus.IdempotencyConflict, accepts.Accept(site, attempt).Status);
     }
 
+    [Fact]
+    public void WorkflowEngine_ProcessesOrderedHistoricalSnapshot_AndRetainsCompletedLedger()
+    {
+        QueuedWorkflow queued = CreateQueuedWorkflow();
+        var clock = new ManualWorkflowClock(queued.Receipt.AcceptedUtc);
+        var engine = NewEngine(queued, clock);
+
+        // Workflow selection is fixed to the receipt, not the newest workflow or archive state.
+        using IServiceScope services = host.Services.CreateScope();
+        var forms = services.ServiceProvider.GetRequiredService<IFormStore>();
+        _ = Success(forms.Publish(queued.Access, queued.Attempt.FormId, 2));
+        Guid publication = Success(forms.GetVersion(queued.Access, queued.Attempt.FormId, 2)).Summary.Id;
+        var configurations = new NPocoWorkflowConfigurationStore(host.Get<IScopeProvider>(), queued.Catalog);
+        _ = Success(configurations.Publish(queued.Access, queued.Attempt.FormId, publication, 1, new([])));
+        _ = Success(forms.Archive(queued.Access, queued.Attempt.FormId, 3));
+
+        var observed = new List<WorkflowStepContext>();
+        WorkflowStepOutcome Execute(WorkflowStepContext context)
+        {
+            observed.Add(context);
+            return WorkflowStepOutcome.Succeeded;
+        }
+
+        Assert.Equal(WorkflowProcessResult.NoWork, engine.ProcessNext(Guid.NewGuid(), Execute));
+        Assert.Equal(WorkflowProcessResult.Advanced, engine.ProcessNext(queued.Access.SiteRootKey, Execute));
+        var intermediate = ReadWorkflowSteps(queued.ExecutionId);
+        Assert.Equal(new[] { (int)WorkflowRunState.Succeeded, (int)WorkflowRunState.Pending }, intermediate.Select(step => step.Status));
+        Assert.Null(ReadWorkflowQueue(queued.ExecutionId)!.LeaseToken);
+        Assert.Equal(WorkflowProcessResult.Completed, NewEngine(queued, clock).ProcessNext(queued.Access.SiteRootKey, Execute));
+        Assert.Equal(WorkflowProcessResult.NoWork, engine.ProcessNext(queued.Access.SiteRootKey, Execute));
+        Assert.Equal(queued.Definition.Actions.Select(action => action.Id), observed.Select(context => context.ActionId));
+        Assert.Equal(new[] { 1, 2 }, observed.Select(context => context.StepNumber));
+        Assert.All(observed, context => Assert.Equal(1, context.Attempt));
+        var execution = ReadWorkflowExecution(queued.ExecutionId);
+        Assert.Equal(queued.Version.Id, execution.WorkflowVersionId);
+        Assert.Equal((int)WorkflowRunState.Succeeded, execution.Status);
+        Assert.Equal(2, execution.AttemptCount);
+        Assert.NotNull(execution.CompletedUtc);
+        Assert.Null(execution.FailureCode);
+        Assert.Null(ReadWorkflowQueue(queued.ExecutionId));
+        Assert.All(ReadWorkflowSteps(queued.ExecutionId), step =>
+        {
+            Assert.Equal((int)WorkflowRunState.Succeeded, step.Status);
+            Assert.Equal(1, step.AttemptCount);
+            Assert.NotNull(step.CompletedUtc);
+        });
+        Assert.Single(ReadSubmissions(queued.Attempt.FormId));
+    }
+
+    [Fact]
+    public async Task WorkflowEngine_ConcurrentClaimIsExclusive_AndExpiredLeaseCannotAdvanceAfterRestart()
+    {
+        QueuedWorkflow queued = CreateQueuedWorkflow();
+        var clock = new ManualWorkflowClock(queued.Receipt.AcceptedUtc);
+        using var start = new Barrier(2);
+        Task<WorkflowLease?> Claim() => Task.Run(() =>
+        {
+            var engine = NewEngine(queued, clock);
+            Assert.True(start.SignalAndWait(TimeSpan.FromSeconds(30)));
+            return engine.TryClaimDue(queued.Access.SiteRootKey);
+        });
+
+        WorkflowLease?[] claims = await Task.WhenAll(Claim(), Claim());
+        WorkflowLease first = Assert.Single(claims.OfType<WorkflowLease>());
+        Assert.Single(claims, claim => claim is null);
+        Assert.Equal(1, first.Attempt);
+        Assert.Equal((int)WorkflowRunState.Running, ReadWorkflowExecution(queued.ExecutionId).Status);
+
+        var restarted = NewEngine(queued, clock);
+        int invoked = 0;
+        WorkflowStepOutcome Execute(WorkflowStepContext context)
+        {
+            invoked++;
+            return WorkflowStepOutcome.Succeeded;
+        }
+
+        Assert.Equal(WorkflowProcessResult.LeaseLost, restarted.ProcessClaim(first with { SiteRootKey = Guid.NewGuid() }, Execute));
+        Assert.Equal(WorkflowProcessResult.LeaseLost, restarted.ProcessClaim(first with { ActionId = Guid.NewGuid() }, Execute));
+        clock.Advance(TimeSpan.FromSeconds(NPocoWorkflowExecutionEngine.LeaseSeconds - 1));
+        Assert.Null(restarted.TryClaimDue(queued.Access.SiteRootKey));
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(WorkflowProcessResult.LeaseLost, restarted.ProcessClaim(first, Execute));
+        WorkflowLease second = Assert.IsType<WorkflowLease>(restarted.TryClaimDue(queued.Access.SiteRootKey));
+        Assert.Equal(first.StepId, second.StepId);
+        Assert.Equal(first.ActionId, second.ActionId);
+        Assert.NotEqual(first.Token, second.Token);
+        Assert.Equal(2, second.Attempt);
+        Assert.Equal(WorkflowProcessResult.LeaseLost, restarted.ProcessClaim(first, Execute));
+        Assert.Equal(0, invoked);
+        Assert.Equal(WorkflowProcessResult.Advanced, restarted.ProcessClaim(second, Execute));
+        Assert.Equal(WorkflowProcessResult.LeaseLost, restarted.ProcessClaim(second, Execute));
+        WorkflowLease next = Assert.IsType<WorkflowLease>(NewEngine(queued, clock).TryClaimDue(queued.Access.SiteRootKey));
+        Assert.Equal(queued.Definition.Actions[1].Id, next.ActionId);
+        Assert.Equal(1, next.Attempt);
+        Assert.Equal(WorkflowProcessResult.Completed, restarted.ProcessClaim(next, Execute));
+        Assert.Equal(2, invoked);
+        Assert.Equal(3, ReadWorkflowExecution(queued.ExecutionId).AttemptCount);
+        Assert.Equal(new[] { 2, 1 }, ReadWorkflowSteps(queued.ExecutionId).Select(step => step.AttemptCount));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WorkflowEngine_BoundedBackoffAndExhaustion_PreserveEarlierSuccess(bool permanent)
+    {
+        QueuedWorkflow queued = CreateQueuedWorkflow();
+        var clock = new ManualWorkflowClock(queued.Receipt.AcceptedUtc);
+        var engine = NewEngine(queued, clock);
+        Assert.Equal(WorkflowProcessResult.Advanced, engine.ProcessNext(queued.Access.SiteRootKey, _ => WorkflowStepOutcome.Succeeded));
+
+        int invoked = 0;
+        WorkflowStepOutcome Throw(WorkflowStepContext context)
+        {
+            invoked++;
+            throw new InvalidOperationException("Synthetic exception text must never be persisted.");
+        }
+        Assert.Equal(WorkflowProcessResult.RetryScheduled, engine.ProcessNext(queued.Access.SiteRootKey, Throw));
+        Assert.Equal(1, invoked);
+        InqivoWorkflowOutboxDto queue = Assert.IsType<InqivoWorkflowOutboxDto>(ReadWorkflowQueue(queued.ExecutionId));
+        Assert.Equal(clock.GetUtcNow().UtcDateTime.AddSeconds(30), queue.AvailableUtc);
+        Assert.Null(queue.LeaseToken);
+        Assert.Null(queue.LeaseExpiresUtc);
+        Assert.Equal((int)WorkflowFailureCode.Retryable, ReadWorkflowExecution(queued.ExecutionId).FailureCode);
+        clock.Advance(TimeSpan.FromSeconds(29));
+        Assert.Null(engine.TryClaimDue(queued.Access.SiteRootKey));
+        clock.Advance(TimeSpan.FromSeconds(1));
+
+        if (permanent)
+        {
+            Assert.Equal(WorkflowProcessResult.DeadLettered, engine.ProcessNext(queued.Access.SiteRootKey, _ => WorkflowStepOutcome.PermanentFailure));
+        }
+        else
+        {
+            Assert.Equal(WorkflowProcessResult.RetryScheduled, engine.ProcessNext(queued.Access.SiteRootKey, _ => WorkflowStepOutcome.RetryableFailure));
+            Assert.Equal(clock.GetUtcNow().UtcDateTime.AddSeconds(60), ReadWorkflowQueue(queued.ExecutionId)!.AvailableUtc);
+            clock.Advance(TimeSpan.FromSeconds(59));
+            Assert.Null(engine.TryClaimDue(queued.Access.SiteRootKey));
+            clock.Advance(TimeSpan.FromSeconds(1));
+            Assert.Equal(WorkflowProcessResult.DeadLettered, engine.ProcessNext(queued.Access.SiteRootKey, _ => WorkflowStepOutcome.RetryableFailure));
+        }
+
+        InqivoWorkflowExecutionDto execution = ReadWorkflowExecution(queued.ExecutionId);
+        Assert.Equal((int)WorkflowRunState.DeadLettered, execution.Status);
+        Assert.Equal((int)(permanent ? WorkflowFailureCode.Permanent : WorkflowFailureCode.AttemptsExhausted), execution.FailureCode);
+        Assert.NotNull(execution.CompletedUtc);
+        Assert.Null(ReadWorkflowQueue(queued.ExecutionId));
+        var steps = ReadWorkflowSteps(queued.ExecutionId);
+        Assert.Equal((int)WorkflowRunState.Succeeded, steps[0].Status);
+        Assert.Equal(1, steps[0].AttemptCount);
+        Assert.Equal((int)WorkflowRunState.DeadLettered, steps[1].Status);
+        Assert.Equal(permanent ? 2 : 3, steps[1].AttemptCount);
+        Assert.Equal(execution.FailureCode, steps[1].FailureCode);
+        Assert.Null(engine.TryClaimDue(queued.Access.SiteRootKey));
+    }
+
+    [Fact]
+    public void WorkflowEngine_ExpiryDuringMetadataCallbackCannotCommitCheckpoint()
+    {
+        QueuedWorkflow queued = CreateQueuedWorkflow();
+        var clock = new ManualWorkflowClock(queued.Receipt.AcceptedUtc);
+        var engine = NewEngine(queued, clock);
+        WorkflowLease lease = Assert.IsType<WorkflowLease>(engine.TryClaimDue(queued.Access.SiteRootKey));
+        Assert.Equal(WorkflowProcessResult.LeaseLost, engine.ProcessClaim(lease, _ =>
+        {
+            clock.Advance(TimeSpan.FromSeconds(NPocoWorkflowExecutionEngine.LeaseSeconds));
+            return WorkflowStepOutcome.Succeeded;
+        }));
+        Assert.Equal((int)WorkflowRunState.Running, ReadWorkflowSteps(queued.ExecutionId)[0].Status);
+        WorkflowLease recovered = Assert.IsType<WorkflowLease>(NewEngine(queued, clock).TryClaimDue(queued.Access.SiteRootKey));
+        Assert.Equal(lease.StepId, recovered.StepId);
+        Assert.Equal(2, recovered.Attempt);
+        Assert.NotEqual(lease.Token, recovered.Token);
+    }
+
+    [Fact]
+    public void WorkflowEngine_FinalExpiredClaimDeadLettersWithoutAnotherInvocation()
+    {
+        QueuedWorkflow queued = CreateQueuedWorkflow();
+        var clock = new ManualWorkflowClock(queued.Receipt.AcceptedUtc);
+        for (int i = 1; i <= NPocoWorkflowExecutionEngine.MaxAttemptsPerStep; i++)
+        {
+            WorkflowLease lease = Assert.IsType<WorkflowLease>(NewEngine(queued, clock).TryClaimDue(queued.Access.SiteRootKey));
+            Assert.Equal(i, lease.Attempt);
+            clock.Advance(TimeSpan.FromSeconds(NPocoWorkflowExecutionEngine.LeaseSeconds));
+        }
+        Assert.Null(NewEngine(queued, clock).TryClaimDue(queued.Access.SiteRootKey));
+        var execution = ReadWorkflowExecution(queued.ExecutionId);
+        Assert.Equal((int)WorkflowRunState.DeadLettered, execution.Status);
+        Assert.Equal((int)WorkflowFailureCode.AttemptsExhausted, execution.FailureCode);
+        Assert.Equal(NPocoWorkflowExecutionEngine.MaxAttemptsPerStep, execution.AttemptCount);
+        Assert.Equal((int)WorkflowRunState.DeadLettered, ReadWorkflowSteps(queued.ExecutionId)[0].Status);
+        Assert.Null(ReadWorkflowQueue(queued.ExecutionId));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void WorkflowEngine_CorruptSnapshotOrCheckpointCannotInvokeCallback(int corruption)
+    {
+        QueuedWorkflow queued = CreateQueuedWorkflow();
+        QueuedWorkflow other = CreateQueuedWorkflow();
+        using (IScope scope = host.Get<IScopeProvider>().CreateScope())
+        {
+            switch (corruption)
+            {
+                case 0:
+                    scope.Database.Execute("UPDATE umbfyInqivoWorkflowExecution SET workflowVersionId = @0 WHERE id = @1", other.Version.Id, queued.ExecutionId);
+                    break;
+                case 1:
+                    scope.Database.Execute("UPDATE umbfyInqivoWorkflowVersion SET definitionJson = @0 WHERE id = @1", "{\"actions\":[{}]}", queued.Version.Id);
+                    break;
+                default:
+                    scope.Database.Execute("UPDATE umbfyInqivoWorkflowStep SET actionId = @0 WHERE executionId = @1 AND stepNumber = 1", Guid.NewGuid(), queued.ExecutionId);
+                    break;
+            }
+            scope.Complete();
+        }
+
+        int invoked = 0;
+        var engine = NewEngine(queued, new ManualWorkflowClock(queued.Receipt.AcceptedUtc.AddSeconds(1)));
+        Assert.Equal(WorkflowProcessResult.NoWork, engine.ProcessNext(queued.Access.SiteRootKey, _ =>
+        {
+            invoked++;
+            return WorkflowStepOutcome.Succeeded;
+        }));
+        Assert.Equal(0, invoked);
+        var execution = ReadWorkflowExecution(queued.ExecutionId);
+        Assert.Equal((int)WorkflowRunState.DeadLettered, execution.Status);
+        Assert.Equal((int)WorkflowFailureCode.InvalidStoredDefinition, execution.FailureCode);
+        Assert.Null(ReadWorkflowQueue(queued.ExecutionId));
+        Assert.Equal((int)WorkflowRunState.Pending, ReadWorkflowExecution(other.ExecutionId).Status);
+        Assert.NotNull(ReadWorkflowQueue(other.ExecutionId));
+    }
+
+    [Fact]
+    public void WorkflowEngine_ErasureInvalidatesLiveLeaseAndPreventsCallbackAndReplay()
+    {
+        QueuedWorkflow queued = CreateQueuedWorkflow();
+        var clock = new ManualWorkflowClock(queued.Receipt.AcceptedUtc);
+        var engine = NewEngine(queued, clock);
+        WorkflowLease lease = Assert.IsType<WorkflowLease>(engine.TryClaimDue(queued.Access.SiteRootKey));
+        var erases = new NPocoSubmissionErasureStore(host.Get<IScopeProvider>());
+        Assert.Equal(FormOperationStatus.NotFound, erases.Erase(NewAccess(), queued.Attempt.FormId, queued.Receipt.Id));
+        Assert.Equal(FormOperationStatus.Success, erases.Erase(queued.Access, queued.Attempt.FormId, queued.Receipt.Id));
+        int invoked = 0;
+        Assert.Equal(WorkflowProcessResult.LeaseLost, engine.ProcessClaim(lease, _ =>
+        {
+            invoked++;
+            return WorkflowStepOutcome.Succeeded;
+        }));
+        Assert.Equal(0, invoked);
+        Assert.Null(engine.TryClaimDue(queued.Access.SiteRootKey));
+        AssertWorkflowRecords(queued.ExecutionId, 0);
+        Assert.Empty(ReadSubmissions(queued.Attempt.FormId));
+        var accepts = new NPocoSubmissionStore(host.Get<IScopeProvider>(), queued.Catalog);
+        Assert.Equal(SubmissionStatus.IdempotencyConflict, accepts.Accept(new(queued.Access.SiteRootKey), queued.Attempt).Status);
+        Assert.Single(erases.History(queued.Access, 1, 20).Items);
+    }
+
+    [Fact]
+    public async Task WorkflowEngine_ConcurrentErasureAndCheckpointLeaveNoExecutionOrQueue()
+    {
+        QueuedWorkflow queued = CreateQueuedWorkflow();
+        var clock = new ManualWorkflowClock(queued.Receipt.AcceptedUtc);
+        WorkflowLease lease = Assert.IsType<WorkflowLease>(NewEngine(queued, clock).TryClaimDue(queued.Access.SiteRootKey));
+        using var start = new Barrier(2);
+        Task<WorkflowProcessResult> checkpoint = Task.Run(() =>
+        {
+            var engine = NewEngine(queued, clock);
+            Assert.True(start.SignalAndWait(TimeSpan.FromSeconds(30)));
+            return engine.ProcessClaim(lease, _ => WorkflowStepOutcome.Succeeded);
+        });
+        Task<FormOperationStatus> erasure = Task.Run(() =>
+        {
+            var erases = new NPocoSubmissionErasureStore(host.Get<IScopeProvider>());
+            Assert.True(start.SignalAndWait(TimeSpan.FromSeconds(30)));
+            return erases.Erase(queued.Access, queued.Attempt.FormId, queued.Receipt.Id);
+        });
+        await Task.WhenAll(checkpoint, erasure);
+        Assert.Equal(FormOperationStatus.Success, await erasure);
+        Assert.Contains(await checkpoint, new[] { WorkflowProcessResult.Advanced, WorkflowProcessResult.LeaseLost });
+        AssertWorkflowRecords(queued.ExecutionId, 0);
+        Assert.Empty(ReadSubmissions(queued.Attempt.FormId));
+        Assert.Null(NewEngine(queued, clock).TryClaimDue(queued.Access.SiteRootKey));
+    }
+
+    [Fact]
+    public void WorkflowEngine_CheckpointFailureRollsBackAndCanBeSafelyRetried()
+    {
+        QueuedWorkflow queued = CreateQueuedWorkflow();
+        var clock = new ManualWorkflowClock(queued.Receipt.AcceptedUtc);
+        var engine = NewEngine(queued, clock);
+        WorkflowLease lease = Assert.IsType<WorkflowLease>(engine.TryClaimDue(queued.Access.SiteRootKey));
+        const string trigger = "inqivo_test_fail_checkpoint";
+        using (IScope setup = host.Get<IScopeProvider>().CreateScope())
+        {
+            string sql = host.UsesSqlServer
+                ? $"CREATE TRIGGER {trigger} ON umbfyInqivoWorkflowExecution AFTER UPDATE AS BEGIN IF EXISTS (SELECT 1 FROM inserted WHERE status = 0) THROW 51000, 'Synthetic checkpoint failure', 1; END"
+                : $"CREATE TRIGGER {trigger} BEFORE UPDATE ON umbfyInqivoWorkflowExecution WHEN NEW.status = 0 BEGIN SELECT RAISE(ABORT, 'Synthetic checkpoint failure'); END";
+            setup.Database.Execute(sql);
+            setup.Complete();
+        }
+        try
+        {
+            Assert.ThrowsAny<Exception>(() => engine.ProcessClaim(lease, _ => WorkflowStepOutcome.Succeeded));
+            Assert.Equal((int)WorkflowRunState.Running, ReadWorkflowExecution(queued.ExecutionId).Status);
+            Assert.Equal((int)WorkflowRunState.Running, ReadWorkflowSteps(queued.ExecutionId)[0].Status);
+            Assert.Equal(lease.Token, ReadWorkflowQueue(queued.ExecutionId)!.LeaseToken);
+        }
+        finally
+        {
+            using IScope cleanup = host.Get<IScopeProvider>().CreateScope();
+            cleanup.Database.Execute($"DROP TRIGGER {trigger}");
+            cleanup.Complete();
+        }
+        Assert.Equal(WorkflowProcessResult.Advanced, engine.ProcessClaim(lease, _ => WorkflowStepOutcome.Succeeded));
+        Assert.Equal(WorkflowProcessResult.Completed, engine.ProcessNext(queued.Access.SiteRootKey, _ => WorkflowStepOutcome.Succeeded));
+        Assert.Null(ReadWorkflowQueue(queued.ExecutionId));
+    }
+
+    private sealed record QueuedWorkflow(FormSiteAccess Access, SubmissionAttempt Attempt, WorkflowDefinition Definition,
+        WorkflowVersionSummary Version, SubmissionReceipt Receipt, Guid ExecutionId, WorkflowActionCatalog Catalog);
+
+    private QueuedWorkflow CreateQueuedWorkflow()
+    {
+        FormSiteAccess access = NewAccess();
+        FormDefinition form = SubmissionDefinition();
+        SubmissionAttempt attempt = CreatePublishedAttempt(access, form);
+        WorkflowDefinition definition = TestWorkflow(form);
+        WorkflowActionCatalog catalog = TestWorkflowCatalog();
+        var configurations = new NPocoWorkflowConfigurationStore(host.Get<IScopeProvider>(), catalog);
+        WorkflowVersionSummary version = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, definition));
+        var accepts = new NPocoSubmissionStore(host.Get<IScopeProvider>(), catalog);
+        SubmissionReceipt receipt = Assert.IsType<SubmissionReceipt>(accepts.Accept(new(access.SiteRootKey), attempt).Receipt);
+        Guid executionId = AssertQueuedWorkflow(receipt, version.Id, definition);
+        return new(access, attempt, definition, version, receipt, executionId, catalog);
+    }
+
+    private NPocoWorkflowExecutionEngine NewEngine(QueuedWorkflow queued, TimeProvider clock) =>
+        new(host.Get<IScopeProvider>(), queued.Catalog, clock);
+
+    private sealed class ManualWorkflowClock(DateTime initial) : TimeProvider
+    {
+        private DateTimeOffset now = new(initial);
+        public override DateTimeOffset GetUtcNow() => now;
+        public void Advance(TimeSpan elapsed) => now = now.Add(elapsed);
+    }
+
+    private InqivoWorkflowExecutionDto ReadWorkflowExecution(Guid executionId)
+    {
+        using IScope scope = host.Get<IScopeProvider>().CreateScope(autoComplete: true);
+        return Assert.Single(scope.Database.Fetch<InqivoWorkflowExecutionDto>(new Sql("SELECT * FROM umbfyInqivoWorkflowExecution WHERE id = @0", executionId)));
+    }
+
+    private InqivoWorkflowOutboxDto? ReadWorkflowQueue(Guid executionId)
+    {
+        using IScope scope = host.Get<IScopeProvider>().CreateScope(autoComplete: true);
+        return scope.Database.FirstOrDefault<InqivoWorkflowOutboxDto>(new Sql("SELECT * FROM umbfyInqivoWorkflowOutbox WHERE executionId = @0", executionId));
+    }
+
+    private List<InqivoWorkflowStepDto> ReadWorkflowSteps(Guid executionId)
+    {
+        using IScope scope = host.Get<IScopeProvider>().CreateScope(autoComplete: true);
+        return scope.Database.Fetch<InqivoWorkflowStepDto>(new Sql("SELECT * FROM umbfyInqivoWorkflowStep WHERE executionId = @0 ORDER BY stepNumber", executionId));
+    }
+
     private static WorkflowDefinition TestWorkflow(FormDefinition form) => new(
     [
         new(Guid.NewGuid(), "test-action", [new("name", form.Fields[0].Id)]),

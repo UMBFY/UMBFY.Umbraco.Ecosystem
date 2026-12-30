@@ -43,7 +43,19 @@ internal sealed class WorkflowActionCatalog
     public WorkflowActionDescriptor? Find(string alias) => descriptors.GetValueOrDefault(alias);
 }
 
-internal enum WorkflowPendingState
+// Persisted codes; pending remains compatible with every INQ-05B receipt.
+internal enum WorkflowRunState
 {
     Pending = 0,
+    Running = 1,
+    Succeeded = 2,
+    DeadLettered = 3,
+}
+
+internal enum WorkflowFailureCode
+{
+    Retryable = 1,
+    Permanent = 2,
+    AttemptsExhausted = 3,
+    InvalidStoredDefinition = 4,
 }

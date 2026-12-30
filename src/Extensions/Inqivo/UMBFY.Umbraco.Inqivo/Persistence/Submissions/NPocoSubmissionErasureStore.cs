@@ -46,7 +46,8 @@ WHERE s.siteRootKey = @0 AND s.formId = @1 AND s.id = @2", access.SiteRootKey, f
             string fingerprint = SubmissionReplayFingerprint.Create(access.SiteRootKey, formId, row.IdempotencyKey);
             // The verified submission owns its execution. Delete dependent queue and checkpoint rows
             // before the execution and submission, inside the same form fence and audit transaction.
-            // Delivery is not active; any future worker must coordinate with this erasure boundary.
+            // The internal execution engine takes this same form fence before claiming or checkpointing.
+            // Erasing a claimed submission removes its lease; a stale claim cannot invoke or advance work.
             scope.Database.Execute($"DELETE FROM {WorkflowOutbox} WHERE executionId IN (SELECT id FROM {WorkflowExecutions} WHERE submissionId = @0)", submissionId);
             scope.Database.Execute($"DELETE FROM {WorkflowSteps} WHERE executionId IN (SELECT id FROM {WorkflowExecutions} WHERE submissionId = @0)", submissionId);
             scope.Database.Execute($"DELETE FROM {WorkflowExecutions} WHERE submissionId = @0", submissionId);
