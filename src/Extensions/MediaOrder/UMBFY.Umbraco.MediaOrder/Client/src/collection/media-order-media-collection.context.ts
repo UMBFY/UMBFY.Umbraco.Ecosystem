@@ -73,6 +73,11 @@ export class UmbfyMediaOrderMediaCollectionContext extends UmbDefaultCollectionC
       this._configure();
     }
 
+    // Closed while it was starting, e.g. when a user without root access is taken to their own folder.
+    if (!this._repository && !this.getHostElement()?.isConnected) {
+      return;
+    }
+
     if (!this._repository) {
       throw new Error(`Missing repository for ${this._manifest}`);
     }

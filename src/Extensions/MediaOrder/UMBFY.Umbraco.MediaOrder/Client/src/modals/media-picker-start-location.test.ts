@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isInsideStartNodes, mediaPickerStartCandidates, trimToStartNode } from "./media-picker-start-location.js";
+import { isInsideStartNodes, markNoAccess, mediaPickerStartCandidates, trimToStartNode } from "./media-picker-start-location.js";
 
 const uniques = (options: Partial<Parameters<typeof mediaPickerStartCandidates>[0]>) =>
   mediaPickerStartCandidates({ hasMediaRootAccess: false, startNodes: [], ...options }).map((c) => c.unique);
@@ -46,5 +46,12 @@ describe("breadcrumb", () => {
     expect(trimToStartNode(path, "team")).toEqual([{ unique: "team" }]);
     expect(trimToStartNode(path)).toEqual(path);
     expect(trimToStartNode(path, "elsewhere")).toEqual(path);
+  });
+
+  it("marks only the folders above the start node", () => {
+    const access = (root: boolean, nodes: string[]) => markNoAccess(path, root, nodes).map((item) => item.noAccess);
+    expect(access(false, ["team"])).toEqual([true, true, false]);
+    expect(access(false, ["shared"])).toEqual([true, false, false]);
+    expect(access(true, [])).toEqual([false, false, false]);
   });
 });
