@@ -196,6 +196,97 @@ public sealed class SectionStyleBlockTests
         Assert.Single(look.Classes, c => c.StartsWith("umbfy-scheme--", StringComparison.Ordinal));
     }
 
+    // ------------------------------------------------------------------ the older "Theme colour" (ADR-0034)
+
+    private static string OlderPrimary() =>
+        $$"""{"schemaVersion":"{{Pev}}","mode":"preset","kind":"semantic","colorTokenId":"color.primary"}""";
+
+    [Fact]
+    public void AColourStyle_PickedOnTheBlock_ReplacesTheOlderThemeColour()
+    {
+        // Starter content saved the older "Theme colour" Background on most bands; a coloured Section style the
+        // editor picks afterwards is the colour choice that counts.
+        BlockAppearance look = Map(Active(), ("sectionStyle", Value(Id(DarkKey))), ("background", OlderPrimary()));
+
+        Assert.Contains("umbfy-scheme--dark", look.Classes);
+        Assert.DoesNotContain("umbfy-has-bg", look.Classes);
+        Assert.True(look.InlineStyle is null || !look.InlineStyle.Contains("background-color", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AStyleWithInkOnly_AlsoReplacesTheOlderThemeColour()
+    {
+        ActiveSectionStyles active = new();
+        string ink = Id(Guid.Parse("22222222-3333-4444-8555-666666666664"));
+        active.Set(new RecipeSections
+        {
+            Styles = [new RecipeSectionStyle { Id = ink, Name = "Ink", HeadingColor = "#123456" }],
+        }.Normalize());
+
+        BlockAppearance look = Map(active, ("sectionStyle", Value(ink)), ("background", OlderPrimary()));
+
+        Assert.Contains(SectionStyleCatalog.InkClassFor(ink), look.Classes);
+        Assert.DoesNotContain("umbfy-has-bg", look.Classes);
+    }
+
+    [Fact]
+    public void AColourStyle_MarksTheBlock_SoBuiltInBandsStepAside()
+    {
+        // The CTA Banner and Newsletter banner paint a brand band of their own; the class tells the stylesheet
+        // the band's colours are the style's.
+        Assert.Contains(BlockAppearanceMapper.SectionColoursClass, Map(Active(), ("sectionStyle", Value(Id(DarkKey)))).Classes);
+        Assert.DoesNotContain(BlockAppearanceMapper.SectionColoursClass, Map(Active(), ("sectionStyle", Value(Id(PlainKey)))).Classes);
+        Assert.DoesNotContain(
+            BlockAppearanceMapper.SectionColoursClass,
+            Map(Active(), ("sectionStyle", Value(Id(DarkKey))), ("background", """{"kind":"custom","customColor":"#ff0000"}""")).Classes);
+    }
+
+    [Theory]
+    [InlineData("#1E3A8A", true)]
+    [InlineData("#FAFAF7", false)]
+    public void AStyleWithAHexBackground_IsADarkBand_WhenTheColourIsDark(string hex, bool dark)
+    {
+        // The hex becomes a generated scheme; its id carries the colour, so a navy band gets light text and its
+        // ghost and text-link buttons stay readable.
+        ActiveSectionStyles active = new();
+        string id = Id(Guid.Parse("22222222-3333-4444-8555-666666666665"));
+        active.Set(new RecipeSections { Styles = [new RecipeSectionStyle { Id = id, Name = "Hex", Scheme = hex }] }.Normalize());
+
+        BlockAppearance look = Map(active, ("sectionStyle", Value(id)));
+
+        Assert.Equal(dark, look.Classes.Contains("umbfy-on-dark"));
+    }
+
+    [Fact]
+    public void AStyleWithoutColours_KeepsTheOlderThemeColour()
+    {
+        // A frame-only style is not a colour choice: the block's own colour stays.
+        BlockAppearance look = Map(Active(), ("sectionStyle", Value(Id(PlainKey))), ("background", OlderPrimary()));
+
+        Assert.Contains("umbfy-has-bg", look.Classes);
+        Assert.Contains(SectionStyleCatalog.ClassFor(Id(PlainKey)), look.Classes);
+        Assert.Contains("background-color:var(--umbfy-color-primary)", look.InlineStyle);
+    }
+
+    [Fact]
+    public void ThemeDefault_KeepsTheOlderThemeColour()
+    {
+        BlockAppearance look = Map(Active(), ("background", OlderPrimary()));
+
+        Assert.Contains("umbfy-has-bg", look.Classes);
+    }
+
+    [Theory]
+    [InlineData("""{"kind":"custom","customColor":"#ff0000"}""", "umbfy-has-bg")]
+    [InlineData("""{"kind":"gradient","gradient":{"from":"brand","to":"accent"}}""", "umbfy-has-bg")]
+    public void ACurrentBackgroundChoice_StillWinsOverAColourStyle(string background, string expected)
+    {
+        BlockAppearance look = Map(Active(), ("sectionStyle", Value(Id(DarkKey))), ("background", background));
+
+        Assert.Contains(expected, look.Classes);
+        Assert.DoesNotContain("umbfy-scheme--dark", look.Classes);
+    }
+
     [Fact]
     public void ABlockSpacingChoice_StillWins_ThroughTheVarChain()
     {

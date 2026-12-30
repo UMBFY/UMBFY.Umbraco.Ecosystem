@@ -13,6 +13,13 @@ public static partial class StyleRegistry
 {
     public const string ContentDefaultId = "umbfy-content-default";
     public const string ButtonDefaultId = "umbfy-button-default";
+
+    /// <summary>
+    /// Classes of a button on "Theme default": Primary, with the Base Button's own class on top (ADR-0034). A
+    /// component's own action (a form's submit, an embed's Show button) uses them too, so it looks like the
+    /// theme's Base Button and follows a band's button style like any other button left on the default.
+    /// </summary>
+    public const string ThemeDefaultButtonClasses = "umbfy-btn umbfy-btn--primary umbfy-btn--" + ButtonDefaultId;
     public const string SectionDefaultId = "umbfy-section-default";
 
     public const string ContentPrefix = "umbfy-c";

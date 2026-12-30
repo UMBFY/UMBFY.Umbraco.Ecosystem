@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### Fixed
+
+- **A Section style picked on a block did not change its colours (CTA Banner and most starter blocks).** The
+  starter sites saved the older "Theme colour" Background on most bands, and a block's own Background beat the
+  style's colours, so the style's spacing applied but its colours never did. A Section style with colours of its
+  own (background, gradient or text colours) now replaces that older colour on every component, on pages already
+  published; a current Background choice (colour scheme, gradient, custom colour, image, video, Transparent)
+  still wins (ADR-0034). The CTA Banner's and the Newsletter banner's built-in brand band steps aside for it.
+- **A Section style's button style missed the buttons left on Theme default, and overruled the ones an editor
+  styled.** It now reaches exactly the Theme default buttons, plus the components' own action buttons (Contact
+  form and Newsletter submit, Search, the Show button of a map, video or embed), which now use the theme's Base
+  Button like them. A button set to Outline, Secondary, Ghost, Text link or a theme style keeps its look.
+- **A Theme default button on the CTA Banner's brand band (or any Brand band) was brand on brand.** It is now
+  inverted like Primary.
+- **A Section style with a dark custom colour did not count as a dark band:** Ghost and Text link buttons on it
+  had white text on a near-white fill. A dark hex background now gives the band light-surface handling, as the
+  built-in dark schemes do.
+- **The Background picker's "Theme" tile said "Page background" on the CTA Banner,** whose default is the brand
+  colour; it now says so (and notes the Banner style on the Newsletter). The note on a block with the older
+  Theme colour says a coloured Section style now replaces it.
+
 ## 1.0.0-rc.5
 
 Fifth V1 release candidate. Same requirements as rc.4: UMBFY.Umbraco.Shared 1.2.0, UMBFY.Umbraco.Hub 1.1.1,

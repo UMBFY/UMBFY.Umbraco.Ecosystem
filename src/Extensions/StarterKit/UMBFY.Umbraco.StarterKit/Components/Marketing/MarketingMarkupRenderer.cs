@@ -5,6 +5,7 @@ using UMBFY.Umbraco.StarterKit.Components.Buttons;
 using UMBFY.Umbraco.StarterKit.Components.Links;
 using UMBFY.Umbraco.StarterKit.Components.Rendering;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
+using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 
 namespace UMBFY.Umbraco.StarterKit.Components.Marketing;
 
@@ -1838,7 +1839,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         sb.Append("<div class=\"umbfy-map__placeholder umbfy-embed\" data-umbfy-embed>")
             .Append("<span class=\"umbfy-map__pin\" data-icon=\"map-pin\" aria-hidden=\"true\"></span>")
             .Append("<p class=\"umbfy-embed__notice\">").Append(E(Format(texts.Notice, name))).Append("</p>")
-            .Append("<button type=\"button\" class=\"umbfy-btn umbfy-btn--primary\" data-umbfy-embed-load>").Append(E(texts.ShowMap)).Append("</button>");
+            .Append("<button type=\"button\" class=\"" + StyleRegistry.ThemeDefaultButtonClasses + "\" data-umbfy-embed-load>").Append(E(texts.ShowMap)).Append("</button>");
         if (open is not null)
         {
             sb.Append("<a class=\"umbfy-embed__open\" href=\"").Append(E(open)).Append("\" target=\"_blank\" rel=\"noopener noreferrer\">")
@@ -1994,7 +1995,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         sb.Append("<div class=\"umbfy-embed\" data-umbfy-embed>")
             .Append("<span class=\"umbfy-embed__icon\" data-icon=\"layout\" aria-hidden=\"true\"></span>")
             .Append("<p class=\"umbfy-embed__notice\">").Append(E(Format(texts.Notice, c.Source.Host ?? string.Empty))).Append("</p>")
-            .Append("<button type=\"button\" class=\"umbfy-btn umbfy-btn--primary\" data-umbfy-embed-load>").Append(E(texts.Show)).Append("</button>")
+            .Append("<button type=\"button\" class=\"" + StyleRegistry.ThemeDefaultButtonClasses + "\" data-umbfy-embed-load>").Append(E(texts.Show)).Append("</button>")
             .Append("<a class=\"umbfy-embed__open\" href=\"").Append(E(c.Source.Url)).Append("\" target=\"_blank\" rel=\"noopener noreferrer\">")
             .Append(E(texts.OpenIn)).Append("</a>")
             .Append("<template data-umbfy-embed-template>").Append(iframe).Append("</template></div></div>");
@@ -2062,7 +2063,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         sb.Append("<div class=\"umbfy-embed\" data-umbfy-embed>")
             .Append("<span class=\"umbfy-embed__icon\" data-icon=\"layout\" aria-hidden=\"true\"></span>")
             .Append("<p class=\"umbfy-embed__notice\">").Append(E(Format(texts.Notice, from))).Append("</p>")
-            .Append("<button type=\"button\" class=\"umbfy-btn umbfy-btn--primary\" data-umbfy-embed-load>").Append(E(texts.Show)).Append("</button>")
+            .Append("<button type=\"button\" class=\"" + StyleRegistry.ThemeDefaultButtonClasses + "\" data-umbfy-embed-load>").Append(E(texts.Show)).Append("</button>")
             .Append("<template data-umbfy-embed-template>").Append(iframe).Append("</template></div></div>");
     }
 

@@ -58,6 +58,25 @@ export const HERO_CONTENT_TYPE_KEY = "a1000001-0006-4000-8000-000000000001";
  * Whether to offer the overlay for a photo or video from Content: on a Hero, or wherever a value already uses it
  * (so a setting is never hidden). Image backgrounds have their own overlay.
  */
+/** Blocks that paint a brand band of their own when Background is left on Theme (umbfy-site.css). */
+export const CTA_BANNER_CONTENT_TYPE_KEY = "a1000001-0007-4000-8000-000000000009";
+export const NEWSLETTER_CONTENT_TYPE_KEY = "a1000001-0008-4000-8000-000000000022";
+
+/**
+ * What "Theme" means for this block's Background. Most blocks then show the page background; the CTA Banner,
+ * and the Newsletter's Banner style, show the brand colour, unless a Section style with colours is picked.
+ */
+export function inheritDetail(contentTypeKey: string | undefined): string {
+  switch (contentTypeKey?.toLowerCase()) {
+    case CTA_BANNER_CONTENT_TYPE_KEY:
+      return "Brand colour, or the Section style's";
+    case NEWSLETTER_CONTENT_TYPE_KEY:
+      return "Page background (Banner: brand colour)";
+    default:
+      return "Page background";
+  }
+}
+
 export function showsContentOverlay(value: BackgroundStyleValue, contentTypeKey: string | undefined): boolean {
   if (value.kind === "media" || value.kind === "gradient") return false;
   if (contentTypeKey?.toLowerCase() === HERO_CONTENT_TYPE_KEY) return true;

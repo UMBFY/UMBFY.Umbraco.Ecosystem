@@ -831,5 +831,19 @@ every block using it.
   frame and alignment but replaces its colour scheme, so one element never carries two `umbfy-scheme--*` classes.
   A Spacing choice wins through the var chain: the block sets `--umbfy-block-pad`, the style sets the
   `--umbfy-section-space` it falls back to.
-- **A dark band reads like a dark background.** A style whose scheme is one of the dark built-ins adds
-  `umbfy-on-dark` and the inverse text colour, exactly as picking that scheme as a Background does.
+- **Except the older "Theme colour" Background (ADR-0034).** Starter content saved that older value on most
+  bands, so picking a coloured style used to change nothing. A style picked on the block that sets colours of its
+  own (a background, a gradient or any text colour: `SectionStyleCatalog.PaintsColours`) now replaces it. A colour
+  scheme, gradient, custom colour, image, video or Transparent chosen in the current Background picker still wins,
+  and a style that sets only spacing, frame or alignment leaves the older colour in place.
+- **The built-in brand bands step aside.** A block whose picked style paints its colours carries
+  `umbfy-section-colours`; the CTA Banner's and the Newsletter banner's own brand band, and the buttons inverted on
+  it, do not apply to it.
+- **A band's Buttons reach the buttons on Theme default.** The style's button style is compiled under the band for
+  `.umbfy-btn.umbfy-btn--umbfy-button-default`: buttons left on Theme default, and a component's own action (form
+  submit, Search, an embed's Show button), which use the same classes (`StyleRegistry.ThemeDefaultButtonClasses`).
+  A style picked on the button itself (Outline, Secondary, Ghost, Text link or a theme style) keeps its look.
+  Before ADR-0034 the guard skipped the Base Button class, so a band's button style missed most buttons.
+- **A dark band reads like a dark background.** A style whose scheme is one of the dark built-ins, or a hex colour
+  that is dark (`SectionSurfaceColours.IsDarkLiteral`), adds `umbfy-on-dark` and the inverse text colour, exactly
+  as picking that scheme as a Background does.
