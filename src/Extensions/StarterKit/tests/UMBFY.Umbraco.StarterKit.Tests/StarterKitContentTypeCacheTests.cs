@@ -8,6 +8,7 @@ using Umbraco.Cms.Core.Persistence.Repositories;
 using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.OperationStatus;
+using Umbraco.Cms.Core.Strings;
 using Xunit;
 
 namespace UMBFY.Umbraco.StarterKit.Tests;
@@ -89,14 +90,84 @@ public sealed class StarterKitContentTypeCacheTests
         Assert.Equal(2, clears);
     }
 
+    // CI 2026-12-30 (qa / starter-kit-qa on 895b9243): a fresh install lost Card Grid's "description". The section's
+    // own field was moved into the Intro Text composition, then a later step saved a copy read before that move:
+    // Umbraco updated the old property row by an id that no longer existed, and the field was gone.
+    [Fact]
+    public void Freshness_FindsAPropertyTheDatabaseNoLongerHas()
+    {
+        IContentType stale = CardGrid();
+
+        Assert.Equal("description", StarterKitContentTypeFreshness.RemovedSinceRead(stale, new HashSet<int> { 6 }));
+        Assert.Null(StarterKitContentTypeFreshness.RemovedSinceRead(stale, new HashSet<int> { 5, 6 }));
+
+        // A property added in memory has no id yet, and a type that was never saved is never stale.
+        stale.AddPropertyType(new PropertyType(Strings, "Umbraco.TextBox", ValueStorageType.Nvarchar, "eyebrow") { Name = "Eyebrow" }, "content", "Content");
+        Assert.Null(StarterKitContentTypeFreshness.RemovedSinceRead(stale, new HashSet<int> { 5, 6 }));
+        Assert.Null(StarterKitContentTypeFreshness.RemovedSinceRead(new ContentType(Strings, -1) { Alias = "umbfyNew" }, new HashSet<int>()));
+    }
+
+    [Fact]
+    public async Task Update_RefusesAStaleCopyWithoutSaving_AndClearsTheCaches()
+    {
+        int clears = 0;
+        var contentTypes = Proxy.Create<IContentTypeService>(method => throw new InvalidOperationException(method.Name + " must not be called"));
+        var installer = CreateInstaller(
+            contentTypes,
+            Proxy.Create<IContentTypeCommonRepository>(_ => { clears++; return null; }),
+            AppCaches.NoCache,
+            freshness: new StoredIds(6));
+
+        Attempt<ContentTypeOperationStatus> result = await installer.UpdateTypeAsync(CardGrid());
+
+        Assert.False(result.Success);
+        Assert.Equal(1, clears); // the cache holds the stale copy: the next read must come from the database
+    }
+
+    [Fact]
+    public async Task Update_SavesACurrentCopy()
+    {
+        int updates = 0;
+        var contentTypes = Proxy.Create<IContentTypeService>(method =>
+        {
+            Assert.Equal("UpdateAsync", method.Name);
+            updates++;
+            return Task.FromResult(Attempt.Succeed(ContentTypeOperationStatus.Success));
+        });
+        var installer = CreateInstaller(
+            contentTypes, Proxy.Create<IContentTypeCommonRepository>(_ => null), AppCaches.NoCache, freshness: new StoredIds(5, 6));
+
+        Attempt<ContentTypeOperationStatus> result = await installer.UpdateTypeAsync(CardGrid());
+
+        Assert.True(result.Success);
+        Assert.Equal(1, updates);
+    }
+
+    private static readonly IShortStringHelper Strings = new DefaultShortStringHelper(new DefaultShortStringHelperConfig());
+
+    /// <summary>Card Grid as read before the move: its own "description" (id 5) and "heading" (id 6).</summary>
+    private static IContentType CardGrid()
+    {
+        var type = new ContentType(Strings, -1) { Alias = "umbfyCardGrid", Id = 10 };
+        type.AddPropertyType(new PropertyType(Strings, "Umbraco.TextArea", ValueStorageType.Ntext, "description") { Name = "Description", Id = 5 }, "content", "Content");
+        type.AddPropertyType(new PropertyType(Strings, "Umbraco.TextBox", ValueStorageType.Nvarchar, "heading") { Name = "Heading", Id = 6 }, "content", "Content");
+        return type;
+    }
+
+    private sealed class StoredIds(params int[] ids) : IStarterKitContentTypeFreshness
+    {
+        public IReadOnlySet<int> StoredPropertyTypeIds(int contentTypeId) => ids.ToHashSet();
+    }
+
     private static StarterKitComponentSchemaInstaller CreateInstaller(
         IContentTypeService contentTypes,
         IContentTypeCommonRepository common,
         AppCaches caches,
-        ICoreScopeProvider? scopes = null) =>
+        ICoreScopeProvider? scopes = null,
+        IStarterKitContentTypeFreshness? freshness = null) =>
         new(contentTypes, null!, null!, null!, null!, null!, null!, null!, null!,
             NullLogger<StarterKitComponentSchemaInstaller>.Instance,
-            scopes: scopes, commonContentTypes: common, appCaches: caches);
+            scopes: scopes, commonContentTypes: common, appCaches: caches, freshness: freshness);
 
     private class Proxy : DispatchProxy
     {

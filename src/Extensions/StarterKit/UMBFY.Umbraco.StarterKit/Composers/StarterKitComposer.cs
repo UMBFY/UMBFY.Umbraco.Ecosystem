@@ -113,6 +113,7 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<IStarterKitSiteBuilderDataTypes>(sp => sp.GetRequiredService<StarterKitDataTypeInstaller>());
         builder.Services.AddSingleton<IStarterKitSchemaValidator, StarterKitSchemaValidator>();
         builder.Services.AddSingleton<IStarterKitSchemaUsageProbe, StarterKitSchemaUsageProbe>();
+        builder.Services.AddSingleton<IStarterKitContentTypeFreshness, StarterKitContentTypeFreshness>();
         builder.Services.AddSingleton<IStarterKitSchemaRetirement, StarterKitSchemaRetirement>();
         builder.Services.AddSingleton<IStarterKitComponentSchemaInstaller, StarterKitComponentSchemaInstaller>();
         builder.Services.AddSingleton<ICssGenerator, CssVariableGenerator>();
