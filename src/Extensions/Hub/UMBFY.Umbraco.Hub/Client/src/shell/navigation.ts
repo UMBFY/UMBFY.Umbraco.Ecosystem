@@ -23,6 +23,9 @@ export interface UmbfyNavigationItem {
   heading?: string;
   /** Only shown to users who may also open this section, e.g. `Umb.Section.Settings`. */
   requiresSection?: string;
+  /** Optional registered package-owned custom element for contextual child navigation.
+   * The Hub supplies base-path only while this item is active; the element owns access checks and lifecycle. */
+  childrenElement?: string;
   /** Alias of the dashboard this item shows, for a package without a section of its own. */
   dashboard?: string;
 }

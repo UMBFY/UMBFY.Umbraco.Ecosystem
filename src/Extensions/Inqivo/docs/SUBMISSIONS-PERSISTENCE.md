@@ -39,3 +39,6 @@ No UI, deletion, data export, licence change, retention cleanup, public registra
 Existing CI foundation/unit tests for both Umbraco channels, dedicated real-host U17/U18 × SQLite/SQL Server matrix, and unchanged real backoffice browser journeys. New tests cover all field kinds, bounds, unknown/duplicate fields/options, required consent, canonical idempotency, immutable snapshots despite draft edits, site/version isolation and corrupted definitions, unique/FK constraints, upgrade from Forms-only schema and replay, two concurrent duplicate attempts, publish/archive races, forced consent insert failure and rollback/retry. New screens and screenshot evidence are planned for INQ-04B/C, not invented here.
 
 Before a public endpoint is registered, INQ-04B requires approval of the precise rendering, trusted site/culture, anti-forgery/origin, rate/size/honeypot, idempotency and safe response contract. INQ-04C must separately approve operation-scoped inbox/detail/export permissions and privacy boundaries. No automatic destructive retention is authorized.
+
+
+INQ-04C.3 subsequently adds the approved [manual erasure contract](SUBMISSIONS-ERASURE.md), including an additive metadata-only audit table and replay guard under the existing acceptance write fence. Automated retention remains disabled.

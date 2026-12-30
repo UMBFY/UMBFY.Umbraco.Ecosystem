@@ -5,7 +5,6 @@ import { capture, readSeed, type SeedManifest } from "../helpers/evidence.js";
 
 const formsPath = "/umbraco/management/api/v1/umbfy/inqivo/forms";
 const inboxPath = "/umbraco/management/api/v1/umbfy/inqivo/submissions";
-const inboxViewPath = "/umbraco/section/umbfy/inqivo/view/submissions";
 const foreignRoot = "c1d1a002-0000-4000-8000-000000000010";
 const formsViewPath = "/umbraco/section/umbfy/inqivo/view/forms";
 const statusPath = "/umbraco/management/api/v1/umbfy/inqivo/status";
@@ -42,7 +41,7 @@ async function expectFullWidth(page: Page, view: Locator) {
   }
 }
 
-function scenarioEditor(seed: SeedManifest, scenario: "allowed" | "denied" | "formsOnly" | "readOnly") {
+function scenarioEditor(seed: SeedManifest, scenario: "allowed" | "denied" | "formsOnly" | "readOnly" | "exportOnly") {
   const editor = seed.inqivoEditors?.[scenario];
   const password = process.env.UMBFY_CI_INQIVO_EDITOR_PASSWORD;
   if (!editor?.email || !editor.key || !password)
@@ -72,7 +71,7 @@ test("Inqivo is published and anonymous status requests are rejected", async ({ 
   const seed = await readSeed();
   expect(seed.hostKind).toBe("validation-host-project-reference");
   expect(seed.umbracoChannel).toBe(process.env.UMBFY_CI_UMBRACO_CHANNEL);
-  expect(Object.keys(seed.inqivoEditors ?? {}).sort()).toEqual(["allowed", "denied", "formsOnly", "readOnly"]);
+  expect(Object.keys(seed.inqivoEditors ?? {}).sort()).toEqual(["allowed", "denied", "exportOnly", "formsOnly", "readOnly"]);
   const version = seed.packages.find(p => p.id === packageId)?.version.split("+")[0];
   expect(version).toBe("0.1.0-alpha.1");
   const manifest = await request.get("/App_Plugins/UMBFY.Inqivo/umbraco-package.json");
@@ -81,6 +80,9 @@ test("Inqivo is published and anonymous status requests are rejected", async ({ 
   expect((await request.get("/App_Plugins/UMBFY.Inqivo/umbfy-inqivo.js")).status()).toBe(200);
   expect((await request.get(inboxPath + "/sites", { maxRedirects: 0 })).status()).toBe(401);
   expect((await request.get(inboxPath + "/" + seed.homeKey + "/export?formId=00000000-0000-0000-0000-000000000001", { maxRedirects: 0 })).status()).toBe(401);
+  expect((await request.post(inboxPath + "/" + seed.homeKey + "/00000000-0000-0000-0000-000000000001/erase", {
+    data: { formId: "00000000-0000-0000-0000-000000000001", confirmed: true }, maxRedirects: 0,
+  })).status()).toBe(401);
   const anonymous = await request.get(statusPath, { maxRedirects: 0 });
   expect(anonymous.status(), "anonymous requests must not read package metadata").toBe(401);
   expect((await request.get(formsPath + "/sites", { maxRedirects: 0 })).status()).toBe(401);
@@ -224,6 +226,7 @@ test("permitted editor creates scoped drafts and management API preserves immuta
   expect(created.definition.fields.map(f => f.kind)).toEqual(["shortText", "email", "longText"]);
   await expect(forms.getByTestId("inqivo-forms-table")).toContainText("Contact us");
   await expect(forms.getByTestId("inqivo-forms-table")).toContainText("Draft");
+  await expect(page.getByTestId("inqivo-form-navigation").getByRole("link", { name: "Contact us", exact: true })).toBeVisible();
 
   const base = "/" + seed.homeKey + "/" + created.summary.id;
   expect((await management(page, "/" + foreignRoot + "/" + created.summary.id)).status).toBe(403);
@@ -274,7 +277,7 @@ test("Form Studio builds, previews, saves and publishes a full-width form", asyn
   const base = "/" + seed.homeKey + "/" + created.body!.summary.id;
   await page.goto(formsViewPath);
   const forms = page.getByTestId("inqivo-forms");
-  await forms.getByRole("button", { name: "Edit form Studio demo", exact: true }).click();
+  await forms.getByRole("link", { name: "Edit form Studio demo", exact: true }).click();
   const editor = page.getByTestId("inqivo-form-editor");
   const cards = editor.getByTestId("inqivo-field-card");
   await expect(editor.getByTestId("inqivo-field-canvas")).toBeVisible();
@@ -309,10 +312,28 @@ test("Form Studio builds, previews, saves and publishes a full-width form", asyn
   await expect(preview).toContainText("No submissions are collected");
   await capture(page, testInfo, "form-studio-preview");
   await editor.getByRole("button", { name: "Builder", exact: true }).click();
-  page.once("dialog", dialog => dialog.dismiss());
-  await editor.getByRole("button", { name: /Back to forms/ }).click();
+  await editor.getByRole("link", { name: /Back to forms/ }).click();
+  const leaveConfirm = page.locator("umb-confirm-modal");
+  await expect(leaveConfirm).toContainText("Discard unsaved changes");
+  await capture(page, testInfo, "discard-confirmation-popup");
+  await leaveConfirm.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(leaveConfirm).toHaveCount(0);
   await expect(editor).toBeVisible();
   await expect(editor.getByTestId("inqivo-unsaved")).toBeVisible();
+  const workspaceTabs = editor.getByTestId("inqivo-form-tabs");
+  await expect(workspaceTabs.getByRole("button")).toHaveCount(2);
+  await workspaceTabs.getByRole("button", { name: "Records", exact: true }).click();
+  await expect(editor.getByTestId("inqivo-inbox-empty")).toBeVisible();
+  await workspaceTabs.getByRole("button", { name: "Form fields", exact: true }).click();
+  await expect(cards).toHaveCount(3);
+  await expect(editor.getByTestId("inqivo-unsaved")).toBeVisible();
+  await cards.first().locator(".field-select").click();
+  await editor.locator('uui-button[label="Remove field"]').click();
+  const removeConfirm = page.locator("umb-confirm-modal");
+  await expect(removeConfirm).toContainText("Remove field?");
+  await removeConfirm.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(removeConfirm).toHaveCount(0);
+  await expect(cards).toHaveCount(3);
 
   const savedResponse = page.waitForResponse(r => new URL(r.url()).pathname === formsPath + base && r.request().method() === "PUT");
   await editor.locator('uui-button[label="Save draft"]').click();
@@ -323,9 +344,10 @@ test("Form Studio builds, previews, saves and publishes a full-width form", asyn
   expect(savedDraft.definition.fields.map(field => field.label)).toEqual(["Enquiry type", "Full name", "Email address"]);
   await expect(editor.getByTestId("inqivo-unsaved")).toHaveCount(0);
   await editor.locator('uui-button[label="Publish"]').click();
-  await expect(editor.getByTestId("inqivo-publish-confirm")).toBeVisible();
+  await expect(page.locator("umb-confirm-modal")).toContainText("Publish saved draft");
+  await capture(page, testInfo, "publish-confirmation-popup");
   const publishedResponse = page.waitForResponse(r => new URL(r.url()).pathname === formsPath + base + "/publish" && r.request().method() === "POST");
-  await editor.locator('uui-button[label="Confirm publish"]').click();
+  await page.locator("umb-confirm-modal").getByRole("button", { name: "Publish version", exact: true }).click();
   const published = await publishedResponse;
   expect(published.status()).toBe(200);
   const publishedDraft = await published.json() as FormDraft;
@@ -342,14 +364,14 @@ test("Form Studio builds, previews, saves and publishes a full-width form", asyn
   await expect(editor.getByRole("alert")).toContainText("This form changed");
   await expect(editor.getByLabel("Field label")).toHaveValue("Local category");
   await capture(page, testInfo, "form-studio-conflict");
-  page.once("dialog", dialog => dialog.accept());
   await editor.locator('uui-button[label="Reload latest draft"]').click();
+  await page.locator("umb-confirm-modal").getByRole("button", { name: "Discard changes", exact: true }).click();
   await expect(cards.first()).toContainText("Enquiry type");
   await expect(editor).toContainText("Revision 4");
-  await editor.getByRole("button", { name: /Back to forms/ }).click();
+  await editor.getByRole("link", { name: /Back to forms/ }).click();
   expect((await management(page, base + "/archive", "POST", { expectedRevision: 4 })).status).toBe(200);
   await forms.locator('uui-button[label="Refresh forms"]').click();
-  await forms.getByRole("button", { name: "View form Studio demo", exact: true }).click();
+  await forms.getByRole("link", { name: "View form Studio demo", exact: true }).click();
   await expect(editor).toContainText("The saved definition is read-only");
   await expect(editor.getByRole("button", { name: "Add Short text", exact: true })).toBeDisabled();
   await capture(page, testInfo, "form-studio-archived");
@@ -367,13 +389,13 @@ test("Form Studio reads immutable version history and archives only confirmed sa
 
   await page.goto(formsViewPath);
   const forms = page.getByTestId("inqivo-forms");
-  await forms.getByRole("button", { name: "Edit form History demo" }).click();
+  await forms.getByRole("link", { name: "Edit form History demo" }).click();
   const editor = page.getByTestId("inqivo-form-editor");
   const cards = editor.getByTestId("inqivo-field-card");
   const history = editor.getByTestId("inqivo-version-history");
   const detail = editor.getByTestId("inqivo-version-detail");
   const archive = editor.locator('uui-button[label="Archive form"]');
-  const confirm = editor.getByTestId("inqivo-archive-confirm");
+  const confirm = page.locator("umb-confirm-modal");
   const assertArchiveDisabled = async () => {
     await expect(archive).toHaveJSProperty("disabled", true);
     await expect(archive).toHaveAttribute("disabled", "");
@@ -395,7 +417,7 @@ test("Form Studio reads immutable version history and archives only confirmed sa
 
   // First publication and then a different saved draft with the same field IDs.
   await editor.locator('uui-button[label="Publish"]').click();
-  await editor.locator('uui-button[label="Confirm publish"]').click();
+  await page.locator("umb-confirm-modal").getByRole("button", { name: "Publish version", exact: true }).click();
   await expect(editor).toContainText("Published v1");
   await cards.first().locator(".field-select").click();
   await editor.getByLabel("Field label").fill("Customer name");
@@ -403,7 +425,7 @@ test("Form Studio reads immutable version history and archives only confirmed sa
   await editor.locator('uui-button[label="Save draft"]').click();
   await expect(editor.getByTestId("inqivo-unsaved")).toHaveCount(0);
   await editor.locator('uui-button[label="Publish"]').click();
-  await editor.locator('uui-button[label="Confirm publish"]').click();
+  await page.locator("umb-confirm-modal").getByRole("button", { name: "Publish version", exact: true }).click();
   await expect(editor).toContainText("Published v2");
 
   // Fill just over one UI page using the existing scoped API, without adding any server contract.
@@ -464,7 +486,7 @@ test("Form Studio reads immutable version history and archives only confirmed sa
   await archive.click();
   await expect(confirm).toContainText("Archive cannot be undone in V1");
   await capture(page, testInfo, "archive-confirm");
-  await confirm.locator('uui-button[label="Cancel archive"]').click();
+  await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(confirm).toHaveCount(0);
   expect(archiveRequests).toBe(0);
   await archive.click();
@@ -474,7 +496,7 @@ test("Form Studio reads immutable version history and archives only confirmed sa
   });
   expect(concurrent.status).toBe(200);
   const conflictResponse = page.waitForResponse(response => new URL(response.url()).pathname === archivePath && response.request().method() === "POST");
-  await confirm.locator('uui-button[label="Confirm archive"]').click();
+  await confirm.getByRole("button", { name: "Archive form", exact: true }).click();
   const conflict = await conflictResponse;
   expect(conflict.status()).toBe(409);
   expect(conflict.request().postDataJSON()).toEqual({ expectedRevision: revision });
@@ -486,7 +508,7 @@ test("Form Studio reads immutable version history and archives only confirmed sa
   await expect(editor).toContainText("Revision " + revision);
   await archive.click();
   const archivedResponse = page.waitForResponse(response => new URL(response.url()).pathname === archivePath && response.request().method() === "POST");
-  await confirm.locator('uui-button[label="Confirm archive"]').click();
+  await confirm.getByRole("button", { name: "Archive form", exact: true }).click();
   const archived = await archivedResponse;
   expect(archived.status()).toBe(200);
   expect(archived.request().postDataJSON()).toEqual({ expectedRevision: revision });
@@ -500,9 +522,9 @@ test("Form Studio reads immutable version history and archives only confirmed sa
   await history.getByRole("button", { name: "View version 11", exact: true }).click();
   await expect(detail).toContainText("Customer name");
   await capture(page, testInfo, "archived-history");
-  await editor.getByRole("button", { name: /Back to forms/ }).click();
+  await editor.getByRole("link", { name: /Back to forms/ }).click();
   await expect(forms.getByTestId("inqivo-forms-table").getByRole("row", { name: /History demo/ })).toContainText("Archived");
-  await forms.getByRole("button", { name: "View form History demo" }).click();
+  await forms.getByRole("link", { name: "View form History demo" }).click();
   await editor.getByRole("button", { name: "Versions", exact: true }).click();
   await expect(history.getByRole("button", { name: "View version 11", exact: true })).toBeVisible();
 
@@ -646,18 +668,39 @@ test("published Inqivo form renders and submits through the native anonymous pag
     expect(completeExport.status).toBe(200);
     expect(completeExport.csv).toContain("Casey Example");
     expect(completeExport.csv).toContain("\"'=1+1 (synthetic enquiry for CI)\"");
+    const otherForm = await management<FormDraft>(page, "/" + seed.homeKey, "POST", { displayName: "Other records demo", templateKey: "blank" });
+    expect(otherForm.status).toBe(201);
     await page.goto(hubPath);
-    const submissionsLink = page.getByTestId("umbfy-navigation").locator('[data-group="umbfyInqivo"]').getByRole("link", { name: "Submissions", exact: true });
-    await expect(submissionsLink).toHaveAttribute("href", inboxViewPath);
-    await submissionsLink.click();
+    const navigation = page.getByTestId("umbfy-navigation").locator('[data-group="umbfyInqivo"]');
+    await expect(navigation.getByRole("link", { name: "Submissions", exact: true })).toHaveCount(0);
+    await navigation.getByRole("link", { name: "Forms", exact: true }).click();
+    const formNavigation = navigation.getByTestId("inqivo-form-navigation");
+    const otherLink = formNavigation.getByRole("link", { name: "Other records demo", exact: true });
+    const formLink = formNavigation.getByRole("link", { name: "Get in touch", exact: true });
+    await expect(otherLink).toHaveAttribute("href", formsViewPath + "/" + seed.homeKey + "/" + otherForm.body!.summary.id);
+    // An archive changes the form status, not its accessible navigation name or records address.
+    await expect(formLink).toHaveAttribute("href", formsViewPath + "/" + seed.homeKey + "/" + item.formId);
+    await expect(formLink.getByText("Archived", { exact: true })).toBeVisible();
+    await expect(formLink).toHaveAccessibleDescription("Archived");
+    await capture(page, testInfo, "form-navigation-tree");
+    await otherLink.click();
+    const workspace = page.getByTestId("inqivo-form-editor");
+    const tabs = workspace.getByTestId("inqivo-form-tabs");
+    await tabs.getByRole("button", { name: "Records", exact: true }).click();
     const inbox = page.getByTestId("inqivo-submissions");
+    await expect(inbox.getByTestId("inqivo-inbox-empty")).toBeVisible();
+    await expect(inbox).not.toContainText("Get in touch");
+    await formLink.click();
+    await expect(formLink).toHaveAttribute("aria-current", "page");
+    await expect(tabs.getByRole("button", { name: "Form fields", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await tabs.getByRole("button", { name: "Records", exact: true }).click();
     await expect(inbox.getByTestId("inqivo-inbox-table")).toContainText("Get in touch");
-    await expectFullWidth(page, inbox);
+    await expectFullWidth(page, workspace);
     await expect(inbox.getByTestId("inqivo-inbox-table")).not.toContainText("Casey Example");
-    await capture(page, testInfo, "submissions-inbox");
-    await inbox.getByLabel("Form", { exact: true }).selectOption(draft.summary.id);
-    await inbox.getByRole("button", { name: "Apply filters" }).click();
+    await expect(inbox.getByLabel("Form", { exact: true })).toHaveCount(0);
+    await expect(inbox.getByLabel("Site", { exact: true })).toHaveCount(0);
     await expect(inbox.getByTestId("inqivo-inbox-table").getByRole("row")).toHaveCount(2);
+    await capture(page, testInfo, "form-records-tab");
     const exportAction = inbox.getByRole("button", { name: "Export CSV", exact: true });
     await expect(exportAction).toHaveAttribute("aria-disabled", "false");
     await exportAction.click();
@@ -759,6 +802,82 @@ test("published Inqivo form renders and submits through the native anonymous pag
     await expect(inbox.getByTestId("inqivo-inbox-table")).toHaveCount(0);
     await expect(detail).toHaveCount(0);
     await page.unroute(lookup);
+
+    // Export permission alone must not authorize erasure or disclose audit metadata, even by direct calls.
+    const exportOnlyContext = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL, viewport: { width: 1440, height: 900 } });
+    const erasePath = "/" + seed.homeKey + "/" + item.id + "/erase";
+    const historyPath = "/" + seed.homeKey + "/deletion-history";
+    const eraseBody = { formId: item.formId, confirmed: true };
+    try {
+      const limited = await exportOnlyContext.newPage();
+      await login(limited, scenarioEditor(seed, "exportOnly"));
+      expect((await management<{ allowed: boolean }>(limited, "/" + seed.homeKey + "/export-access", "GET", undefined, inboxPath)).body?.allowed).toBe(true);
+      expect((await management<{ allowed: boolean }>(limited, "/" + seed.homeKey + "/delete-access", "GET", undefined, inboxPath)).body?.allowed).toBe(false);
+      expect((await management(limited, erasePath, "POST", eraseBody, inboxPath)).status).toBe(403);
+      expect((await management(limited, historyPath, "GET", undefined, inboxPath)).status).toBe(403);
+      await limited.goto(formsViewPath + "/" + seed.homeKey + "/" + item.formId);
+      await limited.getByTestId("inqivo-form-tabs").getByRole("button", { name: "Records", exact: true }).click();
+      const limitedInbox = limited.getByTestId("inqivo-submissions");
+      await expect(limitedInbox.getByTestId("inqivo-inbox-table")).toContainText("Get in touch");
+      await limitedInbox.getByRole("button", { name: "View submission " + item.id }).click();
+      const limitedDetail = limited.locator("umbfy-inqivo-submission-details-modal");
+      await expect(limitedDetail).toContainText("Casey Example");
+      await expect(limitedDetail.locator('uui-button[label="Delete submission"]')).toHaveCount(0);
+      await capture(limited, testInfo, "submission-delete-denied");
+    } finally { await exportOnlyContext.close(); }
+
+    // Authorization, explicit confirmation, and exact form/site scope are enforced by the real API.
+    expect((await management(page, "/" + foreignRoot + "/" + item.id + "/erase", "POST", eraseBody, inboxPath)).status).toBe(403);
+    expect((await management(page, erasePath, "POST", { ...eraseBody, confirmed: false }, inboxPath)).status).toBe(400);
+    expect((await management(page, erasePath, "POST", { ...eraseBody, formId: "00000000-0000-0000-0000-000000000001" }, inboxPath)).status).toBe(404);
+    expect((await readInbox<{ total: number }>(historyPath)).body?.total).toBe(0);
+    await inbox.locator('uui-button[label="Refresh submissions"]').click();
+    await expect(inbox.getByTestId("inqivo-inbox-table")).toContainText("Get in touch");
+    await inbox.getByRole("button", { name: "View submission " + item.id }).click();
+    await expect(detail).toContainText("Casey Example");
+    const deleteAction = detail.locator('uui-button[label="Delete submission"]');
+    await expect(deleteAction).toBeVisible();
+    await capture(page, testInfo, "submission-delete-action");
+    await deleteAction.click();
+    const confirmDelete = page.locator("umb-confirm-modal");
+    await expect(confirmDelete).toContainText("cannot be undone");
+    await capture(page, testInfo, "submission-delete-confirmation");
+    await confirmDelete.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(confirmDelete).toHaveCount(0);
+    await expect(detail).toContainText("Casey Example");
+    expect((await readInbox("/" + seed.homeKey + "/" + item.id)).status).toBe(200);
+    expect((await readInbox<{ total: number }>(historyPath)).body?.total).toBe(0);
+    await expect(deleteAction).toBeEnabled();
+    await deleteAction.click();
+    const erasure = page.waitForResponse(response =>
+      new URL(response.url()).pathname === inboxPath + erasePath && response.request().method() === "POST", { timeout: 15000 });
+    await confirmDelete.getByRole("button", { name: "Permanently delete", exact: true }).click();
+    const erasedResponse = await erasure;
+    expect(erasedResponse.status()).toBe(204);
+    expect(erasedResponse.headers()["cache-control"]).toContain("no-store");
+    await expect(detail).toHaveCount(0);
+    await expect(inbox.getByTestId("inqivo-inbox-empty")).toBeVisible();
+    await expect(inbox.getByRole("status")).toContainText("Submission permanently deleted");
+    expect((await readInbox("/" + seed.homeKey + "/" + item.id)).status).toBe(404);
+    expect((await management(page, erasePath, "POST", eraseBody, inboxPath)).status).toBe(404);
+    const afterErase = await exportResponse("/" + seed.homeKey + "/export?formId=" + item.formId);
+    expect(afterErase.status).toBe(200);
+    expect(afterErase.csv).not.toContain("Casey Example");
+    expect(afterErase.csv).not.toContain(item.id);
+    const history = await readInbox<{ total: number; items: { id: string; actorKey: string; deletedUtc: string }[] }>(historyPath);
+    expect(history.status).toBe(200);
+    expect(history.cacheControl).toContain("no-store");
+    expect(history.body?.total).toBe(1);
+    expect(history.body?.items[0]?.actorKey).toBe(seed.inqivoEditors?.allowed?.key);
+    expect(Object.keys(history.body!.items[0]).sort()).toEqual(["actorKey", "deletedUtc", "id"]);
+    expect(JSON.stringify(history.body)).not.toContain(item.id);
+    expect(JSON.stringify(history.body)).not.toContain("Casey Example");
+    expect((await readInbox("/" + foreignRoot + "/deletion-history")).status).toBe(403);
+    await inbox.locator('uui-button[label="Site deletion history"]').click();
+    const auditPanel = inbox.getByTestId("inqivo-deletion-history");
+    await expect(auditPanel.getByRole("row")).toHaveCount(2);
+    await expect(auditPanel).not.toContainText("Casey Example");
+    await capture(page, testInfo, "submission-deletion-history");
   } finally {
     await visitorContext.close();
   }
@@ -771,12 +890,18 @@ test("section access without the explicit inbox group cannot read submissions", 
   expect((await management(page, "/sites", "GET", undefined, inboxPath)).status).toBe(403);
   expect((await management(page, "/" + seed.homeKey, "GET", undefined, inboxPath)).status).toBe(403);
   expect((await management(page, "/" + seed.homeKey + "/00000000-0000-0000-0000-000000000001", "GET", undefined, inboxPath)).status).toBe(403);
-  await page.goto(inboxViewPath);
+  const permissionForm = await management<FormDraft>(page, "/" + seed.homeKey, "POST", { displayName: "Permission test form", templateKey: "blank" });
+  expect(permissionForm.status).toBe(201);
+  await page.goto(formsViewPath + "/" + seed.homeKey + "/" + permissionForm.body!.summary.id);
+  await page.getByTestId("inqivo-form-tabs").getByRole("button", { name: "Records", exact: true }).click();
   const inbox = page.getByTestId("inqivo-submissions");
   await expect(inbox.getByRole("alert")).toContainText("You do not have permission to read submissions");
   await expect(inbox.getByTestId("inqivo-inbox-table")).toHaveCount(0);
   await expect(inbox.getByRole("button", { name: "Export CSV", exact: true })).toHaveCount(0);
   expect((await management(page, "/" + seed.homeKey + "/export?formId=00000000-0000-0000-0000-000000000001", "GET", undefined, inboxPath)).status).toBe(403);
+  expect((await management(page, "/" + seed.homeKey + "/00000000-0000-0000-0000-000000000001/erase", "POST",
+    { formId: "00000000-0000-0000-0000-000000000001", confirmed: true }, inboxPath)).status).toBe(403);
+  expect((await management(page, "/" + seed.homeKey + "/deletion-history", "GET", undefined, inboxPath)).status).toBe(403);
   await capture(page, testInfo, "submissions-permission-denied");
 });
 
@@ -789,9 +914,16 @@ test("read-only group can read submissions but cannot export even via direct API
   expect(capability.status).toBe(200);
   expect(capability.body?.allowed).toBe(false);
   expect((await management(page, "/" + seed.homeKey + "/export?formId=00000000-0000-0000-0000-000000000001", "GET", undefined, inboxPath)).status).toBe(403);
-  await page.goto(inboxViewPath);
+  const permissionForm = await management<FormDraft>(page, "/" + seed.homeKey, "POST", { displayName: "Read permission test form", templateKey: "blank" });
+  expect(permissionForm.status).toBe(201);
+  await page.goto(formsViewPath + "/" + seed.homeKey + "/" + permissionForm.body!.summary.id);
+  await page.getByTestId("inqivo-form-tabs").getByRole("button", { name: "Records", exact: true }).click();
   const inbox = page.getByTestId("inqivo-submissions");
   await expect(inbox.getByTestId("inqivo-inbox-table").or(inbox.getByTestId("inqivo-inbox-empty"))).toBeVisible();
   await expect(inbox.getByRole("button", { name: "Export CSV", exact: true })).toHaveCount(0);
+  expect((await management<{ allowed: boolean }>(page, "/" + seed.homeKey + "/delete-access", "GET", undefined, inboxPath)).body?.allowed).toBe(false);
+  expect((await management(page, "/" + seed.homeKey + "/00000000-0000-0000-0000-000000000001/erase", "POST",
+    { formId: "00000000-0000-0000-0000-000000000001", confirmed: true }, inboxPath)).status).toBe(403);
+  await expect(inbox.locator('uui-button[label="Site deletion history"]')).toHaveCount(0);
   await capture(page, testInfo, "submissions-export-read-only");
 });

@@ -8,6 +8,7 @@ export interface UmbfyNavigationLink {
   icon: string;
   href: string;
   heading?: string;
+  childrenElement?: string;
 }
 
 export interface UmbfyNavigationGroup {
@@ -109,6 +110,19 @@ export class UmbfyHubNavigationElement extends UmbLitElement {
     `;
   }
 
+  #child?: { href: string; tag: string; element: HTMLElement };
+  #renderChildren(link: UmbfyNavigationLink, current: boolean) {
+    const tag = link.childrenElement;
+    if (!current || !tag || !/^umbfy-[a-z0-9]+(?:-[a-z0-9]+)+$/.test(tag)) return nothing;
+    let child = this.#child;
+    if (!child || child.href !== link.href || child.tag !== tag) {
+      const element = document.createElement(tag);
+      element.setAttribute("base-path", link.href);
+      this.#child = child = { href: link.href, tag, element };
+    }
+    return html`<div class="child-navigation">${child.element}</div>`;
+  }
+
   #renderLinks(links: UmbfyNavigationLink[], active?: string) {
     // By address: an icon loads on its own time, so an element reused for another link can end up with the wrong one.
     return repeat(links, (link) => link.href, (link, index) => {
@@ -120,6 +134,7 @@ export class UmbfyHubNavigationElement extends UmbLitElement {
           <umb-icon name=${link.icon}></umb-icon>
           <span>${this.localize.string(link.label)}</span>
         </a>
+        ${this.#renderChildren(link, current)}
       `;
     });
   }
@@ -188,6 +203,7 @@ export class UmbfyHubNavigationElement extends UmbLitElement {
       outline: 2px solid var(--uui-color-focus);
       outline-offset: -2px;
     }
+    .child-navigation { padding: 0 var(--uui-size-space-3) var(--uui-size-space-2) var(--uui-size-space-5); }
     umb-icon {
       flex: none;
       font-size: 1.15rem;

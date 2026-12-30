@@ -39,3 +39,11 @@ See [real browser evidence](evidence/inq-04c/README.md) for the exact source run
 
 
 INQ-04C.2 subsequently implements a separate list-level [CSV export contract](SUBMISSIONS-EXPORT.md); the sidebar remains read-only and does not export an individual submission.
+
+
+INQ-04C.3 subsequently extends the sidebar with an independently authorized, individually confirmed manual erasure action and a scoped metadata-only history view. The original read-only contract remains the default for readers without deletion permission. See [manual erasure](SUBMISSIONS-ERASURE.md).
+
+
+### Form-centric workspace (owner direction, 30 December 2026)
+
+Records now live in the selected form’s Records tab; no separate inbox navigation or cross-form list is exposed in the UI. The existing API contract and permission checks are unchanged. The workspace route contains only the authorized site/form selectors. Date filters, pagination, sidebar detail, export and individual erasure remain available subject to their existing independent grants. Switching forms or leaving Records disposes stale list/detail requests and prepared CSV links. The site-wide deletion event history is clearly labeled as site-wide because the metadata-only audit intentionally does not retain original form or submission identifiers. The old Submissions route leads to Forms.

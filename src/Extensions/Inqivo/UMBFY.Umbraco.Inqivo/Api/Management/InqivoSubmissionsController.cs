@@ -25,6 +25,8 @@ public sealed class InqivoSubmissionsController(IContentService contentService, 
     private readonly ISubmissionAccessResolver _access = services.GetRequiredService<ISubmissionAccessResolver>();
     private readonly ISubmissionExportAccessResolver _exportAccess = services.GetRequiredService<ISubmissionExportAccessResolver>();
     private readonly SubmissionCsvExport _export = services.GetRequiredService<SubmissionCsvExport>();
+    private readonly ISubmissionDeleteAccessResolver _deleteAccess = services.GetRequiredService<ISubmissionDeleteAccessResolver>();
+    private readonly SubmissionErasure _erasure = services.GetRequiredService<SubmissionErasure>();
 
     [HttpGet("sites")]
     [MapToApiVersion("1.0")]
@@ -94,6 +96,41 @@ public sealed class InqivoSubmissionsController(IContentService contentService, 
         };
     }
 
+    [HttpGet("{root:guid}/delete-access")]
+    [MapToApiVersion("1.0")]
+    public async Task<IActionResult> DeleteAccess(Guid root, CancellationToken ct)
+    {
+        if (await _access.ResolveReadAsync(root, ct) is null)
+            return Forbid();
+        return Ok(new { allowed = await _deleteAccess.ResolveDeleteAsync(root, ct) is not null });
+    }
+
+    [HttpPost("{root:guid}/{id:guid}/erase")]
+    [MapToApiVersion("1.0")]
+    [Consumes("application/json")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Erase(Guid root, Guid id, [FromBody] EraseSubmissionRequest request, CancellationToken ct)
+    {
+        var status = await _erasure.EraseAsync(root, request.FormId, id, request.Confirmed, ct);
+        return status switch
+        {
+            FormOperationStatus.Success => NoContent(),
+            FormOperationStatus.Forbidden => Forbid(),
+            FormOperationStatus.Invalid => Error(StatusCodes.Status400BadRequest, "invalidErasure"),
+            FormOperationStatus.NotFound => Error(StatusCodes.Status404NotFound, "notFound"),
+            FormOperationStatus.InvalidStoredDefinition => Error(StatusCodes.Status409Conflict, "storedSubmissionUnavailable"),
+            _ => Error(StatusCodes.Status500InternalServerError, "unavailable"),
+        };
+    }
+
+    [HttpGet("{root:guid}/deletion-history")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(PageResponse<SubmissionErasureResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> History(Guid root, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default) =>
+        Reply(await _erasure.HistoryAsync(root, page, pageSize, ct),
+            value => new PageResponse<SubmissionErasureResponse>(value.Total,
+                value.Items.Select(item => new SubmissionErasureResponse(item.Id, item.ActorKey, item.DeletedUtc)).ToArray()));
+
     private IActionResult Reply<T, TResponse>(FormResult<T> result, Func<T, TResponse> map) where T : class => result.Status switch
     {
         FormOperationStatus.Success when result.Value is not null => Ok(map(result.Value)),
@@ -107,3 +144,7 @@ public sealed class InqivoSubmissionsController(IContentService contentService, 
     private ObjectResult Error(int status, string code) =>
         StatusCode(status, new FormErrorResponse(code, []));
 }
+
+
+public sealed record EraseSubmissionRequest(Guid FormId, bool Confirmed);
+public sealed record SubmissionErasureResponse(Guid Id, Guid ActorKey, DateTime DeletedUtc);

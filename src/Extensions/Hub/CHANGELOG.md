@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add optional package-owned contextual child navigation (`childrenElement` registered `umbfy-…` tag on an item). The Hub supplies the parent address only while active; the child owns scoped loading, and other package items are unchanged.
+
 ## 1.2.0
 
 ### Added

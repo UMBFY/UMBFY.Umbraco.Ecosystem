@@ -20,6 +20,10 @@ try {
     $env:UMBFY__Inqivo__Submissions__ReadGroupKeys__1 = 'c1d1a002-0000-4000-8000-000000000004'
     $env:UMBFY__Inqivo__Submissions__ExportGroupKeys__0 = 'c1d1a002-0000-4000-8000-000000000001'
     $env:UMBFY__Inqivo__Submissions__ExportGroupKeys__1 = 'c1d1a002-0000-4000-8000-000000000003'
+    $env:UMBFY__Inqivo__Submissions__ReadGroupKeys__2 = 'c1d1a002-0000-4000-8000-000000000005'
+    $env:UMBFY__Inqivo__Submissions__ExportGroupKeys__2 = 'c1d1a002-0000-4000-8000-000000000005'
+    $env:UMBFY__Inqivo__Submissions__DeleteGroupKeys__0 = 'c1d1a002-0000-4000-8000-000000000001'
+    $env:UMBFY__Inqivo__Submissions__DeleteGroupKeys__1 = 'c1d1a002-0000-4000-8000-000000000003'
     if ($env:GITHUB_ACTIONS -eq 'true') { Write-Host "::add-mask::$editorSecret" }
 
     $started = & (Join-Path $PSScriptRoot 'Start-DisposableUmbracoHost.ps1') -Channel $Channel -EvidenceDirectory $evidence -IncludeInqivoPreview
@@ -56,7 +60,7 @@ finally {
         Get-ChildItem -LiteralPath $evidence -Recurse -File -Include *.log, *.json, *.txt, *.md -ErrorAction SilentlyContinue |
             Where-Object { $_.Directory.Name -ne 'locks' } |
             ForEach-Object { Protect-CiFile -Path $_.FullName -Secrets @($adminSecret, $editorSecret) }
-        foreach ($name in @('UMBFY__Inqivo__Submissions__ReadGroupKeys__0', 'UMBFY__Inqivo__Submissions__ReadGroupKeys__1', 'UMBFY__Inqivo__Submissions__ExportGroupKeys__0', 'UMBFY__Inqivo__Submissions__ExportGroupKeys__1', 'UMBFY_CI_INQIVO_EDITOR_PASSWORD', 'UMBFY_CI_ADMIN_PASSWORD', 'UMBFY_CI_ADMIN_EMAIL', 'UMBFY_CI_BASE_URL', 'UMBFY_CI_SEED_MANIFEST', 'UMBFY_CI_EVIDENCE', 'UMBFY_CI_UMBRACO_CHANNEL')) {
+        foreach ($name in @('UMBFY__Inqivo__Submissions__ReadGroupKeys__0', 'UMBFY__Inqivo__Submissions__ReadGroupKeys__1', 'UMBFY__Inqivo__Submissions__ExportGroupKeys__0', 'UMBFY__Inqivo__Submissions__ExportGroupKeys__1', 'UMBFY__Inqivo__Submissions__ReadGroupKeys__2', 'UMBFY__Inqivo__Submissions__ExportGroupKeys__2', 'UMBFY__Inqivo__Submissions__DeleteGroupKeys__0', 'UMBFY__Inqivo__Submissions__DeleteGroupKeys__1', 'UMBFY_CI_INQIVO_EDITOR_PASSWORD', 'UMBFY_CI_ADMIN_PASSWORD', 'UMBFY_CI_ADMIN_EMAIL', 'UMBFY_CI_BASE_URL', 'UMBFY_CI_SEED_MANIFEST', 'UMBFY_CI_EVIDENCE', 'UMBFY_CI_UMBRACO_CHANNEL')) {
             Remove-Item "Env:$name" -ErrorAction SilentlyContinue
         }
     }
