@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 1.0.0-rc.5
+
+Fifth V1 release candidate. Same requirements as rc.4: UMBFY.Umbraco.Shared 1.2.0, UMBFY.Umbraco.Hub 1.1.1,
+Umbraco 17 or 18. Install it over rc.4 or any earlier version. The fixes come from hand-checking the theme,
+section style, header, footer and menu designers, and from a CI fresh-install failure. The only schema change is
+the help text of Logo for Dark Backgrounds, which the upgrade reconciles in place; no content is rewritten.
+
 ### Fixed
 
 - **A first install could lose a section's Description (seen on Card Grid in CI).** The installer moves each
