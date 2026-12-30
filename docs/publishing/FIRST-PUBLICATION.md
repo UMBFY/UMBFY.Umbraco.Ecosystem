@@ -45,7 +45,7 @@ A 404 means never published. Compare each against the `<Version>` in its `.cspro
 | 4 | Collaboration | `Collaboration/v1.1.0` | |
 | 5 | Media Order | `MediaOrder/v2.0.0` | 0.1.1 → 2.0.0 is a large jump; see below |
 | — | Site Transfer | — | Release candidate. Do not GA yet |
-| 6 | Starter Kit | `StarterKit/v1.0.0-rc.3` | Needs **Shared 1.2.0** (`Shared/v1.2.0`) and **Hub 1.1.1** (`Hub/v1.1.1`) public first: its nuspec asks for `[1.2.0,2.0.0)` and `[1.1.1,2.0.0)`. Package checks for 1.0.0-rc.3 below. (rc.1 and rc.2 are on nuget.org as pre-releases; rc.3 requires the Hub that shows the login images under `dotnet run`) |
+| 6 | Starter Kit | `StarterKit/v1.0.0-rc.4` | Needs **Shared 1.2.0** (`Shared/v1.2.0`) and **Hub 1.1.1** (`Hub/v1.1.1`) public first: its nuspec asks for `[1.2.0,2.0.0)` and `[1.1.1,2.0.0)`. Both are on nuget.org already. Package checks for 1.0.0-rc.4 below. (rc.1, rc.2 and rc.3 are on nuget.org as pre-releases; rc.4 carries the fixes from the every-option visual pass) |
 
 > **Open before the first publication:** the licence each package ships under. An MIT grant on a published
 > version cannot be withdrawn for that version, and three packages gate paid features from inside MIT-licensed
@@ -102,6 +102,10 @@ minute or two; `Validate-ReleaseDependencies.ps1` reads the live feed, so going 
   support reports and usage statistics, so it is contacted by every installation. It degrades
   gracefully, but a dead endpoint is a poor first impression.
 - The release is cut from `main` (the workflow filter is a tag on `main`).
+
+### Starter Kit 1.0.0-rc.4, 2026-12-30 (`release/starterkit-1.0.0-rc.4`)
+
+rc.3 with the fixes from the option checks of 2026-12-29 (PRs 618, 621 and 625): Countdown Units choices, Header Split, icons and Map on Brand bands, Pricing and Countdown on phones, Showcase images, Inverted look, Grid Layout on phones, CTA Banner text. Same Shared and Hub requirements as rc.3, both on nuget.org, so `StarterKit/v1.0.0-rc.4` can be tagged on `main` as soon as this is merged there. The Countdown Units data type is reconciled on upgrade: the schema step re-runs because the version changes.
 
 ### Starter Kit 1.0.0-rc.3, 2026-12-29 (`release/starterkit-1.0.0-rc.3`)
 

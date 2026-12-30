@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 1.0.0-rc.4
+
+Fourth V1 release candidate. Same requirements as rc.3: UMBFY.Umbraco.Shared 1.2.0, UMBFY.Umbraco.Hub 1.1.1,
+Umbraco 17 or 18. Install it over rc.3, rc.2, rc.1 or any 0.x version. The fixes below come from checking every
+backoffice option on the website at desktop, tablet and phone widths. The only schema change is the Countdown Units
+labels, which the upgrade reconciles in place; no content is rewritten.
+
 ### Fixed
 
 - **Countdown › Units offered broken choices.** Its labels held commas ("Days, hours, minutes and seconds"), and the
