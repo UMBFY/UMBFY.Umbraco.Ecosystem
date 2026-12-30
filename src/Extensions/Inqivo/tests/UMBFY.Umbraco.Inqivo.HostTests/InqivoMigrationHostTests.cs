@@ -1,6 +1,5 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
-using Microsoft.Extensions.Configuration;
 using NPoco;
 using UMBFY.Umbraco.Inqivo.Application.Forms;
 using UMBFY.Umbraco.Inqivo.Application.Submissions;
