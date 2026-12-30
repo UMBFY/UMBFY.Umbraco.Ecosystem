@@ -86,7 +86,7 @@ export class UmbfySkResponsiveEditorElement extends UmbLitElement {
       device === "desktop" ? this._value.base?.[key] ?? "" : this._value.responsive?.[device]?.[key] ?? "";
     return html`
       <div class="sk-editor">
-        <span class="sk-help">Empty cells follow the larger device; an empty desktop follows the block's Columns. An empty phone column count shows one column.</span>
+        <span class="sk-help">Empty cells follow the larger device; an empty desktop follows the block's Columns. An empty phone column count shows one column; an empty tablet one shows at most four.</span>
         <table class="grid">
           <thead>
             <tr><th scope="col">Device</th>${this._gridFields.map((f) => html`<th scope="col">${GRID_FIELDS[f].label}</th>`)}</tr>

@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+### Fixed
+
+- **Design & Motion › Look › Inverted on a block with its own background was still unreadable.** rc.4 treated
+  the Inverted panel as a dark surface only when the block had no background or section style of its own. With
+  one, the panel was dark but its text kept the background's dark colours: Testimonials quotes and stars at
+  1.03:1, Schedule times at 1.94:1, inactive Tabs at 3.3:1. The content sits on the panel, so the panel now
+  takes the dark-surface text colours whatever the block's background. A colour scheme keeps its own colours.
+- **Grid Layout put six columns on a tablet.** A tablet without its own column count followed the desktop, and
+  six columns ran 8px past a 768px screen. It now follows the desktop up to four columns; a tablet value still
+  wins.
+- **Dark mode put the header logo on a dark bar as it was, and halved the page margins.** The theme's dark
+  blocks repeated every token with a more specific selector than the tablet and desktop blocks, so dark mode
+  put the phone gutter (24px) back on desktops. This also hit sites *without* dark mode for visitors whose
+  device is set to dark: their dark blocks were a copy of the light ones. The dark blocks now carry only what
+  dark mode changes, and a theme without dark mode has none (its CSS is about half the size). In dark mode
+  the header shows the Logo for Dark Backgrounds (Site Settings › Company), or the logo in white when there
+  is none.
+- **A Dark or Dark Glass header (Header Design › Background) kept the dark logo.** It now shows the Logo for
+  Dark Backgrounds, or the logo in white, as dark mode does; so does Scrolled Appearance Dark. The help text of
+  Logo for Dark Backgrounds says so, on existing sites too.
+- **Header Design › Logo › Centre could put the logo over a menu entry.** The menu is split around the logo by
+  count, so a long second half (with the header buttons) ran under the logo. The split point now moves entry
+  by entry until the logo sits in the gap; when no split fits, the header tightens and then collapses, as a
+  full header already did.
+- **A Brand colour footer hid its primary button in a Custom Footer Layout.** The button was inverted only in
+  the footer styles, so in rows it was a brand-coloured button on the brand band. Rows on the footer's
+  background now invert it too; a row with its own background keeps its buttons.
+- **Theme › Sections previewed buttons in slate instead of the site's colours.** A section without a colour
+  scheme sits on the page, so its preview now takes the theme's Page colours (links and buttons), as the
+  website does.
+
 ## 1.0.0-rc.4
 
 Fourth V1 release candidate. Same requirements as rc.3: UMBFY.Umbraco.Shared 1.2.0, UMBFY.Umbraco.Hub 1.1.1,

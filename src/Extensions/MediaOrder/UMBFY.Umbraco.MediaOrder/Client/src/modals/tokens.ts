@@ -26,6 +26,8 @@ export interface FolderImportModalData {
   destinationName?: string | null;
   /** Smart Media Picker: the editor may not change the destination configured on the property. */
   lockDestination?: boolean;
+  /** The configured folder is off limits for this user, so one of their own folders is used. */
+  destinationFallback?: boolean;
   /** Smart Media Picker: finish with "Use imported media" and return what was created. */
   selectionMode?: boolean;
   /** A folder already chosen elsewhere (e.g. dropped on a property); skips the selection step. */

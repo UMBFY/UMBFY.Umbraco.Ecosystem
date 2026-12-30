@@ -499,7 +499,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(SiteBuilderAliases.SiteName, "Site Name", dts.TextBox, "company", "Company", 0, "Your company or website name. Shown in the header when there is no logo image, and in browser tabs."),
                     Prop(SiteBuilderAliases.Logo, "Logo", dts.LogoMedia, "company", "Company", 1, "SVG or PNG. Shown in the header and footer. When empty, the site name is shown instead. Logo size is set in the Theme Designer › Layout."),
                     Prop(SiteBuilderAliases.LogoAlt, "Logo Description", dts.TextBox, "company", "Company", 2, "Read aloud by screen readers. Defaults to the site name."),
-                    Prop(SiteBuilderAliases.LogoInverse, "Logo for Dark Backgrounds", dts.LogoMedia, "company", "Company", 3, "Optional light version of the logo. Dark and brand-coloured footers show it instead of turning the logo white."),
+                    Prop(SiteBuilderAliases.LogoInverse, LogoInverseLabels[SiteBuilderAliases.LogoInverse].Name, dts.LogoMedia, "company", "Company", 3, LogoInverseLabels[SiteBuilderAliases.LogoInverse].Description),
                     Prop(SiteBuilderAliases.Favicon, "Favicon", dts.LogoMedia, "company", "Company", 4, "Browser tab icon (ICO, PNG or SVG). Leave empty to use a generated icon from the site name and brand colour."),
                     Prop(SiteBuilderAliases.PublicEmail, "Email", dts.TextBox, "company", "Company", 5, "Public email address, shown on the website and in search results (structured data)."),
                     Prop(SiteBuilderAliases.Phone, "Phone", dts.TextBox, "company", "Company", 6, "Public phone number, e.g. +44 20 7946 0000."),
@@ -542,6 +542,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(SiteBuilderAliases.CookiePolicyLink, "Cookie Policy Link", dts.SingleLink, "privacy", "Privacy & Analytics", 5, "Usually your privacy policy page."),
                 ],
                 created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
+        // rc.5: existing sites get the updated help text too (the logo is now also used by dark headers).
+        await EnsurePropertyLabelsAsync(SiteBuilderAliases.SiteConfigurationCompositionKey, LogoInverseLabels, created, cancellationToken)
+            .ConfigureAwait(false);
 
         IDataType pageLayout = await _siteDataTypes.EnsureDropdownAsync(
                 SiteBuilderAliases.PageLayoutDataTypeKey, "UMBFY - Page Layout", SchemaFolderCatalog.DtLayoutResponsiveKey,
@@ -675,6 +678,15 @@ public sealed partial class StarterKitComponentSchemaInstaller
     /// <summary>Help of Heading Style: what it adds to the Heading editor in Content (which owns tag, size and alignment).</summary>
     internal const string HeadingStyleHelp =
         "Usually left empty: headings follow the theme (Headings tab) and this block's Section style, and tag, size, weight and alignment are set on the heading itself (Content › Heading). Set it only to make this one heading different.";
+
+    /// <summary>Label and help text of Site Settings › Company › Logo for Dark Backgrounds, kept up to date on upgrade.</summary>
+    internal static readonly IReadOnlyDictionary<string, (string Name, string Description)> LogoInverseLabels =
+        new Dictionary<string, (string Name, string Description)>(StringComparer.Ordinal)
+        {
+            [SiteBuilderAliases.LogoInverse] = ("Logo for Dark Backgrounds",
+                "Optional light version of the logo. Dark and brand-coloured footers, dark headers and dark mode show it " +
+                "instead of turning the logo white."),
+        };
 
     /// <summary>Friendly labels + help text for the shared settings properties.</summary>
     internal static readonly IReadOnlyDictionary<string, (string Name, string Description)> SettingsLabels =

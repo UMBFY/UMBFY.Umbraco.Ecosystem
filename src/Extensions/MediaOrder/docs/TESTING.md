@@ -73,7 +73,8 @@ Browse, Collections and Insights:
 3. **Browse:** set a filter → *Apply in Collections* opens Collections with that filter and creates no saved search;
    *Save search* opens a dialog; *Open Collections* navigates.
 4. **Restricted user** (media start node = one folder): Collections/Insights show only that folder; *Import folder*
-   into the Media root is refused with a clear message.
+   starts from their own folder. The media picker lists only their start nodes, for start nodes set on the user and on a
+   user group; a data type with *Ignore User Start Nodes* lists everything.
 5. **Content-only user** (no Media section): every `umbfy/media-order/*` endpoint returns 403.
 
 Smart Folder Import (use a folder with sub-folders, a `.DS_Store`, an `.exe` and two files with the same base name):
