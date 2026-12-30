@@ -8,7 +8,7 @@ using Umbraco.Cms.Infrastructure.Scoping;
 
 namespace UMBFY.Umbraco.Inqivo.Persistence.Submissions;
 
-internal sealed class NPocoSubmissionInboxStore(IScopeProvider scopeProvider) : ISubmissionInboxStore
+internal sealed class NPocoSubmissionInboxStore(IScopeProvider scopeProvider) : ISubmissionInboxStore, ISubmissionExportStore
 {
     private const string Forms = InqivoPersistenceConstants.FormTableName;
     private const string Versions = InqivoPersistenceConstants.FormVersionTableName;
@@ -26,18 +26,32 @@ WHERE s.siteRootKey = @0";
         CheckAccess(access);
         if (!query.IsValid)
             throw new ArgumentException("Invalid inbox filters.", nameof(query));
+        return ReadSummaries(access, query.Page, query.PageSize, query.FormId, query.From, query.Before);
+    }
+
+    public FormPage<InboxSummary> SelectForExport(FormSiteAccess access, SubmissionExportQuery query)
+    {
+        CheckAccess(access);
+        if (!query.IsValid)
+            throw new ArgumentException("Invalid export filters.", nameof(query));
+        // Select a single bounded, deterministically ordered set; never paginate a live export.
+        return ReadSummaries(access, 1, SubmissionCsvExport.MaxSubmissions + 1, query.FormId, query.From, query.Before);
+    }
+
+    private FormPage<InboxSummary> ReadSummaries(FormSiteAccess access, int page, int pageSize, Guid? formId, DateOnly? fromDate, DateOnly? beforeDate)
+    {
         using IScope scope = scopeProvider.CreateScope();
         var sql = new Sql($@"SELECT s.id AS Id, s.formId AS FormId, s.formVersionId AS FormVersionId,
 v.displayName AS FormName, v.versionNumber AS VersionNumber, s.acceptedUtc AS AcceptedUtc
 {ScopedJoin}", access.SiteRootKey);
-        if (query.FormId is Guid form)
+        if (formId is Guid form)
             sql.Append("AND s.formId = @0", form);
-        if (query.From is DateOnly from)
+        if (fromDate is DateOnly from)
             sql.Append("AND s.acceptedUtc >= @0", from.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
-        if (query.Before is DateOnly before)
+        if (beforeDate is DateOnly before)
             sql.Append("AND s.acceptedUtc < @0", before.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
         sql.Append("ORDER BY s.acceptedUtc DESC, s.id DESC");
-        Page<SubmissionListRow> rows = scope.Database.Page<SubmissionListRow>(query.Page, query.PageSize, sql);
+        Page<SubmissionListRow> rows = scope.Database.Page<SubmissionListRow>(page, pageSize, sql);
         scope.Complete();
         return new(rows.TotalItems, rows.Items.Select(row => new InboxSummary(row.Id, row.FormId, row.FormVersionId,
             row.FormName, row.VersionNumber, DateTime.SpecifyKind(row.AcceptedUtc, DateTimeKind.Utc))).ToArray());

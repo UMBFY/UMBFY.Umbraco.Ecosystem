@@ -23,6 +23,8 @@ public sealed class InqivoSubmissionsController(IContentService contentService, 
 {
     private readonly SubmissionInbox _inbox = services.GetRequiredService<SubmissionInbox>();
     private readonly ISubmissionAccessResolver _access = services.GetRequiredService<ISubmissionAccessResolver>();
+    private readonly ISubmissionExportAccessResolver _exportAccess = services.GetRequiredService<ISubmissionExportAccessResolver>();
+    private readonly SubmissionCsvExport _export = services.GetRequiredService<SubmissionCsvExport>();
 
     [HttpGet("sites")]
     [MapToApiVersion("1.0")]
@@ -63,6 +65,34 @@ public sealed class InqivoSubmissionsController(IContentService contentService, 
     [ProducesResponseType(typeof(SubmissionDetailResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> Detail(Guid root, Guid id, CancellationToken ct) =>
         Reply(await _inbox.DetailAsync(root, id, ct), SubmissionManagementMapper.Detail);
+
+    [HttpGet("{root:guid}/export-access")]
+    [MapToApiVersion("1.0")]
+    public async Task<IActionResult> ExportAccess(Guid root, CancellationToken ct)
+    {
+        if (await _access.ResolveReadAsync(root, ct) is null)
+            return Forbid();
+        return Ok(new { allowed = await _exportAccess.ResolveExportAsync(root, ct) is not null });
+    }
+
+    [HttpGet("{root:guid}/export")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    public async Task<IActionResult> Export(Guid root, [FromQuery] Guid formId,
+        [FromQuery] DateOnly? from = null, [FromQuery] DateOnly? before = null, CancellationToken ct = default)
+    {
+        var result = await _export.ExportAsync(root, new(formId, from, before), ct);
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        return result.Status switch
+        {
+            SubmissionExportStatus.Success when result.Content is not null => File(result.Content, "text/csv; charset=utf-8", "inqivo-submissions.csv"),
+            SubmissionExportStatus.Forbidden => Forbid(),
+            SubmissionExportStatus.Invalid => Error(StatusCodes.Status400BadRequest, "invalidFilters"),
+            SubmissionExportStatus.TooLarge => Error(StatusCodes.Status413PayloadTooLarge, "exportLimit"),
+            SubmissionExportStatus.Unavailable => Error(StatusCodes.Status409Conflict, "storedSubmissionUnavailable"),
+            _ => Error(StatusCodes.Status500InternalServerError, "unavailable"),
+        };
+    }
 
     private IActionResult Reply<T, TResponse>(FormResult<T> result, Func<T, TResponse> map) where T : class => result.Status switch
     {

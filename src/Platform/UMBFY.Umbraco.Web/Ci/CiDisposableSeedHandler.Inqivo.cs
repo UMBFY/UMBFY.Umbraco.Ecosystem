@@ -16,6 +16,7 @@ public sealed partial class CiDisposableSeedHandler
     private static readonly Guid InqivoDeniedGroupKey = Guid.Parse("c1d1a002-0000-4000-8000-000000000002");
 
     private static readonly Guid InqivoFormsOnlyGroupKey = Guid.Parse("c1d1a002-0000-4000-8000-000000000003");
+    private static readonly Guid InqivoReadOnlyGroupKey = Guid.Parse("c1d1a002-0000-4000-8000-000000000004");
 
     /// <summary>Synthetic, non-admin identities covering section and separate inbox access.
     /// Only creates fixtures on the opt-in disposable host; never grants a real group access.</summary>
@@ -52,6 +53,7 @@ public sealed partial class CiDisposableSeedHandler
             ("allowed", "ci-inqivo-allowed@umbfy.test", "CI Inqivo Allowed", InqivoAllowedGroupKey, true),
             ("denied", "ci-inqivo-denied@umbfy.test", "CI Inqivo Denied", InqivoDeniedGroupKey, false),
             ("formsOnly", "ci-inqivo-forms-only@umbfy.test", "CI Inqivo Forms Only", InqivoFormsOnlyGroupKey, true),
+            ("readOnly", "ci-inqivo-read-only@umbfy.test", "CI Inqivo Read Only", InqivoReadOnlyGroupKey, true),
         })
         {
             cancellationToken.ThrowIfCancellationRequested();
