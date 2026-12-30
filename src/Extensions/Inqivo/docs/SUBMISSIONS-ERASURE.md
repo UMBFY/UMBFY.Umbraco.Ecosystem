@@ -34,3 +34,6 @@ Provider regression tests cover migration from the existing schema, consent and 
 
 
 The owner subsequently requested records within each form. Erasure, export and audit remain governed by the same server contracts; the Records tab is fixed to the selected form and site. Site deletion history remains site-wide rather than acquiring an identifier that would weaken the approved metadata-only contract.
+
+
+INQ-05A adds the inactive [workflow persistence](WORKFLOW-PERSISTENCE.md) schema. The erasure transaction removes the verified submission's queue/checkpoint/execution rows before deleting consent and submission, with the same authorization, writer fence, replay protection and audit record. It does not erase workflow version configuration or other submissions. There is no active delivery; in-flight coordination must be approved before enabling workers.

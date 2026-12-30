@@ -40,3 +40,6 @@ This is not a published package. Automated retention, workflows and leads remain
 - INQ-04C.3: independent deletion allowlist, native confirmation, atomic submission/consent erasure, scoped metadata-only audit history and one-way replay protection. No automated retention.
 
 - Form-centric navigation: authorized created forms beneath Forms, durable form workspace links, Form fields and Records tabs, form-bound record filters, and native dialog confirmations for publish, archive, draft field removal and unsaved edits. Existing record sidebar, export and erasure permissions remain independent. Legacy Submissions address leads to Forms.
+
+
+- INQ-05A: additive immutable workflow-version, execution, outbox lease and step checkpoint persistence on SQLite and SQL Server; erase dependent workflow records atomically with the existing confirmed submission deletion. No automatic enqueue, worker, delivery, new permission or retention. Verify fresh install, upgrade/replay, constraints and rollback on both Umbraco channels.

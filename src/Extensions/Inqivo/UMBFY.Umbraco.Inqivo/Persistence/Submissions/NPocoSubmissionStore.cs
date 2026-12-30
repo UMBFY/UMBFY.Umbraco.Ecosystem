@@ -113,7 +113,8 @@ WHERE formId = @0 AND siteRootKey = @1 AND idempotencyKey = @2",
                 HelpText = evidence.HelpText,
             });
         }
-        // There are no workflows yet; INQ-05 must extend this same transaction when enqueueing is enabled.
+        // INQ-05A creates the durable schema only. No workflow is activated or queued yet.
+        // A subsequent activation slice must enqueue in this same transaction, never after acceptance.
         scope.Complete();
         return new(SubmissionStatus.Accepted, Receipt(submission));
     }

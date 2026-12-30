@@ -42,3 +42,6 @@ Before a public endpoint is registered, INQ-04B requires approval of the precise
 
 
 INQ-04C.3 subsequently adds the approved [manual erasure contract](SUBMISSIONS-ERASURE.md), including an additive metadata-only audit table and replay guard under the existing acceptance write fence. Automated retention remains disabled.
+
+
+INQ-05A creates inactive [workflow persistence](WORKFLOW-PERSISTENCE.md) tables; acceptance does not create any workflow rows. Future activation must extend the same transaction, validate exact configuration scope and prevent duplicate or erased submissions from producing new work.

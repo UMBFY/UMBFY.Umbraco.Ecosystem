@@ -17,7 +17,8 @@ public sealed class InqivoPackageMigrationPlan : PackageMigrationPlan
         From(string.Empty)
             .To<CreateInqivoFormTables>(InqivoPersistenceConstants.InitialFormsState)
             .To<CreateInqivoSubmissionTables>(InqivoPersistenceConstants.SubmissionsState)
-            .To<CreateInqivoSubmissionErasureTable>(InqivoPersistenceConstants.ErasureState);
+            .To<CreateInqivoSubmissionErasureTable>(InqivoPersistenceConstants.ErasureState)
+            .To<CreateInqivoWorkflowTables>(InqivoPersistenceConstants.WorkflowPersistenceState);
     }
 }
 
@@ -70,6 +71,31 @@ public sealed class CreateInqivoSubmissionErasureTable : AsyncMigrationBase
     {
         if (!TableExists(InqivoPersistenceConstants.ErasureTableName))
             Create.Table<InqivoSubmissionErasureDto>().Do();
+
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class CreateInqivoWorkflowTables : AsyncMigrationBase
+{
+    public CreateInqivoWorkflowTables(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(InqivoPersistenceConstants.WorkflowVersionTableName))
+            Create.Table<InqivoWorkflowVersionDto>().Do();
+
+        if (!TableExists(InqivoPersistenceConstants.WorkflowExecutionTableName))
+            Create.Table<InqivoWorkflowExecutionDto>().Do();
+
+        if (!TableExists(InqivoPersistenceConstants.WorkflowOutboxTableName))
+            Create.Table<InqivoWorkflowOutboxDto>().Do();
+
+        if (!TableExists(InqivoPersistenceConstants.WorkflowStepTableName))
+            Create.Table<InqivoWorkflowStepDto>().Do();
 
         return Task.CompletedTask;
     }

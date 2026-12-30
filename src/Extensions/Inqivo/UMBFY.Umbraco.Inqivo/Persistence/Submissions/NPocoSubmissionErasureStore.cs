@@ -13,6 +13,9 @@ internal sealed class NPocoSubmissionErasureStore(IScopeProvider scopeProvider) 
     private const string Submissions = InqivoPersistenceConstants.SubmissionTableName;
     private const string Consents = InqivoPersistenceConstants.ConsentTableName;
     private const string Erasures = InqivoPersistenceConstants.ErasureTableName;
+    private const string WorkflowExecutions = InqivoPersistenceConstants.WorkflowExecutionTableName;
+    private const string WorkflowOutbox = InqivoPersistenceConstants.WorkflowOutboxTableName;
+    private const string WorkflowSteps = InqivoPersistenceConstants.WorkflowStepTableName;
 
     public FormOperationStatus Erase(FormSiteAccess access, Guid formId, Guid submissionId)
     {
@@ -41,6 +44,12 @@ WHERE s.siteRootKey = @0 AND s.formId = @1 AND s.id = @2", access.SiteRootKey, f
                 return FormOperationStatus.InvalidStoredDefinition;
 
             string fingerprint = SubmissionReplayFingerprint.Create(access.SiteRootKey, formId, row.IdempotencyKey);
+            // The verified submission owns its execution. Delete dependent queue and checkpoint rows
+            // before the execution and submission, inside the same form fence and audit transaction.
+            // Delivery is not active; any future worker must coordinate with this erasure boundary.
+            scope.Database.Execute($"DELETE FROM {WorkflowOutbox} WHERE executionId IN (SELECT id FROM {WorkflowExecutions} WHERE submissionId = @0)", submissionId);
+            scope.Database.Execute($"DELETE FROM {WorkflowSteps} WHERE executionId IN (SELECT id FROM {WorkflowExecutions} WHERE submissionId = @0)", submissionId);
+            scope.Database.Execute($"DELETE FROM {WorkflowExecutions} WHERE submissionId = @0", submissionId);
             scope.Database.Execute($"DELETE FROM {Consents} WHERE submissionId = @0", submissionId);
             int deleted = scope.Database.Execute($"DELETE FROM {Submissions} WHERE siteRootKey = @0 AND formId = @1 AND id = @2",
                 access.SiteRootKey, formId, submissionId);
