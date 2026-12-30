@@ -5,5 +5,8 @@ internal static class InqivoPersistenceConstants
 {
     public const string FormTableName = "umbfyInqivoForm";
     public const string FormVersionTableName = "umbfyInqivoFormVersion";
+    public const string SubmissionTableName = "umbfyInqivoSubmission";
+    public const string ConsentTableName = "umbfyInqivoConsent";
+    public const string SubmissionsState = "inqivo-submissions-v1";
     public const string InitialFormsState = "inqivo-forms-v1";
 }

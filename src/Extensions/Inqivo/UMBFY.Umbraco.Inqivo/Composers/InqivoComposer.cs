@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using UMBFY.Umbraco.Inqivo.Application.Forms;
+using UMBFY.Umbraco.Inqivo.Application.Submissions;
 using UMBFY.Umbraco.Inqivo.Persistence.Forms;
+using UMBFY.Umbraco.Inqivo.Persistence.Submissions;
 using UMBFY.Umbraco.Inqivo.Security;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
@@ -17,5 +19,6 @@ public sealed class InqivoComposer : IComposer
         builder.Services.TryAddScoped<IFormSiteAccessResolver, FormSiteAccessResolver>();
         builder.Services.TryAddScoped<IFormStore, NPocoFormStore>();
         builder.Services.TryAddScoped<FormService>();
+        builder.Services.TryAddScoped<ISubmissionStore, NPocoSubmissionStore>();
     }
 }

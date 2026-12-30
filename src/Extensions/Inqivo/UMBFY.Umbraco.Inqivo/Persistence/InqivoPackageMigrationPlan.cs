@@ -14,7 +14,9 @@ public sealed class InqivoPackageMigrationPlan : PackageMigrationPlan
 
     protected override void DefinePlan()
     {
-        From(string.Empty).To<CreateInqivoFormTables>(InqivoPersistenceConstants.InitialFormsState);
+        From(string.Empty)
+            .To<CreateInqivoFormTables>(InqivoPersistenceConstants.InitialFormsState)
+            .To<CreateInqivoSubmissionTables>(InqivoPersistenceConstants.SubmissionsState);
     }
 }
 
@@ -32,6 +34,25 @@ public sealed class CreateInqivoFormTables : AsyncMigrationBase
 
         if (!TableExists(InqivoPersistenceConstants.FormVersionTableName))
             Create.Table<InqivoFormVersionDto>().Do();
+
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class CreateInqivoSubmissionTables : AsyncMigrationBase
+{
+    public CreateInqivoSubmissionTables(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(InqivoPersistenceConstants.SubmissionTableName))
+            Create.Table<InqivoSubmissionDto>().Do();
+
+        if (!TableExists(InqivoPersistenceConstants.ConsentTableName))
+            Create.Table<InqivoConsentDto>().Do();
 
         return Task.CompletedTask;
     }

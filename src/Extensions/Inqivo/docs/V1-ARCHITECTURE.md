@@ -112,7 +112,7 @@ Proposed aggregates and relationships; choose final table names, columns, unique
 
 Do not relabel submissions when fields change, store submissions as Umbraco content, or store unbounded request bodies. Draft edits use optimistic concurrency; publish validates the complete definition and creates immutable version(s) transactionally. Archive prevents new use without destroying history. Migration approach is additive, idempotent and safe on SQL Server and SQLite, using Umbraco-supported migration coordination; prove retry, fresh install and upgrade. No production PII in tests.
 
-**Decision INQ-OD-02 (initial Forms schema approved, 2026-12-29; remaining decisions open):** The owner approved the bounded schema and migration in [Forms persistence](FORMS-PERSISTENCE.md). The owner subsequently approved the Forms-specific root access and archive rules (INQ-02, 2026-12-29): see [Forms domain engine](FORMS-DOMAIN.md). Permission matrices for other modules, restore/delete/retention implementation, subsequent schemas and public API contracts remain gated.
+**Decision INQ-OD-02 (initial Forms schema approved, 2026-12-29; remaining decisions open):** The owner approved the bounded schema and migration in [Forms persistence](FORMS-PERSISTENCE.md). The owner subsequently approved the Forms-specific root access and archive rules (INQ-02, 2026-12-29): see [Forms domain engine](FORMS-DOMAIN.md). The owner approved the bounded submission/consent persistence and internal acceptance design (INQ-04A, 2026-12-30): see [submission persistence](SUBMISSIONS-PERSISTENCE.md). Permission matrices for other modules, restore/delete/retention implementation, subsequent schemas and public API contracts remain gated.
 
 ## 6. API and acceptance
 
@@ -180,7 +180,7 @@ Dependencies: 01 -> 02 -> 03/04; 04 -> 05; 05 -> 06/07; 06+07 -> 08 -> 09. Start
 | Decision | Required before |
 | --- | --- |
 | INQ-OD-01 — Hub NuGet/navigation integration via Shared (accepted 2026-12-29) | Record in foundation PR; no further ADR exception needed |
-| INQ-OD-02 — initial Forms schema/migration and Forms-specific root access/archive approved; subsequent tables, other permissions and retention policy remain open | Additional persistent schema or permission changes |
+| INQ-OD-02 — initial Forms schema/migration and Forms-specific root access/archive approved; INQ-04A submission/consent schema and internal acceptance approved; other tables, permissions and retention policy remain open | Additional persistent schema or permission changes |
 | INQ-OD-03 — free/Pro capability keys and downgrade behavior; exact terms | Licence / commercial catalogue changes |
 | INQ-OD-04 — scoped backoffice Forms management contract approved 2026-12-29; public visitor API/provider contracts, optional Starter Kit integration and webhook egress policy remain open | Contract or secret-handling changes |
 

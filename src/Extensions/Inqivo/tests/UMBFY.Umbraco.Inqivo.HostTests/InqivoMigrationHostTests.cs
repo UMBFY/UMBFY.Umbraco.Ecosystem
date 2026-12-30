@@ -2,7 +2,9 @@ using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
 using NPoco;
 using UMBFY.Umbraco.Inqivo.Application.Forms;
+using UMBFY.Umbraco.Inqivo.Application.Submissions;
 using UMBFY.Umbraco.Inqivo.Domain.Forms;
+using UMBFY.Umbraco.Inqivo.Domain.Submissions;
 using UMBFY.Umbraco.Inqivo.Persistence;
 using UMBFY.Umbraco.Inqivo.Persistence.Dtos;
 using UMBFY.Umbraco.Inqivo.Security;
@@ -23,21 +25,22 @@ using Xunit;
 
 namespace UMBFY.Umbraco.Inqivo.HostTests;
 
+[Collection("Inqivo database hosts")]
 public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassFixture<InqivoMigrationHost>
 {
     [Fact]
-    public void Startup_AppliesOnlyFormsTables_OnRequestedProvider()
+    public void Startup_AppliesOnlyApprovedTables_OnRequestedProvider()
     {
         using IScope scope = host.Get<IScopeProvider>().CreateScope(autoComplete: true);
         Assert.Equal(host.UsesSqlServer, scope.Database.DatabaseType != DatabaseType.SQLite);
         string[] tables = [.. scope.SqlContext.SqlSyntax.GetTablesInSchema(scope.Database)];
         Assert.Equal(
-            new[] { "umbfyInqivoForm", "umbfyInqivoFormVersion" },
+            new[] { "umbfyInqivoConsent", "umbfyInqivoForm", "umbfyInqivoFormVersion", "umbfyInqivoSubmission" },
             tables.Where(t => t.StartsWith("umbfyInqivo", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal));
     }
 
     [Fact]
-    public async Task Replay_PreservesDraftAndPublishedSnapshot()
+    public async Task Replay_PreservesDraftPublishedSnapshotAndSubmissionEvidence()
     {
         InqivoFormDto form = NewForm();
         InqivoFormVersionDto version = NewVersion(form.Id);
@@ -45,6 +48,14 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         form.DraftDefinitionJson = "{\"description\":\"" + new string('x', 5000) + "\"}";
         Insert(form);
         Insert(version);
+        InqivoSubmissionDto submission = NewSubmission(form, version);
+        Insert(submission);
+        var consent = new InqivoConsentDto
+        {
+            Id = Guid.NewGuid(), SubmissionId = submission.Id, FieldId = Guid.NewGuid(),
+            Granted = true, Label = "Sample consent text", HelpText = "Sample help",
+        };
+        Insert(consent);
 
         using (ICoreScope scope = host.Get<ICoreScopeProvider>().CreateCoreScope())
         {
@@ -62,6 +73,14 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         Assert.Null(draft.ArchivedUtc);
         Assert.Null(draft.ArchivedBy);
         Assert.Equal((version.FormId, version.VersionNumber, version.DefinitionJson), (published.FormId, published.VersionNumber, published.DefinitionJson));
+        InqivoSubmissionDto retained = Assert.Single(after.Database.Fetch<InqivoSubmissionDto>(
+            new Sql("SELECT * FROM umbfyInqivoSubmission WHERE id = @0", submission.Id)));
+        Assert.Equal((submission.SiteRootKey, submission.FormId, submission.FormVersionId, submission.ValuesJson),
+            (retained.SiteRootKey, retained.FormId, retained.FormVersionId, retained.ValuesJson));
+        InqivoConsentDto evidence = Assert.Single(after.Database.Fetch<InqivoConsentDto>(
+            new Sql("SELECT * FROM umbfyInqivoConsent WHERE submissionId = @0", submission.Id)));
+        Assert.Equal((consent.FieldId, consent.Granted, consent.Label, consent.HelpText),
+            (evidence.FieldId, evidence.Granted, evidence.Label, evidence.HelpText));
     }
 
     [Fact]
@@ -307,6 +326,275 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         accessor.BackOfficeSecurity = new TestSecurity(null);
         Assert.Null(await resolver.ResolveAsync(rootA.Key));
     }
+
+
+    [Fact]
+    public void SubmissionAcceptance_IsScopedVersionedIdempotentAndConsentIsHistorical()
+    {
+        using IServiceScope services = host.Services.CreateScope();
+        IFormStore forms = services.ServiceProvider.GetRequiredService<IFormStore>();
+        ISubmissionStore submissions = services.ServiceProvider.GetRequiredService<ISubmissionStore>();
+        FormSiteAccess access = NewAccess();
+        var site = new SubmissionSite(access.SiteRootKey);
+        FormDefinition definition = SubmissionDefinition();
+        FormDraft draft = Success(forms.Create(access, "Inquiry", definition));
+        Guid formId = draft.Summary.Id;
+        var attempt = new SubmissionAttempt(formId, Guid.NewGuid(), Guid.NewGuid(), SubmissionFields(definition));
+        Assert.Equal(SubmissionStatus.Unavailable, submissions.Accept(site, attempt).Status);
+        _ = Success(forms.Publish(access, formId, 1));
+        FormVersion published = Success(forms.GetVersion(access, formId, 1));
+        attempt = attempt with { FormVersionId = published.Summary.Id };
+
+        // The submitted site is a trusted internal context, and every store query is scoped by it.
+        Assert.Equal(SubmissionStatus.Unavailable, submissions.Accept(new(Guid.NewGuid()), attempt).Status);
+        Assert.Equal(SubmissionStatus.StaleVersion, submissions.Accept(site, attempt with { FormVersionId = Guid.NewGuid() }).Status);
+        Assert.Equal(SubmissionStatus.Invalid, submissions.Accept(site, attempt with { Fields = [] }).Status);
+        Assert.Empty(ReadSubmissions(formId));
+
+        FormDefinition edited = definition with
+        {
+            Fields = [definition.Fields[0] with { Label = "New label" },
+                definition.Fields[1] with { Label = "New consent wording" }],
+        };
+        _ = Success(forms.SaveDraft(access, formId, 2, "Unpublished change", edited));
+        SubmissionResult accepted = submissions.Accept(site, attempt);
+        Assert.Equal(SubmissionStatus.Accepted, accepted.Status);
+        SubmissionReceipt receipt = Assert.IsType<SubmissionReceipt>(accepted.Receipt);
+        Assert.Equal(DateTimeKind.Utc, receipt.AcceptedUtc.Kind);
+        Assert.Equal(3, Success(forms.GetDraft(access, formId)).Summary.Revision);
+
+        SubmissionResult duplicate = submissions.Accept(site, attempt with { Fields = SubmissionFields(definition, " Sample ").Reverse().ToArray() });
+        Assert.Equal(SubmissionStatus.AlreadyAccepted, duplicate.Status);
+        Assert.Equal(receipt, duplicate.Receipt);
+        Assert.Equal(SubmissionStatus.IdempotencyConflict,
+            submissions.Accept(site, attempt with { Fields = SubmissionFields(definition, "Different") }).Status);
+
+        InqivoSubmissionDto row = Assert.Single(ReadSubmissions(formId));
+        Assert.Equal((site.SiteRootKey, formId, published.Summary.Id, attempt.IdempotencyKey),
+            (row.SiteRootKey, row.FormId, row.FormVersionId, row.IdempotencyKey));
+        Assert.Equal(SubmissionValueValidator.SchemaVersion, row.ValuesSchemaVersion);
+        Assert.Contains("Sample", row.ValuesJson, StringComparison.Ordinal);
+        InqivoConsentDto consent = Assert.Single(ReadConsents(receipt.Id));
+        Assert.Equal((definition.Fields[1].Id, true, definition.Fields[1].Label, definition.Fields[1].HelpText),
+            (consent.FieldId, consent.Granted, consent.Label, consent.HelpText));
+
+        _ = Success(forms.Publish(access, formId, 3));
+        FormVersion latest = Success(forms.GetVersion(access, formId, 2));
+        Assert.Equal(SubmissionStatus.StaleVersion, submissions.Accept(site, attempt).Status);
+        Assert.Equal(SubmissionStatus.IdempotencyConflict,
+            submissions.Accept(site, attempt with { FormVersionId = latest.Summary.Id }).Status);
+        SubmissionResult next = submissions.Accept(site, attempt with { FormVersionId = latest.Summary.Id, IdempotencyKey = Guid.NewGuid() });
+        Assert.Equal(SubmissionStatus.Accepted, next.Status);
+        Assert.Equal("New consent wording", Assert.Single(ReadConsents(next.Receipt!.Id)).Label);
+        _ = Success(forms.Archive(access, formId, 4));
+        Assert.Equal(SubmissionStatus.Unavailable, submissions.Accept(site, attempt with { FormVersionId = latest.Summary.Id, IdempotencyKey = Guid.NewGuid() }).Status);
+        Assert.Equal(2, ReadSubmissions(formId).Count);
+        Assert.Equal(definition.Fields[1].Label, Assert.Single(ReadConsents(receipt.Id)).Label);
+    }
+
+    [Fact]
+    public void CorruptOrForeignPublicationCannotBeAccepted()
+    {
+        using IServiceScope services = host.Services.CreateScope();
+        IFormStore forms = services.ServiceProvider.GetRequiredService<IFormStore>();
+        ISubmissionStore submissions = services.ServiceProvider.GetRequiredService<ISubmissionStore>();
+        FormSiteAccess access = NewAccess();
+        FormDefinition definition = SubmissionDefinition();
+        SubmissionAttempt attempt = CreatePublishedAttempt(access, definition);
+        SubmissionAttempt other = CreatePublishedAttempt(access, definition);
+        Assert.Equal(SubmissionStatus.StaleVersion,
+            submissions.Accept(new(access.SiteRootKey), attempt with { FormVersionId = other.FormVersionId }).Status);
+        using (IScope scope = host.Get<IScopeProvider>().CreateScope())
+        {
+            scope.Database.Execute("UPDATE umbfyInqivoFormVersion SET schemaVersion = 999 WHERE id = @0", attempt.FormVersionId);
+            scope.Complete();
+        }
+        Assert.Equal(SubmissionStatus.InvalidStoredDefinition, submissions.Accept(new(access.SiteRootKey), attempt).Status);
+        Assert.Empty(ReadSubmissions(attempt.FormId));
+        Assert.Equal(2, Success(forms.GetDraft(access, attempt.FormId)).Summary.Revision);
+    }
+
+    [Fact]
+    public void SubmissionConstraints_EnforceFormVersionAndConsentParentsAndUniqueKeys()
+    {
+        var first = NewForm();
+        var second = NewForm();
+        Insert(first);
+        Insert(second);
+        var version = NewVersion(first.Id);
+        var secondVersion = NewVersion(second.Id);
+        Insert(version);
+        Insert(secondVersion);
+        var accepted = NewSubmission(first, version);
+        Insert(accepted);
+
+        var duplicate = NewSubmission(first, version);
+        duplicate.IdempotencyKey = accepted.IdempotencyKey;
+        AssertConstraint(Assert.ThrowsAny<Exception>(() => Insert(duplicate)), unique: true);
+        var independent = NewSubmission(second, secondVersion);
+        independent.IdempotencyKey = accepted.IdempotencyKey;
+        Insert(independent);
+
+        var orphanVersion = NewSubmission(first, version);
+        orphanVersion.FormVersionId = Guid.NewGuid();
+        AssertConstraint(Assert.ThrowsAny<Exception>(() => Insert(orphanVersion)), unique: false);
+        var orphanForm = NewSubmission(first, version);
+        orphanForm.FormId = Guid.NewGuid();
+        AssertConstraint(Assert.ThrowsAny<Exception>(() => Insert(orphanForm)), unique: false);
+
+        var consent = new InqivoConsentDto
+        {
+            Id = Guid.NewGuid(), SubmissionId = accepted.Id, FieldId = Guid.NewGuid(), Granted = false, Label = "Consent",
+        };
+        Insert(consent);
+        var repeated = new InqivoConsentDto
+        {
+            Id = Guid.NewGuid(), SubmissionId = accepted.Id, FieldId = consent.FieldId, Label = "Consent",
+        };
+        AssertConstraint(Assert.ThrowsAny<Exception>(() => Insert(repeated)), unique: true);
+        repeated.SubmissionId = Guid.NewGuid();
+        AssertConstraint(Assert.ThrowsAny<Exception>(() => Insert(repeated)), unique: false);
+    }
+
+    [Fact]
+    public async Task ConcurrentSubmissionsWithSameKey_ReturnOneReceiptAndOneConsentRecord()
+    {
+        FormSiteAccess access = NewAccess();
+        FormDefinition definition = SubmissionDefinition();
+        SubmissionAttempt attempt = CreatePublishedAttempt(access, definition);
+        using var start = new Barrier(2);
+        Task<SubmissionResult> SubmitAsync() => Task.Run(() =>
+        {
+            using IServiceScope services = host.Services.CreateScope();
+            ISubmissionStore store = services.ServiceProvider.GetRequiredService<ISubmissionStore>();
+            Assert.True(start.SignalAndWait(TimeSpan.FromSeconds(30)));
+            return store.Accept(new(access.SiteRootKey), attempt);
+        });
+
+        SubmissionResult[] results = await Task.WhenAll(SubmitAsync(), SubmitAsync());
+        Assert.Single(results, r => r.Status == SubmissionStatus.Accepted);
+        Assert.Single(results, r => r.Status == SubmissionStatus.AlreadyAccepted);
+        Assert.Equal(results[0].Receipt, results[1].Receipt);
+        Assert.Single(ReadSubmissions(attempt.FormId));
+        Assert.Single(ReadConsents(results[0].Receipt!.Id));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AcceptanceSerializesWithPublicationOrArchive(bool archive)
+    {
+        FormSiteAccess access = NewAccess();
+        FormDefinition definition = SubmissionDefinition();
+        SubmissionAttempt attempt = CreatePublishedAttempt(access, definition);
+        using var start = new Barrier(2);
+        Task<SubmissionResult> submission = Task.Run(() =>
+        {
+            using IServiceScope services = host.Services.CreateScope();
+            Assert.True(start.SignalAndWait(TimeSpan.FromSeconds(30)));
+            return services.ServiceProvider.GetRequiredService<ISubmissionStore>().Accept(new(access.SiteRootKey), attempt);
+        });
+        Task<FormResult<FormDraft>> change = Task.Run(() =>
+        {
+            using IServiceScope services = host.Services.CreateScope();
+            IFormStore store = services.ServiceProvider.GetRequiredService<IFormStore>();
+            Assert.True(start.SignalAndWait(TimeSpan.FromSeconds(30)));
+            return archive ? store.Archive(access, attempt.FormId, 2) : store.Publish(access, attempt.FormId, 2);
+        });
+
+        await Task.WhenAll(submission, change);
+        FormDraft updated = Success(await change);
+        Assert.Equal(3, updated.Summary.Revision);
+        SubmissionResult result = await submission;
+        if (result.Status == SubmissionStatus.Accepted)
+        {
+            InqivoSubmissionDto row = Assert.Single(ReadSubmissions(attempt.FormId));
+            Assert.Equal(attempt.FormVersionId, row.FormVersionId);
+            Assert.Single(ReadConsents(row.Id));
+        }
+        else
+        {
+            Assert.Equal(archive ? SubmissionStatus.Unavailable : SubmissionStatus.StaleVersion, result.Status);
+            Assert.Empty(ReadSubmissions(attempt.FormId));
+        }
+    }
+
+    [Fact]
+    public void FailedConsentInsert_RollsBackSubmissionAndPermitsRetry()
+    {
+        FormSiteAccess access = NewAccess();
+        FormDefinition definition = SubmissionDefinition();
+        SubmissionAttempt attempt = CreatePublishedAttempt(access, definition);
+        // Trigger only in the disposable provider test; forces a real failure after the parent insert.
+        const string trigger = "inqivo_test_fail_consent";
+        using (IScope setup = host.Get<IScopeProvider>().CreateScope())
+        {
+            string sql = host.UsesSqlServer
+                ? $"CREATE TRIGGER {trigger} ON umbfyInqivoConsent AFTER INSERT AS BEGIN THROW 51000, 'Synthetic consent failure', 1; END"
+                : $"CREATE TRIGGER {trigger} BEFORE INSERT ON umbfyInqivoConsent BEGIN SELECT RAISE(ABORT, 'Synthetic consent failure'); END";
+            setup.Database.Execute(sql);
+            setup.Complete();
+        }
+
+        try
+        {
+            using IServiceScope services = host.Services.CreateScope();
+            ISubmissionStore store = services.ServiceProvider.GetRequiredService<ISubmissionStore>();
+            Assert.ThrowsAny<Exception>(() => store.Accept(new(access.SiteRootKey), attempt));
+            Assert.Empty(ReadSubmissions(attempt.FormId));
+        }
+        finally
+        {
+            using IScope cleanup = host.Get<IScopeProvider>().CreateScope();
+            cleanup.Database.Execute($"DROP TRIGGER {trigger}");
+            cleanup.Complete();
+        }
+
+        using IServiceScope retryServices = host.Services.CreateScope();
+        SubmissionResult retry = retryServices.ServiceProvider.GetRequiredService<ISubmissionStore>().Accept(new(access.SiteRootKey), attempt);
+        Assert.Equal(SubmissionStatus.Accepted, retry.Status);
+        Assert.Single(ReadSubmissions(attempt.FormId));
+        Assert.Single(ReadConsents(retry.Receipt!.Id));
+    }
+
+    private SubmissionAttempt CreatePublishedAttempt(FormSiteAccess access, FormDefinition definition)
+    {
+        using IServiceScope services = host.Services.CreateScope();
+        IFormStore forms = services.ServiceProvider.GetRequiredService<IFormStore>();
+        Guid id = Success(forms.Create(access, "Inquiry", definition)).Summary.Id;
+        _ = Success(forms.Publish(access, id, 1));
+        return new(id, Success(forms.GetVersion(access, id, 1)).Summary.Id, Guid.NewGuid(), SubmissionFields(definition));
+    }
+
+    private static FormDefinition SubmissionDefinition() => FormDefinition.Empty() with
+    {
+        Fields =
+        [
+            new(Guid.NewGuid(), FormFieldKind.ShortText, "Name", true, "", []),
+            new(Guid.NewGuid(), FormFieldKind.Consent, "Original consent wording", true, "Explanation", []),
+        ],
+    };
+
+    private static SubmissionFieldInput[] SubmissionFields(FormDefinition definition, string name = "Sample") =>
+        [new(definition.Fields[0].Id, [name]), new(definition.Fields[1].Id, ["true"])];
+
+    private List<InqivoSubmissionDto> ReadSubmissions(Guid formId)
+    {
+        using IScope scope = host.Get<IScopeProvider>().CreateScope(autoComplete: true);
+        return scope.Database.Fetch<InqivoSubmissionDto>(new Sql("SELECT * FROM umbfyInqivoSubmission WHERE formId = @0", formId));
+    }
+
+    private List<InqivoConsentDto> ReadConsents(Guid submissionId)
+    {
+        using IScope scope = host.Get<IScopeProvider>().CreateScope(autoComplete: true);
+        return scope.Database.Fetch<InqivoConsentDto>(new Sql("SELECT * FROM umbfyInqivoConsent WHERE submissionId = @0", submissionId));
+    }
+
+    private static InqivoSubmissionDto NewSubmission(InqivoFormDto form, InqivoFormVersionDto version) => new()
+    {
+        Id = Guid.NewGuid(), SiteRootKey = form.SiteRootKey, FormId = form.Id, FormVersionId = version.Id,
+        IdempotencyKey = Guid.NewGuid(), ValuesSchemaVersion = 1, ValuesJson = "[]", AcceptedUtc = DateTime.UtcNow,
+    };
 
     private async Task<IUser> CreateEditorAsync(int rootId, bool hasSection, bool canBrowse)
     {
