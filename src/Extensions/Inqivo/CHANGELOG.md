@@ -21,4 +21,6 @@
 
 - Add the full-width native Form Studio, field palette and drag/keyboard reorder, field/form settings, read-only design preview, explicit draft saving and immutable publishing. Handle validation, stale revisions, local unsaved changes and archived read-only definitions. Expand Overview and Forms to use the standard available backoffice content area.
 
-This is not a published package. Archive confirmation and version-history UI, public form rendering, submissions, workflows and leads remain pending.
+- Add explicit saved-revision archive confirmation and read-only, paginated published-version history. Keep unsaved edits isolated from snapshots, handle denied reads and archive conflicts, and polish the single-choice icon and responsive history layout.
+
+This is not a published package. Public form rendering, submissions, workflows and leads remain pending.
