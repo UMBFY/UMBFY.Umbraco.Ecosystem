@@ -15,7 +15,9 @@ public sealed partial class CiDisposableSeedHandler
     private static readonly Guid InqivoAllowedGroupKey = Guid.Parse("c1d1a002-0000-4000-8000-000000000001");
     private static readonly Guid InqivoDeniedGroupKey = Guid.Parse("c1d1a002-0000-4000-8000-000000000002");
 
-    /// <summary>Two synthetic, non-admin identities with matching permissions except the Inqivo section.
+    private static readonly Guid InqivoFormsOnlyGroupKey = Guid.Parse("c1d1a002-0000-4000-8000-000000000003");
+
+    /// <summary>Synthetic, non-admin identities covering section and separate inbox access.
     /// Only creates fixtures on the opt-in disposable host; never grants a real group access.</summary>
     private async Task<Dictionary<string, object>> EnsureInqivoEditorsAsync(CancellationToken cancellationToken)
     {
@@ -49,6 +51,7 @@ public sealed partial class CiDisposableSeedHandler
         {
             ("allowed", "ci-inqivo-allowed@umbfy.test", "CI Inqivo Allowed", InqivoAllowedGroupKey, true),
             ("denied", "ci-inqivo-denied@umbfy.test", "CI Inqivo Denied", InqivoDeniedGroupKey, false),
+            ("formsOnly", "ci-inqivo-forms-only@umbfy.test", "CI Inqivo Forms Only", InqivoFormsOnlyGroupKey, true),
         })
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -66,7 +69,7 @@ public sealed partial class CiDisposableSeedHandler
                     Permissions = new HashSet<string>(editor.Permissions),
                     HasAccessToAllLanguages = true,
                 };
-                // Both can load the Content and Hub sections. Only one can open Inqivo.
+                // Both can load the Content and Hub sections. Only explicitly allowed groups can open Inqivo; host configuration controls inbox reads.
                 createdGroup.AddAllowedSection(Constants.Applications.Content);
                 createdGroup.AddAllowedSection(HubConstants.SectionAlias);
                 if (allowed)

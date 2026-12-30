@@ -27,4 +27,6 @@
 
 - Add the owner-approved independent Razor renderer and native same-page secure public submission flow, scoped immutable publications, protected expiring context, antiforgery, bounded visitor inputs and local abuse controls. Add real anonymous-browser regression journeys and screenshot capture on both channels. No new permissions or database migration.
 
-This is not a published package. Inbox, workflows and leads remain pending.
+- Add the approved deny-by-default group allowlist and native root-scoped submission read API, metadata-only list and historical detail/consent evidence, full-width Submissions UI with filters, pagination and accessible sidebar. No new schema or mutation. Add scoped provider tests and real-browser inbox/denied-state evidence capture.
+
+This is not a published package. CSV export, workflows and leads remain pending.
