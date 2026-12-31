@@ -363,6 +363,16 @@ public sealed record CaseStudyContent(
     int Columns = 3,
     UmbfyButtonGroup? Buttons = null);
 
+/// <summary>Only the selected identity and display chrome; never a form definition or record.</summary>
+public sealed record InqivoFormContent(
+    Guid FormId,
+    string Instance,
+    string Heading,
+    string? Eyebrow,
+    string? Description,
+    int HeadingLevel = 2,
+    bool Preview = false);
+
 public sealed record MarketingAppearanceSettings(
     string VariantId,
     ComponentAppearanceSettings Appearance,

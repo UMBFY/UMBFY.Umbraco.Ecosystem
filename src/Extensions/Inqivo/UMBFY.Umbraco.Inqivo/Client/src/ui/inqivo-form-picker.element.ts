@@ -1,4 +1,5 @@
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
+import { UMB_BLOCK_MANAGER_CONTEXT } from "@umbraco-cms/backoffice/block";
 import { UMB_DOCUMENT_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/document";
 import { UMB_PARENT_ENTITY_CONTEXT } from "@umbraco-cms/backoffice/entity";
 import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
@@ -25,18 +26,63 @@ export class InqivoFormPickerElement extends UmbLitElement {
   #request?: AbortController;
   #modal?: AbortController;
 
+  #directDocument?: typeof UMB_DOCUMENT_WORKSPACE_CONTEXT.TYPE;
+  #directParent?: typeof UMB_PARENT_ENTITY_CONTEXT.TYPE;
+  #blockManager?: typeof UMB_BLOCK_MANAGER_CONTEXT.TYPE;
+  #ownerDocument?: typeof UMB_DOCUMENT_WORKSPACE_CONTEXT.TYPE;
+  #ownerParent?: typeof UMB_PARENT_ENTITY_CONTEXT.TYPE;
+  #contextGeneration = 0;
+
   constructor() {
     super();
     this.consumeContext(UMB_DOCUMENT_WORKSPACE_CONTEXT, context => {
-      this._unique = context?.getUnique() ?? undefined;
-      this._isNew = context?.getIsNew();
-      this.observe(context?.unique, unique => this._unique = unique ?? undefined, "inqivoDocumentKey");
-      this.observe(context?.isNew, isNew => this._isNew = isNew, "inqivoDocumentNew");
+      this.#directDocument = context;
+      this.#bindDocument();
     });
     this.consumeContext(UMB_PARENT_ENTITY_CONTEXT, context => {
-      this.observe(context?.parent, parent => this._parent = parent?.entityType === "document" ? parent.unique ?? undefined : undefined,
-        "inqivoDocumentParent");
+      this.#directParent = context;
+      this.#bindParent();
     });
+    // A routed native block sidebar has its own workspace. Its block manager is
+    // owned by the original property editor, where the document context lives.
+    // Never infer a page key from the URL or the block's element key.
+    this.consumeContext(UMB_BLOCK_MANAGER_CONTEXT, manager => {
+      this.#blockManager = manager;
+      const generation = ++this.#contextGeneration;
+      this.#ownerDocument = undefined;
+      this.#ownerParent = undefined;
+      this.#bindDocument();
+      this.#bindParent();
+      if (!manager) return;
+      const current = () => this.isConnected && this.#blockManager === manager && this.#contextGeneration === generation;
+      void manager.getContext(UMB_DOCUMENT_WORKSPACE_CONTEXT).then(context => {
+        if (!current() || !context) return;
+        this.#ownerDocument = context;
+        this.#bindDocument();
+        this.#bindParent();
+      }).catch(() => { /* No authorized owning document: leave selection disabled. */ });
+      void manager.getContext(UMB_PARENT_ENTITY_CONTEXT).then(context => {
+        if (!current() || !context) return;
+        this.#ownerParent = context;
+        this.#bindParent();
+      }).catch(() => { /* New root pages still require an existing parent document. */ });
+    });
+  }
+  #bindDocument() {
+    const context = this.#ownerDocument ?? this.#directDocument;
+    this._unique = context?.getUnique() ?? undefined;
+    this._isNew = context?.getIsNew();
+    this.removeUmbControllerByAlias("inqivoDocumentKey");
+    this.removeUmbControllerByAlias("inqivoDocumentNew");
+    this.observe(context?.unique, unique => this._unique = unique ?? undefined, "inqivoDocumentKey");
+    this.observe(context?.isNew, isNew => this._isNew = isNew, "inqivoDocumentNew");
+  }
+  #bindParent() {
+    const context = this.#ownerDocument ? this.#ownerParent : this.#directParent;
+    this._parent = undefined;
+    this.removeUmbControllerByAlias("inqivoDocumentParent");
+    this.observe(context?.parent, parent => this._parent = parent?.entityType === "document" ? parent.unique ?? undefined : undefined,
+      "inqivoDocumentParent");
   }
   get #context() { return pickerContext(this._unique, this._isNew, this._parent); }
   get #identity() { return JSON.stringify([this.#context, this.value, this.readonly]); }
@@ -51,6 +97,7 @@ export class InqivoFormPickerElement extends UmbLitElement {
   }
   override disconnectedCallback() {
     this.#request?.abort(); this.#request = undefined; this.#modal?.abort(); this.#modal = undefined;
+    ++this.#contextGeneration;
     this.#signature = undefined; this._selected = undefined; this._error = ""; super.disconnectedCallback();
   }
   async #api(signal: AbortSignal) {

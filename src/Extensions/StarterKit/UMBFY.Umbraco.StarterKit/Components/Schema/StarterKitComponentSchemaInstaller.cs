@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Mvc.ViewComponents;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 using System.Data;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -66,6 +68,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
     private readonly ICoreScopeProvider? _scopes;
     private readonly IContentTypeCommonRepository? _commonContentTypes;
     private readonly AppCaches? _appCaches;
+    private readonly IViewComponentDescriptorCollectionProvider? _viewComponents;
 
     public StarterKitComponentSchemaInstaller(
         IContentTypeService contentTypes,
@@ -83,9 +86,11 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         ICoreScopeProvider? scopes = null,
         IContentTypeCommonRepository? commonContentTypes = null,
         AppCaches? appCaches = null,
-        IStarterKitContentTypeFreshness? freshness = null)
+        IStarterKitContentTypeFreshness? freshness = null,
+        IViewComponentDescriptorCollectionProvider? viewComponents = null)
     {
         _freshness = freshness;
+        _viewComponents = viewComponents;
         _contentTypes = contentTypes;
         _shortStringHelper = shortStringHelper;
         _folders = folders;
@@ -448,6 +453,11 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     skipped,
                     cancellationToken)
                 .ConfigureAwait(false);
+
+            if (InqivoFormIntegration.IsAvailable(_viewComponents) && dts.VariantPickers.ContainsKey(ComponentSchemaAliases.InqivoFormSettingsKey))
+            {
+                await EnsureInqivoFormAsync(dts, created, skipped, cancellationToken).ConfigureAwait(false);
+            }
 
             await EnsureElementCompositionsAsync(dts, buttonGroup, created, skipped, cancellationToken)
                 .ConfigureAwait(false);

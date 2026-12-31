@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Mvc.ViewComponents;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -33,7 +35,13 @@ public sealed class UmbfyOutputCachePolicy : IOutputCachePolicy
 
     private readonly IOptionsMonitor<StarterKitOptions> _options;
 
-    public UmbfyOutputCachePolicy(IOptionsMonitor<StarterKitOptions> options) => _options = options;
+    private readonly IViewComponentDescriptorCollectionProvider? _viewComponents;
+
+    public UmbfyOutputCachePolicy(IOptionsMonitor<StarterKitOptions> options, IViewComponentDescriptorCollectionProvider? viewComponents = null)
+    {
+        _options = options;
+        _viewComponents = viewComponents;
+    }
 
     ValueTask IOutputCachePolicy.CacheRequestAsync(OutputCacheContext context, CancellationToken cancellation)
     {
@@ -43,7 +51,9 @@ public sealed class UmbfyOutputCachePolicy : IOutputCachePolicy
             return ValueTask.CompletedTask;
         }
 
-        bool cacheable = IsCacheableRequest(context.HttpContext.Request, options) &&
+        // The independent publication store does not participate in Starter Kit's content cache eviction.
+        // Do not serve a previously cached empty/stale page or store visitor-specific form tokens.
+        bool cacheable = !InqivoFormIntegration.IsAvailable(_viewComponents) && IsCacheableRequest(context.HttpContext.Request, options) &&
                          context.HttpContext.User.Identity?.IsAuthenticated != true &&
                          !InPreview(context.HttpContext) &&
                          !context.HttpContext.Request.Query.ContainsKey(Themes.ThemePreviewStore.QueryKey);

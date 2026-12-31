@@ -97,7 +97,8 @@ public sealed partial class ComponentDesignTests
         Assert.Contains(ComponentSchemaAliases.InstagramFeedSettingsKey, keys);
         Assert.Contains(ComponentSchemaAliases.HtmlEmbedSettingsKey, keys);
         Assert.Contains(ComponentSchemaAliases.SiteMapSettingsKey, keys);
-        Assert.Equal(33, keys.Count); // 0.96: + Map & Location; 0.97: + Safe Embed, Code Block; 0.100: + Instagram Feed; 0.101: + HTML Embed; 0.102: + Site Map
+        Assert.Contains(ComponentSchemaAliases.InqivoFormSettingsKey, keys);
+        Assert.Equal(34, keys.Count); // INQ-08B: optional Inqivo Form
         Assert.Equal("Umbfy.StarterKit.PropertyEditorUi.ComponentDesigner", PropertyEditorCatalog.ComponentDesigner);
     }
 

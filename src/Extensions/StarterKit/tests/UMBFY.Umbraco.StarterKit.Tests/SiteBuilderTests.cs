@@ -487,6 +487,7 @@ public sealed class SiteBuilderTests
     public void SchemaInstaller_CoversEveryComponentWithSettings()
     {
         ComponentRegistry registry = Registry();
+        registry.Register(InqivoFormComponent.Instance);
         foreach ((string componentId, Guid settingsKey) in StarterKitComponentSchemaInstaller.ComponentSettings)
         {
             Assert.True(registry.TryGet(componentId, out IComponentDescriptor? component), componentId);

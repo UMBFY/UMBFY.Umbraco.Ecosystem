@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Html;
 using System.Net;
 using System.Text;
 using UMBFY.Umbraco.StarterKit.Components.Buttons;
@@ -35,6 +37,8 @@ public interface IMarketingMarkupRenderer
     /// <summary>Map &amp; Location (0.96); the default keeps custom implementations of this interface compiling.</summary>
     string RenderMap(MarketingRenderModel<MapContent> model) => string.Empty;
 
+    string RenderInqivoForm(MarketingRenderModel<InqivoFormContent> model, IHtmlContent form) => string.Empty;
+
     /// <summary>Safe Embed (0.97).</summary>
     string RenderEmbed(MarketingRenderModel<EmbedContent> model) => string.Empty;
     string RenderHtmlEmbed(MarketingRenderModel<HtmlEmbedContent> model) => string.Empty;
@@ -58,6 +62,24 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
     {
         _foundation = foundation;
         _links = links;
+    }
+
+    public string RenderInqivoForm(MarketingRenderModel<InqivoFormContent> model, IHtmlContent form)
+    {
+        // The only HTML passed here comes from the existing Inqivo Razor ViewComponent.
+        using StringWriter writer = new(CultureInfo.InvariantCulture);
+        form.WriteTo(writer, HtmlEncoder.Default);
+        string html = writer.ToString();
+        if (string.IsNullOrWhiteSpace(html))
+        {
+            return string.Empty;
+        }
+
+        InqivoFormContent content = model.Content;
+        StringBuilder sb = OpenSection(model, "inqivo-form", content.HeadingLevel,
+            content.Heading, content.Eyebrow, content.Description);
+        sb.Append("<div class=\"umbfy-inqivo-form__body\">").Append(html).Append("</div>");
+        return Close(sb, model);
     }
 
     public string RenderFeatureGrid(MarketingRenderModel<FeatureGridContent> model)

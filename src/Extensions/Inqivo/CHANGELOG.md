@@ -2,6 +2,8 @@
 
 ## Unreleased — V1 foundation (0.1.0-alpha.1)
 
+- INQ-08B: Optional Starter Kit Inqivo Form Block Grid section using the native published-form picker and Razor renderer, shared Intro/Outro and styling, without a sibling dependency. Additive schema, existing Contact Form preserved, fail-closed unavailable placements, cache bypass and dual-channel browser coverage. No delivery or retention.
+
 - INQ-08A: Native single-form content property picker using the plain-string schema, current published name search and validation in native site scope, confirmation for removing a placement, independent Razor rendering. No new database schema, Inqivo management/submission grants, Starter Kit integration, workflow delivery or retention.
 
 - INQ-07C: Site-scoped lead ownership, manual UTC follow-up filters, private notes, extended metadata-only timeline and transactional deletion audit. No automated reminders or external delivery.

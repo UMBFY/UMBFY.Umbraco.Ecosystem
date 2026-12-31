@@ -4,6 +4,7 @@ on:
     branches: [feature/inqivo, develop]
     paths:
       - 'src/Extensions/Inqivo/**'
+      - 'src/Extensions/StarterKit/**'
       - 'src/Extensions/Hub/**'
       - 'src/Platform/UMBFY.Umbraco.Web/**'
       - 'src/Shared/**'
@@ -87,6 +88,7 @@ jobs:
             ${{ runner.temp }}/inqivo-evidence/locks/
             ${{ runner.temp }}/inqivo-evidence/screenshots/
             ${{ runner.temp }}/inqivo-evidence/summary/
+            ${{ runner.temp }}/inqivo-evidence/test-results/**/error-context.md
             ${{ runner.temp }}/inqivo-evidence/logs/
             ${{ runner.temp }}/inqivo-evidence/seed.json
           if-no-files-found: warn

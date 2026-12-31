@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.AspNetCore.Html;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Mvc.ViewComponents;
 using Microsoft.Extensions.DependencyInjection;
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Components.Links;
@@ -190,6 +191,10 @@ public static class UmbfyHtmlHelperExtensions
         sb.Append("<link rel=\"icon\" href=\"").Append(E(faviconHref)).Append("\" />\n");
         sb.Append("<link rel=\"stylesheet\" href=\"").Append(ComponentsStylesheet).Append("\" />\n");
         sb.Append("<link rel=\"stylesheet\" href=\"").Append(IconsStylesheet).Append("\" />\n");
+        if (InqivoFormIntegration.IsAvailable(html.ViewContext.HttpContext.RequestServices.GetService<IViewComponentDescriptorCollectionProvider>()))
+        {
+            sb.Append("<link rel=\"stylesheet\" href=\"").Append(InqivoFormIntegration.Stylesheet).Append("\" />\n");
+        }
 
         // #438: stylesheets of the registered layouts this page rendered — the view body runs before the layout, so
         // the set is complete here. One link per file, ordered by layout id, and last of the stylesheets, so a
