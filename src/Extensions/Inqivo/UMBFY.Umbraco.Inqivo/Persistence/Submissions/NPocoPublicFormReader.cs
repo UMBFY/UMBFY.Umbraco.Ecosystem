@@ -21,11 +21,17 @@ INNER JOIN {InqivoPersistenceConstants.FormTableName} f ON f.id = v.formId
 WHERE f.id = @0 AND f.siteRootKey = @1 AND f.archivedUtc IS NULL AND f.publishedVersionNumber = v.versionNumber
 AND v.versionNumber > 0", formId, site.SiteRootKey));
         scope.Complete();
-        if (version is null || version.Id == Guid.Empty
+        return ReadPublication(version);
+    }
+
+    // Shared with the authenticated picker: corrupt or unsupported publications are never selectable.
+    internal static PublicFormPublication? ReadPublication(InqivoFormVersionDto? version)
+    {
+        if (version is null || version.Id == Guid.Empty || version.FormId == Guid.Empty || version.VersionNumber < 1
             || !FormDefinitionCodec.TryRead(version.SchemaVersion, version.DefinitionJson, out FormDefinition? definition)
             || FormDefinitionValidator.Validate(version.DisplayName, definition, publishing: true).Count != 0)
             return null;
 
-        return new(formId, version.Id, version.DisplayName, definition!);
+        return new(version.FormId, version.Id, version.DisplayName, definition!);
     }
 }

@@ -23,6 +23,8 @@ public sealed class InqivoComposer : IComposer
         ArgumentNullException.ThrowIfNull(builder);
         builder.Services.AddInqivoFoundation();
         builder.Services.TryAddScoped<IFormSiteAccessResolver, FormSiteAccessResolver>();
+        builder.Services.TryAddScoped<FormPickerAccessResolver>();
+        builder.Services.TryAddScoped<NPocoFormPickerStore>();
         builder.Services.TryAddScoped<IFormStore, NPocoFormStore>();
         builder.Services.TryAddScoped<FormService>();
         // Metadata-only action declarations: no executor, hosted worker, or external delivery.

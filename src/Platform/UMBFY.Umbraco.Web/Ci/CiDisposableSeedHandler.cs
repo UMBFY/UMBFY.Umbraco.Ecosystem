@@ -238,7 +238,9 @@ public sealed partial class CiDisposableSeedHandler
         if (CiDisposableConfiguration.IsEnabled && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("UMBFY_CI_INQIVO_EDITOR_PASSWORD")))
         {
             markup = markup.Replace("</head>", """
-                @if (System.Guid.TryParse(Context.Request.Query["inqivoForm"].ToString(), out _))
+                @if (System.Guid.TryParse(Context.Request.Query["inqivoForm"].ToString(), out _)
+                    || System.Guid.TryParseExact(Model.Value<string>("inqivoForm"), "D", out _)
+                    || System.Guid.TryParseExact(Model.Value<string>("inqivoFormSecondary"), "D", out _))
                 {
                     <link rel="stylesheet" href="/App_Plugins/UMBFY.Inqivo/public-form.css" />
                     <style>
@@ -254,6 +256,14 @@ public sealed partial class CiDisposableSeedHandler
                 @if (System.Guid.TryParse(Context.Request.Query["inqivoForm"].ToString(), out var formId))
                 {
                     @await Component.InvokeAsync("InqivoForm", new { formId, instance = "ci-contact" })
+                }
+                @if (System.Guid.TryParseExact(Model.Value<string>("inqivoForm"), "D", out var selectedForm))
+                {
+                    @await Component.InvokeAsync("InqivoForm", new { formId = selectedForm, instance = "ci-picker-primary" })
+                }
+                @if (System.Guid.TryParseExact(Model.Value<string>("inqivoFormSecondary"), "D", out var secondaryForm))
+                {
+                    @await Component.InvokeAsync("InqivoForm", new { formId = secondaryForm, instance = "ci-picker-secondary" })
                 }
                 </main>
                 """, StringComparison.Ordinal);
@@ -295,6 +305,14 @@ public sealed partial class CiDisposableSeedHandler
         };
         documentType.AddPropertyType(TextProperty(text, "title", "Title", 0), "content", "Content");
         documentType.AddPropertyType(TextProperty(text, "summary", "Summary", 1), "content", "Content");
+#if UMBFY_INQIVO_PREVIEW
+        if (CiDisposableConfiguration.IsEnabled && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("UMBFY_CI_INQIVO_EDITOR_PASSWORD")))
+        {
+            IDataType picker = await EnsureInqivoPickerDataTypeAsync().ConfigureAwait(false);
+            documentType.AddPropertyType(TextProperty(picker, "inqivoForm", "Inqivo form", 2), "content", "Content");
+            documentType.AddPropertyType(TextProperty(picker, "inqivoFormSecondary", "Second Inqivo form", 3), "content", "Content");
+        }
+#endif
         documentType.AllowedTemplates = [template];
         documentType.SetDefaultTemplate(template);
         documentType.AllowedContentTypes =
@@ -309,6 +327,25 @@ public sealed partial class CiDisposableSeedHandler
             throw new InvalidOperationException($"CI document type create failed: {created.Result}");
         }
     }
+
+#if UMBFY_INQIVO_PREVIEW
+    private async Task<IDataType> EnsureInqivoPickerDataTypeAsync()
+    {
+        Guid key = Guid.Parse("c1d1a002-0000-4000-8000-000000000020");
+        IDataType? existing = await _dataTypes.GetAsync(key).ConfigureAwait(false);
+        if (existing is not null) return existing;
+        IDataEditor editor = _editors.FirstOrDefault(candidate => candidate.Alias == "Umbraco.Plain.String")
+            ?? throw new InvalidOperationException("CI requires the plain string property editor.");
+        var dataType = new DataType(editor, _serializer, Constants.System.Root)
+        {
+            Key = key, Name = "CI Inqivo Form Picker", DatabaseType = ValueStorageType.Nvarchar,
+            EditorUiAlias = "UMBFY.Inqivo.PropertyEditorUi.FormPicker",
+        };
+        var created = await LockedAsync(() => _dataTypes.CreateAsync(dataType, Constants.Security.SuperUserKey)).ConfigureAwait(false);
+        if (!created.Success || created.Result is null) throw new InvalidOperationException($"CI picker data type creation failed: {created.Status}");
+        return created.Result;
+    }
+#endif
 
     private PropertyType TextProperty(IDataType text, string alias, string name, int sortOrder) =>
         new(_shortStringHelper, text, alias)

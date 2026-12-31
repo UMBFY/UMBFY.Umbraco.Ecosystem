@@ -11,6 +11,7 @@ using UMBFY.Umbraco.Inqivo.Domain.Submissions;
 using UMBFY.Umbraco.Inqivo.Domain.Workflows;
 using UMBFY.Umbraco.Inqivo.Persistence;
 using UMBFY.Umbraco.Inqivo.Persistence.Dtos;
+using UMBFY.Umbraco.Inqivo.Persistence.Forms;
 using UMBFY.Umbraco.Inqivo.Persistence.Leads;
 using UMBFY.Umbraco.Inqivo.Persistence.Submissions;
 using UMBFY.Umbraco.Inqivo.Persistence.Workflows;
@@ -1316,6 +1317,115 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
     }
 
     [Fact]
+    public async Task Picker_RequiresNativeContentEditorAccess_WithoutInqivoManagementPermission()
+    {
+        IShortStringHelper strings = host.Get<IShortStringHelper>();
+        string alias = "inqivoPicker" + Guid.NewGuid().ToString("N");
+        var type = new ContentType(strings, Constants.System.Root)
+        {
+            Key = Guid.NewGuid(), Alias = alias, Name = "Picker site", AllowedAsRoot = true,
+        };
+        var typeCreated = await host.Get<IContentTypeService>().CreateAsync(type, Constants.Security.SuperUserKey);
+        Assert.True(typeCreated.Success, typeCreated.Result.ToString());
+        IContentService content = host.Get<IContentService>();
+        IContent root = content.Create("Picker Site A", Constants.System.Root, alias);
+        IContent foreign = content.Create("Picker Site B", Constants.System.Root, alias);
+        Assert.True(content.Save(root).Success);
+        Assert.True(content.Save(foreign).Success);
+        IContent page = content.Create("Page", root.Id, alias);
+        Assert.True(content.Save(page).Success);
+
+        IUser editor = await CreateEditorAsync(root.Id, hasSection: false, canBrowse: true, canUpdate: true, canCreate: true);
+        IUser readOnly = await CreateEditorAsync(root.Id, hasSection: false, canBrowse: true);
+        IUser subtreeEditor = await CreateEditorAsync(page.Id, hasSection: false, canBrowse: true, canUpdate: true, canCreate: true);
+        IUser inqivoOnly = await CreateEditorAsync(root.Id, hasSection: true, canBrowse: true, canUpdate: true, hasContentSection: false);
+        var accessor = new TestSecurityAccessor(editor);
+        var resolver = new FormPickerAccessResolver(accessor, content, host.Get<IEntityService>(), host.Get<AppCaches>(),
+            host.Get<IContentPermissionService>());
+        var existing = new FormPickerContext(page.Key, null);
+        var create = new FormPickerContext(null, root.Key);
+        FormSiteAccess access = Assert.IsType<FormSiteAccess>(await resolver.ResolveAsync(existing));
+        Assert.Equal(root.Key, access.SiteRootKey);
+        Assert.Equal(editor.Key, access.ActorKey);
+        Assert.Equal(access, await resolver.ResolveAsync(create));
+        Assert.Null(await resolver.ResolveAsync(new(foreign.Key, null)));
+        Assert.Null(await resolver.ResolveAsync(new(null, foreign.Key)));
+        Assert.Null(await resolver.ResolveAsync(new(page.Key, root.Key)));
+        Assert.Null(await resolver.ResolveAsync(new(null, null)));
+        Assert.Null(await resolver.ResolveAsync(new(Guid.NewGuid(), null)));
+
+        var formAccess = new FormSiteAccessResolver(accessor, host.Get<IEntityService>(), host.Get<AppCaches>(),
+            host.Get<IContentPermissionService>());
+        Assert.Null(await formAccess.ResolveAsync(root.Key));
+        accessor.BackOfficeSecurity = new TestSecurity(readOnly);
+        Assert.Null(await resolver.ResolveAsync(existing));
+        Assert.Null(await resolver.ResolveAsync(create));
+        accessor.BackOfficeSecurity = new TestSecurity(subtreeEditor);
+        Assert.Null(await resolver.ResolveAsync(existing));
+        accessor.BackOfficeSecurity = new TestSecurity(inqivoOnly);
+        Assert.Null(await resolver.ResolveAsync(existing));
+        accessor.BackOfficeSecurity = null;
+        Assert.Null(await resolver.ResolveAsync(existing));
+    }
+
+    [Fact]
+    public void Picker_SearchAndResolveReturnOnlyValidCurrentPublishedNamesWithinTheResolvedSite()
+    {
+        FormSiteAccess access = NewAccess();
+        FormSiteAccess foreign = NewAccess();
+        FormDefinition definition = SubmissionDefinition();
+        using IServiceScope services = host.Services.CreateScope();
+        IFormStore forms = services.ServiceProvider.GetRequiredService<IFormStore>();
+        var picker = services.ServiceProvider.GetRequiredService<NPocoFormPickerStore>();
+        Guid id = Success(forms.Create(access, "Published 100%_Example", definition)).Summary.Id;
+        Guid unpublished = Success(forms.Create(access, "Published draft only", definition)).Summary.Id;
+        Guid other = Success(forms.Create(foreign, "Published foreign", definition)).Summary.Id;
+        Guid archived = Success(forms.Create(access, "Published archived", definition)).Summary.Id;
+        Guid corrupt = Success(forms.Create(access, "Published corrupt", definition)).Summary.Id;
+        Assert.Null(picker.Resolve(access, id));
+        foreach (var (scope, form) in new[] { (access, id), (foreign, other), (access, archived), (access, corrupt) })
+            _ = Success(forms.Publish(scope, form, 1));
+        _ = Success(forms.Archive(access, archived, 2));
+        _ = Success(forms.SaveDraft(access, id, 2, "Unpublished rename", definition));
+        using (IScope mutate = host.Get<IScopeProvider>().CreateScope())
+        {
+            mutate.Database.Execute("UPDATE umbfyInqivoFormVersion SET schemaVersion = 999 WHERE formId = @0", corrupt);
+            mutate.Complete();
+        }
+        var result = picker.Search(access, 1, 20, "published");
+        Assert.Equal(id, Assert.Single(result.Items).Id);
+        Assert.False(result.HasMore);
+        Assert.Equal("Published 100%_Example", picker.Resolve(access, id)!.DisplayName);
+        Assert.Equal(id, Assert.Single(picker.Search(access, 1, 20, "%_").Items).Id);
+        Assert.Empty(picker.Search(access, 1, 20, "Unpublished rename").Items);
+        Assert.Null(picker.Resolve(access, unpublished));
+        Assert.Null(picker.Resolve(access, other));
+        Assert.Null(picker.Resolve(access, archived));
+        Assert.Null(picker.Resolve(access, corrupt));
+        Assert.Null(picker.Resolve(foreign, id));
+        _ = Success(forms.Publish(access, id, 3));
+        Assert.Equal("Unpublished rename", picker.Resolve(access, id)!.DisplayName);
+        Assert.Empty(picker.Search(access, 1, 20, "100%_").Items);
+        Assert.Equal(id, Assert.Single(picker.Search(access, 1, 20, "unpublished rename").Items).Id);
+        Guid second = Success(forms.Create(access, "Z second", definition)).Summary.Id;
+        _ = Success(forms.Publish(access, second, 1));
+        var firstPage = picker.Search(access, 1, 1, "rename");
+        Assert.Single(firstPage.Items);
+        Assert.False(firstPage.HasMore);
+        Guid pageableA = Success(forms.Create(access, "Pageable A", definition)).Summary.Id;
+        Guid pageableB = Success(forms.Create(access, "Pageable B", definition)).Summary.Id;
+        _ = Success(forms.Publish(access, pageableA, 1));
+        _ = Success(forms.Publish(access, pageableB, 1));
+        var bounded = picker.Search(access, 1, 1, "Pageable");
+        Assert.True(bounded.HasMore);
+        Assert.Equal(pageableA, Assert.Single(bounded.Items).Id);
+        var last = picker.Search(access, 2, 1, "Pageable");
+        Assert.False(last.HasMore);
+        Assert.Equal(pageableB, Assert.Single(last.Items).Id);
+        Assert.Throws<ArgumentException>(() => picker.Search(access, 1, 26, ""));
+    }
+
+    [Fact]
     public void PublicReaderExposesOnlyCurrentPublicationWithinTheResolvedSite()
     {
         FormSiteAccess access = NewAccess();
@@ -2032,20 +2142,25 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         IdempotencyKey = Guid.NewGuid(), ValuesSchemaVersion = 1, ValuesJson = "[]", AcceptedUtc = DateTime.UtcNow,
     };
 
-    private async Task<IUser> CreateEditorAsync(int rootId, bool hasSection, bool canBrowse)
+    private async Task<IUser> CreateEditorAsync(int rootId, bool hasSection, bool canBrowse,
+        bool canUpdate = false, bool canCreate = false, bool hasContentSection = true)
     {
         string unique = Guid.NewGuid().ToString("N");
         string email = unique + "@example.invalid";
+        var permissions = new HashSet<string>();
+        if (canBrowse) permissions.Add(ActionBrowse.ActionLetter);
+        if (canUpdate) permissions.Add(ActionUpdate.ActionLetter);
+        if (canCreate) permissions.Add(ActionNew.ActionLetter);
         var group = new UserGroup(host.Get<IShortStringHelper>())
         {
             Key = Guid.NewGuid(),
             Name = "Inqivo test editor " + unique,
             Alias = "inqivoEditor" + unique,
             StartContentId = rootId,
-            Permissions = canBrowse ? new HashSet<string> { ActionBrowse.ActionLetter } : [],
+            Permissions = permissions,
             HasAccessToAllLanguages = true,
         };
-        group.AddAllowedSection(Constants.Applications.Content);
+        if (hasContentSection) group.AddAllowedSection(Constants.Applications.Content);
         if (hasSection)
             group.AddAllowedSection(InqivoConstants.SectionAlias);
 
