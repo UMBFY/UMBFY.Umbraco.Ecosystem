@@ -13,13 +13,15 @@ internal sealed class WorkflowEmailPolicy
     private readonly bool confirmation;
     private readonly string from;
 
-    private WorkflowEmailPolicy(string from, bool confirmation, string[] recipients)
+    private WorkflowEmailPolicy(Guid siteRootKey, string from, bool confirmation, string[] recipients)
     {
+        SiteRootKey = siteRootKey;
         this.from = from;
         this.confirmation = confirmation;
         this.recipients = recipients;
     }
 
+    internal Guid SiteRootKey { get; }
     internal bool HasAny => confirmation || recipients.Length > 0;
     internal static bool IsEmailAction(string alias) => alias is "confirmation-email" or "notification-email";
 
@@ -44,7 +46,7 @@ internal sealed class WorkflowEmailPolicy
             if (!IsAddress(entry.Value) || entry.GetChildren().Any() || !recipients.Add(entry.Value!))
                 return null;
         }
-        return new(from!, confirmation, recipients.ToArray());
+        return new(root, from!, confirmation, recipients.ToArray());
     }
 
     internal bool CanExecute(string alias) => alias switch

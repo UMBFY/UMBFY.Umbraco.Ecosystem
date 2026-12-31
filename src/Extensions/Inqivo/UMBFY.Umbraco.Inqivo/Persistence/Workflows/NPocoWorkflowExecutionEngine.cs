@@ -208,6 +208,8 @@ AND (leaseExpiresUtc IS NULL OR leaseExpiresUtc <= @4)", token, expires, work.Qu
     // Reserve dispatch under the same form fence as erasure. No network I/O while the fence is held.
     internal EmailPreparation PrepareEmail(WorkflowLease lease, WorkflowEmailPolicy policy)
     {
+        if (policy.SiteRootKey != lease.SiteRootKey)
+            return new(WorkflowProcessResult.LeaseLost);
         using IScope scope = scopeProvider.CreateScope();
         if (!LockForm(scope, lease.SiteRootKey, lease.FormId)
             || !TryReadClaim(scope, lease, out Work? work, out Plan? plan)

@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Configuration;
 using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
 using NPoco;
@@ -2098,6 +2097,10 @@ WHERE s.formId = @0 AND e.attemptCount = 0 AND e.status = 0 AND q.leaseToken IS 
         WorkflowEmailPolicy policy = Assert.IsType<WorkflowEmailPolicy>(
             WorkflowEmailPolicy.Read(EmailConfiguration(queued.Access.SiteRootKey), queued.Access.SiteRootKey, "forms@example.invalid"));
         WorkflowLease lease = Assert.IsType<WorkflowLease>(engine.TryClaimDue(queued.Access.SiteRootKey));
+        Guid foreign = Guid.NewGuid();
+        WorkflowEmailPolicy foreignPolicy = Assert.IsType<WorkflowEmailPolicy>(
+            WorkflowEmailPolicy.Read(EmailConfiguration(foreign), foreign, "forms@example.invalid"));
+        Assert.Null(engine.PrepareEmail(lease, foreignPolicy).Message);
         Assert.Null(engine.PrepareEmail(lease with { Token = Guid.NewGuid() }, policy).Message);
         Assert.NotNull(engine.PrepareEmail(lease, policy).Message);
         Assert.Null(engine.PrepareEmail(lease, policy).Message);

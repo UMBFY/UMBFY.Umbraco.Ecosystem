@@ -34,7 +34,7 @@ internal sealed class NativeWorkflowEmailTransport(IEmailSender sender, IOptions
             throw new InvalidOperationException("Inqivo email transport unavailable.");
 
         var native = new EmailMessage(message.From, message.To, null, null, null, message.Subject, message.Body, false, null);
-        await sender.SendAsync(native, "InqivoWorkflow", enableNotification: false).ConfigureAwait(false);
+        await sender.SendAsync(native, "InqivoWorkflow", enableNotification: false, expires: null).ConfigureAwait(false);
     }
 }
 
