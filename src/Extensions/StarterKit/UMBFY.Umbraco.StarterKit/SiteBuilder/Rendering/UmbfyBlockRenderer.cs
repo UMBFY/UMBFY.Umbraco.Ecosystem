@@ -166,6 +166,13 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
         }
 
         string alias = content.ContentType.Alias;
+        if (string.Equals(alias, ComponentSchemaAliases.InqivoFormContent, StringComparison.OrdinalIgnoreCase))
+        {
+            // Even an unavailable selection must not become a cached empty section.
+            Web.UmbfyOutputCachePolicy.DoNotStore(html.ViewContext.HttpContext);
+            html.ViewContext.HttpContext.Response.Headers.CacheControl = "private, no-store";
+        }
+
         if (_entitlements is { } entitlements && !entitlements.Current.AllowsElement(alias))
         {
             // 0.99: blocks of features outside the website's plan are hidden (the content is kept).

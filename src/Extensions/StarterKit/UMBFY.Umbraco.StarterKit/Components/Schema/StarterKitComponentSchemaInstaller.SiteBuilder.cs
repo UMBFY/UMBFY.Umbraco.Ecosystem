@@ -41,6 +41,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (StarterKitConstants.ProcessComponentId, ComponentSchemaAliases.ProcessSettingsKey),
         (StarterKitConstants.CountdownComponentId, ComponentSchemaAliases.CountdownSettingsKey),
         (StarterKitConstants.MapComponentId, ComponentSchemaAliases.MapSettingsKey),
+        (StarterKitConstants.InqivoFormComponentId, ComponentSchemaAliases.InqivoFormSettingsKey),
         (StarterKitConstants.EmbedComponentId, ComponentSchemaAliases.EmbedSettingsKey),
         (StarterKitConstants.HtmlEmbedComponentId, ComponentSchemaAliases.HtmlEmbedSettingsKey),
         (StarterKitConstants.SiteMapComponentId, ComponentSchemaAliases.SiteMapSettingsKey),
@@ -599,6 +600,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (ComponentSchemaAliases.TeamContentKey, "Team", "People with photo, name and role.", "icon-users"),
         (ComponentSchemaAliases.ProcessContentKey, "Process", "Numbered steps for how it works.", "icon-ordered-list"),
         (ComponentSchemaAliases.CountdownContentKey, "Countdown", "Live countdown to a launch or event.", "icon-timer"),
+        (ComponentSchemaAliases.InqivoFormContentKey, "Inqivo Form", "Place a published Inqivo form from this website.", "icon-form"),
         (ComponentSchemaAliases.MapContentKey, "Map & Location", "A map with the address, opening hours and directions. Loads only when the visitor asks.", "icon-map-location"),
         (ComponentSchemaAliases.EmbedContentKey, "Safe Embed", "A booking widget, form or dashboard from an approved provider, in a sandboxed frame.", "icon-code"),
         (ComponentSchemaAliases.HtmlEmbedContentKey, "HTML Embed", "A provider's widget code (weather, reviews, booking), scripts included, in an isolated frame. Administrators only.", "icon-code"),
@@ -647,6 +649,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (ComponentSchemaAliases.ProcessSettingsKey, "Process Settings"),
         (ComponentSchemaAliases.CountdownSettingsKey, "Countdown Settings"),
         (ComponentSchemaAliases.MapSettingsKey, "Map & Location Settings"),
+        (ComponentSchemaAliases.InqivoFormSettingsKey, "Inqivo Form Settings"),
         (ComponentSchemaAliases.EmbedSettingsKey, "Safe Embed Settings"),
         (ComponentSchemaAliases.HtmlEmbedSettingsKey, "HTML Embed Settings"),
         (ComponentSchemaAliases.SiteMapSettingsKey, "Site Map Settings"),
@@ -991,7 +994,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
     private async Task ReconcileBlockGridAsync(IDataType blockGrid, List<string> created, CancellationToken cancellationToken)
     {
-        IDictionary<string, object> configuration = BlockGridLayout.BuildConfiguration(blockGrid.ConfigurationData);
+        IDictionary<string, object> configuration = BlockGridLayout.BuildConfiguration(blockGrid.ConfigurationData,
+            _contentTypes.Get(ComponentSchemaAliases.InqivoFormContentKey) is not null &&
+            _contentTypes.Get(ComponentSchemaAliases.InqivoFormSettingsKey) is not null);
         if (BlockGridLayout.IsEquivalent(blockGrid.ConfigurationData, configuration))
         {
             return;

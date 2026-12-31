@@ -1,4 +1,5 @@
 using System.Reflection;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 using System.Security.Cryptography;
 using System.Text;
 using UMBFY.Umbraco.StarterKit.Components;
@@ -81,11 +82,12 @@ public sealed class StarterKitSchemaStartupHandler :
     /// steps run once on upgrade. 0.70: before, only the constants counted, and sites already on 0.67+ never ran the
     /// 0.68 / 0.69 schema changes. Every step is idempotent, so re-running on a release that changed nothing is safe.
     /// </summary>
-    public static string CurrentStamp(StarterKitOptions options, IEnumerable<CustomComponentVariant>? customLayouts = null) =>
+    public static string CurrentStamp(StarterKitOptions options, IEnumerable<CustomComponentVariant>? customLayouts = null, bool includeInqivo = false) =>
         ComponentSchemaAliases.SchemaInstallerVersion + "|" + SiteBuilderAliases.SchemaVersion + "|" + PackageVersion +
         CustomLayoutStamp(customLayouts) +
         (options.InstallDemoDocumentTypes ? "|demo" : string.Empty) +
-        (options.Multilingual.Enabled ? "|multilingual" : string.Empty);
+        (options.Multilingual.Enabled ? "|multilingual" : string.Empty) +
+        (includeInqivo ? InqivoFormIntegration.SchemaStamp : string.Empty);
 
     /// <summary>
     /// 0.104 (#438): the layouts a developer registered are part of the stamp, so adding or removing one re-runs

@@ -1,4 +1,6 @@
 using System.Reflection;
+using Microsoft.AspNetCore.Mvc.ViewComponents;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -71,6 +73,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
     private readonly IEnumerable<ICustomComponentVariantProvider> _customLayouts;
     private readonly IUmbracoContextFactory _umbracoContexts;
     private readonly ILogger<StarterKitSchemaUpgrader> _logger;
+    private readonly IViewComponentDescriptorCollectionProvider? _viewComponents;
 
     public StarterKitSchemaUpgrader(
         IOptions<StarterKitOptions> options,
@@ -86,7 +89,8 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
         INativeThemeBackfill nativeTheme,
         IEnumerable<ICustomComponentVariantProvider> customLayouts,
         IUmbracoContextFactory umbracoContexts,
-        ILogger<StarterKitSchemaUpgrader> logger)
+        ILogger<StarterKitSchemaUpgrader> logger,
+        IViewComponentDescriptorCollectionProvider? viewComponents = null)
     {
         _options = options;
         _runtime = runtime;
@@ -102,6 +106,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
         _customLayouts = customLayouts;
         _umbracoContexts = umbracoContexts;
         _logger = logger;
+        _viewComponents = viewComponents;
     }
 
     private IEnumerable<CustomComponentVariant> Layouts() => _customLayouts.SelectMany(p => p.GetVariants());
@@ -116,7 +121,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
             return false;
         }
 
-        return !string.Equals(_keyValues.GetValue(SchemaStampKey), CurrentStamp(options, Layouts()), StringComparison.Ordinal) ||
+        return !string.Equals(_keyValues.GetValue(SchemaStampKey), CurrentStamp(options, Layouts(), InqivoFormIntegration.IsAvailable(_viewComponents)), StringComparison.Ordinal) ||
                !string.Equals(_keyValues.GetValue(WebsiteSettingsStampKey), WebsiteSettingsComplete, StringComparison.Ordinal) ||
                !string.Equals(_keyValues.GetValue(ConfigurationFoldersStampKey), ConfigurationFoldersComplete, StringComparison.Ordinal) ||
                !string.Equals(_keyValues.GetValue(HeaderFooterNodesStampKey), HeaderFooterNodesComplete, StringComparison.Ordinal) ||
@@ -130,7 +135,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
     public SchemaUpgradeStatus GetStatus()
     {
         StarterKitOptions options = _options.Value;
-        string expected = CurrentStamp(options, Layouts());
+        string expected = CurrentStamp(options, Layouts(), InqivoFormIntegration.IsAvailable(_viewComponents));
         string? stored = _keyValues.GetValue(SchemaStampKey);
         return new SchemaUpgradeStatus(
             PackageVersion(),
@@ -149,7 +154,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
 
     public async Task<SchemaUpgradeRun> RunAsync(bool force, CancellationToken cancellationToken = default)
     {
-        string stamp = CurrentStamp(_options.Value, Layouts());
+        string stamp = CurrentStamp(_options.Value, Layouts(), InqivoFormIntegration.IsAvailable(_viewComponents));
         if (!CanRunHere)
         {
             return new SchemaUpgradeRun(DateTimeOffset.UtcNow, false, stamp, 0,

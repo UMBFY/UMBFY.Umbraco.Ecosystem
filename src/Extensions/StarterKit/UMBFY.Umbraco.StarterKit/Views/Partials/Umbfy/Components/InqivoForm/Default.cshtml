@@ -1,0 +1,14 @@
+@model UMBFY.Umbraco.StarterKit.Components.Marketing.MarketingRenderModel<UMBFY.Umbraco.StarterKit.Components.Marketing.InqivoFormContent>
+@{
+    var renderer = Context.RequestServices.GetService(typeof(UMBFY.Umbraco.StarterKit.Components.Marketing.IMarketingMarkupRenderer))
+        as UMBFY.Umbraco.StarterKit.Components.Marketing.IMarketingMarkupRenderer;
+}
+@if (Model.Content.Preview)
+{
+    <div class="umbfy-preview-note" role="note">Inqivo Form: view the published page to see the live form.</div>
+}
+else if (renderer is not null)
+{
+    var form = await Component.InvokeAsync("InqivoForm", new { formId = Model.Content.FormId, instance = Model.Content.Instance });
+    @Html.Raw(renderer.RenderInqivoForm(Model, form))
+}

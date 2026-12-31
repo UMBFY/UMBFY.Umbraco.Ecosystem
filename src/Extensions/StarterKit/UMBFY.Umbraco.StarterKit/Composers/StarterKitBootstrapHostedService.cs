@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Mvc.ViewComponents;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -20,6 +22,7 @@ public sealed class StarterKitBootstrapHostedService : IHostedService
     private readonly CustomLayoutStylesheets _layoutStylesheets;
     private readonly ILogger<StarterKitBootstrapHostedService> _logger;
     private readonly IOptions<StarterKitOptions> _options;
+    private readonly IViewComponentDescriptorCollectionProvider? _viewComponents;
 
     public StarterKitBootstrapHostedService(
         IThemeRegistry themeRegistry,
@@ -28,7 +31,8 @@ public sealed class StarterKitBootstrapHostedService : IHostedService
         IEnumerable<ICustomComponentVariantProvider> variantProviders,
         CustomLayoutStylesheets layoutStylesheets,
         ILogger<StarterKitBootstrapHostedService> logger,
-        IOptions<StarterKitOptions> options)
+        IOptions<StarterKitOptions> options,
+        IViewComponentDescriptorCollectionProvider? viewComponents = null)
     {
         _themeRegistry = themeRegistry;
         _componentRegistry = componentRegistry;
@@ -37,6 +41,7 @@ public sealed class StarterKitBootstrapHostedService : IHostedService
         _layoutStylesheets = layoutStylesheets;
         _logger = logger;
         _options = options;
+        _viewComponents = viewComponents;
     }
 
     public Task StartAsync(CancellationToken cancellationToken)
@@ -62,6 +67,11 @@ public sealed class StarterKitBootstrapHostedService : IHostedService
         IComponentRegistry registry = Extended();
         FoundationComponentRegistration.RegisterAll(registry);
         MarketingComponentRegistration.RegisterAll(registry);
+        if (InqivoFormIntegration.IsAvailable(_viewComponents) &&
+            !registry.TryGet(InqivoFormComponent.Instance.Id, out _))
+        {
+            registry.Register(InqivoFormComponent.Instance);
+        }
 
         return Task.CompletedTask;
     }

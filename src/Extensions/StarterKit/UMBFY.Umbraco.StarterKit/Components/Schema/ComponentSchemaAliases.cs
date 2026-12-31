@@ -78,6 +78,9 @@ public static class ComponentSchemaAliases
     public const string ProcessSettings = "umbfyProcessSettings";
     public const string CountdownContent = "umbfyCountdown";
     public const string CountdownSettings = "umbfyCountdownSettings";
+    public const string InqivoFormContent = "umbfyInqivoForm";
+    public const string InqivoFormSettings = "umbfyInqivoFormSettings";
+    public const string InqivoFormProperty = "inqivoForm";
     public const string MapContent = "umbfyMap";
     public const string MapSettings = "umbfyMapSettings";
     public const string EmbedContent = "umbfyEmbed";
@@ -203,6 +206,10 @@ public static class ComponentSchemaAliases
     public static readonly Guid CountdownSettingsKey = Guid.Parse("a1000001-0007-4000-8000-00000000002d");
 
     // 0.96 Map & Location.
+    public static readonly Guid InqivoFormContentKey = Guid.Parse("a1000001-0007-4000-8000-000000000054");
+    public static readonly Guid InqivoFormSettingsKey = Guid.Parse("a1000001-0007-4000-8000-000000000055");
+    public static readonly Guid InqivoFormPickerKey = Guid.Parse("63780c56-7d8d-417f-a82c-a5740481a9dd");
+
     public static readonly Guid MapContentKey = Guid.Parse("a1000001-0007-4000-8000-000000000043");
     public static readonly Guid MapSettingsKey = Guid.Parse("a1000001-0007-4000-8000-000000000044");
 

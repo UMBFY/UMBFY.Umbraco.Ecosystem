@@ -1368,3 +1368,70 @@ test("native content editor selects published forms without Inqivo management pe
     await visitorContext.close();
   }
 });
+
+
+test("Starter Kit grid uses native Inqivo picker and secure published renderer", async ({ page, browser }, testInfo) => {
+  const seed = await readSeed();
+  const publishedName = "Grid placement proof";
+  await login(page, scenarioEditor(seed, "allowed"));
+  const created = await management<FormDraft>(page, "/" + seed.homeKey, "POST", { displayName: publishedName, templateKey: "contact" });
+  expect(created.status).toBe(201);
+  const formPath = "/" + seed.homeKey + "/" + created.body!.summary.id;
+  expect((await management(page, formPath + "/publish", "POST", { expectedRevision: 1 })).status).toBe(200);
+  const editorContext = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL, viewport: { width: 1440, height: 900 } });
+  const visitorContext = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL, viewport: { width: 1440, height: 900 } });
+  try {
+    const editor = await editorContext.newPage();
+    await login(editor, scenarioEditor(seed, "denied"));
+    await openDocument(editor, seed.articleKey);
+    const grid = editor.locator('[data-mark="property:inqivoBlocks"]');
+    await expect(grid).toBeVisible();
+    const blocks = grid.getByText(/Inqivo Form:/);
+    await expect(blocks).toHaveCount(2);
+    for (let index = 0; index < 2; index++) {
+      await blocks.nth(index).click();
+      const property = editor.locator('[data-mark="property:inqivoForm"]').getByTestId("inqivo-form-picker").last();
+      await expect(property).toBeVisible();
+      await property.getByRole("button", { name: "Select form", exact: true }).click();
+      const sidebar = editor.getByTestId("inqivo-form-picker-sidebar");
+      await expect(sidebar).toBeVisible();
+      await sidebar.getByRole("searchbox", { name: "Search published forms" }).fill(publishedName);
+      await sidebar.getByRole("button", { name: "Search", exact: true }).click();
+      await sidebar.getByRole("button", { name: publishedName, exact: true }).click();
+      await editor.getByRole("button", { name: "Choose form", exact: true }).click();
+      await expect(property).toContainText(publishedName);
+      if (index === 0) await capture(editor, testInfo, "inqivo-starterkit-block-editor");
+      await editor.getByRole("button", { name: "Submit", exact: true }).click();
+      await expect(editor.getByRole("button", { name: "Submit", exact: true })).toHaveCount(0);
+    }
+    await editor.getByRole("button", { name: /save and publish/i }).click();
+
+    const visitor = await visitorContext.newPage();
+    const regions = visitor.locator(".umbfy-inqivo-form__body .inqivo-form");
+    await expect.poll(async () => {
+      await visitor.goto("/ci-article/");
+      return regions.count();
+    }, { timeout: 30_000 }).toBe(2);
+    const response = await visitor.goto("/ci-article/");
+    expect(response?.headers()["cache-control"]).toContain("no-store");
+    await expect(regions.getByRole("heading", { name: publishedName })).toHaveCount(2);
+    const ids = await regions.getByLabel("Name", { exact: false }).evaluateAll(nodes => nodes.map(node => node.id));
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).not.toEqual(ids[1]);
+    await capture(visitor, testInfo, "inqivo-starterkit-public-blocks");
+    const second = regions.nth(1);
+    await second.getByLabel("Name", { exact: false }).fill("Grid CI Example");
+    await second.getByLabel("Email", { exact: false }).fill("grid-ci@example.invalid");
+    await second.getByLabel("Message", { exact: false }).fill("Synthetic grid placement test");
+    await Promise.all([visitor.waitForNavigation(), second.locator("button[type=submit]").click()]);
+    await expect(second.getByRole("status")).toBeVisible();
+    await expect(regions.nth(0).locator("form")).toBeVisible();
+    expect((await management(page, formPath + "/archive", "POST", { expectedRevision: 2 })).status).toBe(200);
+    await visitor.goto("/ci-article/");
+    await expect(regions).toHaveCount(0);
+    await expect(visitor.locator(".umbfy-inqivo-form__body")).toHaveCount(0);
+  } finally {
+    await editorContext.close();
+    await visitorContext.close();
+  }
+});

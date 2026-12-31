@@ -101,6 +101,10 @@ public static class BlockGridLayout
         new(ComponentSchemaAliases.HtmlEmbedContentKey, ComponentSchemaAliases.HtmlEmbedSettingsKey, WithHeading("HTML Embed"), SiteBuilderAliases.GroupMediaKey, Thumbnail: "html-embed"),
     ];
 
+    private static readonly BlockDefinition InqivoBlock = new(
+        ComponentSchemaAliases.InqivoFormContentKey, ComponentSchemaAliases.InqivoFormSettingsKey,
+        WithHeading("Inqivo Form"), SiteBuilderAliases.GroupConversionKey, Thumbnail: "contact-form");
+
     private static string WithHeading(string prefix) =>
         prefix + ": " + global::UMBFY.Umbraco.StarterKit.Components.HeadingValue.LabelExpression;
 
@@ -117,8 +121,12 @@ public static class BlockGridLayout
     /// Builds the full configuration, keeping blocks the site added that are not package-owned.
     /// </summary>
     public static IDictionary<string, object> BuildConfiguration(IDictionary<string, object>? existing) =>
+        BuildConfiguration(existing, includeInqivo: false);
+
+    internal static IDictionary<string, object> BuildConfiguration(IDictionary<string, object>? existing, bool includeInqivo) =>
         BlockGridConfigurationBuilder.Build(
-            Blocks.Select(ToGridBlock).ToArray(),
+            (includeInqivo ? Blocks.Append(InqivoBlock) : Blocks)
+                .Select(block => ToGridBlock(block, includeInqivo)).ToArray(),
             Groups,
             existing,
             "Add section or block");
@@ -127,14 +135,14 @@ public static class BlockGridLayout
     public static bool IsEquivalent(IDictionary<string, object>? existing, IDictionary<string, object> target) =>
         BlockGridConfigurationBuilder.IsEquivalent(existing, target);
 
-    private static GridBlock ToGridBlock(BlockDefinition block) => new(
+    private static GridBlock ToGridBlock(BlockDefinition block, bool includeInqivo) => new(
         block.ContentKey,
         block.SettingsKey,
         block.Label,
         block.GroupKey,
         AllowAtRoot: true,
         block.AllowInAreas,
-        (block.Areas ?? []).Select(a => new GridArea(a.Key, a.Alias, a.ColumnSpan, a.CreateLabel, a.ContentOnly ? ColumnContentKeys : [])).ToArray(),
+        (block.Areas ?? []).Select(a => new GridArea(a.Key, a.Alias, a.ColumnSpan, a.CreateLabel, a.ContentOnly ? (includeInqivo ? ColumnContentKeys.Append(InqivoBlock.ContentKey).ToArray() : ColumnContentKeys) : [])).ToArray(),
         block.EditorSize,
         BlockThumbnails.Url(block.Thumbnail));
 

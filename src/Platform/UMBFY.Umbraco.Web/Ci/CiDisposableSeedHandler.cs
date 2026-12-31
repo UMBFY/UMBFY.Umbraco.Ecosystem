@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using UMBFY.Umbraco.StarterKit.Components.Schema;
 using Microsoft.AspNetCore.Identity;
 using UMBFY.Umbraco.Collaboration;
 using UMBFY.Umbraco.ContentGuard;
@@ -71,6 +72,9 @@ public sealed partial class CiDisposableSeedHandler
     private readonly IBackOfficeUserManager _backOfficeUsers;
     private readonly ILanguageService _languages;
     private readonly IUserGroupService _userGroups;
+#if UMBFY_INQIVO_PREVIEW
+    private readonly IStarterKitComponentSchemaInstaller? _starterKitSchema;
+#endif
 
     public CiDisposableSeedHandler(
         IRuntimeState runtime,
@@ -85,7 +89,8 @@ public sealed partial class CiDisposableSeedHandler
         IConfigurationEditorJsonSerializer serializer,
         ICoreScopeProvider scopes,
         IUserService users,
-        IBackOfficeUserManager backOfficeUsers, ILanguageService languages, IUserGroupService userGroups)
+        IBackOfficeUserManager backOfficeUsers, ILanguageService languages, IUserGroupService userGroups,
+        IStarterKitComponentSchemaInstaller? starterKitSchema = null)
     {
         _runtime = runtime;
         _umbracoVersion = umbracoVersion;
@@ -102,6 +107,11 @@ public sealed partial class CiDisposableSeedHandler
         _backOfficeUsers = backOfficeUsers;
         _languages = languages;
         _userGroups = userGroups;
+#if UMBFY_INQIVO_PREVIEW
+        _starterKitSchema = starterKitSchema;
+#else
+        _ = starterKitSchema;
+#endif
     }
 
     /// <summary>
@@ -240,9 +250,10 @@ public sealed partial class CiDisposableSeedHandler
             markup = markup.Replace("</head>", """
                 @if (System.Guid.TryParse(Context.Request.Query["inqivoForm"].ToString(), out _)
                     || System.Guid.TryParseExact(Model.Value<string>("inqivoForm"), "D", out _)
-                    || System.Guid.TryParseExact(Model.Value<string>("inqivoFormSecondary"), "D", out _))
+                    || System.Guid.TryParseExact(Model.Value<string>("inqivoFormSecondary"), "D", out _) || Model.HasValue("inqivoBlocks"))
                 {
                     <link rel="stylesheet" href="/App_Plugins/UMBFY.Inqivo/public-form.css" />
+                    <link rel="stylesheet" href="/App_Plugins/UMBFY.StarterKit/umbfy-site.css" />
                     <style>
                         body { font-family: system-ui, sans-serif; line-height: 1.5; margin: 0; background: #f3f6f7; color: #18333b; }
                         main { box-sizing: border-box; max-width: 50rem; margin: 2.5rem auto; padding: clamp(1rem, 5vw, 2.5rem); background: white; border-radius: .75rem; }
@@ -264,6 +275,10 @@ public sealed partial class CiDisposableSeedHandler
                 @if (System.Guid.TryParseExact(Model.Value<string>("inqivoFormSecondary"), "D", out var secondaryForm))
                 {
                     @await Component.InvokeAsync("InqivoForm", new { formId = secondaryForm, instance = "ci-picker-secondary" })
+                }
+                @if (Model.HasValue("inqivoBlocks"))
+                {
+                    @await UMBFY.Umbraco.StarterKit.SiteBuilder.UmbfyHtmlHelperExtensions.UmbfyBlocksAsync(Html, Model, "inqivoBlocks")
                 }
                 </main>
                 """, StringComparison.Ordinal);
@@ -311,6 +326,21 @@ public sealed partial class CiDisposableSeedHandler
             IDataType picker = await EnsureInqivoPickerDataTypeAsync().ConfigureAwait(false);
             documentType.AddPropertyType(TextProperty(picker, "inqivoForm", "Inqivo form", 2), "content", "Content");
             documentType.AddPropertyType(TextProperty(picker, "inqivoFormSecondary", "Second Inqivo form", 3), "content", "Content");
+            // Use the actual package-owned grid, never a duplicate test-only element type.
+            if (_contentTypes.Get(ComponentSchemaAliases.InqivoFormContentKey) is null ||
+                await _dataTypes.GetAsync(ComponentSchemaAliases.DemoBlockGridDataTypeKey).ConfigureAwait(false) is null)
+            {
+                ComponentSchemaInstallationResult result = await (_starterKitSchema ??
+                    throw new InvalidOperationException("CI requires the Starter Kit schema installer."))
+                    .EnsureInstalledAsync(cancellationToken).ConfigureAwait(false);
+                if (!result.Success) throw new InvalidOperationException("CI Starter Kit schema install failed: " + string.Join("; ", result.Diagnostics));
+            }
+
+            IDataType grid = await _dataTypes.GetAsync(ComponentSchemaAliases.DemoBlockGridDataTypeKey).ConfigureAwait(false)
+                ?? throw new InvalidOperationException("CI requires the Starter Kit page grid.");
+            if (_contentTypes.Get(ComponentSchemaAliases.InqivoFormContentKey) is null)
+                throw new InvalidOperationException("CI requires the optional Inqivo Form element.");
+            documentType.AddPropertyType(TextProperty(grid, "inqivoBlocks", "Inqivo blocks", 4), "content", "Content");
         }
 #endif
         documentType.AllowedTemplates = [template];
@@ -386,6 +416,12 @@ public sealed partial class CiDisposableSeedHandler
 
         content.SetValue("title", title);
         content.SetValue("summary", summary);
+#if UMBFY_INQIVO_PREVIEW
+        if (key == ArticleKey && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("UMBFY_CI_INQIVO_EDITOR_PASSWORD")))
+        {
+            content.SetValue("inqivoBlocks", SavedInqivoBlocks());
+        }
+#endif
         OperationResult saved = await LockedAsync(() => Task.FromResult(_content.Save(content, Constants.Security.SuperUserId))).ConfigureAwait(false);
         if (!saved.Success)
         {
@@ -565,6 +601,30 @@ public sealed partial class CiDisposableSeedHandler
         if (!created.Success || created.Result is null) throw new InvalidOperationException($"CI block data type creation failed: {created.Status}");
         return created.Result;
     }
+
+#if UMBFY_INQIVO_PREVIEW
+    private static string SavedInqivoBlocks()
+    {
+        Guid[] keys = [Guid.NewGuid(), Guid.NewGuid()];
+        Guid[] settings = [Guid.NewGuid(), Guid.NewGuid()];
+        return JsonSerializer.Serialize(new
+        {
+            layout = new Dictionary<string, object[]> { ["Umbraco.BlockGrid"] = keys.Select((key, index) =>
+                (object)new { contentKey = key, settingsKey = settings[index], columnSpan = 12, rowSpan = 1, areas = Array.Empty<object>() }).ToArray() },
+            contentData = keys.Select(key => new
+            {
+                key, contentTypeKey = ComponentSchemaAliases.InqivoFormContentKey,
+                values = Array.Empty<object>(),
+            }),
+            settingsData = settings.Select(key => new
+            {
+                key, contentTypeKey = ComponentSchemaAliases.InqivoFormSettingsKey,
+                values = Array.Empty<object>(),
+            }),
+            expose = keys.Select(key => new { contentKey = key, culture = (string?)null, segment = (string?)null }),
+        });
+    }
+#endif
 
     private static string SavedBlocks(string editor, bool grid)
     {

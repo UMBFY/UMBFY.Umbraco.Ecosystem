@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc.ViewComponents;
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Components.Buttons;
 using UMBFY.Umbraco.StarterKit.Components.Marketing;
@@ -258,11 +259,13 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
         Instagram.IInstagramConnectionStore? instagramConnections = null,
         IOptions<StarterKitOptions>? options = null,
         Seo.IUmbfySitemap? sitemap = null,
-        Microsoft.AspNetCore.Http.IHttpContextAccessor? http = null)
+        Microsoft.AspNetCore.Http.IHttpContextAccessor? http = null,
+        IViewComponentDescriptorCollectionProvider? viewComponents = null)
     {
         _htmlEmbed = options?.Value.HtmlEmbed ?? new StarterKitHtmlEmbedOptions();
         _sitemap = sitemap;
         _http = http;
+        _viewComponents = viewComponents;
         _services = services;
         _markup = markup;
         _texts = texts;
@@ -279,6 +282,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
     private readonly Seo.IUmbfySitemap? _sitemap;
 
     private readonly Microsoft.AspNetCore.Http.IHttpContextAccessor? _http;
+    private readonly IViewComponentDescriptorCollectionProvider? _viewComponents;
 
     public IReadOnlyCollection<string> ContentTypeAliases { get; } =
     [
@@ -301,6 +305,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
         ComponentSchemaAliases.ProcessContent,
         ComponentSchemaAliases.CountdownContent,
         ComponentSchemaAliases.MapContent,
+        ComponentSchemaAliases.InqivoFormContent,
         ComponentSchemaAliases.EmbedContent,
         ComponentSchemaAliases.HtmlEmbedContent,
         ComponentSchemaAliases.SiteMapContent,
@@ -588,6 +593,8 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                            !(content.WhenEnded == "hide" && content.TargetUtc > DateTimeOffset.MinValue && content.TargetUtc <= DateTimeOffset.UtcNow),
                 _markup.RenderCountdown),
 
+            ComponentSchemaAliases.InqivoFormContent => MapInqivoForm(context, heading, headingLevel),
+
             ComponentSchemaAliases.MapContent => Build(context, StarterKitConstants.MapComponentId, "map",
                 () => new MapContent(
                     heading.Text,
@@ -773,6 +780,25 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
 
         static SiteMapLink Link(Seo.UmbfySitemapPage page) =>
             new(page.Title, page.Url, page.Description, page.Children.Select(Link).ToArray());
+    }
+
+    private UmbfyBlockView? MapInqivoForm(UmbfyBlockContext context, HeadingValue heading, int headingLevel)
+    {
+        if (!InqivoFormIntegration.IsAvailable(_viewComponents) ||
+            context.Render.CurrentPage is null ||
+            context.BlockKey == Guid.Empty ||
+            !Guid.TryParseExact(PublishedValues.Text(context.Content, ComponentSchemaAliases.InqivoFormProperty), "D", out Guid formId) ||
+            formId == Guid.Empty)
+        {
+            return null;
+        }
+
+        return Build(context, StarterKitConstants.InqivoFormComponentId, "inqivo-form",
+            () => new InqivoFormContent(formId, InqivoFormIntegration.Instance(context.BlockKey),
+                heading.Text, heading.Eyebrow, PublishedValues.Text(context.Content, "description"),
+                headingLevel, context.Render.IsPreview),
+            _ => true,
+            _ => string.Empty) is { } view ? view with { ViewFolder = "InqivoForm" } : null;
     }
 
     private UmbfyBlockView? Build<TContent>(
