@@ -93,7 +93,7 @@ export class InqivoWorkflowExecutionModalElement extends UmbModalBaseElement<Wor
     const detail = this._detail, execution = detail?.execution;
     return html`<umb-body-layout headline="Workflow execution">
       <div class="content" data-testid="inqivo-workflow-execution-sidebar">
-        <p class="muted">Read-only diagnostics. Delivery and automatic processing are disabled.</p>
+        <p class="muted">Read-only diagnostics. Email delivery outcomes may be uncertain; no manual retry is available.</p>
         ${this._loading ? html`<p role="status"><uui-loader></uui-loader> Loading execution…</p>` : nothing}
         ${this._error ? html`<p role="alert" class="alert">${this._error}</p>` : nothing}
         ${execution && detail ? html`

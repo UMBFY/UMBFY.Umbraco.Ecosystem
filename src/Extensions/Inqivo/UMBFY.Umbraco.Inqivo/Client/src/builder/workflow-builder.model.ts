@@ -4,6 +4,7 @@ export const WORKFLOW_ACTION_LIMIT = 20;
 export function workflowActionName(alias: string): string {
   switch (alias) {
     case "confirmation-email": return "Send confirmation email";
+    case "notification-email": return "Send notification email";
     case "create-lead": return "Create lead";
     default: return alias.replaceAll("-", " ");
   }

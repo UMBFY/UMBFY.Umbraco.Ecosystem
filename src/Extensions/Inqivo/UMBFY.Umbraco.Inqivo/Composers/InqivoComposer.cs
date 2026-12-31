@@ -29,9 +29,12 @@ public sealed class InqivoComposer : IComposer
         builder.Services.TryAddScoped<NPocoFormPickerStore>();
         builder.Services.TryAddScoped<IFormStore, NPocoFormStore>();
         builder.Services.TryAddScoped<FormService>();
-        // Metadata-only action declarations are not executable. INQ-08C ships no executable action.
+        // Declarations and execution policy are separate; email requires explicit host opt-in.
         builder.Services.TryAddEnumerable(Microsoft.Extensions.DependencyInjection.ServiceDescriptor.Scoped<IWorkflowActionProvider, ConfirmationEmailWorkflowDescriptor>());
         builder.Services.TryAddEnumerable(Microsoft.Extensions.DependencyInjection.ServiceDescriptor.Scoped<IWorkflowActionProvider, CreateLeadWorkflowDescriptor>());
+        builder.Services.TryAddEnumerable(Microsoft.Extensions.DependencyInjection.ServiceDescriptor.Scoped<IWorkflowActionProvider, NotificationEmailWorkflowDescriptor>());
+        builder.Services.TryAddScoped<IWorkflowEmailTransport, NativeWorkflowEmailTransport>();
+        builder.Services.TryAddScoped<WorkflowEmailDelivery>();
         builder.Services.TryAddScoped<WorkflowActionCatalog>();
         builder.Services.TryAddScoped<WorkflowMetadataExecutors>();
         builder.Services.TryAddScoped<NPocoWorkflowExecutionEngine>(services =>

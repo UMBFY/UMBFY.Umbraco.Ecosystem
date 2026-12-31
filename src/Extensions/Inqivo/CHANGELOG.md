@@ -2,6 +2,8 @@
 
 ## Unreleased — V1 foundation (0.1.0-alpha.1)
 
+- INQ-08D: opt-in native SMTP notification and confirmation email actions, host-only per-site recipients, immutable field mappings, fixed text, dispatch reservation outside transport I/O, terminal unknown outcomes and erasure-safe completion. Disabled by default; no webhook, operator retry, retention, schema, licensing or permission changes.
+
 - INQ-08C: opt-in, site-allowlisted background workflow processor using the existing fenced leases. Bounded rotating candidate pages, live-root validation, no attempt for a valid unavailable action, no executable actions shipped and disabled by default. No delivery, operator retry, automatic retention, schema or permission changes.
 
 - INQ-08B: Optional Starter Kit Inqivo Form Block Grid section using the native published-form picker and Razor renderer, shared Intro/Outro and styling, without a sibling dependency. Additive schema, existing Contact Form preserved, fail-closed unavailable placements, cache bypass and dual-channel browser coverage. No delivery or retention.

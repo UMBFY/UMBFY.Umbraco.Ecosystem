@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
 using NPoco;
@@ -2044,6 +2045,153 @@ WHERE s.formId = @0 AND e.attemptCount = 0 AND e.status = 0 AND q.leaseToken IS 
         Assert.Equal(WorkflowProcessResult.Advanced, engine.ProcessClaim(lease, _ => WorkflowStepOutcome.Succeeded));
         Assert.Equal(WorkflowProcessResult.Completed, engine.ProcessNext(queued.Access.SiteRootKey, _ => WorkflowStepOutcome.Succeeded));
         Assert.Null(ReadWorkflowQueue(queued.ExecutionId));
+    }
+
+    [Fact]
+    public async Task WorkflowEmail_UsesOptInAndImmutableRecipient_AndCompletesOrderedSteps()
+    {
+        var type = new ContentType(host.Get<IShortStringHelper>(), Constants.System.Root)
+        {
+            Key = Guid.NewGuid(), Alias = "inqivoEmail" + Guid.NewGuid().ToString("N"),
+            Name = "Email worker root", AllowedAsRoot = true,
+        };
+        Assert.True((await host.Get<IContentTypeService>().CreateAsync(type, Constants.Security.SuperUserKey)).Success);
+        IContent root = host.Get<IContentService>().Create("Email site", Constants.System.Root, type.Alias);
+        Assert.True(host.Get<IContentService>().Save(root).Success);
+        QueuedWorkflow queued = CreateEmailWorkflow(root.Key);
+        var clock = new ManualWorkflowClock(queued.Receipt.AcceptedUtc);
+        var engine = NewEngine(queued, clock);
+        var transport = new RecordingEmailTransport(() =>
+        {
+            Assert.Equal((int)WorkflowFailureCode.EmailDispatchStarted, ReadWorkflowExecution(queued.ExecutionId).FailureCode);
+        });
+        var config = EmailConfiguration(root.Key, enabled: false);
+        var email = new WorkflowEmailDelivery(config, transport);
+        var cycle = new WorkflowProcessorCycle(host.Get<IRuntimeState>(), host.Get<IEntityService>(), engine, new(queued.Catalog, []), email);
+        Assert.Equal(WorkflowProcessResult.NoWork, (await cycle.RunOneAsync(root.Key, 1, default)).Result);
+        Assert.Equal(0, ReadWorkflowExecution(queued.ExecutionId).AttemptCount);
+        Assert.Empty(transport.Messages);
+        config[$"{WorkflowEmailPolicy.Path}:{root.Key:D}:Enabled"] = "true";
+        Assert.Equal(WorkflowProcessResult.NoWork, (await cycle.RunOneAsync(Guid.NewGuid(), 1, default)).Result);
+        Assert.Equal(WorkflowProcessResult.Advanced, (await cycle.RunOneAsync(root.Key, 1, default)).Result);
+        Assert.Equal(WorkflowProcessResult.Completed, (await cycle.RunOneAsync(root.Key, 1, default)).Result);
+        Assert.Equal(2, transport.Messages.Count);
+        Assert.Equal("team@example.invalid", Assert.Single(transport.Messages[0].To));
+        Assert.Equal("visitor@example.invalid", Assert.Single(transport.Messages[1].To));
+        Assert.All(transport.Messages, message =>
+        {
+            Assert.DoesNotContain("Sample", message.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("visitor@example.invalid", message.Body, StringComparison.Ordinal);
+        });
+        Assert.Equal((int)WorkflowRunState.Succeeded, ReadWorkflowExecution(queued.ExecutionId).Status);
+        Assert.Null(ReadWorkflowQueue(queued.ExecutionId));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WorkflowEmail_UnknownOrAbandonedDispatch_IsNeverRetried(bool abandoned)
+    {
+        QueuedWorkflow queued = CreateEmailWorkflow();
+        var clock = new ManualWorkflowClock(queued.Receipt.AcceptedUtc);
+        var engine = NewEngine(queued, clock);
+        WorkflowEmailPolicy policy = Assert.IsType<WorkflowEmailPolicy>(
+            WorkflowEmailPolicy.Read(EmailConfiguration(queued.Access.SiteRootKey), queued.Access.SiteRootKey, "forms@example.invalid"));
+        WorkflowLease lease = Assert.IsType<WorkflowLease>(engine.TryClaimDue(queued.Access.SiteRootKey));
+        Assert.Null(engine.PrepareEmail(lease with { Token = Guid.NewGuid() }, policy).Message);
+        Assert.NotNull(engine.PrepareEmail(lease, policy).Message);
+        Assert.Null(engine.PrepareEmail(lease, policy).Message);
+        Assert.Equal(WorkflowProcessResult.LeaseLost, engine.ProcessClaim(lease, _ => throw new InvalidOperationException()));
+        if (abandoned)
+            clock.Advance(TimeSpan.FromSeconds(NPocoWorkflowExecutionEngine.LeaseSeconds + 1));
+        else
+            Assert.Equal(WorkflowProcessResult.DeadLettered, engine.CompleteEmail(lease, delivered: false));
+        Assert.Null(NewEngine(queued, clock).TryClaimDue(queued.Access.SiteRootKey));
+        Assert.Equal(WorkflowProcessResult.LeaseLost, engine.CompleteEmail(lease, delivered: true));
+        var execution = ReadWorkflowExecution(queued.ExecutionId);
+        Assert.Equal((int)WorkflowRunState.DeadLettered, execution.Status);
+        Assert.Equal((int)WorkflowFailureCode.EmailOutcomeUnknown, execution.FailureCode);
+        Assert.Equal(1, execution.AttemptCount);
+        Assert.Null(ReadWorkflowQueue(queued.ExecutionId));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WorkflowEmail_ErasureBeforeReservationBlocksSend_AndLateCompletionCannotRecreate(bool reserved)
+    {
+        QueuedWorkflow queued = CreateEmailWorkflow();
+        var engine = NewEngine(queued, new ManualWorkflowClock(queued.Receipt.AcceptedUtc));
+        WorkflowEmailPolicy policy = Assert.IsType<WorkflowEmailPolicy>(
+            WorkflowEmailPolicy.Read(EmailConfiguration(queued.Access.SiteRootKey), queued.Access.SiteRootKey, "forms@example.invalid"));
+        WorkflowLease lease = Assert.IsType<WorkflowLease>(engine.TryClaimDue(queued.Access.SiteRootKey));
+        if (reserved)
+            Assert.NotNull(engine.PrepareEmail(lease, policy).Message);
+        var erases = new NPocoSubmissionErasureStore(host.Get<IScopeProvider>());
+        Assert.Equal(FormOperationStatus.Success, erases.Erase(queued.Access, queued.Attempt.FormId, queued.Receipt.Id));
+        Assert.Null(engine.PrepareEmail(lease, policy).Message);
+        Assert.Equal(WorkflowProcessResult.LeaseLost, engine.CompleteEmail(lease, delivered: true));
+        AssertWorkflowRecords(queued.ExecutionId, 0);
+        Assert.Empty(ReadSubmissions(queued.Attempt.FormId));
+    }
+
+    [Fact]
+    public void WorkflowEmail_PolicyFailsClosedAndRejectsMalformedRecipients()
+    {
+        Guid root = Guid.NewGuid();
+        var config = EmailConfiguration(root);
+        Assert.Null(WorkflowEmailPolicy.Read(config, Guid.NewGuid(), "forms@example.invalid"));
+        Assert.Null(WorkflowEmailPolicy.Read(config, root, "Sender <forms@example.invalid>"));
+        config[$"{WorkflowEmailPolicy.Path}:{root:D}:NotificationRecipients:1"] = "bad\r\nrecipient@example.invalid";
+        Assert.Null(WorkflowEmailPolicy.Read(config, root, "forms@example.invalid"));
+        config[$"{WorkflowEmailPolicy.Path}:{root:D}:NotificationRecipients:1"] = "team@example.invalid";
+        Assert.Null(WorkflowEmailPolicy.Read(config, root, "forms@example.invalid"));
+    }
+
+    private static Microsoft.Extensions.Configuration.IConfigurationRoot EmailConfiguration(Guid root, bool enabled = true) =>
+        new Microsoft.Extensions.Configuration.ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            [$"{WorkflowProcessorSettings.Path}:Enabled"] = "true",
+            [$"{WorkflowProcessorSettings.Path}:SiteRootKeys:0"] = root.ToString("D"),
+            [$"{WorkflowEmailPolicy.Path}:{root:D}:Enabled"] = enabled.ToString(),
+            [$"{WorkflowEmailPolicy.Path}:{root:D}:ConfirmationEnabled"] = "true",
+            [$"{WorkflowEmailPolicy.Path}:{root:D}:NotificationRecipients:0"] = "team@example.invalid",
+        }).Build();
+
+    private sealed class RecordingEmailTransport(Action onSend) : IWorkflowEmailTransport
+    {
+        public string ConfiguredFrom => "forms@example.invalid";
+        public List<WorkflowEmailMessage> Messages { get; } = [];
+
+        public Task SendAsync(WorkflowEmailMessage message, CancellationToken cancellationToken)
+        {
+            onSend();
+            Messages.Add(message);
+            return Task.CompletedTask;
+        }
+    }
+
+    private QueuedWorkflow CreateEmailWorkflow(Guid? root = null)
+    {
+        FormSiteAccess access = root is Guid key ? new(key, Guid.NewGuid()) : NewAccess();
+        FormDefinition form = SubmissionDefinition();
+        var email = new FormField(Guid.NewGuid(), FormFieldKind.Email, "Email", true, "", []);
+        form = form with { Fields = [.. form.Fields, email] };
+        SubmissionAttempt attempt = CreatePublishedAttempt(access, form) with
+        {
+            Fields = [.. SubmissionFields(form), new(email.Id, ["visitor@example.invalid"])],
+        };
+        var definition = new WorkflowDefinition([
+            new(Guid.NewGuid(), "notification-email", []),
+            new(Guid.NewGuid(), "confirmation-email", [new("recipient", email.Id)]),
+        ]);
+        var catalog = new WorkflowActionCatalog([new ConfirmationEmailWorkflowDescriptor(), new NotificationEmailWorkflowDescriptor()]);
+        var configurations = new NPocoWorkflowConfigurationStore(host.Get<IScopeProvider>(), catalog);
+        WorkflowVersionSummary version = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, definition));
+        var accepts = new NPocoSubmissionStore(host.Get<IScopeProvider>(), catalog);
+        SubmissionReceipt receipt = Assert.IsType<SubmissionReceipt>(accepts.Accept(new(access.SiteRootKey), attempt).Receipt);
+        Guid executionId = AssertQueuedWorkflow(receipt, version.Id, definition);
+        return new(access, attempt, definition, version, receipt, executionId, catalog);
     }
 
     private sealed record QueuedWorkflow(FormSiteAccess Access, SubmissionAttempt Attempt, WorkflowDefinition Definition,

@@ -69,13 +69,13 @@ export class InqivoWorkflowActionModalElement extends UmbModalBaseElement<Workfl
     const valid = !!data && validWorkflow([this.#action()], data.providers, data.fields);
     return html`<umb-body-layout headline=${data?.action ? "Edit workflow action" : "Add workflow action"}>
       <div class="content" data-testid="inqivo-workflow-action-sidebar">
-        <p class="muted">Configure field mappings for this action. Delivery is disabled.</p>
+        <p class="muted">${this._alias === "notification-email" ? "Recipients are configured by the host for this site. No submission values are included." : this._alias === "confirmation-email" ? "Map the recipient to a published Email field. The optional name mapping is reserved; the message uses fixed text." : "Configure field mappings for this action. This action has no executable provider."}</p>
         <label for="inqivo-action-type">Action type</label>
         <select id="inqivo-action-type" aria-label="Action type" .value=${this._alias}
           ?disabled=${!!data?.action} @change=${(event: Event) => this.#selectProvider((event.target as HTMLSelectElement).value)}>
           ${data?.providers.map(item => html`<option value=${item.alias} ?selected=${item.alias === this._alias}>${workflowActionName(item.alias)}</option>`)}
         </select>
-        ${provider ? html`<h3>Field mappings</h3>
+        ${provider ? html`${provider.inputs.length ? html`<h3>Field mappings</h3>` : nothing}
           ${provider.inputs.map(input => {
             const fields = eligibleFields(input, data?.fields ?? []);
             const selected = this._bindings.find(binding => binding.name === input.name)?.fieldId ?? "";

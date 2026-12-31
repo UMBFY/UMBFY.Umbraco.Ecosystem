@@ -1,5 +1,7 @@
+using System.Diagnostics.CodeAnalysis;
 using NPoco;
 using UMBFY.Umbraco.Inqivo.Domain.Forms;
+using UMBFY.Umbraco.Inqivo.Domain.Submissions;
 using UMBFY.Umbraco.Inqivo.Domain.Workflows;
 using UMBFY.Umbraco.Inqivo.Persistence.Dtos;
 using Umbraco.Cms.Infrastructure.Scoping;
@@ -7,16 +9,18 @@ using Umbraco.Cms.Infrastructure.Scoping;
 namespace UMBFY.Umbraco.Inqivo.Persistence.Workflows;
 
 internal sealed record WorkflowLease(Guid SiteRootKey, Guid FormId, Guid QueueId, Guid ExecutionId,
-    Guid StepId, Guid ActionId, Guid Token, int Attempt, DateTime ExpiresUtc);
+    Guid StepId, Guid ActionId, Guid Token, int Attempt, DateTime ExpiresUtc, string ProviderAlias);
 
 /// <summary>Only stable workflow identities and metadata; never submission values or destinations.</summary>
 internal sealed record WorkflowStepContext(Guid ExecutionId, Guid ActionId, string ProviderAlias, int StepNumber, int Attempt);
+
+internal sealed record EmailPreparation(WorkflowProcessResult Result, WorkflowEmailMessage? Message = null);
 
 internal enum WorkflowStepOutcome { Succeeded, RetryableFailure, PermanentFailure }
 internal enum WorkflowProcessResult { NoWork, LeaseLost, Advanced, Completed, RetryScheduled, DeadLettered }
 
 /// <summary>
-/// Durable, site-scoped one-step pump. The scheduled path only claims registered metadata actions.
+/// Durable, site-scoped one-step pump. The scheduled path only claims executable actions.
 /// Each claim and checkpoint is a separate transaction under the same form fence as acceptance/erasure.
 /// </summary>
 internal sealed class NPocoWorkflowExecutionEngine(IScopeProvider scopeProvider, WorkflowActionCatalog catalog, TimeProvider clock)
@@ -33,7 +37,7 @@ internal sealed class NPocoWorkflowExecutionEngine(IScopeProvider scopeProvider,
     private const int CandidateLimit = 32;
 
     private sealed record Work(InqivoWorkflowOutboxDto Queue, InqivoWorkflowExecutionDto Execution);
-    private sealed record Plan(InqivoWorkflowStepDto Step, WorkflowAction Action, bool IsLast);
+    private sealed record Plan(InqivoWorkflowStepDto Step, WorkflowAction Action, bool IsLast, FormDefinition Form, Guid FormVersionId);
 
     /// <summary>Run one bounded metadata-only step. The supplied test/internal callback must be pure,
     /// synchronous and fast; it must never perform external delivery or other side effects.
@@ -54,10 +58,16 @@ internal sealed class NPocoWorkflowExecutionEngine(IScopeProvider scopeProvider,
         if (!executors.HasAny)
             return WorkflowProcessResult.NoWork;
 
-        candidatePage = Math.Max(1, candidatePage);
-        WorkflowLease? lease = TryClaimDue(siteRootKey, executors.CanExecute, candidatePage, out bool hasMore);
-        candidatePage = hasMore && candidatePage < int.MaxValue ? candidatePage + 1 : 1;
+        WorkflowLease? lease = ClaimNextAvailable(siteRootKey, alias => !WorkflowEmailPolicy.IsEmailAction(alias) && executors.CanExecute(alias), ref candidatePage);
         return lease is null ? WorkflowProcessResult.NoWork : ProcessClaim(lease, executors.Execute);
+    }
+
+    internal WorkflowLease? ClaimNextAvailable(Guid siteRootKey, Func<string, bool> canExecute, ref int candidatePage)
+    {
+        candidatePage = Math.Max(1, candidatePage);
+        WorkflowLease? lease = TryClaimDue(siteRootKey, canExecute, candidatePage, out bool hasMore);
+        candidatePage = hasMore && candidatePage < int.MaxValue ? candidatePage + 1 : 1;
+        return lease;
     }
 
     public WorkflowLease? TryClaimDue(Guid siteRootKey) => TryClaimDue(siteRootKey, null, 1, out _);
@@ -101,7 +111,15 @@ ORDER BY q.availableUtc, q.id", siteRootKey, Now()));
                 scope.Complete();
                 continue;
             }
-            // Validate availability under the same fence, before a claim, recovery or attempt mutation.
+            // A reserved email is never retried, regardless of provider availability.
+            if (plan!.Step.FailureCode == (int)WorkflowFailureCode.EmailDispatchStarted)
+            {
+                FinishFailed(scope, work, plan.Step, WorkflowFailureCode.EmailOutcomeUnknown, now);
+                scope.Complete();
+                continue;
+            }
+
+            // Validate availability under the same fence, before a claim or attempt mutation.
             // A descriptor is not an executable provider; suspended work retains its existing state.
             if (canExecute is not null && !canExecute(plan!.Action.ProviderAlias))
                 continue;
@@ -129,7 +147,7 @@ AND (leaseExpiresUtc IS NULL OR leaseExpiresUtc <= @4)", token, expires, work.Qu
             SetStep(scope, step.Id, WorkflowRunState.Running, attempt, now, null, null);
             SetExecution(scope, work.Execution.Id, WorkflowRunState.Running, work.Execution.AttemptCount + 1, now, null, null);
             scope.Complete();
-            return new(siteRootKey, candidate.FormId, work.Queue.Id, work.Execution.Id, step.Id, step.ActionId, token, attempt, expires);
+            return new(siteRootKey, candidate.FormId, work.Queue.Id, work.Execution.Id, step.Id, step.ActionId, token, attempt, expires, plan.Action.ProviderAlias);
         }
         return null;
     }
@@ -160,7 +178,9 @@ AND (leaseExpiresUtc IS NULL OR leaseExpiresUtc <= @4)", token, expires, work.Qu
 
         InqivoWorkflowStepDto step = plan!.Step;
         if (work.Execution.Status != (int)WorkflowRunState.Running || step.Id != lease.StepId
-            || step.ActionId != lease.ActionId || step.AttemptCount != lease.Attempt)
+            || step.ActionId != lease.ActionId || step.AttemptCount != lease.Attempt
+            || plan.Action.ProviderAlias != lease.ProviderAlias || step.FailureCode is not null
+            || WorkflowEmailPolicy.IsEmailAction(plan.Action.ProviderAlias))
             return WorkflowProcessResult.LeaseLost;
 
         // This is intentionally limited to a pure metadata callback under the form fence so erasure
@@ -180,6 +200,91 @@ AND (leaseExpiresUtc IS NULL OR leaseExpiresUtc <= @4)", token, expires, work.Qu
         if (work.Queue.LeaseExpiresUtc <= now)
             return WorkflowProcessResult.LeaseLost;
 
+        WorkflowProcessResult result = FinishOutcome(scope, work, plan, outcome, now);
+        scope.Complete();
+        return result;
+    }
+
+    // Reserve dispatch under the same form fence as erasure. No network I/O while the fence is held.
+    internal EmailPreparation PrepareEmail(WorkflowLease lease, WorkflowEmailPolicy policy)
+    {
+        using IScope scope = scopeProvider.CreateScope();
+        if (!LockForm(scope, lease.SiteRootKey, lease.FormId)
+            || !TryReadClaim(scope, lease, out Work? work, out Plan? plan)
+            || plan!.Step.FailureCode is not null || !policy.CanExecute(plan.Action.ProviderAlias))
+            return new(WorkflowProcessResult.LeaseLost);
+
+        InqivoSubmissionDto? receipt = scope.Database.FirstOrDefault<InqivoSubmissionDto>(new Sql(
+            $"SELECT * FROM {Submissions} WHERE id = @0 AND siteRootKey = @1 AND formId = @2 AND formVersionId = @3",
+            work!.Execution.SubmissionId, lease.SiteRootKey, lease.FormId, plan.FormVersionId));
+        Page<InqivoConsentDto> evidence = scope.Database.Page<InqivoConsentDto>(1, FormDefinitionValidator.MaxFields + 1, new Sql(
+            $"SELECT * FROM {InqivoPersistenceConstants.ConsentTableName} WHERE submissionId = @0 ORDER BY fieldId", work.Execution.SubmissionId));
+        if (receipt is null || evidence.TotalItems > FormDefinitionValidator.MaxFields
+            || !SubmissionSnapshotReader.TryRead(plan.Form, receipt.ValuesSchemaVersion, receipt.ValuesJson,
+                evidence.Items.Select(row => new ConsentEvidence(row.FieldId, row.Granted, row.Label, row.HelpText)).ToArray(), out IReadOnlyList<SubmissionFieldInput> fields))
+        {
+            FinishFailed(scope, work, plan.Step, WorkflowFailureCode.InvalidStoredDefinition, Now());
+            scope.Complete();
+            return new(WorkflowProcessResult.DeadLettered);
+        }
+
+        WorkflowEmailMessage? message = policy.CreateMessage(plan.Action, fields);
+        DateTime now = Now();
+        if (work.Queue.LeaseExpiresUtc <= now)
+            return new(WorkflowProcessResult.LeaseLost);
+        if (message is null)
+        {
+            FinishFailed(scope, work, plan.Step, WorkflowFailureCode.Permanent, now);
+            scope.Complete();
+            return new(WorkflowProcessResult.DeadLettered);
+        }
+
+        SetStep(scope, plan.Step.Id, WorkflowRunState.Running, plan.Step.AttemptCount, now, null, WorkflowFailureCode.EmailDispatchStarted);
+        SetExecution(scope, work.Execution.Id, WorkflowRunState.Running, work.Execution.AttemptCount, now, null, WorkflowFailureCode.EmailDispatchStarted);
+        scope.Complete();
+        return new(WorkflowProcessResult.Advanced, message);
+    }
+
+    internal WorkflowProcessResult CompleteEmail(WorkflowLease lease, bool delivered)
+    {
+        using IScope scope = scopeProvider.CreateScope();
+        if (!LockForm(scope, lease.SiteRootKey, lease.FormId)
+            || !TryReadClaim(scope, lease, out Work? work, out Plan? plan)
+            || plan!.Step.FailureCode != (int)WorkflowFailureCode.EmailDispatchStarted)
+            return WorkflowProcessResult.LeaseLost;
+
+        DateTime now = Now();
+        WorkflowProcessResult result;
+        if (delivered)
+            result = FinishOutcome(scope, work!, plan, WorkflowStepOutcome.Succeeded, now);
+        else
+        {
+            FinishFailed(scope, work!, plan.Step, WorkflowFailureCode.EmailOutcomeUnknown, now);
+            result = WorkflowProcessResult.DeadLettered;
+        }
+        scope.Complete();
+        return result;
+    }
+
+    private bool TryReadClaim(IScope scope, WorkflowLease lease, [NotNullWhen(true)] out Work? work, [NotNullWhen(true)] out Plan? plan)
+    {
+        plan = null;
+        work = ReadOwnedWork(scope, lease.SiteRootKey, new WorkflowDueCandidate
+        {
+            FormId = lease.FormId, QueueId = lease.QueueId, ExecutionId = lease.ExecutionId,
+        });
+        DateTime now = Now();
+        return work is not null && lease.Token != Guid.Empty && work.Queue.LeaseToken == lease.Token
+            && work.Queue.LeaseExpiresUtc == lease.ExpiresUtc && work.Queue.LeaseExpiresUtc > now
+            && work.Queue.AvailableUtc <= now && TryReadPlan(scope, lease.FormId, work, out plan)
+            && work.Execution.Status == (int)WorkflowRunState.Running && plan is not null && plan.Step.Id == lease.StepId
+            && plan.Step.ActionId == lease.ActionId && plan.Step.AttemptCount == lease.Attempt
+            && plan.Action.ProviderAlias == lease.ProviderAlias;
+    }
+
+    private static WorkflowProcessResult FinishOutcome(IScope scope, Work work, Plan plan, WorkflowStepOutcome outcome, DateTime now)
+    {
+        InqivoWorkflowStepDto step = plan.Step;
         WorkflowProcessResult result;
         switch (outcome)
         {
@@ -210,7 +315,6 @@ AND (leaseExpiresUtc IS NULL OR leaseExpiresUtc <= @4)", token, expires, work.Qu
                 result = WorkflowProcessResult.DeadLettered;
                 break;
         }
-        scope.Complete();
         return result;
     }
 
@@ -240,7 +344,8 @@ WHERE e.id = @0 AND s.formId = @1 AND s.siteRootKey = @2", candidate.ExecutionId
         if ((!running && execution.Status != (int)WorkflowRunState.Pending) || execution.CompletedUtc is not null
             || execution.AttemptCount < 0 || execution.AttemptCount > WorkflowDefinitionCodec.MaxActions * MaxAttemptsPerStep
             || running != work.Queue.LeaseToken.HasValue || running != work.Queue.LeaseExpiresUtc.HasValue
-            || work.Queue.LeaseToken == Guid.Empty || (running && execution.FailureCode is not null))
+            || work.Queue.LeaseToken == Guid.Empty
+            || (running && execution.FailureCode is not null && execution.FailureCode != (int)WorkflowFailureCode.EmailDispatchStarted))
             return false;
 
         // Always use the receipt's exact immutable form and workflow snapshots, even after republish/archive.
@@ -282,12 +387,13 @@ WHERE s.id = @0 AND v.formId = @1", execution.SubmissionId, formId));
             if (plan is null)
             {
                 if (step.Status != (int)(running ? WorkflowRunState.Running : WorkflowRunState.Pending)
-                    || (running && (step.AttemptCount < 1 || step.FailureCode is not null))
+                    || (running && (step.AttemptCount < 1 || (step.FailureCode is not null
+                        && (step.FailureCode != (int)WorkflowFailureCode.EmailDispatchStarted || !WorkflowEmailPolicy.IsEmailAction(action.ProviderAlias)))))
                     || (!running && (step.AttemptCount >= MaxAttemptsPerStep
                         || step.FailureCode != (step.AttemptCount == 0 ? null : (int?)WorkflowFailureCode.Retryable)))
                     || execution.FailureCode != step.FailureCode)
                     return false;
-                plan = new(step, action, i == rows.Items.Count - 1);
+                plan = new(step, action, i == rows.Items.Count - 1, form!, publication.Id);
             }
             else if (step.Status != (int)WorkflowRunState.Pending || step.AttemptCount != 0 || step.FailureCode is not null)
                 return false;

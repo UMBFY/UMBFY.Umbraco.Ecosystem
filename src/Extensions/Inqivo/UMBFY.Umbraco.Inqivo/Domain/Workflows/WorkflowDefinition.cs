@@ -10,7 +10,7 @@ internal sealed record WorkflowFieldBinding(string Name, Guid FieldId);
 internal sealed record WorkflowInputSpec(string Name, bool Required, IReadOnlyList<FormFieldKind> AllowedKinds);
 internal sealed record WorkflowActionDescriptor(string Alias, IReadOnlyList<WorkflowInputSpec> Inputs);
 
-/// <summary>Internal declarative provider contract. Execution and external I/O are intentionally not supported yet.</summary>
+/// <summary>Internal declarative provider contract. A declaration does not grant execution or external I/O.</summary>
 internal interface IWorkflowActionProvider
 {
     WorkflowActionDescriptor Descriptor { get; }
@@ -60,4 +60,6 @@ internal enum WorkflowFailureCode
     Permanent = 2,
     AttemptsExhausted = 3,
     InvalidStoredDefinition = 4,
+    EmailDispatchStarted = 5,
+    EmailOutcomeUnknown = 6,
 }
