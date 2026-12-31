@@ -2,6 +2,8 @@
 
 ## Unreleased — V1 foundation (0.1.0-alpha.1)
 
+- INQ-08C: opt-in, site-allowlisted background workflow processor using the existing fenced leases. Bounded rotating candidate pages, live-root validation, no attempt for a valid unavailable action, no executable actions shipped and disabled by default. No delivery, operator retry, automatic retention, schema or permission changes.
+
 - INQ-08B: Optional Starter Kit Inqivo Form Block Grid section using the native published-form picker and Razor renderer, shared Intro/Outro and styling, without a sibling dependency. Additive schema, existing Contact Form preserved, fail-closed unavailable placements, cache bypass and dual-channel browser coverage. No delivery or retention.
 
 - INQ-08A: Native single-form content property picker using the plain-string schema, current published name search and validation in native site scope, confirmation for removing a placement, independent Razor rendering. No new database schema, Inqivo management/submission grants, Starter Kit integration, workflow delivery or retention.
