@@ -16,7 +16,7 @@ internal enum WorkflowStepOutcome { Succeeded, RetryableFailure, PermanentFailur
 internal enum WorkflowProcessResult { NoWork, LeaseLost, Advanced, Completed, RetryScheduled, DeadLettered }
 
 /// <summary>
-/// Durable, site-scoped one-step pump. No hosted service or concrete executor is registered.
+/// Durable, site-scoped one-step pump. The scheduled path only claims registered metadata actions.
 /// Each claim and checkpoint is a separate transaction under the same form fence as acceptance/erasure.
 /// </summary>
 internal sealed class NPocoWorkflowExecutionEngine(IScopeProvider scopeProvider, WorkflowActionCatalog catalog, TimeProvider clock)
@@ -45,7 +45,24 @@ internal sealed class NPocoWorkflowExecutionEngine(IScopeProvider scopeProvider,
         return lease is null ? WorkflowProcessResult.NoWork : ProcessClaim(lease, executeMetadata);
     }
 
-    public WorkflowLease? TryClaimDue(Guid siteRootKey)
+    /// <summary>Scheduled path: never consume an attempt for an unavailable executable action.
+    /// The caller keeps a bounded rotating page per configured site so unavailable work cannot
+    /// permanently hide later runnable work. Only metadata-only executors are eligible here.</summary>
+    public WorkflowProcessResult ProcessNextAvailable(Guid siteRootKey, WorkflowMetadataExecutors executors, ref int candidatePage)
+    {
+        ArgumentNullException.ThrowIfNull(executors);
+        if (!executors.HasAny)
+            return WorkflowProcessResult.NoWork;
+
+        candidatePage = Math.Max(1, candidatePage);
+        WorkflowLease? lease = TryClaimDue(siteRootKey, executors.CanExecute, candidatePage, out bool hasMore);
+        candidatePage = hasMore && candidatePage < int.MaxValue ? candidatePage + 1 : 1;
+        return lease is null ? WorkflowProcessResult.NoWork : ProcessClaim(lease, executors.Execute);
+    }
+
+    public WorkflowLease? TryClaimDue(Guid siteRootKey) => TryClaimDue(siteRootKey, null, 1, out _);
+
+    private WorkflowLease? TryClaimDue(Guid siteRootKey, Func<string, bool>? canExecute, int candidatePage, out bool hasMore)
     {
         if (siteRootKey == Guid.Empty)
             throw new ArgumentException("A verified site is required.", nameof(siteRootKey));
@@ -55,14 +72,16 @@ internal sealed class NPocoWorkflowExecutionEngine(IScopeProvider scopeProvider,
         IReadOnlyList<WorkflowDueCandidate> candidates;
         using (IScope scan = scopeProvider.CreateScope())
         {
-            candidates = scan.Database.Page<WorkflowDueCandidate>(1, CandidateLimit, new Sql(
+            Page<WorkflowDueCandidate> page = scan.Database.Page<WorkflowDueCandidate>(candidatePage, CandidateLimit, new Sql(
                 $@"SELECT q.id AS QueueId, e.id AS ExecutionId, s.formId AS FormId
 FROM {Outbox} q INNER JOIN {Executions} e ON e.id = q.executionId
 INNER JOIN {Submissions} s ON s.id = e.submissionId
 INNER JOIN {Forms} f ON f.id = s.formId AND f.siteRootKey = s.siteRootKey
 INNER JOIN {Versions} v ON v.id = s.formVersionId AND v.formId = s.formId
 WHERE s.siteRootKey = @0 AND q.availableUtc <= @1 AND (q.leaseExpiresUtc IS NULL OR q.leaseExpiresUtc <= @1)
-ORDER BY q.availableUtc, q.id", siteRootKey, Now())).Items;
+ORDER BY q.availableUtc, q.id", siteRootKey, Now()));
+            candidates = page.Items;
+            hasMore = page.TotalItems > (long)candidatePage * CandidateLimit;
             scan.Complete();
         }
 
@@ -82,6 +101,11 @@ ORDER BY q.availableUtc, q.id", siteRootKey, Now())).Items;
                 scope.Complete();
                 continue;
             }
+            // Validate availability under the same fence, before a claim, recovery or attempt mutation.
+            // A descriptor is not an executable provider; suspended work retains its existing state.
+            if (canExecute is not null && !canExecute(plan!.Action.ProviderAlias))
+                continue;
+
             InqivoWorkflowStepDto step = plan!.Step;
             // A crash consumes its persisted attempt. After the last expired lease, retain the
             // failed ledger rather than allowing an unbounded storm of repeated claims.

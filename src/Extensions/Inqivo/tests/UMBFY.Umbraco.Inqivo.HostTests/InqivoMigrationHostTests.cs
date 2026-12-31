@@ -1647,6 +1647,85 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
     }
 
     [Fact]
+    public async Task WorkflowProcessor_RequiresLiveRootAndExecutableAction_AndKeepsMissingHandlersPending()
+    {
+        var type = new ContentType(host.Get<IShortStringHelper>(), Constants.System.Root)
+        {
+            Key = Guid.NewGuid(), Alias = "inqivoWorker" + Guid.NewGuid().ToString("N"),
+            Name = "Inqivo worker root", AllowedAsRoot = true,
+        };
+        Assert.True((await host.Get<IContentTypeService>().CreateAsync(type, Constants.Security.SuperUserKey)).Success);
+        IContentService content = host.Get<IContentService>();
+        IContent root = content.Create("Worker site", Constants.System.Root, type.Alias);
+        Assert.True(content.Save(root).Success);
+
+        QueuedWorkflow queued = CreateQueuedWorkflow(root.Key);
+        var engine = NewEngine(queued, new ManualWorkflowClock(queued.Receipt.AcceptedUtc));
+        var runtime = host.Get<IRuntimeState>();
+        var entities = host.Get<IEntityService>();
+        var unavailable = new WorkflowProcessorCycle(runtime, entities, engine, new(queued.Catalog, []));
+        int page = 1;
+        Assert.Equal(WorkflowProcessResult.NoWork, unavailable.RunOne(root.Key, ref page, default));
+        Assert.Equal(0, ReadWorkflowExecution(queued.ExecutionId).AttemptCount);
+        Assert.Null(ReadWorkflowQueue(queued.ExecutionId)!.LeaseToken);
+
+        var handler = new RecordingMetadataExecutor("test-action");
+        var processor = new WorkflowProcessorCycle(runtime, entities, engine, new(queued.Catalog, [handler]));
+        Assert.Equal(WorkflowProcessResult.NoWork, processor.RunOne(Guid.NewGuid(), ref page, default));
+        Assert.Empty(handler.Calls);
+        Assert.Equal(WorkflowProcessResult.Advanced, processor.RunOne(root.Key, ref page, default));
+        Assert.Single(handler.Calls);
+        Assert.Equal(WorkflowProcessResult.Completed, processor.RunOne(root.Key, ref page, default));
+        Assert.Equal(2, handler.Calls.Count);
+        Assert.Null(ReadWorkflowQueue(queued.ExecutionId));
+        Assert.Equal((int)WorkflowRunState.Succeeded, ReadWorkflowExecution(queued.ExecutionId).Status);
+
+        using IServiceScope scope = host.Services.CreateScope();
+        Assert.False(scope.ServiceProvider.GetRequiredService<WorkflowMetadataExecutors>().HasAny);
+        Assert.Single(host.Services.GetServices<IHostedService>().OfType<WorkflowProcessorHostedService>());
+    }
+
+    [Fact]
+    public void WorkflowProcessor_RotatesBoundedCandidatePages_WithoutConsumingUnavailableAttempts()
+    {
+        QueuedWorkflow blocked = CreateQueuedWorkflow();
+        var accepts = new NPocoSubmissionStore(host.Get<IScopeProvider>(), blocked.Catalog);
+        for (int i = 0; i < 31; i++)
+        {
+            SubmissionResult receipt = accepts.Accept(new(blocked.Access.SiteRootKey),
+                blocked.Attempt with { IdempotencyKey = Guid.NewGuid() });
+            Assert.Equal(SubmissionStatus.Accepted, receipt.Status);
+        }
+        QueuedWorkflow runnable = CreateQueuedWorkflow(blocked.Access.SiteRootKey, "alternate-action");
+        DateTime now = runnable.Receipt.AcceptedUtc;
+        using (IScope scope = host.Get<IScopeProvider>().CreateScope())
+        {
+            // Place all 32 suspended items before the runnable item regardless of GUID ordering.
+            Assert.Equal(32, scope.Database.Execute(@"UPDATE umbfyInqivoWorkflowOutbox SET availableUtc = @0
+WHERE executionId IN (SELECT e.id FROM umbfyInqivoWorkflowExecution e INNER JOIN umbfyInqivoSubmission s
+ON s.id = e.submissionId WHERE s.formId = @1)", now.AddMinutes(-1), blocked.Attempt.FormId));
+            scope.Complete();
+        }
+
+        var catalog = new WorkflowActionCatalog([new TestWorkflowProvider(), new TestWorkflowProvider("alternate-action")]);
+        var handler = new RecordingMetadataExecutor("alternate-action");
+        var executors = new WorkflowMetadataExecutors(catalog, [handler]);
+        var engine = new NPocoWorkflowExecutionEngine(host.Get<IScopeProvider>(), catalog, new ManualWorkflowClock(now));
+        int page = 1;
+        Assert.Equal(WorkflowProcessResult.NoWork, engine.ProcessNextAvailable(blocked.Access.SiteRootKey, executors, ref page));
+        Assert.Equal(2, page);
+        Assert.Empty(handler.Calls);
+        Assert.Equal(WorkflowProcessResult.Advanced, engine.ProcessNextAvailable(blocked.Access.SiteRootKey, executors, ref page));
+        Assert.Single(handler.Calls);
+        Assert.Equal(1, page);
+        Assert.Equal(runnable.ExecutionId, handler.Calls[0].ExecutionId);
+        using IScope read = host.Get<IScopeProvider>().CreateScope(autoComplete: true);
+        Assert.Equal(32, read.Database.ExecuteScalar<int>(@"SELECT COUNT(*) FROM umbfyInqivoWorkflowExecution e
+INNER JOIN umbfyInqivoSubmission s ON s.id = e.submissionId INNER JOIN umbfyInqivoWorkflowOutbox q ON q.executionId = e.id
+WHERE s.formId = @0 AND e.attemptCount = 0 AND e.status = 0 AND q.leaseToken IS NULL AND q.leaseExpiresUtc IS NULL", blocked.Attempt.FormId));
+    }
+
+    [Fact]
     public void WorkflowEngine_ProcessesOrderedHistoricalSnapshot_AndRetainsCompletedLedger()
     {
         QueuedWorkflow queued = CreateQueuedWorkflow();
@@ -1970,13 +2049,13 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
     private sealed record QueuedWorkflow(FormSiteAccess Access, SubmissionAttempt Attempt, WorkflowDefinition Definition,
         WorkflowVersionSummary Version, SubmissionReceipt Receipt, Guid ExecutionId, WorkflowActionCatalog Catalog);
 
-    private QueuedWorkflow CreateQueuedWorkflow()
+    private QueuedWorkflow CreateQueuedWorkflow(Guid? siteRootKey = null, string providerAlias = "test-action")
     {
-        FormSiteAccess access = NewAccess();
+        FormSiteAccess access = siteRootKey is Guid key ? new(key, Guid.NewGuid()) : NewAccess();
         FormDefinition form = SubmissionDefinition();
         SubmissionAttempt attempt = CreatePublishedAttempt(access, form);
-        WorkflowDefinition definition = TestWorkflow(form);
-        WorkflowActionCatalog catalog = TestWorkflowCatalog();
+        WorkflowDefinition definition = TestWorkflow(form, providerAlias);
+        WorkflowActionCatalog catalog = TestWorkflowCatalog(providerAlias);
         var configurations = new NPocoWorkflowConfigurationStore(host.Get<IScopeProvider>(), catalog);
         WorkflowVersionSummary version = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, definition));
         var accepts = new NPocoSubmissionStore(host.Get<IScopeProvider>(), catalog);
@@ -2013,17 +2092,28 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         return scope.Database.Fetch<InqivoWorkflowStepDto>(new Sql("SELECT * FROM umbfyInqivoWorkflowStep WHERE executionId = @0 ORDER BY stepNumber", executionId));
     }
 
-    private static WorkflowDefinition TestWorkflow(FormDefinition form) => new(
+    private static WorkflowDefinition TestWorkflow(FormDefinition form, string providerAlias = "test-action") => new(
     [
-        new(Guid.NewGuid(), "test-action", [new("name", form.Fields[0].Id)]),
-        new(Guid.NewGuid(), "test-action", [new("name", form.Fields[0].Id)]),
+        new(Guid.NewGuid(), providerAlias, [new("name", form.Fields[0].Id)]),
+        new(Guid.NewGuid(), providerAlias, [new("name", form.Fields[0].Id)]),
     ]);
 
-    private static WorkflowActionCatalog TestWorkflowCatalog() => new([new TestWorkflowProvider()]);
+    private static WorkflowActionCatalog TestWorkflowCatalog(string providerAlias = "test-action") => new([new TestWorkflowProvider(providerAlias)]);
 
-    private sealed class TestWorkflowProvider : IWorkflowActionProvider
+    private sealed class TestWorkflowProvider(string providerAlias = "test-action") : IWorkflowActionProvider
     {
-        public WorkflowActionDescriptor Descriptor => new("test-action", [new("name", true, [FormFieldKind.ShortText])]);
+        public WorkflowActionDescriptor Descriptor => new(providerAlias, [new("name", true, [FormFieldKind.ShortText])]);
+    }
+
+    private sealed class RecordingMetadataExecutor(string providerAlias) : IWorkflowMetadataExecutor
+    {
+        public string ProviderAlias => providerAlias;
+        public List<WorkflowStepContext> Calls { get; } = [];
+        public WorkflowStepOutcome Execute(WorkflowStepContext context)
+        {
+            Calls.Add(context);
+            return WorkflowStepOutcome.Succeeded;
+        }
     }
 
     private Guid AssertQueuedWorkflow(SubmissionReceipt receipt, Guid versionId, WorkflowDefinition definition)

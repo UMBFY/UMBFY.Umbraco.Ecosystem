@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using UMBFY.Umbraco.Inqivo.Application.Forms;
 using UMBFY.Umbraco.Inqivo.Application.Leads;
@@ -12,6 +13,7 @@ using UMBFY.Umbraco.Inqivo.Security;
 using UMBFY.Umbraco.Inqivo.PublicForms;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Infrastructure.Scoping;
 
 namespace UMBFY.Umbraco.Inqivo.Composers;
 
@@ -27,10 +29,15 @@ public sealed class InqivoComposer : IComposer
         builder.Services.TryAddScoped<NPocoFormPickerStore>();
         builder.Services.TryAddScoped<IFormStore, NPocoFormStore>();
         builder.Services.TryAddScoped<FormService>();
-        // Metadata-only action declarations: no executor, hosted worker, or external delivery.
+        // Metadata-only action declarations are not executable. INQ-08C ships no executable action.
         builder.Services.TryAddEnumerable(Microsoft.Extensions.DependencyInjection.ServiceDescriptor.Scoped<IWorkflowActionProvider, ConfirmationEmailWorkflowDescriptor>());
         builder.Services.TryAddEnumerable(Microsoft.Extensions.DependencyInjection.ServiceDescriptor.Scoped<IWorkflowActionProvider, CreateLeadWorkflowDescriptor>());
         builder.Services.TryAddScoped<WorkflowActionCatalog>();
+        builder.Services.TryAddScoped<WorkflowMetadataExecutors>();
+        builder.Services.TryAddScoped<NPocoWorkflowExecutionEngine>(services =>
+            new(services.GetRequiredService<IScopeProvider>(), services.GetRequiredService<WorkflowActionCatalog>(), TimeProvider.System));
+        builder.Services.TryAddScoped<WorkflowProcessorCycle>();
+        builder.Services.AddHostedService<WorkflowProcessorHostedService>();
         builder.Services.TryAddScoped<NPocoWorkflowConfigurationStore>();
         builder.Services.TryAddScoped<NPocoLeadStore>();
         builder.Services.TryAddScoped<ILeadAccessResolver, LeadAccessResolver>();
