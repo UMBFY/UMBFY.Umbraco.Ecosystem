@@ -14,7 +14,8 @@ public sealed class HubUmbfyPackage : IUmbfyPackage
 
     public string Version => UmbfyPackageVersion.FromType(typeof(HubUmbfyPackage));
 
-    public string? Icon => HubConstants.StaticAssetsPath + "assets/umbfy-logo.png";
+    /// <summary>The UMBFY brand package icon (tools/package-icons), shown on the Hub's Packages page.</summary>
+    public string? Icon => HubConstants.StaticAssetsPath + "assets/package-icon.svg";
 
     public string? DocumentationUrl => null;
 
