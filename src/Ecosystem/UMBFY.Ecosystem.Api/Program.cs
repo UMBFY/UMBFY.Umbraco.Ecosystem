@@ -61,6 +61,7 @@ if (hostingOptions.CorsAllowedOrigins.Length > 0)
     });
 }
 
+builder.Services.AddMemoryCache();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -91,6 +92,21 @@ builder.Services.AddRateLimiter(options =>
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = builder.Environment.IsDevelopment() ? 10_000 : 20,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+            });
+    });
+
+    // The public pricing page: anonymous, read-only and cached for a minute, so a generous per-address limit.
+    options.AddPolicy("public-pricing", httpContext =>
+    {
+        string ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(
+            $"public-pricing:{ip}",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = builder.Environment.IsDevelopment() ? 10_000 : 120,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
                 QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
@@ -451,6 +467,7 @@ app.MapGet("/internal/version", (IOptions<EcosystemHostingOptions> hosting, IHos
 }).RequireAuthorization(AdminAuthDefaults.AdminRead);
 app.MapEcosystemEndpoints();
 app.MapPortalEndpoints();
+app.MapPublicEndpoints();
 app.MapAdminEndpoints();
 
 await app.RunAsync().ConfigureAwait(false);

@@ -88,6 +88,9 @@ public interface IPortalApiClient
 
     Task<IReadOnlyList<PortalProductDto>> ListProductsAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>The public pricing catalogue; needs no sign-in.</summary>
+    Task<IReadOnlyList<PublicPricingProductDto>> GetPublicPricingAsync(CancellationToken cancellationToken = default);
+
     Task<PortalProductDto?> GetProductAsync(Guid productId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<PortalPlanDto>> ListPlansAsync(Guid productId, CancellationToken cancellationToken = default);
@@ -397,6 +400,9 @@ public sealed class PortalApiClient : IPortalApiClient
 
     public Task<PortalProductDto?> GetProductAsync(Guid productId, CancellationToken cancellationToken = default) =>
         GetAsync<PortalProductDto>($"api/portal/v1/products/{productId:D}", cancellationToken);
+
+    public Task<IReadOnlyList<PublicPricingProductDto>> GetPublicPricingAsync(CancellationToken cancellationToken = default) =>
+        GetListAsync<PublicPricingProductDto>("api/public/v1/pricing", cancellationToken);
 
     public Task<IReadOnlyList<PortalPlanDto>> ListPlansAsync(Guid productId, CancellationToken cancellationToken = default) =>
         GetListAsync<PortalPlanDto>($"api/portal/v1/products/{productId:D}/plans", cancellationToken);

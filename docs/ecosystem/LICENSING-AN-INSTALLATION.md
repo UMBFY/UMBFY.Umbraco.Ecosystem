@@ -8,6 +8,13 @@ Pair with [PRODUCTION-DEPLOYMENT-IIS.md](./PRODUCTION-DEPLOYMENT-IIS.md) for sta
 up, and [LICENSE-OFFLINE-POLICY.md](./LICENSE-OFFLINE-POLICY.md) for how a licensed site behaves when
 it cannot reach the API.
 
+## Where a customer starts
+
+`portal.umbfy.com` opens on the public pricing page (`/pricing`): every active product with its active plans and
+prices, no account needed. Choosing a plan leads through sign-up (or sign-in) and email verification to that
+product's page, where a free plan, a trial or a paid checkout starts. Publishing a plan in Ops therefore publishes
+its price; changes show on the pricing page within a minute. See [ADR-0035](../architecture/adr/0035-ecosystem-public-pricing-route-group.md).
+
 ## Two licence paths, and which one you want
 
 | | Online entitlement | Signed offline key |
