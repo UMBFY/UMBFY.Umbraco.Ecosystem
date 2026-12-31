@@ -4,6 +4,7 @@ on:
     branches: [feature/inqivo, develop]
     paths:
       - 'src/Extensions/Inqivo/**'
+      - 'src/Extensions/StarterKit/**'
       - 'src/Extensions/Hub/**'
       - 'src/Platform/UMBFY.Umbraco.Web/**'
       - 'src/Shared/**'

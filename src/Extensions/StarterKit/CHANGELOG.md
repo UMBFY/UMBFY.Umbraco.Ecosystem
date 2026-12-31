@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Optional Inqivo Form block (INQ-08B).** When the Inqivo native renderer is installed, editors can place a published site-scoped form from the Conversion group with standard Intro/Outro and section styling. Existing Contact Form blocks are unchanged. The independent renderer retains its validation and submission boundary; output caching is bypassed while the integration is present.
+
 ## 1.0.0-rc.5
 
 Fifth V1 release candidate. Same requirements as rc.4: UMBFY.Umbraco.Shared 1.2.0, UMBFY.Umbraco.Hub 1.1.1,

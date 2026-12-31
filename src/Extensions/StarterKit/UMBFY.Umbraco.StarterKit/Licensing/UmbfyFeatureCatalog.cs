@@ -50,7 +50,7 @@ public static class UmbfyFeatureCatalog
         Basic(StarterKitConstants.TextSectionComponentId, "Text", "Headings and rich text.", ComponentSchemaAliases.TextSectionContent),
         Basic(StarterKitConstants.HeroComponentId, "Hero", "The page banner.", ComponentSchemaAliases.HeroContent),
         Basic(FormsKey, "Contact form and search results", "The contact form and the search results block.",
-            SiteBuilderAliases.ContactFormBlock, SiteBuilderAliases.SearchResultsBlock),
+            SiteBuilderAliases.ContactFormBlock, SiteBuilderAliases.SearchResultsBlock, ComponentSchemaAliases.InqivoFormContent),
         Basic(StarterKitConstants.SiteMapComponentId, "Site Map", "A list of every page for visitors (an HTML sitemap).", ComponentSchemaAliases.SiteMapContent),
         new(StarterKitConstants.DefaultThemeId, "Neutral look", GroupBasics, "The neutral starting look.", true, []),
         new(KitKey("blank"), "Blank website", GroupBasics, "The blank starter site.", true, []),

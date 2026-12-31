@@ -22,7 +22,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             SchemaFolderCatalog.DocConversionKey,
             ComponentSchemaAliases.InqivoFormSettingsKey, ComponentSchemaAliases.InqivoFormSettings, "UMBFY Inqivo Form Settings",
             [
-                FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
+                FullWidthProp("description", "Description", dts.Description, "content", "Content", 1, "Optional text displayed above the selected form."),
                 FullWidthProp(ComponentSchemaAliases.InqivoFormProperty, "Form", picker, "content", "Content", 2,
                     "Select a published form from this website. Form records are managed in Inqivo."),
             ],

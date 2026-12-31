@@ -7,6 +7,7 @@ using UMBFY.Umbraco.StarterKit.Components.Rendering;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.Composers;
 using UMBFY.Umbraco.StarterKit.Core;
+using UMBFY.Umbraco.StarterKit.Licensing;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 using Xunit;
@@ -31,6 +32,8 @@ public sealed class InqivoFormIntegrationTests
         string stamp = StarterKitSchemaStartupHandler.CurrentStamp(options);
         Assert.Equal(stamp + InqivoFormIntegration.SchemaStamp, StarterKitSchemaStartupHandler.CurrentStamp(options, includeInqivo: true));
         Assert.Contains(ComponentSchemaAliases.InqivoFormContentKey, StarterKitComponentSchemaInstaller.IntroOutroCompositionTargets);
+        Assert.Equal(UmbfyFeatureCatalog.FormsKey, UmbfyFeatureCatalog.ForElement(ComponentSchemaAliases.InqivoFormContent)?.Key);
+        Assert.True(UmbfyFeatureCatalog.ForElement(ComponentSchemaAliases.InqivoFormContent)?.Core == true);
     }
 
     [Fact]
@@ -67,7 +70,7 @@ public sealed class InqivoFormIntegrationTests
         Assert.DoesNotContain("Introduction", renderer.RenderInqivoForm(model with { ShowIntro = false }, new HtmlString("<form></form>")), StringComparison.Ordinal);
     }
 
-    private sealed class Descriptors(params string[] names) : IViewComponentDescriptorCollectionProvider
+    internal sealed class Descriptors(params string[] names) : IViewComponentDescriptorCollectionProvider
     {
         public ViewComponentDescriptorCollection ViewComponents { get; } =
             new(names.Select(name => new ViewComponentDescriptor { ShortName = name }).ToArray(), 0);

@@ -168,6 +168,18 @@ public sealed class PrivacyAndCachingTests
     // ------------------------------------------------------------------ output cache
 
     [Fact]
+    public async Task OutputCache_BypassesLookupAndStorageWhenInqivoIsInstalled()
+    {
+        OutputCacheContext context = new() { HttpContext = Request(typeof(UmbfyPageController)) };
+        IOutputCachePolicy policy = new UmbfyOutputCachePolicy(new StaticOptionsMonitor(new StarterKitOptions()),
+            new InqivoFormIntegrationTests.Descriptors("InqivoForm"));
+        await policy.CacheRequestAsync(context, CancellationToken.None);
+        Assert.True(context.EnableOutputCaching);
+        Assert.False(context.AllowCacheLookup);
+        Assert.False(context.AllowCacheStorage);
+    }
+
+    [Fact]
     public async Task OutputCache_CachesAnonymousUmbfyPages()
     {
         OutputCacheContext context = await RunPolicyAsync(Request(typeof(UmbfyPageController)));

@@ -1386,11 +1386,12 @@ test("Starter Kit grid uses native Inqivo picker and secure published renderer",
     await openDocument(editor, seed.articleKey);
     const grid = editor.locator('[data-mark="property:inqivoBlocks"]');
     await expect(grid).toBeVisible();
-    const blocks = grid.getByText(/Inqivo Form:/);
+    const blocks = grid.locator("umb-block-grid-entry");
     await expect(blocks).toHaveCount(2);
     for (let index = 0; index < 2; index++) {
-      await blocks.nth(index).click();
-      const property = editor.locator('[data-mark="property:inqivoForm"]').getByTestId("inqivo-form-picker").last();
+      await blocks.nth(index).locator("umb-ref-grid-block #open-part").click();
+      const workspace = editor.locator("umb-block-workspace-editor");
+      const property = workspace.getByTestId("inqivo-form-picker");
       await expect(property).toBeVisible();
       await property.getByRole("button", { name: "Select form", exact: true }).click();
       const sidebar = editor.getByTestId("inqivo-form-picker-sidebar");
@@ -1401,8 +1402,8 @@ test("Starter Kit grid uses native Inqivo picker and secure published renderer",
       await editor.getByRole("button", { name: "Choose form", exact: true }).click();
       await expect(property).toContainText(publishedName);
       if (index === 0) await capture(editor, testInfo, "inqivo-starterkit-block-editor");
-      await editor.getByRole("button", { name: "Submit", exact: true }).click();
-      await expect(editor.getByRole("button", { name: "Submit", exact: true })).toHaveCount(0);
+      await workspace.getByRole("button", { name: "Update", exact: true }).click();
+      await expect(workspace).toHaveCount(0);
     }
     await editor.getByRole("button", { name: /save and publish/i }).click();
 
