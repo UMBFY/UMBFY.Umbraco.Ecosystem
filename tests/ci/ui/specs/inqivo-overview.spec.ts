@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { test, expect, type Page, type Locator } from "@playwright/test";
-import { login, readRememberedBearer } from "../helpers/backoffice.js";
+import { login, openDocument, readRememberedBearer } from "../helpers/backoffice.js";
 import { capture, readSeed, type SeedManifest } from "../helpers/evidence.js";
 
 const formsPath = "/umbraco/management/api/v1/umbfy/inqivo/forms";
@@ -1272,4 +1272,99 @@ test("lead management independently authorizes view, edit and confirmed privacy 
   await workspace.getByRole("button", { name: "Deletion history", exact: true }).click();
   await expect(workspace).toContainText("Note deleted");
   await capture(page, testInfo, "inqivo-lead-deletion-history");
+});
+
+
+test("native content editor selects published forms without Inqivo management permissions", async ({ page, browser, request }, testInfo) => {
+  const seed = await readSeed();
+  const pickerPath = "/umbraco/management/api/v1/umbfy/inqivo/form-picker";
+  const publishedName = "Picker proof — published";
+  await login(page, scenarioEditor(seed, "allowed"));
+  const created = await management<FormDraft>(page, "/" + seed.homeKey, "POST", { displayName: publishedName, templateKey: "contact" });
+  expect(created.status).toBe(201);
+  const id = created.body!.summary.id, formPath = "/" + seed.homeKey + "/" + id;
+  expect((await management(page, formPath + "/publish", "POST", { expectedRevision: 1 })).status).toBe(200);
+  expect((await management(page, formPath, "PUT", { expectedRevision: 2, displayName: "Picker proof — unpublished rename", definition: created.body!.definition })).status).toBe(200);
+  expect((await management(page, "/" + seed.homeKey, "POST", { displayName: "Picker proof — draft only", templateKey: "blank" })).status).toBe(201);
+
+  const search = { documentKey: seed.articleKey, parentKey: null, search: "Picker proof", page: 1, pageSize: 20 };
+  expect((await request.post(pickerPath + "/search", { data: search, maxRedirects: 0 })).status()).toBe(401);
+  const editorContext = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL, viewport: { width: 1440, height: 900 } });
+  const visitorContext = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL, viewport: { width: 1440, height: 900 } });
+  try {
+    const editor = await editorContext.newPage();
+    await login(editor, scenarioEditor(seed, "denied"));
+    const available = await management(editor, "/search", "POST", search, pickerPath);
+    expect(available.status).toBe(200);
+    expect(available.cacheControl).toContain("no-store");
+    expect(available.body).toEqual({ items: [{ id, displayName: publishedName }], hasMore: false });
+    expect((await management(editor, "/search", "POST", { ...search, documentKey: foreignRoot }, pickerPath)).status).toBe(403);
+    expect((await management(editor, "/search", "POST", { ...search, siteRootKey: seed.homeKey }, pickerPath)).status).toBe(400);
+    expect((await management(editor, "/search", "POST", { ...search, documentKey: null, parentKey: seed.homeKey }, pickerPath)).status).toBe(200);
+    expect((await management(editor, "/resolve", "POST", { documentKey: seed.articleKey, parentKey: null, formId: "00000000-0000-0000-0000-000000000001" }, pickerPath)).status).toBe(404);
+    expect((await management(editor, "/sites")).status).toBe(403);
+    expect((await management(editor, "/sites", "GET", undefined, inboxPath)).status).toBe(403);
+
+    await openDocument(editor, seed.articleKey);
+    const picker = (alias: string) => editor.locator('[data-mark="property:' + alias + '"]').getByTestId("inqivo-form-picker");
+    const sidebar = editor.getByTestId("inqivo-form-picker-sidebar");
+    for (const alias of ["inqivoForm", "inqivoFormSecondary"]) {
+      const property = picker(alias);
+      await property.getByRole("button", { name: "Select form", exact: true }).click();
+      await expect(sidebar).toBeVisible();
+      await sidebar.getByRole("searchbox", { name: "Search published forms" }).fill("Picker proof");
+      await sidebar.getByRole("button", { name: "Search", exact: true }).click();
+      const choice = sidebar.getByRole("button", { name: publishedName, exact: true });
+      await expect(choice).toBeVisible();
+      await expect(sidebar).not.toContainText("unpublished rename");
+      await expect(sidebar).not.toContainText("draft only");
+      await choice.click();
+      if (alias === "inqivoForm") await capture(editor, testInfo, "inqivo-native-form-picker-sidebar");
+      await editor.getByRole("button", { name: "Choose form", exact: true }).click();
+      await expect(sidebar).toHaveCount(0);
+      await expect(property).toContainText(publishedName);
+    }
+    await capture(editor, testInfo, "inqivo-native-form-picker-selected");
+    const publish = editor.getByRole("button", { name: /save and publish/i });
+    await expect(publish).toBeEnabled();
+    await publish.click();
+
+    const visitor = await visitorContext.newPage();
+    const url = "/ci-article/";
+    const regions = visitor.locator(".inqivo-form");
+    await expect.poll(async () => {
+      await visitor.goto(url);
+      return regions.count();
+    }, { timeout: 30_000 }).toBe(2);
+    const response = await visitor.goto(url);
+    expect(response?.headers()["cache-control"]).toContain("no-store");
+    await expect(regions.getByRole("heading", { name: publishedName })).toHaveCount(2);
+    const names = await regions.getByLabel("Name", { exact: false }).evaluateAll(nodes => nodes.map(node => node.id));
+    expect(names).toHaveLength(2);
+    expect(names[0]).not.toEqual(names[1]);
+    await capture(visitor, testInfo, "inqivo-native-picker-public-placement");
+    const second = regions.nth(1);
+    await second.getByLabel("Name", { exact: false }).fill("Picker CI Example");
+    await second.getByLabel("Email", { exact: false }).fill("picker-ci@example.invalid");
+    await second.getByLabel("Message", { exact: false }).fill("Synthetic picker placement test");
+    await Promise.all([visitor.waitForNavigation(), second.locator("button[type=submit]").click()]);
+    await expect(second.getByRole("status")).toBeVisible();
+    await expect(regions.nth(0).locator("form")).toBeVisible();
+
+    await openDocument(editor, seed.articleKey);
+    await expect(picker("inqivoForm")).toContainText(publishedName);
+    await expect(picker("inqivoFormSecondary")).toContainText(publishedName);
+    expect((await management(page, formPath + "/archive", "POST", { expectedRevision: 3 })).status).toBe(200);
+    await visitor.goto(url);
+    await expect(regions).toHaveCount(0);
+    await openDocument(editor, seed.articleKey);
+    await expect(picker("inqivoForm")).toContainText("Unavailable form");
+    await picker("inqivoForm").getByRole("button", { name: "Remove form", exact: true }).click();
+    await editor.locator("umb-confirm-modal").getByRole("button", { name: "Remove selection", exact: true }).click();
+    await expect(picker("inqivoForm")).toContainText("No form selected");
+    await capture(editor, testInfo, "inqivo-native-picker-unavailable");
+  } finally {
+    await editorContext.close();
+    await visitorContext.close();
+  }
 });

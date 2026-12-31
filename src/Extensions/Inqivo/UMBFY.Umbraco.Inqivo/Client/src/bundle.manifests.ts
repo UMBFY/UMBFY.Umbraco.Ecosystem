@@ -1,6 +1,8 @@
 import {
   INQIVO_SECTION_ALIAS,
   INQIVO_LEADS_PATH,
+  INQIVO_FORM_PICKER_UI_ALIAS,
+  INQIVO_FORM_PICKER_MODAL_ALIAS,
   INQIVO_LEAD_RECORD_MODAL_ALIAS,
   INQIVO_LEAD_ASSIGNEE_MODAL_ALIAS,
   INQIVO_OVERVIEW_PATH,
@@ -60,6 +62,26 @@ export const manifests: Array<UmbExtensionManifest> = [
     weight: 80,
     meta: { label: "Leads", pathname: "leads", icon: "icon-users" },
     conditions: [{ alias: "Umb.Condition.SectionAlias", match: INQIVO_SECTION_ALIAS }],
+  },
+  {
+    type: "propertyEditorUi",
+    alias: INQIVO_FORM_PICKER_UI_ALIAS,
+    name: "Inqivo Form Picker",
+    elementName: "umbfy-inqivo-form-picker",
+    element: () => import("./ui/inqivo-form-picker.element.js"),
+    meta: {
+      label: "Inqivo Form Picker",
+      icon: "icon-document",
+      group: "#propertyEditorUIGroups_common",
+      propertyEditorSchemaAlias: "Umbraco.Plain.String",
+      keywords: ["form", "inqivo", "picker"],
+    },
+  },
+  {
+    type: "modal",
+    alias: INQIVO_FORM_PICKER_MODAL_ALIAS,
+    name: "Inqivo published form picker sidebar",
+    element: () => import("./ui/inqivo-form-picker.modal.element.js"),
   },
   {
     type: "modal",

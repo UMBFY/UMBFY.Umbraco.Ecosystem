@@ -165,7 +165,7 @@ Existing issues, not new duplicate tickets. Each task is a small reviewable bran
 | INQ-07A | #309 P1 | Inactive scoped contact, lead, submission association and metadata-only activity persistence, stable statuses and transactional erasure integration |
 | INQ-07B | #309 P1 | Native Leads/Contacts management API/UI, independent view/manage/delete permissions, confirmed individual deletion, status, activity and scoped association management |
 | INQ-07C | #309 P1 | Gated assignment, follow-up, notes and further lead privacy operations |
-| INQ-08 | #310 P1 | Built-ins, integration boundary, honest analytics; free/Pro enforcement only after owner approval, diagnostics and end-to-end demo |
+| INQ-08 | #310 P1 | INQ-08A approved native standalone Form Picker (see [contract](FORM-PICKER.md)); remaining built-ins, optional integration boundary, honest analytics; free/Pro enforcement only after owner approval, diagnostics and end-to-end demo |
 | INQ-09 | #311 P0 | Security, accessibility, upgrade and multi-node matrix, docs and packaging, final V1 acceptance |
 
 Dependencies: 01 -> 02 -> 03/04; 04 -> 05; 05 -> 06/07; 06+07 -> 08 -> 09. Start with a focused INQ-01 foundation PR before engines and UI features. Split migration/permission/contract implementation into explicitly approved PRs as appropriate. P1 means feature implementation priority, not optional release omissions.
