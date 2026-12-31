@@ -16,7 +16,7 @@ import {
   type HubConfigurationFieldDto,
   type HubConfigurationListItemDto,
 } from "../api/hub.api.js";
-import { packageInitials } from "../api/dashboard.js";
+import { packageIcon } from "../ui/package-icon.js";
 import "../ui/umbfy-hub-header.element.js";
 import { hubPageStyles } from "../ui/page.js";
 
@@ -240,7 +240,7 @@ export class UmbfyHubConfigurationElement extends UmbLitElement {
       <uui-box class="list-box">
         <ul class="list" aria-label=${this.localize.term("umbfyHub_navConfiguration")}>
           ${this._items.map((item) => {
-            const icon = html`<span class="item-icon item-icon--initials" aria-hidden="true">${packageInitials(item.name)}</span>`;
+            const icon = packageIcon(item.name, item.icon, "item-icon");
             const text = html`<span class="text"><span class="name">${item.name}</span><span class="desc">${item.description ?? ""}</span></span>`;
             return html`<li>
               ${item.canConfigure
@@ -487,6 +487,10 @@ export class UmbfyHubConfigurationElement extends UmbLitElement {
 
     .row--static:hover {
       background: none;
+    }
+
+    [hidden] {
+      display: none !important;
     }
 
     .item-icon {

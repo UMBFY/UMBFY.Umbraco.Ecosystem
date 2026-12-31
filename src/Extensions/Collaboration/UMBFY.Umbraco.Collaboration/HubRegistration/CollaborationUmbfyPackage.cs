@@ -13,7 +13,8 @@ public sealed class CollaborationUmbfyPackage : IUmbfyPackage
 
     public string Version => UmbfyPackageVersion.FromType(typeof(CollaborationUmbfyPackage));
 
-    public string? Icon => null;
+    /// <summary>The UMBFY brand package icon (tools/package-icons), shown on the Hub's Packages page.</summary>
+    public string? Icon => CollaborationConstants.StaticAssetsPath + "assets/package-icon.svg";
 
     public string? DocumentationUrl => "https://www.umbfy.com";
 
