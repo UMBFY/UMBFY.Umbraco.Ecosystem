@@ -252,6 +252,9 @@ public interface ICatalogClient
     Task<PortalProductDto?> GetProductAsync(Guid productId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<PortalPlanDto>> ListPlansAsync(Guid productId, CancellationToken cancellationToken = default);
+
+    /// <summary>Every active product with its active plans, as the public pricing page shows them (no sign-in).</summary>
+    Task<IReadOnlyList<PublicPricingProductDto>> GetPublicPricingAsync(CancellationToken cancellationToken = default);
 }
 
 public sealed class CatalogClient(IPortalApiClient api) : ICatalogClient
@@ -264,6 +267,9 @@ public sealed class CatalogClient(IPortalApiClient api) : ICatalogClient
 
     public Task<IReadOnlyList<PortalPlanDto>> ListPlansAsync(Guid productId, CancellationToken cancellationToken = default) =>
         api.ListPlansAsync(productId, cancellationToken);
+
+    public Task<IReadOnlyList<PublicPricingProductDto>> GetPublicPricingAsync(CancellationToken cancellationToken = default) =>
+        api.GetPublicPricingAsync(cancellationToken);
 }
 
 public interface ICommerceClient

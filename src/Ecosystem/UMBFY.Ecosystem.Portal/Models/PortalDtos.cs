@@ -820,3 +820,21 @@ public sealed class CreditNoteSummaryDto
 
     public DateTimeOffset CreatedUtc { get; init; }
 }
+
+/// <summary>A product on the public pricing page (no sign-in). Plans reuse the signed-in plan shape; ids of prices are not published.</summary>
+public sealed class PublicPricingProductDto
+{
+    public Guid Id { get; init; }
+
+    public string Name { get; init; } = string.Empty;
+
+    public string? Description { get; init; }
+
+    public string? PackageId { get; init; }
+
+    public string? DocumentationUrl { get; init; }
+
+    public string? IconUrl { get; init; }
+
+    public IReadOnlyList<PortalPlanDto> Plans { get; init; } = [];
+}
