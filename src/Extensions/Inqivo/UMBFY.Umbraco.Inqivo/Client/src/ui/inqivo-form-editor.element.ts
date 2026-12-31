@@ -7,7 +7,7 @@ import { formsBasePath, notifyFormsChanged } from "./inqivo-form-route.js";
 import "./inqivo-submissions.element.js";
 import "./inqivo-workflows.element.js";
 import { FormsError, InqivoFormsApi, formsErrorMessage, type FormDraft, type FormDefinition, type FormField, type FormFieldKind, type FormIssue, type FormVersionSummary, type FormVersion } from "../api/inqivo-forms.js";
-import { FIELD_TYPES, FIELD_LIMIT, OPTION_LIMIT, LABEL_LIMIT, HELP_LIMIT, appendOption, insertField, isChoice, isDirty, issueMessage, kindName, makeField, moveField, shiftField, updateField, validateForm } from "../builder/form-builder.model.js";
+import { FIELD_TYPES, FIELD_LIMIT, OPTION_LIMIT, LABEL_LIMIT, HELP_LIMIT, appendOption, insertField, isChoice, isDirty, issueMessage, kindIcon, kindName, makeField, moveField, shiftField, updateField, validateForm } from "../builder/form-builder.model.js";
 import { renderFormPreview } from "../builder/form-preview.js";
 
 type DragItem = { kind: FormFieldKind } | { id: string };
@@ -86,10 +86,25 @@ export class InqivoFormEditorElement extends UmbLitElement {
     });
   };
 
+  #onKeyDown = (event: KeyboardEvent) => {
+    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return;
+    if ((event.ctrlKey || event.metaKey) && event.key === "s") {
+      event.preventDefault();
+      if (this.#dirty && !this.#readOnly) void this.#write("save");
+    } else if ((event.key === "Delete" || event.key === "Backspace") && this._selected && !this.#readOnly) {
+      event.preventDefault();
+      void this.#remove(this._selected);
+    } else if (event.key === "Escape" && this._selected) {
+      event.preventDefault();
+      this._selected = "";
+    }
+  };
+
   override connectedCallback(): void {
     super.connectedCallback();
     window.addEventListener("beforeunload", this.#beforeUnload);
     document.addEventListener("click", this.#onNavigationLink, true);
+    document.addEventListener("keydown", this.#onKeyDown);
     this.#navigation?.addEventListener("navigate", this.#onHistoryNavigate);
   }
   override willUpdate(): void {
@@ -112,6 +127,7 @@ export class InqivoFormEditorElement extends UmbLitElement {
     this.#clearDraft();
     window.removeEventListener("beforeunload", this.#beforeUnload);
     document.removeEventListener("click", this.#onNavigationLink, true);
+    document.removeEventListener("keydown", this.#onKeyDown);
     this.#navigation?.removeEventListener("navigate", this.#onHistoryNavigate);
     super.disconnectedCallback();
   }
@@ -492,7 +508,7 @@ export class InqivoFormEditorElement extends UmbLitElement {
             ?disabled=${this.#readOnly} @dragstart=${(event: DragEvent) => this.#dragStart(event, { id: field.id })} @dragend=${() => this.#dragEnd()}>⠿</button>
           <button type="button" class="field-select" aria-pressed=${field.id === this._selected ? "true" : "false"}
             @click=${() => this._selected = field.id}>
-            <strong>${field.label || "Untitled field"}${field.required ? html` <span class="required" aria-label="required">*</span>` : nothing}</strong>
+            <span class="field-head">${field.kind === "radio" ? html`<span class="radio-icon card-icon" aria-hidden="true"></span>` : html`<umb-icon class="card-icon" name=${kindIcon(field.kind)}></umb-icon>`}<strong>${field.label || "Untitled field"}${field.required ? html` <span class="required" aria-label="required">*</span>` : nothing}</strong></span>
             <small>${kindName(field.kind)}${isChoice(field.kind) ? ` · ${field.options.length} options` : ""}</small>
           </button>
           <div class="reorder">
@@ -619,8 +635,11 @@ export class InqivoFormEditorElement extends UmbLitElement {
     .handle, .reorder button, .option button { background: var(--uui-color-surface); border: 1px solid var(--uui-color-border); border-radius: 4px; width: 30px; height: 32px; flex: none; font-size: 16px; }
     .handle { cursor: grab; border-color: transparent; }
     .field-select { border: 0; padding: 5px; background: transparent; text-align: left; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .field-head { display: flex; align-items: center; gap: 6px; }
+    .card-icon { flex: none; font-size: 15px; color: var(--uui-color-text-alt); }
+    .card-icon.radio-icon { width: 15px; height: 15px; }
     .field-select strong, .field-select small { display: block; }
-    .field-select small { margin-top: 3px; }
+    .field-select small { margin-top: 3px; padding-left: 21px; }
     .required { color: var(--uui-color-danger); }
     .reorder { display: flex; gap: 3px; }
     .drop-zone { border: 1px dashed var(--uui-color-border-emphasis); border-radius: 7px; padding: 20px 10px; text-align: center; color: var(--uui-color-text-alt); overflow-wrap: anywhere; }
