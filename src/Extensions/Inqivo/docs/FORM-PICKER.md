@@ -8,6 +8,8 @@ Owner approval: 2026-12-31. Independent of Starter Kit; no new persistence or pe
 2. Add it as an optional property on a page document type (for example, alias `inqivoForm`).
 3. In the native Content workspace, choose a published form from the sidebar and save/publish the page normally. A new child document can use its persisted parent context; save a new top-level website before selecting.
 
+The picker also supports native Block Grid sidebars: the block manager resolves its owning document and parent contexts from the original property editor. It never treats the element key or the current browser URL as an authorized document identifier. Without a resolvable document context it remains disabled.
+
 The saved value is a canonical single GUID string, not a snapshot, version number, title or submission data. Removing a placement requires a native confirmation dialog and never deletes the form or its records.
 
 ## Render independently (Razor)
