@@ -1382,18 +1382,26 @@ test("Starter Kit grid uses native Inqivo picker and secure published renderer",
   const visitorContext = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL, viewport: { width: 1440, height: 900 } });
   try {
     const editor = await editorContext.newPage();
+    editor.setDefaultTimeout(15_000);
     await login(editor, scenarioEditor(seed, "denied"));
     await openDocument(editor, seed.articleKey);
     const grid = editor.locator('[data-mark="property:inqivoBlocks"]');
     await expect(grid).toBeVisible();
     const blocks = grid.locator("umb-block-grid-entry");
     await expect(blocks).toHaveCount(2);
+    await capture(editor, testInfo, "inqivo-starterkit-grid-before-edit");
     for (let index = 0; index < 2; index++) {
-      await blocks.nth(index).locator("umb-ref-grid-block #open-part").click();
+      const nativeBlock = blocks.nth(index).locator("umb-ref-grid-block");
+      await expect(nativeBlock).toBeVisible();
+      // Click the native block's visible label surface. Do not rely on UUI's private shadow DOM.
+      await nativeBlock.click({ position: { x: 50, y: 20 }, timeout: 15_000 });
       const workspace = editor.locator("umb-block-workspace-editor");
       const property = workspace.getByTestId("inqivo-form-picker");
       await expect(property).toBeVisible();
-      await property.getByRole("button", { name: "Select form", exact: true }).click();
+      if (index === 0) await capture(editor, testInfo, "inqivo-starterkit-block-before-selection");
+      const select = property.getByRole("button", { name: "Select form", exact: true });
+      await expect(select).toBeEnabled();
+      await select.click();
       const sidebar = editor.getByTestId("inqivo-form-picker-sidebar");
       await expect(sidebar).toBeVisible();
       await sidebar.getByRole("searchbox", { name: "Search published forms" }).fill(publishedName);
@@ -1408,6 +1416,7 @@ test("Starter Kit grid uses native Inqivo picker and secure published renderer",
     await editor.getByRole("button", { name: /save and publish/i }).click();
 
     const visitor = await visitorContext.newPage();
+    visitor.setDefaultTimeout(15_000);
     const regions = visitor.locator(".umbfy-inqivo-form__body .inqivo-form");
     await expect.poll(async () => {
       await visitor.goto("/ci-article/");
@@ -1432,7 +1441,7 @@ test("Starter Kit grid uses native Inqivo picker and secure published renderer",
     await expect(regions).toHaveCount(0);
     await expect(visitor.locator(".umbfy-inqivo-form__body")).toHaveCount(0);
   } finally {
-    await editorContext.close();
-    await visitorContext.close();
+    // Preserve the actual assertion/action error even if Playwright closes the browser on timeout.
+    await Promise.allSettled([editorContext.close(), visitorContext.close()]);
   }
 });

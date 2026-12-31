@@ -88,6 +88,7 @@ jobs:
             ${{ runner.temp }}/inqivo-evidence/locks/
             ${{ runner.temp }}/inqivo-evidence/screenshots/
             ${{ runner.temp }}/inqivo-evidence/summary/
+            ${{ runner.temp }}/inqivo-evidence/test-results/**/error-context.md
             ${{ runner.temp }}/inqivo-evidence/logs/
             ${{ runner.temp }}/inqivo-evidence/seed.json
           if-no-files-found: warn
