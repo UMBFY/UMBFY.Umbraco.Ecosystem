@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.Inqivo.Persistence.Workflows;
 using UMBFY.Umbraco.Inqivo.Security;
 using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Entities;
 using Umbraco.Cms.Core.Services;
 
