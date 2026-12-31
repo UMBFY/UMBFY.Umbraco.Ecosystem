@@ -13,7 +13,7 @@ public sealed class InqivoMigrationPlanTests
     {
         var plan = new InqivoPackageMigrationPlan();
         Assert.Equal(InqivoConstants.PackageId, plan.PackageId);
-        Assert.Equal("inqivo-lead-persistence-v1", plan.FinalState);
+        Assert.Equal("inqivo-lead-follow-up-v1", plan.FinalState);
     }
 
     [Theory]
@@ -30,6 +30,9 @@ public sealed class InqivoMigrationPlanTests
     [InlineData(typeof(InqivoLeadDto), "umbfyInqivoLead")]
     [InlineData(typeof(InqivoLeadSubmissionDto), "umbfyInqivoLeadSubmission")]
     [InlineData(typeof(InqivoLeadActivityDto), "umbfyInqivoLeadActivity")]
+    [InlineData(typeof(InqivoLeadWorkDto), "umbfyInqivoLeadWork")]
+    [InlineData(typeof(InqivoLeadNoteDto), "umbfyInqivoLeadNote")]
+    [InlineData(typeof(InqivoLeadErasureDto), "umbfyInqivoLeadErasure")]
     public void MapsOnlyTheApprovedTables(Type dto, string table)
     {
         Assert.True(dto.IsSealed);

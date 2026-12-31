@@ -42,7 +42,7 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         Assert.Equal(host.UsesSqlServer, scope.Database.DatabaseType != DatabaseType.SQLite);
         string[] tables = [.. scope.SqlContext.SqlSyntax.GetTablesInSchema(scope.Database)];
         Assert.Equal(
-            new[] { "umbfyInqivoConsent", "umbfyInqivoContact", "umbfyInqivoForm", "umbfyInqivoFormVersion", "umbfyInqivoLead", "umbfyInqivoLeadActivity", "umbfyInqivoLeadSubmission", "umbfyInqivoSubmission", "umbfyInqivoSubmissionErasure", "umbfyInqivoWorkflowExecution", "umbfyInqivoWorkflowOutbox", "umbfyInqivoWorkflowStep", "umbfyInqivoWorkflowVersion" },
+            new[] { "umbfyInqivoConsent", "umbfyInqivoContact", "umbfyInqivoForm", "umbfyInqivoFormVersion", "umbfyInqivoLead", "umbfyInqivoLeadActivity", "umbfyInqivoLeadErasure", "umbfyInqivoLeadNote", "umbfyInqivoLeadSubmission", "umbfyInqivoLeadWork", "umbfyInqivoSubmission", "umbfyInqivoSubmissionErasure", "umbfyInqivoWorkflowExecution", "umbfyInqivoWorkflowOutbox", "umbfyInqivoWorkflowStep", "umbfyInqivoWorkflowVersion" },
             tables.Where(t => t.StartsWith("umbfyInqivo", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal));
     }
 
@@ -170,6 +170,89 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         Assert.Equal(FormOperationStatus.Conflict, store.DeleteContact(access, contact.Id, contact.UpdatedUtc));
         Assert.Equal(FormOperationStatus.Success, store.DeleteContact(access, contact.Id, edited.UpdatedUtc));
         Assert.Equal(FormOperationStatus.NotFound, store.GetContact(access, contact.Id).Status);
+    }
+
+    [Fact]
+    public void LeadFollowUp_AssignmentNotesFiltersAndErasureAreScopedAndRevisionFenced()
+    {
+        var store = new NPocoLeadStore(host.Get<IScopeProvider>());
+        FormSiteAccess access = NewAccess(), foreign = NewAccess();
+        var contact = Success(store.CreateContact(access, "Independent identity", null, null));
+        var lead = Success(store.CreateLead(access, "First opportunity", contact.Id));
+        var unassigned = Success(store.CreateLead(access, "Unassigned opportunity"));
+        DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
+        Assert.Empty(store.ListLeads(access, 1, 20, "", null, LeadWorkFilter.Mine).Items);
+        Assert.Equal(2, store.ListLeads(access, 1, 20, "", null, LeadWorkFilter.Unassigned).Total);
+        Assert.Equal(FormOperationStatus.NotFound, store.Assign(foreign, lead.Id, 1, access.ActorKey).Status);
+        lead = Success(store.Assign(access, lead.Id, 1, access.ActorKey));
+        Assert.Equal(2, lead.Revision);
+        Assert.Equal(lead.Revision, Success(store.Assign(access, lead.Id, lead.Revision, access.ActorKey)).Revision);
+        Assert.Equal(lead.Id, Assert.Single(store.ListLeads(access, 1, 20, "", null, LeadWorkFilter.Mine).Items).Id);
+        Assert.Equal(unassigned.Id, Assert.Single(store.ListLeads(access, 1, 20, "", null, LeadWorkFilter.Unassigned).Items).Id);
+        Assert.Equal(FormOperationStatus.Conflict, store.SetFollowUp(access, lead.Id, 1, today).Status);
+        lead = Success(store.SetFollowUp(access, lead.Id, lead.Revision, today.AddDays(-1)));
+        Assert.Equal(lead.Id, Assert.Single(store.ListLeads(access, 1, 20, "", null, LeadWorkFilter.Overdue).Items).Id);
+        lead = Success(store.SetFollowUp(access, lead.Id, lead.Revision, today.AddDays(1)));
+        Assert.Empty(store.ListLeads(access, 1, 20, "", null, LeadWorkFilter.Overdue).Items);
+        Assert.Equal(lead.Id, Assert.Single(store.ListLeads(access, 1, 20, "", null, LeadWorkFilter.Upcoming).Items).Id);
+        Assert.Equal(today.AddDays(1), DateOnly.FromDateTime(Success(store.GetWork(access, lead.Id)).FollowUpDueUtc!.Value));
+        Assert.Equal(FormOperationStatus.NotFound, store.GetWork(foreign, lead.Id).Status);
+        Assert.Equal(FormOperationStatus.Invalid, store.AddNote(access, lead.Id, lead.Revision, new string('x', 2001)).Status);
+        lead = Success(store.AddNote(access, lead.Id, lead.Revision, "Private note\nSecond line"));
+        var note = Assert.Single(Success(store.ListNotes(access, lead.Id, 1, 20)).Items);
+        Assert.Equal("Private note\nSecond line", note.Body);
+        Assert.Equal(FormOperationStatus.NotFound, store.ListNotes(foreign, lead.Id, 1, 20).Status);
+        Assert.Equal(FormOperationStatus.NotFound, store.DeleteNote(access, unassigned.Id, note.Id, unassigned.Revision).Status);
+        Assert.Equal(FormOperationStatus.Conflict, store.DeleteNote(access, lead.Id, note.Id, lead.Revision - 1).Status);
+        lead = Success(store.DeleteNote(access, lead.Id, note.Id, lead.Revision));
+        Assert.Empty(Success(store.ListNotes(access, lead.Id, 1, 20)).Items);
+        Assert.Equal((int)LeadActivityKind.NoteRemoved, store.History(access, lead.Id, 1, 20).Items.First().Kind);
+        Assert.Equal((int)LeadErasureKind.Note, Assert.Single(store.ErasureHistory(access, 1, 20).Items).Kind);
+        lead = Success(store.ChangeStatus(access, lead.Id, lead.Revision, LeadStatus.Won));
+        Assert.Empty(store.ListLeads(access, 1, 20, "", null, LeadWorkFilter.Upcoming).Items);
+        lead = Success(store.AddNote(access, lead.Id, lead.Revision, "Another private note"));
+        Assert.Equal(FormOperationStatus.Success, store.DeleteLead(access, lead.Id, lead.Revision));
+        Assert.Equal(FormOperationStatus.Success, store.DeleteContact(access, contact.Id, Success(store.GetContact(access, contact.Id)).UpdatedUtc));
+        Assert.Equal(3, store.ErasureHistory(access, 1, 20).Total);
+        Assert.Empty(store.ErasureHistory(foreign, 1, 20).Items);
+        using IScope check = host.Get<IScopeProvider>().CreateScope(autoComplete: true);
+        Assert.Equal(0, check.Database.ExecuteScalar<int>("SELECT COUNT(*) FROM umbfyInqivoLeadNote WHERE leadId = @0", lead.Id));
+        Assert.Equal(0, check.Database.ExecuteScalar<int>("SELECT COUNT(*) FROM umbfyInqivoLeadWork WHERE leadId = @0", lead.Id));
+    }
+
+    [Fact]
+    public void LeadErasureAuditFailure_RollsBackNoteAndLeadDeletion()
+    {
+        var store = new NPocoLeadStore(host.Get<IScopeProvider>());
+        var access = NewAccess();
+        var lead = Success(store.CreateLead(access, "Rollback opportunity"));
+        lead = Success(store.Assign(access, lead.Id, lead.Revision, access.ActorKey));
+        lead = Success(store.AddNote(access, lead.Id, lead.Revision, "Retained on failure"));
+        var note = Assert.Single(Success(store.ListNotes(access, lead.Id, 1, 20)).Items);
+        const string trigger = "inqivo_test_fail_lead_audit";
+        using (IScope setup = host.Get<IScopeProvider>().CreateScope())
+        {
+            setup.Database.Execute(host.UsesSqlServer
+                ? $"CREATE TRIGGER {trigger} ON umbfyInqivoLeadErasure AFTER INSERT AS BEGIN THROW 51000, 'Synthetic audit failure', 1; END"
+                : $"CREATE TRIGGER {trigger} BEFORE INSERT ON umbfyInqivoLeadErasure BEGIN SELECT RAISE(ABORT, 'Synthetic audit failure'); END");
+            setup.Complete();
+        }
+        try
+        {
+            Assert.ThrowsAny<Exception>(() => store.DeleteNote(access, lead.Id, note.Id, lead.Revision));
+            Assert.ThrowsAny<Exception>(() => store.DeleteLead(access, lead.Id, lead.Revision));
+            Assert.Equal(lead.Revision, Success(store.GetLead(access, lead.Id)).Revision);
+            Assert.Equal(note.Id, Assert.Single(Success(store.ListNotes(access, lead.Id, 1, 20)).Items).Id);
+            Assert.Equal(access.ActorKey, Success(store.GetWork(access, lead.Id)).AssignedUserKey);
+            Assert.Equal(3, store.History(access, lead.Id, 1, 20).Total);
+            Assert.Empty(store.ErasureHistory(access, 1, 20).Items);
+        }
+        finally
+        {
+            using IScope cleanup = host.Get<IScopeProvider>().CreateScope();
+            cleanup.Database.Execute($"DROP TRIGGER {trigger}");
+            cleanup.Complete();
+        }
     }
 
     [Fact]

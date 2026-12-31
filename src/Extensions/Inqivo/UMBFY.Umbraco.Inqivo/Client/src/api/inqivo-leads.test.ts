@@ -28,6 +28,23 @@ describe("Inqivo leads API", () => {
       expect.objectContaining({ method: "POST", body: JSON.stringify({ formId: "form", submissionId: "submission", confirmed: true }) }));
   });
 
+  it("keeps note and assignee searches in protected scoped bodies and confirms note deletion", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => new Response(JSON.stringify({ items: [], total: 0 })));
+    const api = new InqivoLeadsApi(config, fetcher);
+    await api.assignees("root/key", "Example editor", signal);
+    expect(fetcher).toHaveBeenLastCalledWith(expect.stringContaining("/root%2Fkey/assignees/search"),
+      expect.objectContaining({ method: "POST", cache: "no-store", body: JSON.stringify({ search: "Example editor" }) }));
+    await api.leads("root", 1, 20, "", null, signal, "overdue");
+    expect(fetcher).toHaveBeenLastCalledWith(expect.stringContaining("/opportunities/search"),
+      expect.objectContaining({ body: JSON.stringify({ page: 1, pageSize: 20, search: "", status: null, workFilter: "overdue" }) }));
+    await api.addNote("root", "lead", 3, "Private note", signal);
+    expect(fetcher).toHaveBeenLastCalledWith(expect.stringContaining("/root/opportunities/lead/notes"),
+      expect.objectContaining({ body: JSON.stringify({ expectedRevision: 3, body: "Private note" }) }));
+    await api.eraseNote("root", "lead", "note", 4, signal);
+    expect(fetcher).toHaveBeenLastCalledWith(expect.stringContaining("/root/opportunities/lead/notes/note/erase"),
+      expect.objectContaining({ body: JSON.stringify({ expectedRevision: 4, confirmed: true }) }));
+  });
+
   it("does not read private error bodies", async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response("private diagnostic", { status: 403 }));
     const api = new InqivoLeadsApi(config, fetcher);

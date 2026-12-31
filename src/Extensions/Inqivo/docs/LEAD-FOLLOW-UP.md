@@ -1,0 +1,14 @@
+# INQ-07C: Manual lead ownership, follow-up and notes
+
+This milestone extends the INQ-07B site-scoped leads workspace. No new group grants or dependencies on other extensions are introduced.
+
+- View grants (plus native Inqivo section and site-root Browse access) allow lead, ownership, date, note and activity reads.
+- Manage grants additionally allow assignment, unassignment, dates and new notes. The native sidebar user picker searches only sanitized display names of active, approved, unlocked users with both configured view/manage grants and native root/section permission. Results are capped at 30 and 500 scanned users per request; search by name to narrow results. Assignment is revalidated at write time, never grants access, and stores only a user key. Ineligible former assignees are shown as unavailable; the list shows Me/Assigned/Unassigned rather than exposing keys.
+- Delete grants independently allow confirmed note, lead and contact deletion and site-scoped erasure history. A manage grant is not sufficient. The user must also have view.
+- Follow-up is an optional UTC calendar date (1900–9998), not a scheduled job. Upcoming includes today and future, overdue is before today, both exclude Won/Lost. Mine/unassigned filters combine with name and status. No reminder, automatic retention, delivery, merging or retry is enabled.
+- Notes are explicitly entered plain text, 1–2,000 characters, and never automatically copied from submissions. They are rendered as text, not HTML. No note edits. Revision fencing makes assignment, dates, notes and existing lead edits conflict safely; no-op ownership/date edits do not append activity.
+- Additive migration `inqivo-lead-follow-up-v1` creates LeadWork, LeadNote and LeadErasure tables without altering prior rows. Work and notes have lead foreign keys; the deletion audit has no erased record identifier, note body, contact data, submission reference or copied values. Activity records event kinds, actor, timestamp and lead revision, not note text or prior owner/due values.
+- Note deletion, revision/event update and audit insert are transactional. Lead deletion also removes all work, notes, associations and activity, preserving independent contacts, original submissions, consent and workflow data; contact deletion still requires detach first. Submission erasure and permissions are unchanged. Audit failure rolls back deletion.
+- Private API searches and notes use POST bodies; all endpoints are authenticated, root-scoped, no-store and bounded. No public read or write endpoint is added.
+
+Manual validation: open Leads in the Inqivo workspace, select a site and lead, choose an eligible assignee, set/clear a date and add a note in the sidebar. Verify the filters, activity and native confirmation for deletion; test a view-only and delete-only (with view) group. Confirm the metadata-only Deletion history tab is visible only with the delete grant.

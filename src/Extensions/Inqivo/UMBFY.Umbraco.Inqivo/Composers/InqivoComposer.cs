@@ -33,6 +33,7 @@ public sealed class InqivoComposer : IComposer
         builder.Services.TryAddScoped<NPocoLeadStore>();
         builder.Services.TryAddScoped<ILeadAccessResolver, LeadAccessResolver>();
         builder.Services.TryAddScoped<LeadManagement>();
+        builder.Services.TryAddScoped<LeadAssigneeDirectory>();
         builder.Services.TryAddScoped<IWorkflowAccessResolver, WorkflowAccessResolver>();
         builder.Services.TryAddScoped<WorkflowManagement>();
         builder.Services.TryAddScoped<IWorkflowDiagnosticsAccessResolver, WorkflowDiagnosticsAccessResolver>();

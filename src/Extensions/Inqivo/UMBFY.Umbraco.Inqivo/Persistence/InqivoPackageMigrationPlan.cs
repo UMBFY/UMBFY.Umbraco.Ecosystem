@@ -19,7 +19,8 @@ public sealed class InqivoPackageMigrationPlan : PackageMigrationPlan
             .To<CreateInqivoSubmissionTables>(InqivoPersistenceConstants.SubmissionsState)
             .To<CreateInqivoSubmissionErasureTable>(InqivoPersistenceConstants.ErasureState)
             .To<CreateInqivoWorkflowTables>(InqivoPersistenceConstants.WorkflowPersistenceState)
-            .To<CreateInqivoLeadTables>(InqivoPersistenceConstants.LeadPersistenceState);
+            .To<CreateInqivoLeadTables>(InqivoPersistenceConstants.LeadPersistenceState)
+            .To<CreateInqivoLeadWorkTables>(InqivoPersistenceConstants.LeadFollowUpState);
     }
 }
 
@@ -123,6 +124,22 @@ public sealed class CreateInqivoLeadTables : AsyncMigrationBase
         if (!TableExists(InqivoPersistenceConstants.LeadActivityTableName))
             Create.Table<InqivoLeadActivityDto>().Do();
 
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class CreateInqivoLeadWorkTables : AsyncMigrationBase
+{
+    public CreateInqivoLeadWorkTables(IMigrationContext context) : base(context) { }
+
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(InqivoPersistenceConstants.LeadWorkTableName))
+            Create.Table<InqivoLeadWorkDto>().Do();
+        if (!TableExists(InqivoPersistenceConstants.LeadNoteTableName))
+            Create.Table<InqivoLeadNoteDto>().Do();
+        if (!TableExists(InqivoPersistenceConstants.LeadErasureTableName))
+            Create.Table<InqivoLeadErasureDto>().Do();
         return Task.CompletedTask;
     }
 }
