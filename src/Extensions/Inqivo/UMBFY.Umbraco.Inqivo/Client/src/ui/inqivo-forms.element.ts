@@ -9,6 +9,8 @@ import { formHref, formsBasePath, notifyFormsChanged } from "./inqivo-form-route
 const PAGE_SIZE = 20;
 const SITE_PAGE_SIZE = 100;
 const dateFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+type StatusFilter = "all" | "draft" | "published" | "archived";
+const SEARCH_DEBOUNCE = 250;
 
 @customElement("umbfy-inqivo-forms")
 export class InqivoFormsElement extends UmbLitElement {
@@ -24,9 +26,13 @@ export class InqivoFormsElement extends UmbLitElement {
   @state() private _createOpen = false;
   @state() private _name = "";
   @state() private _template: TemplateKey = "blank";
+  @state() private _search = "";
+  @state() private _statusFilter: StatusFilter = "all";
+  @state() private _duplicating = "";
   @state() private _error = "";
   @state() private _notice = "";
   #request?: AbortController;
+  #searchTimer?: ReturnType<typeof setTimeout>;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -35,6 +41,7 @@ export class InqivoFormsElement extends UmbLitElement {
   override disconnectedCallback(): void {
     this.#request?.abort();
     this.#request = undefined;
+    clearTimeout(this.#searchTimer);
     super.disconnectedCallback();
   }
   #begin(): AbortController {
@@ -58,6 +65,47 @@ export class InqivoFormsElement extends UmbLitElement {
   async #readList(api: InqivoFormsApi, request: AbortController) {
     const result = await api.list(this._root, this._page, PAGE_SIZE, request.signal);
     if (this.#current(request)) { this._forms = result.items; this._total = result.total; notifyFormsChanged(this._root); }
+  }
+  get #filteredForms(): FormSummary[] {
+    let forms = this._forms;
+    if (this._statusFilter !== "all") {
+      forms = forms.filter(form => {
+        if (this._statusFilter === "archived") return !!form.archivedUtc;
+        if (this._statusFilter === "published") return !form.archivedUtc && form.publishedVersionNumber != null;
+        return !form.archivedUtc && form.publishedVersionNumber == null;
+      });
+    }
+    const query = this._search.trim().toLowerCase();
+    if (query) forms = forms.filter(form => form.displayName.toLowerCase().includes(query));
+    return forms;
+  }
+  #onSearch(event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    clearTimeout(this.#searchTimer);
+    this.#searchTimer = setTimeout(() => { this._search = value; }, SEARCH_DEBOUNCE);
+  }
+  async #duplicate(form: FormSummary): Promise<void> {
+    if (this._creating || this._loading || this._duplicating || !this._root) return;
+    const request = this.#begin();
+    this._duplicating = form.id;
+    this._notice = "";
+    try {
+      const api = await this.#api(request);
+      const source = await api.get(this._root, form.id, request.signal);
+      if (!this.#current(request)) return;
+      const created = await api.create(this._root, `${source.summary.displayName} (copy)`, "blank", request.signal);
+      if (!this.#current(request)) return;
+      await api.save(this._root, created.summary.id, created.summary.revision, `${source.summary.displayName} (copy)`, source.definition, request.signal);
+      if (!this.#current(request)) return;
+      this._notice = `Draft "${source.summary.displayName} (copy)" created.`;
+      this._page = 1;
+      this.#resetList();
+      await this.#readList(api, request);
+    } catch (error) {
+      if (this.#current(request)) this._error = formsErrorMessage(error);
+    } finally {
+      if (this.#current(request)) this._duplicating = "";
+    }
   }
   async #loadSites(page = 1): Promise<void> {
     const request = this.#begin();
@@ -149,30 +197,45 @@ export class InqivoFormsElement extends UmbLitElement {
     if (this._loading) return html`<p role="status"><uui-loader></uui-loader> Loading forms…</p>`;
     if (!this._root || this._error && !this._forms.length) return nothing;
     if (!this._forms.length) return html`<div class="empty" data-testid="inqivo-empty">
-      <uui-icon name="icon-document"></uui-icon>
-      <h2>No forms yet</h2><p>Create a blank form or start from a template.</p>
+      <uui-icon name="icon-document-dashed-line"></uui-icon>
+      <h2>No forms yet</h2><p>Create a blank form or start from a template to begin collecting submissions.</p>
       ${!this._createOpen ? html`<uui-button label="Create first form" look="primary" color="positive" ?disabled=${this._creating}
         @click=${() => this._createOpen = true}>Create first form</uui-button>` : nothing}
     </div>`;
+    const busy = this._loading || this._creating || !!this._duplicating;
+    const filtered = this.#filteredForms;
     return html`
-      <div class="table-scroll" tabindex="0" aria-label="Forms list">
-        <table data-testid="inqivo-forms-table">
-          <thead><tr><th scope="col">Form name</th><th scope="col">Status</th><th scope="col">Published version</th><th scope="col">Modified</th></tr></thead>
-          <tbody>${this._forms.map(form => html`<tr>
-            <th scope="row"><a class="form-link" aria-label=${(form.archivedUtc ? "View form " : "Edit form ") + form.displayName}
-              href=${formHref(formsBasePath(), form.siteRootKey, form.id)} @click=${(event: MouseEvent) => { if (this._creating) event.preventDefault(); }}>${form.displayName}</a></th>
-            <td><span class="status ${form.archivedUtc ? "archived" : form.publishedVersionNumber ? "published" : "draft"}">${form.archivedUtc ? "Archived" : form.publishedVersionNumber ? "Published" : "Draft"}</span></td>
-            <td>${form.publishedVersionNumber == null ? "—" : "v" + form.publishedVersionNumber}</td>
-            <td><time datetime=${form.updatedUtc}>${dateFormatter.format(new Date(form.updatedUtc))}</time></td>
-          </tr>`)}</tbody>
-        </table>
+      <div class="filter-bar">
+        <div class="search-wrap"><umb-icon name="icon-search"></umb-icon>
+          <input type="search" placeholder="Filter by name…" aria-label="Filter forms by name" data-testid="inqivo-search"
+            @input=${(e: Event) => this.#onSearch(e)} ?disabled=${busy}></div>
+        <select class="status-select" aria-label="Filter by status" data-testid="inqivo-status-filter"
+          .value=${this._statusFilter} @change=${(e: Event) => this._statusFilter = (e.target as HTMLSelectElement).value as StatusFilter} ?disabled=${busy}>
+          <option value="all">All statuses</option><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option>
+        </select>
       </div>
+      ${filtered.length ? html`
+        <div class="table-scroll" tabindex="0" aria-label="Forms list">
+          <table data-testid="inqivo-forms-table">
+            <thead><tr><th scope="col">Form name</th><th scope="col">Status</th><th scope="col">Published version</th><th scope="col">Modified</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+            <tbody>${filtered.map(form => html`<tr>
+              <th scope="row"><a class="form-link" aria-label=${(form.archivedUtc ? "View form " : "Edit form ") + form.displayName}
+                href=${formHref(formsBasePath(), form.siteRootKey, form.id)} @click=${(event: MouseEvent) => { if (busy) event.preventDefault(); }}>${form.displayName}</a></th>
+              <td><span class="status ${form.archivedUtc ? "archived" : form.publishedVersionNumber ? "published" : "draft"}">${form.archivedUtc ? "Archived" : form.publishedVersionNumber ? "Published" : "Draft"}</span></td>
+              <td>${form.publishedVersionNumber == null ? "—" : "v" + form.publishedVersionNumber}</td>
+              <td><time datetime=${form.updatedUtc}>${dateFormatter.format(new Date(form.updatedUtc))}</time></td>
+              <td><button type="button" class="row-action" title="Duplicate form" aria-label=${"Duplicate " + form.displayName}
+                ?disabled=${busy} @click=${() => void this.#duplicate(form)}>${this._duplicating === form.id ? "…" : "⧉"}</button></td>
+            </tr>`)}</tbody>
+          </table>
+        </div>`
+      : html`<div class="empty-filter"><umb-icon name="icon-search"></umb-icon><p>No forms match the current filter.</p></div>`}
       <footer>
         <span>${(this._page - 1) * PAGE_SIZE + 1}–${Math.min(this._page * PAGE_SIZE, this._total)} of ${this._total} forms</span>
         <div class="actions">
-          <uui-button label="Previous page" look="secondary" ?disabled=${this._page === 1 || this._creating}
+          <uui-button label="Previous page" look="secondary" ?disabled=${this._page === 1 || busy}
             @click=${() => void this.#loadForms(this._root, this._page - 1)}>Previous</uui-button>
-          <uui-button label="Next page" look="secondary" ?disabled=${this._page * PAGE_SIZE >= this._total || this._creating}
+          <uui-button label="Next page" look="secondary" ?disabled=${this._page * PAGE_SIZE >= this._total || busy}
             @click=${() => void this.#loadForms(this._root, this._page + 1)}>Next</uui-button>
         </div>
       </footer>`;
@@ -228,19 +291,31 @@ export class InqivoFormsElement extends UmbLitElement {
       padding: 10px 16px; background: var(--uui-color-positive); color: var(--uui-color-positive-contrast); }
     .primary:disabled { opacity: .55; cursor: not-allowed; }
     .empty { padding: var(--uui-size-layout-2) var(--uui-size-space-4); text-align: center; }
-    .empty uui-icon { font-size: 36px; color: var(--uui-color-text-alt); margin-bottom: var(--uui-size-space-3); }
+    .empty uui-icon, .empty umb-icon { font-size: 36px; color: var(--uui-color-text-alt); margin-bottom: var(--uui-size-space-3); }
     .empty p { color: var(--uui-color-text-alt); }
+    .empty-filter { text-align: center; padding: var(--uui-size-layout-1) var(--uui-size-space-4); color: var(--uui-color-text-alt); }
+    .empty-filter umb-icon { font-size: 24px; display: block; margin-bottom: var(--uui-size-space-2); }
+    .filter-bar { display: flex; gap: var(--uui-size-space-3); flex-wrap: wrap; align-items: center; margin-bottom: var(--uui-size-space-3); }
+    .search-wrap { position: relative; flex: 1; min-width: 180px; max-width: 320px; }
+    .search-wrap umb-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 14px; color: var(--uui-color-text-alt); pointer-events: none; }
+    .search-wrap input { padding-left: 32px; width: 100%; }
+    .status-select { width: auto; min-width: 140px; flex: none; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
     uui-box { min-width: 0; }
     .table-scroll { max-width: 100%; overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; text-align: left; min-width: 560px; }
+    table { width: 100%; border-collapse: collapse; text-align: left; min-width: 620px; }
     th, td { padding: 14px 10px; border-bottom: 1px solid var(--uui-color-border); overflow-wrap: anywhere; }
     thead th { color: var(--uui-color-text-alt); font-weight: 600; }
     tbody th { font-weight: 600; max-width: 350px; }
     .form-link { font: inherit; font-weight: 600; text-align: left; color: var(--uui-color-interactive); background: transparent; border: 0; text-decoration: underline; cursor: pointer; padding: 0; overflow-wrap: anywhere; }
     .form-link:disabled { opacity: .55; cursor: not-allowed; }
-    .status { display: inline-block; padding: 4px 9px; border-radius: 16px; background: var(--uui-color-surface-alt); white-space: nowrap; }
+    .status { display: inline-block; padding: 4px 9px; border-radius: 16px; background: var(--uui-color-surface-alt); white-space: nowrap; font-size: var(--uui-type-small-size); }
+    .draft { border: 1px solid var(--uui-color-border-emphasis); }
     .published { border: 1px solid var(--uui-color-positive); }
     .archived { color: var(--uui-color-text-alt); }
+    .row-action { background: transparent; border: 1px solid var(--uui-color-border); border-radius: var(--uui-border-radius); padding: 4px 8px; font-size: 16px; cursor: pointer; color: var(--uui-color-text-alt); }
+    .row-action:hover:not(:disabled) { border-color: var(--uui-color-interactive); color: var(--uui-color-interactive); }
+    .row-action:disabled { opacity: .4; cursor: not-allowed; }
     footer { padding-top: var(--uui-size-space-5); }
     .error, .notice { margin: 0; padding: var(--uui-size-space-4); background: var(--uui-color-surface); border-left: 4px solid var(--uui-color-danger); }
     .notice { border-color: var(--uui-color-positive); }

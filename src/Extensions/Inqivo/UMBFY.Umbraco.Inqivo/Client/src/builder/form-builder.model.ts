@@ -22,6 +22,7 @@ export const FIELD_TYPES: ReadonlyArray<{ kind: FormFieldKind; label: string; ic
 
 export const isChoice = (kind: FormFieldKind): boolean => kind === "select" || kind === "radio" || kind === "checkboxes";
 export const kindName = (kind: FormFieldKind): string => FIELD_TYPES.find(type => type.kind === kind)?.label ?? "Unknown field";
+export const kindIcon = (kind: FormFieldKind): string => FIELD_TYPES.find(type => type.kind === kind)?.icon ?? "icon-document";
 
 // Stable random UUIDs are independent of labels and work on localhost and hosts without randomUUID.
 export function newId(): string {
