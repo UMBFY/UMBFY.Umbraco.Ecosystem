@@ -2,8 +2,7 @@ using UMBFY.Umbraco.Inqivo.Domain.Forms;
 
 namespace UMBFY.Umbraco.Inqivo.Domain.Workflows;
 
-// Declarations only: neither class can execute, access submission values, create a lead, or send email.
-// The designer can configure these reserved aliases while all delivery and scheduling remain disabled.
+// Declarative validation only; delivery requires a separate host-owned executable policy.
 internal sealed class ConfirmationEmailWorkflowDescriptor : IWorkflowActionProvider
 {
     public WorkflowActionDescriptor Descriptor => new("confirmation-email",
@@ -22,4 +21,9 @@ internal sealed class CreateLeadWorkflowDescriptor : IWorkflowActionProvider
         new("telephone", false, [FormFieldKind.Telephone]),
         new("message", false, [FormFieldKind.LongText]),
     ]);
+}
+
+internal sealed class NotificationEmailWorkflowDescriptor : IWorkflowActionProvider
+{
+    public WorkflowActionDescriptor Descriptor => new("notification-email", []);
 }

@@ -956,8 +956,11 @@ test("workflow designer scopes permissions, maps ordered actions in a sidebar an
   await add.click();
   const modal = page.locator("umbfy-inqivo-workflow-action-modal");
   await expect(modal.getByTestId("inqivo-workflow-action-sidebar")).toBeVisible();
-  await modal.getByLabel("Action type").selectOption("confirmation-email");
+  await modal.getByLabel("Action type").selectOption("notification-email");
+  await expect(modal).toContainText("Recipients are configured by the host for this site.");
   const apply = modal.getByRole("button", { name: "Apply action", exact: true });
+  await expect(apply).toBeEnabled();
+  await modal.getByLabel("Action type").selectOption("confirmation-email");
   // Assert the real native button state inside the UUI shadow DOM, not the custom host.
   await expect(apply).toBeDisabled();
   await modal.getByLabel("Map recipient").selectOption(email);

@@ -10,12 +10,12 @@ export interface WorkflowAction { id: string; providerAlias: string; bindings: W
 export interface WorkflowDesigner {
   formId: string; siteRootKey: string; archived: boolean; formVersionId: string | null; formVersionNumber: number | null;
   latestWorkflowVersion: number; latestWorkflowFormVersionId: string | null; hasCurrentConfiguration: boolean;
-  canManage: boolean; fields: WorkflowField[]; providers: WorkflowProvider[]; actions: WorkflowAction[]; deliveryEnabled: false;
+  canManage: boolean; fields: WorkflowField[]; providers: WorkflowProvider[]; actions: WorkflowAction[]; deliveryEnabled: boolean;
 }
 export interface WorkflowVersion { id: string; formVersionId: string; versionNumber: number }
 
 export type WorkflowExecutionState = "pending" | "running" | "succeeded" | "deadLettered";
-export type WorkflowFailureCode = "retryable" | "permanent" | "attemptsExhausted" | "invalidStoredDefinition";
+export type WorkflowFailureCode = "retryable" | "permanent" | "attemptsExhausted" | "invalidStoredDefinition" | "emailDispatchStarted" | "emailOutcomeUnknown";
 export interface WorkflowExecution {
   id: string; formVersionNumber: number; workflowVersionNumber: number; state: WorkflowExecutionState;
   attemptCount: number; createdUtc: string; updatedUtc: string; completedUtc: string | null; failureCode: WorkflowFailureCode | null;

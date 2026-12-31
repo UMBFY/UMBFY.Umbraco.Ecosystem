@@ -40,7 +40,7 @@ internal static class WorkflowManagementMapper
                 provider.Inputs.Select(input => new WorkflowInputResponse(input.Name, input.Required, input.AllowedKinds.Select(KindName).ToArray())).ToArray())).ToArray(),
             snapshot.Definition.Actions.Select(action => new WorkflowActionModel(action.Id, action.ProviderAlias,
                 action.Bindings.Select(binding => new WorkflowBindingModel(binding.Name, binding.FieldId)).ToArray())).ToArray(),
-            DeliveryEnabled: false);
+            DeliveryEnabled: view.DeliveryEnabled);
     }
 
     internal static WorkflowVersionResponse Version(WorkflowVersionSummary version) => new(version.Id, version.FormVersionId, version.VersionNumber);

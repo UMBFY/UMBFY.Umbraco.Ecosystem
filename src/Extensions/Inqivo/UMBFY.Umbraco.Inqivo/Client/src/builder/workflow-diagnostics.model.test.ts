@@ -6,6 +6,8 @@ describe("workflow diagnostics presentation", () => {
   it("uses fixed, non-sensitive labels and bounded ID/date filters", () => {
     expect(executionStateLabel("deadLettered")).toBe("Dead-lettered");
     expect(executionFailureLabel("invalidStoredDefinition")).toBe("Stored configuration unavailable");
+    expect(executionFailureLabel("emailDispatchStarted")).toBe("Email dispatch started");
+    expect(executionFailureLabel("emailOutcomeUnknown")).toBe("Email outcome unknown — not retried");
     expect(executionFailureLabel(null)).toBe("—");
     expect(executionDate("not a date")).toBe("Unavailable");
     expect(validExecutionFilters({ executionId: "not a guid" })).toBe(false);

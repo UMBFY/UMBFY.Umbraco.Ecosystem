@@ -85,7 +85,7 @@ export class InqivoWorkflowsElement extends UmbLitElement {
       const snapshot = await api.get(this.root, this.formId, request.signal);
       if (!this.#current(request)) return;
       if (snapshot.formId.toLowerCase() !== this.formId.toLowerCase() || snapshot.siteRootKey.toLowerCase() !== this.root.toLowerCase()
-        || snapshot.deliveryEnabled !== false || !Array.isArray(snapshot.actions) || !Array.isArray(snapshot.fields) || !Array.isArray(snapshot.providers)) throw new FormsError("failed");
+        || typeof snapshot.deliveryEnabled !== "boolean" || !Array.isArray(snapshot.actions) || !Array.isArray(snapshot.fields) || !Array.isArray(snapshot.providers)) throw new FormsError("failed");
       this._snapshot = snapshot;
       this._actions = structuredClone(snapshot.actions);
       this._notice = notice;
@@ -161,7 +161,7 @@ export class InqivoWorkflowsElement extends UmbLitElement {
       await umbOpenModal(this, UMB_CONFIRM_MODAL, { data: {
         headline: actions.length ? "Publish workflow?" : "Disable workflow?",
         content: actions.length
-          ? html`<p>Publish an immutable workflow version for form version ${snapshot.formVersionNumber}?</p><p>New submissions will create pending execution records. External delivery and automatic processing are disabled. Existing execution records are unchanged.</p>`
+          ? html`<p>Publish an immutable workflow version for form version ${snapshot.formVersionNumber}?</p><p>New submissions will create pending execution records. Email delivery requires explicit host configuration. Unsupported actions remain queued. Existing execution records are unchanged.</p>`
           : html`<p>Publish an empty workflow version? Future submissions will no longer enqueue workflow actions.</p><p>Previously queued records and historical configurations remain unchanged.</p>`,
         confirmLabel: actions.length ? "Publish workflow" : "Disable workflow", cancelLabel: "Cancel", color: "warning",
       } });
@@ -178,7 +178,7 @@ export class InqivoWorkflowsElement extends UmbLitElement {
       const version = await api.publish(this.root, this.formId, snapshot.formVersionId, snapshot.latestWorkflowVersion, actions, request.signal);
       if (!this.#current(request)) return;
       if (version.formVersionId !== snapshot.formVersionId || version.versionNumber !== snapshot.latestWorkflowVersion + 1) throw new FormsError("failed");
-      await this.#load(actions.length ? `Workflow v${version.versionNumber} published. Delivery remains disabled.`
+      await this.#load(actions.length ? `Workflow v${version.versionNumber} published.${snapshot.deliveryEnabled ? "" : " Delivery remains disabled."}`
         : `Workflow v${version.versionNumber} disabled for future submissions.`);
     } catch (error) {
       if (!this.#current(request)) return;
@@ -227,7 +227,7 @@ export class InqivoWorkflowsElement extends UmbLitElement {
       ${this._notice ? html`<p role="status" class="notice">${this._notice}</p>` : nothing}
       ${this._busy === "loading" ? html`<p role="status"><uui-loader></uui-loader> Loading workflow…</p>` : nothing}
       ${snapshot ? html`
-        <p class="notice">Delivery disabled. This is configuration only; pending actions are not automatically processed.</p>
+        <p class="notice">${snapshot.deliveryEnabled ? "Email delivery is enabled for this site. Unsupported actions remain queued." : "Delivery disabled. This is configuration only; pending actions are not automatically processed."}</p>
         ${!snapshot.canManage ? html`<p class="muted">You have view-only workflow access.</p>` : nothing}
         ${snapshot.archived ? html`<p class="muted">Archived forms are read-only.</p>` : nothing}
         ${!snapshot.formVersionId ? html`<uui-box><p>Publish the form fields before configuring its workflow.</p></uui-box>` : html`

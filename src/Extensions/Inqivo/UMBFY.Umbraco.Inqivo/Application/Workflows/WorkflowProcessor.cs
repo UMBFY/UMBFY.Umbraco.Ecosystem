@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using UMBFY.Umbraco.Inqivo.Domain.Workflows;
 using UMBFY.Umbraco.Inqivo.Persistence.Workflows;
 using UMBFY.Umbraco.Inqivo.Security;
 using Umbraco.Cms.Core;
@@ -42,7 +43,7 @@ internal static class WorkflowProcessorSettings
 /// <summary>One bounded cycle per verified root, independently scoped from interactive management authorization.</summary>
 internal sealed class WorkflowProcessorCycle(
     IRuntimeState runtime, IEntityService entityService,
-    NPocoWorkflowExecutionEngine engine, WorkflowMetadataExecutors executors)
+    NPocoWorkflowExecutionEngine engine, WorkflowMetadataExecutors executors, WorkflowEmailDelivery? email = null)
 {
     internal WorkflowProcessResult RunOne(Guid siteRootKey, ref int candidatePage, CancellationToken cancellationToken)
     {
@@ -51,12 +52,52 @@ internal sealed class WorkflowProcessorCycle(
         if (runtime.Level != RuntimeLevel.Run || !executors.HasAny || siteRootKey == Guid.Empty)
             return WorkflowProcessResult.NoWork;
 
-        IEntitySlim? root = entityService.Get(siteRootKey, UmbracoObjectTypes.Document);
-        if (root is null || root.Key != siteRootKey || !FormSiteAccessResolver.IsLiveTopLevel(root.Id, root.Path))
+        if (!IsLiveRoot(siteRootKey))
             return WorkflowProcessResult.NoWork;
 
         cancellationToken.ThrowIfCancellationRequested();
         return engine.ProcessNextAvailable(siteRootKey, executors, ref candidatePage);
+    }
+
+    internal async Task<(WorkflowProcessResult Result, int Page)> RunOneAsync(Guid siteRootKey, int candidatePage, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (runtime.Level != RuntimeLevel.Run || siteRootKey == Guid.Empty)
+            return (WorkflowProcessResult.NoWork, candidatePage);
+        WorkflowEmailPolicy? policy = email?.GetPolicy(siteRootKey);
+        if (!executors.HasAny && policy?.HasAny != true)
+            return (WorkflowProcessResult.NoWork, candidatePage);
+        if (!IsLiveRoot(siteRootKey))
+            return (WorkflowProcessResult.NoWork, candidatePage);
+
+        cancellationToken.ThrowIfCancellationRequested();
+        WorkflowLease? lease = engine.ClaimNextAvailable(siteRootKey,
+            alias => WorkflowEmailPolicy.IsEmailAction(alias) ? policy?.CanExecute(alias) == true : executors.CanExecute(alias),
+            ref candidatePage);
+        if (lease is null)
+            return (WorkflowProcessResult.NoWork, candidatePage);
+        if (!WorkflowEmailPolicy.IsEmailAction(lease.ProviderAlias))
+            return (engine.ProcessClaim(lease, executors.Execute), candidatePage);
+
+        cancellationToken.ThrowIfCancellationRequested();
+        policy = email?.GetPolicy(siteRootKey);
+        if (!IsLiveRoot(siteRootKey) || policy?.CanExecute(lease.ProviderAlias) != true)
+            return (WorkflowProcessResult.LeaseLost, candidatePage);
+
+        EmailPreparation reservation = engine.PrepareEmail(lease, policy!);
+        if (reservation.Message is null)
+            return (reservation.Result, candidatePage);
+
+        // Reservation has committed and the database scope has disposed. From this boundary onward
+        // erasure cannot recall an in-flight send; an abandoned/ambiguous reservation is terminal.
+        bool delivered = await email!.SendAsync(reservation.Message, cancellationToken).ConfigureAwait(false);
+        return (engine.CompleteEmail(lease, delivered), candidatePage);
+    }
+
+    private bool IsLiveRoot(Guid siteRootKey)
+    {
+        IEntitySlim? root = entityService.Get(siteRootKey, UmbracoObjectTypes.Document);
+        return root is not null && root.Key == siteRootKey && FormSiteAccessResolver.IsLiveTopLevel(root.Id, root.Path);
     }
 }
 
@@ -80,7 +121,7 @@ internal sealed class WorkflowProcessorHostedService(
                 {
                     try
                     {
-                        RunCycle(stoppingToken);
+                        await RunCycleAsync(stoppingToken).ConfigureAwait(false);
                     }
                     catch (Exception) when (!stoppingToken.IsCancellationRequested)
                     {
@@ -96,7 +137,7 @@ internal sealed class WorkflowProcessorHostedService(
         }
     }
 
-    internal void RunCycle(CancellationToken cancellationToken)
+    internal async Task RunCycleAsync(CancellationToken cancellationToken)
     {
         IReadOnlyList<Guid> roots = WorkflowProcessorSettings.ReadEnabledSites(configuration);
         foreach (Guid old in candidatePages.Keys.Where(key => !roots.Contains(key)).ToArray())
@@ -109,8 +150,9 @@ internal sealed class WorkflowProcessorHostedService(
             {
                 using IServiceScope scope = scopeFactory.CreateScope();
                 int page = candidatePages.GetValueOrDefault(root, 1);
-                _ = scope.ServiceProvider.GetRequiredService<WorkflowProcessorCycle>().RunOne(root, ref page, cancellationToken);
-                candidatePages[root] = page;
+                var (_, nextPage) = await scope.ServiceProvider.GetRequiredService<WorkflowProcessorCycle>()
+                    .RunOneAsync(root, page, cancellationToken).ConfigureAwait(false);
+                candidatePages[root] = nextPage;
             }
             catch (Exception) when (!cancellationToken.IsCancellationRequested)
             {

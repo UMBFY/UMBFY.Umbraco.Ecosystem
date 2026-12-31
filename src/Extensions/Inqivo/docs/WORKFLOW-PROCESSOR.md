@@ -2,6 +2,8 @@
 
 **Owner approval: 31 December 2026 (issues #307/#310, feature/inqivo).** Register a bounded host background loop, disabled by default, using existing database leases and verified site scope. Never claim a valid action without a registered executable metadata handler. This is infrastructure only, not production email, contact/lead automation or webhook execution. No new tables, access grants, APIs, settings UI, package dependencies, licence or retention changes.
 
+**INQ-08D extension:** see [Workflow email delivery](WORKFLOW-EMAIL.md) for the additional email-only executable policy. The INQ-08C metadata-only design below is retained as the original milestone contract.
+
 ## Host configuration
 
 The processor reads host configuration each tick. No form field, browser request, backoffice user, or untrusted value can select scheduled site roots. Absent, disabled, malformed, duplicate, empty or oversized configured site lists fail closed. An explicitly enabled configuration requires 1–32 unique nonempty Umbraco content-root GUIDs. Each selected document is resolved again each cycle and must still be a live top-level root. A missing, moved or trashed root is skipped. There is no implicit all-sites mode.
