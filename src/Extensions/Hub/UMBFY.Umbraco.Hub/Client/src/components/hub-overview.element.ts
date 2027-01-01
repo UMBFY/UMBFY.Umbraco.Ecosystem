@@ -241,6 +241,7 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
     return html`
       <uui-box headline=${this.localize.term("umbfyHub_installedTitle")}>
         <a slot="header-actions" class="box-link" href=${this.#viewHref("packages")}>${this.localize.term("umbfyHub_viewAllPackages")}</a>
+        <div class="table-wrap">
         <table class="packages">
           <thead>
             <tr>
@@ -287,6 +288,7 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
             })}
           </tbody>
         </table>
+        </div>
       </uui-box>
     `;
   }
@@ -403,10 +405,12 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
     .mono { font-family: var(--uui-font-family-monospace, monospace); font-size: var(--uui-type-small-size); }
     .prompt-actions { display: flex; gap: var(--uui-size-space-3); align-items: center; flex-wrap: wrap; }
     .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    @media (max-width: 1100px) {
+    .table-wrap { overflow-x: auto; }
+    @container (max-width: 64rem) {
       .columns { grid-template-columns: minmax(0, 1fr); }
     }
-    @media (max-width: 760px) {
+    @container (max-width: 40rem) {
+      .pkg { min-width: 0; }
       .packages thead { display: none; }
       .packages tr { display: grid; grid-template-columns: 1fr auto; gap: var(--uui-size-space-1) var(--uui-size-space-3); padding: var(--uui-size-space-3) 0; border-bottom: 1px solid var(--uui-color-border); }
       .packages td { padding: 0; border: 0; }
