@@ -70,12 +70,18 @@ try {
         if ($IsWindows) { & $script:CiNpx playwright install chromium }
         else { & $script:CiNpx playwright install --with-deps chromium }
         if ($LASTEXITCODE -ne 0) { throw "Chromium install failed ($LASTEXITCODE)." }
+        $browserExit = 0
         if (-not $DeploymentSmokeOnly) {
             & $script:CiNpx playwright test --config inqivo.playwright.config.ts
-            if ($LASTEXITCODE -ne 0) { throw "Inqivo browser validation failed ($LASTEXITCODE)." }
+            $browserExit = $LASTEXITCODE
         }
+        # The restart smoke owns its synthetic form. Collect its independent evidence even if
+        # an earlier feature scenario failed; retain both non-zero exit codes as hard failures.
         & $script:CiNpx playwright test --config inqivo-deployment.playwright.config.ts
-        if ($LASTEXITCODE -ne 0) { throw "Inqivo published-host restart validation failed ($LASTEXITCODE)." }
+        $deploymentExit = $LASTEXITCODE
+        if ($browserExit -ne 0 -or $deploymentExit -ne 0) {
+            throw "Inqivo validation failed (browser=$browserExit, deployment=$deploymentExit)."
+        }
     }
     finally { Pop-Location }
 }

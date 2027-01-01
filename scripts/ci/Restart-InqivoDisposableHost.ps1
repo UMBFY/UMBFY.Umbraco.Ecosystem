@@ -69,6 +69,37 @@ $startArgs = @{
 }
 if ($IsWindows) { $startArgs.WindowStyle = 'Hidden' }
 
+# Follow only a small number of redirects within the disposable loopback origin.
+# Do not use $HOME (a read-only PowerShell automatic variable) for a response.
+function Get-LocalProbe {
+    param([uri]$Origin, [string]$Path, [System.Net.Http.HttpClient]$Client)
+    $target = [uri]::new($Origin, $Path)
+    for ($redirect = 0; $redirect -le 3; $redirect++) {
+        $response = $Client.GetAsync($target).GetAwaiter().GetResult()
+        try {
+            $status = [int]$response.StatusCode
+            if ($status -ge 300 -and $status -lt 400 -and $response.Headers.Location) {
+                $next = [uri]::new($target, $response.Headers.Location)
+                if ($next.Scheme -ne $Origin.Scheme -or $next.Host -ne $Origin.Host -or
+                    $next.Port -ne $Origin.Port -or $next.UserInfo) {
+                    throw 'The disposable readiness response redirected outside its loopback origin.'
+                }
+                $target = $next
+                continue
+            }
+            return [pscustomobject]@{ StatusCode = $status; Content = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult() }
+        }
+        finally { $response.Dispose() }
+    }
+    throw 'The disposable readiness redirect limit was exceeded.'
+}
+
+$handler = [System.Net.Http.HttpClientHandler]::new()
+$handler.AllowAutoRedirect = $false
+$handler.UseProxy = $false
+$client = [System.Net.Http.HttpClient]::new($handler)
+$client.Timeout = [TimeSpan]::FromSeconds(10)
+$probeLog = Join-Path $logs 'readiness-restart.log'
 $process = $null
 try {
     $process = Start-Process @startArgs
@@ -78,25 +109,29 @@ try {
 
     $deadline = [DateTime]::UtcNow.AddSeconds(210)
     $ready = $false
+    $probes = 0
     while ([DateTime]::UtcNow -lt $deadline) {
+        $probes++
         $process.Refresh()
         if ($process.HasExited) { throw 'The restarted preview process exited before readiness.' }
         if (Test-Path -LiteralPath $seed) {
             try {
                 $freshSeed = Get-Content -LiteralPath $seed -Raw | ConvertFrom-Json
-                $home = Invoke-WebRequest -Uri "$($state.baseUrl)/" -UseBasicParsing -NoProxy -MaximumRedirection 0 -TimeoutSec 10 -SkipHttpErrorCheck
-                $login = Invoke-WebRequest -Uri "$($state.baseUrl)/umbraco/login" -UseBasicParsing -NoProxy -MaximumRedirection 0 -TimeoutSec 10 -SkipHttpErrorCheck
-                if ($freshSeed.hostKind -eq 'validation-host-project-reference' -and
-                    $freshSeed.umbracoChannel -eq $state.channel -and $freshSeed.homeKey -eq $oldSeed.homeKey -and
-                    $home.StatusCode -eq 200 -and $home.Content -match 'data-testid="ci-ready"' -and
-                    $home.Content -match 'UMBFY CI Home' -and $login.StatusCode -eq 200) {
+                $homePage = Get-LocalProbe -Origin $baseUrl -Path '/' -Client $client
+                $loginPage = Get-LocalProbe -Origin $baseUrl -Path '/umbraco/login' -Client $client
+                $seedMatches = $freshSeed.hostKind -eq 'validation-host-project-reference' -and
+                    $freshSeed.umbracoChannel -eq $state.channel -and $freshSeed.homeKey -eq $oldSeed.homeKey
+                $homeReady = $homePage.Content -match 'data-testid="ci-ready"' -and $homePage.Content -match 'UMBFY CI Home'
+                Add-Content -LiteralPath $probeLog -Value "probe home=$($homePage.StatusCode) login=$($loginPage.StatusCode) seedMatches=$seedMatches homeReady=$homeReady"
+                if ($seedMatches -and $homeReady -and $homePage.StatusCode -eq 200 -and $loginPage.StatusCode -eq 200) {
                     $ready = $true
                     break
                 }
             }
             catch {
                 # The restarted host and newly written fixture may not yet be ready.
-                # Do not log response bodies or configuration.
+                # Record only an exception type; never response bodies or configuration.
+                Add-Content -LiteralPath $probeLog -Value "probe error type: $($_.Exception.GetType().Name)"
             }
         }
         Start-Sleep -Seconds 2
@@ -109,4 +144,7 @@ catch {
         Stop-OwnedProcessTree -RootProcessId $process.Id -OwnedPath $publishDir
     }
     throw
+}
+finally {
+    $client.Dispose()
 }
