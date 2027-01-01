@@ -17,22 +17,22 @@ public sealed partial class InqivoLeadsController
         if (!LeadManagementMapper.TryParse<AssigneeSearchRequest>(body, out var request) ||
             request.Search.Length > 80 || request.Search.Any(char.IsControl))
             return Error(StatusCodes.Status400BadRequest, "invalidRequest");
-        var access = await _access.ResolveAsync(root, LeadGrant.Manage, ct);
+        var access = await _management.ResolveOrdinaryAsync(root, LeadGrant.Manage, false, ct);
         if (access is null) return Forbid();
         var result = await _directory.SearchAsync(root, request.Search.Trim(), ct);
-        return await _access.ResolveAsync(root, LeadGrant.Manage, ct) == access ? Ok(result) : Forbid();
+        return await _management.ResolveOrdinaryAsync(root, LeadGrant.Manage, false, ct) == access ? Ok(result) : Forbid();
     }
 
     [HttpGet("{root:guid}/opportunities/{id:guid}/work")]
     [MapToApiVersion("1.0")]
     public async Task<IActionResult> Work(Guid root, Guid id, CancellationToken ct)
     {
-        var access = await _access.ResolveAsync(root, LeadGrant.View, ct);
+        var access = await _management.ResolveOrdinaryAsync(root, LeadGrant.View, false, ct);
         if (access is null) return Forbid();
         var result = _store.GetWork(access, id);
         if (result.Value is not { } work) return ReplyStatus(result.Status);
         var assignee = work.AssignedUserKey is Guid key ? await _directory.FindAsync(root, key, ct) : null;
-        if (await _access.ResolveAsync(root, LeadGrant.View, ct) != access) return Forbid();
+        if (await _management.ResolveOrdinaryAsync(root, LeadGrant.View, false, ct) != access) return Forbid();
         return Ok(new LeadWorkResponse(work.AssignedUserKey is not null, assignee?.Key, assignee?.DisplayName, LeadManagementMapper.Due(work)));
     }
 
@@ -42,7 +42,7 @@ public sealed partial class InqivoLeadsController
     {
         if (!LeadManagementMapper.TryParse<AssignLeadRequest>(body, out var request) || !request.Confirmed || request.UserKey == Guid.Empty)
             return Error(StatusCodes.Status400BadRequest, "invalidRequest");
-        var access = await _access.ResolveAsync(root, LeadGrant.Manage, ct);
+        var access = await _management.ResolveOrdinaryAsync(root, LeadGrant.Manage, false, ct);
         if (access is null) return Forbid();
         if (request.UserKey is Guid key && await _directory.FindAsync(root, key, ct) is null)
             return Error(StatusCodes.Status400BadRequest, "invalidRequest");
@@ -87,8 +87,17 @@ public sealed partial class InqivoLeadsController
     {
         if (!LeadManagementMapper.TryParse<DeleteLeadNoteRequest>(body, out var request) || !request.Confirmed)
             return Error(StatusCodes.Status400BadRequest, "invalidRequest");
-        return Reply(await _management.ExecuteAsync(root, LeadGrant.Delete, false,
-            access => _store.DeleteNote(access, id, noteId, request.ExpectedRevision), ct), LeadManagementMapper.Lead);
+        FormSiteAccess? erasedBy = null;
+        var result = await _management.ExecutePrivacyAsync(root, access =>
+        {
+            erasedBy = access;
+            return _store.DeleteNote(access, id, noteId, request.ExpectedRevision);
+        }, ct);
+        if (result.Status != FormOperationStatus.Success)
+            return ReplyStatus(result.Status);
+        // Never disclose a full CRM record in an unlicensed erasure response.
+        return erasedBy is not null && await _management.ResolveOrdinaryAsync(root, LeadGrant.View, false, ct) == erasedBy
+            ? Reply(result, LeadManagementMapper.Lead) : NoContent();
     }
 
     [HttpGet("{root:guid}/erasure-history")]
@@ -96,7 +105,7 @@ public sealed partial class InqivoLeadsController
     public async Task<IActionResult> ErasureHistory(Guid root, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
     {
         if (!LeadManagementMapper.ValidPage(page, pageSize)) return Error(StatusCodes.Status400BadRequest, "invalidRequest");
-        return Reply(await _management.ExecuteAsync(root, LeadGrant.Delete, false,
+        return Reply(await _management.ExecutePrivacyAsync(root,
             access => new FormResult<FormPage<InqivoLeadErasureDto>>(FormOperationStatus.Success, _store.ErasureHistory(access, page, pageSize)), ct),
             value => new PageResponse<LeadErasureResponse>(value.Total, value.Items.Select(LeadManagementMapper.Erasure).ToArray()));
     }

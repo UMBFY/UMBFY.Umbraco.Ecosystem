@@ -137,6 +137,7 @@ test("every Inqivo management action rejects an anonymous request before executi
     ["POST", `leads/${root}/opportunities/${id}/notes`],
     ["POST", `leads/${root}/opportunities/${id}/notes/${id}/erase`],
     ["GET", `leads/${root}/erasure-history`],
+    ["POST", `leads/${root}/privacy/lookup`],
     ["GET", `submissions/sites`],
     ["GET", `submissions/${root}`],
     ["GET", `submissions/${root}/${id}`],
@@ -1071,7 +1072,7 @@ test("native administrator can create and edit workflows without configured oper
   expect((await management(page, site + "/export-access", "GET", undefined, inboxPath)).body).toEqual({ allowed: true });
   expect((await management(page, site + "/delete-access", "GET", undefined, inboxPath)).body).toEqual({ allowed: true });
   expect((await management(page, site + "/access", "GET", undefined, leadPath)).body).toEqual({
-    canManage: true, canDelete: true, canReadSubmissions: true,
+    canManage: true, canDelete: true, canReadSubmissions: true, crmEnabled: true,
   });
 
   const analytics = await management<{ submissions?: unknown; leads?: unknown; workflows?: unknown }>(page, site + analyticsQuery(), "GET", undefined, analyticsPath);
@@ -1334,7 +1335,7 @@ test("lead management independently authorizes view, edit and confirmed privacy 
   expect((await request.get(leadPath + "/sites", { maxRedirects: 0 })).status()).toBe(401);
   await login(page, scenarioEditor(seed, "allowed"));
   expect((await management(page, root + "/access", "GET", undefined, leadPath)).body)
-    .toEqual({ canManage: true, canDelete: true, canReadSubmissions: true });
+    .toEqual({ canManage: true, canDelete: true, canReadSubmissions: true, crmEnabled: true });
   expect((await management(page, "/" + foreignRoot + "/access", "GET", undefined, leadPath)).status).toBe(403);
   expect((await management(page, root + "/contacts", "POST", { displayName: "Invalid", email: null, phone: null, siteRootKey: foreignRoot }, leadPath)).status).toBe(400);
   await page.goto(hubPath);
@@ -1435,7 +1436,7 @@ test("lead management independently authorizes view, edit and confirmed privacy 
       if (scenario === "exportOnly") {
         expect(grants.status).toBe(403); // Management configuration alone does not grant view.
       } else {
-        expect(grants.body).toEqual({ canManage: false, canDelete: scenario === "formsOnly", canReadSubmissions: scenario === "readOnly" });
+        expect(grants.body).toEqual({ canManage: false, canDelete: scenario === "formsOnly", canReadSubmissions: scenario === "readOnly", crmEnabled: true });
         expect((await management(limited, root + "/opportunities/" + lead.id, "GET", undefined, leadPath)).status).toBe(200);
         expect((await management(limited, root + "/opportunities/" + lead.id + "/submissions", "GET", undefined, leadPath)).status)
           .toBe(scenario === "readOnly" ? 200 : 403);
@@ -1445,6 +1446,7 @@ test("lead management independently authorizes view, edit and confirmed privacy 
         expect((await management(limited, leadUrl + "/notes", "POST", { body: "Denied", expectedRevision: lead.revision }, leadPath)).status).toBe(403);
         expect((await management(limited, root + "/assignees/search", "POST", { search: "" }, leadPath)).status).toBe(403);
         expect((await management(limited, root + "/erasure-history", "GET", undefined, leadPath)).status).toBe(scenario === "formsOnly" ? 200 : 403);
+        expect((await management(limited, root + "/privacy/lookup", "POST", { recordId: lead.id, email: null }, leadPath)).status).toBe(scenario === "formsOnly" ? 200 : 403);
         if (scenario === "readOnly") expect((await management(limited, leadUrl + "/notes/" + note.id + "/erase", "POST",
           { expectedRevision: lead.revision, confirmed: true }, leadPath)).status).toBe(403);
         if (scenario === "readOnly") expect((await management(limited, root + "/opportunities/" + lead.id + "/erase", "POST",
@@ -1468,6 +1470,9 @@ test("lead management independently authorizes view, edit and confirmed privacy 
   expect((await management(page, root + "/contacts/" + lead.contactId, "GET", undefined, leadPath)).status).toBe(200);
   expect((await management(page, root + "/contacts/" + lead.contactId + "/erase", "POST",
     { expectedUpdatedUtc: contact.body!.updatedUtc, confirmed: true }, leadPath)).status).toBe(204);
+  const emptyPrivacy = await management<{ items: unknown[] }>(page, root + "/privacy/lookup", "POST", { recordId: lead.id, email: null }, leadPath);
+  expect(emptyPrivacy.status).toBe(200);
+  expect(emptyPrivacy.body).toEqual({ items: [], truncated: false });
   const audit = await management<{ items: Array<{ kind: string }> }>(page, root + "/erasure-history", "GET", undefined, leadPath);
   expect(audit.body!.items.map(item => item.kind)).toEqual(expect.arrayContaining(["lead", "contact", "note"]));
   expect(JSON.stringify(audit.body)).not.toContain("Synthetic");

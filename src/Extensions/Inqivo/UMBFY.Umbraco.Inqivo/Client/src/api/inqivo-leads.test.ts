@@ -45,6 +45,17 @@ describe("Inqivo leads API", () => {
       expect.objectContaining({ body: JSON.stringify({ expectedRevision: 4, confirmed: true }) }));
   });
 
+  it("uses a non-cacheable exact privacy lookup body and supports an empty note-erasure response", async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ items: [], truncated: false })))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const api = new InqivoLeadsApi(config, fetcher);
+    await api.privacyLookup("root", null, "privacy@example.invalid", signal);
+    expect(fetcher).toHaveBeenCalledWith("https://example.test/umbraco/management/api/v1/umbfy/inqivo/leads/root/privacy/lookup",
+      expect.objectContaining({ method: "POST", cache: "no-store", body: JSON.stringify({ recordId: null, email: "privacy@example.invalid" }) }));
+    expect(await api.eraseNote("root", "lead", "note", 4, signal)).toBeUndefined();
+  });
+
   it("does not read private error bodies", async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response("private diagnostic", { status: 403 }));
     const api = new InqivoLeadsApi(config, fetcher);

@@ -108,6 +108,7 @@ export class InqivoLeadRecordModalElement extends UmbModalBaseElement<LeadRecord
     await this.#run(async (api, signal) => {
       const capabilities = await api.access(data.root, signal);
       if (!this.#signalCurrent(signal)) return;
+      if (!capabilities.crmEnabled) { this._error = "An active Inqivo Pro licence is required to view CRM records."; return; }
       this._cap = capabilities;
       if (!data.id && !capabilities.canManage) throw new FormsError("forbidden");
       if (data.id) {
@@ -144,12 +145,13 @@ export class InqivoLeadRecordModalElement extends UmbModalBaseElement<LeadRecord
     if (this.#signalCurrent(signal)) { this._notes = result.items; this._notesPage = page; this._notesTotal = result.total; }
   }
   #workDraft() { return this._due !== (this._work?.followUpDate ?? "") || !!this._note.trim(); }
-  async #mutateWork(operation: (api: InqivoLeadsApi, root: string, record: LeadRecord, signal: AbortSignal) => Promise<LeadRecord>, clearNote = false) {
+  async #mutateWork(operation: (api: InqivoLeadsApi, root: string, record: LeadRecord, signal: AbortSignal) => Promise<LeadRecord | undefined>, clearNote = false) {
     const data = this.data, record = this._record;
     if (!data?.id || !record || !("status" in record) || this._busy || this.#dirty()) return;
     await this.#run(async (api, signal) => {
       const updated = await operation(api, data.root, record, signal);
       if (!this.#signalCurrent(signal)) return;
+      if (!updated) { this.#close(); return; }
       this._record = updated;
       if (clearNote) this._note = "";
       await this.#readWork(api, signal);

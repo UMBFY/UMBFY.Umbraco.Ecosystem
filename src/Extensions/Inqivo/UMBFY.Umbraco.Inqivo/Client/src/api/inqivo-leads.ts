@@ -13,7 +13,9 @@ export interface LeadAssignee { key: string; displayName: string }
 export interface LeadWork { hasAssignment: boolean; assigneeKey: string | null; assigneeName: string | null; followUpDate: string | null }
 export interface LeadNote { id: string; actorKey: string; body: string; createdUtc: string }
 export interface LeadErasure { id: string; actorKey: string; kind: "lead" | "contact" | "note"; occurredUtc: string }
-export interface LeadCapabilities { canManage: boolean; canDelete: boolean; canReadSubmissions: boolean }
+export interface LeadCapabilities { canManage: boolean; canDelete: boolean; canReadSubmissions: boolean; crmEnabled: boolean }
+export interface LeadPrivacyMatch { kind: "contact" | "lead" | "note"; id: string; expectedUpdatedUtc: string | null; expectedRevision: number | null; leadId: string | null }
+export interface LeadPrivacyResult { items: LeadPrivacyMatch[]; truncated: boolean }
 export interface LeadActivity { id: string; revision: number; actorKey: string; kind: "created" | "statusChanged" | "assignmentChanged" | "followUpChanged" | "noteAdded" | "noteRemoved" | "workflowCreated"; previousStatus: LeadStatus | null; currentStatus: LeadStatus; occurredUtc: string }
 export interface LeadSubmission { submissionId: string; formId: string; formName: string; acceptedUtc: string }
 export const statusLabel = (status: LeadStatus) => status.charAt(0).toUpperCase() + status.slice(1);
@@ -40,6 +42,9 @@ export class InqivoLeadsApi {
     return this.#request<PageResult<SiteRoot>>(`/sites?page=${page}&pageSize=${pageSize}`, signal);
   }
   access(root: string, signal: AbortSignal) { return this.#request<LeadCapabilities>(`/${encodeURIComponent(root)}/access`, signal); }
+  privacyLookup(root: string, recordId: string | null, email: string | null, signal: AbortSignal) {
+    return this.#request<LeadPrivacyResult>(`/${encodeURIComponent(root)}/privacy/lookup`, signal, { recordId, email });
+  }
   contacts(root: string, page: number, pageSize: number, search: string, signal: AbortSignal) {
     return this.#request<PageResult<ContactSummary>>(this.#path(root, "contacts") + "/search", signal, { page, pageSize, search, status: null });
   }
@@ -98,7 +103,7 @@ export class InqivoLeadsApi {
     return this.#request<LeadRecord>(this.#path(root, "opportunities", id) + "/notes", signal, { expectedRevision, body });
   }
   eraseNote(root: string, id: string, noteId: string, expectedRevision: number, signal: AbortSignal) {
-    return this.#request<LeadRecord>(this.#path(root, "opportunities", id) + `/notes/${encodeURIComponent(noteId)}/erase`, signal, { expectedRevision, confirmed: true });
+    return this.#request<LeadRecord | undefined>(this.#path(root, "opportunities", id) + `/notes/${encodeURIComponent(noteId)}/erase`, signal, { expectedRevision, confirmed: true });
   }
   erasures(root: string, page: number, pageSize: number, signal: AbortSignal) {
     return this.#request<PageResult<LeadErasure>>(`/${encodeURIComponent(root)}/erasure-history?page=${page}&pageSize=${pageSize}`, signal);

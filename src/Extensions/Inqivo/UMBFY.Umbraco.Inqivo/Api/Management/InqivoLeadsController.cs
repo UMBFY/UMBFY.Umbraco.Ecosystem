@@ -205,7 +205,7 @@ public sealed partial class InqivoLeadsController(IContentService contentService
         if (!LeadManagementMapper.TryParse<DeleteContactRequest>(body, out var request) || !request.Confirmed
             || request.ExpectedUpdatedUtc.Kind != DateTimeKind.Utc)
             return Error(StatusCodes.Status400BadRequest, "invalidRequest");
-        return ReplyStatus(await _management.ExecuteStatusAsync(root, LeadGrant.Delete, false,
+        return ReplyStatus(await _management.ExecuteErasureAsync(root,
             access => _store.DeleteContact(access, id, request.ExpectedUpdatedUtc), ct));
     }
 
@@ -215,7 +215,7 @@ public sealed partial class InqivoLeadsController(IContentService contentService
     {
         if (!LeadManagementMapper.TryParse<DeleteLeadRequest>(body, out var request) || !request.Confirmed)
             return Error(StatusCodes.Status400BadRequest, "invalidRequest");
-        return ReplyStatus(await _management.ExecuteStatusAsync(root, LeadGrant.Delete, false,
+        return ReplyStatus(await _management.ExecuteErasureAsync(root,
             access => _store.DeleteLead(access, id, request.ExpectedRevision), ct));
     }
 
