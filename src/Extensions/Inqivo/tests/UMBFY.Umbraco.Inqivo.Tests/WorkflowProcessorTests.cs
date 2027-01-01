@@ -1,6 +1,8 @@
 using Microsoft.Extensions.Configuration;
 using UMBFY.Umbraco.Inqivo.Application.Workflows;
 using UMBFY.Umbraco.Inqivo.Domain.Workflows;
+using UMBFY.Umbraco.Inqivo.Licensing;
+using UMBFY.Umbraco.Shared.Licensing;
 using UMBFY.Umbraco.Inqivo.Persistence.Workflows;
 using Xunit;
 
@@ -102,6 +104,40 @@ public sealed class WorkflowProcessorTests
         config[$"{WorkflowLeadPolicy.Path}:{root:D}:Enabled"] = "yes";
         Assert.Null(automation.GetPolicy(root));
     }
+
+    [Fact]
+    public void ActionEntitlements_RequireRelevantPaidKeysAndNeverGateNativeEmail()
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        Assert.True(WorkflowActionEntitlements.Allows("notification-email", null, now));
+        Assert.True(WorkflowActionEntitlements.Allows("confirmation-email", null, now));
+        Assert.False(WorkflowActionEntitlements.Allows(WorkflowLeadPolicy.Alias, null, now));
+        Assert.False(WorkflowActionEntitlements.Allows(WorkflowWebhookPolicy.Alias, null, now));
+        Assert.False(WorkflowActionEntitlements.Allows("test-action", null, now));
+
+        var advancedOnly = InqivoEntitlementSnapshot.Resolve(false, Licence([InqivoFeatures.AdvancedWorkflows], now.AddMinutes(1)), now);
+        Assert.True(WorkflowActionEntitlements.Allows("test-action", advancedOnly, now));
+        Assert.False(WorkflowActionEntitlements.Allows(WorkflowLeadPolicy.Alias, advancedOnly, now));
+        Assert.False(WorkflowActionEntitlements.Allows(WorkflowWebhookPolicy.Alias, advancedOnly, now));
+        var crmOnly = InqivoEntitlementSnapshot.Resolve(false, Licence([InqivoFeatures.Crm], null), now);
+        Assert.False(WorkflowActionEntitlements.Allows(WorkflowLeadPolicy.Alias, crmOnly, now));
+
+        var paid = InqivoEntitlementSnapshot.Resolve(false, Licence([
+            InqivoFeatures.AdvancedWorkflows, InqivoFeatures.Crm, InqivoFeatures.Webhooks,
+        ], now.AddMinutes(1)), now);
+        Assert.True(WorkflowActionEntitlements.Allows(WorkflowLeadPolicy.Alias, paid, now));
+        Assert.True(WorkflowActionEntitlements.Allows(WorkflowWebhookPolicy.Alias, paid, now));
+        // A snapshot that was valid when fetched cannot start a new paid side effect at expiry.
+        Assert.False(WorkflowActionEntitlements.Allows(WorkflowLeadPolicy.Alias, paid, now.AddMinutes(1)));
+        Assert.False(WorkflowActionEntitlements.Allows(WorkflowWebhookPolicy.Alias, paid, now.AddMinutes(1)));
+        Assert.True(WorkflowActionEntitlements.Allows("notification-email", paid, now.AddMinutes(1)));
+    }
+
+    private static UmbfyLicenseInfo Licence(string[] capabilities, DateTimeOffset? expiry) => new()
+    {
+        PackageId = InqivoConstants.PackageId, State = UmbfyLicenseState.Active, IsUsable = true,
+        Capabilities = capabilities, ValidUntil = expiry,
+    };
 
     private sealed class TestDescriptor : IWorkflowActionProvider
     {

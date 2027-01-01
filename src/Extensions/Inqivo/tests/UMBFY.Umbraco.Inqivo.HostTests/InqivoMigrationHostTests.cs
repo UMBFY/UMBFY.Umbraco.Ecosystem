@@ -10,6 +10,7 @@ using UMBFY.Umbraco.Inqivo.Domain.Forms;
 using UMBFY.Umbraco.Inqivo.Domain.Leads;
 using UMBFY.Umbraco.Inqivo.Domain.Submissions;
 using UMBFY.Umbraco.Inqivo.Domain.Workflows;
+using UMBFY.Umbraco.Inqivo.Licensing;
 using UMBFY.Umbraco.Inqivo.Persistence;
 using UMBFY.Umbraco.Inqivo.Persistence.Analytics;
 using UMBFY.Umbraco.Inqivo.Persistence.Dtos;
@@ -1726,19 +1727,20 @@ public sealed partial class InqivoMigrationHostTests(InqivoMigrationHost host) :
         var engine = NewEngine(queued, new ManualWorkflowClock(queued.Receipt.AcceptedUtc));
         var runtime = host.Get<IRuntimeState>();
         var entities = host.Get<IEntityService>();
-        var unavailable = new WorkflowProcessorCycle(runtime, entities, engine, new(queued.Catalog, []));
+        var paid = new WorkerEntitlements(pro: true);
+        var unavailable = new WorkflowProcessorCycle(runtime, entities, engine, new(queued.Catalog, []), paid);
         int page = 1;
-        Assert.Equal(WorkflowProcessResult.NoWork, unavailable.RunOne(root.Key, ref page, default));
+        Assert.Equal(WorkflowProcessResult.NoWork, (await unavailable.RunOneAsync(root.Key, page, default)).Result);
         Assert.Equal(0, ReadWorkflowExecution(queued.ExecutionId).AttemptCount);
         Assert.Null(ReadWorkflowQueue(queued.ExecutionId)!.LeaseToken);
 
         var handler = new RecordingMetadataExecutor("test-action");
-        var processor = new WorkflowProcessorCycle(runtime, entities, engine, new(queued.Catalog, [handler]));
-        Assert.Equal(WorkflowProcessResult.NoWork, processor.RunOne(Guid.NewGuid(), ref page, default));
+        var processor = new WorkflowProcessorCycle(runtime, entities, engine, new(queued.Catalog, [handler]), paid);
+        Assert.Equal(WorkflowProcessResult.NoWork, (await processor.RunOneAsync(Guid.NewGuid(), page, default)).Result);
         Assert.Empty(handler.Calls);
-        Assert.Equal(WorkflowProcessResult.Advanced, processor.RunOne(root.Key, ref page, default));
+        Assert.Equal(WorkflowProcessResult.Advanced, (await processor.RunOneAsync(root.Key, page, default)).Result);
         Assert.Single(handler.Calls);
-        Assert.Equal(WorkflowProcessResult.Completed, processor.RunOne(root.Key, ref page, default));
+        Assert.Equal(WorkflowProcessResult.Completed, (await processor.RunOneAsync(root.Key, page, default)).Result);
         Assert.Equal(2, handler.Calls.Count);
         Assert.Null(ReadWorkflowQueue(queued.ExecutionId));
         Assert.Equal((int)WorkflowRunState.Succeeded, ReadWorkflowExecution(queued.ExecutionId).Status);
@@ -2129,7 +2131,8 @@ WHERE s.formId = @0 AND e.attemptCount = 0 AND e.status = 0 AND q.leaseToken IS 
         });
         var config = EmailConfiguration(root.Key, enabled: false);
         var email = new WorkflowEmailDelivery(config, transport);
-        var cycle = new WorkflowProcessorCycle(host.Get<IRuntimeState>(), host.Get<IEntityService>(), engine, new(queued.Catalog, []), email);
+        var free = new WorkerEntitlements(pro: false);
+        var cycle = new WorkflowProcessorCycle(host.Get<IRuntimeState>(), host.Get<IEntityService>(), engine, new(queued.Catalog, []), free, email);
         Assert.Equal(WorkflowProcessResult.NoWork, (await cycle.RunOneAsync(root.Key, 1, default)).Result);
         Assert.Equal(0, ReadWorkflowExecution(queued.ExecutionId).AttemptCount);
         Assert.Empty(transport.Messages);
@@ -2138,6 +2141,7 @@ WHERE s.formId = @0 AND e.attemptCount = 0 AND e.status = 0 AND q.leaseToken IS 
         Assert.Equal(WorkflowProcessResult.Advanced, (await cycle.RunOneAsync(root.Key, 1, default)).Result);
         Assert.Equal(WorkflowProcessResult.Completed, (await cycle.RunOneAsync(root.Key, 1, default)).Result);
         Assert.Equal(2, transport.Messages.Count);
+        Assert.Equal(0, free.Calls);
         Assert.Equal("team@example.invalid", Assert.Single(transport.Messages[0].To));
         Assert.Equal("visitor@example.invalid", Assert.Single(transport.Messages[1].To));
         Assert.All(transport.Messages, message =>
@@ -2280,12 +2284,28 @@ WHERE s.formId = @0 AND e.attemptCount = 0 AND e.status = 0 AND q.leaseToken IS 
         });
         var config = WebhookConfiguration(root.Key, enabled: false);
         var webhook = new WorkflowWebhookDelivery(config, transport);
-        var cycle = new WorkflowProcessorCycle(host.Get<IRuntimeState>(), host.Get<IEntityService>(), engine, new(queued.Catalog, []), webhook: webhook);
+        var licence = new WorkerEntitlements(pro: false);
+        var cycle = new WorkflowProcessorCycle(host.Get<IRuntimeState>(), host.Get<IEntityService>(), engine, new(queued.Catalog, []), licence, webhook: webhook);
         Assert.Equal(WorkflowProcessResult.NoWork, (await cycle.RunOneAsync(root.Key, 1, default)).Result);
         Assert.Equal(0, ReadWorkflowExecution(queued.ExecutionId).AttemptCount);
         Assert.Empty(transport.Requests);
         config[$"{WorkflowWebhookPolicy.Path}:{root.Key:D}:Enabled"] = "true";
         Assert.Equal(WorkflowProcessResult.NoWork, (await cycle.RunOneAsync(Guid.NewGuid(), 1, default)).Result);
+
+        // Free/expired: no claim, no attempt, no dispatch. A licence loss after claiming
+        // likewise returns the unstarted step without spending an attempt.
+        Assert.Equal(WorkflowProcessResult.NoWork, (await cycle.RunOneAsync(root.Key, 1, default)).Result);
+        Assert.Equal(0, ReadWorkflowExecution(queued.ExecutionId).AttemptCount);
+        Assert.Null(ReadWorkflowQueue(queued.ExecutionId)!.LeaseToken);
+        licence.Decisions.Enqueue(true);
+        licence.Decisions.Enqueue(false);
+        Assert.Equal(WorkflowProcessResult.NoWork, (await cycle.RunOneAsync(root.Key, 1, default)).Result);
+        Assert.Equal(0, ReadWorkflowExecution(queued.ExecutionId).AttemptCount);
+        Assert.Equal(0, Assert.Single(ReadWorkflowSteps(queued.ExecutionId)).AttemptCount);
+        Assert.Null(ReadWorkflowQueue(queued.ExecutionId)!.LeaseToken);
+        Assert.Empty(transport.Requests);
+
+        licence.Pro = true;
         Assert.Equal(WorkflowProcessResult.Completed, (await cycle.RunOneAsync(root.Key, 1, default)).Result);
         var request = Assert.Single(transport.Requests);
         Assert.Equal(Assert.Single(ReadWorkflowSteps(queued.ExecutionId)).Id, request.DeliveryId);
@@ -2315,13 +2335,16 @@ WHERE s.formId = @0 AND e.attemptCount = 0 AND e.status = 0 AND q.leaseToken IS 
         Assert.Null(engine.PrepareWebhook(lease, foreignPolicy).Request);
         Assert.Null(engine.PrepareWebhook(lease with { Token = Guid.NewGuid() }, policy).Request);
         Assert.NotNull(engine.PrepareWebhook(lease, policy).Request);
+        Assert.Equal(WorkflowProcessResult.LeaseLost, engine.DeferUnstartedClaim(lease));
         Assert.Null(engine.PrepareWebhook(lease, policy).Request);
         Assert.Equal(WorkflowProcessResult.LeaseLost, engine.ProcessClaim(lease, _ => throw new InvalidOperationException()));
         if (abandoned)
             clock.Advance(TimeSpan.FromSeconds(NPocoWorkflowExecutionEngine.LeaseSeconds + 1));
         else
             Assert.Equal(WorkflowProcessResult.DeadLettered, engine.CompleteWebhook(lease, delivered: false));
-        Assert.Null(NewEngine(queued, clock).TryClaimDue(queued.Access.SiteRootKey));
+        int page = 1;
+        // An already reserved dispatch is terminal even when all paid actions are unavailable.
+        Assert.Null(NewEngine(queued, clock).ClaimNextAvailable(queued.Access.SiteRootKey, _ => false, ref page));
         Assert.Equal(WorkflowProcessResult.LeaseLost, engine.CompleteWebhook(lease, delivered: true));
         var execution = ReadWorkflowExecution(queued.ExecutionId);
         Assert.Equal((int)WorkflowRunState.DeadLettered, execution.Status);
@@ -2402,12 +2425,18 @@ WHERE s.formId = @0 AND e.attemptCount = 0 AND e.status = 0 AND q.leaseToken IS 
         var engine = NewEngine(queued, new ManualWorkflowClock(queued.Receipt.AcceptedUtc));
         var config = LeadConfiguration(root.Key, enabled: false);
         var automation = new WorkflowLeadAutomation(config);
-        var cycle = new WorkflowProcessorCycle(host.Get<IRuntimeState>(), host.Get<IEntityService>(), engine, new(queued.Catalog, []), leads: automation);
+        var licence = new WorkerEntitlements(pro: false);
+        var cycle = new WorkflowProcessorCycle(host.Get<IRuntimeState>(), host.Get<IEntityService>(), engine, new(queued.Catalog, []), licence, leads: automation);
         Assert.Equal(WorkflowProcessResult.NoWork, (await cycle.RunOneAsync(root.Key, 1, default)).Result);
         Assert.Null(ReadOrigin(queued.Receipt.Id));
         Assert.Equal(0, ReadWorkflowExecution(queued.ExecutionId).AttemptCount);
         config[$"{WorkflowLeadPolicy.Path}:{root.Key:D}:Enabled"] = "true";
         Assert.Equal(WorkflowProcessResult.NoWork, (await cycle.RunOneAsync(Guid.NewGuid(), 1, default)).Result);
+        Assert.Equal(WorkflowProcessResult.NoWork, (await cycle.RunOneAsync(root.Key, 1, default)).Result);
+        Assert.Null(ReadOrigin(queued.Receipt.Id));
+        Assert.Equal(0, ReadWorkflowExecution(queued.ExecutionId).AttemptCount);
+        Assert.Null(ReadWorkflowQueue(queued.ExecutionId)!.LeaseToken);
+        licence.Pro = true;
         var store = new NPocoLeadStore(host.Get<IScopeProvider>());
         var independent = Success(store.CreateContact(queued.Access, "Independent", "visitor@example.invalid", null));
         Assert.Equal(WorkflowProcessResult.Advanced, (await cycle.RunOneAsync(root.Key, 1, default)).Result);
@@ -2672,6 +2701,45 @@ WHERE s.formId = @0 AND e.attemptCount = 0 AND e.status = 0 AND q.leaseToken IS 
 
     private NPocoWorkflowExecutionEngine NewEngine(QueuedWorkflow queued, TimeProvider clock) =>
         new(host.Get<IScopeProvider>(), queued.Catalog, clock);
+
+    private sealed class WorkerEntitlements(bool pro) : IInqivoEntitlements
+    {
+        public bool Pro { get; set; } = pro;
+        public Queue<bool> Decisions { get; } = new();
+        public int Calls { get; private set; }
+
+        public Task<InqivoEntitlementSnapshot> GetAsync(CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Calls++;
+            bool granted = Decisions.Count > 0 ? Decisions.Dequeue() : Pro;
+            return Task.FromResult(InqivoEntitlementSnapshot.Resolve(granted, null, DateTimeOffset.UtcNow));
+        }
+    }
+
+    [Fact]
+    public void Worker_FencedLicenceLossDefersOnlyTheUnstartedAttempt()
+    {
+        QueuedWorkflow queued = CreateQueuedWorkflow();
+        var clock = new ManualWorkflowClock(queued.Receipt.AcceptedUtc);
+        var engine = NewEngine(queued, clock);
+        // A real earlier retry remains recorded; only the second unstarted claim is refunded.
+        Assert.Equal(WorkflowProcessResult.RetryScheduled, engine.ProcessNext(queued.Access.SiteRootKey, _ => WorkflowStepOutcome.RetryableFailure));
+        clock.Advance(TimeSpan.FromSeconds(31));
+        WorkflowLease lease = Assert.IsType<WorkflowLease>(engine.TryClaimDue(queued.Access.SiteRootKey));
+        Assert.Equal(2, lease.Attempt);
+        Assert.Equal(WorkflowProcessResult.NoWork, engine.ProcessClaim(lease,
+            _ => throw new InvalidOperationException("An unlicensed executor must not run."), () => false));
+        var execution = ReadWorkflowExecution(queued.ExecutionId);
+        Assert.Equal((int)WorkflowRunState.Pending, execution.Status);
+        Assert.Equal(1, execution.AttemptCount);
+        Assert.Equal((int)WorkflowFailureCode.Retryable, execution.FailureCode);
+        Assert.Equal(1, ReadWorkflowSteps(queued.ExecutionId)[0].AttemptCount);
+        Assert.Null(ReadWorkflowQueue(queued.ExecutionId)!.LeaseToken);
+        Assert.Equal(WorkflowProcessResult.LeaseLost, engine.DeferUnstartedClaim(lease));
+        Assert.Equal(WorkflowProcessResult.Advanced, engine.ProcessNext(queued.Access.SiteRootKey, _ => WorkflowStepOutcome.Succeeded));
+        Assert.Equal(WorkflowProcessResult.Completed, engine.ProcessNext(queued.Access.SiteRootKey, _ => WorkflowStepOutcome.Succeeded));
+    }
 
     private sealed class ManualWorkflowClock(DateTime initial) : TimeProvider
     {

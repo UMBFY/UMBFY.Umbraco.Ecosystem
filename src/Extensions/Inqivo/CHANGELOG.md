@@ -2,6 +2,10 @@
 
 ## Unreleased — V1 foundation (0.1.0-alpha.1)
 
+- INQ-09D.2: gate paid workflow execution before claiming and again before side effects; pause lead automation/metadata/webhooks without consuming a new attempt, resume ordered work on renewal, keep native emails Free and never repeat ambiguous dispatches. Preserve previous attempts, personal data, site/host opt-ins and existing schema.
+
+- INQ-09D.1: shared-context Free/Pro entitlement evaluation, trusted development-host handling, candidate feature catalogue and server-side Analytics restriction. No distribution or checkout changes.
+
 - INQ-09C: extend published preview browser validation with Linux/Windows restart smoke across Umbraco 17/18. Preserve the disposable SQLite database and protected-form key ring across process recycle, validate prior protected form submissions and idempotent receipts, and document deployment, rollback, diagnostics, privacy and remaining acceptance gates. No runtime package, schema, permissions, provider defaults, licence, retention or release changes.
 
 - INQ-09B: exercise two independent disposable Umbraco test processes against the same SQLite or SQL Server database and shared Data Protection key ring. Verify exclusive claims, cross-process context validation, expired metadata-lease recovery and terminal unknown email/webhook reservations without networking or delivery. No production schema, permissions, provider or configuration defaults change.

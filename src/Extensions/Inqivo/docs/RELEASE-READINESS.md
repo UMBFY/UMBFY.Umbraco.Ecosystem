@@ -50,6 +50,10 @@ See the [operations runbook](OPERATIONS.md) for preflight, controlled upgrades a
 
 See [licensing and commercial readiness](LICENSING.md). The owner approved Free/Pro operation with subscription and one-time payment support, unrestricted local development, and preservation/hiding of paid data on expiry. A shared-context entitlement evaluator, candidate portal catalogue and Analytics gate are implemented in this slice. CRM and workflow enforcement, privacy-only access, checkout/fulfillment and production-class entitlement verification are still outstanding. No package publication, payment or external delivery changes.
 
+## INQ-09D.2 — workflow execution entitlement gate
+
+See [licensing](LICENSING.md#inq-09d2--scheduled-execution-contract). The worker checks paid action eligibility before claiming and again before paid side effects; expired/unavailable work stays ordered and queued without consuming a new attempt. An owned, unstarted claim is reversible on entitlement loss, but committed or ambiguous dispatches are not. Host tests cover Free email without licence lookup, CRM/webhook pause and renewal, loss after claim, earlier attempt preservation and terminal abandoned dispatch. No schema, provider defaults or public/API contract changes. Remaining gates: CRM ordinary UI/API restrictions and privacy-only erasure access, workflow designer/diagnostics, renewal UX, platform purchase and packaged-host validation.
+
 ## Remaining owner decisions
 
 - Automatic submission/lead retention and operator retry of external delivery: remain disabled; require reviewed privacy and duplicate/unknown-outcome semantics before implementation. Determine whether they are V1 requirements or documented deferred features.

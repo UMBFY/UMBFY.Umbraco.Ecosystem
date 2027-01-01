@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.Inqivo.Domain.Workflows;
+using UMBFY.Umbraco.Inqivo.Licensing;
 using UMBFY.Umbraco.Inqivo.Persistence.Workflows;
 using UMBFY.Umbraco.Inqivo.Security;
 using Umbraco.Cms.Core;
@@ -43,22 +44,8 @@ internal static class WorkflowProcessorSettings
 /// <summary>One bounded cycle per verified root, independently scoped from interactive management authorization.</summary>
 internal sealed class WorkflowProcessorCycle(
     IRuntimeState runtime, IEntityService entityService,
-    NPocoWorkflowExecutionEngine engine, WorkflowMetadataExecutors executors, WorkflowEmailDelivery? email = null, WorkflowLeadAutomation? leads = null, WorkflowWebhookDelivery? webhook = null)
+    NPocoWorkflowExecutionEngine engine, WorkflowMetadataExecutors executors, IInqivoEntitlements entitlements, WorkflowEmailDelivery? email = null, WorkflowLeadAutomation? leads = null, WorkflowWebhookDelivery? webhook = null)
 {
-    internal WorkflowProcessResult RunOne(Guid siteRootKey, ref int candidatePage, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        // No database work or root resolution when the runtime or executable catalog is not ready.
-        if (runtime.Level != RuntimeLevel.Run || !executors.HasAny || siteRootKey == Guid.Empty)
-            return WorkflowProcessResult.NoWork;
-
-        if (!IsLiveRoot(siteRootKey))
-            return WorkflowProcessResult.NoWork;
-
-        cancellationToken.ThrowIfCancellationRequested();
-        return engine.ProcessNextAvailable(siteRootKey, executors, ref candidatePage);
-    }
-
     internal async Task<(WorkflowProcessResult Result, int Page)> RunOneAsync(Guid siteRootKey, int candidatePage, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -73,20 +60,41 @@ internal sealed class WorkflowProcessorCycle(
             return (WorkflowProcessResult.NoWork, candidatePage);
 
         cancellationToken.ThrowIfCancellationRequested();
+        // Do not even resolve the Hub licence for sites with only executable native email.
+        InqivoEntitlementSnapshot? licence = executors.HasAny || leadPolicy is not null || webhookPolicy is not null
+            ? await entitlements.GetAsync(cancellationToken).ConfigureAwait(false) : null;
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!IsLiveRoot(siteRootKey))
+            return (WorkflowProcessResult.NoWork, candidatePage);
+        // Availability is evaluated under the engine's form fence before claiming or consuming an attempt.
         WorkflowLease? lease = engine.ClaimNextAvailable(siteRootKey,
-            alias => WorkflowEmailPolicy.IsEmailAction(alias) ? policy?.CanExecute(alias) == true
-                : alias == WorkflowLeadPolicy.Alias ? leadPolicy is not null
-                : alias == WorkflowWebhookPolicy.Alias ? webhookPolicy is not null : executors.CanExecute(alias),
+            alias => WorkflowActionEntitlements.Allows(alias, licence, DateTimeOffset.UtcNow)
+                && (WorkflowEmailPolicy.IsEmailAction(alias) ? policy?.CanExecute(alias) == true
+                    : alias == WorkflowLeadPolicy.Alias ? leadPolicy is not null
+                    : alias == WorkflowWebhookPolicy.Alias ? webhookPolicy is not null : executors.CanExecute(alias)),
             ref candidatePage);
         if (lease is null)
             return (WorkflowProcessResult.NoWork, candidatePage);
+
+        // Re-resolve a paid entitlement after claiming, before any side effect. A revoked/expired
+        // unstarted claim can be returned to the queue without spending the just-reserved attempt.
+        // Free native email never needs this lookup.
+        if (!WorkflowEmailPolicy.IsEmailAction(lease.ProviderAlias))
+        {
+            licence = await entitlements.GetAsync(cancellationToken).ConfigureAwait(false);
+            if (!WorkflowActionEntitlements.Allows(lease.ProviderAlias, licence, DateTimeOffset.UtcNow))
+                return (engine.DeferUnstartedClaim(lease), candidatePage);
+        }
+        string providerAlias = lease.ProviderAlias;
+        bool StillEntitled() => WorkflowActionEntitlements.Allows(providerAlias, licence, DateTimeOffset.UtcNow);
+
         if (lease.ProviderAlias == WorkflowLeadPolicy.Alias)
         {
             cancellationToken.ThrowIfCancellationRequested();
             leadPolicy = leads?.GetPolicy(siteRootKey);
             if (!IsLiveRoot(siteRootKey) || leadPolicy is null)
                 return (WorkflowProcessResult.LeaseLost, candidatePage);
-            return (engine.ProcessLead(lease, leadPolicy), candidatePage);
+            return (engine.ProcessLead(lease, leadPolicy, StillEntitled), candidatePage);
         }
         if (lease.ProviderAlias == WorkflowWebhookPolicy.Alias)
         {
@@ -94,7 +102,7 @@ internal sealed class WorkflowProcessorCycle(
             webhookPolicy = webhook?.GetPolicy(siteRootKey);
             if (!IsLiveRoot(siteRootKey) || webhookPolicy is null)
                 return (WorkflowProcessResult.LeaseLost, candidatePage);
-            WebhookPreparation prepared = engine.PrepareWebhook(lease, webhookPolicy);
+            WebhookPreparation prepared = engine.PrepareWebhook(lease, webhookPolicy, StillEntitled);
             if (prepared.Request is null)
                 return (prepared.Result, candidatePage);
             // The dispatch reservation is committed before any DNS or HTTP work.
@@ -102,7 +110,12 @@ internal sealed class WorkflowProcessorCycle(
             return (engine.CompleteWebhook(lease, accepted), candidatePage);
         }
         if (!WorkflowEmailPolicy.IsEmailAction(lease.ProviderAlias))
-            return (engine.ProcessClaim(lease, executors.Execute), candidatePage);
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!IsLiveRoot(siteRootKey))
+                return (WorkflowProcessResult.LeaseLost, candidatePage);
+            return (engine.ProcessClaim(lease, executors.Execute, StillEntitled), candidatePage);
+        }
 
         cancellationToken.ThrowIfCancellationRequested();
         policy = email?.GetPolicy(siteRootKey);
