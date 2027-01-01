@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   attentionItems,
+  packageIconSrc,
   dashboardTiles,
   formatChecked,
   packageInitials,
@@ -212,5 +213,35 @@ describe("packageLicenceDetails", () => {
     expect(packageLicenceDetails(pkg({ licensePlan: "Agency", licenseStatus: "Active", licenseSites: 5 }))).toMatchObject({ plan: "Agency", status: "Active", sites: 5, tone: "positive" });
     expect(packageLicenceDetails(pkg({ licensePlan: "Agency", licenseStatus: "Expired" })).tone).toBe("warning");
     expect(packageLicenceDetails(pkg({}))).toEqual({ plan: undefined, status: undefined, sites: undefined, manageUrl: undefined, tone: "default" });
+  });
+});
+
+describe("packageIconSrc", () => {
+  it("accepts a plain image path on this site", () => {
+    expect(packageIconSrc("/App_Plugins/UMBFY.StarterKit/assets/package-icon.svg")).toBe(
+      "/App_Plugins/UMBFY.StarterKit/assets/package-icon.svg",
+    );
+    expect(packageIconSrc(" /App_Plugins/UMBFY.Hub/assets/icon.png?v=2 ")).toBe("/App_Plugins/UMBFY.Hub/assets/icon.png?v=2");
+  });
+
+  it.each([
+    null,
+    undefined,
+    "",
+    "   ",
+    "icon-document",
+    "App_Plugins/x/icon.svg",
+    "//evil.example/icon.svg",
+    "/\\evil.example/icon.svg",
+    "https://evil.example/icon.svg",
+    "/App_Plugins/x/javascript:alert(1).svg",
+    "/App_Plugins/x/icon.svg\nx",
+    "/App_Plugins/x/ic\u0001on.svg",
+    "/App_Plugins/x/ic\u007fon.svg",
+    "/App_Plugins/x/icon.js",
+    "/App_Plugins/x/icon.html",
+    `/${"a".repeat(600)}.svg`,
+  ])("falls back to initials for %j", (icon) => {
+    expect(packageIconSrc(icon)).toBeNull();
   });
 });

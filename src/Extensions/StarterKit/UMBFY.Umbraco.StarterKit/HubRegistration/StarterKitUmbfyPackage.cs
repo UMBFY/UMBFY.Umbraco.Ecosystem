@@ -16,7 +16,8 @@ public sealed class StarterKitUmbfyPackage : IUmbfyPackage
 
     public string Version => UmbfyPackageVersion.FromType(typeof(StarterKitUmbfyPackage));
 
-    public string? Icon => null;
+    /// <summary>The UMBFY brand package icon (tools/package-icons), shown on the Hub's Packages page.</summary>
+    public string? Icon => StarterKitConstants.StaticAssetsPath + "assets/package-icon.svg";
 
     public string? DocumentationUrl =>
         "https://www.umbfy.com";

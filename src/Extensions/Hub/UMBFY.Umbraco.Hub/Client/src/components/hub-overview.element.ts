@@ -17,7 +17,6 @@ import {
 import {
   attentionItems,
   dashboardTiles,
-  packageInitials,
   packageLicence,
   packageStatus,
   packageUpdate,
@@ -25,6 +24,7 @@ import {
   type HubAttentionItem,
   type HubTone,
 } from "../api/dashboard.js";
+import { packageIcon } from "../ui/package-icon.js";
 import { UMBFY_HUB_PACKAGE_ID } from "../constants.js";
 import "../ui/umbfy-hub-header.element.js";
 import { hubPageStyles } from "../ui/page.js";
@@ -261,7 +261,7 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
                 <tr>
                   <td>
                     <div class="pkg">
-                      <span class="pkg__icon pkg__icon--initials" aria-hidden="true">${packageInitials(pkg.name)}</span>
+                      ${packageIcon(pkg.name, pkg.icon, "pkg__icon")}
                       <div class="pkg__text">
                         <button type="button" class="pkg__name" @click=${() => (this._selectedId = pkg.id)}>${pkg.name}</button>
                         <span class="pkg__desc">${pkg.description}</span>
@@ -355,6 +355,7 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
     }
     .packages tr:last-child td { border-bottom: 0; }
     .pkg { display: flex; gap: var(--uui-size-space-3); align-items: center; min-width: 14rem; }
+    [hidden] { display: none !important; }
     .pkg__icon { width: 32px; height: 32px; border-radius: 6px; flex-shrink: 0; object-fit: cover; }
     .pkg__icon--initials {
       display: grid;

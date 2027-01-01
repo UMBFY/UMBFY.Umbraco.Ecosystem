@@ -13,7 +13,8 @@ public sealed class SiteTransferUmbfyPackage : IUmbfyPackage
 
     public string Version => UmbfyPackageVersion.FromType(typeof(SiteTransferUmbfyPackage));
 
-    public string? Icon => null;
+    /// <summary>The UMBFY brand package icon (tools/package-icons), shown on the Hub's Packages page.</summary>
+    public string? Icon => SiteTransferConstants.StaticAssetsPath + "assets/package-icon.svg";
 
     public string? DocumentationUrl => "https://www.umbfy.com";
 

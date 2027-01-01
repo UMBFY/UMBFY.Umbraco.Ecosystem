@@ -1,7 +1,8 @@
 import { css, html, nothing, customElement, property } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import type { HubPackageDto } from "../api/hub.api.js";
-import { formatChecked, packageInitials, packageLicence, packageStatus, packageUpdate } from "../api/dashboard.js";
+import { formatChecked, packageLicence, packageStatus, packageUpdate } from "../api/dashboard.js";
+import { packageIcon } from "./package-icon.js";
 
 @customElement("umbfy-hub-package-card")
 export class UmbfyHubPackageCardElement extends UmbLitElement {
@@ -23,7 +24,7 @@ export class UmbfyHubPackageCardElement extends UmbLitElement {
     return html`
       <article class="card" aria-labelledby=${`pkg-${pkg.id}-name`}>
         <div class="top">
-          <span class="icon icon--initials" aria-hidden="true">${packageInitials(pkg.name)}</span>
+          ${packageIcon(pkg.name, pkg.icon, "icon")}
           <div class="meta">
             <h3 id=${`pkg-${pkg.id}-name`} class="name">${pkg.name}</h3>
             <span class="version">${pkg.version}</span>
@@ -93,6 +94,10 @@ export class UmbfyHubPackageCardElement extends UmbLitElement {
       gap: var(--uui-size-space-3);
       align-items: center;
       min-width: 0;
+    }
+
+    [hidden] {
+      display: none !important;
     }
 
     .icon {

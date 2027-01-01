@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed
+
+- **Package icons.** The Packages page, the Dashboard's installed packages and Settings show each package's
+  `IUmbfyPackage.Icon` instead of its initials. Only a plain image path on the site is loaded (`/App_Plugins/…`,
+  `.svg`, `.png` or `.webp`); anything else, or a file that fails to load, falls back to the initials. Every UMBFY
+  package now supplies its brand icon (`assets/package-icon.svg`, from `tools/package-icons`).
+
 ## 1.2.0
 
 ### Added
