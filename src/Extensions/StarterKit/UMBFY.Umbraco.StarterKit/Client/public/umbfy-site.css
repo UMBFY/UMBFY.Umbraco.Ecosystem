@@ -73,6 +73,8 @@ body.umbfy-site {
   --umbfy-color-text-secondary: var(--umbfy-band-fg, var(--umbfy-color-text-inverse, #f8fafc));
   --umbfy-color-text-muted: var(--umbfy-band-fg, var(--umbfy-color-text-inverse, #f8fafc));
   --umbfy-color-text-heading: var(--umbfy-band-fg, var(--umbfy-color-text-inverse, #f8fafc));
+  /* A heading colour set per level is re-declared with the theme too: dark blue on a dark blue band. */
+  --umbfy-type-display-xl-color: initial; --umbfy-type-display-l-color: initial; --umbfy-type-h1-color: initial; --umbfy-type-h2-color: initial; --umbfy-type-h3-color: initial; --umbfy-type-h4-color: initial; --umbfy-type-h5-color: initial; --umbfy-type-h6-color: initial;
 }
 /* The dark band's own computed colour is inherited by everything inside it, so a nested band that paints its
    own light surface has to take its text colour back: re-declaring the tokens is not enough, because only
@@ -140,6 +142,10 @@ body.umbfy-site {
 /* A band with colours of its own keeps its own heading colour, so a per-level colour set for the page never makes
    a heading unreadable on a scheme, a dark band or a photo. Section styles that set text reset them the same way. */
 :is(.umbfy-scheme, .umbfy-on-dark, .umbfy-has-bg-image, .umbfy-hero--has-video) {
+  --umbfy-type-display-xl-color: initial; --umbfy-type-display-l-color: initial; --umbfy-type-h1-color: initial; --umbfy-type-h2-color: initial; --umbfy-type-h3-color: initial; --umbfy-type-h4-color: initial; --umbfy-type-h5-color: initial; --umbfy-type-h6-color: initial;
+}
+/* So do the blocks whose own band is the brand colour when no Background is chosen. */
+:is(.umbfy-component--cta-banner, .umbfy-newsletter--banner):not(.umbfy-has-bg, .umbfy-bg-transparent, .umbfy-section-colours) {
   --umbfy-type-display-xl-color: initial; --umbfy-type-display-l-color: initial; --umbfy-type-h1-color: initial; --umbfy-type-h2-color: initial; --umbfy-type-h3-color: initial; --umbfy-type-h4-color: initial; --umbfy-type-h5-color: initial; --umbfy-type-h6-color: initial;
 }
 .umbfy-site p { margin: 0 0 var(--umbfy-paragraph-space, var(--umbfy-space-4, 1rem)); }
@@ -235,8 +241,9 @@ body.umbfy-site {
 .umbfy-has-bg-image { background-size: cover; background-position: center; background-repeat: no-repeat; color: var(--umbfy-color-text-inverse, #f8fafc); isolation: isolate; }
 .umbfy-has-overlay::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: var(--umbfy-overlay-color, #000); opacity: var(--umbfy-overlay-opacity, .5);
+  background: var(--umbfy-overlay-color, #000); opacity: var(--umbfy-overlay-opacity, .55);
 }
+/* The default, .55, is the least that keeps white text at 4.5:1 even where the photo is pure white. */
 /* Hero photo/video: overlay sits above the media plane, under the copy. */
 .umbfy-component--hero.umbfy-has-overlay::before { z-index: 1; }
 /* …so the copy must sit above it in every variant (0.72: the Video variant with a photo, and a Style background
@@ -1764,7 +1771,7 @@ html.umbfy-nav-open { overflow: hidden; }
   position: relative; isolation: isolate;
   min-height: min(80vh, 44rem); display: grid; align-items: center;
   background-color: var(--umbfy-color-surface-inverse, #0f172a); color: var(--umbfy-color-text-inverse, #f8fafc);
-  --umbfy-overlay-color: #000; --umbfy-overlay-opacity: .45;
+  --umbfy-overlay-color: #000; --umbfy-overlay-opacity: .55;
 }
 /* Do NOT force all children to position:relative — that collapses absolute video + stretches the unmute control. */
 .umbfy-component--hero.umbfy-component--variant-background > .umbfy-hero__inner { position: relative; z-index: 2; }
@@ -1899,7 +1906,7 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-feature-grid__item:is([class*="umbfy-cd--shadow-"], .umbfy-cd--preset-card, .umbfy-cd--preset-elevated) { box-shadow: var(--umbfy-cd-shadow, none); }
 .umbfy-feature-grid__item.umbfy-cd--hover-lift:is(:hover, :focus-within) { transform: translateY(-4px); }
 .umbfy-feature-grid__item.umbfy-cd--hover-scale:is(:hover, :focus-within) { transform: scale(1.02); }
-.umbfy-feature-grid__item.umbfy-cd--hover-border:is(:hover, :focus-within) { box-shadow: 0 0 0 2px var(--umbfy-color-primary, #2563eb); }
+.umbfy-feature-grid__item.umbfy-cd--hover-border:is(:hover, :focus-within) { box-shadow: 0 0 0 2px var(--umbfy-cd-ring, var(--umbfy-color-primary, #2563eb)); }
 .umbfy-feature-grid__item.umbfy-cd--hover-shadow:is(:hover, :focus-within) { box-shadow: 0 14px 30px rgba(15,23,42,.14); }
 .umbfy-feature-grid__item.umbfy-cd--hover-color:not(.umbfy-scheme):is(:hover, :focus-within) { background-color: color-mix(in srgb, var(--umbfy-color-primary, #2563eb) 8%, var(--umbfy-color-surface-primary, #fff)); }
 @media (prefers-reduced-motion: reduce) { .umbfy-feature-grid__item[class*="umbfy-cd--hover-"] { transform: none !important; transition: none !important; } }
@@ -2673,6 +2680,8 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-map__pin { --umbfy-icon-size: 2.5rem; color: var(--umbfy-color-primary, #2563eb); }
 .umbfy-embed__notice { max-width: 28rem; margin: 0; font-size: .9rem; color: var(--umbfy-color-text-secondary, #475569); }
 .umbfy-embed__open { font-size: .875rem; }
+/* The link sits on a tinted placeholder, where the link colour falls just short of 4.5:1. */
+.umbfy-site a.umbfy-embed__open:not(.umbfy-btn) { color: inherit; }
 .umbfy-map__details { display: grid; gap: var(--umbfy-space-4, 1rem); }
 .umbfy-map__name { margin: 0; font-size: 1.125rem; }
 .umbfy-map__address { display: grid; gap: var(--umbfy-space-2, .5rem); font-style: normal; }
@@ -3046,7 +3055,7 @@ html:not(.umbfy-js) .umbfy-dock__item--menu { display: none; }
 }
 .umbfy-component--hero.umbfy-hero--panel-surface.umbfy-has-overlay > .umbfy-hero__inner::before {
   content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
-  background: var(--umbfy-overlay-color, #000); opacity: var(--umbfy-overlay-opacity, .5);
+  background: var(--umbfy-overlay-color, #000); opacity: var(--umbfy-overlay-opacity, .55);
   border-radius: inherit;
 }
 .umbfy-component--hero.umbfy-hero--panel-surface.umbfy-has-overlay::before { content: none; }
@@ -3113,11 +3122,17 @@ html:not(.umbfy-js) .umbfy-dock__item--menu { display: none; }
 }
 .umbfy-cd--hover-lift :is(.umbfy-feature-grid__items, .umbfy-card-grid__items, .umbfy-testimonials__list, .umbfy-statistics__list, .umbfy-gallery__list, .umbfy-logo-cloud__list, .umbfy-icon-list, .umbfy-pricing__plans, .umbfy-team__list, .umbfy-process__list, .umbfy-schedule__list, .umbfy-case-study__list, .umbfy-countdown__units) > :is(:hover, :focus-within) { transform: translateY(-4px); }
 .umbfy-cd--hover-scale :is(.umbfy-feature-grid__items, .umbfy-card-grid__items, .umbfy-testimonials__list, .umbfy-statistics__list, .umbfy-gallery__list, .umbfy-logo-cloud__list, .umbfy-icon-list, .umbfy-pricing__plans, .umbfy-team__list, .umbfy-process__list, .umbfy-schedule__list, .umbfy-case-study__list, .umbfy-countdown__units) > :is(:hover, :focus-within) { transform: scale(1.02); }
-.umbfy-cd--hover-border :is(.umbfy-feature-grid__items, .umbfy-card-grid__items, .umbfy-testimonials__list, .umbfy-statistics__list, .umbfy-gallery__list, .umbfy-logo-cloud__list, .umbfy-icon-list, .umbfy-pricing__plans, .umbfy-team__list, .umbfy-process__list, .umbfy-schedule__list, .umbfy-case-study__list, .umbfy-countdown__units) > :is(:hover, :focus-within) { box-shadow: 0 0 0 2px var(--umbfy-color-primary, #2563eb); }
+.umbfy-cd--hover-border :is(.umbfy-feature-grid__items, .umbfy-card-grid__items, .umbfy-testimonials__list, .umbfy-statistics__list, .umbfy-gallery__list, .umbfy-logo-cloud__list, .umbfy-icon-list, .umbfy-pricing__plans, .umbfy-team__list, .umbfy-process__list, .umbfy-schedule__list, .umbfy-case-study__list, .umbfy-countdown__units) > :is(:hover, :focus-within) { box-shadow: 0 0 0 2px var(--umbfy-cd-ring, var(--umbfy-color-primary, #2563eb)); }
 .umbfy-cd--hover-shadow :is(.umbfy-feature-grid__items, .umbfy-card-grid__items, .umbfy-testimonials__list, .umbfy-statistics__list, .umbfy-gallery__list, .umbfy-logo-cloud__list, .umbfy-icon-list, .umbfy-pricing__plans, .umbfy-team__list, .umbfy-process__list, .umbfy-schedule__list, .umbfy-case-study__list, .umbfy-countdown__units) > :is(:hover, :focus-within) { box-shadow: 0 14px 30px rgba(15,23,42,.14); }
 .umbfy-cd--hover-color :is(.umbfy-feature-grid__items, .umbfy-card-grid__items, .umbfy-testimonials__list, .umbfy-statistics__list, .umbfy-gallery__list, .umbfy-logo-cloud__list, .umbfy-icon-list, .umbfy-pricing__plans, .umbfy-team__list, .umbfy-process__list, .umbfy-schedule__list, .umbfy-case-study__list, .umbfy-countdown__units) > :is(:hover, :focus-within) {
-  background-color: color-mix(in srgb, var(--umbfy-color-primary, #2563eb) 8%, transparent);
+  /* Over the item's own surface, not instead of it: a dark or photo band would otherwise show through the card. */
+  background-image: linear-gradient(var(--umbfy-cd-hover-tint), var(--umbfy-cd-hover-tint));
 }
+.umbfy-cd--hover-color { --umbfy-cd-hover-tint: color-mix(in srgb, var(--umbfy-color-primary, #2563eb) 10%, transparent); }
+.umbfy-cd--hover-color .umbfy-testimonials__list > :is(:hover, :focus-within) > .umbfy-testimonial__figure { background-image: linear-gradient(var(--umbfy-cd-hover-tint), var(--umbfy-cd-hover-tint)); }
+/* The brand colour is the band itself on a CTA and disappears on a dark or photo one. */
+:is(.umbfy-on-dark, .umbfy-has-bg-image, .umbfy-component--cta-banner).umbfy-cd--hover-border { --umbfy-cd-ring: currentColor; }
+:is(.umbfy-on-dark, .umbfy-has-bg-image, .umbfy-component--cta-banner).umbfy-cd--hover-color { --umbfy-cd-hover-tint: color-mix(in srgb, currentColor 14%, transparent); }
 
 /* Design & Motion on one card (SK-08.12 Card Settings): the card carries the classes itself, so the same choices
    style the card instead of a section container. Only set choices apply; a colour scheme keeps its own background. */
@@ -3129,7 +3144,7 @@ html:not(.umbfy-js) .umbfy-dock__item--menu { display: none; }
 .umbfy-card:is([class*="umbfy-cd--shadow-"], .umbfy-cd--preset-card, .umbfy-cd--preset-elevated) { box-shadow: var(--umbfy-cd-shadow, none); }
 .umbfy-card.umbfy-cd--hover-lift:is(:hover, :focus-within) { transform: translateY(-4px); }
 .umbfy-card.umbfy-cd--hover-scale:is(:hover, :focus-within) { transform: scale(1.02); }
-.umbfy-card.umbfy-cd--hover-border:is(:hover, :focus-within) { box-shadow: 0 0 0 2px var(--umbfy-color-primary, #2563eb); }
+.umbfy-card.umbfy-cd--hover-border:is(:hover, :focus-within) { box-shadow: 0 0 0 2px var(--umbfy-cd-ring, var(--umbfy-color-primary, #2563eb)); }
 .umbfy-card.umbfy-cd--hover-shadow:is(:hover, :focus-within) { box-shadow: 0 14px 30px rgba(15,23,42,.14); }
 .umbfy-card.umbfy-cd--hover-color:not(.umbfy-scheme):is(:hover, :focus-within) { background-color: color-mix(in srgb, var(--umbfy-color-primary, #2563eb) 8%, var(--umbfy-color-surface-primary, #fff)); }
 @media (prefers-reduced-motion: reduce) { .umbfy-card[class*="umbfy-cd--hover-"] { transform: none !important; transition: none !important; } }
@@ -3144,7 +3159,7 @@ html:not(.umbfy-js) .umbfy-dock__item--menu { display: none; }
 :is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan):is([class*="umbfy-cd--shadow-"], .umbfy-cd--preset-card, .umbfy-cd--preset-elevated) { box-shadow: var(--umbfy-cd-shadow, none); }
 :is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan).umbfy-cd--hover-lift:is(:hover, :focus-within) { transform: translateY(-4px); }
 :is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan).umbfy-cd--hover-scale:is(:hover, :focus-within) { transform: scale(1.02); }
-:is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan).umbfy-cd--hover-border:is(:hover, :focus-within) { box-shadow: 0 0 0 2px var(--umbfy-color-primary, #2563eb); }
+:is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan).umbfy-cd--hover-border:is(:hover, :focus-within) { box-shadow: 0 0 0 2px var(--umbfy-cd-ring, var(--umbfy-color-primary, #2563eb)); }
 :is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan).umbfy-cd--hover-shadow:is(:hover, :focus-within) { box-shadow: 0 14px 30px rgba(15,23,42,.14); }
 @media (prefers-reduced-motion: reduce) { :is(.umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan)[class*="umbfy-cd--hover-"] { transform: none !important; } }
 
@@ -3320,7 +3335,9 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
   .umbfy-component--card-grid.umbfy-component--variant-bento .umbfy-card:nth-child(6n + 1):not(.umbfy-card--span, .umbfy-card--row-span) { grid-column: span 2; grid-row: span 2; }
   .umbfy-component--card-grid.umbfy-component--variant-bento .umbfy-card:is(:nth-child(6n + 2), :nth-child(6n + 5), :nth-child(6n)):not(.umbfy-card--span) { grid-column: span 2; }
   .umbfy-component--card-grid.umbfy-component--variant-bento .umbfy-card:nth-child(6n + 1) .umbfy-card__title { font-size: var(--umbfy-type-h3-size, 1.35rem) !important; }
-  .umbfy-component--card-grid.umbfy-component--variant-bento .umbfy-card:nth-child(6n + 1) .umbfy-card__media { aspect-ratio: auto; flex: 1 1 auto; min-height: 12rem; object-fit: cover; }
+  /* A tall tile: the picture takes the spare height, not an empty space under the text. */
+  .umbfy-component--card-grid.umbfy-component--variant-bento .umbfy-card:not(.umbfy-card--media-background) .umbfy-card__inner:has(> .umbfy-card__media + .umbfy-card__body) { grid-template-rows: minmax(12rem, 1fr) auto; }
+  .umbfy-component--card-grid.umbfy-component--variant-bento .umbfy-card:not(.umbfy-card--media-background) .umbfy-card__inner > .umbfy-card__media:has(+ .umbfy-card__body) { min-height: 100%; }
   /* A grid that stops mid-pattern closes its last row, so it never ends in a hole. */
   .umbfy-component--card-grid.umbfy-component--variant-bento .umbfy-card:last-child:nth-child(6n + 3):not(.umbfy-card--span) { grid-column: span 2; }
   .umbfy-component--card-grid.umbfy-component--variant-bento .umbfy-card:last-child:nth-child(6n + 2):not(.umbfy-card--row-span) { grid-row: span 2; }
@@ -3386,7 +3403,7 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
 .umbfy-testimonial__quote > :last-child::after { content: "\201D"; }
 .umbfy-testimonial__rating { margin: 0 !important; color: var(--umbfy-color-status-warning, #b45309); letter-spacing: .1em; font-size: 1rem !important; }
 /* Over a photo or video the theme's amber can disappear; the text colour there is always readable. */
-.umbfy-has-bg-image .umbfy-testimonial__rating { color: inherit; }
+:is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-testimonial__rating { color: inherit; }
 /* Small dimmed text is too faint there. */
 .umbfy-has-bg-image :is(.umbfy-testimonial__role, .umbfy-gallery__caption) { color: var(--umbfy-color-text-primary, #f8fafc); }
 .umbfy-testimonial__rating-empty { opacity: .25; }
@@ -3954,13 +3971,20 @@ html.umbfy-lightbox-open { overflow: hidden; }
 .umbfy-component--hero.umbfy-hero--has-video {
   position: relative; isolation: isolate; color: var(--umbfy-color-text-inverse, #f8fafc);
   min-height: min(80vh, 40rem); display: grid; align-items: center;
-  --umbfy-overlay-color: #000; --umbfy-overlay-opacity: .45;
+  --umbfy-overlay-color: #000; --umbfy-overlay-opacity: .55;
 }
-/* The hero's own photo or video (Content, Media) under a dark Section style is tinted with that style's colours
-   instead of black. An overlay colour picked in Background is inline and wins. */
-.umbfy-component--hero.umbfy-section-colours.umbfy-on-dark:is(.umbfy-component--variant-background, .umbfy-hero--has-video) {
-  --umbfy-overlay-color: var(--umbfy-section-gradient, var(--umbfy-s-bg, #000));
-  --umbfy-overlay-opacity: .7; /* a coloured tint dims less than black: this keeps white text as readable on a light photo */
+/* The hero's own photo or video (Content, Media) under a Background colour, scheme or gradient, or a Section style: a
+   layer of those colours instead of black (the renderer adds the class). An overlay colour picked in Background is
+   inline and wins. A coloured layer dims less than black, so a dark one is deepened and stronger: white text stays as
+   readable on a light photo. A light one is strong enough for its dark text. */
+.umbfy-component--hero.umbfy-hero--tint.umbfy-hero--tint {
+  --umbfy-overlay-color: linear-gradient(rgb(0 0 0 / .3), rgb(0 0 0 / .3)), var(--umbfy-hero-tint, var(--umbfy-section-gradient, var(--umbfy-s-bg, #000)));
+  --umbfy-overlay-opacity: .8;
+}
+.umbfy-component--hero.umbfy-hero--tint.umbfy-light-media {
+  --umbfy-overlay-color: var(--umbfy-hero-tint, var(--umbfy-section-gradient, var(--umbfy-s-bg, #fff)));
+  --umbfy-overlay-opacity: .85;
+  color: var(--umbfy-s-fg, #0f172a);
 }
 /* A light Section style or colour scheme gives the hero dark text; over its own photo or video everything is light, the
    eyebrow too. */
@@ -4686,6 +4710,78 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
   .umbfy-component--variant-preview .umbfy-hero-slider__slide { transition: none; }
 }
 
+/* ---- Design & Motion on every component ---------------------------------------------------------------------
+   Space inside, Space between columns and Hover were written for card grids: on the other components the editor
+   offered them and nothing changed. Here each one reaches what that component has: rows, steps, tabs, a picture beside
+   the copy. Choices a component has nothing for are not offered (component-design.ts, optionsWithout). Values come from
+   the class nearest to the element, so a nested block keeps its own. */
+.umbfy-cd--density-compact { --umbfy-cd-inset: var(--umbfy-space-2, .5rem); --umbfy-cd-flow: var(--umbfy-space-4, 1rem); }
+.umbfy-cd--density-comfortable { --umbfy-cd-inset: var(--umbfy-space-4, 1rem); --umbfy-cd-flow: var(--umbfy-space-8, 2rem); }
+.umbfy-cd--density-spacious { --umbfy-cd-inset: var(--umbfy-space-8, 2rem); --umbfy-cd-flow: var(--umbfy-space-12, 3rem); }
+[class*="umbfy-cd--density-"] { --umbfy-stack-gap: var(--umbfy-cd-flow); }
+[class*="umbfy-cd--density-"] :is(.umbfy-hero__inner, .umbfy-cta-banner__inner) { row-gap: var(--umbfy-cd-flow); }
+[class*="umbfy-cd--density-"] .umbfy-hero__actions { margin-top: var(--umbfy-cd-inset); }
+[class*="umbfy-cd--density-"] :is(.umbfy-cta-banner__actions, .umbfy-text-section__actions, .umbfy-content-media__copy > .umbfy-btn-group) { margin-top: var(--umbfy-cd-flow); }
+[class*="umbfy-cd--density-"] .umbfy-content-media__copy > .umbfy-section-header { margin-bottom: var(--umbfy-cd-inset); }
+[class*="umbfy-cd--density-"] :is(.umbfy-text-section__body, .umbfy-tabs__body, .umbfy-content-media__copy > .umbfy-richtext) > p:not(:last-child) { margin-bottom: var(--umbfy-cd-inset); }
+[class*="umbfy-cd--density-"] .umbfy-feature-grid__item { gap: calc(var(--umbfy-cd-inset) * .75); }
+[class*="umbfy-cd--density-"] :is(.umbfy-case-study__item, .umbfy-team__member) { gap: var(--umbfy-cd-inset); }
+[class*="umbfy-cd--density-"] .umbfy-faq__question { padding-block: var(--umbfy-cd-inset); }
+[class*="umbfy-cd--density-"] .umbfy-faq__answer { padding-bottom: var(--umbfy-cd-inset); }
+[class*="umbfy-cd--density-"] .umbfy-schedule__session { padding-block: var(--umbfy-cd-inset); }
+[class*="umbfy-cd--density-"] .umbfy-stat:not([class*="umbfy-cd--"]) { padding-block: var(--umbfy-cd-inset); }
+[class*="umbfy-cd--density-"] .umbfy-logo-cloud__item { padding-block: var(--umbfy-cd-inset); }
+[class*="umbfy-cd--density-"] .umbfy-countdown__unit { padding: var(--umbfy-cd-inset); }
+[class*="umbfy-cd--density-"] .umbfy-tabs__tab { padding-block: calc(var(--umbfy-cd-inset) * .75); }
+[class*="umbfy-cd--density-"] .umbfy-tabs__panel { padding-block: calc(var(--umbfy-cd-inset) * .5); }
+[class*="umbfy-cd--density-"] .umbfy-icon-list__item { padding-block: calc(var(--umbfy-cd-inset) * .5); }
+[class*="umbfy-cd--density-"] .umbfy-process__body { gap: calc(var(--umbfy-cd-inset) * .5); padding-bottom: calc(var(--umbfy-cd-inset) * .5); }
+[class*="umbfy-cd--density-"] .umbfy-site-map__item { margin-bottom: calc(var(--umbfy-cd-inset) * .75); }
+[class*="umbfy-cd--density-"] .umbfy-map__details { gap: var(--umbfy-cd-inset); }
+[class*="umbfy-cd--density-"] .umbfy-code__pre { padding: var(--umbfy-cd-inset) calc(var(--umbfy-cd-inset) * 1.25); }
+[class*="umbfy-cd--density-"] .umbfy-gallery__caption { margin-top: calc(var(--umbfy-cd-inset) * .5); }
+/* Blocks that are one picture, film or frame under a heading: the space between the two. */
+[class*="umbfy-cd--density-"]:is(.umbfy-component--image-gallery, .umbfy-component--video-embed, .umbfy-component--html-embed, .umbfy-component--embed, .umbfy-component--instagram-feed, .umbfy-component--code) > .umbfy-container > .umbfy-section-header { margin-bottom: var(--umbfy-cd-flow); }
+
+.umbfy-cd--gap-tight:not([class*="umbfy-gap-"]) { --umbfy-list-gap: var(--umbfy-space-2, .5rem); --umbfy-cd-cols: var(--umbfy-space-6, 1.5rem); --umbfy-columns-gap: var(--umbfy-space-4, 1rem); }
+.umbfy-cd--gap-standard:not([class*="umbfy-gap-"]) { --umbfy-list-gap: var(--umbfy-space-6, 1.5rem); --umbfy-cd-cols: var(--umbfy-space-12, 3rem); --umbfy-columns-gap: var(--umbfy-space-8, 2rem); }
+.umbfy-cd--gap-loose:not([class*="umbfy-gap-"]) { --umbfy-list-gap: var(--umbfy-space-10, 2.5rem); --umbfy-cd-cols: var(--umbfy-space-20, 5rem); --umbfy-columns-gap: var(--umbfy-space-16, 4rem); }
+[class*="umbfy-cd--gap-"] :is(.umbfy-gallery__list, .umbfy-instagram__list, .umbfy-icon-list:not(.umbfy-icon-list--divided), .umbfy-logo-cloud__list:not(.umbfy-logo-cloud__list--marquee, .umbfy-logo-cloud__list--bordered), .umbfy-countdown__units, .umbfy-tabs__list) { gap: var(--umbfy-list-gap); }
+[class*="umbfy-cd--gap-"] .umbfy-logo-cloud__list--marquee { gap: var(--umbfy-cd-cols); padding-inline-end: var(--umbfy-cd-cols); }
+[class*="umbfy-cd--gap-"] .umbfy-process__list:not(.umbfy-process__list--vertical) { --umbfy-process-gap: var(--umbfy-list-gap); }
+[class*="umbfy-cd--gap-"] .umbfy-schedule__list { row-gap: var(--umbfy-list-gap); }
+[class*="umbfy-cd--gap-"] .umbfy-schedule__session { column-gap: var(--umbfy-cd-cols); }
+[class*="umbfy-cd--gap-"] .umbfy-faq__list { display: grid; gap: var(--umbfy-list-gap) var(--umbfy-cd-cols); }
+[class*="umbfy-cd--gap-"] .umbfy-site-map__list--level-1 { column-gap: var(--umbfy-cd-cols); }
+[class*="umbfy-cd--gap-"] .umbfy-site-map__list--level-1 > .umbfy-site-map__item { margin-bottom: var(--umbfy-list-gap); }
+[class*="umbfy-cd--gap-"] :is(.umbfy-hero__inner, .umbfy-cta-banner__inner, .umbfy-tabs--vertical, .umbfy-map__layout:not(.umbfy-map__layout--overlay, .umbfy-map__layout--banner)) { column-gap: var(--umbfy-cd-cols); }
+[class*="umbfy-cd--gap-"]:not(.umbfy-content-media--overlap, .umbfy-content-media--split-screen) .umbfy-content-media__grid { gap: var(--umbfy-cd-cols); }
+.umbfy-component--section[class*="umbfy-cd--gap-"] { --umbfy-stack-gap: var(--umbfy-cd-cols); }
+
+[class*="umbfy-cd--hover-"] :is(.umbfy-hero__media, .umbfy-content-media__media, .umbfy-cta-banner__media, .umbfy-map__canvas, .umbfy-video-embed__media, .umbfy-embed-frame, .umbfy-code, .umbfy-tabs__tab, .umbfy-faq__item, .umbfy-site-map__item) {
+  transition: transform var(--umbfy-motion-hover, 180ms) var(--umbfy-motion-easing, ease), box-shadow var(--umbfy-motion-hover, 180ms) var(--umbfy-motion-easing, ease),
+    background-color var(--umbfy-motion-hover, 180ms) var(--umbfy-motion-easing, ease), filter var(--umbfy-motion-hover, 180ms) var(--umbfy-motion-easing, ease);
+}
+.umbfy-cd--hover-lift :is(.umbfy-hero__media, .umbfy-content-media__media, .umbfy-cta-banner__media, .umbfy-map__canvas, .umbfy-video-embed__media, .umbfy-embed-frame, .umbfy-code, .umbfy-tabs__tab, .umbfy-faq__item, .umbfy-site-map__item):is(:hover, :focus-within) { transform: translateY(-4px); }
+.umbfy-cd--hover-scale :is(.umbfy-hero__media, .umbfy-content-media__media, .umbfy-cta-banner__media, .umbfy-map__canvas, .umbfy-video-embed__media, .umbfy-embed-frame, .umbfy-code, .umbfy-tabs__tab, .umbfy-faq__item, .umbfy-site-map__item):is(:hover, :focus-within) { transform: scale(1.02); }
+.umbfy-cd--hover-border :is(.umbfy-hero__media, .umbfy-content-media__media, .umbfy-cta-banner__media, .umbfy-map__canvas, .umbfy-video-embed__media, .umbfy-embed-frame, .umbfy-code, .umbfy-tabs__tab, .umbfy-faq__item, .umbfy-site-map__item):is(:hover, :focus-within) { box-shadow: 0 0 0 2px var(--umbfy-cd-ring, var(--umbfy-color-primary, #2563eb)); }
+.umbfy-cd--hover-shadow :is(.umbfy-hero__media, .umbfy-content-media__media, .umbfy-cta-banner__media, .umbfy-map__canvas, .umbfy-video-embed__media, .umbfy-embed-frame, .umbfy-code, .umbfy-tabs__tab, .umbfy-faq__item, .umbfy-site-map__item):is(:hover, :focus-within) { box-shadow: 0 14px 30px rgba(15,23,42,.14); }
+.umbfy-cd--hover-color :is(.umbfy-tabs__tab, .umbfy-faq__item, .umbfy-site-map__item):is(:hover, :focus-within) { background-image: linear-gradient(var(--umbfy-cd-hover-tint), var(--umbfy-cd-hover-tint)); }
+/* A picture, film or frame covers its own background: the tint lies over it. */
+.umbfy-cd--hover-color :is(.umbfy-hero__media, .umbfy-content-media__media, .umbfy-cta-banner__media, .umbfy-map__canvas, .umbfy-video-embed__media, .umbfy-embed-frame, .umbfy-code) { position: relative; }
+.umbfy-cd--hover-color :is(.umbfy-hero__media, .umbfy-content-media__media, .umbfy-cta-banner__media, .umbfy-map__canvas, .umbfy-video-embed__media, .umbfy-embed-frame, .umbfy-code):is(:hover, :focus-within)::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none; background: var(--umbfy-cd-hover-tint); }
+@media (prefers-reduced-motion: reduce) {
+  [class*="umbfy-cd--hover-"] :is(.umbfy-hero__media, .umbfy-content-media__media, .umbfy-cta-banner__media, .umbfy-map__canvas, .umbfy-video-embed__media, .umbfy-embed-frame, .umbfy-code, .umbfy-tabs__tab, .umbfy-faq__item, .umbfy-site-map__item) { transition: none !important; }
+  :is(.umbfy-cd--hover-lift, .umbfy-cd--hover-scale) :is(.umbfy-hero__media, .umbfy-content-media__media, .umbfy-cta-banner__media, .umbfy-map__canvas, .umbfy-video-embed__media, .umbfy-embed-frame, .umbfy-code, .umbfy-tabs__tab, .umbfy-faq__item, .umbfy-site-map__item) { transform: none !important; }
+}
+
+/* Hero Height over a picture under the copy: the copy and the picture together were already taller than every choice but
+   Full screen, so the picture takes the height instead. */
+.umbfy-component--hero.umbfy-hero--height-small { --umbfy-hero-media-height: 14rem; }
+.umbfy-component--hero.umbfy-hero--height-medium { --umbfy-hero-media-height: 22rem; }
+.umbfy-component--hero.umbfy-hero--height-large { --umbfy-hero-media-height: 32rem; }
+.umbfy-component--hero.umbfy-component--variant-centered:is(.umbfy-hero--height-small, .umbfy-hero--height-medium, .umbfy-hero--height-large) .umbfy-hero__media :is(img, video) { width: 100%; height: var(--umbfy-hero-media-height); object-fit: cover; }
+
 /* ---------- page layout (SK-08.4.7) ----------
    A page's Layout tab sets the width of its sections. Only <main> changes: the header and footer keep the
    site's width, and a section or block that chooses its own width (--umbfy-block-width) keeps it. */
@@ -4693,4 +4789,3 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
 .umbfy-main.umbfy-layout--wide { --umbfy-section-width: var(--umbfy-container-extra-wide, 90rem); }
 .umbfy-main.umbfy-layout--full,
 .umbfy-main.umbfy-layout--landing { --umbfy-section-width: 100%; }
-

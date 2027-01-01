@@ -213,9 +213,9 @@ internal static class ShowcaseOptionPages
         yield return ("light gradient", Gradient("surface", "muted", "surface"));
         yield return ("dark colour", Background("custom", ("customColor", "#123456")));
         yield return ("light colour", Background("custom", ("customColor", "#FDE68A")));
-        yield return ("photo with a dark layer", Background("media", ("mediaKey", Photo), ("schemeId", "dark"), ("overlayOpacity", 0.6)));
+        yield return ("photo with a dark layer", Background("media", ("mediaKey", Photo), ("schemeId", "dark"), ("overlayOpacity", 0.7)));
         yield return ("photo with a light layer", Background("media", ("mediaKey", Photo), ("schemeId", "surface"), ("overlayOpacity", 0.85)));
-        yield return ("video", Background("video", ("mediaKey", Video), ("posterMediaKey", Photo), ("overlayOpacity", 0.5)));
+        yield return ("video", Background("video", ("mediaKey", Video), ("posterMediaKey", Photo), ("overlayOpacity", 0.6)));
         yield return ("transparent", Background("transparent"));
     }
 
@@ -226,8 +226,8 @@ internal static class ShowcaseOptionPages
         yield return ("dark", Scheme("dark"));
         yield return ("brand", Scheme("brand"));
         yield return ("a gradient", Gradient("brand", "accent", "brand"));
-        yield return ("a photo", Background("media", ("mediaKey", Photo), ("schemeId", "dark"), ("overlayOpacity", 0.6)));
-        yield return ("a video", Background("video", ("mediaKey", Video), ("posterMediaKey", Photo), ("overlayOpacity", 0.5)));
+        yield return ("a photo", Background("media", ("mediaKey", Photo), ("schemeId", "dark"), ("overlayOpacity", 0.7)));
+        yield return ("a video", Background("video", ("mediaKey", Video), ("posterMediaKey", Photo), ("overlayOpacity", 0.6)));
     }
 
     private static IEnumerable<ShowcaseExample> Settings(IComponentDescriptor component, bool appearance)
@@ -265,8 +265,11 @@ internal static class ShowcaseOptionPages
             yield return new("Padding: " + spacing, "Design › Padding", new JsonObject { ["spacing"] = new JsonObject { ["mode"] = "preset", ["preset"] = spacing }, ["background"] = Scheme("muted") });
         }
 
-        foreach ((string option, string label, bool onCard) in DesignChoices)
+        string[] unused = ComponentDesign.Unused.TryGetValue(component.ContentElementAlias, out (Guid, string[] Options) none) ? none.Options : [];
+        foreach ((string option, string label, bool onCard) in DesignChoices.Where(c => !unused.Contains(c.Option)))
         {
+            // Columns show in a style that has them: a Hero, CTA Banner or Tabs is one column by default.
+            string? variant = option == nameof(ComponentDesign.ColumnGap) ? ColumnsVariant(component.Id) : null;
             string field = char.ToLowerInvariant(option[0]) + option[1..];
             foreach (string value in ComponentDesign.Choices[option].Where(v => v != "none"))
             {
@@ -282,10 +285,18 @@ internal static class ShowcaseOptionPages
                     settings["background"] = Scheme("muted");
                 }
 
-                yield return new($"{label}: {value}", "Design › Design & Motion", settings);
+                yield return new($"{label}: {value}", "Design › Design & Motion", settings, Variant: variant);
             }
         }
     }
+
+    private static string? ColumnsVariant(string componentId) => componentId switch
+    {
+        StarterKitConstants.HeroComponentId => "split-left",
+        StarterKitConstants.CtaBannerComponentId => "split",
+        StarterKitConstants.TabsComponentId => "vertical",
+        _ => null,
+    };
 
     private static JsonObject Alignment(string field, string value) =>
         new() { ["alignment"] = new JsonObject { [field] = value }, ["background"] = Scheme("muted") };

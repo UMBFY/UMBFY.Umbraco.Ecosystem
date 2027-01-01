@@ -82,7 +82,7 @@ combination. Section styles are not included: they belong to a theme and are on 
 | Package installed into an existing website | Nothing is created. An explicit **Install Component Showcase** action on the Help dashboard |
 | Re-install | Idempotent by key: missing nodes are added, existing nodes are left as the customer edited them |
 | New release with new variants | Only the missing variant blocks are added; edited pages are not rewritten |
-| Remove | Deletes only the keys in that site's ownership record |
+| Remove | Deletes only the keys in that site's ownership record. With Content Guard installed, the dashboard shows the links to the showcase and confirms them (Safe Delete); a Block policy stops it, with Content Guard's reason |
 | Multiple sites | Each site has its own showcase and its own record, generated under its own theme |
 | Restart | Content, so it survives by construction; covered by the clean-host restart pass |
 

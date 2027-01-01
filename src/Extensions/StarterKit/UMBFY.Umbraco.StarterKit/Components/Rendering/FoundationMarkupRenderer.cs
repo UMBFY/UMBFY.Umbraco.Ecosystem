@@ -506,6 +506,13 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
             sb.Append(" umbfy-has-overlay");
         }
 
+        string style = model.InlineStyle ?? string.Empty;
+        if (imageOverlay || videoOverlay)
+        {
+            (string tintClass, style) = TintHeroMedia(model.CssClasses, style);
+            sb.Append(tintClass);
+        }
+
         sb.Append('"');
         if (!string.IsNullOrWhiteSpace(model.AnchorId))
         {
@@ -516,15 +523,6 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         if (!string.IsNullOrWhiteSpace(model.ThemeScopeAttribute))
         {
             sb.Append(" data-umbfy-theme=\"").Append(E(model.ThemeScopeAttribute)).Append('"');
-        }
-
-        string style = model.InlineStyle ?? string.Empty;
-        if (imageOverlay || videoOverlay)
-        {
-            // Transparent means no colour behind the hero, not "without its photo": the shorthand removed the photo too
-            // and left light text on a grey layer.
-            style = style.Replace("background:transparent;", string.Empty, StringComparison.Ordinal);
-            style = TintHeroMediaWithGradient(style, model.CssClasses.Contains("umbfy-on-dark", StringComparison.Ordinal));
         }
 
         if (imageOverlay && SafeCssUrl(model.Content.MediaUrl) is { } bg)
@@ -875,24 +873,55 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
     }
 
     /// <summary>
-    /// A Background gradient and the hero's own photo are both a background-image, so the gradient replaced the photo.
-    /// It tints the photo or video instead, as a Section style's gradient does. A light gradient (dark text) would leave
-    /// the light text on media unreadable: there the ordinary dark layer stays. An overlay picked in Background wins.
+    /// The hero's own photo or video fills the band, so a Background colour, scheme or gradient (or a picked Section
+    /// style) had nothing left to paint: every one of them looked the same. It becomes the layer over the media
+    /// instead: a dark one keeps the light text, a light one brings its own dark text (<c>umbfy-light-media</c>, as
+    /// on a Background photo). An overlay colour picked in Background wins.
     /// </summary>
-    internal static string TintHeroMediaWithGradient(string style, bool darkGradient)
+    internal static (string Classes, string Style) TintHeroMedia(string cssClasses, string style)
     {
-        const string Property = "background-image:";
-        string[] parts = style.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        int at = Array.FindIndex(parts, p =>
-            p.StartsWith(Property, StringComparison.Ordinal) && p.Contains("-gradient(", StringComparison.Ordinal));
-        if (at < 0)
+        List<string> parts = [.. style.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
+
+        // Transparent means no colour behind the hero, not "without its photo": the shorthand removed the photo too and
+        // left light text on a grey layer.
+        parts.Remove("background:transparent");
+
+        // A gradient and the hero's own photo are both a background-image, so the gradient replaced the photo.
+        const string Image = "background-image:";
+        int at = parts.FindIndex(p => p.StartsWith(Image, StringComparison.Ordinal) && p.Contains("-gradient(", StringComparison.Ordinal));
+        string? paint = at < 0 ? null : parts[at][Image.Length..];
+        if (at >= 0)
         {
-            return style;
+            parts.RemoveAt(at);
         }
 
-        string gradient = parts[at][Property.Length..];
-        string rest = string.Concat(parts.Where((_, i) => i != at).Select(p => p + ";"));
-        return darkGradient ? "--umbfy-overlay-color:" + gradient + ";--umbfy-overlay-opacity:.7;" + rest : rest;
+        HashSet<string> classes = new(cssClasses.Split(' ', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
+        bool coloured = (classes.Contains("umbfy-has-bg") || classes.Contains("umbfy-section-colours")) && !classes.Contains("umbfy-has-bg-image");
+        if (!coloured || parts.Exists(p => p.StartsWith("--umbfy-overlay-color:", StringComparison.Ordinal)))
+        {
+            return (string.Empty, Join(parts));
+        }
+
+        bool dark = classes.Contains("umbfy-on-dark");
+        const string Colour = "background-color:";
+        if (paint is null && parts.Find(p => p.StartsWith(Colour, StringComparison.Ordinal)) is { } colour)
+        {
+            paint = colour[Colour.Length..];
+        }
+
+        if (paint is not null)
+        {
+            parts.Insert(0, "--umbfy-hero-tint:" + paint);
+            if (!dark && !classes.Contains("umbfy-scheme"))
+            {
+                // A plain colour has no scheme to take its dark text from.
+                parts.Add("--umbfy-s-fg:var(--umbfy-scheme-light-fg, #0f172a)");
+            }
+        }
+
+        return (dark ? " umbfy-hero--tint" : " umbfy-hero--tint umbfy-light-media", Join(parts));
+
+        static string Join(List<string> values) => string.Concat(values.Select(p => p + ";"));
     }
 
     /// <summary>
@@ -919,7 +948,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
 
             string property = raw[..colon].Trim();
             StringBuilder? target = IsHeroPanelSurfaceProperty(property) ? panel
-                : property is "--umbfy-bg-video" or "--umbfy-band-fg" ? section
+                : property is "--umbfy-bg-video" or "--umbfy-band-fg" or "--umbfy-s-bg" or "--umbfy-s-fg" or "--umbfy-hero-tint" ? section
                 : null;
             target?.Append(property).Append(':').Append(raw[(colon + 1)..].Trim()).Append(';');
         }

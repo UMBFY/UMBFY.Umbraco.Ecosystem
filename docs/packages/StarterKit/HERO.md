@@ -80,7 +80,7 @@ One canonical `HeroContent` / `HeroSettings` pair; variants are settings, not du
 | Height | Layout › Height: Small / Medium / Large / Fit to viewport — sizes the floating panel (panel look) or the full section band |
 | Design & Motion | Panel look (Card / Elevated / Inverted), spacing, animation, effects |
 | Section style | A band style from the theme. Its colours or gradient paint the band (the panel with Card / Elevated / Inverted). Over the hero's own Content media, a dark style tints the photo or video |
-| Background | Style › Background (image/colour/overlay) — contrast for text on media. Wins over the Section style's colours; on the Background variant its image also replaces the Content image. A dark gradient tints the Content photo or video; a light one leaves the ordinary dark layer. A light colour scheme on an image gives a light layer with dark text |
+| Background | Style › Background (image/colour/overlay) — contrast for text on media. Wins over the Section style's colours; on the Background variant its image also replaces the Content image. A colour, scheme or gradient tints that media instead: a dark one under light text, a light one with dark text. A light colour scheme on an image gives a light layer with dark text |
 
 **Not on Hero (0.59+):** Text Colour, Heading Style, and Intro Text Style were removed from Hero Settings. Use **Content › Heading Editor** for heading look; Background/overlay handles readable contrast on photo/video. Other blocks still have those Design fields.
 

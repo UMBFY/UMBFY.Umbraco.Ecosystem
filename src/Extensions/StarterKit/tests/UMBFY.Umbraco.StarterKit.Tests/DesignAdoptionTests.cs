@@ -253,15 +253,16 @@ public sealed class DesignAdoptionTests
         const string Gradient = "background-image:linear-gradient(90deg,red,blue);";
         FoundationMarkupRenderer renderer = new();
 
-        string dark = renderer.RenderHero(hero with { CssClasses = hero.CssClasses + " umbfy-on-dark", InlineStyle = Gradient });
+        string dark = renderer.RenderHero(hero with { CssClasses = hero.CssClasses + " umbfy-has-bg umbfy-on-dark", InlineStyle = Gradient });
         Assert.Contains("url(&#39;/media/photo.jpg&#39;)", dark, StringComparison.Ordinal);
-        Assert.Contains("--umbfy-overlay-color:linear-gradient(90deg,red,blue);", dark, StringComparison.Ordinal);
+        Assert.Contains("--umbfy-hero-tint:linear-gradient(90deg,red,blue);", dark, StringComparison.Ordinal);
         Assert.DoesNotContain("background-image:linear-gradient", dark, StringComparison.Ordinal);
 
-        // A light gradient would hide the light text on media: the ordinary dark layer stays.
-        string light = renderer.RenderHero(hero with { InlineStyle = Gradient });
+        // A light gradient would hide the light text on media: it brings dark text with it.
+        string light = renderer.RenderHero(hero with { CssClasses = hero.CssClasses + " umbfy-has-bg", InlineStyle = Gradient });
         Assert.Contains("/media/photo.jpg", light, StringComparison.Ordinal);
-        Assert.DoesNotContain("linear-gradient", light, StringComparison.Ordinal);
+        Assert.Contains("umbfy-hero--tint umbfy-light-media", light, StringComparison.Ordinal);
+        Assert.DoesNotContain("background-image:linear-gradient", light, StringComparison.Ordinal);
     }
 
     [Fact]

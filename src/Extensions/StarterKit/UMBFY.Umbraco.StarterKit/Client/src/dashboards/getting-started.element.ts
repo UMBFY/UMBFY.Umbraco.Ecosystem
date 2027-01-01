@@ -14,9 +14,12 @@ import {
   type GettingStartedWebsite,
 } from "../api/getting-started.api.js";
 import {
+  confirmDelete,
+  fetchDeleteImpact,
   fetchShowcaseStatus,
   installShowcase,
   removeShowcase,
+  type DeleteImpact,
   type ShowcaseStatus,
 } from "../api/starter-sites.api.js";
 
@@ -39,6 +42,9 @@ export class UmbfyGettingStartedElement extends UmbLitElement {
 
   /** Removal deletes content, so it is asked for twice: this holds the website waiting on the second click. */
   @state() private _showcaseConfirm?: string;
+
+  /** What Content Guard's Safe Delete wants the person to know before the showcase goes; null when it has nothing. */
+  @state() private _showcaseImpact: DeleteImpact | null = null;
 
   #getConfig?: StarterKitAuthConfigProvider;
 
@@ -83,6 +89,14 @@ export class UmbfyGettingStartedElement extends UmbLitElement {
     this._showcase = next;
   }
 
+  async #askRemoval(homeKey: string): Promise<void> {
+    const rootKey = this._showcase.get(homeKey)?.rootKey;
+    this._showcaseBusy = homeKey;
+    this._showcaseImpact = this.#getConfig && rootKey ? await fetchDeleteImpact(this.#getConfig, rootKey) : null;
+    this._showcaseBusy = undefined;
+    this._showcaseConfirm = homeKey;
+  }
+
   async #showcaseAction(homeKey: string, install: boolean): Promise<void> {
     if (!this.#getConfig) return;
     this._showcaseBusy = homeKey;
@@ -96,6 +110,11 @@ export class UmbfyGettingStartedElement extends UmbLitElement {
             return [added, ...(result.warnings ?? [])].join(" ");
           })()
         : await (async () => {
+            const rootKey = this._showcase.get(homeKey)?.rootKey;
+            const impact = this._showcaseImpact;
+            if (rootKey && impact && !(await confirmDelete(this.#getConfig!, rootKey, impact.fingerprint))) {
+              return "The links to the showcase changed while this was open, so nothing was removed. Choose Remove again to see them.";
+            }
             const result = await removeShowcase(this.#getConfig!, homeKey);
             if (!result.success) return result.error ?? "The Component Showcase could not be removed.";
             const removed = `${result.pagesRemoved} showcase page${result.pagesRemoved === 1 ? "" : "s"} removed. Nothing of your own was deleted.`;
@@ -137,7 +156,7 @@ export class UmbfyGettingStartedElement extends UmbLitElement {
           </uui-button>
           ${status.installed && this._showcaseConfirm !== site.homeKey
             ? html`<uui-button look="secondary" color="danger" label="Remove Component Showcase" ?disabled=${busy}
-                @click=${() => (this._showcaseConfirm = site.homeKey)}>Remove</uui-button>`
+                @click=${() => void this.#askRemoval(site.homeKey)}>Remove</uui-button>`
             : nothing}
         </div>
       </div>
@@ -151,9 +170,19 @@ export class UmbfyGettingStartedElement extends UmbLitElement {
                   demonstration page you have built under is kept, and so is any demonstration image still used
                   elsewhere on the website. This cannot be undone, but the showcase can be installed again.
                 </p>
+                ${this._showcaseImpact
+                  ? html`<p class="muted">
+                      ${this._showcaseImpact.blocked
+                        ? html`<strong>Content Guard does not allow this page to be deleted.</strong>`
+                        : html`<strong>Content Guard:</strong> ${this._showcaseImpact.links}
+                            link${this._showcaseImpact.links === 1 ? " points" : "s point"} to the showcase's index page, its
+                            own pages included. Links on pages that stay will stop working.`}
+                    </p>`
+                  : nothing}
               </div>
               <div class="showcase__actions">
-                <uui-button look="primary" color="danger" label="Yes, remove the showcase" ?disabled=${busy}
+                <uui-button look="primary" color="danger" label="Yes, remove the showcase"
+                  ?disabled=${busy || this._showcaseImpact?.blocked === true}
                   .state=${busy ? "waiting" : undefined}
                   @click=${() => void this.#showcaseAction(site.homeKey, false)}>Remove the showcase</uui-button>
                 <uui-button look="secondary" label="Keep the showcase"

@@ -16,6 +16,21 @@
 
 ### Fixed
 
+- **Design & Motion did nothing on many components.** Space inside had no effect on 24 components, Space between
+  columns on 20 and Hover on 11. Each now reaches what the component has: rows, steps, tabs, a picture beside the copy.
+  The editor hides a choice that has nothing to act on (for example Hover on a Text Section). A block that already has
+  one of these set changes look.
+- **A Background colour, scheme or light gradient did nothing on a Hero with its own photo or video.** It is now the
+  layer over the media: a dark one keeps light text, a light one brings dark text.
+- **Hero Height** Small, Medium and Large looked the same on Centered with a picture; they now set the picture's height.
+- **The Component Showcase could not be removed while Content Guard was installed and something linked to it,** and the
+  message blamed the customer's own pages. The dashboard now shows how many links there are, and removing confirms them.
+  A policy that blocks the delete is respected and explained.
+- **Headings with a colour per level were unreadable** inside a Section Container or Columns on a dark or coloured
+  background, and on the CTA Banner's and Newsletter's own brand band.
+- **Card Grid › Bento:** the picture fills the tall first tile; half of it was empty.
+- **Small text over a bright photo or video:** the default dark layer is 55% (was 45 to 50%), the least that keeps white
+  text at 4.5:1 on a pure white picture. Measurements: `docs/packages/StarterKit/OPTION-EFFECT-2027-01-01.md`.
 - **Headings were invisible on the light panel of a dark Section Container or Columns block** (Card, Elevated or
   Tinted look): the blocks inside kept the dark section's light heading colour.
 - **A CTA Banner with a Card, Elevated or Tinted look lost its text:** heading, text and outline button were white on
@@ -33,7 +48,7 @@
   a dark Section style the panel is painted dark, but its heading and eyebrow took a light panel's dark text (1:1).
   They are light now, over the Hero's own photo or video too.
 - **A Background gradient hid the Hero's own photo.** It now tints the photo or video, as a Section style's gradient
-  does. A light gradient keeps the ordinary dark layer, so the light text stays readable.
+  does.
 - **A Background video did not show on a Hero with a panel look,** and a Hero's own video left an empty strip at the
   panel's start. Both now fill the panel. A tiled Background image also tiles on the panel.
 - **Light text on a light Background:** a photo or video with a light colour scheme, and an Inverted Hero with a

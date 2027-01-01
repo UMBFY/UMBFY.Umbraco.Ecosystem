@@ -93,7 +93,7 @@ public sealed class Sk072HeroTests
         }
 
         Assert.Contains(".umbfy-component--hero.umbfy-has-bg { background-image: none; }", Css, StringComparison.Ordinal);
-        Assert.Contains("--umbfy-overlay-color: var(--umbfy-section-gradient, var(--umbfy-s-bg, #000));", Css, StringComparison.Ordinal);
+        Assert.Contains("var(--umbfy-hero-tint, var(--umbfy-section-gradient, var(--umbfy-s-bg, #000)));", Css, StringComparison.Ordinal);
     }
 
     /// <summary>A Card, Elevated or Tinted hero is painted dark itself, so the "light panel in a dark band" text colours

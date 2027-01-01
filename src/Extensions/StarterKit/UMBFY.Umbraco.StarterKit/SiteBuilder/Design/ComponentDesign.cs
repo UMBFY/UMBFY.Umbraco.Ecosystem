@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using UMBFY.Umbraco.StarterKit.Components.Schema;
 
 namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Design;
 
@@ -32,10 +33,10 @@ public sealed record ComponentDesign
     /// <summary>Space above and below the component: <c>none</c>, <c>small</c>, <c>medium</c> or <c>large</c>.</summary>
     public string? Margin { get; init; }
 
-    /// <summary>Space inside cards and items: <c>compact</c>, <c>comfortable</c> or <c>spacious</c>.</summary>
+    /// <summary>Space inside cards, rows and steps, or between the heading, text and buttons: <c>compact</c>, <c>comfortable</c> or <c>spacious</c>.</summary>
     public string? Density { get; init; }
 
-    /// <summary>Space between columns and cards: <c>tight</c>, <c>standard</c> or <c>loose</c>.</summary>
+    /// <summary>Space between columns, cards and items, or between the copy and its picture: <c>tight</c>, <c>standard</c> or <c>loose</c>.</summary>
     public string? ColumnGap { get; init; }
 
     /// <summary>
@@ -119,6 +120,23 @@ public sealed record ComponentDesign
         [nameof(OverlapMobile)] = "overlap-mobile",
         [nameof(Parallax)] = "parallax",
     };
+
+    /// <summary>
+    /// Choices with nothing to act on, by content type: one film, frame or listing has no columns, and plain text or a
+    /// form has no items to point at either. The editor does not offer them (component-design.ts keeps the same list)
+    /// and the Component Showcase does not show them.
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, (Guid ContentType, string[] Options)> Unused =
+        new Dictionary<string, (Guid, string[])>(StringComparer.OrdinalIgnoreCase)
+        {
+            [ComponentSchemaAliases.TextSectionContent] = (ComponentSchemaAliases.TextSectionContentKey, [nameof(ColumnGap), nameof(Hover)]),
+            [SiteBuilderAliases.ContactFormBlock] = (SiteBuilderAliases.ContactFormBlockKey, [nameof(ColumnGap), nameof(Hover)]),
+            [SiteBuilderAliases.NewsletterBlock] = (SiteBuilderAliases.NewsletterBlockKey, [nameof(ColumnGap), nameof(Hover)]),
+            [ComponentSchemaAliases.VideoEmbedContent] = (ComponentSchemaAliases.VideoEmbedContentKey, [nameof(ColumnGap)]),
+            [ComponentSchemaAliases.EmbedContent] = (ComponentSchemaAliases.EmbedContentKey, [nameof(ColumnGap)]),
+            [ComponentSchemaAliases.CodeContent] = (ComponentSchemaAliases.CodeContentKey, [nameof(ColumnGap)]),
+            [ComponentSchemaAliases.HtmlEmbedContent] = (ComponentSchemaAliases.HtmlEmbedContentKey, [nameof(ColumnGap)]),
+        };
 
     [JsonIgnore]
     public bool IsEmpty => this == new ComponentDesign();
