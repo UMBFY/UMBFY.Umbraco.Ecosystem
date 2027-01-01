@@ -3123,7 +3123,7 @@ WHERE s.formId = @0 AND e.attemptCount = 0 AND e.status = 0 AND q.leaseToken IS 
         Assert.Equal(FormOperationStatus.Success, erases.Erase(queued.Access, formId, queued.Receipt.Id));
         Assert.Empty(Success(store.List(queued.Access, formId, new(), FullWorkflowVisibility)).Items);
         Assert.Equal(FormOperationStatus.NotFound, store.Detail(queued.Access, formId, queued.ExecutionId, FullWorkflowVisibility).Status);
-        Assert.Equal(foreign.ExecutionId, Assert.Single(Success(store.List(foreign.Access, foreign.Attempt.FormId, new())).Items).Id);
+        Assert.Equal(foreign.ExecutionId, Assert.Single(Success(store.List(foreign.Access, foreign.Attempt.FormId, new(), FullWorkflowVisibility)).Items).Id);
     }
 
     [Fact]

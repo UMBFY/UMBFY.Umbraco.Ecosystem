@@ -1,4 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
 using UMBFY.Umbraco.Inqivo.Api.Management;
 using UMBFY.Umbraco.Inqivo.Application.Forms;
 using UMBFY.Umbraco.Inqivo.Application.Submissions;
