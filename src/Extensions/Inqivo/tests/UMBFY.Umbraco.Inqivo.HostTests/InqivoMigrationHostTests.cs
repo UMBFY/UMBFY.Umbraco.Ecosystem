@@ -36,8 +36,10 @@ using Xunit;
 namespace UMBFY.Umbraco.Inqivo.HostTests;
 
 [Collection("Inqivo database hosts")]
-public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassFixture<InqivoMigrationHost>
+public sealed partial class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassFixture<InqivoMigrationHost>
 {
+    private InqivoMigrationHost MultiNodeHost => host;
+
     [Fact]
     public void Startup_AppliesOnlyApprovedTables_OnRequestedProvider()
     {
