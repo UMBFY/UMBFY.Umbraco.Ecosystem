@@ -80,6 +80,37 @@ public sealed class Sk072HeroTests
         Assert.Contains(".umbfy-hero--video-waiting iframe[data-umbfy-hero-player] { opacity: 0;", Css, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The hero's default band set the <c>background</c> shorthand, which reset the gradient of the block's Section
+    /// style: the theme stylesheet that carries it loads before umbfy-site.css.
+    /// </summary>
+    [Fact]
+    public void Stylesheet_LeavesASectionStyleGradientAlone_AndABlocksOwnBackgroundWins()
+    {
+        foreach (string selector in new[] { ".umbfy-component--hero", ".umbfy-component--hero.umbfy-component--variant-minimal" })
+        {
+            Assert.DoesNotMatch("(?m)^" + System.Text.RegularExpressions.Regex.Escape(selector) + @" \{[^}]*\bbackground:", Css);
+        }
+
+        Assert.Contains(".umbfy-component--hero.umbfy-has-bg { background-image: none; }", Css, StringComparison.Ordinal);
+        Assert.Contains("var(--umbfy-hero-tint, var(--umbfy-section-gradient, var(--umbfy-s-bg, #000)));", Css, StringComparison.Ordinal);
+    }
+
+    /// <summary>A Card, Elevated or Tinted hero is painted dark itself, so the "light panel in a dark band" text colours
+    /// made its heading dark on dark (1:1).</summary>
+    [Fact]
+    public void Stylesheet_AHerosOwnDarkPanel_KeepsLightText_AndItsVideoFillsThePanel()
+    {
+        Assert.Contains(".umbfy-cd--panel:not(.umbfy-hero--panel-surface):is(.umbfy-cd--preset-card, .umbfy-cd--preset-elevated, .umbfy-cd--preset-tinted) > .umbfy-container,", Css, StringComparison.Ordinal);
+        // A theme's own H1 colour is for the page; over a hero's video the heading is light, as over a photo.
+        Assert.Contains(":is(.umbfy-scheme, .umbfy-on-dark, .umbfy-has-bg-image, .umbfy-hero--has-video) {\n  --umbfy-type-display-xl-color: initial;", Css, StringComparison.Ordinal);
+        // Blocks inside the light panel of a dark Section Container take its dark text too (their headings were 1:1).
+        Assert.Contains(".umbfy-cd--preset-tinted) > .umbfy-container :is([data-umbfy-theme], .umbfy-block):not(", Css, StringComparison.Ordinal);
+        Assert.Contains(".umbfy-section-colours):is(.umbfy-cd--preset-card, .umbfy-cd--preset-elevated, .umbfy-cd--preset-tinted) > .umbfy-container,", Css, StringComparison.Ordinal);
+        Assert.Contains(":is(.umbfy-hero__video, .umbfy-bg-video, .umbfy-bg-video__toggle) { grid-area: auto !important; }", Css, StringComparison.Ordinal);
+        Assert.Contains(".umbfy-light-media.umbfy-light-media.umbfy-light-media { --umbfy-band-fg: var(--umbfy-s-fg) !important; }", Css, StringComparison.Ordinal);
+    }
+
     private static string Root()
     {
         string? dir = AppContext.BaseDirectory;

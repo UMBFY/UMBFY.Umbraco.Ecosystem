@@ -26,8 +26,11 @@ namespace UMBFY.Umbraco.StarterKit.StarterSites.Showcase;
 /// dashboard offers to install. <paramref name="OutdatedPages"/> counts pages an earlier generator made: their
 /// content is the customer's now, so a newer generator never rewrites them, and the only way to regenerate one
 /// is to remove the showcase and install it again.
+/// <paramref name="RootKey"/> is the showcase's own index page: what a delete guard (Content Guard's Safe Delete) is
+/// asked about before the showcase is removed.
 /// </summary>
-public sealed record ShowcaseStatus(bool Installed, int Pages, int MissingPages, string? Version, int OutdatedPages = 0);
+public sealed record ShowcaseStatus(
+    bool Installed, int Pages, int MissingPages, string? Version, int OutdatedPages = 0, Guid? RootKey = null);
 
 public sealed record ShowcaseInstallResult(
     bool Success,
@@ -81,7 +84,7 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
     private const string FolderMediaType = "Folder";
 
     /// <summary>Bumped when the generator's output changes shape; recorded so a site can say it is behind.</summary>
-    internal const string GeneratorVersion = "showcase-v2";
+    internal const string GeneratorVersion = "showcase-v5";
 
     private readonly IShowcaseBlueprintBuilder _builder;
     private readonly IStarterSiteCatalog _catalog;
@@ -189,7 +192,10 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
         int outdated = record.Pages.Count(p =>
             !string.Equals(p.Version, GeneratorVersion, StringComparison.Ordinal) && ContentByKey(p.Key) is not null);
 
-        return new ShowcaseStatus(live > 0, live, missing, record.Version, outdated);
+        Guid? root = owned.TryGetValue(ShowcaseBlueprintBuilder.IndexRef, out ShowcasePageRecord? indexEntry) && ContentByKey(indexEntry.Key) is not null
+            ? indexEntry.Key
+            : null;
+        return new ShowcaseStatus(live > 0, live, missing, record.Version, outdated, root);
     }
 
     /// <summary>The recorded pages that still carry a plan ref, by ref: this site's showcase, as it stands.</summary>
@@ -479,6 +485,10 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
         return result;
     }
 
+    /// <summary>Why an operation was cancelled, in the words of whoever cancelled it.</summary>
+    internal static string Reasons(OperationResult result) =>
+        string.Join(" ", (result.EventMessages?.GetAll() ?? []).Select(m => m.Message).Where(m => !string.IsNullOrWhiteSpace(m)).Distinct());
+
     public async Task<ShowcaseRemovalResult> RemoveAsync(Guid homeKey, int userId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -537,11 +547,16 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
             // recorded page is looked for afterwards, and one that is still there is reported, not counted.
             IContent[] doomed = [.. nodes.Values.Where(n => !keep.Contains(n.Key))];
             HashSet<int> doomedIds = [.. doomed.Select(n => n.Id)];
+            HashSet<int> refused = [];
             foreach (IContent node in doomed.Where(n => !AncestorIds(n).Any(doomedIds.Contains)))
             {
-                if (_content.Delete(node, userId) is { Success: false })
+                // Another package may refuse a delete (Content Guard's Safe Delete): pass its reason on. Without it the
+                // pages were reported as the customer's own, which they are not.
+                OperationResult deleted = _content.Delete(node, userId);
+                if (!deleted.Success)
                 {
-                    warnings.Add($"\"{node.Name}\" could not be deleted.");
+                    refused.Add(node.Id);
+                    warnings.Add($"\"{node.Name}\" could not be deleted. {Reasons(deleted)}".TrimEnd());
                 }
             }
 
@@ -558,7 +573,9 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
                 }
             }
 
-            int keptPages = survivors.Count;
+            bool Refused(ShowcasePageRecord page) =>
+                nodes.TryGetValue(page.Key, out IContent? node) && (refused.Contains(node.Id) || AncestorIds(node).Any(refused.Contains));
+            int keptPages = survivors.Count(p => !Refused(p));
             if (keptPages > 0)
             {
                 warnings.Add(keptPages == 1
@@ -570,6 +587,7 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
             // long as anything is still in it.
             HashSet<Guid> removedPages = [.. gone];
             int keptMedia = 0;
+            int refusedMedia = 0;
             foreach (Guid key in record.Media)
             {
                 if (key == record.MediaFolder || MediaByKey(key) is not { } media)
@@ -577,10 +595,15 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
                     continue;
                 }
 
-                if (ReferencedElsewhere(media, removedPages) || _media.Delete(media, userId) is { Success: false })
+                if (ReferencedElsewhere(media, removedPages))
                 {
                     survivingMedia.Add(key);
                     keptMedia++;
+                }
+                else if (_media.Delete(media, userId) is { Success: false })
+                {
+                    survivingMedia.Add(key);
+                    refusedMedia++;
                 }
             }
 
@@ -600,6 +623,13 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
                     : $"{keptMedia} demonstration images are still used outside the showcase and were kept.");
             }
 
+            if (refusedMedia > 0)
+            {
+                warnings.Add(refusedMedia == 1
+                    ? "One demonstration image could not be deleted. Remove the showcase again to retry it."
+                    : $"{refusedMedia} demonstration images could not be deleted. Remove the showcase again to retry them.");
+            }
+
             // Whatever survived is still the showcase's: the record keeps it, so a later install recognises it
             // instead of building a second copy, and a later removal can finish once the customer's pages move.
             if (survivors.Count > 0 || survivingMedia.Count > 0)
@@ -612,7 +642,9 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
             }
 
             await _urls.DeleteUrlsFromCacheAsync(gone).ConfigureAwait(false);
-            return new ShowcaseRemovalResult(true, removed, null, keptPages, keptMedia, warnings);
+            return refused.Count > 0 && removed == 0
+                ? new ShowcaseRemovalResult(false, 0, string.Join(" ", warnings.Take(refused.Count)), keptPages, keptMedia, warnings)
+                : new ShowcaseRemovalResult(true, removed, null, keptPages, keptMedia, warnings);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

@@ -42,6 +42,12 @@
     "core": true
   },
   {
+    "key": "umbfy.component.hero-slider",
+    "name": "Hero Slider",
+    "group": "Blocks",
+    "core": false
+  },
+  {
     "key": "umbfy.component.feature-grid",
     "name": "Feature Grid",
     "group": "Blocks",

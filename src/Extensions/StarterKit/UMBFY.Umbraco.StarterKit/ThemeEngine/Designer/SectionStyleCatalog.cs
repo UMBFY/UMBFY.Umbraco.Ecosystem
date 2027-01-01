@@ -637,13 +637,15 @@ public static class SectionStyleCatalog
 
         if (s.GradientFrom is { } from && s.GradientTo is { } to)
         {
-            body.Append("background-image:")
-                .Append(GradientCss.Build(
-                    s.GradientType,
-                    s.GradientAngle,
-                    "var(" + ColorSchemes.Var(SectionSurfaceColours.SchemeId(from), "bg") + ")",
-                    "var(" + ColorSchemes.Var(SectionSurfaceColours.SchemeId(to), "bg") + ")"))
-                .Append(';');
+            string gradient = GradientCss.Build(
+                s.GradientType,
+                s.GradientAngle,
+                "var(" + ColorSchemes.Var(SectionSurfaceColours.SchemeId(from), "bg") + ")",
+                "var(" + ColorSchemes.Var(SectionSurfaceColours.SchemeId(to), "bg") + ")");
+
+            // Also as a variable: a hero paints it on its floating panel, or over its own photo or video.
+            body.Append("--umbfy-section-gradient:").Append(gradient).Append(';')
+                .Append("background-image:").Append(gradient).Append(';');
             if (s.Scheme is null)
             {
                 body.Append("color:var(").Append(ColorSchemes.Var(SectionSurfaceColours.SchemeId(from), "fg")).Append(");");

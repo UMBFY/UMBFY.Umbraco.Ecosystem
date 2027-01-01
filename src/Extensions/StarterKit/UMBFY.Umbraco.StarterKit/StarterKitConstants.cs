@@ -18,6 +18,7 @@ public static class StarterKitConstants
     public const string FooterComponentId = "umbfy.component.footer";
     public const string BrandingComponentId = "umbfy.component.branding";
     public const string HeroComponentId = "umbfy.component.hero";
+    public const string HeroSliderComponentId = "umbfy.component.hero-slider";
     public const string SectionContainerComponentId = "umbfy.component.section-container";
     public const string ColumnsComponentId = "umbfy.component.columns";
     public const string ButtonGroupComponentId = "umbfy.component.button-group";

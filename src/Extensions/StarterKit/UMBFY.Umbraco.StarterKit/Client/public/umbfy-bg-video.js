@@ -9,8 +9,8 @@
   const texts = JSON.parse(document.getElementById("umbfy-texts")?.textContent || "{}");
   const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
-  const source = (block) => {
-    const raw = getComputedStyle(block).getPropertyValue("--umbfy-bg-video").trim();
+  const source = (block, name) => {
+    const raw = getComputedStyle(block).getPropertyValue(name).trim();
     const match = /^url\((['"]?)(.+)\1\)$/.exec(raw);
     if (!match) return null;
     try {
@@ -21,9 +21,9 @@
     }
   };
 
-  document.querySelectorAll(".umbfy-has-bg-video").forEach((block) => {
-    const src = source(block);
-    if (!src || block.querySelector(":scope > .umbfy-bg-video")) return;
+  const play = (block, surface, name) => {
+    const src = source(block, name);
+    if (!src || surface.querySelector(":scope > .umbfy-bg-video")) return;
 
     const video = document.createElement("video");
     video.className = "umbfy-bg-video";
@@ -57,8 +57,29 @@
     video.addEventListener("pause", () => show(false));
     show(false);
 
-    block.prepend(video);
-    block.append(toggle);
-    if (!reduceMotion) video.play().catch(() => {});
+    // In a Hero Slider only the slide that shows plays. What the visitor paused stays paused.
+    const slide = block.closest("[data-umbfy-hero-slider] .umbfy-hero-slider__slide");
+    let resume = !reduceMotion;
+    toggle.addEventListener("click", () => { resume = !video.paused; });
+    block.addEventListener("umbfy:slide", (event) => {
+      if (event.detail?.active) {
+        if (resume) video.play().catch(() => {});
+      } else {
+        video.pause();
+      }
+    });
+
+    surface.prepend(video);
+    surface.append(toggle);
+    if (!reduceMotion && (!slide || slide.hasAttribute("data-active"))) video.play().catch(() => {});
+  };
+
+  document.querySelectorAll(".umbfy-has-bg-video").forEach((block) => {
+    // A Card, Elevated, Tinted or Inverted hero shows its background on the floating panel, not on the band; so does
+    // a block with a Card Background.
+    const panel = block.matches(".umbfy-hero--panel-surface") ? ":scope > .umbfy-hero__inner"
+      : block.matches(".umbfy-panel-painted") ? ":scope > .umbfy-container" : null;
+    play(block, (panel && block.querySelector(panel)) ?? block, "--umbfy-bg-video");
   });
+  document.querySelectorAll(".umbfy-band-has-video").forEach((block) => play(block, block, "--umbfy-band-video"));
 })();

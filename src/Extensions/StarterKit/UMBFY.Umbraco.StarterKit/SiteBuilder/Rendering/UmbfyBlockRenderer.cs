@@ -116,7 +116,7 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
         {
             sb.Append(await RenderGridItemAsync(html, item, context, depth).ConfigureAwait(false));
             if (injectAfterHero &&
-                string.Equals(item.Content?.ContentType.Alias, ComponentSchemaAliases.HeroContent, StringComparison.Ordinal))
+                EmbeddedBlocks.IsBanner(item.Content?.ContentType.Alias))
             {
                 injectAfterHero = false;
                 // SK-08.14: "After banner" breadcrumbs sit just under the opening Hero.
@@ -158,7 +158,8 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
         Guid key,
         IReadOnlyDictionary<string, string> areas,
         UmbfyRenderContext context,
-        bool band = false)
+        bool band = false,
+        int embeddedIndex = 0)
     {
         if (content is null)
         {
@@ -179,14 +180,36 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
             return PreviewNote(context, $"No renderer is registered for the block type “{alias}”.");
         }
 
-        // Embedded blocks (the Hero's Form) render through their own mappers into the area of the same name.
+        // Embedded blocks (the Hero's Form, the slides of a Hero Slider) render through their own mappers into the area of the same name.
         foreach ((string slot, BlockListModel items) in EmbeddedBlocks.ToRender(content, settings))
         {
+            bool slides = EmbeddedBlocks.AreBands(slot);
             StringBuilder embedded = new();
+            int shown = 0;
             foreach (BlockListItem item in items)
             {
-                embedded.Append(await RenderBlockAsync(html, item.Content, item.Settings, item.ContentKey, new Dictionary<string, string>(), context)
-                    .ConfigureAwait(false));
+                string rendered = await RenderBlockAsync(
+                        html,
+                        item.Content,
+                        item.Settings,
+                        item.ContentKey,
+                        new Dictionary<string, string>(),
+                        context,
+                        band && slides,
+                        shown)
+                    .ConfigureAwait(false);
+                if (rendered.Length == 0)
+                {
+                    continue;
+                }
+
+                if (slides && shown > 0)
+                {
+                    embedded.Append(EmbeddedBlocks.Separator);
+                }
+
+                embedded.Append(rendered);
+                shown++;
             }
 
             areas = new Dictionary<string, string>(areas, StringComparer.OrdinalIgnoreCase) { [slot] = embedded.ToString() };
@@ -198,10 +221,10 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
             // Set just before the block is mapped: its areas have been rendered already, and mapping is synchronous.
             if (_sections is not null)
             {
-                _sections.ContentBand = band;
+                _sections.ContentBand = band && alias != ComponentSchemaAliases.HeroSliderContent;
             }
 
-            view = mapper.Map(new UmbfyBlockContext(content, settings, key, context, areas));
+            view = mapper.Map(new UmbfyBlockContext(content, settings, key, context, areas) { EmbeddedIndex = embeddedIndex });
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

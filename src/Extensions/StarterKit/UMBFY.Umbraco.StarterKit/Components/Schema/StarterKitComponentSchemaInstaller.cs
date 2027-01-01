@@ -917,7 +917,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     // heading + buttons: umbfyBlockHeading / umbfyBlockActions compositions (v13).
                     FullWidthProp("description", "Description", dts.RichText, "content", "Content", 1, "Short supporting copy. Links and basic formatting are allowed."),
                     Prop("supportingText", "Supporting Text", dts.Description, "content", "Content", 2),
-                    FullWidthProp("mediaSource", "Media", dts.MediaSource, "content", "Content", 3, "Image, video file, YouTube or Vimeo. One media item — this Hero is not a slider."),
+                    FullWidthProp("mediaSource", "Media", dts.MediaSource, "content", "Content", 3, "Image, video file, YouTube or Vimeo. One media item. For several, use the Hero Slider block."),
                     Prop("eyebrow", "Eyebrow (legacy)", dts.TextBox, "advanced", "Advanced", 86, isLegacy: true),
                     Prop("media", "Media image (legacy)", dts.SingleImage, "advanced", "Advanced", 87, isLegacy: true),
                     Prop("mediaAlt", "Media Alt (legacy)", dts.TextBox, "advanced", "Advanced", 88, isLegacy: true),

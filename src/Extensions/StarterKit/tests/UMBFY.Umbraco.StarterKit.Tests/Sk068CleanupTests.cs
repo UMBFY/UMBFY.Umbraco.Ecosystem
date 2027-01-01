@@ -11,7 +11,7 @@ public sealed class Sk068CleanupTests
     private static readonly string[] PageGridBlocks =
     [
         "umbfyCardGrid", "umbfyCaseStudy", "umbfyContactForm", "umbfyContentMedia", "umbfyCountdown",
-        "umbfyCtaBanner", "umbfyFaq", "umbfyFeatureGrid", "umbfyHero", "umbfyIconList", "umbfyImage",
+        "umbfyCtaBanner", "umbfyFaq", "umbfyFeatureGrid", "umbfyHero", "umbfyHeroSlider", "umbfyIconList", "umbfyImage",
         "umbfyImageGallery", "umbfyInstagramFeed", "umbfyLogoCloud", "umbfyNewsletterSignup", "umbfyPricing", "umbfyProcess",
         "umbfyRelatedContent", "umbfySchedule", "umbfySearchResults", "umbfySection", "umbfySpacer",
         "umbfyStatistics", "umbfyTabs", "umbfyTeam", "umbfyTestimonials", "umbfyTextSection",

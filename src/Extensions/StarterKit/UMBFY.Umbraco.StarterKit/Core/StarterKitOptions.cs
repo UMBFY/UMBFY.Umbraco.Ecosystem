@@ -81,6 +81,20 @@ public sealed class StarterKitOptions
 
     /// <summary>A starter site created once, on the first start of a new installation (<c>UMBFY:StarterKit:FirstBoot</c>, 0.104).</summary>
     public StarterKitFirstBootOptions FirstBoot { get; set; } = new();
+
+    /// <summary>The Component Showcase (<c>UMBFY:StarterKit:Showcase</c>).</summary>
+    public StarterKitShowcaseOptions Showcase { get; set; } = new();
+}
+
+/// <summary>What the Component Showcase contains.</summary>
+public sealed class StarterKitShowcaseOptions
+{
+    /// <summary>
+    /// Adds pages under every component with one example of each option (backgrounds, looks, settings, motion), for
+    /// checking a theme or a release. Off by default: it is many more pages than a website needs. Turn it on and use
+    /// Install Component Showcase again; pages that exist are left alone.
+    /// </summary>
+    public bool AllOptions { get; set; }
 }
 
 /// <summary>

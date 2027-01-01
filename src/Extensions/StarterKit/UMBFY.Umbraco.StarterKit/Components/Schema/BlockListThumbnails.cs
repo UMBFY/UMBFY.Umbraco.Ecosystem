@@ -34,6 +34,7 @@ internal static class BlockListThumbnails
         (SiteBuilderAliases.FooterNewsletterDataTypeKey, SiteBuilderAliases.NewsletterBlockKey, "newsletter"),
         (SiteBuilderAliases.HeroFormDataTypeKey, SiteBuilderAliases.ContactFormBlockKey, "contact-form"),
         (SiteBuilderAliases.HeroFormDataTypeKey, SiteBuilderAliases.NewsletterBlockKey, "newsletter"),
+        (SiteBuilderAliases.HeroSlidesDataTypeKey, ComponentSchemaAliases.HeroContentKey, "hero"),
         (SiteBuilderAliases.ThemeButtonStylesDataTypeKey, SiteBuilderAliases.ThemeButtonStyleKey, "item-theme-button-style"),
         (SiteBuilderAliases.ThemeSectionStylesDataTypeKey, SiteBuilderAliases.ThemeSectionStyleKey, "item-theme-section-style"),
         (SiteBuilderAliases.ThemeFontsDataTypeKey, SiteBuilderAliases.ThemeFontKey, "item-theme-font"),

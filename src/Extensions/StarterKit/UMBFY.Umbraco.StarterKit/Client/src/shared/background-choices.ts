@@ -24,6 +24,14 @@ export const LEGACY_BACKGROUND_KINDS: ReadonlyArray<BackgroundKindChoice> = [
   { value: "custom", label: "Custom", help: "Older setting" },
 ];
 
+/** The tiles of Card Background: a card has no Section style to take a colour from, so colours are offered here. */
+export const CARD_BACKGROUND_KINDS: ReadonlyArray<BackgroundKindChoice> = [
+  { value: "scheme", label: "Colour scheme", help: "With matching text" },
+  { value: "custom", label: "Custom colour", help: "Any colour" },
+  { value: "gradient", label: "Gradient", help: "Between two schemes" },
+  ...BACKGROUND_KINDS,
+];
+
 /** The tiles a block's Background shows: Image and Video, plus the older kind it already uses, if any. */
 export function backgroundKindChoices(current: BackgroundKind | string | undefined): BackgroundKindChoice[] {
   const legacy = LEGACY_BACKGROUND_KINDS.find((k) => k.value === current);
