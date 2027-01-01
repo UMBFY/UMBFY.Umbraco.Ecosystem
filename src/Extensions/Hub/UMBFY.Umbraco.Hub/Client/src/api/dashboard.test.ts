@@ -236,6 +236,8 @@ describe("packageIconSrc", () => {
     "https://evil.example/icon.svg",
     "/App_Plugins/x/javascript:alert(1).svg",
     "/App_Plugins/x/icon.svg\nx",
+    "/App_Plugins/x/ic\u0001on.svg",
+    "/App_Plugins/x/ic\u007fon.svg",
     "/App_Plugins/x/icon.js",
     "/App_Plugins/x/icon.html",
     `/${"a".repeat(600)}.svg`,
