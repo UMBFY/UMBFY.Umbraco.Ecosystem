@@ -145,7 +145,7 @@ public sealed class HeadingStyleLibraryTests
             Assert.Contains($"letter-spacing: var(--umbfy-type-h{level}-tracking, var(--umbfy-heading-letter-spacing", css, StringComparison.Ordinal);
         }
 
-        Assert.Contains(":is(.umbfy-scheme, .umbfy-on-dark, .umbfy-has-bg-image) {", css, StringComparison.Ordinal);
+        Assert.Contains(":is(.umbfy-scheme, .umbfy-on-dark, .umbfy-has-bg-image, .umbfy-hero--has-video) {", css, StringComparison.Ordinal);
     }
 
     private static string Root()

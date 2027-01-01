@@ -521,6 +521,9 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         string style = model.InlineStyle ?? string.Empty;
         if (imageOverlay || videoOverlay)
         {
+            // Transparent means no colour behind the hero, not "without its photo": the shorthand removed the photo too
+            // and left light text on a grey layer.
+            style = style.Replace("background:transparent;", string.Empty, StringComparison.Ordinal);
             style = TintHeroMediaWithGradient(style, model.CssClasses.Contains("umbfy-on-dark", StringComparison.Ordinal));
         }
 

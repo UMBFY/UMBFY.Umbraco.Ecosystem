@@ -139,7 +139,7 @@ body.umbfy-site {
 .umbfy-site :is(h1, h2, h3, h4, h5, h6).umbfy-type-h6 { color: var(--umbfy-type-h6-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); }
 /* A band with colours of its own keeps its own heading colour, so a per-level colour set for the page never makes
    a heading unreadable on a scheme, a dark band or a photo. Section styles that set text reset them the same way. */
-:is(.umbfy-scheme, .umbfy-on-dark, .umbfy-has-bg-image) {
+:is(.umbfy-scheme, .umbfy-on-dark, .umbfy-has-bg-image, .umbfy-hero--has-video) {
   --umbfy-type-display-xl-color: initial; --umbfy-type-display-l-color: initial; --umbfy-type-h1-color: initial; --umbfy-type-h2-color: initial; --umbfy-type-h3-color: initial; --umbfy-type-h4-color: initial; --umbfy-type-h5-color: initial; --umbfy-type-h6-color: initial;
 }
 .umbfy-site p { margin: 0 0 var(--umbfy-paragraph-space, var(--umbfy-space-4, 1rem)); }

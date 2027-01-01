@@ -265,6 +265,16 @@ public sealed class DesignAdoptionTests
     }
 
     [Fact]
+    public async Task ATransparentBackground_KeepsTheHerosOwnPhoto()
+    {
+        (HeroRenderModel hero, _) = await FoundationComponentsTests.CreateFoundationRenderer().BuildHeroAsync(
+            new HeroContent("Welcome", MediaUrl: "/media/photo.jpg"), "background", "site:default");
+        string html = new FoundationMarkupRenderer().RenderHero(hero with { InlineStyle = "background:transparent;" });
+        Assert.Contains("url(&#39;/media/photo.jpg&#39;)", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("background:transparent", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Hero_ReservesTheRealImageSize_AndAPanelKeepsItsBackgroundVideo()
     {
         (HeroRenderModel hero, _) = await FoundationComponentsTests.CreateFoundationRenderer().BuildHeroAsync(

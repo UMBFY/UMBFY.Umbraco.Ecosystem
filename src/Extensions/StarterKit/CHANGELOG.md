@@ -38,6 +38,9 @@
   panel's start. Both now fill the panel. A tiled Background image also tiles on the panel.
 - **Light text on a light Background:** a photo or video with a light colour scheme, and an Inverted Hero with a
   light colour of its own, now have dark text. The eyebrow over a photo or video under a light Section style is light.
+- **With a theme that sets its own H1 colour,** the heading of a Hero with its own video kept that colour over the
+  video. It is light now, as over a photo.
+- **A Transparent Background removed the Hero's own photo** and left a grey layer. The photo stays.
 - **A Hero moved when its image loaded:** the image reserved 960 x 640 whatever its size. It now reserves its own.
 - **A Section style picked on a block did not change its colours (CTA Banner and most starter blocks).** The
   starter sites saved the older "Theme colour" Background on most bands, and a block's own Background beat the
