@@ -81,7 +81,7 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
     private const string FolderMediaType = "Folder";
 
     /// <summary>Bumped when the generator's output changes shape; recorded so a site can say it is behind.</summary>
-    internal const string GeneratorVersion = "showcase-v2";
+    internal const string GeneratorVersion = "showcase-v3";
 
     private readonly IShowcaseBlueprintBuilder _builder;
     private readonly IStarterSiteCatalog _catalog;

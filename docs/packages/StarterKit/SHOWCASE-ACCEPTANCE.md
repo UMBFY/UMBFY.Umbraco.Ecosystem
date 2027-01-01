@@ -7,7 +7,7 @@ Every registered component appears below. **Covered** means the showcase renders
 the component's page; a component that is not covered says why rather than disappearing.
 
 - Components: **37**
-- Variants covered: **161**
+- Variants covered: **164**
 - Components with no page at all: **7**
 - Variants reported as gaps: **0**
 
@@ -26,6 +26,9 @@ the component's page; a component that is not covered says why rather than disap
 | Hero | `split-form` | Covered |
 | Hero Slider | `slide` (default) | Covered |
 | Hero Slider | `fade` | Covered |
+| Hero Slider | `thumbnails` | Covered |
+| Hero Slider | `thumbnails-side` | Covered |
+| Hero Slider | `preview` | Covered |
 
 ## content
 

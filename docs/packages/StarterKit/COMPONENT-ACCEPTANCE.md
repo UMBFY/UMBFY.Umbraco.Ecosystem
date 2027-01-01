@@ -13,8 +13,8 @@ row per registered variant. A case with no evidence reads PENDING — it is neve
 - **Accepted** — both. Anything else says which half is missing and why.
 
 - Components: **37**
-- Variants: **188**
-- Accepted: **161**
+- Variants: **191**
+- Accepted: **164**
 - Render but are not demonstrated: **27**
 - PENDING: **0**
 
@@ -276,4 +276,7 @@ for a person to review (RELEASE-GATES section 25). No row here claims a human ha
 | Hero | `split-form` | yes | yes | Accepted |
 | Hero Slider | `slide` (default) | yes | yes | Accepted |
 | Hero Slider | `fade` | yes | yes | Accepted |
+| Hero Slider | `thumbnails` | yes | yes | Accepted |
+| Hero Slider | `thumbnails-side` | yes | yes | Accepted |
+| Hero Slider | `preview` | yes | yes | Accepted |
 

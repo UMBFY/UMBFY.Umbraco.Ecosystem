@@ -4,13 +4,25 @@
 
 ### Added
 
-- **Hero Slider block.** Up to six heroes in one place, shown one at a time (Slide or Fade). Every slide is a full Hero
+- **Hero Slider block.** Up to six heroes in one place, shown one at a time. Five styles: Slide, Fade, Thumbnails,
+  Thumbnails at the Side and Preview; a click on a preview picture opens that slide. Every slide is a full Hero
   block with its own style, image, video, background, Section style, buttons and form. Arrows, dots and swipe; optional
   automatic change with a pause button. Videos play only on the slide that shows. New element types and data types are
-  added on upgrade (schema stamp `starter-kit-site-builder-v64`); nothing existing changes. Docs: `docs/packages/StarterKit/HERO-SLIDER.md`.
+  added on upgrade (schema stamp `starter-kit-site-builder-v65`); nothing existing changes. Docs: `docs/packages/StarterKit/HERO-SLIDER.md`.
+
+- **Component Showcase: a page for every option.** `UMBFY:StarterKit:Showcase:AllOptions` adds pages under each
+  component with every background, panel look, setting and motion choice. Off by default. Docs:
+  `docs/packages/StarterKit/COMPONENT-SHOWCASE.md`.
 
 ### Fixed
 
+- **Headings were invisible on the light panel of a dark Section Container or Columns block** (Card, Elevated or
+  Tinted look): the blocks inside kept the dark section's light heading colour.
+- **A CTA Banner with a Card, Elevated or Tinted look lost its text:** heading, text and outline button were white on
+  the light panel.
+- **The Component Showcase's index and category pages listed the website instead of the showcase's own pages.** A
+  showcase that is already installed keeps its pages: remove it and install it again for the new lists.
+- **Testimonial stars over a photo or video** take the text colour; the theme's amber could disappear.
 - **A Section style's gradient did not show on a Hero.** The band rendered as the gradient's flat first colour in
   every Hero style, because the Hero's default background reset it. It now shows on the band, or on the panel with
   Card / Elevated / Inverted. A block's own Background still wins (ADR-0022).

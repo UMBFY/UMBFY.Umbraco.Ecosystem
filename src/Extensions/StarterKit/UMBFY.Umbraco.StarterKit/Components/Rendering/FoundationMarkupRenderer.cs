@@ -760,8 +760,21 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
     private static void AppendHeroSliderControls(StringBuilder sb, HeroSliderRenderModel model, int count)
     {
         bool arrows = model.Controls != "dots";
-        bool dots = model.Controls != "arrows";
-        sb.Append("<div class=\"umbfy-hero-slider__controls\" hidden><div class=\"umbfy-hero-slider__bar\" role=\"group\" aria-label=\"")
+        // Thumbnails take the place of the dots, so they always show: they are what the style is for.
+        bool thumbnails = HeroSliderLayout.HasThumbnails(model.VariantId);
+        bool dots = model.Controls != "arrows" && !thumbnails;
+        sb.Append("<div class=\"umbfy-hero-slider__controls\" hidden>");
+        if (thumbnails)
+        {
+            AppendHeroSliderThumbnails(sb, model.Previews, count);
+            if (!arrows && model.AutoplaySeconds == 0)
+            {
+                sb.Append("</div>");
+                return;
+            }
+        }
+
+        sb.Append("<div class=\"umbfy-hero-slider__bar\" role=\"group\" aria-label=\"")
             .Append(VisitorTexts.Html(FormTexts.SlideControls)).Append("\">");
         if (model.AutoplaySeconds > 0)
         {
@@ -794,6 +807,44 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         }
 
         sb.Append("</div></div>");
+    }
+
+    private static void AppendHeroSliderThumbnails(StringBuilder sb, IReadOnlyList<HeroSliderPreview>? previews, int count)
+    {
+        sb.Append("<div class=\"umbfy-hero-slider__thumbs\" role=\"group\" aria-label=\"")
+            .Append(VisitorTexts.Html(FormTexts.SlideControls)).Append("\">");
+        for (int i = 0; i < count; i++)
+        {
+            HeroSliderPreview? preview = previews?.ElementAtOrDefault(i);
+            string name = VisitorTexts.Html(FormTexts.GoToSlide, i + 1);
+            sb.Append("<button type=\"button\" class=\"umbfy-hero-slider__thumb\" data-umbfy-slider-dot aria-label=\"").Append(name);
+            if (!string.IsNullOrWhiteSpace(preview?.Title))
+            {
+                sb.Append(": ").Append(E(preview.Title));
+            }
+
+            sb.Append("\" aria-current=\"").Append(i == 0 ? "true" : "false")
+                .Append("\"><span class=\"umbfy-hero-slider__thumb-image\">");
+            if (preview?.ImageUrl is { } image)
+            {
+                sb.Append("<img src=\"").Append(E(image)).Append("\" alt=\"\"").Append(ResponsiveImages.Attributes(image, "12rem"))
+                    .Append(" loading=\"lazy\" decoding=\"async\" width=\"320\" height=\"180\" />");
+            }
+            else
+            {
+                sb.Append(i + 1);
+            }
+
+            sb.Append("</span>");
+            if (!string.IsNullOrWhiteSpace(preview?.Title))
+            {
+                sb.Append("<span class=\"umbfy-hero-slider__thumb-title\">").Append(E(preview.Title)).Append("</span>");
+            }
+
+            sb.Append("</button>");
+        }
+
+        sb.Append("</div>");
     }
 
     private static void AppendHeroSupport(StringBuilder sb, HeroContent content)

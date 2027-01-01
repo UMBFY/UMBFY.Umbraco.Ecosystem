@@ -58,6 +58,32 @@ public sealed class HeroSliderTests
         Assert.Contains("data-umbfy-slider-pause aria-label=\"Pause slides\"", html, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("thumbnails")]
+    [InlineData("thumbnails-side")]
+    public void Thumbnails_TakeThePlaceOfTheDots_AndOpenTheirSlide(string variant)
+    {
+        HeroSliderRenderModel model = Model("a", "b") with
+        {
+            VariantId = variant,
+            Controls = "dots",
+            Previews = [new("First <b>", "/media/one.jpg"), new("Second")],
+        };
+        string html = Renderer.RenderHeroSlider(model);
+
+        Assert.Equal(2, html.Split("data-umbfy-slider-dot").Length - 1);
+        Assert.DoesNotContain("umbfy-hero-slider__dot\"", html, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Go to slide 1: First &lt;b&gt;\" aria-current=\"true\"", html, StringComparison.Ordinal);
+        Assert.Contains("<img src=\"/media/one.jpg\" alt=\"\"", html, StringComparison.Ordinal);
+        // No picture: the slide's number, not an empty frame. No arrows and no autoplay: no empty bar either.
+        Assert.Contains("umbfy-hero-slider__thumb-image\">2</span>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("umbfy-hero-slider__bar", html, StringComparison.Ordinal);
+
+        Assert.Contains("data-umbfy-slider-pause", Renderer.RenderHeroSlider(model with { AutoplaySeconds = 5 }), StringComparison.Ordinal);
+        // Without previews every slide still has a button.
+        Assert.Equal(2, Renderer.RenderHeroSlider(model with { Previews = null }).Split("data-umbfy-slider-dot").Length - 1);
+    }
+
     [Fact]
     public void EditorTexts_AreEncoded()
     {

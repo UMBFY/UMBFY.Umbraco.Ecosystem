@@ -211,6 +211,9 @@ public sealed class HeroSliderComponent : IComponentDescriptor
     [
         new("slide", "Slide", "Slides move sideways. Visitors can swipe."),
         new("fade", "Fade", "Slides fade into each other in place."),
+        new("thumbnails", "Thumbnails", "A strip of preview pictures under the slide. Click one to open that slide."),
+        new("thumbnails-side", "Thumbnails at the Side", "Preview pictures in a column next to the slide; a strip under it on phones and tablets."),
+        new("preview", "Preview", "The previous and next slide show at the sides. Click one to open it."),
     ];
     public string DefaultVariantId => "slide";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;

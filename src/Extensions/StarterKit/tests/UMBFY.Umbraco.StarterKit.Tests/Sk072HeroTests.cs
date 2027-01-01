@@ -102,6 +102,9 @@ public sealed class Sk072HeroTests
     public void Stylesheet_AHerosOwnDarkPanel_KeepsLightText_AndItsVideoFillsThePanel()
     {
         Assert.Contains(".umbfy-cd--panel:not(.umbfy-hero--panel-surface):is(.umbfy-cd--preset-card, .umbfy-cd--preset-elevated, .umbfy-cd--preset-tinted) > .umbfy-container,", Css, StringComparison.Ordinal);
+        // Blocks inside the light panel of a dark Section Container take its dark text too (their headings were 1:1).
+        Assert.Contains(".umbfy-cd--preset-tinted) > .umbfy-container :is([data-umbfy-theme], .umbfy-block):not(", Css, StringComparison.Ordinal);
+        Assert.Contains(".umbfy-section-colours):is(.umbfy-cd--preset-card, .umbfy-cd--preset-elevated, .umbfy-cd--preset-tinted) > .umbfy-container,", Css, StringComparison.Ordinal);
         Assert.Contains(":is(.umbfy-hero__video, .umbfy-bg-video, .umbfy-bg-video__toggle) { grid-area: auto !important; }", Css, StringComparison.Ordinal);
         Assert.Contains(".umbfy-light-media.umbfy-light-media.umbfy-light-media { --umbfy-band-fg: var(--umbfy-s-fg) !important; }", Css, StringComparison.Ordinal);
     }

@@ -12,13 +12,20 @@ public sealed record HeroSliderRenderModel(
     string CssClasses,
     int AutoplaySeconds = 0,
     string Controls = HeroSliderLayout.ArrowsAndDots,
-    string? AnchorId = null);
+    string? AnchorId = null,
+    IReadOnlyList<HeroSliderPreview>? Previews = null);
+
+/// <summary>What a slide's thumbnail shows: its heading, and its picture when it has one.</summary>
+public sealed record HeroSliderPreview(string Title, string? ImageUrl = null);
 
 /// <summary>The choices of a Hero Slider and their safe values.</summary>
 public static class HeroSliderLayout
 {
     public const string ArrowsAndDots = "arrows-dots";
     public const int MaxSlides = 6;
+
+    /// <summary>The styles that show a thumbnail of every slide instead of dots.</summary>
+    public static bool HasThumbnails(string? variantId) => variantId is "thumbnails" or "thumbnails-side";
 
     public static IReadOnlyList<string> ControlChoices { get; } = [ArrowsAndDots, "arrows", "dots"];
 

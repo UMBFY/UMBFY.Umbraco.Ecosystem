@@ -688,7 +688,7 @@ html.umbfy-nav-open { overflow: hidden; }
 }
 .umbfy-header--transparent:has(.umbfy-utility) ~ .umbfy-main > .umbfy-component--hero:first-of-type { --umbfy-header-height: 6.75rem; }
 /* A Hero Slider opens the page the same way: the header follows the slide that shows, and every slide starts under it. */
-.umbfy-header--transparent:not(.umbfy-header--scrolled):has(~ .umbfy-main > .umbfy-component--hero-slider:first-of-type .umbfy-hero-slider__slide[data-active] > .umbfy-component--hero:is(
+.umbfy-header--transparent:not(.umbfy-header--scrolled):has(~ .umbfy-main > .umbfy-component--hero-slider:first-of-type:not(.umbfy-component--variant-preview) .umbfy-hero-slider__slide[data-active] > .umbfy-component--hero:is(
   .umbfy-component--variant-background,
   .umbfy-on-dark,
   .umbfy-has-bg-image,
@@ -705,7 +705,7 @@ html.umbfy-nav-open { overflow: hidden; }
   color: var(--umbfy-color-text-inverse, #f8fafc);
   --umbfy-header-fg: var(--umbfy-color-text-inverse, #f8fafc);
 }
-.umbfy-header--transparent:not(.umbfy-header--scrolled):has(~ .umbfy-main > .umbfy-component--hero-slider:first-of-type .umbfy-hero-slider__slide[data-active] > .umbfy-component--hero:is(
+.umbfy-header--transparent:not(.umbfy-header--scrolled):has(~ .umbfy-main > .umbfy-component--hero-slider:first-of-type:not(.umbfy-component--variant-preview) .umbfy-hero-slider__slide[data-active] > .umbfy-component--hero:is(
   .umbfy-component--variant-background,
   .umbfy-on-dark,
   .umbfy-has-bg-image,
@@ -719,7 +719,9 @@ html.umbfy-nav-open { overflow: hidden; }
   .umbfy-scheme--error,
   .umbfy-scheme--custom
 ):not(.umbfy-hero--panel-surface)) .umbfy-brand__logo { filter: brightness(0) invert(1); }
-.umbfy-header--transparent ~ .umbfy-main > .umbfy-component--hero-slider:first-of-type .umbfy-component--hero {
+/* Preview shows the page between its slides, so the header keeps the page's colours and the slides start below it. */
+.umbfy-header--transparent ~ .umbfy-main > .umbfy-component--hero-slider.umbfy-component--variant-preview:first-of-type { padding-top: calc(var(--umbfy-space-6, 1.5rem) + var(--umbfy-header-height, 4.5rem)); }
+.umbfy-header--transparent ~ .umbfy-main > .umbfy-component--hero-slider:first-of-type:not(.umbfy-component--variant-preview) .umbfy-component--hero {
   padding-top: calc(var(--umbfy-block-pad, var(--umbfy-space-20, 5rem)) + var(--umbfy-header-height, 4.5rem));
 }
 .umbfy-header--transparent:has(.umbfy-utility) ~ .umbfy-main > .umbfy-component--hero-slider:first-of-type { --umbfy-header-height: 6.75rem; }
@@ -2145,19 +2147,19 @@ html.umbfy-nav-open { overflow: hidden; }
   --umbfy-color-text-heading: var(--umbfy-color-button-primary-fg, #fff);
 }
 /* Full-strength text on the brand colour: dimmed text fails WCAG AA (4.5:1) on mid-tone brands such as orange. */
-.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent, .umbfy-section-colours) .umbfy-lead, .umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent, .umbfy-section-colours) .umbfy-eyebrow { color: inherit; }
+.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent, .umbfy-section-colours) .umbfy-lead, .umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent, .umbfy-section-colours, .umbfy-cd--preset-card, .umbfy-cd--preset-elevated, .umbfy-cd--preset-tinted) .umbfy-eyebrow { color: inherit; }
 /* On the default brand band a Primary button would match the band: it takes the band's text colour, and an Outline
    button becomes a light outline so the pair stays distinct (a button given its own Button Style keeps it). */
-.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent, .umbfy-section-colours):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--primary:not([class*="umbfy-btn--umbfy-b"]:not(.umbfy-btn--umbfy-button-default)) {
+.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent, .umbfy-section-colours, .umbfy-cd--preset-card, .umbfy-cd--preset-elevated, .umbfy-cd--preset-tinted):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--primary:not([class*="umbfy-btn--umbfy-b"]:not(.umbfy-btn--umbfy-button-default)) {
   background: var(--umbfy-color-button-primary-fg, #fff); color: var(--umbfy-color-primary, #2563eb); border-color: var(--umbfy-color-button-primary-fg, #fff);
 }
-.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent, .umbfy-section-colours):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--primary:not([class*="umbfy-btn--umbfy-b"]:not(.umbfy-btn--umbfy-button-default)):hover {
+.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent, .umbfy-section-colours, .umbfy-cd--preset-card, .umbfy-cd--preset-elevated, .umbfy-cd--preset-tinted):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--primary:not([class*="umbfy-btn--umbfy-b"]:not(.umbfy-btn--umbfy-button-default)):hover {
   background: color-mix(in srgb, var(--umbfy-color-button-primary-fg, #fff) 88%, var(--umbfy-color-primary, #2563eb)); color: var(--umbfy-color-primary, #2563eb);
 }
-.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent, .umbfy-section-colours):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--outline:not([class*="umbfy-btn--umbfy-b"]) {
+.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent, .umbfy-section-colours, .umbfy-cd--preset-card, .umbfy-cd--preset-elevated, .umbfy-cd--preset-tinted):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--outline:not([class*="umbfy-btn--umbfy-b"]) {
   background: transparent; color: var(--umbfy-color-button-primary-fg, #fff); border-color: currentColor;
 }
-.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent, .umbfy-section-colours):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--outline:not([class*="umbfy-btn--umbfy-b"]):hover {
+.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent, .umbfy-section-colours, .umbfy-cd--preset-card, .umbfy-cd--preset-elevated, .umbfy-cd--preset-tinted):not(.umbfy-cta-banner--backdrop) .umbfy-btn.umbfy-btn--outline:not([class*="umbfy-btn--umbfy-b"]):hover {
   background: color-mix(in srgb, var(--umbfy-color-button-primary-fg, #fff) 14%, transparent); color: var(--umbfy-color-button-primary-fg, #fff);
 }
 /* Inside a Section / Columns the band keeps its colour, so it needs its own padding. */
@@ -3149,7 +3151,8 @@ html:not(.umbfy-js) .umbfy-dock__item--menu { display: none; }
 /* Items in a dark, brand or image section, where the text colours are switched to light (WCAG 1.4.3):
    - a card without a design of its own is translucent, like a pricing plan or a testimonial;
    - an item with a light panel or a colour of its own, and the light panel of the whole block, take the text
-     colours of the theme's light surface back. Not a hero's panel: that one is painted with the dark colour, photo or
+     colours of the theme's light surface back, and so do the blocks inside that panel (Section Container, Columns):
+     each block names the theme, which set its headings back to light. Not a hero's panel: that one is painted with the dark colour, photo or
      video itself, so its heading would be dark on dark.
    A light band nested in the dark one keeps its cards as they are. */
 :is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-card, .umbfy-component--variant-cards .umbfy-stat):not(.umbfy-scheme, .umbfy-has-bg, .umbfy-card--media-background, [class*="umbfy-cd--preset-"]):not(:is(.umbfy-has-bg, .umbfy-scheme, [class*="umbfy-section-style--"]):not(.umbfy-on-dark, .umbfy-has-bg-image) *) {
@@ -3157,6 +3160,8 @@ html:not(.umbfy-js) .umbfy-dock__item--menu { display: none; }
 }
 :is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-card, .umbfy-feature-grid__item, .umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan):is(.umbfy-has-bg, [class*="umbfy-cd--preset-"]:not(.umbfy-cd--preset-inverted)):not(.umbfy-scheme, .umbfy-on-dark, .umbfy-has-bg-image),
 :is(.umbfy-on-dark, .umbfy-has-bg-image).umbfy-cd--panel:not(.umbfy-hero--panel-surface):is(.umbfy-cd--preset-card, .umbfy-cd--preset-elevated, .umbfy-cd--preset-tinted) > .umbfy-container,
+:is(.umbfy-on-dark, .umbfy-has-bg-image).umbfy-cd--panel:not(.umbfy-hero--panel-surface):is(.umbfy-cd--preset-card, .umbfy-cd--preset-elevated, .umbfy-cd--preset-tinted) > .umbfy-container :is([data-umbfy-theme], .umbfy-block):not(.umbfy-has-bg, .umbfy-has-bg-image, .umbfy-scheme, .umbfy-on-dark, [class*="umbfy-section-style--"]):not(:is(.umbfy-on-dark, .umbfy-has-bg-image).umbfy-cd--panel:not(.umbfy-hero--panel-surface):is(.umbfy-cd--preset-card, .umbfy-cd--preset-elevated, .umbfy-cd--preset-tinted) :is(.umbfy-on-dark, .umbfy-has-bg-image) *),
+.umbfy-component--cta-banner:not(.umbfy-has-bg, .umbfy-bg-transparent, .umbfy-section-colours):is(.umbfy-cd--preset-card, .umbfy-cd--preset-elevated, .umbfy-cd--preset-tinted) > .umbfy-container,
 :is(.umbfy-on-dark, .umbfy-has-bg-image).umbfy-cd--overlap-float > .umbfy-container,
 :is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-contact-form--card .umbfy-contact-form__panel, .umbfy-newsletter--card .umbfy-newsletter__layout, .umbfy-field :is(input:not([type="checkbox"], [type="radio"]), textarea, select), .umbfy-search-results__input) {
   --umbfy-color-text-primary: var(--umbfy-scheme-surface-fg, #0f172a); --umbfy-color-text-secondary: var(--umbfy-scheme-surface-fg, #334155);
@@ -3380,6 +3385,10 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
 .umbfy-testimonial__quote > :first-child::before { content: "\201C"; }
 .umbfy-testimonial__quote > :last-child::after { content: "\201D"; }
 .umbfy-testimonial__rating { margin: 0 !important; color: var(--umbfy-color-status-warning, #b45309); letter-spacing: .1em; font-size: 1rem !important; }
+/* Over a photo or video the theme's amber can disappear; the text colour there is always readable. */
+.umbfy-has-bg-image .umbfy-testimonial__rating { color: inherit; }
+/* Small dimmed text is too faint there. */
+.umbfy-has-bg-image :is(.umbfy-testimonial__role, .umbfy-gallery__caption) { color: var(--umbfy-color-text-primary, #f8fafc); }
 .umbfy-testimonial__rating-empty { opacity: .25; }
 .umbfy-testimonial__author { margin-top: auto; display: flex; align-items: center; gap: var(--umbfy-space-3, .75rem); font-size: .9rem; }
 .umbfy-testimonial__who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -3953,8 +3962,9 @@ html.umbfy-lightbox-open { overflow: hidden; }
   --umbfy-overlay-color: var(--umbfy-section-gradient, var(--umbfy-s-bg, #000));
   --umbfy-overlay-opacity: .7; /* a coloured tint dims less than black: this keeps white text as readable on a light photo */
 }
-/* A light Section style gives the hero dark text; over its own photo or video everything is light, the eyebrow too. */
-.umbfy-component.umbfy-component--hero.umbfy-section-colours:is(.umbfy-has-bg-image, .umbfy-hero--has-video):not(.umbfy-hero--panel-surface) { color: var(--umbfy-color-text-inverse, #f8fafc); }
+/* A light Section style or colour scheme gives the hero dark text; over its own photo or video everything is light, the
+   eyebrow too. */
+.umbfy-component.umbfy-component--hero.umbfy-scheme:not(.umbfy-light-media):is(.umbfy-has-bg-image, .umbfy-hero--has-video):not(.umbfy-hero--panel-surface) { color: var(--umbfy-color-text-inverse, #f8fafc); }
 .umbfy-component--hero.umbfy-hero--has-video > .umbfy-hero__inner { position: relative; z-index: 2; }
 .umbfy-component--hero.umbfy-component--variant-video .umbfy-hero__inner,
 .umbfy-component--hero.umbfy-component--variant-background.umbfy-hero--has-video .umbfy-hero__inner { justify-items: center; text-align: center; }
@@ -4586,13 +4596,13 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
 .umbfy-hero-slider__slide { flex: 0 0 100%; min-width: 0; display: grid; scroll-snap-align: start; scroll-snap-stop: always; }
 .umbfy-hero-slider__slide > .umbfy-component--hero { min-width: 0; margin: 0; align-content: center; }
 /* Room for the controls under the text, whatever spacing the slide has. */
-.umbfy-component--hero-slider[data-ready] .umbfy-component--hero:not(.umbfy-hero--panel-surface) { padding-bottom: max(6rem, var(--umbfy-block-pad, 0rem)); }
-.umbfy-component--hero-slider[data-ready] .umbfy-component--hero.umbfy-hero--panel-surface > .umbfy-hero__inner { padding-bottom: 6rem; }
-.umbfy-component--hero-slider.umbfy-component--variant-fade[data-ready] .umbfy-hero-slider__track { display: grid; overflow: hidden; }
-.umbfy-component--hero-slider.umbfy-component--variant-fade[data-ready] .umbfy-hero-slider__slide {
+.umbfy-component--hero-slider[data-ready]:not(.umbfy-component--variant-thumbnails, .umbfy-component--variant-thumbnails-side) .umbfy-component--hero:not(.umbfy-hero--panel-surface) { padding-bottom: max(6rem, var(--umbfy-block-pad, 0rem)); }
+.umbfy-component--hero-slider[data-ready]:not(.umbfy-component--variant-thumbnails, .umbfy-component--variant-thumbnails-side) .umbfy-component--hero.umbfy-hero--panel-surface > .umbfy-hero__inner { padding-bottom: 6rem; }
+.umbfy-component--hero-slider:is(.umbfy-component--variant-fade, .umbfy-component--variant-thumbnails, .umbfy-component--variant-thumbnails-side)[data-ready] .umbfy-hero-slider__track { display: grid; overflow: hidden; }
+.umbfy-component--hero-slider:is(.umbfy-component--variant-fade, .umbfy-component--variant-thumbnails, .umbfy-component--variant-thumbnails-side)[data-ready] .umbfy-hero-slider__slide {
   grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity .6s ease, visibility 0s .6s;
 }
-.umbfy-component--hero-slider.umbfy-component--variant-fade[data-ready] .umbfy-hero-slider__slide[data-active] { opacity: 1; visibility: visible; transition: opacity .6s ease; }
+.umbfy-component--hero-slider:is(.umbfy-component--variant-fade, .umbfy-component--variant-thumbnails, .umbfy-component--variant-thumbnails-side)[data-ready] .umbfy-hero-slider__slide[data-active] { opacity: 1; visibility: visible; transition: opacity .6s ease; }
 .umbfy-hero-slider__controls { position: absolute; z-index: 6; inset-inline: 0; bottom: var(--umbfy-space-4, 1rem); display: flex; justify-content: center; pointer-events: none; }
 .umbfy-hero-slider__controls[hidden] { display: none; }
 /* Its own dark bar, so the buttons read on any photo, video or colour. */
@@ -4615,11 +4625,65 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
 .umbfy-hero-slider__pause[data-stopped]::before { width: 0; height: 0; margin-inline-start: .2rem; border: solid transparent; border-width: .45rem 0 .45rem .7rem; border-left-color: currentColor; }
 /* A slide's own video buttons sit in the same corner on a phone: they move above the bar. */
 @media (max-width: 47.99rem) {
-  .umbfy-component--hero-slider[data-ready] :is(.umbfy-component--hero, .umbfy-hero__inner) > :is(.umbfy-hero__sound, .umbfy-hero__pause, .umbfy-bg-video__toggle),
-  .umbfy-component--hero-slider[data-ready] .umbfy-hero__video > :is(.umbfy-hero__sound, .umbfy-hero__pause) { bottom: 4.75rem; }
+  .umbfy-component--hero-slider[data-ready]:not(.umbfy-component--variant-thumbnails, .umbfy-component--variant-thumbnails-side) :is(.umbfy-component--hero, .umbfy-hero__inner) > :is(.umbfy-hero__sound, .umbfy-hero__pause, .umbfy-bg-video__toggle),
+  .umbfy-component--hero-slider[data-ready]:not(.umbfy-component--variant-thumbnails, .umbfy-component--variant-thumbnails-side) .umbfy-hero__video > :is(.umbfy-hero__sound, .umbfy-hero__pause) { bottom: 4.75rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .umbfy-component--hero-slider.umbfy-component--variant-fade[data-ready] .umbfy-hero-slider__slide { transition: none !important; }
+  .umbfy-component--hero-slider:is(.umbfy-component--variant-fade, .umbfy-component--variant-thumbnails, .umbfy-component--variant-thumbnails-side)[data-ready] .umbfy-hero-slider__slide { transition: none !important; }
+}
+/* Thumbnails: a dark band of previews under the slide, or beside it on a wide screen. They take the place of the dots. */
+.umbfy-component--hero-slider:is(.umbfy-component--variant-thumbnails, .umbfy-component--variant-thumbnails-side) .umbfy-hero-slider__controls:not([hidden]) {
+  position: relative; bottom: auto; align-items: center; gap: var(--umbfy-space-4, 1rem); padding: var(--umbfy-space-3, .75rem) var(--umbfy-container-gutter, 1rem);
+  background: #0f172a; color: #f8fafc; pointer-events: auto;
+}
+.umbfy-hero-slider__thumbs { display: flex; gap: var(--umbfy-space-3, .75rem); min-width: 0; padding: .25rem; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.umbfy-hero-slider__thumbs::-webkit-scrollbar { display: none; }
+.umbfy-hero-slider__thumb {
+  position: relative; flex: 0 0 clamp(7rem, 13vw, 11rem); display: grid; gap: .375rem; align-content: start; margin: 0; padding: 0;
+  border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer;
+}
+.umbfy-hero-slider__thumb-image {
+  position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--umbfy-radius-small, .375rem);
+  background: rgba(248, 250, 252, .14); font-size: 1.25rem; font-weight: 600; opacity: .6; transition: opacity .2s ease;
+}
+.umbfy-hero-slider__thumb-image img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.umbfy-hero-slider__thumb-title { overflow: hidden; font-size: .8125rem; line-height: 1.35; white-space: nowrap; text-overflow: ellipsis; }
+.umbfy-hero-slider__thumb:is(:hover, :focus-visible, [aria-current="true"]) .umbfy-hero-slider__thumb-image { opacity: 1; }
+.umbfy-hero-slider__thumb[aria-current="true"] .umbfy-hero-slider__thumb-image { box-shadow: 0 0 0 2px #0f172a, 0 0 0 4px #f8fafc; }
+.umbfy-hero-slider__thumb[aria-current="true"] .umbfy-hero-slider__thumb-title { font-weight: 600; }
+.umbfy-hero-slider__thumb:focus-visible { outline: 2px solid #f8fafc; outline-offset: 4px; border-radius: var(--umbfy-radius-small, .375rem); }
+/* With automatic change, the active thumbnail fills up until the next slide. */
+[data-running] .umbfy-hero-slider__thumb[aria-current="true"] .umbfy-hero-slider__thumb-image::after {
+  content: ""; position: absolute; inset-inline: 0; bottom: 0; height: 4px; background: #f8fafc; transform-origin: left;
+  animation: umbfy-slider-progress var(--umbfy-slider-delay, 7s) linear both;
+}
+[dir="rtl"] [data-running] .umbfy-hero-slider__thumb-image::after { transform-origin: right; }
+@keyframes umbfy-slider-progress { from { transform: scaleX(0); } }
+.umbfy-hero-slider__thumbs + .umbfy-hero-slider__bar { flex: none; background: rgba(248, 250, 252, .12); }
+@media (max-width: 47.99rem) {
+  .umbfy-component--hero-slider:is(.umbfy-component--variant-thumbnails, .umbfy-component--variant-thumbnails-side) .umbfy-hero-slider__controls { flex-direction: column; }
+  .umbfy-hero-slider__thumbs { max-width: 100%; }
+}
+@media (min-width: 64rem) {
+  .umbfy-component--variant-thumbnails-side[data-ready] { display: grid; grid-template-columns: minmax(0, 1fr) clamp(13rem, 20vw, 18rem); }
+  /* The column is as high as the slide and scrolls by itself: it never makes the slide higher. */
+  .umbfy-component--hero-slider.umbfy-component--variant-thumbnails-side .umbfy-hero-slider__controls:not([hidden]) { flex-direction: column; align-items: stretch; height: 0; min-height: 100%; box-sizing: border-box; }
+  .umbfy-component--variant-thumbnails-side .umbfy-hero-slider__thumbs { flex: 1 1 auto; flex-direction: column; min-height: 0; }
+  .umbfy-component--variant-thumbnails-side .umbfy-hero-slider__thumb { flex: none; grid-template-columns: 6.5rem minmax(0, 1fr); align-items: center; gap: .75rem; }
+  .umbfy-component--variant-thumbnails-side .umbfy-hero-slider__thumb-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; }
+  .umbfy-component--variant-thumbnails-side .umbfy-hero-slider__bar { align-self: center; }
+}
+/* Preview: the neighbouring slides show at both sides; a click opens one. */
+.umbfy-component--hero-slider.umbfy-component--variant-preview { padding-block: var(--umbfy-space-6, 1.5rem); }
+.umbfy-component--variant-preview .umbfy-hero-slider__track { --umbfy-slide: 74%; gap: clamp(.75rem, 2vw, 1.5rem); padding-inline: calc((100% - var(--umbfy-slide)) / 2); }
+.umbfy-component--variant-preview .umbfy-hero-slider__slide { flex: 0 0 100%; scroll-snap-align: center; border-radius: var(--umbfy-radius-large, 1rem); overflow: hidden; transition: opacity .4s ease, transform .4s ease; }
+.umbfy-component--variant-preview[data-ready] .umbfy-hero-slider__track { cursor: pointer; }
+.umbfy-component--variant-preview[data-ready] .umbfy-hero-slider__slide { cursor: auto; }
+.umbfy-component--variant-preview[data-ready] .umbfy-hero-slider__slide:not([data-active]) { opacity: .5; transform: scale(.95); }
+.umbfy-component--variant-preview .umbfy-hero-slider__controls { bottom: calc(var(--umbfy-space-6, 1.5rem) + var(--umbfy-space-4, 1rem)); }
+@media (max-width: 47.99rem) { .umbfy-component--variant-preview .umbfy-hero-slider__track { --umbfy-slide: 82%; } }
+@media (prefers-reduced-motion: reduce) {
+  .umbfy-component--variant-preview .umbfy-hero-slider__slide { transition: none; }
 }
 
 /* ---------- page layout (SK-08.4.7) ----------

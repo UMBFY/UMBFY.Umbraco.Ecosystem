@@ -17,11 +17,13 @@
     const slides = Array.from(track?.children ?? []);
     if (!controls || slides.length < 2 || root.hasAttribute("data-ready")) return;
 
-    const fade = root.dataset.umbfyVariant === "fade";
+    const style = root.dataset.umbfyVariant;
+    const fade = style === "fade" || style === "thumbnails" || style === "thumbnails-side";
     const delay = Number(root.dataset.autoplay) || 0;
     const dots = Array.from(controls.querySelectorAll("[data-umbfy-slider-dot]"));
     const pause = controls.querySelector("[data-umbfy-slider-pause]");
     const holds = new Set();
+    if (delay) root.style.setProperty("--umbfy-slider-delay", `${delay}ms`);
     let index = 0;
     let timer = 0;
     let stopped = !delay || reduceMotion.matches;
@@ -36,13 +38,31 @@
           hero.dispatchEvent(new CustomEvent("umbfy:slide", { detail: { active } })));
       });
       dots.forEach((dot, i) => dot.setAttribute("aria-current", i === next ? "true" : "false"));
+      // Keep the thumbnail in view inside its own strip; scrollIntoView would move the page too.
+      const strip = dots[next]?.closest(".umbfy-hero-slider__thumbs");
+      if (strip) {
+        const s = strip.getBoundingClientRect();
+        const t = dots[next].getBoundingClientRect();
+        strip.scrollBy({
+          left: t.left + t.width / 2 - s.left - s.width / 2,
+          top: t.top + t.height / 2 - s.top - s.height / 2,
+          behavior: reduceMotion.matches ? "instant" : "smooth",
+        });
+      }
     };
     const offset = (i) => slides[i].offsetLeft - slides[0].offsetLeft;
     const schedule = () => {
       window.clearTimeout(timer);
       // A slide that changes by itself is not announced; one the visitor asked for is.
       track.setAttribute("aria-live", stopped ? "polite" : "off");
-      if (!stopped && holds.size === 0) timer = window.setTimeout(() => go(index + 1), delay);
+      const running = !stopped && holds.size === 0;
+      if (running) timer = window.setTimeout(() => go(index + 1), delay);
+      // The active thumbnail shows how long the slide stays; the restart needs a style flush.
+      root.removeAttribute("data-running");
+      if (running) {
+        void root.offsetWidth;
+        root.setAttribute("data-running", "");
+      }
     };
     const go = (to) => {
       const next = (to + slides.length) % slides.length;
@@ -73,13 +93,36 @@
         window.clearTimeout(settle);
         window.clearTimeout(timer);
         settle = window.setTimeout(() => {
-          const at = Math.round(Math.abs(track.scrollLeft) / Math.max(track.clientWidth, 1));
+          const at = Math.round(Math.abs(track.scrollLeft) / Math.max(Math.abs(offset(1)), 1));
           if (at !== index && slides[at]) show(at);
           schedule();
         }, 140);
       }, { passive: true });
       // A resize changes every slide's place: stay on the same one.
       new ResizeObserver(() => track.scrollTo({ left: offset(index), behavior: "instant" })).observe(track);
+    } else {
+      // Nothing scrolls here, so a swipe is read from the touch itself. Up and down still scrolls the page.
+      let from = null;
+      track.addEventListener("touchstart", (event) => { from = event.touches.length === 1 ? event.touches[0] : null; }, { passive: true });
+      track.addEventListener("touchend", (event) => {
+        const to = event.changedTouches[0];
+        const x = from ? to.clientX - from.clientX : 0;
+        const y = from ? to.clientY - from.clientY : 0;
+        from = null;
+        if (Math.abs(x) < 50 || Math.abs(x) < Math.abs(y) * 1.5) return;
+        go(index + ((x < 0) === (getComputedStyle(root).direction !== "rtl") ? 1 : -1));
+      }, { passive: true });
+    }
+
+    if (style === "preview") {
+      // The neighbours are inert, so a click on one reaches the track.
+      track.addEventListener("click", (event) => {
+        const box = slides[index].getBoundingClientRect();
+        const after = event.clientX > box.right;
+        if (!after && event.clientX >= box.left) return;
+        const to = index + (after === (getComputedStyle(root).direction !== "rtl") ? 1 : -1);
+        if (slides[to]) go(to);
+      });
     }
 
     root.addEventListener("pointerenter", (event) => { if (event.pointerType !== "touch") hold("pointer", true); });

@@ -6,11 +6,13 @@ using UMBFY.Umbraco.StarterKit.Components.Rendering;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.Components.Sections;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
+using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
+using Umbraco.Cms.Core.Models.Blocks;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Extensions;
 
@@ -278,9 +280,45 @@ public sealed class HeroSliderBlockMapper : IUmbfyBlockMapper
             BlockMappingServices.CssClasses("hero-slider", look),
             HeroSliderLayout.Autoplay(PublishedValues.Text(context.Settings, SiteBuilderAliases.HeroSliderAutoplay)),
             HeroSliderLayout.Controls(PublishedValues.Text(context.Settings, SiteBuilderAliases.HeroSliderControls)),
-            look.AnchorId);
+            look.AnchorId,
+            HeroSliderLayout.HasThumbnails(look.VariantId) ? Previews(context, slides.Length) : null);
 
         return new UmbfyBlockView(component, component.ViewFolder, look.VariantId, model, () => _markup.RenderHeroSlider(model));
+    }
+
+    /// <summary>
+    /// The thumbnails, in the order of the rendered slides (hidden slides are not rendered). Null when the two do not
+    /// match, so a thumbnail never opens another slide than the one it shows; the slider then falls back to numbers.
+    /// </summary>
+    private IReadOnlyList<HeroSliderPreview>? Previews(UmbfyBlockContext context, int count)
+    {
+        if (PublishedValues.Raw(context.Content, SiteBuilderAliases.HeroSliderSlides) is not BlockListModel list)
+        {
+            return null;
+        }
+
+        HeroSliderPreview[] previews = [.. list
+            .Where(slide => !PublishedValues.Bool(slide.Settings, SiteBuilderAliases.HideBlock))
+            .Select(slide => new HeroSliderPreview(
+                HeadingValue.Read(slide.Content, "heading", "headingLevel", defaultElement: "h1", legacyEyebrowAlias: "eyebrow").Text,
+                PreviewImage(slide.Content, slide.Settings, !context.Render.AsksConsent)))];
+        return previews.Length == count ? previews : null;
+    }
+
+    /// <summary>The slide's own picture or video poster, else its Background picture; null when it has none.</summary>
+    private string? PreviewImage(IPublishedElement content, IPublishedElement? settings, bool providerCover)
+    {
+        MediaSourceValue media = MediaSourceValue.Read(content, "mediaSource").ResolveUrls(_services.Media, providerCover);
+        string? own = (media.Kind is MediaSourceKind.Image ? media.Url : media.PosterUrl) ?? _services.Media.Image(content, "media")?.Url;
+
+        BackgroundStyleValue? background = PublishedValues.Json<BackgroundStyleValue>(settings, "background");
+        Guid? key = background?.Kind?.ToLowerInvariant() switch
+        {
+            BackgroundStyleValue.KindMedia => background.MediaKey,
+            BackgroundStyleValue.KindVideo => background.PosterMediaKey,
+            _ => null,
+        };
+        return BlockAppearanceMapper.SafeUrl(own) ?? (key is { } k ? BlockAppearanceMapper.SafeUrl(_services.Media.UrlForKey(k)) : null);
     }
 }
 
