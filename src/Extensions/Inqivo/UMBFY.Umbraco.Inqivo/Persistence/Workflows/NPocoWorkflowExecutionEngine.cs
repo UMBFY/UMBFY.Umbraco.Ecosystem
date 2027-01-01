@@ -16,6 +16,7 @@ internal sealed record WorkflowLease(Guid SiteRootKey, Guid FormId, Guid QueueId
 internal sealed record WorkflowStepContext(Guid ExecutionId, Guid ActionId, string ProviderAlias, int StepNumber, int Attempt);
 
 internal sealed record EmailPreparation(WorkflowProcessResult Result, WorkflowEmailMessage? Message = null);
+internal sealed record WebhookPreparation(WorkflowProcessResult Result, WorkflowWebhookRequest? Request = null);
 
 internal enum WorkflowStepOutcome { Succeeded, RetryableFailure, PermanentFailure }
 internal enum WorkflowProcessResult { NoWork, LeaseLost, Advanced, Completed, RetryScheduled, DeadLettered }
@@ -59,7 +60,7 @@ internal sealed class NPocoWorkflowExecutionEngine(IScopeProvider scopeProvider,
         if (!executors.HasAny)
             return WorkflowProcessResult.NoWork;
 
-        WorkflowLease? lease = ClaimNextAvailable(siteRootKey, alias => !WorkflowEmailPolicy.IsEmailAction(alias) && alias != WorkflowLeadPolicy.Alias && executors.CanExecute(alias), ref candidatePage);
+        WorkflowLease? lease = ClaimNextAvailable(siteRootKey, alias => !WorkflowEmailPolicy.IsEmailAction(alias) && alias != WorkflowLeadPolicy.Alias && alias != WorkflowWebhookPolicy.Alias && executors.CanExecute(alias), ref candidatePage);
         return lease is null ? WorkflowProcessResult.NoWork : ProcessClaim(lease, executors.Execute);
     }
 
@@ -112,10 +113,16 @@ ORDER BY q.availableUtc, q.id", siteRootKey, Now()));
                 scope.Complete();
                 continue;
             }
-            // A reserved email is never retried, regardless of provider availability.
-            if (plan!.Step.FailureCode == (int)WorkflowFailureCode.EmailDispatchStarted)
+            // An external dispatch already reserved is never retried, regardless of provider availability.
+            WorkflowFailureCode? unknown = plan!.Step.FailureCode switch
             {
-                FinishFailed(scope, work, plan.Step, WorkflowFailureCode.EmailOutcomeUnknown, now);
+                (int)WorkflowFailureCode.EmailDispatchStarted => WorkflowFailureCode.EmailOutcomeUnknown,
+                (int)WorkflowFailureCode.WebhookDispatchStarted => WorkflowFailureCode.WebhookOutcomeUnknown,
+                _ => null,
+            };
+            if (unknown is WorkflowFailureCode failure)
+            {
+                FinishFailed(scope, work, plan.Step, failure, now);
                 scope.Complete();
                 continue;
             }
@@ -181,7 +188,8 @@ AND (leaseExpiresUtc IS NULL OR leaseExpiresUtc <= @4)", token, expires, work.Qu
         if (work.Execution.Status != (int)WorkflowRunState.Running || step.Id != lease.StepId
             || step.ActionId != lease.ActionId || step.AttemptCount != lease.Attempt
             || plan.Action.ProviderAlias != lease.ProviderAlias || step.FailureCode is not null
-            || WorkflowEmailPolicy.IsEmailAction(plan.Action.ProviderAlias) || plan.Action.ProviderAlias == WorkflowLeadPolicy.Alias)
+            || WorkflowEmailPolicy.IsEmailAction(plan.Action.ProviderAlias) || plan.Action.ProviderAlias == WorkflowLeadPolicy.Alias
+            || plan.Action.ProviderAlias == WorkflowWebhookPolicy.Alias)
             return WorkflowProcessResult.LeaseLost;
 
         // This is intentionally limited to a pure metadata callback under the form fence so erasure
@@ -239,6 +247,56 @@ AND (leaseExpiresUtc IS NULL OR leaseExpiresUtc <= @4)", token, expires, work.Qu
         SetExecution(scope, work.Execution.Id, WorkflowRunState.Running, work.Execution.AttemptCount, now, null, WorkflowFailureCode.EmailDispatchStarted);
         scope.Complete();
         return new(WorkflowProcessResult.Advanced, message);
+    }
+
+    // Reserve the webhook before HTTP I/O. The stable delivery ID is the existing step key.
+    // The immutable submission is validated, but no submitted values are copied into the envelope.
+    internal WebhookPreparation PrepareWebhook(WorkflowLease lease, WorkflowWebhookPolicy policy)
+    {
+        if (policy.SiteRootKey != lease.SiteRootKey || lease.ProviderAlias != WorkflowWebhookPolicy.Alias)
+            return new(WorkflowProcessResult.LeaseLost);
+        using IScope scope = scopeProvider.CreateScope();
+        if (!LockForm(scope, lease.SiteRootKey, lease.FormId)
+            || !TryReadClaim(scope, lease, out Work? work, out Plan? plan)
+            || plan.Step.FailureCode is not null || plan.Action.ProviderAlias != WorkflowWebhookPolicy.Alias)
+            return new(WorkflowProcessResult.LeaseLost);
+
+        if (!TryReadFields(scope, lease, work, plan, out _))
+        {
+            FinishFailed(scope, work, plan.Step, WorkflowFailureCode.InvalidStoredDefinition, Now());
+            scope.Complete();
+            return new(WorkflowProcessResult.DeadLettered);
+        }
+        DateTime now = Now();
+        if (work.Queue.LeaseExpiresUtc <= now)
+            return new(WorkflowProcessResult.LeaseLost);
+        WorkflowWebhookRequest request = policy.CreateRequest(plan.Step.Id, lease.FormId, plan.FormVersionId, now);
+        SetStep(scope, plan.Step.Id, WorkflowRunState.Running, plan.Step.AttemptCount, now, null, WorkflowFailureCode.WebhookDispatchStarted);
+        SetExecution(scope, work.Execution.Id, WorkflowRunState.Running, work.Execution.AttemptCount, now, null, WorkflowFailureCode.WebhookDispatchStarted);
+        scope.Complete();
+        return new(WorkflowProcessResult.Advanced, request);
+    }
+
+    internal WorkflowProcessResult CompleteWebhook(WorkflowLease lease, bool delivered)
+    {
+        if (lease.ProviderAlias != WorkflowWebhookPolicy.Alias)
+            return WorkflowProcessResult.LeaseLost;
+        using IScope scope = scopeProvider.CreateScope();
+        if (!LockForm(scope, lease.SiteRootKey, lease.FormId)
+            || !TryReadClaim(scope, lease, out Work? work, out Plan? plan)
+            || plan.Step.FailureCode != (int)WorkflowFailureCode.WebhookDispatchStarted)
+            return WorkflowProcessResult.LeaseLost;
+        DateTime now = Now();
+        WorkflowProcessResult result;
+        if (delivered)
+            result = FinishOutcome(scope, work, plan, WorkflowStepOutcome.Succeeded, now);
+        else
+        {
+            FinishFailed(scope, work, plan.Step, WorkflowFailureCode.WebhookOutcomeUnknown, now);
+            result = WorkflowProcessResult.DeadLettered;
+        }
+        scope.Complete();
+        return result;
     }
 
     // Database-only action: source validation, CRM creation, provenance, association and success
@@ -387,7 +445,9 @@ WHERE e.id = @0 AND s.formId = @1 AND s.siteRootKey = @2", candidate.ExecutionId
             || execution.AttemptCount < 0 || execution.AttemptCount > WorkflowDefinitionCodec.MaxActions * MaxAttemptsPerStep
             || running != work.Queue.LeaseToken.HasValue || running != work.Queue.LeaseExpiresUtc.HasValue
             || work.Queue.LeaseToken == Guid.Empty
-            || (running && execution.FailureCode is not null && execution.FailureCode != (int)WorkflowFailureCode.EmailDispatchStarted))
+            || (running && execution.FailureCode is not null
+                && execution.FailureCode != (int)WorkflowFailureCode.EmailDispatchStarted
+                && execution.FailureCode != (int)WorkflowFailureCode.WebhookDispatchStarted))
             return false;
 
         // Always use the receipt's exact immutable form and workflow snapshots, even after republish/archive.
@@ -430,7 +490,7 @@ WHERE s.id = @0 AND v.formId = @1", execution.SubmissionId, formId));
             {
                 if (step.Status != (int)(running ? WorkflowRunState.Running : WorkflowRunState.Pending)
                     || (running && (step.AttemptCount < 1 || (step.FailureCode is not null
-                        && (step.FailureCode != (int)WorkflowFailureCode.EmailDispatchStarted || !WorkflowEmailPolicy.IsEmailAction(action.ProviderAlias)))))
+                        && !IsDispatchMarker(step.FailureCode, action.ProviderAlias))))
                     || (!running && (step.AttemptCount >= MaxAttemptsPerStep
                         || step.FailureCode != (step.AttemptCount == 0 ? null : (int?)WorkflowFailureCode.Retryable)))
                     || execution.FailureCode != step.FailureCode)
@@ -442,6 +502,10 @@ WHERE s.id = @0 AND v.formId = @1", execution.SubmissionId, formId));
         }
         return plan is not null && attempts == execution.AttemptCount;
     }
+
+    private static bool IsDispatchMarker(int? code, string alias) =>
+        code == (int)WorkflowFailureCode.EmailDispatchStarted && WorkflowEmailPolicy.IsEmailAction(alias)
+        || code == (int)WorkflowFailureCode.WebhookDispatchStarted && alias == WorkflowWebhookPolicy.Alias;
 
     private static void FinishFailed(IScope scope, Work work, InqivoWorkflowStepDto step, WorkflowFailureCode code, DateTime now)
     {

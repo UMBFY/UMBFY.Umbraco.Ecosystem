@@ -8,6 +8,8 @@ describe("workflow diagnostics presentation", () => {
     expect(executionFailureLabel("invalidStoredDefinition")).toBe("Stored configuration unavailable");
     expect(executionFailureLabel("emailDispatchStarted")).toBe("Email dispatch started");
     expect(executionFailureLabel("emailOutcomeUnknown")).toBe("Email outcome unknown — not retried");
+    expect(executionFailureLabel("webhookDispatchStarted")).toBe("Webhook dispatch started");
+    expect(executionFailureLabel("webhookOutcomeUnknown")).toBe("Webhook outcome unknown — not retried");
     expect(executionFailureLabel(null)).toBe("—");
     expect(executionDate("not a date")).toBe("Unavailable");
     expect(validExecutionFilters({ executionId: "not a guid" })).toBe(false);

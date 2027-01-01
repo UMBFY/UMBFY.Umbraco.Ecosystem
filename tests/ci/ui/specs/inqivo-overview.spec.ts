@@ -996,8 +996,8 @@ test("workflow designer scopes permissions, maps ordered actions in a sidebar an
   const created = await management<FormDraft>(page, "/" + seed.homeKey, "POST", { displayName: "Workflow designer demo", templateKey: "contact" });
   expect(created.status).toBe(201);
   const root = "/" + seed.homeKey + "/" + created.body!.summary.id;
-  const read = () => management<{ formVersionId: string | null; latestWorkflowVersion: number; canManage: boolean; deliveryEnabled: boolean; leadAutomationEnabled: boolean; actions: Array<{ providerAlias: string }> }>(page, root, "GET", undefined, workflowPath);
-  expect((await read()).body).toMatchObject({ formVersionId: null, canManage: true, deliveryEnabled: false, leadAutomationEnabled: false, actions: [] });
+  const read = () => management<{ formVersionId: string | null; latestWorkflowVersion: number; canManage: boolean; deliveryEnabled: boolean; leadAutomationEnabled: boolean; webhookDeliveryEnabled: boolean; actions: Array<{ providerAlias: string; bindings: unknown[] }> }>(page, root, "GET", undefined, workflowPath);
+  expect((await read()).body).toMatchObject({ formVersionId: null, canManage: true, deliveryEnabled: false, leadAutomationEnabled: false, webhookDeliveryEnabled: false, actions: [] });
   expect((await management(page, root + "/publish", "POST", { expectedRevision: 1 })).status).toBe(200);
   const initial = await read();
   expect(initial.status).toBe(200);
@@ -1011,6 +1011,7 @@ test("workflow designer scopes permissions, maps ordered actions in a sidebar an
   const designer = page.getByTestId("inqivo-workflow-designer");
   await expect(designer).toContainText("Delivery disabled");
   await expect(designer).toContainText("Lead automation disabled.");
+  await expect(designer).toContainText("Webhook delivery disabled.");
   const add = designer.getByRole("button", { name: "Add workflow action", exact: true });
   await expect(add).toBeEnabled();
   await add.click();
@@ -1043,12 +1044,21 @@ test("workflow designer scopes permissions, maps ordered actions in a sidebar an
   await expect(confirm).toContainText("Remove workflow action?");
   await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(cards).toHaveCount(2);
+  await add.click();
+  await modal.getByLabel("Action type").selectOption("webhook");
+  await expect(modal).toContainText("host-configured HTTPS endpoint");
+  await expect(modal).toContainText("No submission values are sent");
+  await expect(apply).toBeEnabled();
+  await apply.click();
+  await expect(cards).toHaveCount(3);
+  await expect(cards.last()).toContainText("Send webhook");
   await designer.locator('uui-button[label="Publish workflow"]').click();
   await expect(confirm).toContainText("Publish workflow?");
   await capture(page, testInfo, "workflow-publish-confirmation");
   await confirm.getByRole("button", { name: "Publish workflow", exact: true }).click();
   await expect(designer).toContainText("Workflow v1 published");
-  expect((await read()).body?.actions.map(action => action.providerAlias)).toEqual(["create-lead", "confirmation-email"]);
+  expect((await read()).body?.actions.map(action => action.providerAlias)).toEqual(["create-lead", "confirmation-email", "webhook"]);
+  expect((await read()).body?.actions[2].bindings).toEqual([]);
   await capture(page, testInfo, "workflow-designer-published");
   const update = { formVersionId: initial.body!.formVersionId, expectedWorkflowVersion: 1, actions: [] };
   for (const scenario of ["readOnly", "formsOnly", "exportOnly"] as const) {

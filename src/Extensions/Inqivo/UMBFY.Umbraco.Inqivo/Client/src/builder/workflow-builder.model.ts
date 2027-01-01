@@ -6,6 +6,7 @@ export function workflowActionName(alias: string): string {
     case "confirmation-email": return "Send confirmation email";
     case "notification-email": return "Send notification email";
     case "create-lead": return "Create lead";
+    case "webhook": return "Send webhook";
     default: return alias.replaceAll("-", " ");
   }
 }

@@ -27,3 +27,8 @@ internal sealed class NotificationEmailWorkflowDescriptor : IWorkflowActionProvi
 {
     public WorkflowActionDescriptor Descriptor => new("notification-email", []);
 }
+
+internal sealed class WebhookWorkflowDescriptor : IWorkflowActionProvider
+{
+    public WorkflowActionDescriptor Descriptor => new(WorkflowWebhookPolicy.Alias, []);
+}

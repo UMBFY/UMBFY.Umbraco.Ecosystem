@@ -43,7 +43,7 @@ internal static class WorkflowProcessorSettings
 /// <summary>One bounded cycle per verified root, independently scoped from interactive management authorization.</summary>
 internal sealed class WorkflowProcessorCycle(
     IRuntimeState runtime, IEntityService entityService,
-    NPocoWorkflowExecutionEngine engine, WorkflowMetadataExecutors executors, WorkflowEmailDelivery? email = null, WorkflowLeadAutomation? leads = null)
+    NPocoWorkflowExecutionEngine engine, WorkflowMetadataExecutors executors, WorkflowEmailDelivery? email = null, WorkflowLeadAutomation? leads = null, WorkflowWebhookDelivery? webhook = null)
 {
     internal WorkflowProcessResult RunOne(Guid siteRootKey, ref int candidatePage, CancellationToken cancellationToken)
     {
@@ -66,7 +66,8 @@ internal sealed class WorkflowProcessorCycle(
             return (WorkflowProcessResult.NoWork, candidatePage);
         WorkflowEmailPolicy? policy = email?.GetPolicy(siteRootKey);
         WorkflowLeadPolicy? leadPolicy = leads?.GetPolicy(siteRootKey);
-        if (!executors.HasAny && policy?.HasAny != true && leadPolicy is null)
+        WorkflowWebhookPolicy? webhookPolicy = webhook?.GetPolicy(siteRootKey);
+        if (!executors.HasAny && policy?.HasAny != true && leadPolicy is null && webhookPolicy is null)
             return (WorkflowProcessResult.NoWork, candidatePage);
         if (!IsLiveRoot(siteRootKey))
             return (WorkflowProcessResult.NoWork, candidatePage);
@@ -74,7 +75,8 @@ internal sealed class WorkflowProcessorCycle(
         cancellationToken.ThrowIfCancellationRequested();
         WorkflowLease? lease = engine.ClaimNextAvailable(siteRootKey,
             alias => WorkflowEmailPolicy.IsEmailAction(alias) ? policy?.CanExecute(alias) == true
-                : alias == WorkflowLeadPolicy.Alias ? leadPolicy is not null : executors.CanExecute(alias),
+                : alias == WorkflowLeadPolicy.Alias ? leadPolicy is not null
+                : alias == WorkflowWebhookPolicy.Alias ? webhookPolicy is not null : executors.CanExecute(alias),
             ref candidatePage);
         if (lease is null)
             return (WorkflowProcessResult.NoWork, candidatePage);
@@ -85,6 +87,19 @@ internal sealed class WorkflowProcessorCycle(
             if (!IsLiveRoot(siteRootKey) || leadPolicy is null)
                 return (WorkflowProcessResult.LeaseLost, candidatePage);
             return (engine.ProcessLead(lease, leadPolicy), candidatePage);
+        }
+        if (lease.ProviderAlias == WorkflowWebhookPolicy.Alias)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            webhookPolicy = webhook?.GetPolicy(siteRootKey);
+            if (!IsLiveRoot(siteRootKey) || webhookPolicy is null)
+                return (WorkflowProcessResult.LeaseLost, candidatePage);
+            WebhookPreparation prepared = engine.PrepareWebhook(lease, webhookPolicy);
+            if (prepared.Request is null)
+                return (prepared.Result, candidatePage);
+            // The dispatch reservation is committed before any DNS or HTTP work.
+            bool accepted = await webhook!.SendAsync(prepared.Request, cancellationToken).ConfigureAwait(false);
+            return (engine.CompleteWebhook(lease, accepted), candidatePage);
         }
         if (!WorkflowEmailPolicy.IsEmailAction(lease.ProviderAlias))
             return (engine.ProcessClaim(lease, executors.Execute), candidatePage);

@@ -5,9 +5,9 @@ using UMBFY.Umbraco.Inqivo.Security;
 
 namespace UMBFY.Umbraco.Inqivo.Application.Workflows;
 
-internal sealed record WorkflowDesignerView(WorkflowDesignerSnapshot Snapshot, bool CanManage, bool DeliveryEnabled = false, bool LeadAutomationEnabled = false);
+internal sealed record WorkflowDesignerView(WorkflowDesignerSnapshot Snapshot, bool CanManage, bool DeliveryEnabled = false, bool LeadAutomationEnabled = false, bool WebhookDeliveryEnabled = false);
 
-internal sealed class WorkflowManagement(IWorkflowAccessResolver resolver, NPocoWorkflowConfigurationStore store, WorkflowEmailDelivery? email = null, WorkflowLeadAutomation? leads = null)
+internal sealed class WorkflowManagement(IWorkflowAccessResolver resolver, NPocoWorkflowConfigurationStore store, WorkflowEmailDelivery? email = null, WorkflowLeadAutomation? leads = null, WorkflowWebhookDelivery? webhook = null)
 {
     public async Task<FormResult<WorkflowDesignerView>> GetAsync(Guid root, Guid formId, CancellationToken ct)
     {
@@ -23,7 +23,7 @@ internal sealed class WorkflowManagement(IWorkflowAccessResolver resolver, NPoco
         FormResult<WorkflowDesignerSnapshot> result = store.GetDesigner(current!, formId);
         if (result.Status != FormOperationStatus.Success || result.Value is null)
             return new(result.Status, Issues: result.Issues);
-        return new(FormOperationStatus.Success, new(result.Value, manage == current, email?.GetPolicy(root)?.HasAny == true, leads?.GetPolicy(root) is not null));
+        return new(FormOperationStatus.Success, new(result.Value, manage == current, email?.GetPolicy(root)?.HasAny == true, leads?.GetPolicy(root) is not null, webhook?.GetPolicy(root) is not null));
     }
 
     public async Task<FormResult<WorkflowVersionSummary>> PublishAsync(Guid root, Guid formId, Guid formVersionId,

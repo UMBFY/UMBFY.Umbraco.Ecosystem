@@ -85,7 +85,7 @@ export class InqivoWorkflowsElement extends UmbLitElement {
       const snapshot = await api.get(this.root, this.formId, request.signal);
       if (!this.#current(request)) return;
       if (snapshot.formId.toLowerCase() !== this.formId.toLowerCase() || snapshot.siteRootKey.toLowerCase() !== this.root.toLowerCase()
-        || typeof snapshot.deliveryEnabled !== "boolean" || typeof snapshot.leadAutomationEnabled !== "boolean" || !Array.isArray(snapshot.actions) || !Array.isArray(snapshot.fields) || !Array.isArray(snapshot.providers)) throw new FormsError("failed");
+        || typeof snapshot.deliveryEnabled !== "boolean" || typeof snapshot.leadAutomationEnabled !== "boolean" || typeof snapshot.webhookDeliveryEnabled !== "boolean" || !Array.isArray(snapshot.actions) || !Array.isArray(snapshot.fields) || !Array.isArray(snapshot.providers)) throw new FormsError("failed");
       this._snapshot = snapshot;
       this._actions = structuredClone(snapshot.actions);
       this._notice = notice;
@@ -227,7 +227,7 @@ export class InqivoWorkflowsElement extends UmbLitElement {
       ${this._notice ? html`<p role="status" class="notice">${this._notice}</p>` : nothing}
       ${this._busy === "loading" ? html`<p role="status"><uui-loader></uui-loader> Loading workflow…</p>` : nothing}
       ${snapshot ? html`
-        <p class="notice">${snapshot.deliveryEnabled ? "Email delivery enabled." : "Delivery disabled."} ${snapshot.leadAutomationEnabled ? "Lead automation enabled." : "Lead automation disabled."} Unavailable actions remain queued.</p>
+        <p class="notice">${snapshot.deliveryEnabled ? "Email delivery enabled." : "Delivery disabled."} ${snapshot.leadAutomationEnabled ? "Lead automation enabled." : "Lead automation disabled."} ${snapshot.webhookDeliveryEnabled ? "Webhook delivery enabled." : "Webhook delivery disabled."} Unavailable actions remain queued.</p>
         ${!snapshot.canManage ? html`<p class="muted">You have view-only workflow access.</p>` : nothing}
         ${snapshot.archived ? html`<p class="muted">Archived forms are read-only.</p>` : nothing}
         ${!snapshot.formVersionId ? html`<uui-box><p>Publish the form fields before configuring its workflow.</p></uui-box>` : html`

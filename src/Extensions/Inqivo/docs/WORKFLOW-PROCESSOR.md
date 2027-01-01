@@ -2,7 +2,7 @@
 
 **Owner approval: 31 December 2026 (issues #307/#310, feature/inqivo).** Register a bounded host background loop, disabled by default, using existing database leases and verified site scope. Never claim a valid action without a registered executable metadata handler. This is infrastructure only, not production email, contact/lead automation or webhook execution. No new tables, access grants, APIs, settings UI, package dependencies, licence or retention changes.
 
-**INQ-08D extension:** see [Workflow email delivery](WORKFLOW-EMAIL.md) for the additional email-only executable policy. The INQ-08C metadata-only design below is retained as the original milestone contract.
+**Subsequent extensions:** [email delivery](WORKFLOW-EMAIL.md), [source-owned lead automation](WORKFLOW-LEADS.md) and [signed webhook delivery](WORKFLOW-WEBHOOK.md) add independently opted-in executable action policies. The INQ-08C metadata-only design below is retained as the original milestone contract.
 
 ## Host configuration
 
