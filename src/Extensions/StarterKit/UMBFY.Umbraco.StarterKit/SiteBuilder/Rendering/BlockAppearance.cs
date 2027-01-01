@@ -143,9 +143,19 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         // most bands, so picking a coloured style changed nothing. A colour scheme, gradient, custom colour,
         // image, video or Transparent chosen in the current Background picker still wins.
         bool styleColours = ExplicitSectionStyle(settings) is { } picked && _sections?.PaintsColours(picked) == true;
-        bool darkSurface = styleColours && HasOlderColour(settings)
-            ? false
-            : ApplyBackground(settings, classes, style);
+        BackgroundStyleValue? background = styleColours && HasOlderColour(settings)
+            ? null
+            : PublishedValues.Json<BackgroundStyleValue>(settings, "background");
+        string? olderToken = background is null && styleColours ? null : PublishedValues.Text(settings, "backgroundToken");
+
+        // A card with a background of its own: the whole block takes that background's text colours, because all its
+        // content sits on the card, and the block's own background is only the paint around it.
+        if (TryPaintPanel(component, settings, background, olderToken, classes, style, out bool darkPanel))
+        {
+            return Finish(component, variant, settings, classes, style, darkPanel, ownSurface: true, paintedPanel: true);
+        }
+
+        bool darkSurface = ApplyBackground(background, olderToken, classes, style);
 
         // A block that paints its own surface keeps the style's padding, frame and alignment but not its colour
         // scheme, so the two never put competing scheme classes on one element.
@@ -162,6 +172,19 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
             classes.Add(SectionColoursClass);
         }
 
+        return Finish(component, variant, settings, classes, style, darkSurface, ownSurface, paintedPanel: false);
+    }
+
+    private BlockAppearance Finish(
+        IComponentDescriptor? component,
+        string variant,
+        IPublishedElement settings,
+        List<string> classes,
+        StringBuilder style,
+        bool darkSurface,
+        bool ownSurface,
+        bool paintedPanel)
+    {
         if (darkSurface)
         {
             // Dark/brand/image background: accents follow the text colour and text switches to the theme's
@@ -173,7 +196,7 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
             if (!classes.Contains("umbfy-scheme"))
             {
                 // Set for every band, so a band inside another one never inherits the outer one's text colour.
-                string ink = BandScheme(settings) is { } band
+                string ink = !paintedPanel && BandScheme(settings) is { } band
                     ? "var(" + ColorSchemes.Var(band, "fg") + ",var(--umbfy-color-text-inverse))"
                     : "var(--umbfy-color-text-inverse)";
                 AppendStyle(style, "--umbfy-band-fg", ink);
@@ -200,7 +223,7 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
 
         // SK-08.4.6: styling and motion choices; an animated block asks the layout for the motion runtime.
         ComponentDesign design = ComponentDesign.Parse(PublishedValues.JsonText(settings, SiteBuilderAliases.ComponentDesign));
-        classes.AddRange(design.CssClasses());
+        classes.AddRange(paintedPanel ? PaintedPanelClasses(design) : design.CssClasses());
 
         // An Inverted panel is a dark surface of its own, so its content takes the dark-surface text colours:
         // headings, muted text, links, tabs, accordion titles and the cards inside it (they were left in the
@@ -210,7 +233,7 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         // own colours, and so does a hero whose own Background paints that panel (umbfy-hero--panel-surface).
         bool heroPanelPainted = ownSurface && component?.Id == StarterKitConstants.HeroComponentId &&
             FoundationMarkupRenderer.HeroUsesPanelSurface(string.Join(' ', classes));
-        if (design.Preset == "inverted" && !heroPanelPainted && !classes.Contains("umbfy-scheme") && !classes.Contains("umbfy-on-dark"))
+        if (design.Preset == "inverted" && !paintedPanel && !heroPanelPainted && !classes.Contains("umbfy-scheme") && !classes.Contains("umbfy-on-dark"))
         {
             classes.Add("umbfy-on-dark");
         }
@@ -338,9 +361,8 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         schemeId is not null && (DarkSchemes.Contains(schemeId) || SectionSurfaceColours.IsDarkLiteral(schemeId));
 
     /// <summary>Applies the background and returns whether the surface needs light (inverse) text.</summary>
-    private bool ApplyBackground(IPublishedElement settings, List<string> classes, StringBuilder style)
+    private bool ApplyBackground(BackgroundStyleValue? background, string? olderToken, List<string> classes, StringBuilder style)
     {
-        BackgroundStyleValue? background = PublishedValues.Json<BackgroundStyleValue>(settings, "background");
         string? kind = background?.Kind?.ToLowerInvariant();
 
         if (background is not null && kind == BackgroundStyleValue.KindScheme && SchemeId(background.SchemeId) is { } scheme)
@@ -463,13 +485,13 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
             // light text with it; the inline background alone left white text on the page.
             classes.Add("umbfy-bg-transparent");
         }
-        else if (TokenVar(PublishedValues.Text(settings, "backgroundToken")) is { } legacy)
+        else if (TokenVar(olderToken) is { } legacy)
         {
             // Legacy schema v1-v3 free-text token field.
             AppendStyle(style, "background-color", legacy);
             classes.Add("umbfy-has-bg");
             ApplyOverlay(background, classes, style);
-            return IsDarkSurface(PublishedValues.Text(settings, "backgroundToken"));
+            return IsDarkSurface(olderToken);
         }
 
         // Overlay strength/colour from Style → Background (image, Hero content photo/video, etc.).

@@ -8,7 +8,12 @@
   Thumbnails at the Side and Preview; a click on a preview picture opens that slide. Every slide is a full Hero
   block with its own style, image, video, background, Section style, buttons and form. Arrows, dots and swipe; optional
   automatic change with a pause button. Videos play only on the slide that shows. New element types and data types are
-  added on upgrade (schema stamp `starter-kit-site-builder-v65`); nothing existing changes. Docs: `docs/packages/StarterKit/HERO-SLIDER.md`.
+  added on upgrade (schema stamp `starter-kit-site-builder-v65`, now v66); nothing existing changes. Docs: `docs/packages/StarterKit/HERO-SLIDER.md`.
+
+- **Card Background.** Every block with Design & Motion (except the Hero, whose Background paints its card already) can
+  put its content on a card with its own colour scheme, custom colour, gradient, image or video. Background and Section
+  style show around the card, and text, links and buttons follow the card. Empty keeps today's look. Adds one property
+  and one data type on upgrade (schema stamp `starter-kit-site-builder-v66`). Docs: `docs/packages/StarterKit/COMPONENT-MOTION.md`.
 
 - **Component Showcase: a page for every option.** `UMBFY:StarterKit:Showcase:AllOptions` adds pages under each
   component with every background, panel look, setting and motion choice. Off by default. Docs:

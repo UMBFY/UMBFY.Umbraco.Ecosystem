@@ -4710,6 +4710,39 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
   .umbfy-component--variant-preview .umbfy-hero-slider__slide { transition: none; }
 }
 
+/* ---- Card Background -----------------------------------------------------------------------------------------
+   The block carries the card's background classes, so text, links, buttons and nested cards are coloured for the card;
+   its paint moves to the panel, and the band around it is one background value (BlockAppearance.Panel.cs). */
+.umbfy-cd--painted-card { --umbfy-cd-radius: var(--umbfy-radius-large, 1rem); --umbfy-cd-shadow: 0 6px 18px rgba(15,23,42,.08); }
+.umbfy-cd--painted-outlined { --umbfy-cd-border: 1px solid var(--umbfy-color-border-default, #cbd5e1); --umbfy-cd-radius: var(--umbfy-radius-medium, .5rem); }
+.umbfy-cd--painted-elevated { --umbfy-cd-radius: var(--umbfy-radius-large, 1rem); --umbfy-cd-shadow: 0 18px 40px rgba(15,23,42,.14); }
+:is(.umbfy-cd--painted-tinted, .umbfy-cd--painted-inverted) { --umbfy-cd-radius: var(--umbfy-radius-large, 1rem); }
+.umbfy-panel-painted { --umbfy-panel-size: cover; --umbfy-panel-position: center; --umbfy-panel-repeat: no-repeat; }
+.umbfy-panel-painted.umbfy-panel-painted { background: var(--umbfy-band-paint, transparent) !important; isolation: isolate; position: relative; }
+:is(.umbfy-component--cta-banner, .umbfy-newsletter--banner).umbfy-panel-painted:not(.umbfy-band-painted, .umbfy-bg-transparent) { --umbfy-band-paint: var(--umbfy-color-primary, #2563eb); }
+.umbfy-panel-painted.umbfy-has-overlay::before { content: none; }
+.umbfy-panel-painted.umbfy-panel-painted > .umbfy-container {
+  position: relative; isolation: isolate;
+  background: var(--umbfy-panel-image) var(--umbfy-panel-position) / var(--umbfy-panel-size) var(--umbfy-panel-repeat) var(--umbfy-panel-color);
+}
+.umbfy-panel-painted.umbfy-has-overlay > .umbfy-container::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: var(--umbfy-overlay-color, #000); opacity: var(--umbfy-overlay-opacity, .55);
+}
+.umbfy-panel-painted > .umbfy-container > video.umbfy-bg-video, .umbfy-band-has-video > video.umbfy-bg-video {
+  position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; max-width: none; object-fit: cover; border-radius: inherit; pointer-events: none;
+}
+.umbfy-band-has-video.umbfy-band-has-video::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--umbfy-band-overlay, none); opacity: 1; }
+/* A colour typed in by hand may be close to the theme's link colour; its text colour is the one known to read on it. */
+.umbfy-panel-painted:not(.umbfy-scheme) { --umbfy-color-text-link: var(--umbfy-color-text-primary); --umbfy-eyebrow-color: currentColor; }
+/* Inside a Section or Columns the card needs no second frame, unless the band around it has a colour of its own. */
+.umbfy-layout .umbfy-block.umbfy-panel-painted:not(.umbfy-band-painted) { padding: 0; }
+@media (max-width: 39.99rem) {
+  .umbfy-panel-painted.umbfy-has-bg-mobile.umbfy-panel-painted > .umbfy-container { background-image: var(--umbfy-bg-image-sm); }
+  .umbfy-panel-painted.umbfy-band-has-mobile.umbfy-panel-painted { background: var(--umbfy-band-paint-sm) !important; }
+  .umbfy-panel-painted.umbfy-has-bg-mobile:not(.umbfy-band-has-mobile) { background-image: none !important; }
+}
+
 /* ---- Design & Motion on every component ---------------------------------------------------------------------
    Space inside, Space between columns and Hover were written for card grids: on the other components the editor
    offered them and nothing changed. Here each one reaches what that component has: rows, steps, tabs, a picture beside

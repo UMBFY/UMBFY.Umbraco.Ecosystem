@@ -200,6 +200,53 @@ internal static class ShowcaseOptionPages
                 }
             }
         }
+
+        // A Hero's Background paints its card already.
+        if (component.Id != StarterKitConstants.HeroComponentId)
+        {
+            foreach (ShowcaseExample example in CardBackgrounds())
+            {
+                yield return example;
+            }
+        }
+    }
+
+    /// <summary>A card with a background of its own, on the page and on bands that need the other text colour.</summary>
+    private static IEnumerable<ShowcaseExample> CardBackgrounds()
+    {
+        JsonObject photo = Background("media", ("mediaKey", Photo), ("schemeId", "dark"), ("overlayOpacity", 0.7));
+        JsonObject video = Background("video", ("mediaKey", Video), ("posterMediaKey", Photo), ("overlayOpacity", 0.6));
+        (string Name, JsonObject Card, JsonObject? Band, string? Look)[] examples =
+        [
+            ("brand", Scheme("brand"), null, null),
+            ("dark", Scheme("dark"), null, "elevated"),
+            ("light colour", Background("custom", ("customColor", "#FDE68A")), null, null),
+            ("dark colour", Background("custom", ("customColor", "#123456")), null, null),
+            ("gradient", Gradient("brand", "accent", "brand"), null, null),
+            ("photo", photo, null, "elevated"),
+            ("light photo", Background("media", ("mediaKey", Photo), ("schemeId", "surface"), ("overlayOpacity", 0.85)), null, "outlined"),
+            ("video", video, null, null),
+            ("photo on a muted band", photo, Scheme("muted"), null),
+            ("light colour on a dark band", Background("custom", ("customColor", "#FDE68A")), Scheme("dark"), null),
+            ("surface on a gradient", Scheme("surface"), Gradient("brand", "accent", "brand"), "elevated"),
+            ("brand on a photo", Scheme("brand"), photo, null),
+            ("surface on a video", Scheme("surface"), video, null),
+        ];
+        foreach ((string name, JsonObject card, JsonObject? band, string? look) in examples)
+        {
+            JsonObject settings = new() { [SiteBuilderAliases.CardBackground] = card.DeepClone() };
+            if (band is not null)
+            {
+                settings["background"] = band.DeepClone();
+            }
+
+            if (look is not null)
+            {
+                settings[SiteBuilderAliases.ComponentDesign] = new JsonObject { ["preset"] = look };
+            }
+
+            yield return new("Card background: " + name, "Design › Card Background", settings);
+        }
     }
 
     private static IEnumerable<(string Name, JsonObject Value)> AllBackgrounds()

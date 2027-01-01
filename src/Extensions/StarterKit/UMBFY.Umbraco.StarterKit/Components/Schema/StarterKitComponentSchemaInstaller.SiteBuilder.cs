@@ -359,6 +359,18 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 skipped,
                 cancellationToken)
             .ConfigureAwait(false);
+        IDataType cardBackground = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                SiteBuilderAliases.CardBackgroundDataTypeKey,
+                "UMBFY - Card Background",
+                Constants.PropertyEditors.Aliases.PlainJson,
+                PropertyEditorCatalog.BackgroundEditor,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                ValueStorageType.Ntext,
+                new Dictionary<string, object> { ["scope"] = "card" },
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
         foreach (Guid settingsKey in ComponentDesignSettingsKeys)
         {
             if (_contentTypes.Get(settingsKey) is not { } settings)
@@ -366,12 +378,22 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 continue;
             }
 
+            List<SchemaPropertyDefinition> designProps =
+            [
+                Prop(SiteBuilderAliases.ComponentDesign, "Design & Motion", componentDesign, "design", "Design & Motion", 0,
+                    DesignAndMotionHelp) with { LabelOnTop = true },
+            ];
+
+            // A Hero's Background paints its card already.
+            if (settingsKey != ComponentSchemaAliases.HeroSettingsKey)
+            {
+                designProps.Add(Prop(SiteBuilderAliases.CardBackground, "Card Background", cardBackground, "design", "Design & Motion", 1,
+                    CardBackgroundHelp) with { LabelOnTop = true });
+            }
+
             await EnsureMissingPropertiesAsync(
                     settings,
-                    [
-                        Prop(SiteBuilderAliases.ComponentDesign, "Design & Motion", componentDesign, "design", "Design & Motion", 0,
-                            DesignAndMotionHelp) with { LabelOnTop = true },
-                    ],
+                    [.. designProps],
                     cancellationToken)
                 .ConfigureAwait(false);
         }
@@ -673,6 +695,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (SiteBuilderAliases.MenuItemElementKey, "Menu Item"),
         (SiteBuilderAliases.MenuSubItemElementKey, "Menu Link"),
     ];
+
+    internal const string CardBackgroundHelp =
+        "Puts the content on a card with its own colour, gradient, image or video. Background and Section style then show around the card. Its shape and shadow are in Design & Motion.";
 
     /// <summary>Help of the section Design &amp; Motion editor; the editor itself says that Default follows the theme.</summary>
     internal const string DesignAndMotionHelp = "Panel style, borders, corners, shadow, spacing, an entrance animation and hover effects.";

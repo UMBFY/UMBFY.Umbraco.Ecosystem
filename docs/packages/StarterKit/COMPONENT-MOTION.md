@@ -50,6 +50,10 @@ Sections and marketing components get a **Design & Motion** tab on their setting
   top-right. Hero no longer has Design Text Colour / Heading Style / Intro Text Style (use Heading
   Editor + Background). Plain, or Width = Full (`umbfy-width-full`), keeps media on the full section band.
 - Other components: a card sits inside the page width while Background still spans the window.
+- **Card Background** (`cardBackground`, the Background Editor with `scope: "card"`) gives that card a colour scheme,
+  custom colour, gradient, image or video. The block then carries the card's background classes, so its text follows the
+  card, and Background / Section style become `--umbfy-band-paint` around it (`BlockAppearance.Panel.cs`). Without a
+  Panel choice it looks like Card. Not on the Hero.
 - Corners and colours come from the theme's tokens, so a square-cornered theme keeps square cards.
 
 ## 3. How it renders
