@@ -152,7 +152,7 @@ public sealed class InqivoMigrationHost : IAsyncLifetime
 
         if (IsPeer)
         {
-            if (!IsGeneratedName(peerDatabase, "inqivo_host_"))
+            if (peerDatabase is null || !IsGeneratedName(peerDatabase, "inqivo_host_"))
                 throw new InvalidOperationException("The multi-node SQL Server fixture is missing.");
             return (new SqlConnectionStringBuilder(_sqlServer) { InitialCatalog = peerDatabase }.ConnectionString, "Microsoft.Data.SqlClient");
         }
