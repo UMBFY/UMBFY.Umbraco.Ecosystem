@@ -1,0 +1,30 @@
+# INQ-09 — V1 release readiness
+
+Tracks #311 on `feature/inqivo`. This is an evidence checklist, not release approval. Inqivo remains `0.1.0-alpha.1` / non-packable until the owner accepts the release/licensing and distribution contract. Keep PRs focused and review actual workflow artifacts and failures; never infer a pass from a job being queued or from an unrelated workflow.
+
+## INQ-09A — security and accessibility hardening
+
+- Verify every current versioned management route rejects unauthenticated GET/POST/PUT requests before executing. The browser suite covers all 50 current actions (status, forms, submissions, workflow configuration and diagnostics, CRM, picker, analytics). The assembly-wide unit guard discovers new controllers/actions and requires explicit native backoffice authorization, no anonymous override and no-store metadata. The only anonymous controller must expose only the POST action with native encrypted route, antiforgery and request-size attributes. This complements, not replaces, existing active actor/site/access-grant checks and role-isolation browser scenarios.
+- Public form validation keeps the existing same-page protected contract; linked safe field errors target actual controls, including grouped choices, and use native HTML without new client script. On the disposable U17/U18 host verify keyboard error-link focus, checked-state via Space, required multi-choice descriptions, encoded editor-supplied option text, and no-store on success and validation responses. Review error/desktop/mobile/success screenshots from the real host.
+- No change to stored personal data, scope, operation grants, tracking, retention, delivery opt-in, external dispatch, entitlement, published API contract or dependencies.
+
+## Gates before promotion to develop
+
+| Gate | Required evidence | Current scope / remaining work |
+| --- | --- | --- |
+| Unit/architecture | Existing CI + foundation, compatibility and client jobs for U17/U18; run `scripts/verify.sh` against integration base | Verify the current PR commit, not just predecessor commits. |
+| DB clean/upgrade | Dedicated SQLite and SQL Server jobs for U17/U18, migrations repeat safely, retained records remain correct | Existing project-reference host migration/upgrade suites; review CI for both channels/providers. |
+| Security and privacy | Anonymous and role-specific endpoint checks; foreign/child site, safe output, CSV, idempotency, erasure, revocation, bounded inputs, secrets redaction | Existing feature regression coverage plus INQ-09A, no risk acceptance. |
+| Accessibility and UX | Keyboard-only form, editor, sidebar, picker and analytics journeys; screen-reader/contrast, 390px and desktop actual screenshots | Public form keyboard and label regression in 09A; broader manual backoffice accessibility review outstanding. |
+| Multi-node | Two independent hosts sharing database and Data Protection key ring, simultaneously claim/expire leases, restart and fenced dispatch, no duplicate unsafe sends | Existing engine concurrency/recovery tests are not proof of a real farm; host-level matrix outstanding. |
+| Clean package | Standard published Shared/Hub dependencies, no project references, no Node at consumer install; restore/install/restart, U17/U18, both providers; Razor and static web assets | Blocked by non-packable status and owner-approved release/distribution decision. Preview host explicitly not packaged-NuGet evidence. |
+| OS runtime | Linux and supported Windows/IIS deployment, trusted proxy/forwarding and request limits, shared key ring, no-store/cache bypass | Linux CI is not IIS validation; use isolated non-production hosts and synthetic data. |
+| Operations | Consumer installation/configuration/upgrade, backup/restore, diagnostics, opt-in worker/site/provider safeguards, failure recovery, retention/uninstall instructions | Feature contracts exist; consolidate runbook and review retention policy separately. |
+| Commercial | Approved free/Pro capability catalogue, downgrade and offline licensing behavior, dependency publication order, Marketplace and NuGet metadata/legal copy | Owner decision INQ-OD-03 required. No licensing or publishing in this PR. |
+
+## Remaining owner decisions
+
+- Automatic submission/lead retention and operator retry of external delivery: remain disabled; require reviewed privacy and duplicate/unknown-outcome semantics before implementation. Determine whether they are V1 requirements or documented deferred features.
+- Commercial entitlement split, distribution/packability and release version: explicit approval required; no alteration here.
+- No production content, keys, live email/webhook destinations or real visitor data in validation. Keep worker/provider opt-ins disabled by default until explicitly configured by an authorized host administrator.
+- After all mandatory gates are executed and reviewed, only the owner promotes `feature/inqivo` to `develop`, then `main`, and handles release. Do not close #311 or tag/publish merely because INQ-09A merges.

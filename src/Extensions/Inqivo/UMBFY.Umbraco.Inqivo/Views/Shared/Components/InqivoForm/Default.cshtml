@@ -15,12 +15,28 @@
     {
         if (Model.HasErrors)
         {
-            <p class="inqivo-form__error-summary" role="alert">We couldn't submit your form. Please check your answers and try again.</p>
+            var invalidFields = Model.Publication.Definition.Fields.Where(field => Model.Error(field.Id) is not null).ToArray();
+            <div class="inqivo-form__error-summary" role="alert">
+                <p>We couldn't submit your form. Please check your answers and try again.</p>
+                @if (invalidFields.Length > 0)
+                {
+                    <ul>
+                        @foreach (var field in invalidFields)
+                        {
+                            <li><a href="#@(Model.ErrorTarget(field))">@(field.Label): @Model.Error(field.Id)</a></li>
+                        }
+                    </ul>
+                }
+            </div>
         }
         using (Html.BeginUmbracoForm<InqivoPublicController>(nameof(InqivoPublicController.Submit), null,
             new Dictionary<string, object?> { ["class"] = "inqivo-form__fields", ["action"] = Model.Action, ["enctype"] = "application/x-www-form-urlencoded" }, FormMethod.Post))
         {
             <div class="inqivo-form__body">
+            @if (Model.Publication.Definition.Fields.Any(field => field.Required))
+            {
+                <p class="inqivo-form__required-note">Fields marked with * are required.</p>
+            }
             <input type="hidden" name="@PublicFormTransport.ContextName" value="@Model.Token" />
             <div hidden aria-hidden="true">
                 <label for="@(Model.DomId)-website">Leave this field empty</label>
@@ -29,7 +45,7 @@
             @foreach (var field in Model.Publication.Definition.Fields)
             {
                 string name = PublicFormTransport.FieldPrefix + field.Id.ToString("D");
-                string id = Model.DomId + "-" + field.Id.ToString("N");
+                string id = Model.FieldDomId(field.Id);
                 var values = Model.Values(field.Id);
                 string value = values.FirstOrDefault() ?? string.Empty;
                 string? error = Model.Error(field.Id);
@@ -41,14 +57,15 @@
                     @if (field.Kind is FormFieldKind.Radio or FormFieldKind.Checkboxes)
                     {
                         <fieldset aria-describedby="@describedby" aria-invalid="@invalid">
-                            <legend>@label</legend>
+                            <legend>@(label + (field.Required && field.Kind == FormFieldKind.Checkboxes ? " (choose at least one)" : ""))</legend>
                             @foreach (var option in field.Options)
                             {
                                 string optionId = id + "-" + option.Id.ToString("N");
                                 string optionValue = option.Id.ToString("D");
                                 <label class="inqivo-form__choice" for="@optionId">
                                     <input id="@optionId" name="@name" type="@(field.Kind == FormFieldKind.Radio ? "radio" : "checkbox")"
-                                           value="@optionValue" checked="@values.Contains(optionValue)" required="@(field.Required && field.Kind == FormFieldKind.Radio)" />
+                                           value="@optionValue" checked="@values.Contains(optionValue)" required="@(field.Required && field.Kind == FormFieldKind.Radio)"
+                                           aria-describedby="@describedby" aria-invalid="@invalid" />
                                     <span>@option.Label</span>
                                 </label>
                             }

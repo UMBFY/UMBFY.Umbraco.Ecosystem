@@ -2,6 +2,8 @@
 
 ## Unreleased — V1 foundation (0.1.0-alpha.1)
 
+- INQ-09A: link server-side validation summaries to actual focusable controls, clarify required multi-choice groups, and associate choice inputs with help/error text. Add full anonymous management-route coverage and an assembly-wide authorization/no-store guard; exercise keyboard navigation, encoded option labels, required choices and private invalid/success responses on both channels. No new API, permission, schema, retention, licensing or package release changes.
+
 - INQ-08G: read-only site-scoped analytics with UTC date filter (up to 90 days), daily retained submission counts, current pipeline/overdue follow-up for leads created in the period and current execution outcomes. Enforce independent existing submission, lead and diagnostics view grants; native administrators retain full access within native site scope. No tracking, personal data, conversion metric, schema, licensing or retention changes.
 
 - INQ-08F: add signed, metadata-only webhook delivery for explicitly allowlisted sites; host owns the HTTPS destination and signing key. Validate and pin public IPv4 DNS results, disallow redirects, proxies, URL credentials and field mappings, and reserve each dispatch durably before sending. Non-success or abandoned attempts are terminal unknown; no automatic repeat, response body storage, schema, permission, licensing or retention changes.

@@ -3,6 +3,8 @@ using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Primitives;
+using UMBFY.Umbraco.Inqivo.Application.Submissions;
+using UMBFY.Umbraco.Inqivo.Domain.Forms;
 using UMBFY.Umbraco.Inqivo.PublicForms;
 using Xunit;
 
@@ -10,6 +12,29 @@ namespace UMBFY.Umbraco.Inqivo.Tests;
 
 public sealed class PublicFormSecurityTests
 {
+    [Fact]
+    public void ErrorTargetsAreFocusableFieldOrFirstChoiceAndUniquePerPlacement()
+    {
+        var text = new FormField(Guid.NewGuid(), FormFieldKind.ShortText, "Name", true, "", []);
+        var first = new FormOption(Guid.NewGuid(), "First");
+        var second = new FormOption(Guid.NewGuid(), "Second");
+        var radio = new FormField(Guid.NewGuid(), FormFieldKind.Radio, "Radio", true, "", [first, second]);
+        var checkboxes = new FormField(Guid.NewGuid(), FormFieldKind.Checkboxes, "Choices", true, "", [first, second]);
+        var publication = new PublicFormPublication(Guid.NewGuid(), Guid.NewGuid(), "Test",
+            new("Submit", "Thank you", [text, radio, checkboxes]));
+        var view = new PublicFormView(publication, "opaque", "/contact", null);
+        var another = new PublicFormView(publication, "opaque", "/contact", null);
+
+        Assert.Equal(view.FieldDomId(text.Id), view.ErrorTarget(text));
+        foreach (FormField field in new[] { radio, checkboxes })
+        {
+            Assert.Equal(view.FieldDomId(field.Id) + "-" + first.Id.ToString("N"), view.ErrorTarget(field));
+            Assert.NotEqual(view.ErrorTarget(field), another.ErrorTarget(field));
+        }
+        Assert.NotEqual(view.ErrorTarget(radio), view.ErrorTarget(checkboxes));
+        Assert.NotEqual(view.ErrorTarget(text), another.ErrorTarget(text));
+    }
+
     [Fact]
     public void TokensBindPageRootCultureOriginAndTargetAndExpire()
     {
