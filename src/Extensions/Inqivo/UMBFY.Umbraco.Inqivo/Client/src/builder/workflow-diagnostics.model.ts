@@ -44,10 +44,10 @@ export function validExecutionFilters(filters: WorkflowExecutionFilters): boolea
 export function diagnosticsError(error: unknown): string {
   switch (error instanceof FormsError ? error.kind : "failed") {
     case "unauthorized": return "Your session has expired. Sign in again.";
-    case "forbidden": return "You do not have permission to view workflow execution history for this form.";
+    case "forbidden": return "You do not have permission or the applicable licence to view workflow execution history for this form.";
     case "invalid": return "Check the execution ID, dates and filters.";
     case "notFound": return "This form or execution is no longer available.";
-    case "conflict": return "Execution metadata has changed or is unavailable. Refresh to check again.";
+    case "conflict": return "Execution metadata has changed or is unavailable. Refresh or narrow the history using an exact execution ID.";
     default: return "Execution history could not be loaded. Refresh to try again.";
   }
 }

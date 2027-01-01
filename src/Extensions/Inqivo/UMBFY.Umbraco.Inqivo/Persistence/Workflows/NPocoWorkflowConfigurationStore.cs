@@ -3,6 +3,7 @@ using UMBFY.Umbraco.Inqivo.Application.Forms;
 using UMBFY.Umbraco.Inqivo.Domain.Forms;
 using UMBFY.Umbraco.Inqivo.Domain.Workflows;
 using UMBFY.Umbraco.Inqivo.Persistence.Dtos;
+using UMBFY.Umbraco.Inqivo.Licensing;
 using Umbraco.Cms.Infrastructure.Scoping;
 
 namespace UMBFY.Umbraco.Inqivo.Persistence.Workflows;
@@ -10,7 +11,7 @@ namespace UMBFY.Umbraco.Inqivo.Persistence.Workflows;
 internal sealed record WorkflowVersionSummary(Guid Id, Guid FormVersionId, int VersionNumber);
 internal sealed record WorkflowDesignerSnapshot(Guid FormId, Guid SiteRootKey, bool Archived, Guid? FormVersionId,
     int? FormVersionNumber, int LatestWorkflowVersion, Guid? LatestWorkflowFormVersionId, bool HasCurrentConfiguration,
-    IReadOnlyList<FormField> Fields, WorkflowDefinition Definition, IReadOnlyList<WorkflowActionDescriptor> Providers);
+    IReadOnlyList<FormField> Fields, WorkflowDefinition Definition, IReadOnlyList<WorkflowActionDescriptor> Providers, bool ConfigurationLocked = false);
 
 /// <summary>Internal append-only writer; callers must already hold verified form site/actor access.
 /// The management service resolves independent workflow grants before calling it.</summary>
@@ -22,7 +23,7 @@ internal sealed class NPocoWorkflowConfigurationStore(IScopeProvider scopeProvid
 
     /// <summary>Read only the scoped form publication and latest configuration, never draft or visitor values.
     /// A concurrent publish can invalidate this view; the writer rechecks publication and workflow version.</summary>
-    public FormResult<WorkflowDesignerSnapshot> GetDesigner(FormSiteAccess access, Guid formId)
+    public FormResult<WorkflowDesignerSnapshot> GetDesigner(FormSiteAccess access, Guid formId, WorkflowEntitlementAccess visibility)
     {
         ArgumentNullException.ThrowIfNull(access);
         if (access.SiteRootKey == Guid.Empty || access.ActorKey == Guid.Empty)
@@ -37,13 +38,14 @@ internal sealed class NPocoWorkflowConfigurationStore(IScopeProvider scopeProvid
         if (row is null)
             return new(FormOperationStatus.NotFound);
         bool archived = row.ArchivedUtc is not null;
+        var providers = catalog.List().Where(provider => visibility.Allows(provider.Alias)).ToArray();
         if (row.PublishedVersionNumber is null)
         {
             // A never-published form cannot legitimately own a workflow snapshot.
             if (scope.Database.ExecuteScalar<int>($"SELECT COUNT(*) FROM {Workflows} WHERE formId = @0", formId) != 0)
                 return new(FormOperationStatus.InvalidStoredDefinition);
             scope.Complete();
-            return new(FormOperationStatus.Success, new(formId, access.SiteRootKey, archived, null, null, 0, null, false, [], new([]), catalog.List()));
+            return new(FormOperationStatus.Success, new(formId, access.SiteRootKey, archived, null, null, 0, null, false, [], new([]), providers));
         }
 
         InqivoFormVersionDto? publication = scope.Database.FirstOrDefault<InqivoFormVersionDto>(new Sql(
@@ -56,21 +58,22 @@ WHERE f.id = @0 AND f.siteRootKey = @1 AND v.versionNumber = @2", formId, access
             return new(FormOperationStatus.InvalidStoredDefinition);
 
         bool current = latest is not null && latest.FormVersionId == publication.Id;
-        WorkflowDefinition definition = new([]);
-        if (current)
-        {
-            if (!WorkflowDefinitionCodec.TryRead(latest!.SchemaVersion, latest.DefinitionJson, form!, catalog, out WorkflowDefinition? parsed))
-                return new(FormOperationStatus.InvalidStoredDefinition);
-            definition = parsed!;
-        }
+        // Even an outdated paid configuration must not become an apparently empty, editable workflow.
+        // Hide its identity, mappings and version metadata, and keep its immutable snapshot untouched.
+        WorkflowDefinition? previous = latest is not null && (current || !visibility.AllPaid)
+            ? ReadDefinition(scope, access, publication, form!, latest) : null;
+        bool locked = latest is not null && !visibility.AllPaid && (previous is null || !visibility.Allows(previous));
+        if (current && previous is null && !locked)
+            return new(FormOperationStatus.InvalidStoredDefinition);
 
         scope.Complete();
         return new(FormOperationStatus.Success, new(formId, access.SiteRootKey, archived, publication.Id, publication.VersionNumber,
-            latest?.VersionNumber ?? 0, latest?.FormVersionId, current, form!.Fields, definition, catalog.List()));
+            locked ? 0 : latest?.VersionNumber ?? 0, locked ? null : latest?.FormVersionId, current && !locked,
+            form!.Fields, current && !locked ? previous! : new([]), providers, locked));
     }
 
     public FormResult<WorkflowVersionSummary> Publish(
-        FormSiteAccess access, Guid formId, Guid formVersionId, int expectedLatestVersion, WorkflowDefinition definition)
+        FormSiteAccess access, Guid formId, Guid formVersionId, int expectedLatestVersion, WorkflowDefinition definition, InqivoEntitlementSnapshot licence)
     {
         ArgumentNullException.ThrowIfNull(access);
         if (access.SiteRootKey == Guid.Empty || access.ActorKey == Guid.Empty)
@@ -101,6 +104,13 @@ WHERE f.id = @0 AND f.siteRootKey = @1 AND v.versionNumber = f.publishedVersionN
 
         if (!TryReadLatest(scope, access.SiteRootKey, publication, out InqivoWorkflowVersionDto? latest))
             return new(FormOperationStatus.InvalidStoredDefinition);
+        // A restricted caller must not infer the hidden latest version by guessing the expected number,
+        // nor replace it with an empty or email-only configuration. Resolve historical mappings under the same fence.
+        WorkflowEntitlementAccess visibility = WorkflowActionEntitlements.Access(licence, DateTimeOffset.UtcNow);
+        WorkflowDefinition? previous = latest is not null && !visibility.AllPaid
+            ? ReadDefinition(scope, access, publication, form!, latest) : null;
+        if (latest is not null && !visibility.AllPaid && (previous is null || !visibility.Allows(previous)))
+            return new(FormOperationStatus.Forbidden);
         int number = latest?.VersionNumber ?? 0;
         if (number == int.MaxValue)
             return new(FormOperationStatus.InvalidStoredDefinition);
@@ -109,6 +119,12 @@ WHERE f.id = @0 AND f.siteRootKey = @1 AND v.versionNumber = f.publishedVersionN
 
         if (!WorkflowDefinitionCodec.TryWrite(definition, form!, catalog, out string json))
             return new(FormOperationStatus.Invalid, Issues: [new("workflow", "invalidDefinition")]);
+
+        // Recheck the known usage expiry immediately before inserting. No Hub calls inside the transaction.
+        WorkflowEntitlementAccess final = WorkflowActionEntitlements.Access(licence, DateTimeOffset.UtcNow);
+        if (!final.Allows(definition) || latest is not null && !final.AllPaid
+            && (previous is null || !final.Allows(previous)))
+            return new(FormOperationStatus.Forbidden);
 
         var row = new InqivoWorkflowVersionDto
         {
@@ -119,6 +135,24 @@ WHERE f.id = @0 AND f.siteRootKey = @1 AND v.versionNumber = f.publishedVersionN
         scope.Database.Insert(row);
         scope.Complete();
         return new(FormOperationStatus.Success, new(row.Id, row.FormVersionId, row.VersionNumber));
+    }
+
+    private WorkflowDefinition? ReadDefinition(IScope scope, FormSiteAccess access, InqivoFormVersionDto publication,
+        FormDefinition currentForm, InqivoWorkflowVersionDto workflow)
+    {
+        FormDefinition? form = currentForm;
+        if (workflow.FormVersionId != publication.Id)
+        {
+            var historical = scope.Database.FirstOrDefault<InqivoFormVersionDto>(new Sql(
+                $@"SELECT v.* FROM {Versions} v INNER JOIN {Forms} f ON f.id = v.formId
+WHERE v.id = @0 AND f.id = @1 AND f.siteRootKey = @2",
+                workflow.FormVersionId, publication.FormId, access.SiteRootKey));
+            if (historical is null || !FormDefinitionCodec.TryRead(historical.SchemaVersion, historical.DefinitionJson, out form)
+                || form is null || FormDefinitionValidator.Validate(historical.DisplayName, form, publishing: true).Count != 0)
+                return null;
+        }
+        return WorkflowDefinitionCodec.TryRead(workflow.SchemaVersion, workflow.DefinitionJson, form!, catalog, out var definition)
+            ? definition : null;
     }
 
     /// <summary>Resolve the latest version for this form, never falling back to an earlier configuration.

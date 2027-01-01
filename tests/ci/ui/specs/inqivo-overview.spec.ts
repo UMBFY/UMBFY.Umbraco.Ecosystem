@@ -1125,12 +1125,12 @@ test("workflow designer scopes permissions, maps ordered actions in a sidebar an
   expect(created.status).toBe(201);
   const root = "/" + seed.homeKey + "/" + created.body!.summary.id;
   const read = () => management<{ formVersionId: string | null; latestWorkflowVersion: number; canManage: boolean; deliveryEnabled: boolean; leadAutomationEnabled: boolean; webhookDeliveryEnabled: boolean; actions: Array<{ providerAlias: string; bindings: unknown[] }> }>(page, root, "GET", undefined, workflowPath);
-  expect((await read()).body).toMatchObject({ formVersionId: null, canManage: true, deliveryEnabled: false, leadAutomationEnabled: false, webhookDeliveryEnabled: false, actions: [] });
+  expect((await read()).body).toMatchObject({ formVersionId: null, canManage: true, deliveryEnabled: false, leadAutomationEnabled: false, webhookDeliveryEnabled: false, configurationLocked: false, paidActionsRestricted: false, actions: [] });
   expect((await management(page, root + "/publish", "POST", { expectedRevision: 1 })).status).toBe(200);
   const initial = await read();
   expect(initial.status).toBe(200);
   expect(initial.cacheControl).toContain("no-store");
-  expect(initial.body).toMatchObject({ latestWorkflowVersion: 0, canManage: true, deliveryEnabled: false, actions: [] });
+  expect(initial.body).toMatchObject({ latestWorkflowVersion: 0, canManage: true, deliveryEnabled: false, configurationLocked: false, paidActionsRestricted: false, actions: [] });
   expect((await management(page, "/" + foreignRoot + "/" + created.body!.summary.id, "GET", undefined, workflowPath)).status).toBe(403);
   const email = created.body!.definition.fields.find(field => field.kind === "email")!.id;
   const name = created.body!.definition.fields.find(field => field.kind === "shortText")!.id;

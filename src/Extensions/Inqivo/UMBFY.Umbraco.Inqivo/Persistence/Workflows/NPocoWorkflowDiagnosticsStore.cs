@@ -4,6 +4,7 @@ using UMBFY.Umbraco.Inqivo.Application.Workflows;
 using UMBFY.Umbraco.Inqivo.Domain.Forms;
 using UMBFY.Umbraco.Inqivo.Domain.Workflows;
 using UMBFY.Umbraco.Inqivo.Persistence.Dtos;
+using UMBFY.Umbraco.Inqivo.Licensing;
 using Umbraco.Cms.Infrastructure.Scoping;
 
 namespace UMBFY.Umbraco.Inqivo.Persistence.Workflows;
@@ -11,6 +12,8 @@ namespace UMBFY.Umbraco.Inqivo.Persistence.Workflows;
 /// <summary>Read-only, form-specific metadata projection. Never select visitor values, queue rows or lease tokens.</summary>
 internal sealed class NPocoWorkflowDiagnosticsStore(IScopeProvider scopeProvider, WorkflowActionCatalog catalog) : IWorkflowDiagnosticsStore
 {
+    // Limit definition decoding and SQL parameters on restricted plans, without returning an inaccurate total.
+    internal const int MaxRestrictedVersions = 128;
     private const string Executions = InqivoPersistenceConstants.WorkflowExecutionTableName;
     private const string Steps = InqivoPersistenceConstants.WorkflowStepTableName;
     private const string Workflows = InqivoPersistenceConstants.WorkflowVersionTableName;
@@ -31,7 +34,7 @@ w.versionNumber AS WorkflowVersionNumber, e.status AS Status, e.attemptCount AS 
 e.createdUtc AS CreatedUtc, e.updatedUtc AS UpdatedUtc, e.completedUtc AS CompletedUtc, e.failureCode AS FailureCode
 FROM {Executions} e {Parents}";
 
-    public FormResult<FormPage<WorkflowExecutionSummary>> List(FormSiteAccess access, Guid formId, WorkflowExecutionQuery query)
+    public FormResult<FormPage<WorkflowExecutionSummary>> List(FormSiteAccess access, Guid formId, WorkflowExecutionQuery query, WorkflowEntitlementAccess visibility)
     {
         CheckAccess(access);
         if (formId == Guid.Empty || !query.IsValid)
@@ -40,14 +43,22 @@ FROM {Executions} e {Parents}";
         if (scope.Database.ExecuteScalar<int>($"SELECT COUNT(*) FROM {Forms} WHERE id = @0 AND siteRootKey = @1", formId, access.SiteRootKey) != 1)
             return new(FormOperationStatus.NotFound);
         var sql = new Sql(SummarySelect, access.SiteRootKey, formId);
-        if (query.State is WorkflowRunState state)
-            sql.Append("AND e.status = @0", (int)state);
-        if (query.ExecutionId is Guid id)
-            sql.Append("AND e.id = @0", id);
-        if (query.From is DateOnly from)
-            sql.Append("AND e.createdUtc >= @0", from.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
-        if (query.Before is DateOnly before)
-            sql.Append("AND e.createdUtc < @0", before.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+        ApplyFilters(sql, query);
+        if (!visibility.AllPaid)
+        {
+            var allowed = ReadVisibleVersions(scope, access, formId, query, visibility);
+            if (allowed is null)
+                return new(FormOperationStatus.Conflict);
+            if (allowed.Length == 0)
+            {
+                scope.Complete();
+                return new(FormOperationStatus.Success, new(0, []));
+            }
+            // Use the verified immutable version IDs before calculating the page and total. No paid
+            // execution count/identifier, aliases, failure codes or page holes are exposed.
+            sql.Append("AND w.id IN (" + string.Join(", ", allowed.Select((_, index) => $"@{index}")) + ")",
+                allowed.Cast<object>().ToArray());
+        }
         sql.Append("ORDER BY e.createdUtc DESC, e.id DESC");
         Page<WorkflowExecutionListRow> page = scope.Database.Page<WorkflowExecutionListRow>(query.Page, query.PageSize, sql);
         var items = new List<WorkflowExecutionSummary>(page.Items.Count);
@@ -62,7 +73,7 @@ FROM {Executions} e {Parents}";
         return new(FormOperationStatus.Success, new(page.TotalItems, items));
     }
 
-    public FormResult<WorkflowExecutionDetail> Detail(FormSiteAccess access, Guid formId, Guid executionId)
+    public FormResult<WorkflowExecutionDetail> Detail(FormSiteAccess access, Guid formId, Guid executionId, WorkflowEntitlementAccess visibility)
     {
         CheckAccess(access);
         if (formId == Guid.Empty || executionId == Guid.Empty)
@@ -71,10 +82,6 @@ FROM {Executions} e {Parents}";
         WorkflowExecutionListRow? row = ReadSummary(scope, access, formId, executionId);
         if (row is null)
             return new(FormOperationStatus.NotFound);
-        WorkflowExecutionSummary? summary = Summary(row);
-        if (summary is null)
-            return new(FormOperationStatus.InvalidStoredDefinition);
-
         // Provider names can only come from the validated historical configuration and registered descriptor.
         // If it is unavailable, still show bounded checkpoint metadata with no arbitrary alias or stored text.
         InqivoWorkflowVersionDto? version = scope.Database.FirstOrDefault<InqivoWorkflowVersionDto>(new Sql(
@@ -87,6 +94,12 @@ FROM {Executions} e {Parents}";
             && form is not null && FormDefinitionValidator.Validate(publication.DisplayName, form, publishing: true).Count == 0
             && WorkflowDefinitionCodec.TryRead(version.SchemaVersion, version.DefinitionJson, form, catalog, out definition)
             && definition is not null;
+        // A known paid or undecodable execution ID must not disclose even its existence to a restricted plan.
+        if (!visibility.AllPaid && (!configurationAvailable || !visibility.Allows(definition!)))
+            return new(FormOperationStatus.NotFound);
+        WorkflowExecutionSummary? summary = Summary(row);
+        if (summary is null)
+            return new(FormOperationStatus.InvalidStoredDefinition);
 
         Page<InqivoWorkflowStepDto> page = scope.Database.Page<InqivoWorkflowStepDto>(1, WorkflowDefinitionCodec.MaxActions + 1,
             new Sql($@"SELECT st.* FROM {Steps} st INNER JOIN {Executions} e ON e.id = st.executionId
@@ -112,6 +125,8 @@ FROM {Executions} e {Parents}";
             if (configurationAvailable && definition!.Actions[index].Id != step.ActionId)
                 configurationAvailable = false;
         }
+        if (!visibility.AllPaid && !configurationAvailable)
+            return new(FormOperationStatus.NotFound);
         foreach (InqivoWorkflowStepDto step in page.Items)
         {
             string? alias = configurationAvailable ? definition!.Actions[step.StepNumber - 1].ProviderAlias : null;
@@ -120,6 +135,44 @@ FROM {Executions} e {Parents}";
         }
         scope.Complete();
         return new(FormOperationStatus.Success, new(summary, configurationAvailable, items));
+    }
+
+    private static void ApplyFilters(Sql sql, WorkflowExecutionQuery query)
+    {
+        if (query.State is WorkflowRunState state)
+            sql.Append("AND e.status = @0", (int)state);
+        if (query.ExecutionId is Guid id)
+            sql.Append("AND e.id = @0", id);
+        if (query.From is DateOnly from)
+            sql.Append("AND e.createdUtc >= @0", from.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+        if (query.Before is DateOnly before)
+            sql.Append("AND e.createdUtc < @0", before.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+    }
+
+    // Restrict by the exact form publication and execution relationship. Fetch only configurations
+    // associated with the requested filters, not visitor fields or execution contents. An exact
+    // execution-ID search is still available when a very large version history exceeds the bound.
+    private Guid[]? ReadVisibleVersions(IScope scope, FormSiteAccess access, Guid formId,
+        WorkflowExecutionQuery query, WorkflowEntitlementAccess visibility)
+    {
+        var sql = new Sql($@"SELECT w.id AS Id, w.schemaVersion AS WorkflowSchemaVersion, w.definitionJson AS WorkflowJson,
+v.schemaVersion AS FormSchemaVersion, v.definitionJson AS FormJson, v.displayName AS FormDisplayName
+FROM {Workflows} w INNER JOIN {Forms} f ON f.id = w.formId
+INNER JOIN {Versions} v ON v.id = w.formVersionId AND v.formId = f.id
+WHERE f.siteRootKey = @0 AND f.id = @1 AND EXISTS (
+SELECT 1 FROM {Executions} e INNER JOIN {Submissions} s ON s.id = e.submissionId
+WHERE e.workflowVersionId = w.id AND s.formId = f.id AND s.siteRootKey = f.siteRootKey AND s.formVersionId = v.id",
+            access.SiteRootKey, formId);
+        ApplyFilters(sql, query);
+        sql.Append(") ORDER BY w.id");
+        var versions = scope.Database.Page<WorkflowVisibilityRow>(1, MaxRestrictedVersions + 1, sql);
+        if (versions.TotalItems > MaxRestrictedVersions)
+            return null;
+        return versions.Items.Where(row => FormDefinitionCodec.TryRead(row.FormSchemaVersion, row.FormJson, out var form)
+                && form is not null && FormDefinitionValidator.Validate(row.FormDisplayName, form, publishing: true).Count == 0
+                && WorkflowDefinitionCodec.TryRead(row.WorkflowSchemaVersion, row.WorkflowJson, form, catalog, out var definition)
+                && definition is not null && visibility.Allows(definition))
+            .Select(row => row.Id).ToArray();
     }
 
     private static WorkflowExecutionListRow? ReadSummary(IScope scope, FormSiteAccess access, Guid formId, Guid id) =>
@@ -158,4 +211,14 @@ internal sealed class WorkflowExecutionListRow
     public DateTime UpdatedUtc { get; set; }
     public DateTime? CompletedUtc { get; set; }
     public int? FailureCode { get; set; }
+}
+
+internal sealed class WorkflowVisibilityRow
+{
+    public Guid Id { get; set; }
+    public int WorkflowSchemaVersion { get; set; }
+    public string WorkflowJson { get; set; } = string.Empty;
+    public int FormSchemaVersion { get; set; }
+    public string FormJson { get; set; } = string.Empty;
+    public string FormDisplayName { get; set; } = string.Empty;
 }

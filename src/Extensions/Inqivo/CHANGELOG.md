@@ -2,6 +2,8 @@
 
 ## Unreleased — V1 foundation (0.1.0-alpha.1)
 
+- INQ-09D.4: enforce workflow action entitlements in the designer and publish fence; retain and lock inaccessible mixed configurations, keep native email Free, and filter execution history before counting or paging. Reopen after renewal without any data deletion. No schema or payment changes.
+
 - INQ-09D.3: enforce Pro CRM access across ordinary APIs and backoffice; retain stored data on expiry, allow existing deletion-authorized exact privacy lookup and erasure without exposing CRM fields, and restore ordinary access on renewal. No schema or payment changes.
 
 - Keep runnable workflows in due order, isolate slow deliveries across sites and show empty picker results only after a search completes.

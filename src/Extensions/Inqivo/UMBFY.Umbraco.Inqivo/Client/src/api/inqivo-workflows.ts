@@ -10,7 +10,7 @@ export interface WorkflowAction { id: string; providerAlias: string; bindings: W
 export interface WorkflowDesigner {
   formId: string; siteRootKey: string; archived: boolean; formVersionId: string | null; formVersionNumber: number | null;
   latestWorkflowVersion: number; latestWorkflowFormVersionId: string | null; hasCurrentConfiguration: boolean;
-  canManage: boolean; fields: WorkflowField[]; providers: WorkflowProvider[]; actions: WorkflowAction[]; deliveryEnabled: boolean; leadAutomationEnabled: boolean; webhookDeliveryEnabled: boolean;
+  canManage: boolean; fields: WorkflowField[]; providers: WorkflowProvider[]; actions: WorkflowAction[]; deliveryEnabled: boolean; leadAutomationEnabled: boolean; webhookDeliveryEnabled: boolean; configurationLocked: boolean; paidActionsRestricted: boolean;
 }
 export interface WorkflowVersion { id: string; formVersionId: string; versionNumber: number }
 
@@ -76,7 +76,7 @@ function formPath(root: string, formId: string): string {
 export function workflowError(error: unknown): string {
   switch (error instanceof FormsError ? error.kind : "failed") {
     case "unauthorized": return "Your session has expired. Sign in again.";
-    case "forbidden": return "You do not have permission to access or manage workflows for this site.";
+    case "forbidden": return "You do not have permission or the applicable Inqivo Pro licence to access or manage workflows for this site.";
     case "invalid": return "Check the action types and field mappings. The workflow was not published.";
     case "conflict": return "The published form or workflow has changed, or the saved configuration is unavailable. Refresh before editing.";
     case "notFound": return "The form is unavailable or archived. Refresh to check its status.";

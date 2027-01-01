@@ -57,11 +57,13 @@ internal sealed class InqivoAnalytics(ISubmissionAccessResolver submissions, ILe
         if (actor is null)
             return new(null, null, null);
         InqivoEntitlementSnapshot licence = await entitlements.GetAsync(ct).ConfigureAwait(false);
-        if (!licence.Allows(InqivoFeatures.Analytics))
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        if (!licence.AllowsAt(InqivoFeatures.Analytics, now))
             return new(null, null, null);
-        // A custom analytics-only plan cannot disclose otherwise hidden CRM or workflow data.
-        return new(records, licence.Allows(InqivoFeatures.Crm) ? opportunities : null,
-            licence.Allows(InqivoFeatures.AdvancedWorkflows) ? diagnostics : null);
+        // The aggregate workflow query cannot separate mixed historical versions by entitlement.
+        // Do not disclose it on a custom partial plan; ordinary email diagnostics are still available.
+        return new(records, licence.AllowsAt(InqivoFeatures.Crm, now) ? opportunities : null,
+            WorkflowActionEntitlements.Access(licence, now).AllPaid ? diagnostics : null);
     }
 
     internal async Task<FormResult<AnalyticsSnapshot>> ReadAsync(Guid root, AnalyticsRange range, CancellationToken ct)
