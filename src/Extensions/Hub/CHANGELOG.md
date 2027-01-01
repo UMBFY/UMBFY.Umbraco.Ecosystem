@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Fixed
+
+- **Dashboard and Licences layout at narrower widths.** Their breakpoints measured the browser window instead of the
+  space beside the section tree, so at a window width of about 1100 to 1400px the installed packages table ran under
+  the Account card. The Hub's pages now use container queries: the side column moves below once the page is narrower
+  than 64rem, the packages table scrolls instead of overflowing, and package details stack below 45rem.
+
 ### Changed
 
 - **Package icons.** The Packages page, the Dashboard's installed packages and Settings show each package's
