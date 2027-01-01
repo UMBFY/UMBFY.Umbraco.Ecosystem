@@ -6,6 +6,10 @@ See [foundation validation](docs/FOUNDATION-VALIDATION.md) and [Overview validat
 
 Read the proposed [V1 implementation architecture and delivery contract](docs/V1-ARCHITECTURE.md) before starting INQ-01. It records module boundaries, workflow reliability, proposed data/API model, V1 commercial split, milestone acceptance and explicit owner decision gates. INQ-OD-01 confirms the existing ADR-0005 approach: standard Hub NuGet and Shared contracts, no Hub implementation types, and no portal connection required for free features. The [approved public Razor contract](docs/PUBLIC-FORMS.md) records INQ-04B. The [approved inbox read contract](docs/SUBMISSIONS-INBOX.md) records the explicit group and site access requirements. The [approved export contract](docs/SUBMISSIONS-EXPORT.md) records INQ-04C.2. The [approved manual erasure contract](docs/SUBMISSIONS-ERASURE.md) records INQ-04C.3. The [approved workflow persistence foundation](docs/WORKFLOW-PERSISTENCE.md) records INQ-05A/B/C. The [approved workflow designer contract](docs/WORKFLOW-DESIGNER.md) records INQ-06A. The [approved workflow diagnostics contract](docs/WORKFLOW-DIAGNOSTICS.md) records INQ-06B. The [approved lead persistence contract](docs/LEAD-PERSISTENCE.md) records INQ-07A. The [approved lead management contract](docs/LEAD-MANAGEMENT.md) records INQ-07B. Automated retention, other business action providers, future APIs and commercial capabilities remain gated.
 
+## Administrator access
+
+Umbraco's built-in Administrators group has all existing Inqivo operation permissions by default; no group GUID allowlists are required for its members. Native Inqivo section access and authorized whole-site-root Browse scope are still required. Other groups keep the explicit, independent grants documented below. This does not enable workflow delivery or change privacy confirmations. See the [owner decision in the V1 architecture](docs/V1-ARCHITECTURE.md).
+
 ## Product
 UMBFY Inqivo is an independent native Umbraco forms, submission workflows, contacts and business lead-management package.
 - NuGet identity: `UMBFY.Umbraco.Inqivo`

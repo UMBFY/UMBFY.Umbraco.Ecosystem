@@ -15,7 +15,7 @@ Only current published field IDs of the declared kinds are available. No literal
 
 ## Independent permissions
 
-Configure existing Umbraco group keys on the host. Empty lists grant nothing; any malformed entry or the empty GUID invalidates its allowlist. The existing native Inqivo section and whole-root Browse authorization are both mandatory on every request. Workflow view requires the explicit view grant; management requires BOTH view and management grants. A group with only management is denied. Native administrators, form editors and submission read/export/delete grants do not imply workflow access. The separate group-management UI/preferences work is deferred; this slice follows the already established explicit configured-group convention.
+Configure existing Umbraco group keys on the host for non-administrators. Empty lists grant nothing to them; any malformed entry or the empty GUID invalidates its allowlist. The existing native Inqivo section and whole-root Browse authorization are both mandatory on every request. Workflow view requires the view grant; management requires BOTH view and management grants. A non-administrator group with only management is denied. Native Administrators inherit both operation grants without host configuration per the [1 January 2027 owner decision](V1-ARCHITECTURE.md). Form editing and submission read/export/delete do not imply workflow access for other users. The separate group-management UI/preferences work is deferred; this slice follows the already established explicit configured-group convention.
 
 ```json
 {

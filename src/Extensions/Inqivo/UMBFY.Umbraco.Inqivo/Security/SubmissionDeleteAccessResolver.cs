@@ -9,7 +9,7 @@ internal interface ISubmissionDeleteAccessResolver
     Task<FormSiteAccess?> ResolveDeleteAsync(Guid root, CancellationToken ct);
 }
 
-/// <summary>Deletion is a separate explicit grant, never a consequence of inbox read or administrator access.</summary>
+/// <summary>Deletion is independent of inbox read for non-administrators; both require native scope.</summary>
 internal sealed class SubmissionDeleteAccessResolver(
     ISubmissionAccessResolver readAccess,
     IBackOfficeSecurityAccessor securityAccessor,
@@ -20,8 +20,7 @@ internal sealed class SubmissionDeleteAccessResolver(
     private bool CanDelete()
     {
         return readAccess.CanRead() && securityAccessor.BackOfficeSecurity?.CurrentUser is { } user
-            && SubmissionAccessResolver.HasConfiguredGroup(user.Groups.Select(group => group.Key),
-                configuration.GetSection(DeleteGroupKeysPath).GetChildren().Select(child => child.Value));
+            && InqivoOperationAccess.HasGrant(user, configuration, DeleteGroupKeysPath);
     }
 
     public async Task<FormSiteAccess?> ResolveDeleteAsync(Guid root, CancellationToken ct)

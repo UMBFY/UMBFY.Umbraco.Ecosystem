@@ -41,7 +41,7 @@ async function expectFullWidth(page: Page, view: Locator) {
   }
 }
 
-function scenarioEditor(seed: SeedManifest, scenario: "allowed" | "denied" | "formsOnly" | "readOnly" | "exportOnly") {
+function scenarioEditor(seed: SeedManifest, scenario: "allowed" | "denied" | "formsOnly" | "readOnly" | "exportOnly" | "administrator") {
   const editor = seed.inqivoEditors?.[scenario];
   const password = process.env.UMBFY_CI_INQIVO_EDITOR_PASSWORD;
   if (!editor?.email || !editor.key || !password)
@@ -71,7 +71,7 @@ test("Inqivo is published and anonymous status requests are rejected", async ({ 
   const seed = await readSeed();
   expect(seed.hostKind).toBe("validation-host-project-reference");
   expect(seed.umbracoChannel).toBe(process.env.UMBFY_CI_UMBRACO_CHANNEL);
-  expect(Object.keys(seed.inqivoEditors ?? {}).sort()).toEqual(["allowed", "denied", "exportOnly", "formsOnly", "readOnly"]);
+  expect(Object.keys(seed.inqivoEditors ?? {}).sort()).toEqual(["administrator", "allowed", "denied", "exportOnly", "formsOnly", "readOnly"]);
   const version = seed.packages.find(p => p.id === packageId)?.version.split("+")[0];
   expect(version).toBe("0.1.0-alpha.1");
   const manifest = await request.get("/App_Plugins/UMBFY.Inqivo/umbraco-package.json");
@@ -930,6 +930,65 @@ test("read-only group can read submissions but cannot export even via direct API
 });
 
 
+test("native administrator can create and edit workflows without configured operation grants", async ({ page }, testInfo) => {
+  const seed = await readSeed();
+  const workflowPath = "/umbraco/management/api/v1/umbfy/inqivo/workflows";
+  const leadPath = "/umbraco/management/api/v1/umbfy/inqivo/leads";
+  await login(page, scenarioEditor(seed, "administrator"));
+  expect((await readStatus(page)).status).toBe(200);
+  const created = await management<FormDraft>(page, "/" + seed.homeKey, "POST", {
+    displayName: "Administrator workflow regression", templateKey: "contact",
+  });
+  expect(created.status).toBe(201);
+  const site = "/" + seed.homeKey;
+  const root = site + "/" + created.body!.summary.id;
+  expect((await management(page, root + "/publish", "POST", { expectedRevision: 1 })).status).toBe(200);
+  const read = () => management<{ latestWorkflowVersion: number; canManage: boolean; actions: unknown[] }>(page, root, "GET", undefined, workflowPath);
+  expect((await read()).body).toMatchObject({ canManage: true, latestWorkflowVersion: 0, actions: [] });
+  expect((await management(page, root + "/executions", "GET", undefined, workflowPath)).status).toBe(200);
+  expect((await management(page, site, "GET", undefined, inboxPath)).status).toBe(200);
+  expect((await management(page, site + "/export-access", "GET", undefined, inboxPath)).body).toEqual({ allowed: true });
+  expect((await management(page, site + "/delete-access", "GET", undefined, inboxPath)).body).toEqual({ allowed: true });
+  expect((await management(page, site + "/access", "GET", undefined, leadPath)).body).toEqual({
+    canManage: true, canDelete: true, canReadSubmissions: true,
+  });
+
+  const email = created.body!.definition.fields.find(field => field.kind === "email")!.id;
+  const name = created.body!.definition.fields.find(field => field.kind === "shortText")!.id;
+  await page.goto(formsViewPath + root);
+  await page.getByTestId("inqivo-form-tabs").getByRole("button", { name: "Workflows", exact: true }).click();
+  const designer = page.getByTestId("inqivo-workflow-designer");
+  const add = designer.getByRole("button", { name: "Add workflow action", exact: true });
+  await expect(add).toBeEnabled();
+  await add.click();
+  const modal = page.locator("umbfy-inqivo-workflow-action-modal");
+  await modal.getByLabel("Action type").selectOption("confirmation-email");
+  await modal.getByLabel("Map recipient").selectOption(email);
+  await modal.getByRole("button", { name: "Apply action", exact: true }).click();
+  await expect(modal).toHaveCount(0);
+  const publish = designer.locator('uui-button[label="Publish workflow"]');
+  const confirm = page.locator("umb-confirm-modal");
+  await expect(publish).toBeEnabled();
+  await publish.click();
+  await confirm.getByRole("button", { name: "Publish workflow", exact: true }).click();
+  await expect(designer).toContainText("Workflow v1 published");
+
+  const edit = designer.getByTestId("inqivo-workflow-action").locator('uui-button[label="Edit action"]');
+  await expect(edit).toBeEnabled();
+  await edit.click();
+  await modal.getByLabel("Map name").selectOption(name);
+  await capture(page, testInfo, "administrator-edit-workflow");
+  await modal.getByRole("button", { name: "Apply action", exact: true }).click();
+  await expect(modal).toHaveCount(0);
+  await expect(publish).toBeEnabled();
+  await publish.click();
+  await confirm.getByRole("button", { name: "Publish workflow", exact: true }).click();
+  await expect(designer).toContainText("Workflow v2 published");
+  expect((await read()).body).toMatchObject({ canManage: true, latestWorkflowVersion: 2, actions: [{ providerAlias: "confirmation-email" }] });
+  expect((await management(page, "/00000000-0000-0000-0000-000000000001/" + created.body!.summary.id, "GET", undefined, workflowPath)).status).toBe(403);
+  await capture(page, testInfo, "administrator-workflow-published");
+});
+
 test("workflow designer scopes permissions, maps ordered actions in a sidebar and requires confirmation", async ({ page, browser }, testInfo) => {
   const seed = await readSeed();
   const workflowPath = "/umbraco/management/api/v1/umbfy/inqivo/workflows";
@@ -1180,6 +1239,7 @@ test("lead management independently authorizes view, edit and confirmed privacy 
   const eligible = assignees.body!.items;
   const self = seed.inqivoEditors!.allowed.key;
   expect(eligible.some(user => user.key.toLowerCase() === self.toLowerCase())).toBe(true);
+  expect(eligible.some(user => user.key.toLowerCase() === seed.inqivoEditors!.administrator.key.toLowerCase())).toBe(true);
   expect(eligible.some(user => user.key.toLowerCase() === seed.inqivoEditors!.readOnly.key.toLowerCase())).toBe(false);
   await sidebar.getByRole("button", { name: "Select assignee", exact: true }).click();
   const picker = page.getByTestId("inqivo-lead-assignee-picker");

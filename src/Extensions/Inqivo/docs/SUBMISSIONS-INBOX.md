@@ -1,10 +1,10 @@
 # INQ-04C.1 — Read-only submissions inbox
 
-**Owner decision (30 December 2026, INQ-OD-02/04 continuation, issue #306):** the owner approved starting the proposed scoped inbox and privacy policy. Backoffice read requires an explicit configured user-group GUID allowlist as well as native Inqivo section and whole-site-root Browse access. No automatic grant or administrator bypass. Export is a separate follow-up (04C.2) with independent permission, bounded rows and formula-safe CSV; no export endpoint, status mutation, deletion, retention, new data table or licence change in this slice.
+**Owner decision (30 December 2026, INQ-OD-02/04 continuation, issue #306):** the owner approved starting the proposed scoped inbox and privacy policy. Backoffice read requires an explicit configured user-group GUID allowlist as well as native Inqivo section and whole-site-root Browse access. For non-administrators, no automatic grant. The owner’s 1 January 2027 [administrator-access decision](V1-ARCHITECTURE.md) supersedes the original requirement for admin operation allowlists; native section and root authorization still apply. Export is a separate follow-up (04C.2) with independent permission, bounded rows and formula-safe CSV; no export endpoint, status mutation, deletion, retention, new data table or licence change in this slice.
 
 ## Configure read access
 
-Set the following host configuration with the actual GUID keys of existing Umbraco user groups that should be able to read submission details. Section permission and effective native site-root access must also be granted to those users independently. The package never creates/grants a group. Empty, absent or malformed configuration fails closed, including admin users. Membership and site authorization are evaluated on each operation.
+Set the following host configuration with the actual GUID keys of existing Umbraco user groups that should be able to read submission details. Section permission and effective native site-root access must also be granted to those users independently. The package never creates/grants a group. Empty, absent or malformed configuration fails closed for non-administrators. Native Administrators inherit the read grant without configuration, but still require native section and site-root authorization. Membership and site authorization are evaluated on each operation.
 
 ```json
 {

@@ -4,7 +4,7 @@
 
 ## Authorization and operations
 
-The current authenticated backoffice actor must have the existing submissions read grant, native Inqivo section and whole-site-root Browse authorization, plus membership in an explicitly configured deletion group. No implicit grant, administrator bypass or inheritance from the export grant. Configure group GUIDs in addition to the existing read/export settings:
+The current authenticated backoffice actor must have the submissions read and independent deletion grants, native Inqivo section and whole-site-root Browse authorization. Non-administrators need both configured groups; export does not imply erasure. Native Administrators inherit both operation grants per the [1 January 2027 owner decision](V1-ARCHITECTURE.md), while the same native scope and explicit confirmation are required. Configure group GUIDs in addition to the existing read/export settings:
 
 ```json
 {
@@ -18,7 +18,7 @@ The current authenticated backoffice actor must have the existing submissions re
 }
 ```
 
-An absent or empty allowlist denies deletion and history. Authorized readers can check GET `{root}/delete-access`. The authenticated, no-store management API accepts POST `{root}/{submissionId}/erase` with JSON `{"formId":"<guid>","confirmed":true}`. The server checks scope and permission, validates confirmation and matches the actual submission, form and published version; archived forms are supported. Success returns 204, malformed/ unconfirmed requests 400, unauthorized site or operation 403, unknown or mismatched target 404, and inconsistent erasure state 409. There is no public, bulk or scheduled deletion route. A native destructive confirmation in the detail sidebar explicitly warns that deletion cannot be undone. Site-scoped, paginated GET `{root}/deletion-history` requires the same deletion access; only event ID, actor key and UTC deletion time are returned.
+An absent or empty allowlist denies deletion and history for non-administrators. Authorized readers can check GET `{root}/delete-access`. The authenticated, no-store management API accepts POST `{root}/{submissionId}/erase` with JSON `{"formId":"<guid>","confirmed":true}`. The server checks scope and permission, validates confirmation and matches the actual submission, form and published version; archived forms are supported. Success returns 204, malformed/ unconfirmed requests 400, unauthorized site or operation 403, unknown or mismatched target 404, and inconsistent erasure state 409. There is no public, bulk or scheduled deletion route. A native destructive confirmation in the detail sidebar explicitly warns that deletion cannot be undone. Site-scoped, paginated GET `{root}/deletion-history` requires the same deletion access; only event ID, actor key and UTC deletion time are returned.
 
 ## Transaction and replay protection
 

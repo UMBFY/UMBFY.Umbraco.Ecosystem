@@ -12,7 +12,7 @@ internal interface ILeadAccessResolver
     Task<FormSiteAccess?> ResolveAsync(Guid root, LeadGrant grant, CancellationToken ct);
 }
 
-/// <summary>Independent explicit grants; native section and entire site-root Browse access are also required.</summary>
+/// <summary>Independent grants for non-administrators; native section and entire site-root Browse access remain required.</summary>
 internal sealed class LeadAccessResolver(
     IBackOfficeSecurityAccessor securityAccessor, IConfiguration configuration, IFormSiteAccessResolver roots) : ILeadAccessResolver
 {
@@ -25,8 +25,7 @@ internal sealed class LeadAccessResolver(
         var security = securityAccessor.BackOfficeSecurity;
         return FormSiteAccessResolver.HasSectionAccess(security)
             && security!.CurrentUser is { } user
-            && SubmissionAccessResolver.HasConfiguredGroup(user.Groups.Select(group => group.Key),
-                configuration.GetSection(path).GetChildren().Select(child => child.Value));
+            && InqivoOperationAccess.HasGrant(user, configuration, path);
     }
 
     public bool CanView() => HasGrant(ViewGroupKeysPath);

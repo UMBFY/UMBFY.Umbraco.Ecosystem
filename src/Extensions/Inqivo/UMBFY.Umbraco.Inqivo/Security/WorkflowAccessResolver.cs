@@ -10,7 +10,7 @@ internal interface IWorkflowAccessResolver
     Task<FormSiteAccess?> ResolveManageAsync(Guid root, CancellationToken ct);
 }
 
-/// <summary>Separate workflow grants; neither form editing, submission access, nor administration grants them.</summary>
+/// <summary>Separate workflow grants for non-administrators; neither form editing nor submission access grants them.</summary>
 internal sealed class WorkflowAccessResolver(
     IBackOfficeSecurityAccessor securityAccessor, IConfiguration configuration, IFormSiteAccessResolver roots) : IWorkflowAccessResolver
 {
@@ -22,8 +22,7 @@ internal sealed class WorkflowAccessResolver(
         var security = securityAccessor.BackOfficeSecurity;
         return FormSiteAccessResolver.HasSectionAccess(security)
             && security!.CurrentUser is { } user
-            && SubmissionAccessResolver.HasConfiguredGroup(user.Groups.Select(group => group.Key),
-                configuration.GetSection(path).GetChildren().Select(child => child.Value));
+            && InqivoOperationAccess.HasGrant(user, configuration, path);
     }
 
     private bool Allowed(bool manage) => HasGrant(ViewGroupKeysPath) && (!manage || HasGrant(ManageGroupKeysPath));

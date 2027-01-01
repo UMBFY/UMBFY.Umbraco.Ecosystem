@@ -4,7 +4,7 @@ Owner approval: INQ-07B (issue #309), extending INQ-OD-02 and INQ-07A. No new da
 
 ## Authorization
 
-Every operation requires an authenticated approved, unlocked Umbraco backoffice user, the native Inqivo section, whole-root start-node scope and native Browse access, plus explicitly configured group grants. These follow the existing deny-by-default host allowlist convention (no implicit administrator, Forms or submission access). Management and deletion each require lead view plus their respective independent grant; neither implies the other.
+Every operation requires an authenticated approved, unlocked Umbraco backoffice user, the native Inqivo section, whole-root start-node scope and native Browse access, plus the appropriate operation grants. Native Administrators inherit all existing grants without configuration per the [1 January 2027 owner decision](V1-ARCHITECTURE.md); other groups follow the existing deny-by-default host allowlist convention (no implicit Forms or submission access). Management and deletion each require lead view plus their respective independent grant; neither implies the other.
 
 | Host configuration path | Purpose |
 | --- | --- |
@@ -12,7 +12,7 @@ Every operation requires an authenticated approved, unlocked Umbraco backoffice 
 | `UMBFY:Inqivo:Leads:ManageGroupKeys` | Create/update contacts/leads, explicitly change status, associate/detach submissions (also requires submission read) |
 | `UMBFY:Inqivo:Leads:DeleteGroupKeys` | Confirmed manual deletion of a contact or lead |
 
-Each is an array of actual user-group GUID strings, as in the existing workflow and submission grants. Empty/malformed arrays deny access. No new settings UI changes the allowlists. Associated submission metadata and link/unlink require the **independent existing submission read grant**; a lead view/manage/delete grant never exposes response values or consent data, or authorizes submission deletion or export. Site lists are filtered by server-resolved scope and view grant.
+Each is an array of actual user-group GUID strings, as in the existing workflow and submission grants. Empty/malformed arrays deny access for non-administrators. No new settings UI changes the allowlists. Associated submission metadata and link/unlink require the **independent existing submission read grant**; a lead view/manage/delete grant never exposes response values or consent data, or authorizes submission deletion or export. Site lists are filtered by server-resolved scope and view grant.
 
 ## Management contract
 
