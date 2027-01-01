@@ -26,13 +26,33 @@ concurrency:
 jobs:
   inqivo-browser:
     if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
-    name: Inqivo browser / Umbraco ${{ matrix.channel }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
+    name: Inqivo browser / Umbraco ${{ matrix.channel }}${{ matrix.job_suffix }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        channel: ['17', '18']
+        include:
+          - channel: '17'
+            runner: ubuntu-latest
+            job_suffix: ''
+            artifact_suffix: ''
+            deployment_only: false
+          - channel: '18'
+            runner: ubuntu-latest
+            job_suffix: ''
+            artifact_suffix: ''
+            deployment_only: false
+          - channel: '17'
+            runner: windows-latest
+            job_suffix: ' / Windows deployment'
+            artifact_suffix: '-windows-deployment'
+            deployment_only: true
+          - channel: '18'
+            runner: windows-latest
+            job_suffix: ' / Windows deployment'
+            artifact_suffix: '-windows-deployment'
+            deployment_only: true
     steps:
       - uses: actions/checkout@v4
         with:
@@ -76,14 +96,16 @@ jobs:
           dotnet restore $hostProject "-p:UmbracoChannel=$channel" -p:IncludeInqivoPreview=true
           if ($LASTEXITCODE -ne 0) { throw "Inqivo validation host restore failed ($LASTEXITCODE)." }
           Copy-Item -LiteralPath "src/Platform/UMBFY.Umbraco.Web/packages.inqivo.$channel.lock.json" -Destination $locks
-      - name: Run Inqivo on fresh disposable SQLite host
+      - name: Run Inqivo on fresh disposable SQLite host and validate restart
         shell: pwsh
-        run: ./scripts/ci/Invoke-InqivoBrowserValidation.ps1 -Channel '${{ matrix.channel }}' -EvidenceDirectory (Join-Path $env:RUNNER_TEMP 'inqivo-evidence')
+        run: |
+          $deploymentOnly = '${{ matrix.deployment_only }}' -eq 'true'
+          ./scripts/ci/Invoke-InqivoBrowserValidation.ps1 -Channel '${{ matrix.channel }}' -EvidenceDirectory (Join-Path $env:RUNNER_TEMP 'inqivo-evidence') -DeploymentSmokeOnly:$deploymentOnly
       - name: Upload browser evidence
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: inqivo-browser-umbraco-${{ matrix.channel }}
+          name: inqivo-browser-umbraco-${{ matrix.channel }}${{ matrix.artifact_suffix }}
           path: |
             ${{ runner.temp }}/inqivo-evidence/locks/
             ${{ runner.temp }}/inqivo-evidence/screenshots/

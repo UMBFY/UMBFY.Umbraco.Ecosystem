@@ -26,6 +26,12 @@ The parent and peer are separate processes using TestServer and the actual persi
 
 For a disposable production-like Linux and Windows/IIS installation: provision a shared supported database and protected, ACL-restricted, durable Data Protection key ring with the same application identity on all nodes; verify proxy forwarding, no-store/cache bypass and route/antiforgery behavior. Submit synthetic forms alternating between nodes and restart one node while only test workflow actions are enabled. Verify leases, terminal unknown external-dispatch behavior, and erasure against the shared records. Do not configure live recipients, endpoints or signing keys. Record OS/host/channel/provider, observed results and any limitations before promotion.
 
+## INQ-09C — published-host restart and operational readiness
+
+Extend the browser workflow to U17/U18 on Linux and Windows with a fresh published project-reference Kestrel/SQLite fixture. The Linux jobs retain the full browser suite; both platforms run the dedicated restart smoke, sharing the database, private disposable key ring, URL and published app across two successive actual processes. Validate retained publication, pre-restart protected requests, no duplicate receipts, no-store, anonymous denial and static assets. External workflow execution remains explicitly off.
+
+See the [operations runbook](OPERATIONS.md) for preflight, controlled upgrades and rollback, backup/restore and ambiguous-dispatch reconciliation, permission safeguards, diagnostics, manual privacy and uninstall guidance. Review the same-commit browser evidence. Actual IIS, real load balancer, proxy/TLS controls, SQL Server browser and clean packaged NuGet installations remain separate gates; use the runbook's manual acceptance record, not simulated evidence.
+
 ## Gates before promotion to develop
 
 | Gate | Required evidence | Current scope / remaining work |
@@ -36,8 +42,8 @@ For a disposable production-like Linux and Windows/IIS installation: provision a
 | Accessibility and UX | Keyboard-only form, editor, sidebar, picker and analytics journeys; screen-reader/contrast, 390px and desktop actual screenshots | Public form keyboard and label regression in 09A; broader manual backoffice accessibility review outstanding. |
 | Multi-node | Two independent hosts sharing database and Data Protection key ring, simultaneously claim/expire leases, restart and fenced dispatch, no duplicate unsafe sends | 09B adds independent-process TestServer coverage to the U17/U18 and SQLite/SQL Server matrix; inspect actual CI results. Real load-balanced Linux/Windows deployment evidence remains separate. |
 | Clean package | Standard published Shared/Hub dependencies, no project references, no Node at consumer install; restore/install/restart, U17/U18, both providers; Razor and static web assets | Blocked by non-packable status and owner-approved release/distribution decision. Preview host explicitly not packaged-NuGet evidence. |
-| OS runtime | Linux and supported Windows/IIS deployment, trusted proxy/forwarding and request limits, shared key ring, no-store/cache bypass | Linux CI is not IIS validation; use isolated non-production hosts and synthetic data. |
-| Operations | Consumer installation/configuration/upgrade, backup/restore, diagnostics, opt-in worker/site/provider safeguards, failure recovery, retention/uninstall instructions | Feature contracts exist; consolidate runbook and review retention policy separately. |
+| OS runtime | Linux and supported Windows/IIS deployment, trusted proxy/forwarding and request limits, shared key ring, no-store/cache bypass | 09C adds published Linux/Windows Kestrel restart smoke; actual IIS, proxy/TLS and load-balanced deployment are still outstanding. |
+| Operations | Consumer installation/configuration/upgrade, backup/restore, diagnostics, opt-in worker/site/provider safeguards, failure recovery, retention/uninstall instructions | 09C consolidates the operations runbook; real backup/restore and uninstall rehearsal and owner retention decision remain outstanding. |
 | Commercial | Approved free/Pro capability catalogue, downgrade and offline licensing behavior, dependency publication order, Marketplace and NuGet metadata/legal copy | Owner decision INQ-OD-03 required. No licensing or publishing in this PR. |
 
 ## Remaining owner decisions
