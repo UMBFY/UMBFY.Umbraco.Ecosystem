@@ -1,12 +1,13 @@
 import { html, css, customElement } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import type { ManifestSection, UmbSectionElement } from "@umbraco-cms/backoffice/section";
-import { INQIVO_OVERVIEW_PATH, INQIVO_FORMS_PATH, INQIVO_SUBMISSIONS_PATH, INQIVO_LEADS_PATH } from "../constants.js";
+import { INQIVO_OVERVIEW_PATH, INQIVO_FORMS_PATH, INQIVO_SUBMISSIONS_PATH, INQIVO_LEADS_PATH, INQIVO_ANALYTICS_PATH } from "../constants.js";
 import InqivoFormsElement from "./inqivo-forms.element.js";
 import InqivoFormEditorElement from "./inqivo-form-editor.element.js";
 import { formLocation } from "./inqivo-form-route.js";
 import "./inqivo-form-navigation.element.js";
 import InqivoLeadsElement from "./inqivo-leads.element.js";
+import InqivoAnalyticsElement from "./inqivo-analytics.element.js";
 import InqivoOverviewElement from "./inqivo-overview.element.js";
 
 @customElement("umbfy-inqivo-section")
@@ -28,6 +29,7 @@ export class InqivoSectionElement extends UmbLitElement implements UmbSectionEle
     },
     { path: INQIVO_FORMS_PATH, component: InqivoFormsElement },
     { path: INQIVO_LEADS_PATH, component: InqivoLeadsElement },
+    { path: INQIVO_ANALYTICS_PATH, component: InqivoAnalyticsElement },
     // Old bookmarks open the form collection, not an unscoped record inbox.
     { path: INQIVO_SUBMISSIONS_PATH, redirectTo: INQIVO_FORMS_PATH },
     { path: "", component: InqivoOverviewElement },

@@ -10,5 +10,6 @@ export const INQIVO_WORKFLOW_EXECUTION_MODAL_ALIAS = "UMBFY.Inqivo.Modal.Workflo
 export const INQIVO_FORM_PICKER_UI_ALIAS = "UMBFY.Inqivo.PropertyEditorUi.FormPicker";
 export const INQIVO_FORM_PICKER_MODAL_ALIAS = "UMBFY.Inqivo.Modal.FormPicker";
 export const INQIVO_LEADS_PATH = "view/leads";
+export const INQIVO_ANALYTICS_PATH = "view/analytics";
 export const INQIVO_LEAD_ASSIGNEE_MODAL_ALIAS = "umbfyInqivo.Modal.LeadAssignee";
 export const INQIVO_LEAD_RECORD_MODAL_ALIAS = "UMBFY.Inqivo.Modal.LeadRecord";

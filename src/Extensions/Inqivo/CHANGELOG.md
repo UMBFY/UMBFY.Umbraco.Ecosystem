@@ -2,6 +2,8 @@
 
 ## Unreleased — V1 foundation (0.1.0-alpha.1)
 
+- INQ-08G: read-only site-scoped analytics with UTC date filter (up to 90 days), daily retained submission counts, current pipeline/overdue follow-up for leads created in the period and current execution outcomes. Enforce independent existing submission, lead and diagnostics view grants; native administrators retain full access within native site scope. No tracking, personal data, conversion metric, schema, licensing or retention changes.
+
 - INQ-08F: add signed, metadata-only webhook delivery for explicitly allowlisted sites; host owns the HTTPS destination and signing key. Validate and pin public IPv4 DNS results, disallow redirects, proxies, URL credentials and field mappings, and reserve each dispatch durably before sending. Non-success or abandoned attempts are terminal unknown; no automatic repeat, response body storage, schema, permission, licensing or retention changes.
 
 - Fix administrator access: native Umbraco Administrators inherit all existing Inqivo operation grants (workflows and diagnostics, records/export/erasure, CRM view/manage/delete and assignment eligibility) without separate configuration. Active authenticated identity, native Inqivo section, live-root Browse scope, validation and destructive confirmation still apply. Non-administrator allowlists remain independent and fail closed. No schema or delivery changes.

@@ -1,10 +1,12 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using UMBFY.Umbraco.Inqivo.Application.Analytics;
 using UMBFY.Umbraco.Inqivo.Application.Forms;
 using UMBFY.Umbraco.Inqivo.Application.Leads;
 using UMBFY.Umbraco.Inqivo.Application.Submissions;
 using UMBFY.Umbraco.Inqivo.Application.Workflows;
 using UMBFY.Umbraco.Inqivo.Domain.Workflows;
+using UMBFY.Umbraco.Inqivo.Persistence.Analytics;
 using UMBFY.Umbraco.Inqivo.Persistence.Forms;
 using UMBFY.Umbraco.Inqivo.Persistence.Leads;
 using UMBFY.Umbraco.Inqivo.Persistence.Submissions;
@@ -55,6 +57,8 @@ public sealed class InqivoComposer : IComposer
         builder.Services.TryAddScoped<IWorkflowDiagnosticsAccessResolver, WorkflowDiagnosticsAccessResolver>();
         builder.Services.TryAddScoped<IWorkflowDiagnosticsStore, NPocoWorkflowDiagnosticsStore>();
         builder.Services.TryAddScoped<WorkflowDiagnostics>();
+        builder.Services.TryAddScoped<IAnalyticsStore, NPocoAnalyticsStore>();
+        builder.Services.TryAddScoped<InqivoAnalytics>();
         builder.Services.TryAddScoped<ISubmissionStore, NPocoSubmissionStore>();
         builder.Services.TryAddScoped<ISubmissionAccessResolver, SubmissionAccessResolver>();
         builder.Services.TryAddScoped<ISubmissionInboxStore, NPocoSubmissionInboxStore>();
