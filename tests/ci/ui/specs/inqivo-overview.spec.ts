@@ -937,8 +937,8 @@ test("workflow designer scopes permissions, maps ordered actions in a sidebar an
   const created = await management<FormDraft>(page, "/" + seed.homeKey, "POST", { displayName: "Workflow designer demo", templateKey: "contact" });
   expect(created.status).toBe(201);
   const root = "/" + seed.homeKey + "/" + created.body!.summary.id;
-  const read = () => management<{ formVersionId: string | null; latestWorkflowVersion: number; canManage: boolean; deliveryEnabled: boolean; actions: Array<{ providerAlias: string }> }>(page, root, "GET", undefined, workflowPath);
-  expect((await read()).body).toMatchObject({ formVersionId: null, canManage: true, deliveryEnabled: false, actions: [] });
+  const read = () => management<{ formVersionId: string | null; latestWorkflowVersion: number; canManage: boolean; deliveryEnabled: boolean; leadAutomationEnabled: boolean; actions: Array<{ providerAlias: string }> }>(page, root, "GET", undefined, workflowPath);
+  expect((await read()).body).toMatchObject({ formVersionId: null, canManage: true, deliveryEnabled: false, leadAutomationEnabled: false, actions: [] });
   expect((await management(page, root + "/publish", "POST", { expectedRevision: 1 })).status).toBe(200);
   const initial = await read();
   expect(initial.status).toBe(200);
@@ -951,6 +951,7 @@ test("workflow designer scopes permissions, maps ordered actions in a sidebar an
   await page.getByTestId("inqivo-form-tabs").getByRole("button", { name: "Workflows", exact: true }).click();
   const designer = page.getByTestId("inqivo-workflow-designer");
   await expect(designer).toContainText("Delivery disabled");
+  await expect(designer).toContainText("Lead automation disabled.");
   const add = designer.getByRole("button", { name: "Add workflow action", exact: true });
   await expect(add).toBeEnabled();
   await add.click();
@@ -970,6 +971,7 @@ test("workflow designer scopes permissions, maps ordered actions in a sidebar an
   await expect(modal).toHaveCount(0);
   await add.click();
   await modal.getByLabel("Action type").selectOption("create-lead");
+  await expect(modal).toContainText("Message mapping is reserved and not copied.");
   await modal.getByLabel("Map name").selectOption(name);
   await expect(apply).toBeEnabled();
   await apply.click();

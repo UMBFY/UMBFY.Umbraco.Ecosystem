@@ -9,6 +9,9 @@ namespace UMBFY.Umbraco.Inqivo.Persistence.Dtos;
 [ExplicitColumns]
 public sealed class InqivoLeadDto
 {
+    // Populated by authorized detail reads; not a persisted column.
+    internal bool SourceOwned { get; set; }
+
     [Column("id")]
     [PrimaryKeyColumn(AutoIncrement = false, Name = "PK_umbfyInqivoLead")]
     public Guid Id { get; set; }

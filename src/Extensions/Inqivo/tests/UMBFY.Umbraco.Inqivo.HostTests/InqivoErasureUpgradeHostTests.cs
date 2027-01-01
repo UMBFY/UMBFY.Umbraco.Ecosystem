@@ -41,6 +41,7 @@ public sealed class InqivoErasureUpgradeHostTests(InqivoMigrationHost host) : IC
         };
         using (IScope before = host.Get<IScopeProvider>().CreateScope())
         {
+            before.Database.Execute("DROP TABLE umbfyInqivoWorkflowLeadOrigin");
             before.Database.Execute("DROP TABLE umbfyInqivoLeadNote");
             before.Database.Execute("DROP TABLE umbfyInqivoLeadWork");
             before.Database.Execute("DROP TABLE umbfyInqivoLeadErasure");

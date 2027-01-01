@@ -43,7 +43,7 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         Assert.Equal(host.UsesSqlServer, scope.Database.DatabaseType != DatabaseType.SQLite);
         string[] tables = [.. scope.SqlContext.SqlSyntax.GetTablesInSchema(scope.Database)];
         Assert.Equal(
-            new[] { "umbfyInqivoConsent", "umbfyInqivoContact", "umbfyInqivoForm", "umbfyInqivoFormVersion", "umbfyInqivoLead", "umbfyInqivoLeadActivity", "umbfyInqivoLeadErasure", "umbfyInqivoLeadNote", "umbfyInqivoLeadSubmission", "umbfyInqivoLeadWork", "umbfyInqivoSubmission", "umbfyInqivoSubmissionErasure", "umbfyInqivoWorkflowExecution", "umbfyInqivoWorkflowOutbox", "umbfyInqivoWorkflowStep", "umbfyInqivoWorkflowVersion" },
+            new[] { "umbfyInqivoConsent", "umbfyInqivoContact", "umbfyInqivoForm", "umbfyInqivoFormVersion", "umbfyInqivoLead", "umbfyInqivoLeadActivity", "umbfyInqivoLeadErasure", "umbfyInqivoLeadNote", "umbfyInqivoLeadSubmission", "umbfyInqivoLeadWork", "umbfyInqivoSubmission", "umbfyInqivoSubmissionErasure", "umbfyInqivoWorkflowExecution", "umbfyInqivoWorkflowLeadOrigin", "umbfyInqivoWorkflowOutbox", "umbfyInqivoWorkflowStep", "umbfyInqivoWorkflowVersion" },
             tables.Where(t => t.StartsWith("umbfyInqivo", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal));
     }
 
@@ -2189,6 +2189,271 @@ WHERE s.formId = @0 AND e.attemptCount = 0 AND e.status = 0 AND q.leaseToken IS 
             new(Guid.NewGuid(), "confirmation-email", [new("recipient", email.Id)]),
         ]);
         var catalog = new WorkflowActionCatalog([new ConfirmationEmailWorkflowDescriptor(), new NotificationEmailWorkflowDescriptor()]);
+        var configurations = new NPocoWorkflowConfigurationStore(host.Get<IScopeProvider>(), catalog);
+        WorkflowVersionSummary version = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, definition));
+        var accepts = new NPocoSubmissionStore(host.Get<IScopeProvider>(), catalog);
+        SubmissionReceipt receipt = Assert.IsType<SubmissionReceipt>(accepts.Accept(new(access.SiteRootKey), attempt).Receipt);
+        Guid executionId = AssertQueuedWorkflow(receipt, version.Id, definition);
+        return new(access, attempt, definition, version, receipt, executionId, catalog);
+    }
+
+    [Fact]
+    public async Task WorkflowLead_OptIn_UsesHistoricalMappings_AndCreatesOneSourceOwnedPair()
+    {
+        var type = new ContentType(host.Get<IShortStringHelper>(), Constants.System.Root)
+        {
+            Key = Guid.NewGuid(), Alias = "inqivoLeadFlow" + Guid.NewGuid().ToString("N"),
+            Name = "Lead automation root", AllowedAsRoot = true,
+        };
+        Assert.True((await host.Get<IContentTypeService>().CreateAsync(type, Constants.Security.SuperUserKey)).Success);
+        IContent root = host.Get<IContentService>().Create("Lead automation site", Constants.System.Root, type.Alias);
+        Assert.True(host.Get<IContentService>().Save(root).Success);
+        QueuedWorkflow queued = CreateLeadWorkflow(root.Key);
+        var engine = NewEngine(queued, new ManualWorkflowClock(queued.Receipt.AcceptedUtc));
+        var config = LeadConfiguration(root.Key, enabled: false);
+        var automation = new WorkflowLeadAutomation(config);
+        var cycle = new WorkflowProcessorCycle(host.Get<IRuntimeState>(), host.Get<IEntityService>(), engine, new(queued.Catalog, []), leads: automation);
+        Assert.Equal(WorkflowProcessResult.NoWork, (await cycle.RunOneAsync(root.Key, 1, default)).Result);
+        Assert.Null(ReadOrigin(queued.Receipt.Id));
+        Assert.Equal(0, ReadWorkflowExecution(queued.ExecutionId).AttemptCount);
+        config[$"{WorkflowLeadPolicy.Path}:{root.Key:D}:Enabled"] = "true";
+        Assert.Equal(WorkflowProcessResult.NoWork, (await cycle.RunOneAsync(Guid.NewGuid(), 1, default)).Result);
+        var store = new NPocoLeadStore(host.Get<IScopeProvider>());
+        var independent = Success(store.CreateContact(queued.Access, "Independent", "visitor@example.invalid", null));
+        Assert.Equal(WorkflowProcessResult.Advanced, (await cycle.RunOneAsync(root.Key, 1, default)).Result);
+        var origin = Assert.IsType<InqivoWorkflowLeadOriginDto>(ReadOrigin(queued.Receipt.Id));
+        var contact = Success(store.GetContact(queued.Access, origin.ContactId));
+        var lead = Success(store.GetLead(queued.Access, origin.LeadId));
+        Assert.True(contact.SourceOwned);
+        Assert.True(lead.SourceOwned);
+        Assert.NotEqual(independent.Id, contact.Id);
+        Assert.Equal("Sample", contact.DisplayName);
+        Assert.Equal("visitor@example.invalid", contact.Email);
+        Assert.Equal("+44 123", contact.Phone);
+        Assert.Equal("Sample", lead.DisplayName);
+        Assert.Equal((int)LeadStatus.New, lead.Status);
+        Assert.Equal(contact.Id, lead.ContactId);
+        Assert.Equal(1, CountAssociations(queued.Receipt.Id));
+        var activity = Assert.Single(store.History(queued.Access, lead.Id, 1, 20).Items);
+        Assert.Equal((int)LeadActivityKind.WorkflowCreated, activity.Kind);
+        Assert.Equal(Guid.Empty, activity.ActorKey);
+        Assert.Equal(WorkflowProcessResult.Completed, (await cycle.RunOneAsync(root.Key, 1, default)).Result);
+        Assert.Equal(origin.Id, ReadOrigin(queued.Receipt.Id)!.Id);
+        Assert.Equal(2, store.ListContacts(queued.Access, 1, 20, "").Total);
+        Assert.Equal(1, store.ListLeads(queued.Access, 1, 20, "", null).Total);
+        Assert.Equal((int)WorkflowRunState.Succeeded, ReadWorkflowExecution(queued.ExecutionId).Status);
+    }
+
+    [Fact]
+    public void WorkflowLead_BlocksUnrelatedReuse_AndErasesOwnedDataWithSubmission()
+    {
+        QueuedWorkflow queued = CreateLeadWorkflow();
+        QueuedWorkflow other = CreateQueuedWorkflow(queued.Access.SiteRootKey);
+        var engine = NewEngine(queued, new ManualWorkflowClock(queued.Receipt.AcceptedUtc));
+        WorkflowLeadPolicy policy = Assert.IsType<WorkflowLeadPolicy>(WorkflowLeadPolicy.Read(LeadConfiguration(queued.Access.SiteRootKey), queued.Access.SiteRootKey));
+        // Both receipts on one site; filter to the concrete executable action.
+        int page = 1;
+        WorkflowLease lease = Assert.IsType<WorkflowLease>(engine.ClaimNextAvailable(queued.Access.SiteRootKey, alias => alias == WorkflowLeadPolicy.Alias, ref page));
+        Assert.Equal(WorkflowProcessResult.Advanced, engine.ProcessLead(lease, policy));
+        var origin = Assert.IsType<InqivoWorkflowLeadOriginDto>(ReadOrigin(queued.Receipt.Id));
+        var store = new NPocoLeadStore(host.Get<IScopeProvider>());
+        var independentContact = Success(store.CreateContact(queued.Access, "Independent", "visitor@example.invalid", null));
+        var independentLead = Success(store.CreateLead(queued.Access, "Independent", independentContact.Id));
+        Assert.Equal(FormOperationStatus.Conflict, store.CreateLead(queued.Access, "Reuse", origin.ContactId).Status);
+        Assert.Equal(FormOperationStatus.Conflict, store.UpdateLead(queued.Access, independentLead.Id, independentLead.Revision, "Reuse", origin.ContactId, LeadStatus.New).Status);
+        Assert.Equal(FormOperationStatus.Conflict, store.UpdateLead(queued.Access, origin.LeadId, 1, "Detach", null, LeadStatus.New).Status);
+        Assert.Equal(FormOperationStatus.Conflict, store.LinkSubmission(queued.Access, origin.LeadId, other.Attempt.FormId, other.Receipt.Id));
+        Assert.Equal(FormOperationStatus.Conflict, store.UnlinkSubmission(queued.Access, origin.LeadId, queued.Attempt.FormId, queued.Receipt.Id));
+        var lead = Success(store.AddNote(queued.Access, origin.LeadId, 1, "Private synthetic note"));
+        _ = Success(store.SetFollowUp(queued.Access, lead.Id, lead.Revision, new DateOnly(2027, 1, 5)));
+        var erases = new NPocoSubmissionErasureStore(host.Get<IScopeProvider>());
+        Assert.Equal(FormOperationStatus.NotFound, erases.Erase(NewAccess(), queued.Attempt.FormId, queued.Receipt.Id));
+        string trigger = "inqivoSourceErase" + Guid.NewGuid().ToString("N");
+        using (IScope setup = host.Get<IScopeProvider>().CreateScope())
+        {
+            setup.Database.Execute(host.UsesSqlServer
+                ? $"CREATE TRIGGER {trigger} ON umbfyInqivoSubmissionErasure AFTER INSERT AS BEGIN THROW 51000, 'Synthetic erasure failure', 1; END"
+                : $"CREATE TRIGGER {trigger} BEFORE INSERT ON umbfyInqivoSubmissionErasure BEGIN SELECT RAISE(ABORT, 'Synthetic erasure failure'); END");
+            setup.Complete();
+        }
+        try
+        {
+            Assert.ThrowsAny<Exception>(() => erases.Erase(queued.Access, queued.Attempt.FormId, queued.Receipt.Id));
+            Assert.Equal(origin.Id, ReadOrigin(queued.Receipt.Id)!.Id);
+            Assert.Equal(origin.LeadId, Success(store.GetLead(queued.Access, origin.LeadId)).Id);
+            Assert.Equal(origin.ContactId, Success(store.GetContact(queued.Access, origin.ContactId)).Id);
+            Assert.Single(Success(store.ListNotes(queued.Access, origin.LeadId, 1, 20)).Items);
+            Assert.Equal(1, CountAssociations(queued.Receipt.Id));
+        }
+        finally
+        {
+            using IScope cleanup = host.Get<IScopeProvider>().CreateScope();
+            cleanup.Database.Execute($"DROP TRIGGER {trigger}");
+            cleanup.Complete();
+        }
+        Assert.Equal(FormOperationStatus.Success, erases.Erase(queued.Access, queued.Attempt.FormId, queued.Receipt.Id));
+        Assert.Null(ReadOrigin(queued.Receipt.Id));
+        Assert.Equal(FormOperationStatus.NotFound, store.GetLead(queued.Access, origin.LeadId).Status);
+        Assert.Equal(FormOperationStatus.NotFound, store.GetContact(queued.Access, origin.ContactId).Status);
+        Assert.Empty(store.History(queued.Access, origin.LeadId, 1, 20).Items);
+        Assert.Equal(independentLead.Id, Success(store.GetLead(queued.Access, independentLead.Id)).Id);
+        Assert.Equal(independentContact.Id, Success(store.GetContact(queued.Access, independentContact.Id)).Id);
+        AssertWorkflowRecords(queued.ExecutionId, 0);
+        Assert.Equal(WorkflowProcessResult.LeaseLost, engine.ProcessLead(lease, policy));
+        using IScope scope = host.Get<IScopeProvider>().CreateScope(autoComplete: true);
+        Assert.Equal(0, scope.Database.ExecuteScalar<int>("SELECT COUNT(*) FROM umbfyInqivoLeadNote WHERE leadId = @0", origin.LeadId));
+        Assert.Equal(0, scope.Database.ExecuteScalar<int>("SELECT COUNT(*) FROM umbfyInqivoLeadWork WHERE leadId = @0", origin.LeadId));
+    }
+
+    [Fact]
+    public void WorkflowLead_CorruptOriginCannotEraseIndependentPair()
+    {
+        QueuedWorkflow queued = CreateLeadWorkflow();
+        var engine = NewEngine(queued, new ManualWorkflowClock(queued.Receipt.AcceptedUtc));
+        var policy = Assert.IsType<WorkflowLeadPolicy>(WorkflowLeadPolicy.Read(LeadConfiguration(queued.Access.SiteRootKey), queued.Access.SiteRootKey));
+        Assert.Equal(WorkflowProcessResult.Advanced, engine.ProcessLead(Assert.IsType<WorkflowLease>(engine.TryClaimDue(queued.Access.SiteRootKey)), policy));
+        var origin = Assert.IsType<InqivoWorkflowLeadOriginDto>(ReadOrigin(queued.Receipt.Id));
+        var store = new NPocoLeadStore(host.Get<IScopeProvider>());
+        var independentContact = Success(store.CreateContact(queued.Access, "Independent", null, null));
+        var independentLead = Success(store.CreateLead(queued.Access, "Independent", independentContact.Id));
+        using (IScope scope = host.Get<IScopeProvider>().CreateScope())
+        {
+            scope.Database.Execute("UPDATE umbfyInqivoWorkflowLeadOrigin SET contactId = @0, leadId = @1 WHERE id = @2",
+                independentContact.Id, independentLead.Id, origin.Id);
+            scope.Complete();
+        }
+        var erases = new NPocoSubmissionErasureStore(host.Get<IScopeProvider>());
+        Assert.Equal(FormOperationStatus.InvalidStoredDefinition, erases.Erase(queued.Access, queued.Attempt.FormId, queued.Receipt.Id));
+        Assert.Equal(independentLead.Id, Success(store.GetLead(queued.Access, independentLead.Id)).Id);
+        Assert.Equal(independentContact.Id, Success(store.GetContact(queued.Access, independentContact.Id)).Id);
+        Assert.Single(ReadSubmissions(queued.Attempt.FormId));
+        Assert.Equal(1, CountAssociations(queued.Receipt.Id));
+        using (IScope scope = host.Get<IScopeProvider>().CreateScope())
+        {
+            scope.Database.Execute("UPDATE umbfyInqivoWorkflowLeadOrigin SET contactId = @0, leadId = @1 WHERE id = @2",
+                origin.ContactId, origin.LeadId, origin.Id);
+            scope.Complete();
+        }
+        Assert.Equal(FormOperationStatus.Success, erases.Erase(queued.Access, queued.Attempt.FormId, queued.Receipt.Id));
+        Assert.Equal(independentLead.Id, Success(store.GetLead(queued.Access, independentLead.Id)).Id);
+    }
+
+    [Fact]
+    public void WorkflowLead_ManualDeletionTombstonePreventsRecreation_AndErasesRemainingContact()
+    {
+        QueuedWorkflow queued = CreateLeadWorkflow();
+        var clock = new ManualWorkflowClock(queued.Receipt.AcceptedUtc);
+        var engine = NewEngine(queued, clock);
+        var policy = Assert.IsType<WorkflowLeadPolicy>(WorkflowLeadPolicy.Read(LeadConfiguration(queued.Access.SiteRootKey), queued.Access.SiteRootKey));
+        WorkflowLease lease = Assert.IsType<WorkflowLease>(engine.TryClaimDue(queued.Access.SiteRootKey));
+        Assert.Equal(WorkflowProcessResult.Advanced, engine.ProcessLead(lease, policy));
+        var origin = Assert.IsType<InqivoWorkflowLeadOriginDto>(ReadOrigin(queued.Receipt.Id));
+        var store = new NPocoLeadStore(host.Get<IScopeProvider>());
+        Assert.Equal(FormOperationStatus.Success, store.DeleteLead(queued.Access, origin.LeadId, 1));
+        Assert.Equal(WorkflowProcessResult.Completed, engine.ProcessLead(Assert.IsType<WorkflowLease>(engine.TryClaimDue(queued.Access.SiteRootKey)), policy));
+        Assert.Equal(origin.Id, ReadOrigin(queued.Receipt.Id)!.Id);
+        Assert.Empty(store.ListLeads(queued.Access, 1, 20, "", null).Items);
+        Assert.Single(store.ListContacts(queued.Access, 1, 20, "").Items);
+        Assert.Equal(FormOperationStatus.Success, new NPocoSubmissionErasureStore(host.Get<IScopeProvider>()).Erase(queued.Access, queued.Attempt.FormId, queued.Receipt.Id));
+        Assert.Null(ReadOrigin(queued.Receipt.Id));
+        Assert.Empty(store.ListContacts(queued.Access, 1, 20, "").Items);
+    }
+
+    [Fact]
+    public void WorkflowLead_StaleClaimAndCheckpointFailure_RollBackAllBusinessWrites()
+    {
+        QueuedWorkflow queued = CreateLeadWorkflow();
+        var clock = new ManualWorkflowClock(queued.Receipt.AcceptedUtc);
+        var engine = NewEngine(queued, clock);
+        var policy = Assert.IsType<WorkflowLeadPolicy>(WorkflowLeadPolicy.Read(LeadConfiguration(queued.Access.SiteRootKey), queued.Access.SiteRootKey));
+        WorkflowLease lease = Assert.IsType<WorkflowLease>(engine.TryClaimDue(queued.Access.SiteRootKey));
+        Assert.Equal(WorkflowProcessResult.LeaseLost, engine.ProcessLead(lease with { Token = Guid.NewGuid() }, policy));
+        Guid foreign = Guid.NewGuid();
+        var foreignPolicy = Assert.IsType<WorkflowLeadPolicy>(WorkflowLeadPolicy.Read(LeadConfiguration(foreign), foreign));
+        Assert.Equal(WorkflowProcessResult.LeaseLost, engine.ProcessLead(lease, foreignPolicy));
+        string trigger = "inqivoLeadCheckpoint" + Guid.NewGuid().ToString("N");
+        using (IScope setup = host.Get<IScopeProvider>().CreateScope())
+        {
+            setup.Database.Execute(host.UsesSqlServer
+                ? $"CREATE TRIGGER {trigger} ON umbfyInqivoWorkflowExecution AFTER UPDATE AS BEGIN IF EXISTS (SELECT 1 FROM inserted WHERE status = 0) THROW 51000, 'Synthetic checkpoint failure', 1; END"
+                : $"CREATE TRIGGER {trigger} BEFORE UPDATE ON umbfyInqivoWorkflowExecution WHEN NEW.status = 0 BEGIN SELECT RAISE(ABORT, 'Synthetic checkpoint failure'); END");
+            setup.Complete();
+        }
+        try
+        {
+            Assert.ThrowsAny<Exception>(() => engine.ProcessLead(lease, policy));
+            Assert.Null(ReadOrigin(queued.Receipt.Id));
+            var store = new NPocoLeadStore(host.Get<IScopeProvider>());
+            Assert.Empty(store.ListLeads(queued.Access, 1, 20, "", null).Items);
+            Assert.Empty(store.ListContacts(queued.Access, 1, 20, "").Items);
+            Assert.Equal(0, CountAssociations(queued.Receipt.Id));
+            Assert.Equal((int)WorkflowRunState.Running, ReadWorkflowExecution(queued.ExecutionId).Status);
+        }
+        finally
+        {
+            using IScope cleanup = host.Get<IScopeProvider>().CreateScope();
+            cleanup.Database.Execute($"DROP TRIGGER {trigger}");
+            cleanup.Complete();
+        }
+        clock.Advance(TimeSpan.FromSeconds(NPocoWorkflowExecutionEngine.LeaseSeconds + 1));
+        Assert.Equal(WorkflowProcessResult.LeaseLost, engine.ProcessLead(lease, policy));
+        Assert.Equal(WorkflowProcessResult.Advanced, engine.ProcessLead(Assert.IsType<WorkflowLease>(engine.TryClaimDue(queued.Access.SiteRootKey)), policy));
+        Assert.NotNull(ReadOrigin(queued.Receipt.Id));
+    }
+
+    [Fact]
+    public void WorkflowLead_ExistingManualAssociationIsNotOverwritten_AndErasedClaimCannotCreate()
+    {
+        QueuedWorkflow queued = CreateLeadWorkflow();
+        var engine = NewEngine(queued, new ManualWorkflowClock(queued.Receipt.AcceptedUtc));
+        var policy = Assert.IsType<WorkflowLeadPolicy>(WorkflowLeadPolicy.Read(LeadConfiguration(queued.Access.SiteRootKey), queued.Access.SiteRootKey));
+        var store = new NPocoLeadStore(host.Get<IScopeProvider>());
+        var independent = Success(store.CreateLead(queued.Access, "Manual"));
+        Assert.Equal(FormOperationStatus.Success, store.LinkSubmission(queued.Access, independent.Id, queued.Attempt.FormId, queued.Receipt.Id));
+        WorkflowLease lease = Assert.IsType<WorkflowLease>(engine.TryClaimDue(queued.Access.SiteRootKey));
+        Assert.Equal(WorkflowProcessResult.DeadLettered, engine.ProcessLead(lease, policy));
+        Assert.Null(ReadOrigin(queued.Receipt.Id));
+        Assert.Single(store.ListLeads(queued.Access, 1, 20, "", null).Items);
+        Assert.Equal(1, CountAssociations(queued.Receipt.Id));
+
+        QueuedWorkflow erased = CreateLeadWorkflow();
+        var otherEngine = NewEngine(erased, new ManualWorkflowClock(erased.Receipt.AcceptedUtc));
+        var otherPolicy = Assert.IsType<WorkflowLeadPolicy>(WorkflowLeadPolicy.Read(LeadConfiguration(erased.Access.SiteRootKey), erased.Access.SiteRootKey));
+        var otherLease = Assert.IsType<WorkflowLease>(otherEngine.TryClaimDue(erased.Access.SiteRootKey));
+        Assert.Equal(FormOperationStatus.Success, new NPocoSubmissionErasureStore(host.Get<IScopeProvider>()).Erase(erased.Access, erased.Attempt.FormId, erased.Receipt.Id));
+        Assert.Equal(WorkflowProcessResult.LeaseLost, otherEngine.ProcessLead(otherLease, otherPolicy));
+        Assert.Null(ReadOrigin(erased.Receipt.Id));
+    }
+
+    private static Microsoft.Extensions.Configuration.IConfigurationRoot LeadConfiguration(Guid root, bool enabled = true) =>
+        new Microsoft.Extensions.Configuration.ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            [$"{WorkflowProcessorSettings.Path}:Enabled"] = "true",
+            [$"{WorkflowProcessorSettings.Path}:SiteRootKeys:0"] = root.ToString("D"),
+            [$"{WorkflowLeadPolicy.Path}:{root:D}:Enabled"] = enabled.ToString(),
+        }).Build();
+
+    private InqivoWorkflowLeadOriginDto? ReadOrigin(Guid receipt)
+    {
+        using IScope scope = host.Get<IScopeProvider>().CreateScope(autoComplete: true);
+        return WorkflowLeadOriginStore.BySubmission(scope, receipt);
+    }
+
+    private QueuedWorkflow CreateLeadWorkflow(Guid? root = null)
+    {
+        FormSiteAccess access = root is Guid key ? new(key, Guid.NewGuid()) : NewAccess();
+        FormDefinition form = SubmissionDefinition();
+        var email = new FormField(Guid.NewGuid(), FormFieldKind.Email, "Email", true, "", []);
+        var phone = new FormField(Guid.NewGuid(), FormFieldKind.Telephone, "Phone", true, "", []);
+        var message = new FormField(Guid.NewGuid(), FormFieldKind.LongText, "Message", true, "", []);
+        form = form with { Fields = [.. form.Fields, email, phone, message] };
+        SubmissionAttempt attempt = CreatePublishedAttempt(access, form) with
+        {
+            Fields = [.. SubmissionFields(form), new(email.Id, ["visitor@example.invalid"]), new(phone.Id, ["+44 123"]), new(message.Id, ["Not copied"])],
+        };
+        WorkflowFieldBinding[] bindings = [new("name", form.Fields[0].Id), new("email", email.Id), new("telephone", phone.Id), new("message", message.Id)];
+        var definition = new WorkflowDefinition([new(Guid.NewGuid(), WorkflowLeadPolicy.Alias, bindings), new(Guid.NewGuid(), WorkflowLeadPolicy.Alias, bindings)]);
+        var catalog = new WorkflowActionCatalog([new CreateLeadWorkflowDescriptor(), new TestWorkflowProvider()]);
         var configurations = new NPocoWorkflowConfigurationStore(host.Get<IScopeProvider>(), catalog);
         WorkflowVersionSummary version = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, definition));
         var accepts = new NPocoSubmissionStore(host.Get<IScopeProvider>(), catalog);

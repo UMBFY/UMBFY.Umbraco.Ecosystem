@@ -43,7 +43,7 @@ internal static class WorkflowProcessorSettings
 /// <summary>One bounded cycle per verified root, independently scoped from interactive management authorization.</summary>
 internal sealed class WorkflowProcessorCycle(
     IRuntimeState runtime, IEntityService entityService,
-    NPocoWorkflowExecutionEngine engine, WorkflowMetadataExecutors executors, WorkflowEmailDelivery? email = null)
+    NPocoWorkflowExecutionEngine engine, WorkflowMetadataExecutors executors, WorkflowEmailDelivery? email = null, WorkflowLeadAutomation? leads = null)
 {
     internal WorkflowProcessResult RunOne(Guid siteRootKey, ref int candidatePage, CancellationToken cancellationToken)
     {
@@ -65,17 +65,27 @@ internal sealed class WorkflowProcessorCycle(
         if (runtime.Level != RuntimeLevel.Run || siteRootKey == Guid.Empty)
             return (WorkflowProcessResult.NoWork, candidatePage);
         WorkflowEmailPolicy? policy = email?.GetPolicy(siteRootKey);
-        if (!executors.HasAny && policy?.HasAny != true)
+        WorkflowLeadPolicy? leadPolicy = leads?.GetPolicy(siteRootKey);
+        if (!executors.HasAny && policy?.HasAny != true && leadPolicy is null)
             return (WorkflowProcessResult.NoWork, candidatePage);
         if (!IsLiveRoot(siteRootKey))
             return (WorkflowProcessResult.NoWork, candidatePage);
 
         cancellationToken.ThrowIfCancellationRequested();
         WorkflowLease? lease = engine.ClaimNextAvailable(siteRootKey,
-            alias => WorkflowEmailPolicy.IsEmailAction(alias) ? policy?.CanExecute(alias) == true : executors.CanExecute(alias),
+            alias => WorkflowEmailPolicy.IsEmailAction(alias) ? policy?.CanExecute(alias) == true
+                : alias == WorkflowLeadPolicy.Alias ? leadPolicy is not null : executors.CanExecute(alias),
             ref candidatePage);
         if (lease is null)
             return (WorkflowProcessResult.NoWork, candidatePage);
+        if (lease.ProviderAlias == WorkflowLeadPolicy.Alias)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            leadPolicy = leads?.GetPolicy(siteRootKey);
+            if (!IsLiveRoot(siteRootKey) || leadPolicy is null)
+                return (WorkflowProcessResult.LeaseLost, candidatePage);
+            return (engine.ProcessLead(lease, leadPolicy), candidatePage);
+        }
         if (!WorkflowEmailPolicy.IsEmailAction(lease.ProviderAlias))
             return (engine.ProcessClaim(lease, executors.Execute), candidatePage);
 

@@ -35,6 +35,7 @@ public sealed class InqivoComposer : IComposer
         builder.Services.TryAddEnumerable(Microsoft.Extensions.DependencyInjection.ServiceDescriptor.Scoped<IWorkflowActionProvider, NotificationEmailWorkflowDescriptor>());
         builder.Services.TryAddScoped<IWorkflowEmailTransport, NativeWorkflowEmailTransport>();
         builder.Services.TryAddScoped<WorkflowEmailDelivery>();
+        builder.Services.TryAddScoped<WorkflowLeadAutomation>();
         builder.Services.TryAddScoped<WorkflowActionCatalog>();
         builder.Services.TryAddScoped<WorkflowMetadataExecutors>();
         builder.Services.TryAddScoped<NPocoWorkflowExecutionEngine>(services =>

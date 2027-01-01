@@ -3,12 +3,15 @@ using Umbraco.Cms.Infrastructure.Persistence.DatabaseAnnotations;
 
 namespace UMBFY.Umbraco.Inqivo.Persistence.Dtos;
 
-/// <summary>Independently entered, site-scoped identity. No submission extraction or automatic matching.</summary>
+/// <summary>Site-scoped identity. Workflow-owned records are tracked separately; no automatic matching.</summary>
 [TableName(InqivoPersistenceConstants.ContactTableName)]
 [PrimaryKey("id", AutoIncrement = false)]
 [ExplicitColumns]
 public sealed class InqivoContactDto
 {
+    // Populated by authorized detail reads; not a persisted column.
+    internal bool SourceOwned { get; set; }
+
     [Column("id")]
     [PrimaryKeyColumn(AutoIncrement = false, Name = "PK_umbfyInqivoContact")]
     public Guid Id { get; set; }

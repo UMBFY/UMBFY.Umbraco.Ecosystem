@@ -13,7 +13,7 @@ public sealed class InqivoMigrationPlanTests
     {
         var plan = new InqivoPackageMigrationPlan();
         Assert.Equal(InqivoConstants.PackageId, plan.PackageId);
-        Assert.Equal("inqivo-lead-follow-up-v1", plan.FinalState);
+        Assert.Equal("inqivo-workflow-lead-origin-v1", plan.FinalState);
     }
 
     [Theory]
@@ -33,6 +33,7 @@ public sealed class InqivoMigrationPlanTests
     [InlineData(typeof(InqivoLeadWorkDto), "umbfyInqivoLeadWork")]
     [InlineData(typeof(InqivoLeadNoteDto), "umbfyInqivoLeadNote")]
     [InlineData(typeof(InqivoLeadErasureDto), "umbfyInqivoLeadErasure")]
+    [InlineData(typeof(InqivoWorkflowLeadOriginDto), "umbfyInqivoWorkflowLeadOrigin")]
     public void MapsOnlyTheApprovedTables(Type dto, string table)
     {
         Assert.True(dto.IsSealed);

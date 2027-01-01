@@ -71,6 +71,38 @@ public sealed class WorkflowProcessorTests
         Assert.Throws<InvalidOperationException>(() => new WorkflowMetadataExecutors(catalog, [new Executor("test-action"), new Executor("test-action")]));
     }
 
+    [Fact]
+    public void LeadAutomation_RequiresBothSiteOptIns_AndDoesNotCopyMessage()
+    {
+        Guid root = Guid.NewGuid(), name = Guid.NewGuid(), email = Guid.NewGuid(), phone = Guid.NewGuid(), message = Guid.NewGuid();
+        IConfiguration config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            [$"{WorkflowProcessorSettings.Path}:SiteRootKeys:0"] = root.ToString("D"),
+            [$"{WorkflowLeadPolicy.Path}:{root:D}:Enabled"] = "true",
+        }).Build();
+        var automation = new WorkflowLeadAutomation(config);
+        Assert.Null(automation.GetPolicy(root));
+        config[WorkflowProcessorSettings.Path + ":Enabled"] = "true";
+        Assert.Null(automation.GetPolicy(Guid.NewGuid()));
+        var policy = Assert.IsType<WorkflowLeadPolicy>(automation.GetPolicy(root));
+        var action = new WorkflowAction(Guid.NewGuid(), WorkflowLeadPolicy.Alias, [
+            new("name", name), new("email", email), new("telephone", phone), new("message", message),
+        ]);
+        var fields = new UMBFY.Umbraco.Inqivo.Domain.Submissions.SubmissionFieldInput[]
+        {
+            new(name, ["Sample"]), new(email, ["visitor@example.invalid"]), new(phone, ["123"]), new(message, ["Do not copy"]),
+        };
+        var values = Assert.IsType<WorkflowLeadValues>(policy.ReadValues(action, fields));
+        Assert.Equal("Sample", values.Name);
+        Assert.Equal("visitor@example.invalid", values.Email);
+        Assert.Equal("123", values.Telephone);
+        Assert.DoesNotContain("Sample", values.ToString(), StringComparison.Ordinal);
+        Assert.Null(policy.ReadValues(action, [new(name, [new string('x', 201)])]));
+        Assert.Null(policy.ReadValues(action, [new(email, ["visitor@example.invalid"])]));
+        config[$"{WorkflowLeadPolicy.Path}:{root:D}:Enabled"] = "yes";
+        Assert.Null(automation.GetPolicy(root));
+    }
+
     private sealed class TestDescriptor : IWorkflowActionProvider
     {
         public WorkflowActionDescriptor Descriptor => new("test-action", []);

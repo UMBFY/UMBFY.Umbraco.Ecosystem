@@ -69,7 +69,7 @@ export class InqivoWorkflowActionModalElement extends UmbModalBaseElement<Workfl
     const valid = !!data && validWorkflow([this.#action()], data.providers, data.fields);
     return html`<umb-body-layout headline=${data?.action ? "Edit workflow action" : "Add workflow action"}>
       <div class="content" data-testid="inqivo-workflow-action-sidebar">
-        <p class="muted">${this._alias === "notification-email" ? "Recipients are configured by the host for this site. No submission values are included." : this._alias === "confirmation-email" ? "Map the recipient to a published Email field. The optional name mapping is reserved; the message uses fixed text." : "Configure field mappings for this action. This action has no executable provider."}</p>
+        <p class="muted">${this._alias === "notification-email" ? "Recipients are configured by the host for this site. No submission values are included." : this._alias === "confirmation-email" ? "Map the recipient to a published Email field. The optional name mapping is reserved; the message uses fixed text." : this._alias === "create-lead" ? "Create a source-owned contact and lead from mapped name, email and telephone when host automation is enabled. Message mapping is reserved and not copied." : "Configure field mappings for this action. This action has no executable provider."}</p>
         <label for="inqivo-action-type">Action type</label>
         <select id="inqivo-action-type" aria-label="Action type" .value=${this._alias}
           ?disabled=${!!data?.action} @change=${(event: Event) => this.#selectProvider((event.target as HTMLSelectElement).value)}>

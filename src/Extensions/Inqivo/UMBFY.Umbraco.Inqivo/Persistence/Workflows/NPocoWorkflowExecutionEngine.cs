@@ -4,6 +4,7 @@ using UMBFY.Umbraco.Inqivo.Domain.Forms;
 using UMBFY.Umbraco.Inqivo.Domain.Submissions;
 using UMBFY.Umbraco.Inqivo.Domain.Workflows;
 using UMBFY.Umbraco.Inqivo.Persistence.Dtos;
+using UMBFY.Umbraco.Inqivo.Persistence.Leads;
 using Umbraco.Cms.Infrastructure.Scoping;
 
 namespace UMBFY.Umbraco.Inqivo.Persistence.Workflows;
@@ -58,7 +59,7 @@ internal sealed class NPocoWorkflowExecutionEngine(IScopeProvider scopeProvider,
         if (!executors.HasAny)
             return WorkflowProcessResult.NoWork;
 
-        WorkflowLease? lease = ClaimNextAvailable(siteRootKey, alias => !WorkflowEmailPolicy.IsEmailAction(alias) && executors.CanExecute(alias), ref candidatePage);
+        WorkflowLease? lease = ClaimNextAvailable(siteRootKey, alias => !WorkflowEmailPolicy.IsEmailAction(alias) && alias != WorkflowLeadPolicy.Alias && executors.CanExecute(alias), ref candidatePage);
         return lease is null ? WorkflowProcessResult.NoWork : ProcessClaim(lease, executors.Execute);
     }
 
@@ -180,7 +181,7 @@ AND (leaseExpiresUtc IS NULL OR leaseExpiresUtc <= @4)", token, expires, work.Qu
         if (work.Execution.Status != (int)WorkflowRunState.Running || step.Id != lease.StepId
             || step.ActionId != lease.ActionId || step.AttemptCount != lease.Attempt
             || plan.Action.ProviderAlias != lease.ProviderAlias || step.FailureCode is not null
-            || WorkflowEmailPolicy.IsEmailAction(plan.Action.ProviderAlias))
+            || WorkflowEmailPolicy.IsEmailAction(plan.Action.ProviderAlias) || plan.Action.ProviderAlias == WorkflowLeadPolicy.Alias)
             return WorkflowProcessResult.LeaseLost;
 
         // This is intentionally limited to a pure metadata callback under the form fence so erasure
@@ -216,16 +217,9 @@ AND (leaseExpiresUtc IS NULL OR leaseExpiresUtc <= @4)", token, expires, work.Qu
             || plan!.Step.FailureCode is not null || !policy.CanExecute(plan.Action.ProviderAlias))
             return new(WorkflowProcessResult.LeaseLost);
 
-        InqivoSubmissionDto? receipt = scope.Database.FirstOrDefault<InqivoSubmissionDto>(new Sql(
-            $"SELECT * FROM {Submissions} WHERE id = @0 AND siteRootKey = @1 AND formId = @2 AND formVersionId = @3",
-            work!.Execution.SubmissionId, lease.SiteRootKey, lease.FormId, plan.FormVersionId));
-        Page<InqivoConsentDto> evidence = scope.Database.Page<InqivoConsentDto>(1, FormDefinitionValidator.MaxFields + 1, new Sql(
-            $"SELECT * FROM {InqivoPersistenceConstants.ConsentTableName} WHERE submissionId = @0 ORDER BY fieldId", work.Execution.SubmissionId));
-        if (receipt is null || evidence.TotalItems > FormDefinitionValidator.MaxFields
-            || !SubmissionSnapshotReader.TryRead(plan.Form, receipt.ValuesSchemaVersion, receipt.ValuesJson,
-                evidence.Items.Select(row => new ConsentEvidence(row.FieldId, row.Granted, row.Label, row.HelpText)).ToArray(), out IReadOnlyList<SubmissionFieldInput> fields))
+        if (!TryReadFields(scope, lease, work!, plan, out IReadOnlyList<SubmissionFieldInput> fields))
         {
-            FinishFailed(scope, work, plan.Step, WorkflowFailureCode.InvalidStoredDefinition, Now());
+            FinishFailed(scope, work!, plan.Step, WorkflowFailureCode.InvalidStoredDefinition, Now());
             scope.Complete();
             return new(WorkflowProcessResult.DeadLettered);
         }
@@ -245,6 +239,52 @@ AND (leaseExpiresUtc IS NULL OR leaseExpiresUtc <= @4)", token, expires, work.Qu
         SetExecution(scope, work.Execution.Id, WorkflowRunState.Running, work.Execution.AttemptCount, now, null, WorkflowFailureCode.EmailDispatchStarted);
         scope.Complete();
         return new(WorkflowProcessResult.Advanced, message);
+    }
+
+    // Database-only action: source validation, CRM creation, provenance, association and success
+    // checkpoint commit together. Any exception or expired lease rolls back every business write.
+    internal WorkflowProcessResult ProcessLead(WorkflowLease lease, WorkflowLeadPolicy policy)
+    {
+        if (policy.SiteRootKey != lease.SiteRootKey || lease.ProviderAlias != WorkflowLeadPolicy.Alias)
+            return WorkflowProcessResult.LeaseLost;
+        using IScope scope = scopeProvider.CreateScope();
+        if (!LockForm(scope, lease.SiteRootKey, lease.FormId)
+            || !TryReadClaim(scope, lease, out Work? work, out Plan? plan)
+            || plan.Step.FailureCode is not null || plan.Action.ProviderAlias != WorkflowLeadPolicy.Alias)
+            return WorkflowProcessResult.LeaseLost;
+
+        if (!TryReadFields(scope, lease, work, plan, out IReadOnlyList<SubmissionFieldInput> fields))
+        {
+            FinishFailed(scope, work, plan.Step, WorkflowFailureCode.InvalidStoredDefinition, Now());
+            scope.Complete();
+            return WorkflowProcessResult.DeadLettered;
+        }
+
+        DateTime now = Now();
+        if (work.Queue.LeaseExpiresUtc <= now)
+            return WorkflowProcessResult.LeaseLost;
+        WorkflowLeadValues? values = policy.ReadValues(plan.Action, fields);
+        bool success = WorkflowLeadOriginStore.Create(scope, lease.SiteRootKey, work.Execution.SubmissionId, values, now);
+        now = Now();
+        if (work.Queue.LeaseExpiresUtc <= now)
+            return WorkflowProcessResult.LeaseLost;
+        WorkflowProcessResult result = FinishOutcome(scope, work, plan,
+            success ? WorkflowStepOutcome.Succeeded : WorkflowStepOutcome.PermanentFailure, now);
+        scope.Complete();
+        return result;
+    }
+
+    private static bool TryReadFields(IScope scope, WorkflowLease lease, Work work, Plan plan, out IReadOnlyList<SubmissionFieldInput> fields)
+    {
+        fields = [];
+        InqivoSubmissionDto? receipt = scope.Database.FirstOrDefault<InqivoSubmissionDto>(new Sql(
+            $"SELECT * FROM {Submissions} WHERE id = @0 AND siteRootKey = @1 AND formId = @2 AND formVersionId = @3",
+            work.Execution.SubmissionId, lease.SiteRootKey, lease.FormId, plan.FormVersionId));
+        Page<InqivoConsentDto> evidence = scope.Database.Page<InqivoConsentDto>(1, FormDefinitionValidator.MaxFields + 1, new Sql(
+            $"SELECT * FROM {InqivoPersistenceConstants.ConsentTableName} WHERE submissionId = @0 ORDER BY fieldId", work.Execution.SubmissionId));
+        return receipt is not null && evidence.TotalItems <= FormDefinitionValidator.MaxFields
+            && SubmissionSnapshotReader.TryRead(plan.Form, receipt.ValuesSchemaVersion, receipt.ValuesJson,
+                evidence.Items.Select(row => new ConsentEvidence(row.FieldId, row.Granted, row.Label, row.HelpText)).ToArray(), out fields);
     }
 
     internal WorkflowProcessResult CompleteEmail(WorkflowLease lease, bool delivered)

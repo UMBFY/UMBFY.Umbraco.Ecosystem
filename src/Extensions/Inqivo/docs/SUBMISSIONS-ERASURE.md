@@ -40,3 +40,6 @@ INQ-05A adds the inactive [workflow persistence](WORKFLOW-PERSISTENCE.md) schema
 
 
 INQ-07A adds inactive [lead persistence](LEAD-PERSISTENCE.md). Erasure deletes the verified submission's identity-only lead association under the same form fence and audit transaction, including rollback on failure. No submission data or identifier is stored in lead activity. Independently entered contact and lead records remain independent; their separate privacy operations are gated before management activation. No deletion grant or retention policy changes.
+
+
+INQ-08E extends the same transaction to erase workflow-generated source-owned CRM records, including notes, work and activity, without deleting independently entered contact or lead records. See the [approved automation and erasure contract](WORKFLOW-LEADS.md).
