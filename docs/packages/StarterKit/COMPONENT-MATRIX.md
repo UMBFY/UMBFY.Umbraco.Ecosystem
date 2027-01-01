@@ -23,6 +23,7 @@ composition. Capabilities come from `ComponentCapability` on the descriptor.
 | Component | Content element | Styles | Default | Heading | Intro/Outro | Capabilities |
 | --- | --- | --- | --- | --- | --- | --- |
 | Hero (`umbfy.component.hero`) | `umbfyHero` | `centered`, `split-left`, `split-right`, `background`, `minimal`, `video`, `app-mock`, `showcase`, `split-form` | `centered` | yes | — | Variants, AppearanceTokens, Previewable, ButtonGroup, Responsive, Tracking |
+| Hero Slider (`umbfy.component.hero-slider`) | `umbfyHeroSlider` | `slide`, `fade` | `slide` | — | — | Variants, Nesting, Previewable, Responsive |
 
 ## content
 

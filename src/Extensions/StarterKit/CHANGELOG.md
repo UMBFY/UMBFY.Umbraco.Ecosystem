@@ -2,8 +2,31 @@
 
 ## Unreleased
 
+### Added
+
+- **Hero Slider block.** Up to six heroes in one place, shown one at a time (Slide or Fade). Every slide is a full Hero
+  block with its own style, image, video, background, Section style, buttons and form. Arrows, dots and swipe; optional
+  automatic change with a pause button. Videos play only on the slide that shows. New element types and data types are
+  added on upgrade (schema stamp `starter-kit-site-builder-v64`); nothing existing changes. Docs: `docs/packages/StarterKit/HERO-SLIDER.md`.
+
 ### Fixed
 
+- **A Section style's gradient did not show on a Hero.** The band rendered as the gradient's flat first colour in
+  every Hero style, because the Hero's default background reset it. It now shows on the band, or on the panel with
+  Card / Elevated / Inverted. A block's own Background still wins (ADR-0022).
+- **A Hero's own photo or video under a dark Section style was dimmed with black.** It is now tinted with the
+  style's gradient or background colour. An overlay colour picked in Background still wins. The gradient tint needs
+  the theme's stylesheet to be compiled again; until then the style's background colour is used.
+- **The heading of a Card, Elevated or Tinted Hero was invisible on a dark background.** With a dark colour scheme or
+  a dark Section style the panel is painted dark, but its heading and eyebrow took a light panel's dark text (1:1).
+  They are light now, over the Hero's own photo or video too.
+- **A Background gradient hid the Hero's own photo.** It now tints the photo or video, as a Section style's gradient
+  does. A light gradient keeps the ordinary dark layer, so the light text stays readable.
+- **A Background video did not show on a Hero with a panel look,** and a Hero's own video left an empty strip at the
+  panel's start. Both now fill the panel. A tiled Background image also tiles on the panel.
+- **Light text on a light Background:** a photo or video with a light colour scheme, and an Inverted Hero with a
+  light colour of its own, now have dark text. The eyebrow over a photo or video under a light Section style is light.
+- **A Hero moved when its image loaded:** the image reserved 960 x 640 whatever its size. It now reserves its own.
 - **A Section style picked on a block did not change its colours (CTA Banner and most starter blocks).** The
   starter sites saved the older "Theme colour" Background on most bands, and a block's own Background beat the
   style's colours, so the style's spacing applied but its colours never did. A Section style with colours of its

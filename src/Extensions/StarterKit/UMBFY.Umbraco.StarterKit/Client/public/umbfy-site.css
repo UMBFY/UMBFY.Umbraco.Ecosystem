@@ -84,6 +84,9 @@ body.umbfy-site {
 .umbfy-has-bg-image a:not(.umbfy-btn), .umbfy-has-bg-image .umbfy-stat__value { color: inherit; }
 .umbfy-on-dark .umbfy-eyebrow,
 .umbfy-has-bg-image .umbfy-eyebrow { color: var(--umbfy-eyebrow-color, inherit); }
+/* A light colour scheme on a photo or video: a light layer with the scheme's dark text, in the lead and on a hero's
+   panel too (they took the light text of every other photo). */
+.umbfy-light-media.umbfy-light-media.umbfy-light-media { --umbfy-band-fg: var(--umbfy-s-fg) !important; }
 /* Hero lead: TipTap often stores dark inline colours — force readable text on dark/image/video heroes. */
 :is(.umbfy-on-dark, .umbfy-has-bg-image, .umbfy-component--hero.umbfy-component--variant-background, .umbfy-component--hero.umbfy-hero--has-video) :is(.umbfy-hero__description, .umbfy-hero__support, .umbfy-lead) {
   color: var(--umbfy-band-fg, var(--umbfy-color-text-inverse, #f8fafc)) !important;
@@ -243,7 +246,8 @@ body.umbfy-site {
 @media (max-width: 39.99rem) { .umbfy-has-bg-mobile { background-image: var(--umbfy-bg-image-sm) !important; } }
 /* Block video background (0.105, umbfy-bg-video.js): the video sits under the overlay, which sits under the copy. */
 .umbfy-has-bg-video { position: relative; }
-.umbfy-has-bg-video > video.umbfy-bg-video {
+.umbfy-has-bg-video > video.umbfy-bg-video,
+.umbfy-has-bg-video.umbfy-hero--panel-surface > .umbfy-hero__inner > video.umbfy-bg-video {
   /* Above .umbfy-site video { height: auto }, which would size it by the film rather than the block. */
   position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; max-width: none;
   object-fit: cover; border-radius: inherit; pointer-events: none;
@@ -683,6 +687,42 @@ html.umbfy-nav-open { overflow: hidden; }
   margin-top: 0;
 }
 .umbfy-header--transparent:has(.umbfy-utility) ~ .umbfy-main > .umbfy-component--hero:first-of-type { --umbfy-header-height: 6.75rem; }
+/* A Hero Slider opens the page the same way: the header follows the slide that shows, and every slide starts under it. */
+.umbfy-header--transparent:not(.umbfy-header--scrolled):has(~ .umbfy-main > .umbfy-component--hero-slider:first-of-type .umbfy-hero-slider__slide[data-active] > .umbfy-component--hero:is(
+  .umbfy-component--variant-background,
+  .umbfy-on-dark,
+  .umbfy-has-bg-image,
+  .umbfy-hero--has-video,
+  .umbfy-scheme--brand,
+  .umbfy-scheme--brand-secondary,
+  .umbfy-scheme--accent,
+  .umbfy-scheme--dark,
+  .umbfy-scheme--success,
+  .umbfy-scheme--warning,
+  .umbfy-scheme--error,
+  .umbfy-scheme--custom
+):not(.umbfy-hero--panel-surface)) {
+  color: var(--umbfy-color-text-inverse, #f8fafc);
+  --umbfy-header-fg: var(--umbfy-color-text-inverse, #f8fafc);
+}
+.umbfy-header--transparent:not(.umbfy-header--scrolled):has(~ .umbfy-main > .umbfy-component--hero-slider:first-of-type .umbfy-hero-slider__slide[data-active] > .umbfy-component--hero:is(
+  .umbfy-component--variant-background,
+  .umbfy-on-dark,
+  .umbfy-has-bg-image,
+  .umbfy-hero--has-video,
+  .umbfy-scheme--brand,
+  .umbfy-scheme--brand-secondary,
+  .umbfy-scheme--accent,
+  .umbfy-scheme--dark,
+  .umbfy-scheme--success,
+  .umbfy-scheme--warning,
+  .umbfy-scheme--error,
+  .umbfy-scheme--custom
+):not(.umbfy-hero--panel-surface)) .umbfy-brand__logo { filter: brightness(0) invert(1); }
+.umbfy-header--transparent ~ .umbfy-main > .umbfy-component--hero-slider:first-of-type .umbfy-component--hero {
+  padding-top: calc(var(--umbfy-block-pad, var(--umbfy-space-20, 5rem)) + var(--umbfy-header-height, 4.5rem));
+}
+.umbfy-header--transparent:has(.umbfy-utility) ~ .umbfy-main > .umbfy-component--hero-slider:first-of-type { --umbfy-header-height: 6.75rem; }
 
 /* ---------------------------------------------------------------- menu design (SK-08.4.4)
    Menu Design classes on the desktop menu (umbfy-menu--{option}-{value}) set --umbfy-menu-* variables
@@ -1536,6 +1576,11 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-header--custom.umbfy-header--transparent:has(.umbfy-header-row--h-tall) ~ .umbfy-main > .umbfy-component--hero:first-of-type { --umbfy-header-height: 6rem; }
 .umbfy-header--custom.umbfy-header--transparent:has(.umbfy-header-row--floating) ~ .umbfy-main > .umbfy-component--hero:first-of-type { --umbfy-header-height: 5.5rem; }
 .umbfy-header--custom.umbfy-header--transparent:has(.umbfy-header-row--floating + .umbfy-header-row, .umbfy-header-row + .umbfy-header-row--floating) ~ .umbfy-main > .umbfy-component--hero:first-of-type { --umbfy-header-height: 8.5rem; }
+.umbfy-header--custom.umbfy-header--transparent ~ .umbfy-main > .umbfy-component--hero-slider:first-of-type { --umbfy-header-height: 4.5rem; }
+.umbfy-header--custom.umbfy-header--transparent:has(.umbfy-header-row + .umbfy-header-row) ~ .umbfy-main > .umbfy-component--hero-slider:first-of-type { --umbfy-header-height: 7rem; }
+.umbfy-header--custom.umbfy-header--transparent:has(.umbfy-header-row--h-tall) ~ .umbfy-main > .umbfy-component--hero-slider:first-of-type { --umbfy-header-height: 6rem; }
+.umbfy-header--custom.umbfy-header--transparent:has(.umbfy-header-row--floating) ~ .umbfy-main > .umbfy-component--hero-slider:first-of-type { --umbfy-header-height: 5.5rem; }
+.umbfy-header--custom.umbfy-header--transparent:has(.umbfy-header-row--floating + .umbfy-header-row, .umbfy-header-row + .umbfy-header-row--floating) ~ .umbfy-main > .umbfy-component--hero-slider:first-of-type { --umbfy-header-height: 8.5rem; }
 
 /* ---------------------------------------------------------------- footer builder (SK-08.6)
    A custom footer is rows of blocks (Footer Layout). The footer keeps its Footer Design as the base look;
@@ -1617,10 +1662,15 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-footer-row__col .umbfy-newsletter--footer .umbfy-newsletter__description { color: inherit; opacity: .85; }
 
 /* ---------------------------------------------------------------- hero */
-.umbfy-component--hero { background: var(--umbfy-color-surface-secondary, #f1f5f9); padding-block: var(--umbfy-block-pad, var(--umbfy-space-20, 5rem)); }
+/* background-color, not the shorthand: the shorthand also reset the gradient of the block's Section style, whose
+   rule is in the theme stylesheet that loads first, so a gradient band rendered as its flat first colour. */
+@property --umbfy-section-gradient { syntax: "*"; inherits: false; }
+.umbfy-component--hero { --umbfy-hero-gradient: var(--umbfy-section-gradient, none); background-color: var(--umbfy-color-surface-secondary, #f1f5f9); padding-block: var(--umbfy-block-pad, var(--umbfy-space-20, 5rem)); }
 /* 0.105: on phones the default hero padding drops from space-20 to space-12, so the heading and first button are on
    the first screen; an explicit Spacing setting (--umbfy-block-pad) still wins. */
 @media (max-width: 39.99rem) { .umbfy-component--hero { padding-block: var(--umbfy-block-pad, var(--umbfy-space-12, 3rem)); } }
+/* The block's own Background wins over the style's gradient (ADR-0022); its image or gradient is inline. */
+.umbfy-component--hero.umbfy-has-bg { background-image: none; }
 .umbfy-hero__inner { display: grid; gap: var(--umbfy-space-8, 2rem); align-items: center; }
 /* Shared heading chrome (umbfyBlockHeading) — Hero, Text Section, marketing intros */
 .umbfy-heading,
@@ -1727,7 +1777,7 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-block.umbfy-component.umbfy-component--hero .umbfy-hero__inner.umbfy-align-start > .umbfy-hero__actions { justify-content: flex-start; }
 .umbfy-block.umbfy-component.umbfy-component--hero .umbfy-hero__inner.umbfy-align-center > .umbfy-hero__actions { justify-content: center; }
 .umbfy-block.umbfy-component.umbfy-component--hero .umbfy-hero__inner.umbfy-align-end > .umbfy-hero__actions { justify-content: flex-end; }
-.umbfy-component--hero.umbfy-component--variant-minimal { background: transparent; padding-block: var(--umbfy-block-pad, var(--umbfy-space-12, 3rem)); }
+.umbfy-component--hero.umbfy-component--variant-minimal { background-color: transparent; padding-block: var(--umbfy-block-pad, var(--umbfy-space-12, 3rem)); }
 .umbfy-component--hero.umbfy-component--variant-minimal .umbfy-hero__heading { font-size: var(--umbfy-type-h1-size, clamp(2rem, 4vw + 1rem, 3rem)) !important; }
 /* Product Showcase (0.79): copy at a readable measure, then a wide product shot across the container. The copy
    follows the alignment rules above; the shot always spans the container. */
@@ -2977,6 +3027,8 @@ html:not(.umbfy-js) .umbfy-dock__item--menu { display: none; }
   background-size: cover;
   background-position: center;
 }
+/* A Section style's gradient paints the card too. */
+.umbfy-component--hero.umbfy-hero--panel-surface:not(.umbfy-has-bg, .umbfy-has-bg-image, .umbfy-hero--has-video) > .umbfy-hero__inner { background-image: var(--umbfy-hero-gradient); }
 /* A colour scheme on a Card / Elevated hero paints the card (the band stays the page colour). */
 .umbfy-component--hero.umbfy-hero--panel-surface.umbfy-scheme > .umbfy-hero__inner { background-color: var(--umbfy-s-bg); color: var(--umbfy-s-fg); }
 /* Media must show: opaque Card/Elevated fill would hide video/image behind a solid colour. */
@@ -2984,6 +3036,9 @@ html:not(.umbfy-js) .umbfy-dock__item--menu { display: none; }
   background-color: #0f172a; /* fallback under loading media */
   color: var(--umbfy-color-text-inverse, #f8fafc);
 }
+.umbfy-component--hero.umbfy-hero--panel-surface.umbfy-light-media.umbfy-light-media > .umbfy-hero__inner { background-color: var(--umbfy-s-bg); color: var(--umbfy-s-fg); }
+/* Inverted, with a light Background of its own on the panel: dark text. */
+.umbfy-component--hero.umbfy-hero--panel-surface.umbfy-has-bg:not(.umbfy-on-dark, .umbfy-scheme) > .umbfy-hero__inner { color: var(--umbfy-color-text-primary, #0f172a); }
 .umbfy-component--hero.umbfy-hero--panel-surface:is(.umbfy-has-bg-image, .umbfy-hero--has-video):not([class*="umbfy-hero--height-"]) > .umbfy-hero__inner {
   min-height: 28rem;
 }
@@ -2996,6 +3051,8 @@ html:not(.umbfy-js) .umbfy-dock__item--menu { display: none; }
 .umbfy-component--hero.umbfy-hero--panel-surface > .umbfy-hero__inner > .umbfy-hero__video {
   position: absolute !important; inset: 0; z-index: 0; border-radius: inherit; overflow: hidden;
 }
+/* A background layer fills the whole panel: placed in a grid column it starts after the panel's padding. */
+.umbfy-component--hero.umbfy-hero--panel-surface > .umbfy-hero__inner > :is(.umbfy-hero__video, .umbfy-bg-video, .umbfy-bg-video__toggle) { grid-area: auto !important; }
 .umbfy-component--hero.umbfy-hero--panel-surface > .umbfy-hero__inner > .umbfy-hero__video video,
 .umbfy-component--hero.umbfy-hero--panel-surface > .umbfy-hero__inner > .umbfy-hero__video img {
   width: 100%; height: 100%; object-fit: cover;
@@ -3003,7 +3060,7 @@ html:not(.umbfy-js) .umbfy-dock__item--menu { display: none; }
 .umbfy-component--hero.umbfy-hero--panel-surface > .umbfy-hero__inner > .umbfy-hero__video iframe {
   border-radius: inherit;
 }
-.umbfy-component--hero.umbfy-hero--panel-surface > .umbfy-hero__inner > :not(.umbfy-hero__video):not(.umbfy-hero__sound):not(.umbfy-hero__pause) {
+.umbfy-component--hero.umbfy-hero--panel-surface > .umbfy-hero__inner > :not(.umbfy-hero__video):not(.umbfy-hero__sound):not(.umbfy-hero__pause):not(.umbfy-bg-video, .umbfy-bg-video__toggle) {
   position: relative; z-index: 2;
 }
 /* Unmute stays top-right of the floating panel (same corner as full-bleed heroes). */
@@ -3092,13 +3149,14 @@ html:not(.umbfy-js) .umbfy-dock__item--menu { display: none; }
 /* Items in a dark, brand or image section, where the text colours are switched to light (WCAG 1.4.3):
    - a card without a design of its own is translucent, like a pricing plan or a testimonial;
    - an item with a light panel or a colour of its own, and the light panel of the whole block, take the text
-     colours of the theme's light surface back.
+     colours of the theme's light surface back. Not a hero's panel: that one is painted with the dark colour, photo or
+     video itself, so its heading would be dark on dark.
    A light band nested in the dark one keeps its cards as they are. */
 :is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-card, .umbfy-component--variant-cards .umbfy-stat):not(.umbfy-scheme, .umbfy-has-bg, .umbfy-card--media-background, [class*="umbfy-cd--preset-"]):not(:is(.umbfy-has-bg, .umbfy-scheme, [class*="umbfy-section-style--"]):not(.umbfy-on-dark, .umbfy-has-bg-image) *) {
   background: rgb(255 255 255 / var(--umbfy-tint, .06)); border-color: rgb(255 255 255 / .2); box-shadow: none; color: inherit;
 }
 :is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-card, .umbfy-feature-grid__item, .umbfy-stat, .umbfy-testimonial, .umbfy-pricing__plan):is(.umbfy-has-bg, [class*="umbfy-cd--preset-"]:not(.umbfy-cd--preset-inverted)):not(.umbfy-scheme, .umbfy-on-dark, .umbfy-has-bg-image),
-:is(.umbfy-on-dark, .umbfy-has-bg-image).umbfy-cd--panel:is(.umbfy-cd--preset-card, .umbfy-cd--preset-elevated, .umbfy-cd--preset-tinted) > .umbfy-container,
+:is(.umbfy-on-dark, .umbfy-has-bg-image).umbfy-cd--panel:not(.umbfy-hero--panel-surface):is(.umbfy-cd--preset-card, .umbfy-cd--preset-elevated, .umbfy-cd--preset-tinted) > .umbfy-container,
 :is(.umbfy-on-dark, .umbfy-has-bg-image).umbfy-cd--overlap-float > .umbfy-container,
 :is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-contact-form--card .umbfy-contact-form__panel, .umbfy-newsletter--card .umbfy-newsletter__layout, .umbfy-field :is(input:not([type="checkbox"], [type="radio"]), textarea, select), .umbfy-search-results__input) {
   --umbfy-color-text-primary: var(--umbfy-scheme-surface-fg, #0f172a); --umbfy-color-text-secondary: var(--umbfy-scheme-surface-fg, #334155);
@@ -3889,6 +3947,14 @@ html.umbfy-lightbox-open { overflow: hidden; }
   min-height: min(80vh, 40rem); display: grid; align-items: center;
   --umbfy-overlay-color: #000; --umbfy-overlay-opacity: .45;
 }
+/* The hero's own photo or video (Content, Media) under a dark Section style is tinted with that style's colours
+   instead of black. An overlay colour picked in Background is inline and wins. */
+.umbfy-component--hero.umbfy-section-colours.umbfy-on-dark:is(.umbfy-component--variant-background, .umbfy-hero--has-video) {
+  --umbfy-overlay-color: var(--umbfy-section-gradient, var(--umbfy-s-bg, #000));
+  --umbfy-overlay-opacity: .7; /* a coloured tint dims less than black: this keeps white text as readable on a light photo */
+}
+/* A light Section style gives the hero dark text; over its own photo or video everything is light, the eyebrow too. */
+.umbfy-component.umbfy-component--hero.umbfy-section-colours:is(.umbfy-has-bg-image, .umbfy-hero--has-video):not(.umbfy-hero--panel-surface) { color: var(--umbfy-color-text-inverse, #f8fafc); }
 .umbfy-component--hero.umbfy-hero--has-video > .umbfy-hero__inner { position: relative; z-index: 2; }
 .umbfy-component--hero.umbfy-component--variant-video .umbfy-hero__inner,
 .umbfy-component--hero.umbfy-component--variant-background.umbfy-hero--has-video .umbfy-hero__inner { justify-items: center; text-align: center; }
@@ -4509,6 +4575,51 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
       - (100vw - min(100vw, var(--umbfy-block-width, var(--umbfy-section-width, var(--umbfy-container-wide, 80rem))))) / 2
       - var(--umbfy-container-gutter, 1rem) * 1.5);
   }
+}
+
+/* ---------------------------------------------------------------- hero slider
+   Slides are ordinary heroes and keep their own look; only the frame and the controls are styled here. Without
+   JavaScript the slides scroll sideways and the controls stay hidden. */
+.umbfy-component--hero-slider { position: relative; padding: 0; overflow: hidden; }
+.umbfy-hero-slider__track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+.umbfy-hero-slider__track::-webkit-scrollbar { display: none; }
+.umbfy-hero-slider__slide { flex: 0 0 100%; min-width: 0; display: grid; scroll-snap-align: start; scroll-snap-stop: always; }
+.umbfy-hero-slider__slide > .umbfy-component--hero { min-width: 0; margin: 0; align-content: center; }
+/* Room for the controls under the text, whatever spacing the slide has. */
+.umbfy-component--hero-slider[data-ready] .umbfy-component--hero:not(.umbfy-hero--panel-surface) { padding-bottom: max(6rem, var(--umbfy-block-pad, 0rem)); }
+.umbfy-component--hero-slider[data-ready] .umbfy-component--hero.umbfy-hero--panel-surface > .umbfy-hero__inner { padding-bottom: 6rem; }
+.umbfy-component--hero-slider.umbfy-component--variant-fade[data-ready] .umbfy-hero-slider__track { display: grid; overflow: hidden; }
+.umbfy-component--hero-slider.umbfy-component--variant-fade[data-ready] .umbfy-hero-slider__slide {
+  grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity .6s ease, visibility 0s .6s;
+}
+.umbfy-component--hero-slider.umbfy-component--variant-fade[data-ready] .umbfy-hero-slider__slide[data-active] { opacity: 1; visibility: visible; transition: opacity .6s ease; }
+.umbfy-hero-slider__controls { position: absolute; z-index: 6; inset-inline: 0; bottom: var(--umbfy-space-4, 1rem); display: flex; justify-content: center; pointer-events: none; }
+.umbfy-hero-slider__controls[hidden] { display: none; }
+/* Its own dark bar, so the buttons read on any photo, video or colour. */
+.umbfy-hero-slider__bar { display: flex; align-items: center; padding: .125rem; border-radius: 999px; background: rgba(15, 23, 42, .82); color: #f8fafc; pointer-events: auto; }
+.umbfy-hero-slider__bar button {
+  display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; margin: 0; padding: 0;
+  border: 0; border-radius: 999px; background: none; color: inherit; cursor: pointer;
+}
+.umbfy-hero-slider__bar button:hover { background: rgba(248, 250, 252, .16); }
+.umbfy-hero-slider__bar button:focus-visible { outline: 2px solid #f8fafc; outline-offset: -4px; }
+.umbfy-hero-slider__bar button[hidden] { display: none; }
+.umbfy-hero-slider__arrow::before { content: ""; width: .6rem; height: .6rem; border: solid currentColor; border-width: 2px 2px 0 0; transform: translateX(-.15rem) rotate(45deg); }
+.umbfy-hero-slider__arrow--prev::before { transform: translateX(.15rem) rotate(-135deg); }
+[dir="rtl"] .umbfy-hero-slider__arrow::before { transform: translateX(.15rem) rotate(-135deg); }
+[dir="rtl"] .umbfy-hero-slider__arrow--prev::before { transform: translateX(-.15rem) rotate(45deg); }
+.umbfy-hero-slider__bar .umbfy-hero-slider__dot { width: 1.5rem; }
+.umbfy-hero-slider__dot::before { content: ""; width: .5rem; height: .5rem; border-radius: 999px; background: currentColor; opacity: .6; }
+.umbfy-hero-slider__dot[aria-current="true"]::before { opacity: 1; transform: scale(1.5); }
+.umbfy-hero-slider__pause::before { content: ""; width: .7rem; height: .8rem; border: solid currentColor; border-width: 0 3px; }
+.umbfy-hero-slider__pause[data-stopped]::before { width: 0; height: 0; margin-inline-start: .2rem; border: solid transparent; border-width: .45rem 0 .45rem .7rem; border-left-color: currentColor; }
+/* A slide's own video buttons sit in the same corner on a phone: they move above the bar. */
+@media (max-width: 47.99rem) {
+  .umbfy-component--hero-slider[data-ready] :is(.umbfy-component--hero, .umbfy-hero__inner) > :is(.umbfy-hero__sound, .umbfy-hero__pause, .umbfy-bg-video__toggle),
+  .umbfy-component--hero-slider[data-ready] .umbfy-hero__video > :is(.umbfy-hero__sound, .umbfy-hero__pause) { bottom: 4.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .umbfy-component--hero-slider.umbfy-component--variant-fade[data-ready] .umbfy-hero-slider__slide { transition: none !important; }
 }
 
 /* ---------- page layout (SK-08.4.7) ----------

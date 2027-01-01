@@ -15,6 +15,8 @@ public interface IFoundationMarkupRenderer
     string RenderHeader(HeaderRenderModel model);
     string RenderFooter(FooterRenderModel model);
     string RenderHero(HeroRenderModel model);
+
+    string RenderHeroSlider(HeroSliderRenderModel model);
     string RenderNavigation(ResolvedNavigation nav, string? id = null);
 
     /// <summary>
@@ -517,6 +519,11 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         }
 
         string style = model.InlineStyle ?? string.Empty;
+        if (imageOverlay || videoOverlay)
+        {
+            style = TintHeroMediaWithGradient(style, model.CssClasses.Contains("umbfy-on-dark", StringComparison.Ordinal));
+        }
+
         if (imageOverlay && SafeCssUrl(model.Content.MediaUrl) is { } bg)
         {
             style = "background-image:url('" + bg + "');" + style;
@@ -670,10 +677,13 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
             }
             else if (!string.IsNullOrWhiteSpace(model.Content.MediaUrl))
             {
+                // The real size reserves the right space, so the hero does not jump when a lazy image arrives.
+                (int width, int height) = model.Content.MediaSize ?? (960, 640);
                 sb.Append("<img src=\"").Append(E(model.Content.MediaUrl)).Append("\" alt=\"")
                     .Append(E(model.Content.MediaAlt ?? string.Empty)).Append('"')
                     .Append(ResponsiveImages.Attributes(model.Content.MediaUrl, showcase ? ResponsiveImages.Full : ResponsiveImages.Half))
-                    .Append(" loading=\"").Append(loading).Append('"').Append(fetch).Append(" width=\"960\" height=\"640\" />");
+                    .Append(" loading=\"").Append(loading).Append('"').Append(fetch)
+                    .Append(" width=\"").Append(width).Append("\" height=\"").Append(height).Append("\" />");
             }
 
             sb.Append("</div>");
@@ -686,6 +696,104 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
 
         sb.Append("</div></section>");
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// Slides are ordinary heroes, so the slider adds only the frame and the controls. Without JavaScript the slides
+    /// scroll sideways; umbfy-hero-slider.js reveals the controls. The first slide is marked active here, because the
+    /// header over the slider reads its colours.
+    /// </summary>
+    public string RenderHeroSlider(HeroSliderRenderModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        int count = model.Slides.Count;
+        if (count == 0)
+        {
+            return string.Empty;
+        }
+
+        StringBuilder sb = new();
+        sb.Append("<section class=\"").Append(E(model.CssClasses)).Append('"');
+        if (!string.IsNullOrWhiteSpace(model.AnchorId))
+        {
+            sb.Append(" id=\"").Append(E(model.AnchorId)).Append('"');
+        }
+
+        sb.Append(" data-umbfy-component=\"hero-slider\" data-umbfy-variant=\"").Append(E(model.VariantId)).Append('"');
+        if (!string.IsNullOrWhiteSpace(model.ThemeScopeAttribute))
+        {
+            sb.Append(" data-umbfy-theme=\"").Append(E(model.ThemeScopeAttribute)).Append('"');
+        }
+
+        // One slide is just a hero: no carousel semantics, no controls, no script.
+        bool carousel = count > 1;
+        if (carousel)
+        {
+            sb.Append(" data-umbfy-hero-slider data-autoplay=\"")
+                .Append((model.AutoplaySeconds * 1000).ToString(System.Globalization.CultureInfo.InvariantCulture))
+                .Append("\" role=\"region\" aria-roledescription=\"carousel\" aria-label=\"")
+                .Append(string.IsNullOrWhiteSpace(model.Label) ? VisitorTexts.Html(FormTexts.HeroSlider) : E(model.Label)).Append('"');
+        }
+
+        sb.Append("><div class=\"umbfy-hero-slider__track\">");
+        for (int i = 0; i < count; i++)
+        {
+            sb.Append("<div class=\"umbfy-hero-slider__slide\"");
+            if (carousel)
+            {
+                sb.Append(" role=\"group\" aria-roledescription=\"slide\" aria-label=\"")
+                    .Append(VisitorTexts.Html(FormTexts.SlideOf, i + 1, count)).Append('"');
+            }
+
+            sb.Append(i == 0 ? " data-active>" : ">").Append(model.Slides[i]).Append("</div>");
+        }
+
+        sb.Append("</div>");
+        if (carousel)
+        {
+            AppendHeroSliderControls(sb, model, count);
+        }
+
+        return sb.Append("</section>").ToString();
+    }
+
+    private static void AppendHeroSliderControls(StringBuilder sb, HeroSliderRenderModel model, int count)
+    {
+        bool arrows = model.Controls != "dots";
+        bool dots = model.Controls != "arrows";
+        sb.Append("<div class=\"umbfy-hero-slider__controls\" hidden><div class=\"umbfy-hero-slider__bar\" role=\"group\" aria-label=\"")
+            .Append(VisitorTexts.Html(FormTexts.SlideControls)).Append("\">");
+        if (model.AutoplaySeconds > 0)
+        {
+            // WCAG 2.2.2: anything that moves by itself can be stopped, whatever controls the editor chose.
+            sb.Append("<button type=\"button\" class=\"umbfy-hero-slider__pause\" data-umbfy-slider-pause aria-label=\"")
+                .Append(VisitorTexts.Html(FormTexts.PauseSlides)).Append("\" data-label-pause=\"")
+                .Append(VisitorTexts.Html(FormTexts.PauseSlides)).Append("\" data-label-play=\"")
+                .Append(VisitorTexts.Html(FormTexts.PlaySlides)).Append("\"></button>");
+        }
+
+        if (arrows)
+        {
+            sb.Append("<button type=\"button\" class=\"umbfy-hero-slider__arrow umbfy-hero-slider__arrow--prev\" data-umbfy-slider-prev aria-label=\"")
+                .Append(VisitorTexts.Html(FormTexts.PreviousSlide)).Append("\"></button>");
+        }
+
+        if (dots)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                sb.Append("<button type=\"button\" class=\"umbfy-hero-slider__dot\" data-umbfy-slider-dot aria-label=\"")
+                    .Append(VisitorTexts.Html(FormTexts.GoToSlide, i + 1)).Append("\" aria-current=\"").Append(i == 0 ? "true" : "false").Append("\"></button>");
+            }
+        }
+
+        if (arrows)
+        {
+            sb.Append("<button type=\"button\" class=\"umbfy-hero-slider__arrow umbfy-hero-slider__arrow--next\" data-umbfy-slider-next aria-label=\"")
+                .Append(VisitorTexts.Html(FormTexts.NextSlide)).Append("\"></button>");
+        }
+
+        sb.Append("</div></div>");
     }
 
     private static void AppendHeroSupport(StringBuilder sb, HeroContent content)
@@ -713,8 +821,30 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
     }
 
     /// <summary>
+    /// A Background gradient and the hero's own photo are both a background-image, so the gradient replaced the photo.
+    /// It tints the photo or video instead, as a Section style's gradient does. A light gradient (dark text) would leave
+    /// the light text on media unreadable: there the ordinary dark layer stays. An overlay picked in Background wins.
+    /// </summary>
+    internal static string TintHeroMediaWithGradient(string style, bool darkGradient)
+    {
+        const string Property = "background-image:";
+        string[] parts = style.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        int at = Array.FindIndex(parts, p =>
+            p.StartsWith(Property, StringComparison.Ordinal) && p.Contains("-gradient(", StringComparison.Ordinal));
+        if (at < 0)
+        {
+            return style;
+        }
+
+        string gradient = parts[at][Property.Length..];
+        string rest = string.Concat(parts.Where((_, i) => i != at).Select(p => p + ";"));
+        return darkGradient ? "--umbfy-overlay-color:" + gradient + ";--umbfy-overlay-opacity:.7;" + rest : rest;
+    }
+
+    /// <summary>
     /// Moves band paint (background / overlay / text colour vars) onto the panel for panel-surface heroes.
-    /// Leaves nothing on the section so the page background shows around the card.
+    /// Leaves no paint on the section so the page background shows around the card; only what is read there stays:
+    /// the background video's address (umbfy-bg-video.js) and the text colour the section's colour tokens use.
     /// </summary>
     internal static (string SectionStyle, string PanelStyle) SplitHeroSurfaceStyles(string style)
     {
@@ -723,6 +853,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
             return (string.Empty, string.Empty);
         }
 
+        StringBuilder section = new();
         StringBuilder panel = new();
         foreach (string raw in style.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
@@ -733,13 +864,13 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
             }
 
             string property = raw[..colon].Trim();
-            if (IsHeroPanelSurfaceProperty(property))
-            {
-                panel.Append(property).Append(':').Append(raw[(colon + 1)..].Trim()).Append(';');
-            }
+            StringBuilder? target = IsHeroPanelSurfaceProperty(property) ? panel
+                : property is "--umbfy-bg-video" or "--umbfy-band-fg" ? section
+                : null;
+            target?.Append(property).Append(':').Append(raw[(colon + 1)..].Trim()).Append(';');
         }
 
-        return (string.Empty, panel.ToString());
+        return (section.ToString(), panel.ToString());
     }
 
     private static bool IsHeroPanelSurfaceProperty(string property) =>
@@ -748,6 +879,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
         || property.Equals("background-image", StringComparison.OrdinalIgnoreCase)
         || property.Equals("background-size", StringComparison.OrdinalIgnoreCase)
         || property.Equals("background-position", StringComparison.OrdinalIgnoreCase)
+        || property.Equals("background-repeat", StringComparison.OrdinalIgnoreCase)
         || property.Equals("color", StringComparison.OrdinalIgnoreCase)
         || property.StartsWith("--umbfy-overlay-", StringComparison.OrdinalIgnoreCase)
         || property.Equals("--umbfy-bg-image-sm", StringComparison.OrdinalIgnoreCase)

@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using UMBFY.Umbraco.StarterKit.AssetPipeline;
 using UMBFY.Umbraco.StarterKit.Components;
+using UMBFY.Umbraco.StarterKit.Components.Rendering;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using Microsoft.AspNetCore.Http;
@@ -206,8 +207,10 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         // light theme's colours, some at 1:1 on the panel). The content sits on the panel, not on the block's
         // background, so this holds when the block has a background or section style of its own too: the panel
         // re-declares the text colours a light background would set (umbfy-site.css). A colour scheme keeps its
-        // own colours.
-        if (design.Preset == "inverted" && !classes.Contains("umbfy-scheme") && !classes.Contains("umbfy-on-dark"))
+        // own colours, and so does a hero whose own Background paints that panel (umbfy-hero--panel-surface).
+        bool heroPanelPainted = ownSurface && component?.Id == StarterKitConstants.HeroComponentId &&
+            FoundationMarkupRenderer.HeroUsesPanelSurface(string.Join(' ', classes));
+        if (design.Preset == "inverted" && !heroPanelPainted && !classes.Contains("umbfy-scheme") && !classes.Contains("umbfy-on-dark"))
         {
             classes.Add("umbfy-on-dark");
         }
@@ -418,6 +421,7 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
                 if (imageScheme is not null)
                 {
                     AddScheme(classes, imageScheme);
+                    AddLightMedia(background, imageScheme, classes);
                 }
 
                 ApplyOverlay(background, classes, style);
@@ -443,6 +447,10 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
             if (SchemeId(background.SchemeId) is { } videoScheme)
             {
                 AddScheme(classes, videoScheme);
+                if (background.OverlayOpacity is > 0)
+                {
+                    AddLightMedia(background, videoScheme, classes);
+                }
             }
 
             ApplyOverlay(background, classes, style);
@@ -508,6 +516,18 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
     {
         string? trimmed = id?.Trim().ToLowerInvariant();
         return ColorSchemes.IsValidId(trimmed) ? trimmed : null;
+    }
+
+    /// <summary>
+    /// A photo or video under a light scheme gets a light layer and that scheme's dark text, not the light text of
+    /// every other photo. An overlay colour picked by itself says nothing about the text, so it changes nothing.
+    /// </summary>
+    private static void AddLightMedia(BackgroundStyleValue background, string scheme, List<string> classes)
+    {
+        if (!IsDarkScheme(scheme) && TokenVar(background.OverlayTokenId) is null)
+        {
+            classes.Add("umbfy-light-media");
+        }
     }
 
     private static void AddScheme(List<string> classes, string scheme)

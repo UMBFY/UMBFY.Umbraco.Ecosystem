@@ -1,0 +1,10 @@
+@* Packaged HeroSlider view. Override by placing a file at the same path in your site (or a {Variant}.cshtml next to it). *@
+@model UMBFY.Umbraco.StarterKit.Components.Sections.HeroSliderRenderModel
+@{
+    var renderer = Context.RequestServices.GetService(typeof(UMBFY.Umbraco.StarterKit.Components.Rendering.IFoundationMarkupRenderer))
+        as UMBFY.Umbraco.StarterKit.Components.Rendering.IFoundationMarkupRenderer;
+}
+@if (renderer is not null)
+{
+    @Html.Raw(renderer.RenderHeroSlider(Model))
+}

@@ -220,6 +220,66 @@ public sealed class DesignAdoptionTests
     }
 
     [Fact]
+    public void AHeroWhoseOwnLightBackgroundPaintsTheInvertedPanel_KeepsDarkText()
+    {
+        BlockAppearanceMapper mapper = new(new FakeMediaResolver(), new ComponentVariantResolver());
+        (string, object?) light = ("background", Background("\"kind\":\"custom\",\"customColor\":\"#fde68a\""));
+        (string, object?) inverted = (SiteBuilderAliases.ComponentDesign, "{\"preset\":\"inverted\"}");
+
+        Assert.DoesNotContain("umbfy-on-dark", mapper.Map(new HeroComponent(), Fake.Element("s", inverted, light)).Classes);
+        Assert.Contains("umbfy-on-dark", mapper.Map(new HeroComponent(), Fake.Element("s", inverted)).Classes);
+    }
+
+    [Theory]
+    [InlineData("\"schemeId\":\"light\"", true)]
+    [InlineData("\"schemeId\":\"dark\"", false)]
+    [InlineData("\"overlayOpacity\":0.5", false)]
+    public void APhotoUnderALightScheme_IsMarked_SoItsTextIsDark(string choice, bool marked)
+    {
+        Guid key = Guid.NewGuid();
+        FakeMediaResolver media = new();
+        media.ByKey[key] = "/media/photo.jpg";
+        BlockAppearance look = new BlockAppearanceMapper(media, new ComponentVariantResolver()).Map(
+            null, Fake.Element("s", ("background", Background($"\"kind\":\"media\",\"mediaKey\":\"{key}\",{choice}"))));
+
+        Assert.Equal(marked, look.Classes.Contains("umbfy-light-media"));
+    }
+
+    [Fact]
+    public async Task ABackgroundGradient_TintsTheHerosOwnPhoto_InsteadOfReplacingIt()
+    {
+        (HeroRenderModel hero, _) = await FoundationComponentsTests.CreateFoundationRenderer().BuildHeroAsync(
+            new HeroContent("Welcome", MediaUrl: "/media/photo.jpg"), "background", "site:default");
+        const string Gradient = "background-image:linear-gradient(90deg,red,blue);";
+        FoundationMarkupRenderer renderer = new();
+
+        string dark = renderer.RenderHero(hero with { CssClasses = hero.CssClasses + " umbfy-on-dark", InlineStyle = Gradient });
+        Assert.Contains("url(&#39;/media/photo.jpg&#39;)", dark, StringComparison.Ordinal);
+        Assert.Contains("--umbfy-overlay-color:linear-gradient(90deg,red,blue);", dark, StringComparison.Ordinal);
+        Assert.DoesNotContain("background-image:linear-gradient", dark, StringComparison.Ordinal);
+
+        // A light gradient would hide the light text on media: the ordinary dark layer stays.
+        string light = renderer.RenderHero(hero with { InlineStyle = Gradient });
+        Assert.Contains("/media/photo.jpg", light, StringComparison.Ordinal);
+        Assert.DoesNotContain("linear-gradient", light, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Hero_ReservesTheRealImageSize_AndAPanelKeepsItsBackgroundVideo()
+    {
+        (HeroRenderModel hero, _) = await FoundationComponentsTests.CreateFoundationRenderer().BuildHeroAsync(
+            new HeroContent("Welcome", MediaUrl: "/media/photo.jpg", MediaSize: (1600, 750)), "split-left", "site:default");
+        FoundationMarkupRenderer renderer = new();
+        Assert.Contains("width=\"1600\" height=\"750\"", renderer.RenderHero(hero), StringComparison.Ordinal);
+
+        // umbfy-bg-video.js reads the address from the block, not from the panel.
+        (string section, string panel) = FoundationMarkupRenderer.SplitHeroSurfaceStyles(
+            "--umbfy-bg-video:url('/media/a.mp4');background-repeat:repeat;background-color:#123;");
+        Assert.Equal("--umbfy-bg-video:url('/media/a.mp4');", section);
+        Assert.Equal("background-repeat:repeat;background-color:#123;", panel);
+    }
+
+    [Fact]
     public void ATransparentBackground_IsMarked_SoAComponentsOwnBandStepsAside()
     {
         BlockAppearanceMapper mapper = new(new FakeMediaResolver(), new ComponentVariantResolver());

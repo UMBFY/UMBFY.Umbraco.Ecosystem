@@ -115,6 +115,14 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
 
         HeadingValue heading = HeadingValue.Read(c, "heading", "headingLevel", defaultElement: "h1", legacyEyebrowAlias: "eyebrow");
         int headingLevel = heading.Level > 0 ? heading.Level : HeadingLevel(PublishedValues.Text(c, "headingLevel"), 1);
+
+        // A page has one h1: only the first slide of a Hero Slider keeps it (the size does not change).
+        bool laterSlide = context.EmbeddedIndex > 0;
+        if (laterSlide && headingLevel == 1)
+        {
+            headingLevel = 2;
+        }
+
         string? descriptionHtml = RichText.Sanitize(PublishedValues.Html(c, "description"));
         if (string.IsNullOrEmpty(descriptionHtml))
         {
@@ -156,7 +164,10 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
             HeadingLineWidth: heading.LineWidth,
             MediaKind: media.Kind,
             HeadingIsParagraph: heading.Element == "p",
-            EmbedWaitsForConsent: context.Render.AsksConsent);
+            EmbedWaitsForConsent: context.Render.AsksConsent,
+            MediaSize: media.Kind is not MediaSourceKind.Image ? null
+                : media.MediaKey is { } mediaKey ? _services.Media.SizeForKey(mediaKey)
+                : image is { Width: > 0, Height: > 0 } ? (image.Width.Value, image.Height.Value) : null);
 
         ComponentVariant variant = component.SupportedVariants.First(v => v.Id == look.VariantId);
         // Split with Form shows the embedded form (rendered into the "form" area); other styles ignore it.
@@ -174,7 +185,7 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
             TextAlignment: chosenAlign ?? (centered ? "center" : "start"),
             MediaPosition: variant.Id == "split-right" ? "start" : "end",
             UseOverlay: variant.Id is "background" or "video",
-            PrioritizeImage: true);
+            PrioritizeImage: !laterSlide);
 
         ResolvedAppearance resolved = _appearance.Resolve(context.Render.Theme.Tokens, component: component.DefaultAppearance);
         string defaultHeadingTag = heading.Element is "p" ? "p" : "h" + Math.Clamp(content.HeadingLevel, 1, 6);
@@ -232,6 +243,45 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
         url is not null &&
         (url.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) ||
          url.EndsWith(".webm", StringComparison.OrdinalIgnoreCase));
+}
+
+/// <summary>Hero Slider block (<c>umbfyHeroSlider</c>): frames the heroes the renderer already rendered as its slides.</summary>
+public sealed class HeroSliderBlockMapper : IUmbfyBlockMapper
+{
+    private readonly BlockMappingServices _services;
+    private readonly IFoundationMarkupRenderer _markup;
+
+    public HeroSliderBlockMapper(BlockMappingServices services, IFoundationMarkupRenderer markup)
+    {
+        _services = services;
+        _markup = markup;
+    }
+
+    public IReadOnlyCollection<string> ContentTypeAliases { get; } = [ComponentSchemaAliases.HeroSliderContent];
+
+    public UmbfyBlockView? Map(UmbfyBlockContext context)
+    {
+        IComponentDescriptor? component = _services.Component(StarterKitConstants.HeroSliderComponentId);
+        BlockAppearance look = _services.Appearance.Map(component, context.Settings);
+        string[] slides = context.Area(SiteBuilderAliases.HeroSliderSlides)
+            .Split(EmbeddedBlocks.Separator, StringSplitOptions.RemoveEmptyEntries);
+        if (look.Hidden || component is null || slides.Length == 0)
+        {
+            return null;
+        }
+
+        HeroSliderRenderModel model = new(
+            slides,
+            PublishedValues.Text(context.Content, SiteBuilderAliases.HeroSliderLabel),
+            look.VariantId,
+            context.Render.ThemeScope,
+            BlockMappingServices.CssClasses("hero-slider", look),
+            HeroSliderLayout.Autoplay(PublishedValues.Text(context.Settings, SiteBuilderAliases.HeroSliderAutoplay)),
+            HeroSliderLayout.Controls(PublishedValues.Text(context.Settings, SiteBuilderAliases.HeroSliderControls)),
+            look.AnchorId);
+
+        return new UmbfyBlockView(component, component.ViewFolder, look.VariantId, model, () => _markup.RenderHeroSlider(model));
+    }
 }
 
 /// <summary>

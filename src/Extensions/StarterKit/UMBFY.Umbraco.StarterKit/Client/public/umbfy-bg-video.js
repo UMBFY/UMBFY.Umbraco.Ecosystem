@@ -23,7 +23,9 @@
 
   document.querySelectorAll(".umbfy-has-bg-video").forEach((block) => {
     const src = source(block);
-    if (!src || block.querySelector(":scope > .umbfy-bg-video")) return;
+    // A Card, Elevated, Tinted or Inverted hero shows its background on the floating panel, not on the band.
+    const surface = block.matches(".umbfy-hero--panel-surface") ? block.querySelector(":scope > .umbfy-hero__inner") ?? block : block;
+    if (!src || surface.querySelector(":scope > .umbfy-bg-video")) return;
 
     const video = document.createElement("video");
     video.className = "umbfy-bg-video";
@@ -57,8 +59,20 @@
     video.addEventListener("pause", () => show(false));
     show(false);
 
-    block.prepend(video);
-    block.append(toggle);
-    if (!reduceMotion) video.play().catch(() => {});
+    // In a Hero Slider only the slide that shows plays. What the visitor paused stays paused.
+    const slide = block.closest("[data-umbfy-hero-slider] .umbfy-hero-slider__slide");
+    let resume = !reduceMotion;
+    toggle.addEventListener("click", () => { resume = !video.paused; });
+    block.addEventListener("umbfy:slide", (event) => {
+      if (event.detail?.active) {
+        if (resume) video.play().catch(() => {});
+      } else {
+        video.pause();
+      }
+    });
+
+    surface.prepend(video);
+    surface.append(toggle);
+    if (!reduceMotion && (!slide || slide.hasAttribute("data-active"))) video.play().catch(() => {});
   });
 })();

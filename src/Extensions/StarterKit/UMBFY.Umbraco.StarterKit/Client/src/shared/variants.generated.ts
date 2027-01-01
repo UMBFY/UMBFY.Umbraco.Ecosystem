@@ -25,6 +25,7 @@ export const UMBFY_VARIANTS: Readonly<Record<string, { name: string; description
   "default": { name: "Default", description: "" },
   "divided": { name: "Divided", description: "" },
   "dropdown": { name: "Dropdown", description: "Dropdown nested items." },
+  "fade": { name: "Fade", description: "Slides fade into each other in place." },
   "featured": { name: "Featured", description: "" },
   "featured-card": { name: "Featured Card", description: "Raised cards with a large quote mark and an accent edge." },
   "featured-first": { name: "Featured First", description: "The first feature leads in a highlighted panel, the rest around it." },
@@ -72,6 +73,7 @@ export const UMBFY_VARIANTS: Readonly<Record<string, { name: string; description
   "simple": { name: "Simple", description: "Single-row footer." },
   "single": { name: "Single", description: "" },
   "single-column": { name: "List", description: "Items one under another, divided by lines, at a readable width." },
+  "slide": { name: "Slide", description: "Slides move sideways. Visitors can swipe." },
   "split": { name: "Split", description: "" },
   "split-form": { name: "Split with Form", description: "Text beside a contact form or newsletter signup (Content \u203A Form)." },
   "split-left": { name: "Split \u2014 Text Left", description: "Text left, media right." },
@@ -214,6 +216,10 @@ export const UMBFY_COMPONENT_VARIANTS: Readonly<Record<string, readonly { id: st
     { id: "app-mock", name: "App Mockup", description: "Text beside a phone-framed product shot." },
     { id: "showcase", name: "Product Showcase", description: "Centered text and actions above a wide screenshot or video." },
     { id: "split-form", name: "Split with Form", description: "Text beside a contact form or newsletter signup (Content \u203A Form)." },
+  ],
+  "umbfy.component.hero-slider": [
+    { id: "slide", name: "Slide", description: "Slides move sideways. Visitors can swipe." },
+    { id: "fade", name: "Fade", description: "Slides fade into each other in place." },
   ],
   "umbfy.component.html-embed": [
     { id: "contained", name: "Centred", description: "Heading and the widget centred, in a readable width." },

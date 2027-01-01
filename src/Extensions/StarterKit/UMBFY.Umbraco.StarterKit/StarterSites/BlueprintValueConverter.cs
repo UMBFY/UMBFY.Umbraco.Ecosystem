@@ -80,6 +80,7 @@ public sealed class BlueprintValueConverter
     public static readonly IReadOnlyDictionary<string, string> BlockTypes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
         ["hero"] = "umbfyHero",
+        ["heroSlider"] = "umbfyHeroSlider",
         ["text"] = "umbfyTextSection",
         ["textImage"] = "umbfyContentMedia",
         ["features"] = "umbfyFeatureGrid",

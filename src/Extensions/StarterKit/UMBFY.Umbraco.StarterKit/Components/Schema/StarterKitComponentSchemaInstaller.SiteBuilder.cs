@@ -317,6 +317,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
         IDataType newsletterTarget = await EnsureNewsletterElementsAsync(dts, layoutAppearance, created, skipped, cancellationToken).ConfigureAwait(false);
         await EnsureHeroFormAsync(created, skipped, cancellationToken).ConfigureAwait(false);
+        await EnsureHeroSliderAsync(dts, created, skipped, cancellationToken).ConfigureAwait(false);
 
         // 3. Universal settings + variant pickers + icon pickers on existing components ---------
         foreach ((_, Guid settingsKey) in ComponentSettings)
@@ -580,6 +581,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
     internal static readonly IReadOnlyList<(Guid Key, string Name, string Description, string Icon)> FriendlyElements =
     [
         (ComponentSchemaAliases.HeroContentKey, "Hero", "Big opening banner: heading, short text, buttons and an optional image.", "icon-picture"),
+        (ComponentSchemaAliases.HeroSliderContentKey, "Hero Slider", HeroSliderDescription, "icon-pictures-alt-2"),
         (ComponentSchemaAliases.TextSectionContentKey, "Text", "Heading, formatted text and buttons.", "icon-article"),
         (ComponentSchemaAliases.ContentMediaContentKey, "Text + Image", "Text next to an image — choose image left or right.", "icon-split"),
         (ComponentSchemaAliases.FaqContentKey, "FAQ", "Questions and answers that open when clicked.", "icon-help-alt"),

@@ -89,6 +89,7 @@ const COMPONENT_LAYOUTS: Readonly<Record<string, Readonly<Record<string, Variant
     featured: "pages-featured",
     minimal: "pages-titles",
   },
+  "umbfy.component.hero-slider": { slide: "strip", fade: "overlap" },
   "umbfy.component.image-gallery": {
     grid: "gallery-grid",
     masonry: "gallery-masonry",

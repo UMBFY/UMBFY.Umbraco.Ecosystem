@@ -8,7 +8,7 @@
 | Category | Heroes and introductions |
 | Purpose | Introductory section with heading chrome, typed media, and button group |
 
-**Not a slider.** One Hero block = one slide (one heading + one media item). Multiple heroes on a page are separate Block Grid items.
+One Hero block has one heading and one media item. To show several heroes one at a time, use the [Hero Slider](HERO-SLIDER.md), whose slides are Hero blocks.
 
 ## Content fields (0.47 / schema v11)
 
@@ -79,7 +79,8 @@ One canonical `HeroContent` / `HeroSettings` pair; variants are settings, not du
 | --- | --- |
 | Height | Layout › Height: Small / Medium / Large / Fit to viewport — sizes the floating panel (panel look) or the full section band |
 | Design & Motion | Panel look (Card / Elevated / Inverted), spacing, animation, effects |
-| Background | Style › Background (image/colour/overlay) — contrast for text on media |
+| Section style | A band style from the theme. Its colours or gradient paint the band (the panel with Card / Elevated / Inverted). Over the hero's own Content media, a dark style tints the photo or video |
+| Background | Style › Background (image/colour/overlay) — contrast for text on media. Wins over the Section style's colours; on the Background variant its image also replaces the Content image. A dark gradient tints the Content photo or video; a light one leaves the ordinary dark layer. A light colour scheme on an image gives a light layer with dark text |
 
 **Not on Hero (0.59+):** Text Colour, Heading Style, and Intro Text Style were removed from Hero Settings. Use **Content › Heading Editor** for heading look; Background/overlay handles readable contrast on photo/video. Other blocks still have those Design fields.
 

@@ -12,9 +12,9 @@ row per registered variant. A case with no evidence reads PENDING — it is neve
   from the same plan as [SHOWCASE-ACCEPTANCE.md](./SHOWCASE-ACCEPTANCE.md).
 - **Accepted** — both. Anything else says which half is missing and why.
 
-- Components: **36**
-- Variants: **186**
-- Accepted: **159**
+- Components: **37**
+- Variants: **188**
+- Accepted: **161**
 - Render but are not demonstrated: **27**
 - PENDING: **0**
 
@@ -274,4 +274,6 @@ for a person to review (RELEASE-GATES section 25). No row here claims a human ha
 | Hero | `app-mock` | yes | yes | Accepted |
 | Hero | `showcase` | yes | yes | Accepted |
 | Hero | `split-form` | yes | yes | Accepted |
+| Hero Slider | `slide` (default) | yes | yes | Accepted |
+| Hero Slider | `fade` | yes | yes | Accepted |
 

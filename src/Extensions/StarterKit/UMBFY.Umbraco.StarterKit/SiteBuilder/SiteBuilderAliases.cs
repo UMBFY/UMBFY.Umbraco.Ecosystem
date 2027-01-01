@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v63";
+    public const string SchemaVersion = "starter-kit-site-builder-v64";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -55,6 +55,12 @@ public static class SiteBuilderAliases
 
     /// <summary>Hero content: the embedded form (Split with Form).</summary>
     public const string HeroForm = "form";
+
+    /// <summary>Hero Slider › Slides: Hero blocks with their own settings, rendered by the Hero's own mapper.</summary>
+    public const string HeroSliderSlides = "slides";
+    public const string HeroSliderLabel = "sliderLabel";
+    public const string HeroSliderAutoplay = "autoplay";
+    public const string HeroSliderControls = "controls";
 
     /// <summary>Content + Media › Video (0.83): a video file, YouTube or Vimeo shown in the media's place.</summary>
     public const string ContentMediaVideo = "video";
@@ -604,6 +610,11 @@ public static class SiteBuilderAliases
 
     /// <summary>0.80: Block List of one Contact Form or Newsletter Signup, shown by Hero › Split with Form.</summary>
     public static readonly Guid HeroFormDataTypeKey = Guid.Parse("a1000001-0008-4000-8000-0000000000bd");
+
+    /// <summary>Block List of Hero blocks: the slides of a Hero Slider.</summary>
+    public static readonly Guid HeroSlidesDataTypeKey = Guid.Parse("a1000001-0008-4000-8000-0000000000e1");
+    public static readonly Guid HeroSliderAutoplayDataTypeKey = Guid.Parse("a1000001-0008-4000-8000-0000000000e2");
+    public static readonly Guid HeroSliderControlsDataTypeKey = Guid.Parse("a1000001-0008-4000-8000-0000000000e3");
     public static readonly Guid SearchResultsBlockKey = Guid.Parse("a1000001-0008-4000-8000-000000000024");
     public static readonly Guid SearchResultsSettingsKey = Guid.Parse("a1000001-0008-4000-8000-000000000025");
     public static readonly Guid SettingsRootDocumentTypeKey = Guid.Parse("a1000001-0008-4000-8000-000000000030");
