@@ -1,6 +1,8 @@
 using UMBFY.Umbraco.Inqivo.Application.Analytics;
 using UMBFY.Umbraco.Inqivo.Application.Forms;
 using UMBFY.Umbraco.Inqivo.Security;
+using UMBFY.Umbraco.Inqivo.Licensing;
+using UMBFY.Umbraco.Shared.Licensing;
 using Xunit;
 
 namespace UMBFY.Umbraco.Inqivo.Tests;
@@ -13,7 +15,7 @@ public sealed class AnalyticsTests
         var root = Guid.NewGuid();
         var grants = new Grants(new(root, Guid.NewGuid())) { Records = true };
         var store = new Store();
-        var analytics = new InqivoAnalytics(grants, grants, grants, store);
+        var analytics = new InqivoAnalytics(grants, grants, grants, store, new Entitlements());
         DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
         var range = new AnalyticsRange(today, today.AddDays(1));
 
@@ -47,7 +49,7 @@ public sealed class AnalyticsTests
         Guid root = Guid.NewGuid();
         var grants = new Grants(new(root, Guid.NewGuid())) { Records = true };
         var store = new Store(() => grants.Records = false);
-        var analytics = new InqivoAnalytics(grants, grants, grants, store);
+        var analytics = new InqivoAnalytics(grants, grants, grants, store, new Entitlements());
         DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
         var range = new AnalyticsRange(today, today.AddDays(1));
         var result = await analytics.ReadAsync(root, range, default);
@@ -56,6 +58,70 @@ public sealed class AnalyticsTests
         grants.Records = true; grants.Opportunities = true; grants.ForeignActor = true;
         Assert.Equal(FormOperationStatus.Forbidden, (await analytics.ReadAsync(root, range, default)).Status);
         Assert.Single(store.Calls);
+    }
+
+    [Fact]
+    public async Task LicenceDowngradeBlocksAllQueriesAndRestoresDataWhenRenewed()
+    {
+        Guid root = Guid.NewGuid();
+        var grants = new Grants(new(root, Guid.NewGuid())) { Records = true, Opportunities = true, Diagnostics = true };
+        var store = new Store();
+        var licence = new Entitlements { Snapshot = InqivoEntitlementSnapshot.Resolve(false, null, DateTimeOffset.UtcNow) };
+        var analytics = new InqivoAnalytics(grants, grants, grants, store, licence);
+        DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var range = new AnalyticsRange(today, today.AddDays(1));
+
+        Assert.False((await analytics.ResolveAsync(root, default)).Any);
+        Assert.Equal(FormOperationStatus.Forbidden, (await analytics.ReadAsync(root, range, default)).Status);
+        Assert.Empty(store.Calls);
+
+        licence.Snapshot = InqivoEntitlementSnapshot.Resolve(false, new UmbfyLicenseInfo
+        {
+            PackageId = InqivoConstants.PackageId,
+            State = UmbfyLicenseState.Active,
+            IsUsable = true,
+            Capabilities = [InqivoFeatures.Analytics],
+        }, DateTimeOffset.UtcNow);
+        AnalyticsSnapshot limited = Assert.IsType<AnalyticsSnapshot>((await analytics.ReadAsync(root, range, default)).Value);
+        Assert.NotNull(limited.Submissions);
+        Assert.Null(limited.Leads);
+        Assert.Null(limited.Workflows);
+        Assert.Equal(new[] { "submissions" }, store.Calls);
+
+        licence.Snapshot = InqivoEntitlementSnapshot.Resolve(false, new UmbfyLicenseInfo
+        {
+            PackageId = InqivoConstants.PackageId,
+            State = UmbfyLicenseState.Active,
+            IsUsable = true,
+            ValidUntil = DateTimeOffset.UtcNow.AddDays(30),
+            Capabilities = InqivoFeatures.All.Select(feature => feature.Key).ToArray(),
+        }, DateTimeOffset.UtcNow);
+        AnalyticsSnapshot restored = Assert.IsType<AnalyticsSnapshot>((await analytics.ReadAsync(root, range, default)).Value);
+        Assert.NotNull(restored.Leads);
+        Assert.NotNull(restored.Workflows);
+    }
+
+    [Fact]
+    public async Task LicenceLossDuringQueryDiscardsSnapshot()
+    {
+        Guid root = Guid.NewGuid();
+        var grants = new Grants(new(root, Guid.NewGuid())) { Records = true };
+        var licence = new Entitlements();
+        var store = new Store(() => licence.Snapshot = InqivoEntitlementSnapshot.Resolve(false, null, DateTimeOffset.UtcNow));
+        var analytics = new InqivoAnalytics(grants, grants, grants, store, licence);
+        DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var result = await analytics.ReadAsync(root, new(today, today.AddDays(1)), default);
+        Assert.Equal(FormOperationStatus.Forbidden, result.Status);
+        Assert.Null(result.Value);
+        Assert.Single(store.Calls);
+    }
+
+    private sealed class Entitlements : IInqivoEntitlements
+    {
+        public InqivoEntitlementSnapshot Snapshot { get; set; } =
+            InqivoEntitlementSnapshot.Resolve(true, null, DateTimeOffset.UtcNow);
+
+        public Task<InqivoEntitlementSnapshot> GetAsync(CancellationToken cancellationToken) => Task.FromResult(Snapshot);
     }
 
     private sealed class Grants(FormSiteAccess access) : ISubmissionAccessResolver, ILeadAccessResolver, IWorkflowDiagnosticsAccessResolver

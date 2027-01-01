@@ -30,6 +30,8 @@ UMBFY Inqivo is a native Umbraco forms, submission automation and lead-managemen
 - **Later / excluded from V1:** hosted form service/SaaS, AI-generated forms, uploads and storage, CRM-specific providers, surveys/quizzes, payments, booking and advanced sales automation. Future UMBFY Connect providers should plug into a stable approved contract; no Connect dependency in V1.
 - Subscription expiry must not delete forms, submissions or leads. Exact feature catalogue, gating behavior for already-published forms, and downgrade policy require explicit owner approval before implementation. Free operation cannot depend on portal availability.
 
+**Owner direction (1 January 2027, INQ-09D):** Support Free and Pro with both subscriptions and one-time perpetual licences; all features work on recognized local development hosts. Preserve stored data on expiry, hide ordinary paid records/details, pause paid automation and retain Free operation and authorized privacy erasure. See [licensing and commercial readiness](LICENSING.md) for the capability catalogue, initial Analytics gate, and remaining enforcement and commercial acceptance gates. This is not release authorization.
+
 ## 3. Package design and dependency boundaries
 
 Follow ADR-0001/0002/0003/0004/0006/0015, and ADR-0005/0009/0010 for approved Hub/licensing design. One Razor Class Library with internal logical modules is sufficient for V1; avoid many independently distributed assemblies until an actual boundary requires it. Physical folder names are proposed; keep domain rules testable and independent of Umbraco HTTP/UI.

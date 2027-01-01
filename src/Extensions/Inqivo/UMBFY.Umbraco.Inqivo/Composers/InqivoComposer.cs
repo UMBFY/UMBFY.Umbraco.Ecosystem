@@ -6,6 +6,7 @@ using UMBFY.Umbraco.Inqivo.Application.Leads;
 using UMBFY.Umbraco.Inqivo.Application.Submissions;
 using UMBFY.Umbraco.Inqivo.Application.Workflows;
 using UMBFY.Umbraco.Inqivo.Domain.Workflows;
+using UMBFY.Umbraco.Inqivo.Licensing;
 using UMBFY.Umbraco.Inqivo.Persistence.Analytics;
 using UMBFY.Umbraco.Inqivo.Persistence.Forms;
 using UMBFY.Umbraco.Inqivo.Persistence.Leads;
@@ -26,6 +27,8 @@ public sealed class InqivoComposer : IComposer
     {
         ArgumentNullException.ThrowIfNull(builder);
         builder.Services.AddInqivoFoundation();
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.TryAddScoped<IInqivoEntitlements, InqivoEntitlements>();
         builder.Services.TryAddScoped<IFormSiteAccessResolver, FormSiteAccessResolver>();
         builder.Services.TryAddScoped<FormPickerAccessResolver>();
         builder.Services.TryAddScoped<NPocoFormPickerStore>();

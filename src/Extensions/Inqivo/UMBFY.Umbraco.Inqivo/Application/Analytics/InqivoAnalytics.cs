@@ -1,5 +1,6 @@
 using UMBFY.Umbraco.Inqivo.Application.Forms;
 using UMBFY.Umbraco.Inqivo.Security;
+using UMBFY.Umbraco.Inqivo.Licensing;
 
 namespace UMBFY.Umbraco.Inqivo.Application.Analytics;
 
@@ -37,7 +38,7 @@ internal sealed record AnalyticsAccess(FormSiteAccess? Submissions, FormSiteAcce
 }
 
 internal sealed class InqivoAnalytics(ISubmissionAccessResolver submissions, ILeadAccessResolver leads,
-    IWorkflowDiagnosticsAccessResolver workflows, IAnalyticsStore store)
+    IWorkflowDiagnosticsAccessResolver workflows, IAnalyticsStore store, IInqivoEntitlements entitlements)
 {
     internal async Task<AnalyticsAccess> ResolveAsync(Guid root, CancellationToken ct)
     {
@@ -48,11 +49,19 @@ internal sealed class InqivoAnalytics(ISubmissionAccessResolver submissions, ILe
         FormSiteAccess? opportunities = Verified(await leads.ResolveAsync(root, LeadGrant.View, ct).ConfigureAwait(false), root);
         FormSiteAccess? diagnostics = Verified(await workflows.ResolveAsync(root, ct).ConfigureAwait(false), root);
         ct.ThrowIfCancellationRequested();
+        // Resolve native grants first, so unauthorized users cannot trigger licence lookups.
         Guid? actor = records?.ActorKey ?? opportunities?.ActorKey ?? diagnostics?.ActorKey;
         if ((records is not null && records.ActorKey != actor) || (opportunities is not null && opportunities.ActorKey != actor)
             || (diagnostics is not null && diagnostics.ActorKey != actor))
             return new(null, null, null);
-        return new(records, opportunities, diagnostics);
+        if (actor is null)
+            return new(null, null, null);
+        InqivoEntitlementSnapshot licence = await entitlements.GetAsync(ct).ConfigureAwait(false);
+        if (!licence.Allows(InqivoFeatures.Analytics))
+            return new(null, null, null);
+        // A custom analytics-only plan cannot disclose otherwise hidden CRM or workflow data.
+        return new(records, licence.Allows(InqivoFeatures.Crm) ? opportunities : null,
+            licence.Allows(InqivoFeatures.AdvancedWorkflows) ? diagnostics : null);
     }
 
     internal async Task<FormResult<AnalyticsSnapshot>> ReadAsync(Guid root, AnalyticsRange range, CancellationToken ct)
