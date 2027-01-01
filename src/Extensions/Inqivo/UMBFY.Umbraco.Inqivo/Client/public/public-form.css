@@ -22,4 +22,7 @@
 .inqivo-form :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .inqivo-form__success { border-inline-start: .25rem solid var(--inqivo-success, #16804e); padding: 1rem; margin: 0; }
 .inqivo-form__error-summary { border-inline-start: .25rem solid currentColor; padding: .8rem; margin: 0 0 1rem; }
+.inqivo-form__error-summary p, .inqivo-form__required-note { margin: 0; }
+.inqivo-form__error-summary ul { margin: .5rem 0 0; padding-inline-start: 1.5rem; }
+.inqivo-form__error-summary a { color: inherit; text-decoration: underline; overflow-wrap: anywhere; }
 @media (max-width: 480px) { .inqivo-form button { width: 100%; } }

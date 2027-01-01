@@ -31,6 +31,14 @@ public sealed class PublicFormView
     internal bool Success => Feedback?.Success == true;
     internal bool HasErrors => Feedback is { Success: false };
 
+    internal string FieldDomId(Guid fieldId) => DomId + "-" + fieldId.ToString("N");
+
+    // A summary link must target the actual focusable control, including the first option in a group.
+    internal string ErrorTarget(FormField field) =>
+        (field.Kind is FormFieldKind.Radio or FormFieldKind.Checkboxes) && field.Options.Count > 0
+            ? FieldDomId(field.Id) + "-" + field.Options[0].Id.ToString("N")
+            : FieldDomId(field.Id);
+
     internal IReadOnlyList<string> Values(Guid id) =>
         Feedback?.Fields.FirstOrDefault(field => field.FieldId == id)?.Values ?? [];
 

@@ -93,6 +93,76 @@ test("Inqivo is published and anonymous status requests are rejected", async ({ 
   expect((await request.post(formsPath + "/" + seed.homeKey, { data: { displayName: "Anonymous", templateKey: "blank" }, maxRedirects: 0 })).status()).toBe(401);
 });
 
+// Keep this route inventory aligned with the controller-level guard in InqivoEndpointSecurityTests.
+test("every Inqivo management action rejects an anonymous request before executing", async ({ request }) => {
+  const seed = await readSeed();
+  const root = seed.homeKey;
+  const id = "00000000-0000-4000-8000-000000000001";
+  const routes = [
+    ["GET", `status`],
+    ["GET", `analytics/sites`],
+    ["GET", `analytics/${root}${analyticsQuery()}`],
+    ["POST", `form-picker/search`],
+    ["POST", `form-picker/resolve`],
+    ["GET", `forms/sites`],
+    ["GET", `forms/${root}`],
+    ["POST", `forms/${root}`],
+    ["GET", `forms/${root}/${id}`],
+    ["PUT", `forms/${root}/${id}`],
+    ["POST", `forms/${root}/${id}/publish`],
+    ["POST", `forms/${root}/${id}/archive`],
+    ["GET", `forms/${root}/${id}/versions`],
+    ["GET", `forms/${root}/${id}/versions/1`],
+    ["GET", `leads/sites`],
+    ["GET", `leads/${root}/access`],
+    ["POST", `leads/${root}/contacts/search`],
+    ["POST", `leads/${root}/opportunities/search`],
+    ["GET", `leads/${root}/contacts/${id}`],
+    ["GET", `leads/${root}/opportunities/${id}`],
+    ["POST", `leads/${root}/contacts`],
+    ["POST", `leads/${root}/contacts/${id}/update`],
+    ["POST", `leads/${root}/opportunities`],
+    ["POST", `leads/${root}/opportunities/${id}/update`],
+    ["GET", `leads/${root}/opportunities/${id}/activity`],
+    ["GET", `leads/${root}/opportunities/${id}/submissions`],
+    ["POST", `leads/${root}/opportunities/${id}/link`],
+    ["POST", `leads/${root}/opportunities/${id}/unlink`],
+    ["POST", `leads/${root}/contacts/${id}/erase`],
+    ["POST", `leads/${root}/opportunities/${id}/erase`],
+    ["POST", `leads/${root}/assignees/search`],
+    ["GET", `leads/${root}/opportunities/${id}/work`],
+    ["POST", `leads/${root}/opportunities/${id}/assignment`],
+    ["POST", `leads/${root}/opportunities/${id}/follow-up`],
+    ["GET", `leads/${root}/opportunities/${id}/notes`],
+    ["POST", `leads/${root}/opportunities/${id}/notes`],
+    ["POST", `leads/${root}/opportunities/${id}/notes/${id}/erase`],
+    ["GET", `leads/${root}/erasure-history`],
+    ["GET", `submissions/sites`],
+    ["GET", `submissions/${root}`],
+    ["GET", `submissions/${root}/${id}`],
+    ["GET", `submissions/${root}/export-access`],
+    ["GET", `submissions/${root}/export?formId=${id}`],
+    ["GET", `submissions/${root}/delete-access`],
+    ["POST", `submissions/${root}/${id}/erase`],
+    ["GET", `submissions/${root}/deletion-history`],
+    ["GET", `workflows/${root}/${id}/executions`],
+    ["GET", `workflows/${root}/${id}/executions/${id}`],
+    ["GET", `workflows/${root}/${id}`],
+    ["POST", `workflows/${root}/${id}/publish`],
+  ] as const;
+  const prefix = "/umbraco/management/api/v1/umbfy/inqivo/";
+  // Bound concurrency to keep the disposable host responsive, and log only the route/method on failure.
+  for (let i = 0; i < routes.length; i += 5) {
+    await Promise.all(routes.slice(i, i + 5).map(async ([method, path]) => {
+      const response = await request.fetch(prefix + path, {
+        method, maxRedirects: 0, ...(method === "GET" ? {} : { data: {} }),
+      });
+      expect(response.status(), `${method} ${path} must require backoffice authentication`).toBe(401);
+      await response.dispose();
+    }));
+  }
+});
+
 test("permitted editor can open and refresh the real Inqivo Overview", async ({ page }, testInfo) => {
   const seed = await readSeed();
   const version = seed.packages.find(p => p.id === packageId)?.version.split("+")[0];
@@ -558,6 +628,12 @@ test("published Inqivo form renders and submits through the native anonymous pag
     fields: [...draft.definition.fields, {
       id: "a9999999-0000-4000-8000-000000000001", kind: "consent", label: "I agree to be contacted about this enquiry",
       required: true, helpText: "We will use your details to respond to your message.", options: [],
+    }, {
+      id: "a9999999-0000-4000-8000-000000000002", kind: "checkboxes", label: "Topics", required: true,
+      helpText: "Choose the topics you want to discuss.", options: [
+        { id: "a9999999-0000-4000-8000-000000000010", label: "Product updates" },
+        { id: "a9999999-0000-4000-8000-000000000011", label: "<b>Other</b>" },
+      ],
     }],
   };
   const saved = await management<FormDraft>(page, path, "PUT", { expectedRevision: 1, displayName: "Get in touch", definition });
@@ -581,6 +657,11 @@ test("published Inqivo form renders and submits through the native anonymous pag
     await expect(form).toHaveAttribute("enctype", "application/x-www-form-urlencoded");
     await expect(region.getByLabel("Name", { exact: false })).toBeVisible();
     await expect(region.getByLabel("Email", { exact: false })).toHaveAttribute("type", "email");
+    const topics = region.getByRole("group", { name: /Topics.*choose at least one/ });
+    await expect(topics).toBeVisible();
+    await expect(topics.getByRole("checkbox", { name: "<b>Other</b>", exact: true })).toBeVisible();
+    await expect(topics.locator("b")).toHaveCount(0);
+    await expect(region.locator(".inqivo-form__required-note")).toHaveText("Fields marked with * are required.");
     await capture(visitor, testInfo, "public-form-desktop");
     await visitor.setViewportSize({ width: 390, height: 844 });
     await expect.poll(() => visitor.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -590,10 +671,29 @@ test("published Inqivo form renders and submits through the native anonymous pag
     // The browser runs the real SurfaceController, not a mocked public API.
     // Disable HTML constraint validation once to exercise server-side errors.
     await form.evaluate(node => (node as HTMLFormElement).noValidate = true);
-    await Promise.all([visitor.waitForNavigation(), region.getByRole("button", { name: "Send enquiry" }).click()]);
-    await expect(region.getByRole("alert")).toContainText("Please check your answers");
-    await expect(region.locator(".inqivo-form__error")).toHaveCount(4);
+    const invalid = await Promise.all([visitor.waitForNavigation(), region.getByRole("button", { name: "Send enquiry" }).click()]);
+    expect(invalid[0]?.headers()["cache-control"]).toContain("no-store");
+    const summary = region.getByRole("alert");
+    await expect(summary).toContainText("Please check your answers");
+    await expect(region.locator(".inqivo-form__error")).toHaveCount(5);
+    await expect(summary.getByRole("link")).toHaveCount(5);
+    // Follow summary links using the keyboard; they must move focus to the actual control.
+    const nameInput = region.getByLabel("Name", { exact: false });
+    const nameError = summary.getByRole("link", { name: /Name:.*required/ });
+    await nameError.focus();
+    await nameError.press("Enter");
+    await expect(nameInput).toBeFocused();
+    await expect(nameInput).toHaveAttribute("aria-invalid", "true");
+    const topicInput = topics.getByRole("checkbox", { name: "Product updates", exact: true });
+    const topicError = summary.getByRole("link", { name: /Topics:.*required/ });
+    await expect(topicInput).toHaveAccessibleDescription("Choose the topics you want to discuss. This field is required.");
+    await topicError.focus();
+    await topicError.press("Enter");
+    await expect(topicInput).toBeFocused();
+    await expect(topicInput).toHaveAttribute("aria-invalid", "true");
     await capture(visitor, testInfo, "public-form-validation");
+    await topicInput.press("Space");
+    await expect(topicInput).toBeChecked();
     await region.getByLabel("Name", { exact: false }).fill("Casey Example");
     await region.getByLabel("Email", { exact: false }).fill("casey@example.invalid");
     await region.getByLabel("Message", { exact: false }).fill("=1+1 (synthetic enquiry for CI)");
@@ -618,6 +718,7 @@ test("published Inqivo form renders and submits through the native anonymous pag
 
     const accepted = await Promise.all([visitor.waitForNavigation(), region.getByRole("button", { name: "Send enquiry" }).click()]);
     expect(accepted[0]?.status()).toBe(200);
+    expect(accepted[0]?.headers()["cache-control"]).toContain("no-store");
     await expect(region.getByRole("status")).toHaveText("Thank you. Your enquiry has been received.");
     await expect(form).toHaveCount(0);
     await capture(visitor, testInfo, "public-form-success");
