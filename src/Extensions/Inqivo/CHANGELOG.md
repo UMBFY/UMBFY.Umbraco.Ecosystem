@@ -2,6 +2,8 @@
 
 ## Unreleased — V1 foundation (0.1.0-alpha.1)
 
+- INQ-09C: extend published preview browser validation with Linux/Windows restart smoke across Umbraco 17/18. Preserve the disposable SQLite database and protected-form key ring across process recycle, validate prior protected form submissions and idempotent receipts, and document deployment, rollback, diagnostics, privacy and remaining acceptance gates. No runtime package, schema, permissions, provider defaults, licence, retention or release changes.
+
 - INQ-09B: exercise two independent disposable Umbraco test processes against the same SQLite or SQL Server database and shared Data Protection key ring. Verify exclusive claims, cross-process context validation, expired metadata-lease recovery and terminal unknown email/webhook reservations without networking or delivery. No production schema, permissions, provider or configuration defaults change.
 
 - INQ-09A: link server-side validation summaries to actual focusable controls, clarify required multi-choice groups, and associate choice inputs with help/error text. Add full anonymous management-route coverage and an assembly-wide authorization/no-store guard; exercise keyboard navigation, encoded option labels, required choices and private invalid/success responses on both channels. No new API, permission, schema, retention, licensing or package release changes.
