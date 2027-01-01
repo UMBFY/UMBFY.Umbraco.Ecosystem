@@ -11,11 +11,21 @@ namespace UMBFY.Umbraco.Inqivo.Licensing;
 internal sealed class InqivoEntitlementSnapshot
 {
     private readonly HashSet<string> granted;
+    private readonly DateTimeOffset? paidValidUntil;
 
-    private InqivoEntitlementSnapshot(IEnumerable<string> capabilities) =>
+    private InqivoEntitlementSnapshot(IEnumerable<string> capabilities, DateTimeOffset? paidValidUntil = null)
+    {
         granted = new(capabilities, StringComparer.OrdinalIgnoreCase);
+        this.paidValidUntil = paidValidUntil;
+    }
 
     internal bool Allows(string capability) => granted.Contains(capability);
+
+    // A worker may hold a detached snapshot across a database fence; never claim or reserve
+    // a paid action after that snapshot's already-known usage expiry.
+    internal bool AllowsAt(string capability, DateTimeOffset now) => Allows(capability)
+        && (paidValidUntil is null || paidValidUntil > now
+            || InqivoFeatures.All.Any(feature => feature.Core && string.Equals(feature.Key, capability, StringComparison.OrdinalIgnoreCase)));
 
     internal static InqivoEntitlementSnapshot Resolve(bool development, UmbfyLicenseInfo? licence, DateTimeOffset now)
     {
@@ -31,7 +41,8 @@ internal sealed class InqivoEntitlementSnapshot
             && (licence.ValidUntil is null || licence.ValidUntil > now);
         IReadOnlyList<string> explicitCapabilities = usable ? licence!.Capabilities ?? [] : [];
         return new(InqivoFeatures.All.Where(feature => feature.Core
-            || explicitCapabilities.Contains(feature.Key, StringComparer.OrdinalIgnoreCase)).Select(feature => feature.Key));
+            || explicitCapabilities.Contains(feature.Key, StringComparer.OrdinalIgnoreCase)).Select(feature => feature.Key),
+            usable ? licence!.ValidUntil : null);
     }
 }
 

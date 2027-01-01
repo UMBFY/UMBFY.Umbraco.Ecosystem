@@ -160,7 +160,7 @@ AND (leaseExpiresUtc IS NULL OR leaseExpiresUtc <= @4)", token, expires, work.Qu
         return null;
     }
 
-    public WorkflowProcessResult ProcessClaim(WorkflowLease lease, Func<WorkflowStepContext, WorkflowStepOutcome> executeMetadata)
+    public WorkflowProcessResult ProcessClaim(WorkflowLease lease, Func<WorkflowStepContext, WorkflowStepOutcome> executeMetadata, Func<bool>? stillEntitled = null)
     {
         ArgumentNullException.ThrowIfNull(lease);
         ArgumentNullException.ThrowIfNull(executeMetadata);
@@ -191,6 +191,13 @@ AND (leaseExpiresUtc IS NULL OR leaseExpiresUtc <= @4)", token, expires, work.Qu
             || WorkflowEmailPolicy.IsEmailAction(plan.Action.ProviderAlias) || plan.Action.ProviderAlias == WorkflowLeadPolicy.Alias
             || plan.Action.ProviderAlias == WorkflowWebhookPolicy.Alias)
             return WorkflowProcessResult.LeaseLost;
+
+        if (stillEntitled?.Invoke() == false)
+        {
+            WorkflowProcessResult deferred = DeferUnstarted(scope, work, plan, Now());
+            scope.Complete();
+            return deferred;
+        }
 
         // This is intentionally limited to a pure metadata callback under the form fence so erasure
         // cannot interleave between validation and invocation. Never use this contract for I/O.
@@ -251,7 +258,7 @@ AND (leaseExpiresUtc IS NULL OR leaseExpiresUtc <= @4)", token, expires, work.Qu
 
     // Reserve the webhook before HTTP I/O. The stable delivery ID is the existing step key.
     // The immutable submission is validated, but no submitted values are copied into the envelope.
-    internal WebhookPreparation PrepareWebhook(WorkflowLease lease, WorkflowWebhookPolicy policy)
+    internal WebhookPreparation PrepareWebhook(WorkflowLease lease, WorkflowWebhookPolicy policy, Func<bool>? stillEntitled = null)
     {
         if (policy.SiteRootKey != lease.SiteRootKey || lease.ProviderAlias != WorkflowWebhookPolicy.Alias)
             return new(WorkflowProcessResult.LeaseLost);
@@ -270,6 +277,12 @@ AND (leaseExpiresUtc IS NULL OR leaseExpiresUtc <= @4)", token, expires, work.Qu
         DateTime now = Now();
         if (work.Queue.LeaseExpiresUtc <= now)
             return new(WorkflowProcessResult.LeaseLost);
+        if (stillEntitled?.Invoke() == false)
+        {
+            WorkflowProcessResult deferred = DeferUnstarted(scope, work, plan, now);
+            scope.Complete();
+            return new(deferred);
+        }
         WorkflowWebhookRequest request = policy.CreateRequest(plan.Step.Id, lease.FormId, plan.FormVersionId, now);
         SetStep(scope, plan.Step.Id, WorkflowRunState.Running, plan.Step.AttemptCount, now, null, WorkflowFailureCode.WebhookDispatchStarted);
         SetExecution(scope, work.Execution.Id, WorkflowRunState.Running, work.Execution.AttemptCount, now, null, WorkflowFailureCode.WebhookDispatchStarted);
@@ -301,7 +314,7 @@ AND (leaseExpiresUtc IS NULL OR leaseExpiresUtc <= @4)", token, expires, work.Qu
 
     // Database-only action: source validation, CRM creation, provenance, association and success
     // checkpoint commit together. Any exception or expired lease rolls back every business write.
-    internal WorkflowProcessResult ProcessLead(WorkflowLease lease, WorkflowLeadPolicy policy)
+    internal WorkflowProcessResult ProcessLead(WorkflowLease lease, WorkflowLeadPolicy policy, Func<bool>? stillEntitled = null)
     {
         if (policy.SiteRootKey != lease.SiteRootKey || lease.ProviderAlias != WorkflowLeadPolicy.Alias)
             return WorkflowProcessResult.LeaseLost;
@@ -321,6 +334,12 @@ AND (leaseExpiresUtc IS NULL OR leaseExpiresUtc <= @4)", token, expires, work.Qu
         DateTime now = Now();
         if (work.Queue.LeaseExpiresUtc <= now)
             return WorkflowProcessResult.LeaseLost;
+        if (stillEntitled?.Invoke() == false)
+        {
+            WorkflowProcessResult deferred = DeferUnstarted(scope, work, plan, now);
+            scope.Complete();
+            return deferred;
+        }
         WorkflowLeadValues? values = policy.ReadValues(plan.Action, fields);
         bool success = WorkflowLeadOriginStore.Create(scope, lease.SiteRootKey, work.Execution.SubmissionId, values, now);
         now = Now();
@@ -380,6 +399,37 @@ AND (leaseExpiresUtc IS NULL OR leaseExpiresUtc <= @4)", token, expires, work.Qu
             && work.Execution.Status == (int)WorkflowRunState.Running && plan is not null && plan.Step.Id == lease.StepId
             && plan.Step.ActionId == lease.ActionId && plan.Step.AttemptCount == lease.Attempt
             && plan.Action.ProviderAlias == lease.ProviderAlias;
+    }
+
+    /// <summary>Undo only this unstarted paid claim. Never refund an earlier attempt or a reserved dispatch.</summary>
+    internal WorkflowProcessResult DeferUnstartedClaim(WorkflowLease lease)
+    {
+        if (WorkflowEmailPolicy.IsEmailAction(lease.ProviderAlias))
+            return WorkflowProcessResult.LeaseLost;
+        using IScope scope = scopeProvider.CreateScope();
+        if (!LockForm(scope, lease.SiteRootKey, lease.FormId)
+            || !TryReadClaim(scope, lease, out Work? work, out Plan? plan)
+            || plan.Step.FailureCode is not null)
+            return WorkflowProcessResult.LeaseLost;
+
+        WorkflowProcessResult result = DeferUnstarted(scope, work, plan, Now());
+        scope.Complete();
+        return result;
+    }
+
+    private static WorkflowProcessResult DeferUnstarted(IScope scope, Work work, Plan plan, DateTime now)
+    {
+        // A crash before this claim may have spent an earlier attempt. Preserve that history;
+        // only the current unstarted claim is reversed under the verified lease/form fence.
+        if (plan.Step.FailureCode is not null || plan.Step.AttemptCount < 1 || work.Execution.AttemptCount < 1
+            || work.Queue.LeaseExpiresUtc <= now)
+            return WorkflowProcessResult.LeaseLost;
+        int previousAttempts = plan.Step.AttemptCount - 1;
+        WorkflowFailureCode? priorFailure = previousAttempts == 0 ? null : WorkflowFailureCode.Retryable;
+        SetStep(scope, plan.Step.Id, WorkflowRunState.Pending, previousAttempts, now, null, priorFailure);
+        SetExecution(scope, work.Execution.Id, WorkflowRunState.Pending, work.Execution.AttemptCount - 1, now, null, priorFailure);
+        ReleaseQueue(scope, work.Queue.Id, work.Queue.AvailableUtc);
+        return WorkflowProcessResult.NoWork;
     }
 
     private static WorkflowProcessResult FinishOutcome(IScope scope, Work work, Plan plan, WorkflowStepOutcome outcome, DateTime now)

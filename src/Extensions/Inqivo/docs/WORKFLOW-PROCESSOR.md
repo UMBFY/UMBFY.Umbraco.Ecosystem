@@ -31,6 +31,10 @@ Do not enable actual external delivery from this setting. In this milestone no s
 - Existing 60-second UTC leases, random fencing tokens, ordered checkpoints, bounded retries, terminal dead-letter, erasure serialization and immutable receipts remain authoritative. Concurrent hosts may scan the same root; only the database-winning lease can checkpoint. No scheduler dependency, in-memory work queue, global administrator grant, or network operation.
 - Cancellation is checked between scopes and before claiming; a transaction already in progress completes or rolls back with the existing fence. A stopped host does not recreate erased work. Failure messages are fixed operational text without site IDs, raw SQL, secrets, submission values or arbitrary exceptions.
 
+## Commercial execution gate (INQ-09D.2)
+
+The [licensing execution contract](LICENSING.md#inq-09d2--scheduled-execution-contract) extends the availability predicate: native emails stay Free; other registered actions require advanced workflow entitlement, with additional CRM/webhook keys where applicable. Paid steps cannot consume attempts while unavailable. Recheck entitlement after the claim and the snapshot expiry inside the form fence before a paid side effect. If the current claim is still owned and unstarted, it is returned to pending and only its new attempt is reversed. Existing committed external-dispatch reservations are never refunded or repeated. Public acceptance, independent host opt-ins, worker cadence and the persisted schema remain unchanged.
+
 ## Verification
 
 Unit coverage for disabled/invalid/oversized configuration and descriptor/executor separation; real database host coverage for non-executable registration, live root resolution, absent handler preserving attempts, sequential checkpoints, and page rotation beyond unavailable candidates. Existing real-host regressions for concurrent lease claims, historical versions, restart, retry and erasure remain unchanged. Validate Umbraco 17 and 18 with SQLite and SQL Server and the existing browser/impact CI.
