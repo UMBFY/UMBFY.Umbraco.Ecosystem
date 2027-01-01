@@ -11,6 +11,49 @@ namespace UMBFY.Umbraco.Inqivo.Tests;
 public sealed class WorkflowProcessorTests
 {
     [Fact]
+    public async Task SlowSite_DoesNotBlockOtherTicksOrOverlapAfterReconfiguration()
+    {
+        var sites = new WorkflowSiteTasks();
+        Guid slow = Guid.NewGuid(), fast = Guid.NewGuid();
+        var release = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var first = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var second = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int sends = 0;
+        Task<int> Run(Guid root, int page, CancellationToken token)
+        {
+            if (root == slow)
+            {
+                Interlocked.Increment(ref sends);
+                return release.Task;
+            }
+
+            (page == 1 ? first : second).TrySetResult(page);
+            return Task.FromResult(page + 1);
+        }
+
+        try
+        {
+            sites.Tick([slow, fast], Run, default);
+            Assert.Equal(1, await first.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+            sites.Tick([], Run, default);
+            sites.Tick([slow, fast], Run, default);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            while (!second.Task.IsCompleted)
+            {
+                await Task.Delay(10, timeout.Token);
+                sites.Tick([slow, fast], Run, default);
+            }
+            Assert.Equal(2, await second.Task);
+        }
+        finally
+        {
+            release.SetResult(1);
+            await sites.DrainAsync();
+        }
+        Assert.Equal(1, sends);
+    }
+
+    [Fact]
     public void Worker_IsDisabledByDefault_AndRequiresExplicitValidSiteAllowlist()
     {
         string path = WorkflowProcessorSettings.Path;

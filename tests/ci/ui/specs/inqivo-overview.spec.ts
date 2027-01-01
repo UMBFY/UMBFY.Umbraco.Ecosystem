@@ -1515,6 +1515,7 @@ test("native content editor selects published forms without Inqivo management pe
       await property.getByRole("button", { name: "Select form", exact: true }).click();
       await expect(sidebar).toBeVisible();
       await sidebar.getByRole("searchbox", { name: "Search published forms" }).fill("Picker proof");
+      await expect(sidebar).not.toContainText("No available published forms");
       await sidebar.getByRole("button", { name: "Search", exact: true }).click();
       const choice = sidebar.getByRole("button", { name: publishedName, exact: true });
       await expect(choice).toBeVisible();
