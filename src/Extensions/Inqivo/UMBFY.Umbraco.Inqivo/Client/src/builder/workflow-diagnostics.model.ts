@@ -29,6 +29,8 @@ export function executionFailureLabel(code: WorkflowFailureCode | null): string 
     case "invalidStoredDefinition": return "Stored configuration unavailable";
     case "emailDispatchStarted": return "Email dispatch started";
     case "emailOutcomeUnknown": return "Email outcome unknown — not retried";
+    case "webhookDispatchStarted": return "Webhook dispatch started";
+    case "webhookOutcomeUnknown": return "Webhook outcome unknown — not retried";
     default: return "Unavailable";
   }
 }

@@ -2198,6 +2198,133 @@ WHERE s.formId = @0 AND e.attemptCount = 0 AND e.status = 0 AND q.leaseToken IS 
     }
 
     [Fact]
+    public async Task WorkflowWebhook_UsesOptInAndPersistsReservationBeforeSend_AndCompletes()
+    {
+        var type = new ContentType(host.Get<IShortStringHelper>(), Constants.System.Root)
+        {
+            Key = Guid.NewGuid(), Alias = "inqivoWebhook" + Guid.NewGuid().ToString("N"),
+            Name = "Webhook worker root", AllowedAsRoot = true,
+        };
+        Assert.True((await host.Get<IContentTypeService>().CreateAsync(type, Constants.Security.SuperUserKey)).Success);
+        IContent root = host.Get<IContentService>().Create("Webhook site", Constants.System.Root, type.Alias);
+        Assert.True(host.Get<IContentService>().Save(root).Success);
+        QueuedWorkflow queued = CreateWebhookWorkflow(root.Key);
+        var clock = new ManualWorkflowClock(queued.Receipt.AcceptedUtc);
+        var engine = NewEngine(queued, clock);
+        var transport = new RecordingWebhookTransport(() =>
+        {
+            Assert.Equal((int)WorkflowFailureCode.WebhookDispatchStarted, ReadWorkflowExecution(queued.ExecutionId).FailureCode);
+        });
+        var config = WebhookConfiguration(root.Key, enabled: false);
+        var webhook = new WorkflowWebhookDelivery(config, transport);
+        var cycle = new WorkflowProcessorCycle(host.Get<IRuntimeState>(), host.Get<IEntityService>(), engine, new(queued.Catalog, []), webhook: webhook);
+        Assert.Equal(WorkflowProcessResult.NoWork, (await cycle.RunOneAsync(root.Key, 1, default)).Result);
+        Assert.Equal(0, ReadWorkflowExecution(queued.ExecutionId).AttemptCount);
+        Assert.Empty(transport.Requests);
+        config[$"{WorkflowWebhookPolicy.Path}:{root.Key:D}:Enabled"] = "true";
+        Assert.Equal(WorkflowProcessResult.NoWork, (await cycle.RunOneAsync(Guid.NewGuid(), 1, default)).Result);
+        Assert.Equal(WorkflowProcessResult.Completed, (await cycle.RunOneAsync(root.Key, 1, default)).Result);
+        var request = Assert.Single(transport.Requests);
+        Assert.Equal(Assert.Single(ReadWorkflowSteps(queued.ExecutionId)).Id, request.DeliveryId);
+        string json = System.Text.Encoding.UTF8.GetString(request.Body);
+        Assert.DoesNotContain("Sample", json, StringComparison.Ordinal);
+        Assert.DoesNotContain(queued.Receipt.Id.ToString(), json, StringComparison.Ordinal);
+        Assert.Equal(WorkflowProcessResult.NoWork, (await cycle.RunOneAsync(root.Key, 1, default)).Result);
+        Assert.Single(transport.Requests);
+        Assert.Equal((int)WorkflowRunState.Succeeded, ReadWorkflowExecution(queued.ExecutionId).Status);
+        Assert.Null(ReadWorkflowQueue(queued.ExecutionId));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WorkflowWebhook_UnknownOrAbandonedDispatch_IsNeverRetried(bool abandoned)
+    {
+        QueuedWorkflow queued = CreateWebhookWorkflow();
+        var clock = new ManualWorkflowClock(queued.Receipt.AcceptedUtc);
+        var engine = NewEngine(queued, clock);
+        WorkflowWebhookPolicy policy = Assert.IsType<WorkflowWebhookPolicy>(
+            WorkflowWebhookPolicy.Read(WebhookConfiguration(queued.Access.SiteRootKey), queued.Access.SiteRootKey));
+        WorkflowLease lease = Assert.IsType<WorkflowLease>(engine.TryClaimDue(queued.Access.SiteRootKey));
+        Guid foreign = Guid.NewGuid();
+        WorkflowWebhookPolicy foreignPolicy = Assert.IsType<WorkflowWebhookPolicy>(
+            WorkflowWebhookPolicy.Read(WebhookConfiguration(foreign), foreign));
+        Assert.Null(engine.PrepareWebhook(lease, foreignPolicy).Request);
+        Assert.Null(engine.PrepareWebhook(lease with { Token = Guid.NewGuid() }, policy).Request);
+        Assert.NotNull(engine.PrepareWebhook(lease, policy).Request);
+        Assert.Null(engine.PrepareWebhook(lease, policy).Request);
+        Assert.Equal(WorkflowProcessResult.LeaseLost, engine.ProcessClaim(lease, _ => throw new InvalidOperationException()));
+        if (abandoned)
+            clock.Advance(TimeSpan.FromSeconds(NPocoWorkflowExecutionEngine.LeaseSeconds + 1));
+        else
+            Assert.Equal(WorkflowProcessResult.DeadLettered, engine.CompleteWebhook(lease, delivered: false));
+        Assert.Null(NewEngine(queued, clock).TryClaimDue(queued.Access.SiteRootKey));
+        Assert.Equal(WorkflowProcessResult.LeaseLost, engine.CompleteWebhook(lease, delivered: true));
+        var execution = ReadWorkflowExecution(queued.ExecutionId);
+        Assert.Equal((int)WorkflowRunState.DeadLettered, execution.Status);
+        Assert.Equal((int)WorkflowFailureCode.WebhookOutcomeUnknown, execution.FailureCode);
+        Assert.Equal(1, execution.AttemptCount);
+        Assert.Null(ReadWorkflowQueue(queued.ExecutionId));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WorkflowWebhook_ErasureBeforeReservationBlocksSend_AndLateCompletionCannotRecreate(bool reserved)
+    {
+        QueuedWorkflow queued = CreateWebhookWorkflow();
+        var engine = NewEngine(queued, new ManualWorkflowClock(queued.Receipt.AcceptedUtc));
+        WorkflowWebhookPolicy policy = Assert.IsType<WorkflowWebhookPolicy>(
+            WorkflowWebhookPolicy.Read(WebhookConfiguration(queued.Access.SiteRootKey), queued.Access.SiteRootKey));
+        WorkflowLease lease = Assert.IsType<WorkflowLease>(engine.TryClaimDue(queued.Access.SiteRootKey));
+        if (reserved)
+            Assert.NotNull(engine.PrepareWebhook(lease, policy).Request);
+        var erases = new NPocoSubmissionErasureStore(host.Get<IScopeProvider>());
+        Assert.Equal(FormOperationStatus.Success, erases.Erase(queued.Access, queued.Attempt.FormId, queued.Receipt.Id));
+        Assert.Null(engine.PrepareWebhook(lease, policy).Request);
+        Assert.Equal(WorkflowProcessResult.LeaseLost, engine.CompleteWebhook(lease, delivered: true));
+        AssertWorkflowRecords(queued.ExecutionId, 0);
+        Assert.Empty(ReadSubmissions(queued.Attempt.FormId));
+    }
+
+    private static Microsoft.Extensions.Configuration.IConfigurationRoot WebhookConfiguration(Guid root, bool enabled = true) =>
+        new Microsoft.Extensions.Configuration.ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            [$"{WorkflowProcessorSettings.Path}:Enabled"] = "true",
+            [$"{WorkflowProcessorSettings.Path}:SiteRootKeys:0"] = root.ToString("D"),
+            [$"{WorkflowWebhookPolicy.Path}:{root:D}:Enabled"] = enabled.ToString(),
+            [$"{WorkflowWebhookPolicy.Path}:{root:D}:Endpoint"] = "https://hooks.example.com/events",
+            [$"{WorkflowWebhookPolicy.Path}:{root:D}:SigningKey"] = Convert.ToBase64String(new byte[32]),
+        }).Build();
+
+    private sealed class RecordingWebhookTransport(Action onSend) : IWorkflowWebhookTransport
+    {
+        public List<WorkflowWebhookRequest> Requests { get; } = [];
+
+        public Task<bool> SendAsync(WorkflowWebhookRequest request, CancellationToken cancellationToken)
+        {
+            onSend();
+            Requests.Add(request);
+            return Task.FromResult(true);
+        }
+    }
+
+    private QueuedWorkflow CreateWebhookWorkflow(Guid? root = null)
+    {
+        FormSiteAccess access = root is Guid key ? new(key, Guid.NewGuid()) : NewAccess();
+        FormDefinition form = SubmissionDefinition();
+        SubmissionAttempt attempt = CreatePublishedAttempt(access, form);
+        var definition = new WorkflowDefinition([new(Guid.NewGuid(), WorkflowWebhookPolicy.Alias, [])]);
+        var catalog = new WorkflowActionCatalog([new WebhookWorkflowDescriptor()]);
+        var configurations = new NPocoWorkflowConfigurationStore(host.Get<IScopeProvider>(), catalog);
+        WorkflowVersionSummary version = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, definition));
+        var accepts = new NPocoSubmissionStore(host.Get<IScopeProvider>(), catalog);
+        SubmissionReceipt receipt = Assert.IsType<SubmissionReceipt>(accepts.Accept(new(access.SiteRootKey), attempt).Receipt);
+        Guid executionId = AssertQueuedWorkflow(receipt, version.Id, definition);
+        return new(access, attempt, definition, version, receipt, executionId, catalog);
+    }
+
+    [Fact]
     public async Task WorkflowLead_OptIn_UsesHistoricalMappings_AndCreatesOneSourceOwnedPair()
     {
         var type = new ContentType(host.Get<IShortStringHelper>(), Constants.System.Root)

@@ -2,6 +2,8 @@
 
 ## Unreleased — V1 foundation (0.1.0-alpha.1)
 
+- INQ-08F: add signed, metadata-only webhook delivery for explicitly allowlisted sites; host owns the HTTPS destination and signing key. Validate and pin public IPv4 DNS results, disallow redirects, proxies, URL credentials and field mappings, and reserve each dispatch durably before sending. Non-success or abandoned attempts are terminal unknown; no automatic repeat, response body storage, schema, permission, licensing or retention changes.
+
 - Fix administrator access: native Umbraco Administrators inherit all existing Inqivo operation grants (workflows and diagnostics, records/export/erasure, CRM view/manage/delete and assignment eligibility) without separate configuration. Active authenticated identity, native Inqivo section, live-root Browse scope, validation and destructive confirmation still apply. Non-administrator allowlists remain independent and fail closed. No schema or delivery changes.
 
 - INQ-08E: opt-in source-owned CRM automation for the existing create-lead action. Atomically create one New lead and contact with published name/email/telephone mappings, source association, origin provenance and workflow checkpoint. No contact matching or message copying. Source erasure removes generated CRM data, including edited records and dependent notes; independent CRM records remain unaffected. Prevent cross-submission reuse and replay after manual deletion; additive migration and no new grants.

@@ -62,4 +62,6 @@ internal enum WorkflowFailureCode
     InvalidStoredDefinition = 4,
     EmailDispatchStarted = 5,
     EmailOutcomeUnknown = 6,
+    WebhookDispatchStarted = 7,
+    WebhookOutcomeUnknown = 8,
 }

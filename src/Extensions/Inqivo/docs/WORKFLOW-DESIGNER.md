@@ -1,6 +1,6 @@
 # INQ-06A — form-specific workflow designer
 
-Owner-approved 30 December 2026 (issue #308), targeting feature/inqivo. This slice is configuration only: no external delivery, automatic scheduling, operator retry, new schema, credential storage, lead creation, email send, or change to submission-deletion permissions.
+Owner-approved 30 December 2026 (issue #308), targeting feature/inqivo. Later approved execution policies are documented separately: [email](WORKFLOW-EMAIL.md), [lead automation](WORKFLOW-LEADS.md), and [webhook](WORKFLOW-WEBHOOK.md). This slice is configuration only: no external delivery, automatic scheduling, operator retry, new schema, credential storage, lead creation, email send, or change to submission-deletion permissions.
 
 ## Form workspace
 

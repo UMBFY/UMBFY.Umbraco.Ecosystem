@@ -29,10 +29,13 @@ public sealed class InqivoComposer : IComposer
         builder.Services.TryAddScoped<NPocoFormPickerStore>();
         builder.Services.TryAddScoped<IFormStore, NPocoFormStore>();
         builder.Services.TryAddScoped<FormService>();
-        // Declarations and execution policy are separate; email requires explicit host opt-in.
+        // Declarations and execution policy are separate; external delivery requires explicit host opt-in.
         builder.Services.TryAddEnumerable(Microsoft.Extensions.DependencyInjection.ServiceDescriptor.Scoped<IWorkflowActionProvider, ConfirmationEmailWorkflowDescriptor>());
         builder.Services.TryAddEnumerable(Microsoft.Extensions.DependencyInjection.ServiceDescriptor.Scoped<IWorkflowActionProvider, CreateLeadWorkflowDescriptor>());
         builder.Services.TryAddEnumerable(Microsoft.Extensions.DependencyInjection.ServiceDescriptor.Scoped<IWorkflowActionProvider, NotificationEmailWorkflowDescriptor>());
+        builder.Services.TryAddEnumerable(Microsoft.Extensions.DependencyInjection.ServiceDescriptor.Scoped<IWorkflowActionProvider, WebhookWorkflowDescriptor>());
+        builder.Services.TryAddScoped<IWorkflowWebhookTransport, NativeWorkflowWebhookTransport>();
+        builder.Services.TryAddScoped<WorkflowWebhookDelivery>();
         builder.Services.TryAddScoped<IWorkflowEmailTransport, NativeWorkflowEmailTransport>();
         builder.Services.TryAddScoped<WorkflowEmailDelivery>();
         builder.Services.TryAddScoped<WorkflowLeadAutomation>();
