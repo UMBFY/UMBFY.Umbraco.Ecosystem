@@ -46,6 +46,10 @@ See the [operations runbook](OPERATIONS.md) for preflight, controlled upgrades a
 | Operations | Consumer installation/configuration/upgrade, backup/restore, diagnostics, opt-in worker/site/provider safeguards, failure recovery, retention/uninstall instructions | 09C consolidates the operations runbook; real backup/restore and uninstall rehearsal and owner retention decision remain outstanding. |
 | Commercial | Approved free/Pro capability catalogue, downgrade and offline licensing behavior, dependency publication order, Marketplace and NuGet metadata/legal copy | Owner decision INQ-OD-03 required. No licensing or publishing in this PR. |
 
+## INQ-09D.1 — commercial entitlement foundation and Analytics gate
+
+See [licensing and commercial readiness](LICENSING.md). The owner approved Free/Pro operation with subscription and one-time payment support, unrestricted local development, and preservation/hiding of paid data on expiry. A shared-context entitlement evaluator, candidate portal catalogue and Analytics gate are implemented in this slice. CRM and workflow enforcement, privacy-only access, checkout/fulfillment and production-class entitlement verification are still outstanding. No package publication, payment or external delivery changes.
+
 ## Remaining owner decisions
 
 - Automatic submission/lead retention and operator retry of external delivery: remain disabled; require reviewed privacy and duplicate/unknown-outcome semantics before implementation. Determine whether they are V1 requirements or documented deferred features.

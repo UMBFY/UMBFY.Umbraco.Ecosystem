@@ -1,0 +1,62 @@
+[
+  {
+    "key": "inqivo.forms",
+    "name": "Form builder, publishing and version history",
+    "group": "Forms",
+    "core": true
+  },
+  {
+    "key": "inqivo.records",
+    "name": "Public submissions and records",
+    "group": "Forms",
+    "core": true
+  },
+  {
+    "key": "inqivo.csv-export",
+    "name": "Submission CSV export",
+    "group": "Forms",
+    "core": true
+  },
+  {
+    "key": "inqivo.email",
+    "name": "Notification and confirmation email",
+    "group": "Automation",
+    "core": true
+  },
+  {
+    "key": "inqivo.form-picker",
+    "name": "Form Picker and Starter Kit integration",
+    "group": "Forms",
+    "core": true
+  },
+  {
+    "key": "inqivo.privacy",
+    "name": "Authorized personal data erasure",
+    "group": "Privacy",
+    "core": true
+  },
+  {
+    "key": "inqivo.crm",
+    "name": "Contacts, leads and follow-up",
+    "group": "CRM",
+    "core": false
+  },
+  {
+    "key": "inqivo.advanced-workflows",
+    "name": "Advanced submission automation and diagnostics",
+    "group": "Automation",
+    "core": false
+  },
+  {
+    "key": "inqivo.webhooks",
+    "name": "Webhook delivery",
+    "group": "Automation",
+    "core": false
+  },
+  {
+    "key": "inqivo.analytics",
+    "name": "Submission, lead and workflow analytics",
+    "group": "Reporting",
+    "core": false
+  }
+]
