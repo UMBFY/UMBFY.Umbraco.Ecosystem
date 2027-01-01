@@ -1,6 +1,7 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
 using NPoco;
+using UMBFY.Umbraco.Inqivo.Application.Analytics;
 using UMBFY.Umbraco.Inqivo.Application.Forms;
 using UMBFY.Umbraco.Inqivo.Application.Leads;
 using UMBFY.Umbraco.Inqivo.Application.Submissions;
@@ -10,6 +11,7 @@ using UMBFY.Umbraco.Inqivo.Domain.Leads;
 using UMBFY.Umbraco.Inqivo.Domain.Submissions;
 using UMBFY.Umbraco.Inqivo.Domain.Workflows;
 using UMBFY.Umbraco.Inqivo.Persistence;
+using UMBFY.Umbraco.Inqivo.Persistence.Analytics;
 using UMBFY.Umbraco.Inqivo.Persistence.Dtos;
 using UMBFY.Umbraco.Inqivo.Persistence.Forms;
 using UMBFY.Umbraco.Inqivo.Persistence.Leads;
@@ -45,6 +47,65 @@ public sealed class InqivoMigrationHostTests(InqivoMigrationHost host) : IClassF
         Assert.Equal(
             new[] { "umbfyInqivoConsent", "umbfyInqivoContact", "umbfyInqivoForm", "umbfyInqivoFormVersion", "umbfyInqivoLead", "umbfyInqivoLeadActivity", "umbfyInqivoLeadErasure", "umbfyInqivoLeadNote", "umbfyInqivoLeadSubmission", "umbfyInqivoLeadWork", "umbfyInqivoSubmission", "umbfyInqivoSubmissionErasure", "umbfyInqivoWorkflowExecution", "umbfyInqivoWorkflowLeadOrigin", "umbfyInqivoWorkflowOutbox", "umbfyInqivoWorkflowStep", "umbfyInqivoWorkflowVersion" },
             tables.Where(t => t.StartsWith("umbfyInqivo", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Analytics_AggregatesScopedRetainedFactsByUtcDate_AndTracksErasure()
+    {
+        QueuedWorkflow completed = CreateQueuedWorkflow();
+        var engine = NewEngine(completed, new ManualWorkflowClock(completed.Receipt.AcceptedUtc));
+        Assert.Equal(WorkflowProcessResult.Advanced, engine.ProcessNext(completed.Access.SiteRootKey, _ => WorkflowStepOutcome.Succeeded));
+        Assert.Equal(WorkflowProcessResult.Completed, engine.ProcessNext(completed.Access.SiteRootKey, _ => WorkflowStepOutcome.Succeeded));
+        QueuedWorkflow pending = CreateQueuedWorkflow(completed.Access.SiteRootKey);
+        QueuedWorkflow excluded = CreateQueuedWorkflow(completed.Access.SiteRootKey);
+        QueuedWorkflow foreign = CreateQueuedWorkflow();
+        DateTime today = DateTime.UtcNow.Date;
+        DateOnly utc = DateOnly.FromDateTime(today);
+        var range = new AnalyticsRange(utc.AddDays(-1), utc.AddDays(1));
+        var scopeProvider = host.Get<IScopeProvider>();
+        using (IScope scope = scopeProvider.CreateScope())
+        {
+            foreach (var item in new[] { (completed, today.AddDays(-1)), (pending, today), (excluded, today.AddDays(1)), (foreign, today) })
+            {
+                scope.Database.Execute("UPDATE umbfyInqivoSubmission SET acceptedUtc = @0 WHERE id = @1", item.Item2, item.Item1.Receipt.Id);
+                scope.Database.Execute("UPDATE umbfyInqivoWorkflowExecution SET createdUtc = @0 WHERE id = @1", item.Item2, item.Item1.ExecutionId);
+            }
+            scope.Complete();
+        }
+
+        var leads = new NPocoLeadStore(scopeProvider);
+        var open = Success(leads.CreateLead(completed.Access, "Synthetic overdue"));
+        open = Success(leads.SetFollowUp(completed.Access, open.Id, open.Revision, utc.AddDays(-1)));
+        var won = Success(leads.CreateLead(completed.Access, "Synthetic closed"));
+        won = Success(leads.SetFollowUp(completed.Access, won.Id, won.Revision, utc.AddDays(-1)));
+        won = Success(leads.ChangeStatus(completed.Access, won.Id, won.Revision, LeadStatus.Won));
+        var old = Success(leads.CreateLead(completed.Access, "Outside range"));
+        var other = Success(leads.CreateLead(foreign.Access, "Foreign lead"));
+        using (IScope scope = scopeProvider.CreateScope())
+        {
+            foreach (Guid id in new[] { open.Id, won.Id, other.Id })
+                scope.Database.Execute("UPDATE umbfyInqivoLead SET createdUtc = @0 WHERE id = @1", today, id);
+            scope.Database.Execute("UPDATE umbfyInqivoLead SET createdUtc = @0 WHERE id = @1", today.AddDays(-2), old.Id);
+            scope.Complete();
+        }
+        var analytics = new NPocoAnalyticsStore(scopeProvider);
+        SubmissionAnalytics submissions = analytics.Submissions(completed.Access, range);
+        Assert.Equal(2L, submissions.Total);
+        Assert.Equal(new[] { new AnalyticsDay(utc.AddDays(-1), 1), new AnalyticsDay(utc, 1) }, submissions.Days);
+        Assert.Equal(new LeadAnalytics(1, 0, 0, 1, 0, 0, 1), analytics.Leads(completed.Access, range, today));
+        Assert.Equal(new WorkflowAnalytics(1, 0, 1, 0, 0), analytics.Workflows(completed.Access, range));
+        Assert.Equal(1L, analytics.Submissions(foreign.Access, range).Total);
+        Assert.Equal(new LeadAnalytics(1, 0, 0, 0, 0, 0, 0), analytics.Leads(foreign.Access, range, today));
+        Assert.Equal(new WorkflowAnalytics(1, 0, 0, 0, 0), analytics.Workflows(foreign.Access, range));
+
+        var erases = new NPocoSubmissionErasureStore(scopeProvider);
+        Assert.Equal(FormOperationStatus.Success, erases.Erase(completed.Access, completed.Attempt.FormId, completed.Receipt.Id));
+        submissions = analytics.Submissions(completed.Access, range);
+        Assert.Equal(1L, submissions.Total);
+        Assert.Equal(0L, submissions.Days[0].Count);
+        Assert.Equal(new WorkflowAnalytics(1, 0, 0, 0, 0), analytics.Workflows(completed.Access, range));
+        Assert.Equal(1L, analytics.Submissions(completed.Access, new(utc, utc.AddDays(1))).Total);
+        Assert.Equal(0L, analytics.Submissions(NewAccess(), range).Total);
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 import {
   INQIVO_SECTION_ALIAS,
   INQIVO_LEADS_PATH,
+  INQIVO_ANALYTICS_PATH,
   INQIVO_FORM_PICKER_UI_ALIAS,
   INQIVO_FORM_PICKER_MODAL_ALIAS,
   INQIVO_LEAD_RECORD_MODAL_ALIAS,
@@ -33,6 +34,7 @@ export const manifests: Array<UmbExtensionManifest> = [
         { label: "Overview", icon: "icon-home", path: INQIVO_OVERVIEW_PATH },
         { label: "Forms", icon: "icon-document", path: INQIVO_FORMS_PATH, childrenElement: "umbfy-inqivo-form-navigation" },
         { label: "Leads", icon: "icon-users", path: INQIVO_LEADS_PATH },
+        { label: "Analytics", icon: "icon-chart", path: INQIVO_ANALYTICS_PATH },
       ],
     },
   } as unknown as UmbExtensionManifest,
@@ -61,6 +63,15 @@ export const manifests: Array<UmbExtensionManifest> = [
     element: () => import("./ui/inqivo-leads.element.js"),
     weight: 80,
     meta: { label: "Leads", pathname: "leads", icon: "icon-users" },
+    conditions: [{ alias: "Umb.Condition.SectionAlias", match: INQIVO_SECTION_ALIAS }],
+  },
+  {
+    type: "sectionView",
+    alias: "umbfyInqivo.SectionView.Analytics",
+    name: "Inqivo Analytics",
+    element: () => import("./ui/inqivo-analytics.element.js"),
+    weight: 70,
+    meta: { label: "Analytics", pathname: "analytics", icon: "icon-chart" },
     conditions: [{ alias: "Umb.Condition.SectionAlias", match: INQIVO_SECTION_ALIAS }],
   },
   {

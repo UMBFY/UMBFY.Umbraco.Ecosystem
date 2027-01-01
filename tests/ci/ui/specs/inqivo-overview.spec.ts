@@ -5,6 +5,9 @@ import { capture, readSeed, type SeedManifest } from "../helpers/evidence.js";
 
 const formsPath = "/umbraco/management/api/v1/umbfy/inqivo/forms";
 const inboxPath = "/umbraco/management/api/v1/umbfy/inqivo/submissions";
+const analyticsPath = "/umbraco/management/api/v1/umbfy/inqivo/analytics";
+const analyticsViewPath = "/umbraco/section/umbfy/inqivo/view/analytics";
+function analyticsQuery() { const now = Date.now(); return `?from=${new Date(now - 6 * 86400000).toISOString().slice(0, 10)}&before=${new Date(now + 86400000).toISOString().slice(0, 10)}`; }
 const foreignRoot = "c1d1a002-0000-4000-8000-000000000010";
 const formsViewPath = "/umbraco/section/umbfy/inqivo/view/forms";
 const statusPath = "/umbraco/management/api/v1/umbfy/inqivo/status";
@@ -79,6 +82,7 @@ test("Inqivo is published and anonymous status requests are rejected", async ({ 
   expect(await manifest.json()).toMatchObject({ id: packageId, version });
   expect((await request.get("/App_Plugins/UMBFY.Inqivo/umbfy-inqivo.js")).status()).toBe(200);
   expect((await request.get(inboxPath + "/sites", { maxRedirects: 0 })).status()).toBe(401);
+  expect((await request.get(analyticsPath + "/sites", { maxRedirects: 0 })).status()).toBe(401);
   expect((await request.get(inboxPath + "/" + seed.homeKey + "/export?formId=00000000-0000-0000-0000-000000000001", { maxRedirects: 0 })).status()).toBe(401);
   expect((await request.post(inboxPath + "/" + seed.homeKey + "/00000000-0000-0000-0000-000000000001/erase", {
     data: { formId: "00000000-0000-0000-0000-000000000001", confirmed: true }, maxRedirects: 0,
@@ -904,6 +908,17 @@ test("section access without the explicit inbox group cannot read submissions", 
     { formId: "00000000-0000-0000-0000-000000000001", confirmed: true }, inboxPath)).status).toBe(403);
   expect((await management(page, "/" + seed.homeKey + "/deletion-history", "GET", undefined, inboxPath)).status).toBe(403);
   await capture(page, testInfo, "submissions-permission-denied");
+  const summary = await management<{ submissions?: unknown; leads?: unknown; workflows?: unknown }>(page, "/" + seed.homeKey + analyticsQuery(), "GET", undefined, analyticsPath);
+  expect(summary.status).toBe(200);
+  expect(summary.body?.submissions ?? null).toBeNull();
+  expect(summary.body?.leads).toBeTruthy();
+  expect(summary.body?.workflows ?? null).toBeNull();
+  await page.goto(analyticsViewPath);
+  const analytics = page.getByTestId("inqivo-analytics");
+  await expect(analytics.getByTestId("inqivo-analytics-leads")).toBeVisible();
+  await expect(analytics.getByTestId("inqivo-analytics-submissions")).toHaveCount(0);
+  await expect(analytics.getByTestId("inqivo-analytics-workflows")).toHaveCount(0);
+  await capture(page, testInfo, "analytics-lead-only");
 });
 
 
@@ -911,6 +926,11 @@ test("read-only group can read submissions but cannot export even via direct API
   const seed = await readSeed();
   await login(page, scenarioEditor(seed, "readOnly"));
   expect((await management(page, "/" + seed.homeKey, "GET", undefined, inboxPath)).status).toBe(200);
+  const analytics = await management<{ submissions?: unknown; leads?: unknown; workflows?: unknown }>(page, "/" + seed.homeKey + analyticsQuery(), "GET", undefined, analyticsPath);
+  expect(analytics.status).toBe(200);
+  expect(analytics.body?.submissions).toBeTruthy();
+  expect(analytics.body?.leads).toBeTruthy();
+  expect(analytics.body?.workflows ?? null).toBeNull();
   const capability = await management<{ allowed: boolean }>(page, "/" + seed.homeKey + "/export-access", "GET", undefined, inboxPath);
   expect(capability.status).toBe(200);
   expect(capability.body?.allowed).toBe(false);
@@ -952,6 +972,12 @@ test("native administrator can create and edit workflows without configured oper
   expect((await management(page, site + "/access", "GET", undefined, leadPath)).body).toEqual({
     canManage: true, canDelete: true, canReadSubmissions: true,
   });
+
+  const analytics = await management<{ submissions?: unknown; leads?: unknown; workflows?: unknown }>(page, site + analyticsQuery(), "GET", undefined, analyticsPath);
+  expect(analytics.status).toBe(200);
+  expect(analytics.body?.submissions).toBeTruthy();
+  expect(analytics.body?.leads).toBeTruthy();
+  expect(analytics.body?.workflows).toBeTruthy();
 
   const email = created.body!.definition.fields.find(field => field.kind === "email")!.id;
   const name = created.body!.definition.fields.find(field => field.kind === "shortText")!.id;
@@ -1519,4 +1545,71 @@ test("Starter Kit grid uses native Inqivo picker and secure published renderer",
     // Preserve the actual assertion/action error even if Playwright closes the browser on timeout.
     await Promise.allSettled([editorContext.close(), visitorContext.close()]);
   }
+});
+
+test("analytics dashboard uses live counts, date range and authorized site scope", async ({ page, browser }, testInfo) => {
+  const seed = await readSeed();
+  await login(page, scenarioEditor(seed, "allowed"));
+  const sites = await management(page, "/sites", "GET", undefined, analyticsPath);
+  expect(sites.status).toBe(200);
+  expect(sites.cacheControl).toContain("no-store");
+  expect(sites.body).toEqual({ total: 1, items: [{ key: seed.homeKey, name: seed.homeName }] });
+  const root = "/" + seed.homeKey;
+  expect((await management(page, "/" + foreignRoot + analyticsQuery(), "GET", undefined, analyticsPath)).status).toBe(403);
+  expect((await management(page, "/" + seed.articleKey + analyticsQuery(), "GET", undefined, analyticsPath)).status).toBe(403);
+  expect((await management(page, root + "?from=2000-01-01&before=2020-01-01", "GET", undefined, analyticsPath)).status).toBe(400);
+
+  const created = await management<FormDraft>(page, root, "POST", { displayName: "Analytics sample", templateKey: "contact" });
+  expect(created.status).toBe(201);
+  const draft = created.body!;
+  expect((await management(page, root + "/" + draft.summary.id + "/publish", "POST", { expectedRevision: 1 })).status).toBe(200);
+  const visitorContext = await browser.newContext({ baseURL: process.env.UMBFY_CI_BASE_URL });
+  try {
+    const visitor = await visitorContext.newPage();
+    await visitor.goto("/ci-article/?inqivoForm=" + draft.summary.id);
+    const region = visitor.locator(".inqivo-form");
+    await region.getByLabel("Name", { exact: false }).fill("Synthetic Analytics Visitor");
+    await region.getByLabel("Email", { exact: false }).fill("analytics-visitor@example.invalid");
+    await region.getByLabel("Message", { exact: false }).fill("Synthetic private analytics message");
+    const accepted = await Promise.all([visitor.waitForNavigation(), region.getByRole("button", { name: draft.definition.submitLabel, exact: true }).click()]);
+    expect(accepted[0]?.status()).toBe(200);
+    await expect(region.getByRole("status")).toContainText(draft.definition.successMessage);
+  } finally { await visitorContext.close(); }
+
+  const read = await management<{ submissions: { total: number; days: Array<{ date: string; count: number }> }; leads: unknown; workflows: unknown }>(page, root + analyticsQuery(), "GET", undefined, analyticsPath);
+  expect(read.status).toBe(200);
+  expect(read.cacheControl).toContain("no-store");
+  expect(read.body?.submissions.total).toBeGreaterThanOrEqual(1);
+  expect(read.body?.submissions.days).toHaveLength(7);
+  expect(read.body?.leads).toBeTruthy();
+  expect(read.body?.workflows).toBeTruthy();
+  const encoded = JSON.stringify(read.body);
+  for (const forbidden of ["analytics-visitor@example.invalid", "Synthetic Analytics Visitor", "Synthetic private analytics message", "submissionId", "valuesJson", "leaseToken", "contactId"]) expect(encoded).not.toContain(forbidden);
+
+  await page.goto(hubPath);
+  const nav = page.getByTestId("umbfy-navigation").locator('[data-group="umbfyInqivo"]').getByRole("link", { name: "Analytics", exact: true });
+  await expect(nav).toHaveAttribute("href", analyticsViewPath);
+  await nav.click();
+  const dashboard = page.getByTestId("inqivo-analytics");
+  await expect(dashboard.getByTestId("inqivo-analytics-submissions")).toBeVisible();
+  await expect(dashboard.getByTestId("inqivo-analytics-leads")).toBeVisible();
+  await expect(dashboard.getByTestId("inqivo-analytics-workflows")).toBeVisible();
+  const refreshed = page.waitForResponse(response => new URL(response.url()).pathname === analyticsPath + root && response.request().method() === "GET");
+  await dashboard.getByRole("button", { name: "Last 7 days", exact: true }).click();
+  expect((await refreshed).status()).toBe(200);
+  const submissions = dashboard.getByTestId("inqivo-analytics-submissions");
+  await expect(submissions.getByRole("img")).toBeVisible();
+  await submissions.getByText("Daily counts", { exact: true }).click();
+  await expect(submissions.getByRole("row")).toHaveCount(8);
+  await submissions.getByText("Daily counts", { exact: true }).click();
+  await expectFullWidth(page, dashboard);
+  await capture(page, testInfo, "analytics-dashboard");
+  const summaryRoute = (url: URL) => url.pathname === analyticsPath + root;
+  await page.route(summaryRoute, route => route.fulfill({ status: 403, body: "private diagnostic" }));
+  await dashboard.getByRole("button", { name: "Last 30 days", exact: true }).click();
+  await expect(dashboard.getByRole("alert")).toContainText("You do not have access");
+  await expect(dashboard.getByTestId("inqivo-analytics-submissions")).toHaveCount(0);
+  await expect(dashboard.getByTestId("inqivo-analytics-leads")).toHaveCount(0);
+  await expect(dashboard.getByTestId("inqivo-analytics-workflows")).toHaveCount(0);
+  await page.unroute(summaryRoute);
 });
