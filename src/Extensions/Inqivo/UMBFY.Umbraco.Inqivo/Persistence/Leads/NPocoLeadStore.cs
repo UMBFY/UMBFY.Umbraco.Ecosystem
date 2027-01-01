@@ -8,7 +8,7 @@ namespace UMBFY.Umbraco.Inqivo.Persistence.Leads;
 
 /// <summary>
 /// Internal persistence only. Callers must supply authorized, server-resolved site and actor access.
-/// Only authorized backoffice management calls this store; no automatic extraction, merging, workflow action or scheduled job.
+/// Interactive operations preserve source ownership of workflow-generated records.
 /// </summary>
 internal sealed partial class NPocoLeadStore(IScopeProvider scopeProvider)
 {
@@ -64,8 +64,13 @@ internal sealed partial class NPocoLeadStore(IScopeProvider scopeProvider)
             return new(FormOperationStatus.Invalid);
 
         using IScope scope = _workScopes.CreateScope();
-        if (contactId is Guid contact && !LockContact(scope, access, contact))
-            return new(FormOperationStatus.NotFound);
+        if (contactId is Guid contact)
+        {
+            if (!LockContact(scope, access, contact))
+                return new(FormOperationStatus.NotFound);
+            if (WorkflowLeadOriginStore.ByContact(scope, contact) is not null)
+                return new(FormOperationStatus.Conflict);
+        }
 
         DateTime now = DateTime.UtcNow;
         var row = new InqivoLeadDto
@@ -164,6 +169,12 @@ WHERE s.id = @0 AND s.formId = @1 AND s.siteRootKey = @2", submissionId, formId,
         if (!ValidLead(lead))
             return FormOperationStatus.InvalidStoredDefinition;
 
+        var leadOrigin = WorkflowLeadOriginStore.ByLead(scope, leadId);
+        var sourceOrigin = WorkflowLeadOriginStore.BySubmission(scope, submissionId);
+        if (leadOrigin is not null && (leadOrigin.SiteRootKey != access.SiteRootKey || leadOrigin.SubmissionId != submissionId)
+            || sourceOrigin is not null && (sourceOrigin.SiteRootKey != access.SiteRootKey || sourceOrigin.LeadId != leadId))
+            return FormOperationStatus.Conflict;
+
         var existing = scope.Database.FirstOrDefault<InqivoLeadSubmissionDto>(
             new Sql($"SELECT * FROM {Associations} WHERE submissionId = @0", submissionId));
         if (existing is not null)
@@ -207,14 +218,24 @@ WHERE s.id = @0 AND s.formId = @1 AND s.siteRootKey = @2", submissionId, formId,
         return new(rows.TotalItems, rows.Items);
     }
 
-    private static InqivoContactDto? ReadContact(IScope scope, FormSiteAccess access, Guid contactId) =>
-        scope.Database.FirstOrDefault<InqivoContactDto>(
+    private static InqivoContactDto? ReadContact(IScope scope, FormSiteAccess access, Guid contactId)
+    {
+        var row = scope.Database.FirstOrDefault<InqivoContactDto>(
             new Sql($"SELECT * FROM {Contacts} WHERE id = @0 AND siteRootKey = @1", contactId, access.SiteRootKey));
+        if (row is not null)
+            row.SourceOwned = WorkflowLeadOriginStore.ByContact(scope, contactId) is not null;
+        return row;
+    }
 
-    private static InqivoLeadDto? ReadLead(IScope scope, FormSiteAccess access, Guid leadId) =>
-        scope.Database.FirstOrDefault<InqivoLeadDto>(
+    private static InqivoLeadDto? ReadLead(IScope scope, FormSiteAccess access, Guid leadId)
+    {
+        var row = scope.Database.FirstOrDefault<InqivoLeadDto>(
             new Sql($@"SELECT l.* FROM {Leads} l LEFT JOIN {Contacts} c ON c.id = l.contactId AND c.siteRootKey = l.siteRootKey
 WHERE l.id = @0 AND l.siteRootKey = @1 AND (l.contactId IS NULL OR c.id IS NOT NULL)", leadId, access.SiteRootKey));
+        if (row is not null)
+            row.SourceOwned = WorkflowLeadOriginStore.ByLead(scope, leadId) is not null;
+        return row;
+    }
 
     private static void AppendActivity(IScope scope, FormSiteAccess access, InqivoLeadDto row,
         LeadActivityKind kind, int? previousStatus, DateTime now) =>
@@ -342,6 +363,12 @@ SET displayName = @0, email = @1, phone = @2, updatedUtc = @3 WHERE id = @4 AND 
         if (row.Revision != expectedRevision)
             return new(FormOperationStatus.Conflict);
 
+        var leadOrigin = WorkflowLeadOriginStore.ByLead(scope, id);
+        var contactOrigin = contactId is Guid ownerContact ? WorkflowLeadOriginStore.ByContact(scope, ownerContact) : null;
+        if (leadOrigin is not null && (leadOrigin.SiteRootKey != access.SiteRootKey || contactId != leadOrigin.ContactId)
+            || contactOrigin is not null && (contactOrigin.SiteRootKey != access.SiteRootKey || contactOrigin.LeadId != id))
+            return new(FormOperationStatus.Conflict);
+
         int previous = row.Status;
         DateTime now = DateTime.UtcNow;
         int updated = scope.Database.Execute($@"UPDATE {Leads}
@@ -397,6 +424,8 @@ INNER JOIN {Versions} v ON v.id = s.formVersionId AND v.formId = s.formId
 WHERE s.id = @0 AND s.formId = @1 AND s.siteRootKey = @2", submissionId, formId, access.SiteRootKey);
         if (count != 1)
             return FormOperationStatus.NotFound;
+        if (WorkflowLeadOriginStore.ByLead(scope, leadId) is not null || WorkflowLeadOriginStore.BySubmission(scope, submissionId) is not null)
+            return FormOperationStatus.Conflict;
         int removed = scope.Database.Execute($"DELETE FROM {Associations} WHERE leadId = @0 AND siteRootKey = @1 AND submissionId = @2",
             leadId, access.SiteRootKey, submissionId);
         if (removed != 1)

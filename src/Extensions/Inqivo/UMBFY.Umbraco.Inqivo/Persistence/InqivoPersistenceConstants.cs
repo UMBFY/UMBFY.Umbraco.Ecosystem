@@ -19,6 +19,8 @@ internal static class InqivoPersistenceConstants
     public const string LeadWorkTableName = "umbfyInqivoLeadWork";
     public const string LeadNoteTableName = "umbfyInqivoLeadNote";
     public const string LeadErasureTableName = "umbfyInqivoLeadErasure";
+    public const string WorkflowLeadOriginTableName = "umbfyInqivoWorkflowLeadOrigin";
+    public const string WorkflowLeadOriginState = "inqivo-workflow-lead-origin-v1";
     public const string LeadFollowUpState = "inqivo-lead-follow-up-v1";
     public const string LeadPersistenceState = "inqivo-lead-persistence-v1";
     public const string WorkflowPersistenceState = "inqivo-workflow-persistence-v1";

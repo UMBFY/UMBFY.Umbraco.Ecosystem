@@ -2,6 +2,8 @@
 
 ## Unreleased — V1 foundation (0.1.0-alpha.1)
 
+- INQ-08E: opt-in source-owned CRM automation for the existing create-lead action. Atomically create one New lead and contact with published name/email/telephone mappings, source association, origin provenance and workflow checkpoint. No contact matching or message copying. Source erasure removes generated CRM data, including edited records and dependent notes; independent CRM records remain unaffected. Prevent cross-submission reuse and replay after manual deletion; additive migration and no new grants.
+
 - INQ-08D: opt-in native SMTP notification and confirmation email actions, host-only per-site recipients, immutable field mappings, fixed text, dispatch reservation outside transport I/O, terminal unknown outcomes and erasure-safe completion. Disabled by default; no webhook, operator retry, retention, schema, licensing or permission changes.
 
 - INQ-08C: opt-in, site-allowlisted background workflow processor using the existing fenced leases. Bounded rotating candidate pages, live-root validation, no attempt for a valid unavailable action, no executable actions shipped and disabled by default. No delivery, operator retry, automatic retention, schema or permission changes.

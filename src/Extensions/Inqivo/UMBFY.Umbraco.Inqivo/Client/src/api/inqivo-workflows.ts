@@ -10,7 +10,7 @@ export interface WorkflowAction { id: string; providerAlias: string; bindings: W
 export interface WorkflowDesigner {
   formId: string; siteRootKey: string; archived: boolean; formVersionId: string | null; formVersionNumber: number | null;
   latestWorkflowVersion: number; latestWorkflowFormVersionId: string | null; hasCurrentConfiguration: boolean;
-  canManage: boolean; fields: WorkflowField[]; providers: WorkflowProvider[]; actions: WorkflowAction[]; deliveryEnabled: boolean;
+  canManage: boolean; fields: WorkflowField[]; providers: WorkflowProvider[]; actions: WorkflowAction[]; deliveryEnabled: boolean; leadAutomationEnabled: boolean;
 }
 export interface WorkflowVersion { id: string; formVersionId: string; versionNumber: number }
 

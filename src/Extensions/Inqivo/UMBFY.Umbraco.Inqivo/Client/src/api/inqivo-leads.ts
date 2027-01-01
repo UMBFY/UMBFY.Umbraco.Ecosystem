@@ -6,15 +6,15 @@ export const leadStatuses = ["new", "contacted", "qualified", "won", "lost"] as 
 export type LeadStatus = typeof leadStatuses[number];
 export type LeadRecordKind = "contacts" | "opportunities";
 export interface ContactSummary { id: string; displayName: string; updatedUtc: string }
-export interface ContactDetail extends ContactSummary { email: string | null; phone: string | null }
-export interface LeadRecord extends ContactSummary { contactId: string | null; status: LeadStatus; revision: number; hasAssignment?: boolean; assignedToMe?: boolean; followUpDate?: string | null }
+export interface ContactDetail extends ContactSummary { email: string | null; phone: string | null; sourceOwned?: boolean }
+export interface LeadRecord extends ContactSummary { contactId: string | null; status: LeadStatus; revision: number; sourceOwned?: boolean; hasAssignment?: boolean; assignedToMe?: boolean; followUpDate?: string | null }
 export type LeadWorkFilter = "all" | "mine" | "unassigned" | "upcoming" | "overdue";
 export interface LeadAssignee { key: string; displayName: string }
 export interface LeadWork { hasAssignment: boolean; assigneeKey: string | null; assigneeName: string | null; followUpDate: string | null }
 export interface LeadNote { id: string; actorKey: string; body: string; createdUtc: string }
 export interface LeadErasure { id: string; actorKey: string; kind: "lead" | "contact" | "note"; occurredUtc: string }
 export interface LeadCapabilities { canManage: boolean; canDelete: boolean; canReadSubmissions: boolean }
-export interface LeadActivity { id: string; revision: number; actorKey: string; kind: "created" | "statusChanged" | "assignmentChanged" | "followUpChanged" | "noteAdded" | "noteRemoved"; previousStatus: LeadStatus | null; currentStatus: LeadStatus; occurredUtc: string }
+export interface LeadActivity { id: string; revision: number; actorKey: string; kind: "created" | "statusChanged" | "assignmentChanged" | "followUpChanged" | "noteAdded" | "noteRemoved" | "workflowCreated"; previousStatus: LeadStatus | null; currentStatus: LeadStatus; occurredUtc: string }
 export interface LeadSubmission { submissionId: string; formId: string; formName: string; acceptedUtc: string }
 export const statusLabel = (status: LeadStatus) => status.charAt(0).toUpperCase() + status.slice(1);
 
@@ -113,7 +113,7 @@ export function leadError(error: unknown): string {
     case "unauthorized": return "Your session has expired. Sign in again.";
     case "forbidden": return "You do not have permission for this operation on this site.";
     case "notFound": return "The record is no longer available.";
-    case "conflict": return "The record has changed, is already associated, or still has linked leads. Refresh before trying again.";
+    case "conflict": return "The record has changed, is already associated, is workflow-owned, or still has linked leads. Refresh before trying again.";
     case "invalid": return "Check the required fields and field lengths.";
     default: return "Unable to confirm the request. Refresh before trying again.";
   }

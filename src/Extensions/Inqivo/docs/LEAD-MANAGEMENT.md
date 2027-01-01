@@ -35,3 +35,6 @@ Assignment, follow-up, notes, reviewed merge, lead analytics and automatic workf
 ## INQ-07C
 
 See [Lead ownership, follow-up and notes](LEAD-FOLLOW-UP.md) for the additive migration, native picker, independent grants and deletion-audit contract.
+
+
+INQ-08E preserves manual grants and adds source-owned CRM records. Their contact and source links cannot be reassigned or removed; deleting the original submission erases the generated pair and dependent CRM work. See the [approved automation and erasure contract](WORKFLOW-LEADS.md).

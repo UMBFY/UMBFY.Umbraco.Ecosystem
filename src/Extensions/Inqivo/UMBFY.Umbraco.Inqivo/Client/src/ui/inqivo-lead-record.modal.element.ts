@@ -11,7 +11,7 @@ import { INQIVO_LEAD_ASSIGNEE_MODAL } from "./inqivo-lead-assignee.modal.token.j
 
 const SIZE = 20;
 const activityLabel = (activity: LeadActivity) => ({
-  created: "Lead created", statusChanged: "Status changed to " + statusLabel(activity.currentStatus),
+  workflowCreated: "Lead created by workflow", created: "Lead created", statusChanged: "Status changed to " + statusLabel(activity.currentStatus),
   assignmentChanged: "Assignee changed", followUpChanged: "Follow-up date changed",
   noteAdded: "Internal note added", noteRemoved: "Internal note deleted",
 })[activity.kind] ?? "Lead activity";
@@ -128,7 +128,7 @@ export class InqivoLeadRecordModalElement extends UmbModalBaseElement<LeadRecord
           if (capabilities.canReadSubmissions) await this.#readAssociated(api, signal, 1);
         }
       }
-      if (data.kind === "opportunities" && capabilities.canManage) await this.#readContacts(api, signal, 1);
+      if (data.kind === "opportunities" && capabilities.canManage && !this._record?.sourceOwned) await this.#readContacts(api, signal, 1);
     });
   }
   async #readWork(api: InqivoLeadsApi, signal: AbortSignal) {
@@ -262,7 +262,7 @@ export class InqivoLeadRecordModalElement extends UmbModalBaseElement<LeadRecord
     if (!data?.id || !record || !this._cap?.canDelete || this._busy) return;
     const contact = "email" in record;
     if (!await this.#confirm(contact ? "Permanently delete contact?" : "Permanently delete lead?",
-      contact ? "This removes the contact's independent identity data. First detach it from any leads. Existing submissions are not deleted."
+      contact ? "This removes the contact data. A linked lead must be deleted or detached first; workflow-owned relationships cannot be detached. Submissions are not deleted."
         : "This deletes the lead, its notes, assignment, follow-up, activity and associations. Its contact and original submissions are preserved. This cannot be undone.",
       "Permanently delete", true)) return;
     await this.#run(async (api, signal) => {
@@ -290,6 +290,7 @@ export class InqivoLeadRecordModalElement extends UmbModalBaseElement<LeadRecord
   #contactPicker() {
     const selected = this._contactId && !this._contacts.some(c => c.id === this._contactId);
     return html`<label for="contact-picker">Contact</label>
+      <p class="muted">Workflow-generated contacts cannot be reused for another lead.</p>
       <div class="picker"><input aria-label="Search contacts" placeholder="Search by contact name" maxlength="200" .value=${this._contactSearch} @input=${(e: Event) => this._contactSearch = (e.target as HTMLInputElement).value}>
       <uui-button look="secondary" label="Search contacts" ?disabled=${this._busy} @click=${() => void this.#run((api, signal) => this.#readContacts(api, signal, 1))}>Search</uui-button></div>
       <select id="contact-picker" .value=${this._contactId} ?disabled=${this._busy} @change=${(e: Event) => {
@@ -312,7 +313,7 @@ export class InqivoLeadRecordModalElement extends UmbModalBaseElement<LeadRecord
         <label for="lead-phone">Phone</label><input id="lead-phone" type="tel" maxlength="50" .value=${this._phone} ?disabled=${!editable} @input=${(e: Event) => this._phone = (e.target as HTMLInputElement).value}>`
         : html`<label for="lead-status">Status</label><select id="lead-status" .value=${this._status} ?disabled=${!editable || !this.data?.id}
           @change=${(e: Event) => this._status = (e.target as HTMLSelectElement).value as LeadStatus}>${leadStatuses.map(s => html`<option value=${s} ?selected=${s === this._status}>${statusLabel(s)}</option>`)}</select>
-          ${this._cap?.canManage ? this.#contactPicker() : html`<label>Contact</label><p>${this._contactLabel || "No contact"}</p>`}`}
+          ${this._cap?.canManage && !this._record?.sourceOwned ? this.#contactPicker() : html`<label>Contact</label><p>${this._contactLabel || "No contact"}</p>`}`}
       </div></uui-box>`;
   }
   #renderWork() {
@@ -347,9 +348,9 @@ export class InqivoLeadRecordModalElement extends UmbModalBaseElement<LeadRecord
     </uui-box>
     ${this._cap?.canReadSubmissions ? html`<uui-box headline="Associated submissions">
       ${this._associated.length ? html`<ul class="timeline">${this._associated.map(s => html`<li><div><strong>${s.formName}</strong><span class="muted">${date.format(new Date(s.acceptedUtc))}</span></div>
-        ${this._cap?.canManage ? html`<uui-button label="Remove association" look="secondary" ?disabled=${this._busy || this.#dirty()} @click=${() => void this.#associate(s.formId, s.submissionId, false)}>Remove link</uui-button>` : nothing}</li>`)}</ul>` : html`<p class="muted">No associated submissions.</p>`}
+        ${this._cap?.canManage && !this._record?.sourceOwned ? html`<uui-button label="Remove association" look="secondary" ?disabled=${this._busy || this.#dirty()} @click=${() => void this.#associate(s.formId, s.submissionId, false)}>Remove link</uui-button>` : nothing}</li>`)}</ul>` : html`<p class="muted">No associated submissions.</p>`}
       ${this.#pager(this._associatedPage, this._associatedTotal, page => void this.#run((api, signal) => this.#readAssociated(api, signal, page)))}
-      ${this._cap?.canManage ? html`<uui-button label="Associate submission" look="secondary" ?disabled=${this._busy || this.#dirty()} @click=${() => void this.#candidates(1)}>Associate submission</uui-button>` : nothing}
+      ${this._cap?.canManage && !this._record?.sourceOwned ? html`<uui-button label="Associate submission" look="secondary" ?disabled=${this._busy || this.#dirty()} @click=${() => void this.#candidates(1)}>Associate submission</uui-button>` : nothing}
       ${this._choosing ? html`<div class="candidate"><h3>Select existing submission</h3>
         ${this._candidates.length ? html`<ul class="timeline">${this._candidates.map(s => html`<li><div><strong>${s.formName}</strong><span class="muted">${date.format(new Date(s.acceptedUtc))} · ${s.id.slice(0, 8)}</span></div><uui-button label="Link submission" look="secondary" ?disabled=${this._busy || this.#dirty()} @click=${() => void this.#associate(s.formId, s.id, true)}>Link</uui-button></li>`)}</ul>` : html`<p>No submissions available.</p>`}
         ${this.#pager(this._candidatePage, this._candidateTotal, page => void this.#candidates(page))}
@@ -362,6 +363,7 @@ export class InqivoLeadRecordModalElement extends UmbModalBaseElement<LeadRecord
     return html`<umb-body-layout headline=${headline}><div class="body" data-testid="inqivo-lead-record-sidebar" aria-busy=${this._busy}>
       ${this._busy ? html`<p role="status"><uui-loader></uui-loader> Working…</p>` : nothing}
       ${this._error ? html`<uui-box><p role="alert">${this._error}</p><uui-button label="Refresh" look="secondary" ?disabled=${this._busy} @click=${() => void this.#load()}>Refresh</uui-button></uui-box>` : nothing}
+      ${this._record?.sourceOwned ? html`<uui-box><p>This record was generated by a submission workflow. Its original relationship is locked, and erasing the source submission also erases this record and its dependent CRM data.</p></uui-box>` : nothing}
       ${this._cap && (!existing || this._record) ? html`${this.#renderFields(contact)}${existing && !contact ? html`${this.#renderWork()}${this.#renderRelated()}` : nothing}` : nothing}
       </div>
       ${existing && this._cap?.canDelete && this._record ? html`<uui-button slot="actions" label="Delete record" color="danger" look="secondary" ?disabled=${this._busy || this.#workDraft()} @click=${() => void this.#erase()}>Delete</uui-button>` : nothing}

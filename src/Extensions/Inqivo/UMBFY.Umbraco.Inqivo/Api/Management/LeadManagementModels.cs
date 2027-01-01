@@ -11,11 +11,11 @@ public sealed record ContactSummaryResponse(Guid Id, string DisplayName, DateTim
 {
     public override string ToString() => nameof(ContactSummaryResponse);
 }
-public sealed record ContactDetailResponse(Guid Id, string DisplayName, string? Email, string? Phone, DateTime UpdatedUtc)
+public sealed record ContactDetailResponse(Guid Id, string DisplayName, string? Email, string? Phone, DateTime UpdatedUtc, bool SourceOwned = false)
 {
     public override string ToString() => nameof(ContactDetailResponse);
 }
-public sealed record LeadResponse(Guid Id, string DisplayName, Guid? ContactId, string Status, int Revision, DateTime UpdatedUtc)
+public sealed record LeadResponse(Guid Id, string DisplayName, Guid? ContactId, string Status, int Revision, DateTime UpdatedUtc, bool SourceOwned = false)
 {
     public override string ToString() => nameof(LeadResponse);
 }
@@ -135,9 +135,9 @@ internal static class LeadManagementMapper
     internal static ContactSummaryResponse ContactSummary(InqivoContactDto row) =>
         new(row.Id, row.DisplayName, Utc(row.UpdatedUtc));
     internal static ContactDetailResponse Contact(InqivoContactDto row) =>
-        new(row.Id, row.DisplayName, row.Email, row.Phone, Utc(row.UpdatedUtc));
+        new(row.Id, row.DisplayName, row.Email, row.Phone, Utc(row.UpdatedUtc), row.SourceOwned);
     internal static LeadResponse Lead(InqivoLeadDto row) =>
-        new(row.Id, row.DisplayName, row.ContactId, StatusName(row.Status), row.Revision, Utc(row.UpdatedUtc));
+        new(row.Id, row.DisplayName, row.ContactId, StatusName(row.Status), row.Revision, Utc(row.UpdatedUtc), row.SourceOwned);
     internal static LeadActivityResponse Activity(InqivoLeadActivityDto row) =>
         new(row.Id, row.Revision, row.ActorKey, JsonNamingPolicy.CamelCase.ConvertName(((LeadActivityKind)row.Kind).ToString()),
             row.PreviousStatus is int previous ? StatusName(previous) : null, StatusName(row.CurrentStatus), Utc(row.OccurredUtc));

@@ -27,3 +27,6 @@ Host tests cover fresh schema, upgrade/replay, site isolation, duplicate contact
 
 
 INQ-07B activates the separately owner-approved [management contract](LEAD-MANAGEMENT.md) with independent permissions and confirmed manual privacy operations. The internal schema stays unchanged; automated matching, merging, delivery and retention remain disabled.
+
+
+INQ-08E adds source-owned generated contacts/leads tracked separately from independent CRM records. See the [approved automation and erasure contract](WORKFLOW-LEADS.md).

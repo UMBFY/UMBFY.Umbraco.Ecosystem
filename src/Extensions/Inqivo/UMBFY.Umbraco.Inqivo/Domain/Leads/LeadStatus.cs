@@ -18,6 +18,7 @@ internal enum LeadActivityKind
     FollowUpChanged = 3,
     NoteAdded = 4,
     NoteRemoved = 5,
+    WorkflowCreated = 6,
 }
 
 // Persisted erasure event contains no erased record identifier.

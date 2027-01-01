@@ -57,6 +57,7 @@ public sealed class InqivoLeadUpgradeHostTests(InqivoMigrationHost host) : IClas
         using (IScope before = host.Get<IScopeProvider>().CreateScope())
         {
             // Recreate the last approved schema shape in a dedicated disposable host.
+            before.Database.Execute("DROP TABLE umbfyInqivoWorkflowLeadOrigin");
             before.Database.Execute("DROP TABLE umbfyInqivoLeadNote");
             before.Database.Execute("DROP TABLE umbfyInqivoLeadWork");
             before.Database.Execute("DROP TABLE umbfyInqivoLeadErasure");

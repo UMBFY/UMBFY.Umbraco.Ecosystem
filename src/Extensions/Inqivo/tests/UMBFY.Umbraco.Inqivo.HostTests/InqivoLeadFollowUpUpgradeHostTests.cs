@@ -25,6 +25,7 @@ public sealed class InqivoLeadFollowUpUpgradeHostTests(InqivoMigrationHost host)
             ActorKey = Guid.NewGuid(), Revision = 1, OccurredUtc = now };
         using (IScope before = host.Get<IScopeProvider>().CreateScope())
         {
+            before.Database.Execute("DROP TABLE umbfyInqivoWorkflowLeadOrigin");
             before.Database.Execute("DROP TABLE umbfyInqivoLeadNote");
             before.Database.Execute("DROP TABLE umbfyInqivoLeadWork");
             before.Database.Execute("DROP TABLE umbfyInqivoLeadErasure");
@@ -49,5 +50,33 @@ public sealed class InqivoLeadFollowUpUpgradeHostTests(InqivoMigrationHost host)
         Assert.Equal(0, after.Database.ExecuteScalar<int>("SELECT COUNT(*) FROM umbfyInqivoLeadWork"));
         Assert.Equal(0, after.Database.ExecuteScalar<int>("SELECT COUNT(*) FROM umbfyInqivoLeadNote"));
         Assert.Equal(0, after.Database.ExecuteScalar<int>("SELECT COUNT(*) FROM umbfyInqivoLeadErasure"));
+        Assert.Equal(0, after.Database.ExecuteScalar<int>("SELECT COUNT(*) FROM umbfyInqivoWorkflowLeadOrigin"));
+    }
+    [Fact]
+    public async Task Upgrade_FromLeadFollowUpState_AddsOnlyEmptyProvenanceTable()
+    {
+        DateTime now = DateTime.UtcNow;
+        var contact = new InqivoContactDto { Id = Guid.NewGuid(), SiteRootKey = Guid.NewGuid(), DisplayName = "Independent contact", CreatedUtc = now, UpdatedUtc = now };
+        var lead = new InqivoLeadDto { Id = Guid.NewGuid(), SiteRootKey = contact.SiteRootKey, ContactId = contact.Id,
+            DisplayName = "Independent lead", CreatedUtc = now, UpdatedUtc = now, Revision = 1 };
+        using (IScope before = host.Get<IScopeProvider>().CreateScope())
+        {
+            before.Database.Execute("DROP TABLE umbfyInqivoWorkflowLeadOrigin");
+            before.Database.Insert(contact);
+            before.Database.Insert(lead);
+            before.Complete();
+        }
+        using (ICoreScope migration = host.Get<ICoreScopeProvider>().CreateCoreScope())
+        {
+            migration.EagerWriteLock(Constants.Locks.KeyValues);
+            ExecutedMigrationPlan result = await host.Get<IMigrationPlanExecutor>().ExecutePlanAsync(
+                new InqivoPackageMigrationPlan(), InqivoPersistenceConstants.LeadFollowUpState);
+            Assert.True(result.Successful, result.Exception?.ToString());
+            migration.Complete();
+        }
+        using IScope after = host.Get<IScopeProvider>().CreateScope(autoComplete: true);
+        Assert.Equal(contact.Id, after.Database.FirstOrDefault<InqivoLeadDto>(
+            new Sql("SELECT * FROM umbfyInqivoLead WHERE id = @0", lead.Id))!.ContactId);
+        Assert.Equal(0, after.Database.ExecuteScalar<int>("SELECT COUNT(*) FROM umbfyInqivoWorkflowLeadOrigin"));
     }
 }

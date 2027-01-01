@@ -2,6 +2,7 @@ using NPoco;
 using UMBFY.Umbraco.Inqivo.Application.Forms;
 using UMBFY.Umbraco.Inqivo.Application.Submissions;
 using UMBFY.Umbraco.Inqivo.Persistence.Dtos;
+using UMBFY.Umbraco.Inqivo.Persistence.Leads;
 using Umbraco.Cms.Infrastructure.Scoping;
 
 namespace UMBFY.Umbraco.Inqivo.Persistence.Submissions;
@@ -52,8 +53,10 @@ WHERE s.siteRootKey = @0 AND s.formId = @1 AND s.id = @2", access.SiteRootKey, f
             scope.Database.Execute($"DELETE FROM {WorkflowOutbox} WHERE executionId IN (SELECT id FROM {WorkflowExecutions} WHERE submissionId = @0)", submissionId);
             scope.Database.Execute($"DELETE FROM {WorkflowSteps} WHERE executionId IN (SELECT id FROM {WorkflowExecutions} WHERE submissionId = @0)", submissionId);
             scope.Database.Execute($"DELETE FROM {WorkflowExecutions} WHERE submissionId = @0", submissionId);
-            // The submission's identity-only association is erased as a dependent row.
-            // Independently entered contacts/leads and status-only activity are not submission data.
+            // Automatically generated records are source-owned and erased under the same fence.
+            // Independently entered CRM records remain independent; only their association is erased.
+            if (!WorkflowLeadOriginStore.Erase(scope, access.SiteRootKey, submissionId))
+                return FormOperationStatus.InvalidStoredDefinition;
             scope.Database.Execute($"DELETE FROM {LeadSubmissions} WHERE submissionId = @0", submissionId);
             scope.Database.Execute($"DELETE FROM {Consents} WHERE submissionId = @0", submissionId);
             int deleted = scope.Database.Execute($"DELETE FROM {Submissions} WHERE siteRootKey = @0 AND formId = @1 AND id = @2",
