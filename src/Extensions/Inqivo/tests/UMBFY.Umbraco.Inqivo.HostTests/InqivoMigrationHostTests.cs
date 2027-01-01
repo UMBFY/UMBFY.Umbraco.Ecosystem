@@ -2306,6 +2306,39 @@ WHERE s.formId = @0 AND e.attemptCount = 0 AND e.status = 0 AND q.leaseToken IS 
     }
 
     [Fact]
+    public void WorkflowLead_CorruptOriginCannotEraseIndependentPair()
+    {
+        QueuedWorkflow queued = CreateLeadWorkflow();
+        var engine = NewEngine(queued, new ManualWorkflowClock(queued.Receipt.AcceptedUtc));
+        var policy = Assert.IsType<WorkflowLeadPolicy>(WorkflowLeadPolicy.Read(LeadConfiguration(queued.Access.SiteRootKey), queued.Access.SiteRootKey));
+        Assert.Equal(WorkflowProcessResult.Advanced, engine.ProcessLead(Assert.IsType<WorkflowLease>(engine.TryClaimDue(queued.Access.SiteRootKey)), policy));
+        var origin = Assert.IsType<InqivoWorkflowLeadOriginDto>(ReadOrigin(queued.Receipt.Id));
+        var store = new NPocoLeadStore(host.Get<IScopeProvider>());
+        var independentContact = Success(store.CreateContact(queued.Access, "Independent", null, null));
+        var independentLead = Success(store.CreateLead(queued.Access, "Independent", independentContact.Id));
+        using (IScope scope = host.Get<IScopeProvider>().CreateScope())
+        {
+            scope.Database.Execute("UPDATE umbfyInqivoWorkflowLeadOrigin SET contactId = @0, leadId = @1 WHERE id = @2",
+                independentContact.Id, independentLead.Id, origin.Id);
+            scope.Complete();
+        }
+        var erases = new NPocoSubmissionErasureStore(host.Get<IScopeProvider>());
+        Assert.Equal(FormOperationStatus.InvalidStoredDefinition, erases.Erase(queued.Access, queued.Attempt.FormId, queued.Receipt.Id));
+        Assert.Equal(independentLead.Id, Success(store.GetLead(queued.Access, independentLead.Id)).Id);
+        Assert.Equal(independentContact.Id, Success(store.GetContact(queued.Access, independentContact.Id)).Id);
+        Assert.Single(ReadSubmissions(queued.Attempt.FormId));
+        Assert.Equal(1, CountAssociations(queued.Receipt.Id));
+        using (IScope scope = host.Get<IScopeProvider>().CreateScope())
+        {
+            scope.Database.Execute("UPDATE umbfyInqivoWorkflowLeadOrigin SET contactId = @0, leadId = @1 WHERE id = @2",
+                origin.ContactId, origin.LeadId, origin.Id);
+            scope.Complete();
+        }
+        Assert.Equal(FormOperationStatus.Success, erases.Erase(queued.Access, queued.Attempt.FormId, queued.Receipt.Id));
+        Assert.Equal(independentLead.Id, Success(store.GetLead(queued.Access, independentLead.Id)).Id);
+    }
+
+    [Fact]
     public void WorkflowLead_ManualDeletionTombstonePreventsRecreation_AndErasesRemainingContact()
     {
         QueuedWorkflow queued = CreateLeadWorkflow();

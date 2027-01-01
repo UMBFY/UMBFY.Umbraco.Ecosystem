@@ -35,6 +35,7 @@ public sealed class InqivoSubmissionUpgradeHostTests(InqivoMigrationHost host) :
         {
             Assert.Equal(0, before.Database.ExecuteScalar<int>("SELECT COUNT(*) FROM umbfyInqivoSubmission"));
             Assert.Equal(0, before.Database.ExecuteScalar<int>("SELECT COUNT(*) FROM umbfyInqivoConsent"));
+            before.Database.Execute("DROP TABLE umbfyInqivoWorkflowLeadOrigin");
             before.Database.Execute("DROP TABLE umbfyInqivoLeadNote");
             before.Database.Execute("DROP TABLE umbfyInqivoLeadWork");
             before.Database.Execute("DROP TABLE umbfyInqivoLeadErasure");

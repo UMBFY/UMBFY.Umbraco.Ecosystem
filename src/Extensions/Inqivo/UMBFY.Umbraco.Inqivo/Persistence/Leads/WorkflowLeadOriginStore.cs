@@ -87,7 +87,12 @@ internal static class WorkflowLeadOriginStore
             InqivoLeadDto? lead = scope.Database.FirstOrDefault<InqivoLeadDto>(new Sql($"SELECT * FROM {Leads} WHERE id = @0 AND siteRootKey = @1", origin.LeadId, root));
             if (lead is null || lead.ContactId != origin.ContactId || contactLocked != 1)
                 return false;
-            if (scope.Database.ExecuteScalar<int>($"SELECT COUNT(*) FROM {Associations} WHERE leadId = @0 AND (submissionId <> @1 OR siteRootKey <> @2)", origin.LeadId, source, root) != 0)
+            // A live generated lead must retain its original link and explicit system-generated
+            // creation event. A corrupt origin pointing at an independent pair is not authority to erase it.
+            if (scope.Database.ExecuteScalar<int>($"SELECT COUNT(*) FROM {Associations} WHERE leadId = @0 AND submissionId = @1 AND siteRootKey = @2", origin.LeadId, source, root) != 1
+                || scope.Database.ExecuteScalar<int>($"SELECT COUNT(*) FROM {Associations} WHERE leadId = @0 AND (submissionId <> @1 OR siteRootKey <> @2)", origin.LeadId, source, root) != 0
+                || scope.Database.ExecuteScalar<int>($"SELECT COUNT(*) FROM {Activity} WHERE leadId = @0 AND siteRootKey = @1 AND revision = 1 AND kind = @2 AND actorKey = @3",
+                    origin.LeadId, root, (int)LeadActivityKind.WorkflowCreated, Guid.Empty) != 1)
                 return false;
         }
         if (scope.Database.ExecuteScalar<int>($"SELECT COUNT(*) FROM {Leads} WHERE contactId = @0 AND id <> @1", origin.ContactId, origin.LeadId) != 0)
