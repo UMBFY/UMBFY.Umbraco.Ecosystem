@@ -2,6 +2,8 @@
 
 ## Unreleased — V1 foundation (0.1.0-alpha.1)
 
+- INQ-09B: exercise two independent disposable Umbraco test processes against the same SQLite or SQL Server database and shared Data Protection key ring. Verify exclusive claims, cross-process context validation, expired metadata-lease recovery and terminal unknown email/webhook reservations without networking or delivery. No production schema, permissions, provider or configuration defaults change.
+
 - INQ-09A: link server-side validation summaries to actual focusable controls, clarify required multi-choice groups, and associate choice inputs with help/error text. Add full anonymous management-route coverage and an assembly-wide authorization/no-store guard; exercise keyboard navigation, encoded option labels, required choices and private invalid/success responses on both channels. No new API, permission, schema, retention, licensing or package release changes.
 
 - INQ-08G: read-only site-scoped analytics with UTC date filter (up to 90 days), daily retained submission counts, current pipeline/overdue follow-up for leads created in the period and current execution outcomes. Enforce independent existing submission, lead and diagnostics view grants; native administrators retain full access within native site scope. No tracking, personal data, conversion metric, schema, licensing or retention changes.

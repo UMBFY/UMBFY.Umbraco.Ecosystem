@@ -8,6 +8,24 @@ Tracks #311 on `feature/inqivo`. This is an evidence checklist, not release appr
 - Public form validation keeps the existing same-page protected contract; linked safe field errors target actual controls, including grouped choices, and use native HTML without new client script. On the disposable U17/U18 host verify keyboard error-link focus, checked-state via Space, required multi-choice descriptions, encoded editor-supplied option text, and no-store on success and validation responses. Review error/desktop/mobile/success screenshots from the real host.
 - No change to stored personal data, scope, operation grants, tracking, retention, delivery opt-in, external dispatch, entitlement, published API contract or dependencies.
 
+## INQ-09B — multi-node host validation
+
+The existing U17/U18 SQLite and SQL Server migration CI matrix runs `WorkflowEngine_MultiProcessClaimsAndAbandonedDispatchesAreFenced`. It boots an independent test process against the parent's disposable database and shared Data Protection key ring, with a separate local content directory. A current-user-only local pipe coordinates synthetic test inputs and claims; neither host sends real email or webhooks.
+
+Required assertions:
+
+- Verify protected public-form context issued by either host can be read by the other for the correct page and fails for changed page/site scope.
+- Compete for the same queued step before either node checkpoints; exactly one lease is acquired. Complete the remaining step without duplicate checkpoint attempts.
+- On the peer, claim a metadata step and reserve email and webhook dispatches; exit without completing these operations. Reject premature claims while leases are active.
+- After expiry, recover only the metadata step with a new fencing token; reject its stale lease and repeated checkpoints. Dead-letter the external reservations as unknown instead of re-dispatching; reject late completion and check that outbox rows are removed.
+- Bound peer runtime, clean up only the owning fixture's database and key ring, and never log context or lease tokens. The default host worker remains disabled; providers are test-only catalog entries.
+
+The parent and peer are separate processes using TestServer and the actual persistence engine. This is not proof of a load balancer, real SMTP/HTTPS delivery, a forced OS crash, IIS or a live production farm. The test shuts down a host with deliberately unfinished persisted work and advances a synthetic clock instead of waiting for a real lease timeout. Review all four CI results before accepting this evidence.
+
+### Deployment validation still required
+
+For a disposable production-like Linux and Windows/IIS installation: provision a shared supported database and protected, ACL-restricted, durable Data Protection key ring with the same application identity on all nodes; verify proxy forwarding, no-store/cache bypass and route/antiforgery behavior. Submit synthetic forms alternating between nodes and restart one node while only test workflow actions are enabled. Verify leases, terminal unknown external-dispatch behavior, and erasure against the shared records. Do not configure live recipients, endpoints or signing keys. Record OS/host/channel/provider, observed results and any limitations before promotion.
+
 ## Gates before promotion to develop
 
 | Gate | Required evidence | Current scope / remaining work |
@@ -16,7 +34,7 @@ Tracks #311 on `feature/inqivo`. This is an evidence checklist, not release appr
 | DB clean/upgrade | Dedicated SQLite and SQL Server jobs for U17/U18, migrations repeat safely, retained records remain correct | Existing project-reference host migration/upgrade suites; review CI for both channels/providers. |
 | Security and privacy | Anonymous and role-specific endpoint checks; foreign/child site, safe output, CSV, idempotency, erasure, revocation, bounded inputs, secrets redaction | Existing feature regression coverage plus INQ-09A, no risk acceptance. |
 | Accessibility and UX | Keyboard-only form, editor, sidebar, picker and analytics journeys; screen-reader/contrast, 390px and desktop actual screenshots | Public form keyboard and label regression in 09A; broader manual backoffice accessibility review outstanding. |
-| Multi-node | Two independent hosts sharing database and Data Protection key ring, simultaneously claim/expire leases, restart and fenced dispatch, no duplicate unsafe sends | Existing engine concurrency/recovery tests are not proof of a real farm; host-level matrix outstanding. |
+| Multi-node | Two independent hosts sharing database and Data Protection key ring, simultaneously claim/expire leases, restart and fenced dispatch, no duplicate unsafe sends | 09B adds independent-process TestServer coverage to the U17/U18 and SQLite/SQL Server matrix; inspect actual CI results. Real load-balanced Linux/Windows deployment evidence remains separate. |
 | Clean package | Standard published Shared/Hub dependencies, no project references, no Node at consumer install; restore/install/restart, U17/U18, both providers; Razor and static web assets | Blocked by non-packable status and owner-approved release/distribution decision. Preview host explicitly not packaged-NuGet evidence. |
 | OS runtime | Linux and supported Windows/IIS deployment, trusted proxy/forwarding and request limits, shared key ring, no-store/cache bypass | Linux CI is not IIS validation; use isolated non-production hosts and synthetic data. |
 | Operations | Consumer installation/configuration/upgrade, backup/restore, diagnostics, opt-in worker/site/provider safeguards, failure recovery, retention/uninstall instructions | Feature contracts exist; consolidate runbook and review retention policy separately. |
@@ -27,4 +45,4 @@ Tracks #311 on `feature/inqivo`. This is an evidence checklist, not release appr
 - Automatic submission/lead retention and operator retry of external delivery: remain disabled; require reviewed privacy and duplicate/unknown-outcome semantics before implementation. Determine whether they are V1 requirements or documented deferred features.
 - Commercial entitlement split, distribution/packability and release version: explicit approval required; no alteration here.
 - No production content, keys, live email/webhook destinations or real visitor data in validation. Keep worker/provider opt-ins disabled by default until explicitly configured by an authorized host administrator.
-- After all mandatory gates are executed and reviewed, only the owner promotes `feature/inqivo` to `develop`, then `main`, and handles release. Do not close #311 or tag/publish merely because INQ-09A merges.
+- After all mandatory gates are executed and reviewed, only the owner promotes `feature/inqivo` to `develop`, then `main`, and handles release. Do not close #311 or tag/publish merely because an INQ-09 slice merges.

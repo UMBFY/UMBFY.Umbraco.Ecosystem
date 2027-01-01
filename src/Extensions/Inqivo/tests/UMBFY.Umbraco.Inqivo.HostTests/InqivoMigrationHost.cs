@@ -12,8 +12,40 @@ public sealed class InqivoMigrationHost : IAsyncLifetime
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"umbfy-inqivo-host-{Guid.NewGuid():N}");
     private readonly string? _sqlServer = GetSqlServerConnection();
+    internal const string PeerRootVariable = "INQIVO_TEST_MULTINODE_ROOT";
+    internal const string PeerDatabaseVariable = "INQIVO_TEST_MULTINODE_DB";
+    internal const string PeerPipeVariable = "INQIVO_TEST_MULTINODE_PIPE";
+    private readonly string? _peerRoot = GetPeerRoot();
     private string? _sqlDatabase;
     private WebApplication? _app;
+
+    internal string Root => _root;
+    internal string? SqlDatabase => _sqlDatabase;
+    internal bool IsPeer => _peerRoot is not null;
+    internal string PeerPipeName => Environment.GetEnvironmentVariable(PeerPipeVariable)
+        ?? throw new InvalidOperationException("Missing multi-node test pipe.");
+
+    private static bool IsGeneratedName(string? value, string prefix) =>
+        value is not null && value.StartsWith(prefix, StringComparison.Ordinal)
+        && Guid.TryParseExact(value[prefix.Length..], "N", out _);
+
+    private static string? GetPeerRoot()
+    {
+        string? root = Environment.GetEnvironmentVariable(PeerRootVariable);
+        string? pipe = Environment.GetEnvironmentVariable(PeerPipeVariable);
+        string? database = Environment.GetEnvironmentVariable(PeerDatabaseVariable);
+        if (root is null && pipe is null && database is null)
+            return null;
+
+        // Only a disposable fixture directory and database are accepted. The peer never owns either.
+        if (root is null || !IsGeneratedName(pipe, "umbfy-inqivo-")
+            || !IsGeneratedName(Path.GetFileName(root), "umbfy-inqivo-host-")
+            || !string.Equals(root, Path.Combine(Path.GetFullPath(Path.GetTempPath()), Path.GetFileName(root)), StringComparison.Ordinal)
+            || !Directory.Exists(Path.Combine(root, "keys"))
+            || (database is not null && !IsGeneratedName(database, "inqivo_host_")))
+            throw new InvalidOperationException("Invalid multi-node fixture coordinates.");
+        return root;
+    }
 
     public bool UsesSqlServer => _sqlServer is not null;
     public IServiceProvider Services => _app!.Services;
@@ -48,8 +80,8 @@ public sealed class InqivoMigrationHost : IAsyncLifetime
         {
             ["ConnectionStrings:umbracoDbDSN"] = connectionString,
             ["ConnectionStrings:umbracoDbDSN_ProviderName"] = providerName,
-            ["Umbraco:CMS:Global:InstallMissingDatabase"] = "true",
-            ["Umbraco:CMS:Unattended:InstallUnattended"] = "true",
+            ["Umbraco:CMS:Global:InstallMissingDatabase"] = IsPeer ? "false" : "true",
+            ["Umbraco:CMS:Unattended:InstallUnattended"] = IsPeer ? "false" : "true",
             ["Umbraco:CMS:Unattended:UpgradeUnattended"] = "true",
             ["Umbraco:CMS:Unattended:PackageMigrationsUnattended"] = "true",
             ["Umbraco:CMS:Unattended:UnattendedUserName"] = "Test",
@@ -62,8 +94,11 @@ public sealed class InqivoMigrationHost : IAsyncLifetime
         });
         builder.WebHost.UseTestServer();
         builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(2));
-        builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(_root, "keys")));
         builder.CreateUmbracoBuilder().AddBackOffice().AddWebsite().AddComposers().Build();
+        string sharedRoot = _peerRoot ?? _root;
+        DirectoryInfo keys = Directory.CreateDirectory(Path.Combine(sharedRoot, "keys"));
+        builder.Services.AddDataProtection().SetApplicationName(Path.GetFileName(sharedRoot))
+            .PersistKeysToFileSystem(keys);
 
         _app = builder.Build();
         await _app.BootUmbracoAsync();
@@ -106,9 +141,20 @@ public sealed class InqivoMigrationHost : IAsyncLifetime
 
     private async Task<(string ConnectionString, string ProviderName)> CreateDatabaseAsync()
     {
+        string? peerDatabase = Environment.GetEnvironmentVariable(PeerDatabaseVariable);
         if (_sqlServer is null)
         {
-            return ($"Data Source={Path.Combine(_root, "test.sqlite.db")};Cache=Shared;Foreign Keys=True;Pooling=True", "Microsoft.Data.Sqlite");
+            string path = Path.Combine(_peerRoot ?? _root, "test.sqlite.db");
+            if (IsPeer && (peerDatabase is not null || !File.Exists(path)))
+                throw new InvalidOperationException("The multi-node SQLite fixture does not exist.");
+            return ($"Data Source={path};Cache=Shared;Foreign Keys=True;Pooling=True", "Microsoft.Data.Sqlite");
+        }
+
+        if (IsPeer)
+        {
+            if (peerDatabase is null || !IsGeneratedName(peerDatabase, "inqivo_host_"))
+                throw new InvalidOperationException("The multi-node SQL Server fixture is missing.");
+            return (new SqlConnectionStringBuilder(_sqlServer) { InitialCatalog = peerDatabase }.ConnectionString, "Microsoft.Data.SqlClient");
         }
 
         string name = $"inqivo_host_{Guid.NewGuid():N}";
