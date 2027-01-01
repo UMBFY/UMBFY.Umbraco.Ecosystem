@@ -13,12 +13,12 @@ public sealed class SubmissionInboxTests
     public void GroupAllowlistIsExplicitAndFailsClosed()
     {
         Guid group = Guid.NewGuid();
-        Assert.False(SubmissionAccessResolver.HasConfiguredGroup([group], []));
-        Assert.False(SubmissionAccessResolver.HasConfiguredGroup([group], [Guid.NewGuid().ToString("D")]));
-        Assert.False(SubmissionAccessResolver.HasConfiguredGroup([group], [group.ToString("D"), "malformed"]));
-        Assert.False(SubmissionAccessResolver.HasConfiguredGroup([Guid.Empty], [Guid.Empty.ToString("D")]));
-        Assert.True(SubmissionAccessResolver.HasConfiguredGroup([Guid.NewGuid(), group], [group.ToString("D")]));
-        Assert.False(SubmissionAccessResolver.HasConfiguredGroup([], [group.ToString("D")]));
+        Assert.False(InqivoOperationAccess.HasConfiguredGroup([group], []));
+        Assert.False(InqivoOperationAccess.HasConfiguredGroup([group], [Guid.NewGuid().ToString("D")]));
+        Assert.False(InqivoOperationAccess.HasConfiguredGroup([group], [group.ToString("D"), "malformed"]));
+        Assert.False(InqivoOperationAccess.HasConfiguredGroup([Guid.Empty], [Guid.Empty.ToString("D")]));
+        Assert.True(InqivoOperationAccess.HasConfiguredGroup([Guid.NewGuid(), group], [group.ToString("D")]));
+        Assert.False(InqivoOperationAccess.HasConfiguredGroup([], [group.ToString("D")]));
     }
 
     [Fact]

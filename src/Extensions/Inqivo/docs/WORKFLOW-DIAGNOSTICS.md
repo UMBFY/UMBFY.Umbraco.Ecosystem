@@ -4,7 +4,7 @@ Owner-approved 30 December 2026 (issue #308), targeting feature/inqivo after INQ
 
 ## Independent view grant
 
-Require both the existing workflow view grant and the explicit diagnostics grant for the current authenticated Umbraco user, alongside native Inqivo section access and whole-root Browse authorization on every list/detail request. Neither workflow management nor submission read/export/delete nor administrator membership alone grants diagnostics. Diagnostics does not grant workflow editing or any submission capability. Missing/empty or malformed configured group keys fail closed, including empty GUIDs; group configuration follows the existing host allowlists. Group picker/preferences remain a separate deferred usability change.
+Require the workflow view and independent diagnostics grants for the current authenticated Umbraco user, alongside native Inqivo section access and whole-root Browse authorization on every list/detail request. For non-administrators neither workflow management nor submission grants imply diagnostics. Native Administrators inherit both operation grants per the [1 January 2027 owner decision](V1-ARCHITECTURE.md). Diagnostics alone does not grant workflow editing or any submission capability. Missing/empty or malformed configured group keys fail closed for non-administrators, including empty GUIDs; group configuration follows the existing host allowlists. Group picker/preferences remain a separate deferred usability change.
 
 ```json
 {

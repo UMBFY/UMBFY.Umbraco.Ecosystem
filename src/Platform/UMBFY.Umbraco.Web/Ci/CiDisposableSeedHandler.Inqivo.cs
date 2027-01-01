@@ -18,8 +18,10 @@ public sealed partial class CiDisposableSeedHandler
     private static readonly Guid InqivoFormsOnlyGroupKey = Guid.Parse("c1d1a002-0000-4000-8000-000000000003");
     private static readonly Guid InqivoReadOnlyGroupKey = Guid.Parse("c1d1a002-0000-4000-8000-000000000004");
     private static readonly Guid InqivoExportOnlyGroupKey = Guid.Parse("c1d1a002-0000-4000-8000-000000000005");
+    // Section-only fixture; not included in any operation allowlist.
+    private static readonly Guid InqivoAdministratorGroupKey = Guid.Parse("c1d1a002-0000-4000-8000-000000000006");
 
-    /// <summary>Synthetic, non-admin identities covering section and separate inbox access.
+    /// <summary>Synthetic identities covering native administrator, section and independent operation access.
     /// Only creates fixtures on the opt-in disposable host; never grants a real group access.</summary>
     private async Task<Dictionary<string, object>> EnsureInqivoEditorsAsync(CancellationToken cancellationToken)
     {
@@ -56,9 +58,13 @@ public sealed partial class CiDisposableSeedHandler
             ("formsOnly", "ci-inqivo-forms-only@umbfy.test", "CI Inqivo Forms Only", InqivoFormsOnlyGroupKey, true),
             ("readOnly", "ci-inqivo-read-only@umbfy.test", "CI Inqivo Read Only", InqivoReadOnlyGroupKey, true),
             ("exportOnly", "ci-inqivo-export-only@umbfy.test", "CI Inqivo Export Only", InqivoExportOnlyGroupKey, true),
+            ("administrator", "ci-inqivo-administrator@umbfy.test", "CI Inqivo Administrator", InqivoAdministratorGroupKey, true),
         })
         {
             cancellationToken.ThrowIfCancellationRequested();
+            bool administrator = scenario == "administrator";
+            var expectedGroupKeys = new HashSet<Guid> { groupKey };
+            if (administrator) expectedGroupKeys.Add(Constants.Security.AdminGroupKey);
             IUserGroup? group = await _userGroups.GetAsync(groupKey).ConfigureAwait(false);
             if (group is null)
             {
@@ -101,7 +107,7 @@ public sealed partial class CiDisposableSeedHandler
                             UserName = email,
                             Name = name,
                             Kind = UserKind.Default,
-                            UserGroupKeys = new HashSet<Guid> { groupKey },
+                            UserGroupKeys = expectedGroupKeys,
                         },
                         approveUser: true).ConfigureAwait(false);
                     if (!created.Success)
@@ -137,8 +143,8 @@ public sealed partial class CiDisposableSeedHandler
             var sections = user.AllowedSections.ToHashSet(StringComparer.OrdinalIgnoreCase);
             if (!sections.Contains(Constants.Applications.Content) || !sections.Contains(HubConstants.SectionAlias)
                 || sections.Contains(InqivoConstants.SectionAlias) != allowed
-                || user.Groups.Count() != 1 || user.Groups.Single().Key != groupKey
-                || user.Groups.Single().StartContentId != home.Id)
+                || !expectedGroupKeys.SetEquals(user.Groups.Select(g => g.Key))
+                || user.Groups.Single(g => g.Key == groupKey).StartContentId != home.Id)
             {
                 throw new InvalidOperationException($"CI Inqivo editor has unexpected access for {scenario}.");
             }

@@ -9,7 +9,7 @@ internal interface IWorkflowDiagnosticsAccessResolver
     Task<FormSiteAccess?> ResolveAsync(Guid root, CancellationToken ct);
 }
 
-/// <summary>Diagnostics is an additional explicit grant, never implied by workflow management or submission access.</summary>
+/// <summary>Diagnostics is an independent grant for non-administrators, not implied by workflow management or submission access.</summary>
 internal sealed class WorkflowDiagnosticsAccessResolver(
     IBackOfficeSecurityAccessor securityAccessor, IConfiguration configuration,
     IWorkflowAccessResolver workflows) : IWorkflowDiagnosticsAccessResolver
@@ -21,8 +21,7 @@ internal sealed class WorkflowDiagnosticsAccessResolver(
         var security = securityAccessor.BackOfficeSecurity;
         return FormSiteAccessResolver.HasSectionAccess(security)
             && security!.CurrentUser is { } user
-            && SubmissionAccessResolver.HasConfiguredGroup(user.Groups.Select(group => group.Key),
-                configuration.GetSection(GroupKeysPath).GetChildren().Select(child => child.Value))
+            && InqivoOperationAccess.HasGrant(user, configuration, GroupKeysPath)
             ? user.Key : null;
     }
 

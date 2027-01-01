@@ -9,7 +9,7 @@ internal interface ISubmissionExportAccessResolver
     Task<FormSiteAccess?> ResolveExportAsync(Guid root, CancellationToken ct);
 }
 
-/// <summary>Export is a separate explicit grant, never a consequence of inbox read or administrator access.</summary>
+/// <summary>Export is independent of inbox read for non-administrators; both require native scope.</summary>
 internal sealed class SubmissionExportAccessResolver(
     ISubmissionAccessResolver readAccess,
     IBackOfficeSecurityAccessor securityAccessor,
@@ -20,8 +20,7 @@ internal sealed class SubmissionExportAccessResolver(
     private bool CanExport()
     {
         return readAccess.CanRead() && securityAccessor.BackOfficeSecurity?.CurrentUser is { } user
-            && SubmissionAccessResolver.HasConfiguredGroup(user.Groups.Select(group => group.Key),
-                configuration.GetSection(ExportGroupKeysPath).GetChildren().Select(child => child.Value));
+            && InqivoOperationAccess.HasGrant(user, configuration, ExportGroupKeysPath);
     }
 
     public async Task<FormSiteAccess?> ResolveExportAsync(Guid root, CancellationToken ct)

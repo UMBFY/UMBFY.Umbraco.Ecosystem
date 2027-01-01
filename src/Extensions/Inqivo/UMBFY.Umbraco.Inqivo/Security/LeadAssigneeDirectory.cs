@@ -13,7 +13,7 @@ namespace UMBFY.Umbraco.Inqivo.Security;
 internal sealed record LeadAssignee(Guid Key, string DisplayName);
 internal sealed record LeadAssigneePage(IReadOnlyList<LeadAssignee> Items, bool Truncated);
 
-/// <summary>Only eligible, active backoffice users with native root access and explicit lead view/manage grants are discoverable.</summary>
+/// <summary>Only eligible, active backoffice users with native root access and lead view/manage grants are discoverable.</summary>
 internal sealed class LeadAssigneeDirectory(IUserService users, IEntityService entities, AppCaches caches,
     IContentPermissionService permissions, IConfiguration configuration)
 {
@@ -65,8 +65,7 @@ internal sealed class LeadAssigneeDirectory(IUserService users, IEntityService e
         return authorized == ContentAuthorizationStatus.Success ? new(user.Key, name) : null;
     }
 
-    private bool HasGrant(IUser user, string path) => SubmissionAccessResolver.HasConfiguredGroup(
-        user.Groups.Select(group => group.Key), configuration.GetSection(path).GetChildren().Select(child => child.Value));
+    private bool HasGrant(IUser user, string path) => InqivoOperationAccess.HasGrant(user, configuration, path);
 
     private static string Name(IUser user) => new string((user.Name ?? string.Empty).Where(c => !char.IsControl(c)).Take(200).ToArray()).Trim();
 }

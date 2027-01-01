@@ -4,7 +4,7 @@
 
 ## Authorization and scope
 
-An authenticated backoffice actor must satisfy both the read allowlist and the independent export allowlist, native Inqivo section access and whole-site-root Browse authorization. Empty or absent allowlists grant nothing; no administrator bypass. Configure group GUIDs under the existing submissions settings:
+An authenticated backoffice actor must satisfy the read and independent export grants, native Inqivo section access and whole-site-root Browse authorization. Non-administrators need both configured allowlists; empty, absent or malformed allowlists grant nothing. Native Administrators inherit both operation grants per the [1 January 2027 owner decision](V1-ARCHITECTURE.md), not native site access. Configure group GUIDs under the existing submissions settings:
 
 ```json
 {
