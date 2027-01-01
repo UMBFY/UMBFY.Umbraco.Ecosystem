@@ -14,7 +14,7 @@ One package identity and one catalogue for both billing models. INQ-09D.1 implem
 | inqivo.email | Yes | Yes | Existing notification and confirmation opt-in |
 | inqivo.form-picker | Yes | Yes | No licence dependency |
 | inqivo.privacy | Yes | Yes | Existing independently granted erasure |
-| inqivo.crm | No | Yes | Pending CRM API and privacy-only access slice |
+| inqivo.crm | No | Yes | Server-side CRM restrictions and independently authorized privacy lookup/erasure |
 | inqivo.advanced-workflows | No | Yes | Worker enforced; designer and diagnostics pending |
 | inqivo.webhooks | No | Yes | Worker enforced; designer pending |
 | inqivo.analytics | No | Yes | Server-side analytics access and query gate |
@@ -50,10 +50,16 @@ For an interactive Development environment with no configured application URL, a
 - A committed external-dispatch reservation remains the irreversible boundary. In-flight delivery may finish; an abandoned or ambiguous reservation is terminal unknown even when the plan is unavailable. Never resend or refund such a reservation.
 - After renewal the same immutable workflow receipt becomes eligible again; existing site/host policy, provider registration, erasure, order, bounded paging and fencing checks remain authoritative.
 
+## INQ-09D.3 — CRM entitlement and privacy-only access
+
+- Ordinary contact/lead browsing, details, search, activity, submissions, notes, assignee directory, work, and mutations require the CRM entitlement and existing site-scoped grants. The API checks current entitlement before operations and before returning CRM data. Access status exposes only permission/entitlement flags; authorized site selection remains available.
+- Free or expired users with existing lead deletion access can select Privacy lookup or Deletion history. Exact known record ID or exact contact email (POST, no-store) returns record kind, identifiers, concurrency tokens and note parent identifier only. No names, email, contact fields, statuses, notes, activity, assignment, or submission data. No wildcard, general search, counts or pagination. Results are bounded to 25 per kind for email and linked leads; if truncated, erase confirmed records and repeat. The email comparison is case-insensitive and checked against the stored email even when a database collation is less strict.
+- Lookup and erasure preserve native section, root and independent deletion grants. Existing revision checks, source ownership and linked-record restrictions still apply; a workflow-owned record must be erased through its authorized source submission. A contact with linked leads requires those leads to be erased first. Explicitly confirm each erasure. An unlicensed note erasure returns 204 with no CRM response. No data is deleted by expiry itself.
+- Refresh the workspace after licence renewal to see retained data again. No new schema, permissions, payment, retention or package publication in this slice.
+
 ## Remaining enforcement before release
 
-- CRM: deny ordinary list/detail, metadata and mutation access when the key is unavailable. Preserve authorized privacy-specific access and erasure without exposing ordinary CRM browsing. No personal data deletion upon downgrade.
-- Workflows: the scheduled worker now checks entitlements before claiming, after claiming and at the fenced side-effect boundary. The designer and diagnostics must still hide paid workflow details and refuse paid publishing. Free native email configuration remains a separate designer enforcement concern. See the execution contract below.
+- Workflows: the scheduled worker now checks entitlements before claiming, after claiming and at the fenced side-effect boundary. The designer and diagnostics must still hide paid workflow details and refuse paid publishing. Free native email configuration remains a separate designer enforcement concern. See the execution contract above.
 - UI: reflect server decisions with clear Free/Pro messaging; never depend on UI hiding for data access. Recheck renewed entitlements and prove historical data is visible again.
 - Ecosystem checkout: current shared billing type supports PerpetualPurchase, but subscription checkout is not proof of one-time payment fulfillment. Separate reviewed purchase, assignment, refund/revocation and perpetual licence issuance tests are required. No new payment provider or commercial settings in this slice.
 - Validation: unit tests cover known/unknown host, local development without Hub, plan expiry, missing/null/empty capabilities, other products, unavailable Hub, catalogue parity and Analytics denial/no-stage-query/renewal. Complete browser and real host verification for Production-like Free, active, expired and renewed plans before V1 packaging. No release or publication authorization.

@@ -4,7 +4,7 @@ Tracks #311 on `feature/inqivo`. This is an evidence checklist, not release appr
 
 ## INQ-09A — security and accessibility hardening
 
-- Verify every current versioned management route rejects unauthenticated GET/POST/PUT requests before executing. The browser suite covers all 50 current actions (status, forms, submissions, workflow configuration and diagnostics, CRM, picker, analytics). The assembly-wide unit guard discovers new controllers/actions and requires explicit native backoffice authorization, no anonymous override and no-store metadata. The only anonymous controller must expose only the POST action with native encrypted route, antiforgery and request-size attributes. This complements, not replaces, existing active actor/site/access-grant checks and role-isolation browser scenarios.
+- Verify every current versioned management route rejects unauthenticated GET/POST/PUT requests before executing. The browser suite covers all 51 current actions (status, forms, submissions, workflow configuration and diagnostics, CRM, picker, analytics). The assembly-wide unit guard discovers new controllers/actions and requires explicit native backoffice authorization, no anonymous override and no-store metadata. The only anonymous controller must expose only the POST action with native encrypted route, antiforgery and request-size attributes. This complements, not replaces, existing active actor/site/access-grant checks and role-isolation browser scenarios.
 - Public form validation keeps the existing same-page protected contract; linked safe field errors target actual controls, including grouped choices, and use native HTML without new client script. On the disposable U17/U18 host verify keyboard error-link focus, checked-state via Space, required multi-choice descriptions, encoded editor-supplied option text, and no-store on success and validation responses. Review error/desktop/mobile/success screenshots from the real host.
 - No change to stored personal data, scope, operation grants, tracking, retention, delivery opt-in, external dispatch, entitlement, published API contract or dependencies.
 
@@ -60,3 +60,8 @@ See [licensing](LICENSING.md#inq-09d2--scheduled-execution-contract). The worker
 - Commercial entitlement split, distribution/packability and release version: explicit approval required; no alteration here.
 - No production content, keys, live email/webhook destinations or real visitor data in validation. Keep worker/provider opt-ins disabled by default until explicitly configured by an authorized host administrator.
 - After all mandatory gates are executed and reviewed, only the owner promotes `feature/inqivo` to `develop`, then `main`, and handles release. Do not close #311 or tag/publish merely because an INQ-09 slice merges.
+
+
+## INQ-09D.3 — CRM entitlement gate and privacy lookup
+
+Ordinary CRM APIs and backoffice browsing require the CRM capability plus existing permissions. Exact-match privacy lookup and erasure remain independently authorized and return only identifiers and concurrency tokens; no expiry-driven data deletion. Verify real-host Free, paid, expired and renewed access and privacy roles before release. Workflow designer/diagnostics enforcement and commerce remain outstanding.

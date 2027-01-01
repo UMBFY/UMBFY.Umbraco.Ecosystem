@@ -2,6 +2,8 @@
 
 ## Unreleased — V1 foundation (0.1.0-alpha.1)
 
+- INQ-09D.3: enforce Pro CRM access across ordinary APIs and backoffice; retain stored data on expiry, allow existing deletion-authorized exact privacy lookup and erasure without exposing CRM fields, and restore ordinary access on renewal. No schema or payment changes.
+
 - Keep runnable workflows in due order, isolate slow deliveries across sites and show empty picker results only after a search completes.
 
 - INQ-09D.2: gate paid workflow execution before claiming and again before side effects; pause lead automation/metadata/webhooks without consuming a new attempt, resume ordered work on renewal, keep native emails Free and never repeat ambiguous dispatches. Preserve previous attempts, personal data, site/host opt-ins and existing schema.

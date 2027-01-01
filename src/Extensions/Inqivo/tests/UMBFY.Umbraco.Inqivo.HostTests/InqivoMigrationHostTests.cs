@@ -360,11 +360,11 @@ public sealed partial class InqivoMigrationHostTests(InqivoMigrationHost host) :
         FormSiteAccess access = NewAccess();
         var grants = new LeadGrants(access);
         var submissions = new LeadSubmissionGrant(null);
-        var management = new LeadManagement(grants, submissions);
+        var management = new LeadManagement(grants, submissions, new WorkerEntitlements(pro: true));
         int executed = 0;
         FormOperationStatus Operation(FormSiteAccess _) { executed++; return FormOperationStatus.Success; }
         Assert.Equal(FormOperationStatus.Forbidden, await management.ExecuteStatusAsync(access.SiteRootKey, LeadGrant.Manage, false, Operation, default));
-        Assert.Equal(FormOperationStatus.Forbidden, await management.ExecuteStatusAsync(access.SiteRootKey, LeadGrant.Delete, false, Operation, default));
+        Assert.Equal(FormOperationStatus.Forbidden, await management.ExecuteErasureAsync(access.SiteRootKey, Operation, default));
         Assert.Equal(FormOperationStatus.Forbidden, await management.ExecuteStatusAsync(access.SiteRootKey, LeadGrant.View, true, Operation, default));
         grants.Manage = true;
         Assert.Equal(FormOperationStatus.Success, await management.ExecuteStatusAsync(access.SiteRootKey, LeadGrant.Manage, false, Operation, default));
@@ -375,10 +375,10 @@ public sealed partial class InqivoMigrationHostTests(InqivoMigrationHost host) :
         Assert.Equal(FormOperationStatus.Success, await management.ExecuteStatusAsync(access.SiteRootKey, LeadGrant.Manage, true, Operation, default));
         grants.Manage = false;
         grants.Delete = true;
-        Assert.Equal(FormOperationStatus.Success, await management.ExecuteStatusAsync(access.SiteRootKey, LeadGrant.Delete, false, Operation, default));
+        Assert.Equal(FormOperationStatus.Success, await management.ExecuteErasureAsync(access.SiteRootKey, Operation, default));
         Assert.Equal(FormOperationStatus.Forbidden, await management.ExecuteStatusAsync(access.SiteRootKey, LeadGrant.Manage, false, Operation, default));
         grants.View = false;
-        Assert.Equal(FormOperationStatus.Forbidden, await management.ExecuteStatusAsync(access.SiteRootKey, LeadGrant.Delete, false, Operation, default));
+        Assert.Equal(FormOperationStatus.Forbidden, await management.ExecuteErasureAsync(access.SiteRootKey, Operation, default));
         Assert.Equal(3, executed);
     }
 
