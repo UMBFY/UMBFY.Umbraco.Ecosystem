@@ -1751,6 +1751,25 @@ public sealed partial class InqivoMigrationHostTests(InqivoMigrationHost host) :
     }
 
     [Fact]
+    public void WorkflowProcessor_RestartsAtOldestPageAfterClaim()
+    {
+        QueuedWorkflow queued = CreateQueuedWorkflow();
+        var accepts = new NPocoSubmissionStore(host.Get<IScopeProvider>(), queued.Catalog);
+        for (int i = 0; i < 32; i++)
+        {
+            SubmissionResult receipt = accepts.Accept(new(queued.Access.SiteRootKey),
+                queued.Attempt with { IdempotencyKey = Guid.NewGuid() });
+            Assert.Equal(SubmissionStatus.Accepted, receipt.Status);
+        }
+
+        var engine = new NPocoWorkflowExecutionEngine(host.Get<IScopeProvider>(), queued.Catalog,
+            new ManualWorkflowClock(queued.Receipt.AcceptedUtc.AddMinutes(5)));
+        int page = 1;
+        Assert.NotNull(engine.ClaimNextAvailable(queued.Access.SiteRootKey, _ => true, ref page));
+        Assert.Equal(1, page);
+    }
+
+    [Fact]
     public void WorkflowProcessor_RotatesBoundedCandidatePages_WithoutConsumingUnavailableAttempts()
     {
         QueuedWorkflow blocked = CreateQueuedWorkflow();

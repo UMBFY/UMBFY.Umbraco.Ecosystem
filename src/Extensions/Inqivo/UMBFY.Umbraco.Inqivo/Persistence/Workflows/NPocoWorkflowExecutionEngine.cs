@@ -68,7 +68,7 @@ internal sealed class NPocoWorkflowExecutionEngine(IScopeProvider scopeProvider,
     {
         candidatePage = Math.Max(1, candidatePage);
         WorkflowLease? lease = TryClaimDue(siteRootKey, canExecute, candidatePage, out bool hasMore);
-        candidatePage = hasMore && candidatePage < int.MaxValue ? candidatePage + 1 : 1;
+        candidatePage = lease is null && hasMore && candidatePage < int.MaxValue ? candidatePage + 1 : 1;
         return lease;
     }
 

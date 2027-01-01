@@ -139,14 +139,14 @@ internal sealed class WorkflowProcessorCycle(
     }
 }
 
-/// <summary>Sequential host loop, one bounded candidate page and at most one step per site per tick.
+/// <summary>Host loop, one bounded candidate page and at most one step per site per tick.
 /// </summary>
 internal sealed class WorkflowProcessorHostedService(
     IServiceScopeFactory scopeFactory, IConfiguration configuration,
     IHostApplicationLifetime lifetime, ILogger<WorkflowProcessorHostedService> logger) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
-    private readonly Dictionary<Guid, int> candidatePages = new();
+    private readonly WorkflowSiteTasks sites = new();
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -159,7 +159,7 @@ internal sealed class WorkflowProcessorHostedService(
                 {
                     try
                     {
-                        await RunCycleAsync(stoppingToken).ConfigureAwait(false);
+                        sites.Tick(WorkflowProcessorSettings.ReadEnabledSites(configuration), RunSiteAsync, stoppingToken);
                     }
                     catch (Exception) when (!stoppingToken.IsCancellationRequested)
                     {
@@ -173,30 +173,61 @@ internal sealed class WorkflowProcessorHostedService(
         {
             // Graceful host shutdown. A persisted lease can be recovered by another node.
         }
+        finally
+        {
+            await sites.DrainAsync().ConfigureAwait(false);
+        }
     }
 
-    internal async Task RunCycleAsync(CancellationToken cancellationToken)
+    private async Task<int> RunSiteAsync(Guid root, int page, CancellationToken cancellationToken)
     {
-        IReadOnlyList<Guid> roots = WorkflowProcessorSettings.ReadEnabledSites(configuration);
-        foreach (Guid old in candidatePages.Keys.Where(key => !roots.Contains(key)).ToArray())
-            candidatePages.Remove(old);
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            using IServiceScope scope = scopeFactory.CreateScope();
+            var (_, nextPage) = await scope.ServiceProvider.GetRequiredService<WorkflowProcessorCycle>()
+                .RunOneAsync(root, page, cancellationToken).ConfigureAwait(false);
+            return nextPage;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return page;
+        }
+        catch (Exception)
+        {
+            logger.LogWarning("Inqivo workflow processor site iteration failed; it will retry on the next tick.");
+            return page;
+        }
+    }
+}
+
+/// <summary>Only the timer loop updates this map. Each task owns its scope and returns the next page.</summary>
+internal sealed class WorkflowSiteTasks
+{
+    private readonly Dictionary<Guid, Task<int>> iterations = new();
+
+    internal void Tick(IReadOnlyList<Guid> roots, Func<Guid, int, CancellationToken, Task<int>> run,
+        CancellationToken cancellationToken)
+    {
+        // Retain unfinished sends across allowlist changes, including removal and re-addition.
+        foreach (Guid old in iterations.Keys.Where(key => !roots.Contains(key) && iterations[key].IsCompleted).ToArray())
+            iterations.Remove(old);
 
         foreach (Guid root in roots)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            try
+            if (iterations.TryGetValue(root, out Task<int>? previous))
             {
-                using IServiceScope scope = scopeFactory.CreateScope();
-                int page = candidatePages.GetValueOrDefault(root, 1);
-                var (_, nextPage) = await scope.ServiceProvider.GetRequiredService<WorkflowProcessorCycle>()
-                    .RunOneAsync(root, page, cancellationToken).ConfigureAwait(false);
-                candidatePages[root] = nextPage;
+                if (!previous.IsCompleted)
+                    continue;
             }
-            catch (Exception) when (!cancellationToken.IsCancellationRequested)
-            {
-                // An unavailable database or invalid registration for one site must not stop other sites.
-                logger.LogWarning("An Inqivo workflow processor site iteration failed; it will retry on the next tick.");
-            }
+            else if (iterations.Count >= WorkflowProcessorSettings.MaxSites)
+                continue;
+
+            int page = previous?.GetAwaiter().GetResult() ?? 1;
+            iterations[root] = Task.Run(() => run(root, page, cancellationToken));
         }
     }
+
+    internal Task DrainAsync() => Task.WhenAll(iterations.Values);
 }

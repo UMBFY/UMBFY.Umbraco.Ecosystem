@@ -2,6 +2,8 @@
 
 ## Unreleased — V1 foundation (0.1.0-alpha.1)
 
+- Keep runnable workflows in due order, isolate slow deliveries across sites and show empty picker results only after a search completes.
+
 - INQ-09D.2: gate paid workflow execution before claiming and again before side effects; pause lead automation/metadata/webhooks without consuming a new attempt, resume ordered work on renewal, keep native emails Free and never repeat ambiguous dispatches. Preserve previous attempts, personal data, site/host opt-ins and existing schema.
 
 - INQ-09D.1: shared-context Free/Pro entitlement evaluation, trusted development-host handling, candidate feature catalogue and server-side Analytics restriction. No distribution or checkout changes.

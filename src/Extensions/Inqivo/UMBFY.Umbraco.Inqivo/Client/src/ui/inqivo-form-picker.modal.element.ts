@@ -15,6 +15,7 @@ export class InqivoFormPickerModalElement extends UmbModalBaseElement<FormPicker
   @state() private _selected?: string;
   @state() private _page = 1;
   @state() private _hasMore = false;
+  @state() private _searched = false;
   @state() private _busy = true;
   @state() private _error = "";
   #request?: AbortController;
@@ -33,7 +34,7 @@ export class InqivoFormPickerModalElement extends UmbModalBaseElement<FormPicker
     this.#clear(); this._query = ""; super.disconnectedCallback();
   }
   #clear() {
-    this.#request?.abort(); this.#request = undefined; this._items = [];
+    this.#request?.abort(); this.#request = undefined; this._items = []; this._searched = false;
     this._selected = undefined; this._hasMore = false; this._error = ""; this._busy = false;
   }
   #current(request: AbortController) {
@@ -52,7 +53,7 @@ export class InqivoFormPickerModalElement extends UmbModalBaseElement<FormPicker
     try {
       const result = await (await this.#api(request.signal)).search(data.context, this._query.trim(), page, SIZE, request.signal);
       if (!this.#current(request)) return;
-      this._items = result.items; this._page = page; this._hasMore = result.hasMore;
+      this._searched = true; this._items = result.items; this._page = page; this._hasMore = result.hasMore;
       this._selected = this._items.find(item => canonicalFormKey(item.id) === select)?.id;
     } catch (error) { if (this.#current(request)) this._error = pickerError(error); }
     finally { if (this.#current(request)) { this.#request = undefined; this._busy = false; } }
@@ -85,7 +86,7 @@ export class InqivoFormPickerModalElement extends UmbModalBaseElement<FormPicker
         <uui-box>
           ${this._busy ? html`<uui-loader-bar></uui-loader-bar><p role="status">Loading published forms…</p>` : nothing}
           ${this._error ? html`<p role="alert">${this._error}</p><uui-button label="Retry search" look="secondary" @click=${() => void this.#load(1)}>Retry</uui-button>` : nothing}
-          ${!this._busy && !this._error && !this._items.length ? html`<p>No available published forms on this page of results.</p>` : nothing}
+          ${this._searched && !this._busy && !this._error && !this._items.length ? html`<p>No available published forms on this page of results.</p>` : nothing}
           <div class="choices" role="group" aria-label="Published forms">
             ${this._items.map(item => html`<button type="button" class="choice" aria-pressed=${item.id === this._selected}
               ?disabled=${this._busy} @click=${() => this._selected = item.id}>
