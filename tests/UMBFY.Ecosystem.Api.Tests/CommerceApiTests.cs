@@ -346,6 +346,180 @@ public sealed class CommerceApiTests
     }
 
     [Fact]
+    public async Task OneTime_TestCheckout_RequiresVerifiedPayment_CreatesPerpetualLicense_AndCannotReplay()
+    {
+        using HttpClient client = _factory.CreateClient();
+        AuthDto auth = await RegisterVerifyLoginAsync(
+            client, $"purchase-{Guid.NewGuid():N}@example.com", "Purchase User", "Purchase Org", "Password12345!");
+        CatalogSlice catalog = await LoadActiveCatalogAsync();
+        Guid planId = Guid.NewGuid();
+        Guid priceId = Guid.NewGuid();
+        const long amount = 15900;
+        using (IServiceScope scope = _factory.Services.CreateScope())
+        {
+            EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            var plan = new ProductPlan
+            {
+                Id = planId,
+                ProductId = catalog.ProductId,
+                Code = $"purchase-test-{planId:N}"[..32],
+                Name = "ZZZ Perpetual Test",
+                BillingType = BillingType.PerpetualPurchase,
+                BillingInterval = BillingInterval.None,
+                TrialDays = 7,
+                InstallationLimit = 1,
+                EntitlementType = "content-guard",
+                CreatedUtc = now,
+                UpdatedUtc = now,
+            };
+            plan.ApplyStatus(ProductPlanStatus.Active);
+            db.ProductPlans.Add(plan);
+            db.ProductPrices.Add(new ProductPrice
+            {
+                Id = priceId,
+                PlanId = planId,
+                Currency = "GBP",
+                AmountMinor = amount,
+                BillingInterval = BillingInterval.None,
+                Status = ProductPriceStatus.Active,
+                EffectiveFromUtc = now,
+                CreatedUtc = now,
+                UpdatedUtc = now,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using HttpClient authed = CreateAuthedClient(auth.AccessToken);
+        string checkoutPath = $"/api/portal/v1/organizations/{auth.DefaultOrganizationId}/checkout";
+        using HttpResponseMessage trial = await authed.PostAsJsonAsync(
+            checkoutPath, new { planId, priceId, startTrial = true });
+        Assert.Equal(HttpStatusCode.BadRequest, trial.StatusCode);
+
+        using HttpResponseMessage response = await authed.PostAsJsonAsync(
+            checkoutPath, new { planId, priceId, amount = 1L });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        CheckoutDto? checkout = await response.Content.ReadFromJsonAsync<CheckoutDto>(JsonOptions);
+        Assert.NotNull(checkout);
+        Assert.Null(checkout.SubscriptionId);
+        Assert.NotNull(checkout.PurchaseId);
+        Guid purchaseId = checkout.PurchaseId.Value;
+        Guid checkoutId = checkout.CheckoutSessionId;
+        Assert.NotEqual(Guid.Empty, purchaseId);
+        string paymentRef = $"pi_test_purchase_{checkoutId:N}";
+        string invoiceRef = $"in_test_purchase_{checkoutId:N}";
+
+        using (IServiceScope scope = _factory.Services.CreateScope())
+        {
+            EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+            Purchase pending = await db.Purchases.SingleAsync(x => x.Id == purchaseId);
+            Assert.Equal(PurchaseStatus.Pending, pending.Status);
+            Assert.Equal(auth.DefaultOrganizationId, pending.OrganizationId);
+            Assert.Equal(planId, pending.PlanId);
+            Assert.Equal(priceId, pending.PriceId);
+            Assert.False(await db.Entitlements.AnyAsync(x => x.SourceId == purchaseId));
+            Assert.False(await db.OrgSubscriptions.AnyAsync(x => x.OrganizationId == auth.DefaultOrganizationId));
+        }
+
+        string PaymentBody(string eventId, Guid organizationId, long paid, string currency = "GBP",
+            string type = "purchase.completed", string? providerSession = null) => JsonSerializer.Serialize(new
+        {
+            eventId,
+            type,
+            checkoutSessionId = checkoutId.ToString("D"),
+            providerCheckoutSessionReference = providerSession ?? checkoutId.ToString("N"),
+            organizationId = organizationId.ToString("D"),
+            providerInvoiceReference = invoiceRef,
+            providerPaymentReference = paymentRef,
+            currency,
+            subtotalMinor = amount,
+            totalMinor = amount,
+            taxMinor = 0L,
+            discountMinor = 0L,
+            amountPaidMinor = paid,
+        });
+
+        string valid = PaymentBody($"evt_{Guid.NewGuid():N}", auth.DefaultOrganizationId, amount);
+        using HttpResponseMessage badSignature = await PostWebhookAsync(valid, "deadbeef");
+        Assert.Equal(HttpStatusCode.Unauthorized, badSignature.StatusCode);
+
+        foreach (string invalid in new[]
+        {
+            PaymentBody($"evt_{Guid.NewGuid():N}", auth.DefaultOrganizationId, amount - 1),
+            PaymentBody($"evt_{Guid.NewGuid():N}", auth.DefaultOrganizationId, amount, "USD"),
+            PaymentBody($"evt_{Guid.NewGuid():N}", Guid.NewGuid(), amount),
+            PaymentBody($"evt_{Guid.NewGuid():N}", auth.DefaultOrganizationId, amount, providerSession: "wrong"),
+            PaymentBody($"evt_{Guid.NewGuid():N}", auth.DefaultOrganizationId, amount, type: "checkout.completed"),
+        })
+        {
+            using HttpResponseMessage rejected = await PostWebhookAsync(invalid, ComputeHmacHex(invalid, WebhookSecret));
+            Assert.Equal(HttpStatusCode.Unauthorized, rejected.StatusCode);
+        }
+
+        using (IServiceScope scope = _factory.Services.CreateScope())
+        {
+            EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+            Assert.Equal(PurchaseStatus.Pending, (await db.Purchases.SingleAsync(x => x.Id == purchaseId)).Status);
+            Assert.False(await db.Entitlements.AnyAsync(x => x.SourceId == purchaseId));
+            Assert.False(await db.Invoices.AnyAsync(x => x.PurchaseId == purchaseId));
+        }
+
+        string completePath = $"{checkoutPath}/{checkoutId}/complete-test";
+        using HttpResponseMessage completed = await authed.PostAsync(completePath, null);
+        Assert.Equal(HttpStatusCode.OK, completed.StatusCode);
+
+        // A different event ID with the same verified payment cannot grant again or rewrite the ledger.
+        using HttpResponseMessage replay = await PostWebhookAsync(valid, ComputeHmacHex(valid, WebhookSecret));
+        Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
+        using HttpResponseMessage completedAgain = await authed.PostAsync(completePath, null);
+        Assert.Equal(HttpStatusCode.OK, completedAgain.StatusCode);
+
+        Guid entitlementId;
+        using (IServiceScope scope = _factory.Services.CreateScope())
+        {
+            EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+            Purchase purchase = await db.Purchases.SingleAsync(x => x.Id == purchaseId);
+            Assert.Equal(PurchaseStatus.Completed, purchase.Status);
+            Assert.Equal(paymentRef, purchase.ProviderReference);
+            Assert.NotNull(purchase.PurchasedUtc);
+            CheckoutSession session = await db.CheckoutSessions.SingleAsync(x => x.Id == checkoutId);
+            Assert.Equal("Completed", session.Status);
+            Entitlement entitlement = await db.Entitlements.SingleAsync(x =>
+                x.SourceType == EntitlementSourceType.Purchase && x.SourceId == purchaseId);
+            entitlementId = entitlement.Id;
+            Assert.Equal(EntitlementStatus.Active, entitlement.Status);
+            Assert.Null(entitlement.ValidUntilUtc);
+            Assert.Equal(1, entitlement.InstallationLimit);
+            Invoice invoice = await db.Invoices.SingleAsync(x => x.PurchaseId == purchaseId);
+            Assert.Null(invoice.SubscriptionId);
+            Assert.Equal(InvoiceStatus.Paid, invoice.Status);
+            Assert.Equal(amount, invoice.AmountPaidMinor);
+            PaymentRecord payment = await db.PaymentRecords.SingleAsync(x => x.InvoiceId == invoice.Id);
+            Assert.Equal(PaymentRecordStatus.Succeeded, payment.Status);
+            Assert.Equal(amount, payment.AmountMinor);
+            Assert.False(await db.OrgSubscriptions.AnyAsync(x => x.OrganizationId == auth.DefaultOrganizationId));
+            Assert.Equal(1, await db.CommercialOutboxMessages.CountAsync(
+                x => x.AggregateId == entitlementId && x.Type == "EntitlementActivated"));
+        }
+
+        Guid installationId = await RegisterInstallationForOrgAsync(client, auth.DefaultOrganizationId, "Perpetual");
+        using HttpResponseMessage assigned = await authed.PostAsJsonAsync(
+            $"/api/portal/v1/organizations/{auth.DefaultOrganizationId}/entitlements/{entitlementId}/assignments",
+            new { installationId });
+        Assert.Equal(HttpStatusCode.OK, assigned.StatusCode);
+        AssignmentDto? assignment = await assigned.Content.ReadFromJsonAsync<AssignmentDto>(JsonOptions);
+        Assert.NotNull(assignment);
+        Assert.NotNull(assignment.LicenseId);
+        using (IServiceScope scope = _factory.Services.CreateScope())
+        {
+            EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+            License license = await db.Licenses.SingleAsync(x => x.Id == assignment.LicenseId);
+            Assert.Equal(LicenseStatus.Active, license.Status);
+            Assert.Null(license.ValidToUtc);
+        }
+    }
+
+    [Fact]
     public async Task Cancel_At_Period_End_Preserves_EffectiveEndUtc()
     {
         HttpClient client = _factory.CreateClient();
@@ -811,6 +985,8 @@ public sealed class CommerceApiTests
         public string CheckoutUrl { get; set; } = string.Empty;
 
         public Guid? SubscriptionId { get; set; }
+
+        public Guid? PurchaseId { get; set; }
     }
 
     private sealed class SubscriptionDto
