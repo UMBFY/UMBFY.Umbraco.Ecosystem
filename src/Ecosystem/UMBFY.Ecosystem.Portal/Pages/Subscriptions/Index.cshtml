@@ -1,13 +1,13 @@
 @page "/subscriptions"
 @model UMBFY.Ecosystem.Portal.Pages.Subscriptions.IndexModel
 @{
-    ViewData["Title"] = "Subscriptions";
+    ViewData["Title"] = "Plans and purchases";
 }
 
 <div class="page-header">
     <div>
-        <h1>Subscriptions</h1>
-        <p>Your organization's plans, billing periods and site capacity.</p>
+        <h1>Plans and purchases</h1>
+        <p>Manage recurring subscriptions and one-time licences for your organization.</p>
     </div>
     <div class="page-actions">
         <a class="btn btn-secondary btn-sm" asp-page="/Products/Index"><ui-icon name="store" /> Browse products</a>
@@ -20,7 +20,11 @@
 {
     <partial name="_ErrorState" model="Model.ErrorMessage" />
 }
-else if (Model.Subscriptions.Count == 0)
+else
+{
+<section aria-labelledby="subscriptions-heading">
+    <h2 id="subscriptions-heading" class="section-title">Subscriptions</h2>
+@if (Model.Subscriptions.Count == 0)
 {
     <ui-empty icon="repeat" title="No subscriptions yet" message="Choose a product plan to start a trial or subscription.">
         <a class="btn btn-primary btn-sm" asp-page="/Products/Index">View products</a>
@@ -78,4 +82,52 @@ else
             </article>
         }
     </div>
+}
+</section>
+
+<section class="section-gap" aria-labelledby="purchases-heading">
+    <div class="panel-head">
+        <div>
+            <h2 id="purchases-heading">One-time licences</h2>
+            <p class="muted small-print">Confirmed purchases and their current access status. Pending checkouts appear here only after payment is verified.</p>
+        </div>
+        <a class="btn btn-secondary btn-sm" asp-page="/Billing/Invoices">Invoices</a>
+    </div>
+    @if (Model.PurchasedLicenses.Count == 0)
+    {
+        <ui-empty icon="key" title="No confirmed purchases" message="One-time licences appear after verified payment." level="3" />
+    }
+    else
+    {
+        <div class="panel panel-flush">
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Product and plan</th>
+                            <th scope="col">Access</th>
+                            <th scope="col">Granted</th>
+                            <th scope="col">Site capacity</th>
+                            <th scope="col">Billing</th>
+                            <th scope="col"><span class="visually-hidden">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var purchase in Model.PurchasedLicenses)
+                        {
+                            <tr>
+                                <td><strong>@(purchase.ProductName ?? "Product")</strong><span class="cell-sub">@(purchase.PlanName ?? "Plan")</span></td>
+                                <td><partial name="_StatusBadge" model="@purchase.Status" /></td>
+                                <td>@(purchase.ValidFromUtc?.ToString("d MMM yyyy") ?? "—")</td>
+                                <td>@(purchase.IsActive ? $"{purchase.AssignedQuantity} of {purchase.Quantity ?? 0} sites" : "No active access")</td>
+                                <td>One-time</td>
+                                <td><a class="btn btn-ghost btn-sm" asp-page="/Licenses/Index">View licences</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</section>
 }

@@ -44,14 +44,14 @@
         <div class="plan-grid">
             @foreach (var plan in product.Plans)
             {
-                var price = plan.Prices.FirstOrDefault();
+                var price = plan.CheckoutPrices.FirstOrDefault();
                 var optional = plan.Capabilities.Where(c => !c.Core).ToList();
                 var includedOptional = optional.Where(c => c.Included).ToList();
                 bool isFree = plan.IsFree;
                 <article class="plan-card">
                     <div class="card-head">
                         <h3>@plan.Name</h3>
-                        @if (plan.TrialDays > 0 && !plan.RequiresManualProvisioning && !isFree)
+                        @if (plan.CanStartTrial)
                         {
                             <span class="status-badge status-info">@plan.TrialDays-day trial</span>
                         }
@@ -70,7 +70,7 @@
                         else if (price is not null)
                         {
                             <strong>@PortalMoneyDisplay.Format(price.AmountMinorUnits, price.Currency)</strong>
-                            <span>/ @PortalMoneyDisplay.IntervalLabel(price.BillingInterval)</span>
+                            <span>@PortalMoneyDisplay.PriceTerm(price.BillingInterval)</span>
                         }
                         else
                         {
@@ -122,7 +122,7 @@
                         else
                         {
                             <a class="btn btn-primary btn-block" asp-page="/Account/Register" asp-route-returnUrl="@productPath">@(isFree ? "Get started free" : $"Buy {plan.Name}")</a>
-                            @if (!isFree && plan.TrialDays > 0 && price is not null)
+                            @if (plan.CanStartTrial && price is not null)
                             {
                                 <a class="btn btn-secondary btn-block" asp-page="/Account/Register" asp-route-returnUrl="@productPath">Start @plan.TrialDays-day trial</a>
                             }

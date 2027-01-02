@@ -71,6 +71,7 @@ else if (Model.Detail is not null)
                                             <div class="form-field">
                                                 <label for="amount-@payment.Id">Amount (minor units)</label>
                                                 <input id="amount-@payment.Id" name="AmountMinor" class="form-control" type="number" min="1" max="@payment.RefundableMinor" step="1" inputmode="numeric" value="@payment.RefundableMinor" required />
+                                                <p class="form-hint">One-time licence purchases require a full refund; confirmed refunds revoke the purchased licence only.</p>
                                             </div>
                                             <div class="form-field">
                                                 <label for="reason-@payment.Id">Reason</label>
