@@ -9,7 +9,6 @@ from pathlib import Path
 import secrets
 import shutil
 import socket
-import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -18,6 +17,8 @@ import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
+
+from database_fixture import (SqliteDatabase, count, database_context, fixture_records, seed_records, verify_records)
 
 ROOT = Path(__file__).resolve().parents[3]
 PREFIX = "UMBFY.Umbraco."
@@ -231,15 +232,14 @@ def get(url):
 
 
 def verify_database(database):
-    require(database.is_file(), "Disposable database was not created.")
-    with sqlite3.connect(database.as_uri() + "?mode=ro", uri=True) as db:
-        actual = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        require(TABLES <= actual, "Missing migrated Inqivo tables: " + ", ".join(sorted(TABLES - actual)))
-        # A migration table alone is insufficient: verify the last migration's persisted checkpoint.
-        state = db.execute("SELECT COUNT(*) FROM umbracoKeyValue WHERE value = ?",
-                           ("inqivo-workflow-lead-origin-v1",)).fetchone()[0]
-        require(state > 0, "Migration checkpoint missing.")
-
+    if isinstance(database, Path):
+        database = SqliteDatabase(database)
+    actual = database.tables()
+    require(TABLES <= actual, "Missing migrated Inqivo tables: " + ", ".join(sorted(TABLES - actual)))
+    # A migration table alone is insufficient: verify the last migration's persisted checkpoint.
+    state = count(database, "SELECT COUNT(*) FROM [umbracoKeyValue] "
+                           "WHERE [value] = 'inqivo-workflow-lead-origin-v1'")
+    require(state > 0, "Migration checkpoint missing.")
 
 def boot(out, database, keyring, host_version, installed, coexist, password):
     with socket.socket() as sock:
@@ -250,10 +250,11 @@ def boot(out, database, keyring, host_version, installed, coexist, password):
            if not key.lower().startswith(("umbfy", "umbraco", "connectionstrings", "aspnetcore", "validationkeyring"))}
     env.update({
            "ASPNETCORE_ENVIRONMENT": "Production",
-           "ConnectionStrings__umbracoDbDSN": f"Data Source={database};Cache=Shared;Foreign Keys=True;Pooling=True",
-           "ConnectionStrings__umbracoDbDSN_ProviderName": "Microsoft.Data.Sqlite",
+           "ConnectionStrings__umbracoDbDSN": database.connection_string,
+           "ConnectionStrings__umbracoDbDSN_ProviderName": database.provider,
            "Umbraco__CMS__Global__UseHttps": "false",
            "Umbraco__CMS__Unattended__InstallUnattended": "true",
+           "Umbraco__CMS__Unattended__UpgradeUnattended": "true",
            "Umbraco__CMS__Unattended__PackageMigrationsUnattended": "true",
            "Umbraco__CMS__Unattended__UnattendedUserName": "Internal install check",
            "Umbraco__CMS__Unattended__UnattendedUserEmail": "install-check@example.invalid",
@@ -262,7 +263,7 @@ def boot(out, database, keyring, host_version, installed, coexist, password):
            "UMBFY__Inqivo__WorkflowProcessor__Enabled": "false",
            "ValidationKeyRing": str(keyring)})
     # Never export host logs, secrets, package files, databases or key rings as CI artifacts.
-    print(f"Boot U{host_version}: installed={installed}, StarterKit={coexist}", flush=True)
+    print(f"Boot U{host_version}: provider={database.provider}, installed={installed}, StarterKit={coexist}", flush=True)
     with tempfile.TemporaryFile() as log:
         process = subprocess.Popen(["dotnet", "Site.dll", "--urls", url], cwd=out,
                                    env=env, stdout=log, stderr=log)
@@ -272,7 +273,7 @@ def boot(out, database, keyring, host_version, installed, coexist, password):
                 try:
                     status, body = get(url + "/install-check")
                     check = json.loads(body) if status == 200 else {}
-                    if check.get("level") == "Run":
+                    if check.get("level") == "Run" and check.get("migrationsReady") is True:
                         break
                 except (OSError, ValueError):
                     pass
@@ -310,9 +311,9 @@ def boot(out, database, keyring, host_version, installed, coexist, password):
                     process.wait(timeout=10)
 
 
-def scenario(work, config, cache, versions, host_version, coexist):
+def scenario(work, config, cache, versions, host_version, coexist, sql_server):
     work.mkdir()
-    database = work / "site.sqlite"
+    database = sql_server.database() if sql_server else SqliteDatabase(work / "site.sqlite")
     keyring = work / "keys"
     keyring.mkdir(mode=0o700)
     password = secrets.token_hex(24) + "aA1!"
@@ -322,22 +323,48 @@ def scenario(work, config, cache, versions, host_version, coexist):
     expected = direct | {HUB: versions[HUB], SHARED: versions[SHARED]}
     out = publish(work / "installed", config, cache, host_version, direct, expected)
     boot(out, database, keyring, host_version, True, coexist, password)
+
+    # Seed only after the owned host exits, then retain exact rows and associations.
+    # These are migration fixtures, not a claim of submission or CRM API operation.
+    records = fixture_records()
+    seed_records(database, records)
     boot(out, database, keyring, host_version, True, coexist, password)
-    print(f"PASS: U{host_version} {'with Starter Kit' if coexist else 'standalone'} install and restart.", flush=True)
+    verify_records(database, records)
+    print(f"PASS: U{host_version} {database.provider} {'with Starter Kit' if coexist else 'standalone'} install and populated restart.", flush=True)
+
     # Retain Hub explicitly and keep all other installed packages, rather than wiping the site.
     removed = direct.copy()
     del removed[INQIVO]
     removed[HUB] = versions[HUB]
-    del expected[INQIVO]
-    out = publish(work / "removed", config, cache, host_version, removed, expected)
+    removed_expected = {key: value for key, value in expected.items() if key != INQIVO}
+    out = publish(work / "removed", config, cache, host_version, removed, removed_expected)
     boot(out, database, keyring, host_version, False, coexist, password)
-    print("PASS: uninstall boot, retained migration state/tables and remaining package assets.", flush=True)
+    verify_records(database, records)
+    print("PASS: uninstall boot, retained migration state, exact fixture rows and remaining package assets.", flush=True)
 
+    out = publish(work / "reinstalled", config, cache, host_version, direct, expected)
+    boot(out, database, keyring, host_version, True, coexist, password)
+    verify_records(database, records)
+    print("PASS: package reinstall, retained migration state and exact fixture rows.", flush=True)
+
+    # Rehearse DB + key-ring recovery into independent disposable locations.
+    # Original fixture is retained and no production backup or server is touched.
+    restored = database.restore_copy(work / "restored.sqlite")
+    restored_keys = work / "restored-keys"
+    shutil.copytree(keyring, restored_keys)
+    verify_database(restored)
+    verify_records(restored, records)
+    boot(out, restored, restored_keys, host_version, True, coexist, password)
+    verify_records(restored, records)
+    verify_records(database, records)
+    print("PASS: restored database and copied private key ring boot, exact fixture rows retained.", flush=True)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--channel", choices=("17", "18"), required=True)
-    channel = parser.parse_args().channel
+    parser.add_argument("--database", choices=("sqlite", "sqlserver"), default="sqlite")
+    options = parser.parse_args()
+    channel = options.channel
     host_version = ET.parse(ROOT / "Directory.Build.props").findtext(f".//Umbraco{channel}HostVersion")
     with tempfile.TemporaryDirectory(prefix="umbfy-inqivo-package-") as temporary:
         work = Path(temporary).resolve()
@@ -348,8 +375,10 @@ def main():
         config = work / "NuGet.Config"
         nuget_config(config, feed)
         cache = work / "consumer-cache"
-        for coexist in (False, True):
-            scenario(work / ("coexist" if coexist else "standalone"), config, cache, versions, host_version, coexist)
+        with database_context(options.database) as sql_server:
+            for coexist in (False, True):
+                scenario(work / ("coexist" if coexist else "standalone"), config, cache, versions,
+                         host_version, coexist, sql_server)
 
 
 if __name__ == "__main__":

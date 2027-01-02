@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 import validate as v
+import database_fixture as dbf
 
 
 class PackagedHostTests(unittest.TestCase):
@@ -140,6 +141,79 @@ class PackagedHostTests(unittest.TestCase):
         path.write_text(json.dumps({"libraries": libraries}))
         with self.assertRaisesRegex(RuntimeError, "Unexpected local"):
             v.inspect_graph(path, versions | {v.HUB: "1.2.1"})
+
+    def test_populated_fixture_checks_exact_values_and_relations(self):
+        path = self.root / "fixture.sqlite"
+        database = dbf.SqliteDatabase(path)
+        records = dbf.fixture_records()
+        # Infrastructure test for the verifier; actual NPoco schemas are exercised by CI.
+        with sqlite3.connect(path) as connection:
+            for table, row in records.items():
+                columns = ", ".join(f"[{key}] {'INTEGER' if isinstance(value, int) else 'TEXT'}"
+                                    for key, value in row.items())
+                connection.execute(f"CREATE TABLE [{table}] ({columns})")
+        dbf.seed_records(database, records)
+        dbf.verify_records(database, records)
+        copy = database.restore_copy(self.root / "restored.sqlite")
+        dbf.verify_records(copy, records)
+        with self.assertRaisesRegex(RuntimeError, "destination must be new"):
+            database.restore_copy(self.root / "restored.sqlite")
+        with self.assertRaisesRegex(RuntimeError, "empty disposable table"):
+            dbf.seed_records(database, records)
+        with sqlite3.connect(path) as connection:
+            connection.execute("UPDATE umbfyInqivoLead SET displayName='changed'")
+        with self.assertRaisesRegex(RuntimeError, "values or relationships changed"):
+            dbf.verify_records(database, records)
+        with sqlite3.connect(path) as connection:
+            connection.execute("DELETE FROM umbfyInqivoSubmission")
+        with self.assertRaisesRegex(RuntimeError, "count changed"):
+            dbf.verify_records(database, records)
+
+    def test_sql_server_only_selects_owned_loopback_database(self):
+        server = dbf.SqlServer()
+        with patch.object(server, "command", side_effect=["container", "127.0.0.1:32123", "1\n", ""]) as command:
+            with patch.object(server, "cleanup") as cleanup:
+                with server:
+                    database = server.database()
+                    self.assertEqual("Microsoft.Data.SqlClient", database.provider)
+                    self.assertIn("Server=127.0.0.1,32123;", database.connection_string)
+                    self.assertRegex(database.name, r"^inqivo_pack_[0-9a-f]{32}$")
+                    with self.assertRaisesRegex(RuntimeError, "Invalid disposable database"):
+                        server.query("customer", "SELECT 1")
+                cleanup.assert_called_once()
+        run_args, run_env = command.call_args_list[0].args
+        self.assertIn("127.0.0.1::1433", run_args)
+        self.assertNotIn(server.password, " ".join(run_args))
+        self.assertEqual(server.password, run_env["MSSQL_SA_PASSWORD"])
+
+    def test_sql_server_restore_targets_new_owned_database(self):
+        server = dbf.SqlServer()
+        server.port = 32123
+        original = "inqivo_pack_" + "a" * 32
+        database = dbf.SqlServerDatabase(server, original)
+        with patch.object(server, "query", side_effect=[[original, original + "_log"], [], [], []]) as query:
+            restored = database.restore_copy(None)
+        self.assertNotEqual(original, restored.name)
+        self.assertRegex(restored.name, r"^inqivo_pack_[0-9a-f]{32}$")
+        self.assertIn("BACKUP DATABASE [" + original + "]", query.call_args_list[1].args[1])
+        self.assertIn("RESTORE VERIFYONLY", query.call_args_list[2].args[1])
+        self.assertIn("RESTORE DATABASE [" + restored.name + "]", query.call_args_list[3].args[1])
+        self.assertNotIn("REPLACE", query.call_args_list[3].args[1])
+
+    def test_sql_server_refuses_non_loopback_and_cleans_up(self):
+        server = dbf.SqlServer()
+        with patch.object(server, "command", side_effect=["container", "0.0.0.0:32123"]):
+            with patch.object(server, "cleanup") as cleanup:
+                with self.assertRaisesRegex(RuntimeError, "numeric loopback"):
+                    with server:
+                        self.fail("Must not accept non-loopback bind")
+                cleanup.assert_called_once()
+
+    def test_sql_literal_keeps_fixture_strings_quoted(self):
+        self.assertEqual("'it''s test'", dbf.literal("it's test"))
+        self.assertEqual("1", dbf.literal(1))
+        with self.assertRaises(ValueError):
+            dbf.literal(None)
 
     def test_migration_checkpoint_and_tables(self):
         db = self.root / "site.sqlite"

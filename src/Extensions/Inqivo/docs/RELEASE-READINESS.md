@@ -41,9 +41,9 @@ See the [operations runbook](OPERATIONS.md) for preflight, controlled upgrades a
 | Security and privacy | Anonymous and role-specific endpoint checks; foreign/child site, safe output, CSV, idempotency, erasure, revocation, bounded inputs, secrets redaction | Existing feature regression coverage plus INQ-09A, no risk acceptance. |
 | Accessibility and UX | Keyboard-only form, editor, sidebar, picker and analytics journeys; screen-reader/contrast, 390px and desktop actual screenshots | Public form keyboard and label regression in 09A; broader manual backoffice accessibility review outstanding. |
 | Multi-node | Two independent hosts sharing database and Data Protection key ring, simultaneously claim/expire leases, restart and fenced dispatch, no duplicate unsafe sends | 09B adds independent-process TestServer coverage to the U17/U18 and SQLite/SQL Server matrix; inspect actual CI results. Real load-balanced Linux/Windows deployment evidence remains separate. |
-| Clean package | Standard published Shared/Hub dependencies, no project references, no Node at consumer install; restore/install/restart, U17/U18, both providers; Razor and static web assets | INQ-09E.1 adds a separate opt-in internal pack and same-commit U17/U18 SQLite consumer matrix; review actual CI. Published dependency and SQL Server consumer acceptance remain outstanding. |
+| Clean package | Standard published Shared/Hub dependencies, no project references, no Node at consumer install; restore/install/restart, U17/U18, both providers; Razor and static web assets | INQ-09E.1 internal SQLite package gate passed at PR #685. INQ-09E.2 extends the matrix to SQL Server and populated lifecycle/recovery fixtures; review current CI. Published dependency and authenticated browser acceptance remain separate. |
 | OS runtime | Linux and supported Windows/IIS deployment, trusted proxy/forwarding and request limits, shared key ring, no-store/cache bypass | 09C adds published Linux/Windows Kestrel restart smoke; actual IIS, proxy/TLS and load-balanced deployment are still outstanding. |
-| Operations | Consumer installation/configuration/upgrade, backup/restore, diagnostics, opt-in worker/site/provider safeguards, failure recovery, retention/uninstall instructions | 09C consolidates the operations runbook; real backup/restore and uninstall rehearsal and owner retention decision remain outstanding. |
+| Operations | Consumer installation/configuration/upgrade, backup/restore, diagnostics, opt-in worker/site/provider safeguards, failure recovery, retention/uninstall instructions | 09C consolidates the operations runbook; INQ-09E.2 adds disposable package DB/key-ring recovery and uninstall/reinstall rehearsal; real production-like recovery and owner retention decision remain outstanding. |
 | Commercial | Approved free/Pro capability catalogue, downgrade and offline licensing behavior, dependency publication order, Marketplace and NuGet metadata/legal copy | Owner decision INQ-OD-03 required. No licensing or publishing in this PR. |
 
 ## INQ-09D.1 — commercial entitlement foundation and Analytics gate
@@ -81,3 +81,48 @@ The package remains non-packable at `0.1.0-alpha.1`. No product catalogue entry,
 ## INQ-09E.1 — internal packaged-host gate
 
 Owner-approved internal validation only. Keep the alpha version and default non-packable status. See [internal package validation](INTERNAL-PACKAGE.md). The disposable feed and fresh package-only hosts check standalone and Starter Kit coexistence, compiled Razor/static assets, migration checkpoint, anonymous API denial, process restart and uninstall with retained schema. No package files or host-sensitive artifacts are uploaded. This is not a public distribution decision or proof of populated-record retention, SQL Server packaged operation, payment acceptance or live licensing. Require both current CI matrix jobs to pass before treating this gate as evidence.
+
+## INQ-09E.2 — SQL Server packaged-host and populated lifecycle evidence
+
+Extend the internal package gate to four Umbraco channel/provider combinations: U17 and U18
+on SQLite and SQL Server 2022, each standalone and alongside Starter Kit. Use an isolated
+SQL Server container with a generated loopback port, credentials and database names, never
+an existing server or DB. Preserve the internal alpha packaging and delivery defaults.
+
+After clean migration and startup, stop the process and seed seven synthetic related
+rows into the actual schema (form, immutable version, submission with values, consent,
+contact, lead and submission association). Assert exact values, counts and associations
+remain after restart, package removal with Hub/Starter Kit retained, and fresh reinstall.
+Rehearse copying database and private key ring into independent locations; verify restored
+host boot and unchanged original and restored rows. This is a test-only migration
+fixture, not authenticated creation, licence enforcement, real customer data or live
+IIS/proxy/load-balancer/production backup evidence. Review all four current matrix results;
+never infer acceptance from the prior SQLite-only PR. See [internal package validation](INTERNAL-PACKAGE.md).
+
+### Order to finish V1 (owner acceptance record)
+
+1. **Automated internal release gates:** latest unit/architecture, migration, browser and
+   packaged-host matrices green, including lifecycle and recovery. Review actual results.
+2. **Commercial catalogue decision:** confirm Hub-connected Free/Pro access, subscription
+   and perpetual grants, and whether offline issuance is excluded (currently unsupported for
+   Inqivo). Do not enable live catalogue, pricing or checkout on the strength of tests.
+3. **Actual Sandbox lifecycle:** in an isolated platform, complete recurring subscription
+   (payment, cancellation/expiry, renewal/reactivation) and one-time purchase (grant,
+   assignment, replay, refund/revocation) using test-mode provider events. Follow the shared
+   [Sandbox verifier](../../../../docs/ecosystem/STRIPE-SANDBOX-PURCHASE-ACCEPTANCE.md)
+   for the perpetual path. Record provider event handling and real installation entitlement
+   transitions, including Free features, gated CRM/workflows/analytics, retained records,
+   privacy-only erasure and renewal. Use a production-like canonical host so development
+   bypass does not invalidate the proof; do not use real customer data or log tokens.
+4. **Deployment acceptance:** execute the [operations manual acceptance record](OPERATIONS.md)
+   in approved isolated Linux and Windows/IIS environments, including proxy/cache, trusted key
+   ring, actual multi-node behavior, supported DB, rollback and native permission checks.
+   Review broader accessibility and real paid/free browser journeys.
+5. **Release approval:** decide unsupported/deferred automatic retention and operator retry
+   explicitly, verify real published Shared/Hub dependency versions, agree distribution terms
+   and RC version/metadata, review the evidence and then have the owner promote the integration
+   branch through the documented release process.
+
+Nothing in this checklist authorizes package publication, production changes, real payments
+or automatic retention. Record each result against a specific commit with pass/fail/not run;
+do not close #311 until the mandatory owner-reviewed gates are satisfied.

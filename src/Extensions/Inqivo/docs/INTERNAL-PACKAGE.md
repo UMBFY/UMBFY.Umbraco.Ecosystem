@@ -13,6 +13,9 @@ npm ci
 python3 -m unittest discover -s scripts/validation/InqivoPackagedHost -v
 python3 scripts/validation/InqivoPackagedHost/validate.py --channel 17
 python3 scripts/validation/InqivoPackagedHost/validate.py --channel 18
+# Requires Docker; each command starts/removes its own SQL Server container.
+python3 scripts/validation/InqivoPackagedHost/validate.py --channel 17 --database sqlserver
+python3 scripts/validation/InqivoPackagedHost/validate.py --channel 18 --database sqlserver
 ```
 
 The gate creates a disposable feed outside the source tree, builds Shared, Hub, Starter Kit
@@ -27,15 +30,27 @@ Each host restores with package-source mapping (all UMBFY packages from the disp
 feed), a fresh package cache and no project references. It publishes, boots, checks the
 registry, compiled Razor form view, real static files, anonymous management denial and
 all migration tables plus the final checkpoint. Both standalone and Starter Kit coexistence
-are checked on SQLite, including restart with the same database/key ring and removal of
-Inqivo in a newly published host while retaining Hub and any Starter Kit package.
-Uninstall checks retained migration schema/state, not removal or retention of populated
-customer records. Runtime delivery and remote ecosystem connection remain disabled.
+are checked on SQLite and SQL Server, including restart with the same database/key ring,
+removal of Inqivo in a newly published host while retaining Hub and any Starter Kit package,
+and fresh package reinstall. The SQL Server case exclusively starts its own 2022 container
+on a dynamically allocated numeric loopback port, with random credentials and generated
+database names; no external connection setting is accepted. The test waits for native
+unattended migration completion before proceeding.
+
+Once a new host has stopped, create synthetic relational migration-fixture records for
+form, version, nonempty submission, consent, contact, lead and source association. Verify
+exact inserted values and counts after restart, uninstall and reinstall. These are direct
+fixture rows in the actual migrated schema, not authenticated API or browser creation.
+Rehearse database recovery into a separate new database (SQLite backup API; SQL Server
+COPY_ONLY backup, checksum verification and RESTORE with new file paths), copy the
+private disposable key ring and boot the restored host. Recheck both restored and original
+records. No production backup, database, key or account is used. Runtime delivery and remote
+ecosystem connection remain disabled.
 No node/npm tooling is needed by the consumer itself.
 
 CI logs only check outcomes and ordinary build output; no package, symbol, consumer
 database, key ring, host log or cache is uploaded. The temporary directory is removed
 on normal completion or failure. Never copy the internal package to an external feed.
-Actual CI results, SQL Server packaged-host validation, populated-record and browser
-acceptance, real Sandbox payment lifecycle and a reviewed commercial/distribution
-decision remain required before any RC or public publication.
+Actual CI results for all four jobs, authenticated populated-record browser acceptance,
+real Sandbox payment lifecycle, actual production-like deployment and a reviewed
+commercial/distribution decision remain required before any RC or public publication.

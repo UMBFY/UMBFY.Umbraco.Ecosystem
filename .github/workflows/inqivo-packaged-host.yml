@@ -29,13 +29,14 @@ concurrency:
 
 jobs:
   packaged-host:
-    name: Internal package / Umbraco ${{ matrix.channel }}
+    name: Internal package / Umbraco ${{ matrix.channel }} / ${{ matrix.database }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         channel: [17, 18]
+        database: [sqlite, sqlserver]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -52,5 +53,5 @@ jobs:
         run: python3 -m unittest discover -s scripts/validation/InqivoPackagedHost -v
       - run: npm ci
       - name: Pack and validate disposable consumer sites
-        run: python3 scripts/validation/InqivoPackagedHost/validate.py --channel ${{ matrix.channel }}
+        run: python3 scripts/validation/InqivoPackagedHost/validate.py --channel ${{ matrix.channel }} --database ${{ matrix.database }}
       # Deliberately no package, symbols, databases, key rings, host logs, or consumer cache uploaded.
