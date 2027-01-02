@@ -168,6 +168,13 @@ permission, catalogue data, price, or live payment configuration changes are mad
   Pending refund recovery remains through the existing finance workflow; no new refund
   operation, provider call on read, schema, permissions, or live activation has been added.
 
+### Stripe Sandbox acceptance (INQ-09D.7A)
+
+Use the [operator acceptance runbook and read-only verifier](STRIPE-SANDBOX-PURCHASE-ACCEPTANCE.md)
+to compare actual Sandbox checkout/refund objects with the customer and finance purchase ledger,
+perpetual entitlement and linked licence at each phase. Offline verifier tests do not establish real
+provider acceptance. Keep live purchases disabled and record the real evidence before promotion.
+
 ### The long route: Commerce → Products, then Plans
 
 Each piece separately, which is what you want when editing an existing product:
