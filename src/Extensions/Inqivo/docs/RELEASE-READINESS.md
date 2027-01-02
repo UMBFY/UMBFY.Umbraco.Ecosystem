@@ -113,6 +113,23 @@ See [commercial acceptance](COMMERCIAL-ACCEPTANCE.md) for how to run the focused
 
 See [local Stripe Sandbox setup](SANDBOX-SETUP.md). The offline-tested launcher prepares fresh, loopback-only Staging API, Admin and Portal processes with an isolated SQLite database, ephemeral JWT keys, test-mode Stripe credentials supplied privately at runtime, no copied application settings, no demo seed or SMTP delivery, and bounded readiness checks. The actual Hub-connected host, catalogue creation, provider event/payment journeys and operational evidence remain operator-run. No live activation, publication or deployment. The real Sandbox gate remains Not run until the owner reviews evidence.
 
+## INQ-09F — RC1 preparation and published dependency gate
+
+See [RC1 preparation](RC1-PREPARATION.md) for the inspected package metadata, candidate customer-facing guide and proposed version, dated dependency findings and remaining owner decisions. The existing internal package validator adds an explicit manual published dependency source mode: no local Shared/Hub substitutes, exact nuget.org source mapping and package-cache origin checks, preserving the installed/restarted/uninstalled/reinstalled lifecycle. The four default CI matrix jobs still use the isolated same-commit local feed. Public restore has not run; the observed Hub release is older than the tested candidate minimum. No version, licence, runtime, release, live payment or distribution setting change. Require actual published-source and final approved artifact evidence separately.
+
+## INQ-09F — coordinated Starter Kit release validation
+
+Extend the package-only matrix with the Starter Kit-first installation order on a separate
+owned database in addition to simultaneous installation. Verify the native Contact Form
+and optional Inqivo Form Block Grid schema; no original catalogue entries disappear,
+no duplicates arise, and migrated fixture data survives removal/reinstall. Require both
+U17/U18 full Starter Kit QA jobs in the coordinated workflow, as well as all four
+package-host jobs and the existing Inqivo/browser/migration/architecture gates. The
+[RC1 coordinated release gate](RC1-PREPARATION.md#4-coordinated-starter-kit--hub--inqivo-release-gate)
+also requires an actual prior-release Starter Kit content-upgrade rehearsal, exact
+published Shared/Hub dependencies and final approved artifact acceptance. The
+added gates must run and pass; no CI or production acceptance is implied by their implementation.
+
 ### Order to finish V1 (owner acceptance record)
 
 1. **Automated internal release gates:** latest unit/architecture, migration, browser and

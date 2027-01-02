@@ -26,7 +26,7 @@ These are **candidate validation bounds**, not a promise about released dependen
 Normal Inqivo packing stays disabled. The isolated internal pack property is required and
 only the current alpha/17 build is accepted.
 
-Each host restores with package-source mapping (all UMBFY packages from the disposable
+Each host in the default internal mode restores with package-source mapping (all UMBFY packages from the disposable
 feed), a fresh package cache and no project references. It publishes, boots, checks the
 registry, compiled Razor form view, real static files, anonymous management denial and
 all migration tables plus the final checkpoint. Both standalone and Starter Kit coexistence
@@ -36,6 +36,20 @@ and fresh package reinstall. The SQL Server case exclusively starts its own 2022
 on a dynamically allocated numeric loopback port, with random credentials and generated
 database names; no external connection setting is accepted. The test waits for native
 unattended migration completion before proceeding.
+
+For the joint release, retain the simultaneous clean coexistence install and additionally
+provision a distinct Starter Kit + Hub-only database and key ring. Assert the native
+Contact Form content/settings identities and single Block Grid entry, no Inqivo table,
+optional element, picker or grid entry. Install Inqivo into that same database with the
+same key ring using the independently published package-only host: assert the optional
+content/settings/picker identities, one Inqivo grid entry, matching cold catalogue and
+all original entries. Check the existing site again after removing and reinstalling Inqivo,
+with exact synthetic rows retained. Separate physical application folders isolate local
+site caches; package removal may retain native optional schema. The cold coexistence
+restart/recovery also verifies the native grid catalogue. No new route exists in a
+shipped package; the schema read endpoint is disposable loopback-only. These checks
+validate native schema and data retention, not a full previous-version Starter Kit
+content upgrade or real authenticated browser journey.
 
 Once a new host has stopped, create synthetic relational migration-fixture records for
 form, version, nonempty submission, consent, contact, lead and source association. Verify
@@ -51,6 +65,15 @@ No node/npm tooling is needed by the consumer itself.
 CI logs only check outcomes and ordinary build output; no package, symbol, consumer
 database, key ring, host log or cache is uploaded. The temporary directory is removed
 on normal completion or failure. Never copy the internal package to an external feed.
+For the manual **published-dependency** variant, use `--dependency-source published` on
+all four channel/provider commands only after the exact Shared and Hub 1.2.0 exist on
+nuget.org. It deliberately does not pack local Shared/Hub, maps those exact package IDs
+to nuget.org, uses a fresh consumer cache without the existing HTTP cache or fallback
+folders, and verifies the restore graph and recorded package source. Inqivo and optional
+Starter Kit remain the internal checkout candidates. This mode is not enabled by default
+in CI and does not publish anything. See [RC1 preparation](RC1-PREPARATION.md) for the
+commands, observed dependency availability and remaining distribution gates.
+
 Actual CI results for all four jobs, authenticated populated-record browser acceptance,
 real Sandbox payment lifecycle, actual production-like deployment and a reviewed
 commercial/distribution decision remain required before any RC or public publication.
