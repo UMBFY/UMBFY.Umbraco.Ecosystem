@@ -92,15 +92,40 @@ def inspect_package(path, umbraco_range):
                         or "/node_modules/" in n.lower() or "/client/" in n.lower()
                         for n in names), "Unexpected source, lock, debug, key or client input in package.")
         for asset in FILES:
-            matches = [n for n in names if n.startswith("staticwebassets/") and
-                       n.endswith(ASSETS + asset)]
-            require(len(matches) == 1 and archive.getinfo(matches[0]).file_size > 0,
-                    f"Missing or empty static asset: {asset}")
+            entry = "staticwebassets/" + ASSETS + asset
+            require(names.count(entry) == 1 and archive.getinfo(entry).file_size > 0,
+                    f"Missing or empty static asset: {entry} "
+                    f"({sum(n.startswith('staticwebassets/') for n in names)} static web asset entries)")
+
             if asset == "umbraco-package.json":
-                manifest = json.loads(archive.read(matches[0]))
+                manifest = json.loads(archive.read(entry))
                 require(manifest["id"] == INQIVO and manifest["version"] == VERSION and
                         any(e.get("js") == "/" + ASSETS + FILES[1] for e in manifest["extensions"]),
                         "Incorrect manifest identity, version or bundle.")
+
+
+def pack_projects(feed, versions):
+    # The SDK evaluates the wwwroot Content glob when each project is loaded.
+    # Emitting Vite assets from a build target is too late for a cold pack.
+    # Follow Pack-Extension.ps1: build every frontend before the first pack
+    # (including transitive Hub), then keep those files stable during MSBuild.
+    for package in (HUB, STARTER, INQIVO):
+        directory = project(package).parent
+        workspace = json.loads((directory / "Client/package.json").read_text(encoding="utf-8"))["name"]
+        run(["npm", "run", "build", "--workspace", workspace])
+        assets = directory / "wwwroot/App_Plugins" / ("UMBFY." + package.removeprefix(PREFIX))
+        required = FILES if package == INQIVO else ("umbraco-package.json",)
+        for name in required:
+            asset = assets / name
+            require(asset.is_file() and asset.stat().st_size > 0,
+                    f"Frontend build did not generate {package}/{name}.")
+    for package, version in versions.items():
+        args = ["dotnet", "pack", str(project(package)), "-c", "Release", "-o", str(feed),
+                "-p:UmbracoChannel=17", "-p:SkipClientBuild=true"]
+        if package == INQIVO:
+            args.append("-p:InqivoInternalPackageValidation=true")
+        run(args)
+        require(pack_file(feed, package, version).is_file(), f"Missing local package {package}.")
 
 
 def pack(feed):
@@ -127,13 +152,7 @@ def pack(feed):
                 "MSBuild internal-only package guard did not reject the invalid request.")
     lower = ET.parse(ROOT / "Directory.Build.props").findtext(".//Umbraco17HostVersion")
     umbraco_range = f"[{lower},19.0.0)"
-    for package, version in versions.items():
-        args = ["dotnet", "pack", str(project(package)), "-c", "Release", "-o", str(feed),
-                "-p:UmbracoChannel=17"]
-        if package == INQIVO:
-            args.append("-p:InqivoInternalPackageValidation=true")
-        run(args)
-        require(pack_file(feed, package, version).is_file(), f"Missing local package {package}.")
+    pack_projects(feed, versions)
     # Match the repository's existing dependency-rewrite convention, but only in the disposable feed.
     rewrite = [sys.executable, str(ROOT / "scripts/rewrite-nupkg-shared-range.py")]
     for package in (HUB, STARTER, INQIVO):

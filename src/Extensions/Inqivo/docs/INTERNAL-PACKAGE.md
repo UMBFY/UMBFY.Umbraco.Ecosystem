@@ -16,7 +16,7 @@ python3 scripts/validation/InqivoPackagedHost/validate.py --channel 18
 ```
 
 The gate creates a disposable feed outside the source tree, builds Shared, Hub, Starter Kit
-and Inqivo from the same checkout on the pinned Umbraco 17 host, and restricts the candidate
+and Inqivo from the same checkout on the pinned Umbraco 17 host. It builds every Vite frontend before MSBuild evaluates wwwroot, then disables duplicate client builds during pack, and restricts the candidate
 to current Shared/Hub 1.2.0 minimums and the tested Umbraco 17 host pin through 18.
 It rewrites only temporary nuspecs using the repository's existing range helper.
 These are **candidate validation bounds**, not a promise about released dependencies.
