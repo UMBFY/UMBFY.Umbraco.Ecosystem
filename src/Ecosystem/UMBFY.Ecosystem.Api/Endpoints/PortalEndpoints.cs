@@ -49,6 +49,8 @@ public static class PortalEndpoints
 
         orgs.MapPost("/{orgId:guid}/checkout", CreateCheckoutAsync);
         orgs.MapPost("/{orgId:guid}/checkout/{checkoutSessionId:guid}/complete-test", CompleteTestCheckoutAsync);
+        orgs.MapGet("/{orgId:guid}/purchases", ListPurchasesAsync);
+        orgs.MapGet("/{orgId:guid}/purchases/{purchaseId:guid}", GetPurchaseAsync);
         orgs.MapGet("/{orgId:guid}/subscriptions", ListSubscriptionsAsync);
         orgs.MapGet("/{orgId:guid}/subscriptions/{subscriptionId:guid}", GetSubscriptionAsync);
         orgs.MapPost("/{orgId:guid}/subscriptions/{subscriptionId:guid}/cancel", CancelSubscriptionAsync);
@@ -968,6 +970,34 @@ public static class PortalEndpoints
         {
             return Results.BadRequest(new { error = ex.Message });
         }
+    }
+
+    private static async Task<IResult> ListPurchasesAsync(
+        Guid orgId, int? skip, int? take, HttpContext httpContext,
+        IPurchaseReadService purchases, CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        PurchasePageDto? result = await purchases.ListByOrganizationAsync(userId, orgId,
+            skip ?? 0, take ?? 50, cancellationToken).ConfigureAwait(false);
+        return result is null ? Results.StatusCode(StatusCodes.Status403Forbidden) : Results.Ok(result);
+    }
+
+    private static async Task<IResult> GetPurchaseAsync(
+        Guid orgId, Guid purchaseId, HttpContext httpContext,
+        IPurchaseReadService purchases, CancellationToken cancellationToken)
+    {
+        if (!httpContext.TryGetPortalUserId(out Guid userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        PurchaseDetailDto? result = await purchases.GetByOrganizationAsync(userId, orgId, purchaseId,
+            cancellationToken).ConfigureAwait(false);
+        return result is null ? Results.NotFound() : Results.Ok(result);
     }
 
     private static async Task<IResult> ListSubscriptionsAsync(

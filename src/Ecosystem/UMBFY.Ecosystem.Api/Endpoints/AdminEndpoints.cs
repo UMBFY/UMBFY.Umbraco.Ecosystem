@@ -84,6 +84,8 @@ public static class AdminEndpoints
         finance.MapPost("/subscriptions/reconcile", ReconcileSubscriptionsAsync);
         finance.MapPost("/licenses/{id:guid}/reconcile", ReconcileLicenseAsync);
         finance.MapGet("/finance/overview", GetFinanceOverviewAsync);
+        finance.MapGet("/finance/purchases", ListFinancePurchasesAsync);
+        finance.MapGet("/finance/purchases/{id:guid}", GetFinancePurchaseAsync);
         finance.MapGet("/finance/invoices", ListFinanceInvoicesAsync);
         finance.MapGet("/finance/invoices/{id:guid}", GetFinanceInvoiceAsync);
         finance.MapGet("/finance/payments", ListFinancePaymentsAsync);
@@ -1600,6 +1602,21 @@ public static class AdminEndpoints
     {
         AdminFinanceOverviewDto dto = await finance.GetOverviewAsync(cancellationToken).ConfigureAwait(false);
         return Results.Ok(dto);
+    }
+
+    private static async Task<IResult> ListFinancePurchasesAsync(
+        int? skip, int? take, IPurchaseReadService purchases, CancellationToken cancellationToken)
+    {
+        PurchasePageDto page = await purchases.ListForFinanceAsync(skip ?? 0, take ?? 50, cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(page);
+    }
+
+    private static async Task<IResult> GetFinancePurchaseAsync(
+        Guid id, IPurchaseReadService purchases, CancellationToken cancellationToken)
+    {
+        AdminPurchaseDetailDto? dto = await purchases.GetForFinanceAsync(id, cancellationToken).ConfigureAwait(false);
+        return dto is null ? Results.NotFound() : Results.Ok(dto);
     }
 
     private static async Task<IResult> ListFinanceInvoicesAsync(

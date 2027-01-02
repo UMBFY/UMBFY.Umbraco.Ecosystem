@@ -91,7 +91,10 @@ else
             <h2 id="purchases-heading">One-time licences</h2>
             <p class="muted small-print">Confirmed purchases and their current access status. Pending checkouts appear here only after payment is verified.</p>
         </div>
-        <a class="btn btn-secondary btn-sm" asp-page="/Billing/Invoices">Invoices</a>
+        <div class="btn-row">
+            <a class="btn btn-secondary btn-sm" asp-page="/Purchases/Index">Purchase history</a>
+            <a class="btn btn-secondary btn-sm" asp-page="/Billing/Invoices">Invoices</a>
+        </div>
     </div>
     @if (Model.PurchasedLicenses.Count == 0)
     {

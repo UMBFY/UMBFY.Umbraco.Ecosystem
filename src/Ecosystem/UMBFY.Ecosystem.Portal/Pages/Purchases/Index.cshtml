@@ -1,0 +1,62 @@
+@page "/purchases"
+@model UMBFY.Ecosystem.Portal.Pages.Purchases.IndexModel
+@{
+    ViewData["Title"] = "Purchase history";
+}
+
+<a class="back-link" asp-page="/Subscriptions/Index"><ui-icon name="arrow-left" /> Plans and purchases</a>
+<div class="page-header">
+    <div>
+        <h1>Purchase history</h1>
+        <p>One-time licence purchases, including checkouts awaiting confirmation.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-secondary btn-sm" asp-page="/Billing/Invoices">Invoices</a>
+        <a class="btn btn-primary btn-sm" asp-page="/Products/Index">Browse products</a>
+    </div>
+</div>
+
+@if (Model.HasError)
+{
+    <partial name="_ErrorState" model="Model.ErrorMessage" />
+}
+else
+{
+    <div class="panel panel-flush">
+        @if (Model.Purchases.Items.Count == 0)
+        {
+            <ui-empty icon="key" title="No purchases on this page" message="One-time purchase attempts will appear here." />
+        }
+        else
+        {
+            <div class="list-meta"><span>@Model.Purchases.Items.Count purchase(s)</span></div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead><tr><th scope="col">Product and plan</th><th scope="col">Status</th><th scope="col">Started</th><th scope="col">Purchased</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var purchase in Model.Purchases.Items)
+                        {
+                            <tr>
+                                <td><strong>@purchase.ProductName</strong><span class="cell-sub">@purchase.PlanName</span></td>
+                                <td><ui-status value="@purchase.Status" /></td>
+                                <td>@purchase.CreatedUtc.ToString("d MMM yyyy")</td>
+                                <td>@(purchase.PurchasedUtc?.ToString("d MMM yyyy") ?? "—")</td>
+                                <td><a class="btn btn-ghost btn-sm" asp-page="./Details" asp-route-id="@purchase.Id">Details</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+    <div class="form-actions">
+        @if (Model.Skip > 0)
+        {
+            <a class="btn btn-secondary btn-sm" asp-route-skip="@(Math.Max(0, Model.Skip - UMBFY.Ecosystem.Portal.Pages.Purchases.IndexModel.PageSize))">Previous</a>
+        }
+        @if (Model.Purchases.HasMore)
+        {
+            <a class="btn btn-secondary btn-sm" asp-route-skip="@(Model.Skip + UMBFY.Ecosystem.Portal.Pages.Purchases.IndexModel.PageSize)">Next</a>
+        }
+    </div>
+}

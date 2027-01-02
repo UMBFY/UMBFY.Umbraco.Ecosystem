@@ -123,6 +123,7 @@ public static class EcosystemInfrastructureExtensions
         services.AddScoped<ICheckoutService, CheckoutService>();
         services.AddScoped<IPaymentWebhookService, PaymentWebhookService>();
         services.AddScoped<ISubscriptionService, SubscriptionService>();
+        services.AddScoped<IPurchaseReadService, PurchaseReadService>();
         services.AddScoped<IEntitlementService, EntitlementService>();
         services.AddScoped<ILicenseIssuanceService, LicenseIssuanceService>();
         services.AddScoped<IEntitlementAutoAssignmentService, EntitlementAutoAssignmentService>();

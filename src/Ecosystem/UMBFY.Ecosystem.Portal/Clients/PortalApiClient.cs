@@ -109,6 +109,12 @@ public interface IPortalApiClient
         Guid checkoutSessionId,
         CancellationToken cancellationToken = default);
 
+    Task<PortalPurchasePageDto?> ListPurchasesAsync(Guid organizationId, int skip, int take,
+        CancellationToken cancellationToken = default);
+
+    Task<PortalPurchaseDetailDto?> GetPurchaseAsync(Guid organizationId, Guid purchaseId,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<PortalSubscriptionDto>> ListSubscriptionsAsync(
         Guid organizationId,
         CancellationToken cancellationToken = default);
@@ -429,6 +435,14 @@ public sealed class PortalApiClient : IPortalApiClient
                 new { },
                 cancellationToken)
             .ConfigureAwait(false);
+
+    public Task<PortalPurchasePageDto?> ListPurchasesAsync(Guid organizationId, int skip, int take,
+        CancellationToken cancellationToken = default) =>
+        GetAsync<PortalPurchasePageDto>($"api/portal/v1/organizations/{organizationId:D}/purchases?skip={skip}&take={take}", cancellationToken);
+
+    public Task<PortalPurchaseDetailDto?> GetPurchaseAsync(Guid organizationId, Guid purchaseId,
+        CancellationToken cancellationToken = default) =>
+        GetAsync<PortalPurchaseDetailDto>($"api/portal/v1/organizations/{organizationId:D}/purchases/{purchaseId:D}", cancellationToken);
 
     public Task<IReadOnlyList<PortalSubscriptionDto>> ListSubscriptionsAsync(
         Guid organizationId,

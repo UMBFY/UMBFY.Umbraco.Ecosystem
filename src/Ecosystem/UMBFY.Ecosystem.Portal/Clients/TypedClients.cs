@@ -288,6 +288,12 @@ public interface ICommerceClient
         Guid checkoutSessionId,
         CancellationToken cancellationToken = default);
 
+    Task<PortalPurchasePageDto?> ListPurchasesAsync(Guid organizationId, int skip, int take,
+        CancellationToken cancellationToken = default);
+
+    Task<PortalPurchaseDetailDto?> GetPurchaseAsync(Guid organizationId, Guid purchaseId,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<PortalSubscriptionDto>> ListSubscriptionsAsync(
         Guid organizationId,
         CancellationToken cancellationToken = default);
@@ -342,6 +348,14 @@ public sealed class CommerceClient(IPortalApiClient api) : ICommerceClient
         Guid checkoutSessionId,
         CancellationToken cancellationToken = default) =>
         api.CompleteTestCheckoutAsync(organizationId, checkoutSessionId, cancellationToken);
+
+    public Task<PortalPurchasePageDto?> ListPurchasesAsync(Guid organizationId, int skip, int take,
+        CancellationToken cancellationToken = default) =>
+        api.ListPurchasesAsync(organizationId, skip, take, cancellationToken);
+
+    public Task<PortalPurchaseDetailDto?> GetPurchaseAsync(Guid organizationId, Guid purchaseId,
+        CancellationToken cancellationToken = default) =>
+        api.GetPurchaseAsync(organizationId, purchaseId, cancellationToken);
 
     public Task<IReadOnlyList<PortalSubscriptionDto>> ListSubscriptionsAsync(
         Guid organizationId,
