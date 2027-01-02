@@ -4,7 +4,7 @@ Owner direction (1 January 2027): Free and Pro; unrestricted local development; 
 
 ## Capability catalogue
 
-One package identity and one catalogue for both billing models. INQ-09D.1 implements the package catalogue and typed entitlement evaluation and gates Analytics; INQ-09D.2 adds the scheduled workflow execution gate. The tested [candidate catalogue](UMBFY.Umbraco.Inqivo.capabilities.json) stays in the package documentation until the platform integration is reviewed: the current embedded platform catalogue automatically exposes offline licence-key issuance for catalogued products, while Inqivo currently resolves only Hub-connected licences. Do not advertise or issue unsupported offline keys. The product remains a non-packable preview until all enforcement and distribution gates pass.
+One package identity and one catalogue for both billing models. INQ-09D.1 implements the package catalogue and typed entitlement evaluation and gates Analytics; INQ-09D.2 adds the scheduled workflow execution gate. INQ-09E.3 integrates the tested [capability catalogue](UMBFY.Umbraco.Inqivo.capabilities.json) into the platform. Owner-approved V1 policy is Hub-connected only for both subscription and one-time perpetual usage; downloadable signed offline keys are explicitly excluded from listing and issuance. A bounded, usable Hub cache remains supported. This is catalogue and issuance eligibility code, not creation of a live product, plan or price. The product remains a non-packable preview until all enforcement and distribution gates pass.
 
 | Stable key | Free | Pro | Current enforcement |
 | --- | --- | --- | --- |
@@ -19,7 +19,7 @@ One package identity and one catalogue for both billing models. INQ-09D.1 implem
 | inqivo.webhooks | No | Yes | Worker, designer and diagnostics enforced |
 | inqivo.analytics | No | Yes | Server-side analytics access and query gate |
 
-Pro includes all paid keys. When the catalogue is integrated, portal plans must explicitly include the paid keys; null/empty capability lists grant only Free in Inqivo. Unknown keys, wildcard grants, unknown states and other package identities grant no paid access. The runtime does not infer a commercial tier from a display name, payment method or maintenance date.
+Pro includes all paid keys. Both active paid billing types require every paid key explicitly; configure them on a draft before activation or use Admin quick setup for a whole-package Pro plan. Active Free plans cannot contain paid keys. A missing/null/empty capability list grants only Free in Inqivo, including in portal capability comparisons. The offline licence-key allowlist is independent of catalogue presence. Unknown keys, wildcard grants, unknown states and other package identities grant no paid access. The runtime does not infer a commercial tier from a display name, payment method or maintenance date.
 
 The shared Hub licence context provides the installation's current usable entitlement. Expiry of a cached entitlement is checked again locally against ValidUntil, including stale grace results whose validity date is past. The existing bounded offline cache can supply a usable, unexpired licence; unavailability with no usable licence falls back to Free. An active perpetual licence has no usage expiry; any update/support window is separate and must not be mapped to the usage expiry. Purchase fulfillment, maintenance/version eligibility, activation limits, pricing and any production catalogue publication remain separate decisions and implementation work.
 
@@ -69,5 +69,5 @@ For an interactive Development environment with no configured application URL, a
 ## Remaining enforcement before release
 
 - UI: reflect server decisions with clear Free/Pro messaging; never depend on UI hiding for data access. Recheck renewed entitlements and prove historical data is visible again.
-- Ecosystem checkout: current shared billing type supports PerpetualPurchase, but subscription checkout is not proof of one-time payment fulfillment. Separate reviewed purchase, assignment, refund/revocation and perpetual licence issuance tests are required. No new payment provider or commercial settings in this slice.
+- Ecosystem checkout: shared subscription and perpetual purchase paths have been integrated; the catalogue supports both. Actual isolated Sandbox purchase, renewal/expiry, assignment, replay and refund/revocation acceptance with real installation entitlement transitions is still required. No live product or production pricing is configured by this slice.
 - Validation: unit tests cover known/unknown host, local development without Hub, plan expiry, missing/null/empty capabilities, other products, unavailable Hub, catalogue parity and Analytics denial/no-stage-query/renewal. Complete browser and real host verification for Production-like Free, active, expired and renewed plans before V1 packaging. No release or publication authorization.

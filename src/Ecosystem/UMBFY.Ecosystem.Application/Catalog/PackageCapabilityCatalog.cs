@@ -16,13 +16,32 @@ public static class PackageCapabilityCatalog
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly Lazy<IReadOnlyDictionary<string, IReadOnlyList<AdminCapabilityOptionDto>>> Catalogs = new(Load);
 
-    /// <summary>
-    /// The package ids that ship a catalogue, in order. Only a product whose package id appears here
-    /// can back an offline licence key, so the operator UI names them rather than leaving someone to
-    /// guess why their plan is not offered.
-    /// </summary>
+    private const string InqivoPackageId = "UMBFY.Umbraco.Inqivo";
+
+    // Shipping a catalogue is necessary, but never sufficient, to support downloadable keys.
+    // New packages must opt in only after implementing and reviewing local signature verification.
+    private static readonly HashSet<string> OfflineKeyPackages = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "UMBFY.Umbraco.ContentStudio",
+        "UMBFY.Umbraco.SiteTransfer",
+        "UMBFY.Umbraco.StarterKit",
+    };
+
+    /// <summary>The package ids that ship a catalogue, in order.</summary>
     public static IReadOnlyList<string> PackageIds =>
         Catalogs.Value.Keys.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>The catalogued packages that can issue downloadable offline licence keys.</summary>
+    public static IReadOnlyList<string> OfflineKeyPackageIds =>
+        PackageIds.Where(SupportsOfflineKeys).ToList();
+
+    /// <summary>Whether downloadable offline keys are supported by this package.</summary>
+    public static bool SupportsOfflineKeys(string? packageId) =>
+        packageId is not null && OfflineKeyPackages.Contains(packageId.Trim()) && For(packageId).Count > 0;
+
+    /// <summary>Whether a null capability list means Free rather than every paid feature.</summary>
+    public static bool RequiresExplicitCapabilities(string? packageId) =>
+        string.Equals(packageId?.Trim(), InqivoPackageId, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The features of a package, or an empty list for packages without a catalogue.</summary>
     public static IReadOnlyList<AdminCapabilityOptionDto> For(string? packageId) =>

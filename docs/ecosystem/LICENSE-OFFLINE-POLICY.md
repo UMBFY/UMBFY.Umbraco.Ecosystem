@@ -41,7 +41,8 @@ Rules:
 A plan can include only some of a package's features (Admin › Commerce › Plans › **Features included**):
 
 - **Every feature of the product** (default, and every plan created before this setting): the licence carries no
-  capability list, and the package licenses everything.
+  capability list, and legacy unrestricted packages license everything. Inqivo is the exception: null/empty
+  lists grant only Free; both active Pro billing types must specify all paid keys.
 - **Only the ticked features:** the licence carries their keys:
   - `InstallationLicenseDto.Capabilities` in the portal API;
   - `UmbfyInstallationLicenseDto.Capabilities` in Shared;
@@ -91,6 +92,11 @@ A plan can limit how many of something a website gets **in total**, not per mont
   the licence, not new units of a limited plan. Plans without the limit do not need the connection.
 
 ## Offline licence keys
+
+A capability catalogue does not itself authorize downloadable key issuance. The explicit allowlist
+is Starter Kit, Site Transfer and Content Studio. Inqivo V1 is Hub-connected only (subscription
+or perpetual), with the existing bounded Hub cache; it is not offered for downloadable key issuance
+and direct issue requests are rejected.
 
 Sites that cannot reach the Ecosystem API (air-gapped, or no portal subscription) use a signed, domain-bound key
 issued in **UMBFY Admin › Licence keys**. The package validates the key locally against public keys it ships, so it

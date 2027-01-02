@@ -195,11 +195,12 @@ public sealed class AdminCatalogManagementService : IAdminCatalogManagementServi
             ? BillingType.Subscription
             : BillingType.PerpetualPurchase;
 
-        // Restricting to selected features is validated against the package's own catalogue, so a
-        // typo cannot produce a plan that grants nothing. An empty list licenses the whole package.
+        // Selected features are validated against the package's own catalogue. Inqivo paid
+        // plans must explicitly include Pro keys; an omitted list never grants paid access.
         string? capabilitiesJson = request.Capabilities is { Count: > 0 }
             ? SerializeCapabilities(request.Capabilities, PackageCapabilityCatalog.For(TrimOrNull(request.PackageId)))
             : null;
+        ValidateExplicitPlanCapabilities(request.PackageId, billingType, capabilitiesJson);
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
         var product = new Product
@@ -343,9 +344,23 @@ public sealed class AdminCatalogManagementService : IAdminCatalogManagementServi
             .ConfigureAwait(false)
             ?? throw new InvalidOperationException("Product not found.");
 
+        string? packageId = TrimOrNull(request.PackageId);
+        if (PackageCapabilityCatalog.RequiresExplicitCapabilities(packageId))
+        {
+            // Changing the package identity cannot bypass the active plan's capability contract.
+            List<ProductPlan> activePlans = await _db.ProductPlans.AsNoTracking()
+                .Where(x => x.ProductId == productId && (x.Status == ProductPlanStatus.Active
+                    || (x.IsActive && x.Status != ProductPlanStatus.Retired)))
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+            foreach (ProductPlan activePlan in activePlans)
+            {
+                ValidateExplicitPlanCapabilities(packageId, activePlan.BillingType, activePlan.CapabilitiesJson);
+            }
+        }
+
         product.Name = RequireName(request.Name);
         product.Description = TrimOrNull(request.Description);
-        product.PackageId = TrimOrNull(request.PackageId);
+        product.PackageId = packageId;
         product.DocumentationUrl = TrimOrNull(request.DocumentationUrl);
         product.IconUrl = TrimOrNull(request.IconUrl);
         product.SortOrder = request.SortOrder;
@@ -607,9 +622,15 @@ public sealed class AdminCatalogManagementService : IAdminCatalogManagementServi
 
         Product? product = await _db.Products.AsNoTracking().FirstOrDefaultAsync(x => x.Id == plan.ProductId, cancellationToken)
             .ConfigureAwait(false);
-        plan.CapabilitiesJson = request.Restrict
+        string? capabilitiesJson = request.Restrict
             ? SerializeCapabilities(request.Capabilities, PackageCapabilityCatalog.For(product?.PackageId))
             : null;
+        if (plan.Status == ProductPlanStatus.Active || plan.IsActive)
+        {
+            ValidateExplicitPlanCapabilities(product?.PackageId, plan.BillingType, capabilitiesJson);
+        }
+
+        plan.CapabilitiesJson = capabilitiesJson;
         plan.UpdatedUtc = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await AuditAsync(
@@ -684,6 +705,8 @@ public sealed class AdminCatalogManagementService : IAdminCatalogManagementServi
         {
             throw new InvalidOperationException("Installation limit and trial days must be non-negative.");
         }
+
+        ValidateExplicitPlanCapabilities(product.PackageId, plan.BillingType, plan.CapabilitiesJson);
 
         if (!plan.RequiresManualProvisioning
             && plan.BillingType is BillingType.Subscription or BillingType.PerpetualPurchase)
@@ -1372,7 +1395,9 @@ public sealed class AdminCatalogManagementService : IAdminCatalogManagementServi
         Status = ResolvePlanStatus(plan),
         RequiresManualProvisioning = plan.RequiresManualProvisioning,
         Features = DeserializeFeatures(plan.FeaturesJson),
-        Capabilities = DeserializeCapabilities(plan.CapabilitiesJson),
+        Capabilities = DeserializeCapabilities(plan.CapabilitiesJson)
+            ?? (PackageCapabilityCatalog.RequiresExplicitCapabilities(product?.PackageId) ? [] : null),
+        RequiresExplicitCapabilities = PackageCapabilityCatalog.RequiresExplicitCapabilities(product?.PackageId),
         CapabilityCatalog = PackageCapabilityCatalog.For(product?.PackageId),
         Allowances = AllowanceRules.Parse(plan.AllowancesJson)
             .Select(x => new AdminPlanAllowanceDto { Key = x.Key, Limit = x.Value })
@@ -1570,6 +1595,33 @@ public sealed class AdminCatalogManagementService : IAdminCatalogManagementServi
             .Take(32)
             .ToList();
         return cleaned.Count == 0 ? null : JsonSerializer.Serialize(cleaned);
+    }
+
+    private static void ValidateExplicitPlanCapabilities(string? packageId, BillingType billingType, string? capabilitiesJson)
+    {
+        if (!PackageCapabilityCatalog.RequiresExplicitCapabilities(packageId))
+        {
+            return;
+        }
+
+        HashSet<string> chosen = new(DeserializeCapabilities(capabilitiesJson) ?? [], StringComparer.OrdinalIgnoreCase);
+        if (billingType == BillingType.Free)
+        {
+            if (chosen.Count > 0)
+            {
+                throw new ArgumentException("Inqivo Free plans cannot include paid capabilities.");
+            }
+
+            return;
+        }
+
+        // Both billing models sell the same Pro feature set in V1. Do not silently expand null,
+        // empty, partial or foreign lists into paid access.
+        string[] paid = PackageCapabilityCatalog.For(packageId).Where(c => !c.Core).Select(c => c.Key).ToArray();
+        if (paid.Length == 0 || !chosen.SetEquals(paid))
+        {
+            throw new ArgumentException("Inqivo Pro plans must explicitly select every paid capability (CRM, advanced workflows, webhooks and analytics).");
+        }
     }
 
     /// <summary>

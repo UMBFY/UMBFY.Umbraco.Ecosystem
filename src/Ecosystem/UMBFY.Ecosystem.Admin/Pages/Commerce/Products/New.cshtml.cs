@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using UMBFY.Ecosystem.Admin.Clients;
 using UMBFY.Ecosystem.Admin.Security;
+using UMBFY.Ecosystem.Application.Catalog;
 using UMBFY.Ecosystem.Application.Contracts;
 
 namespace UMBFY.Ecosystem.Admin.Pages.Commerce.Products;
@@ -155,6 +156,11 @@ public class NewModel : PageModel
                         Currency = invoiced ? null : Currency.Trim(),
                         BillingInterval = invoiced ? null : BillingInterval.Trim(),
                         TrialDays = TrialDays,
+                        // This form creates a whole-package paid plan; Inqivo represents Pro
+                        // with explicit keys, not the legacy unrestricted null value.
+                        Capabilities = PackageCapabilityCatalog.RequiresExplicitCapabilities(ResolvedPackageId)
+                            ? PackageCapabilityCatalog.For(ResolvedPackageId).Where(c => !c.Core).Select(c => c.Key).ToArray()
+                            : null,
                     },
                     cancellationToken)
                 .ConfigureAwait(false);

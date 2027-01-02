@@ -152,6 +152,43 @@ public sealed class AdminLicenceKeyApiTests : IClassFixture<LicenceSigningApiFac
             result.Payload!.Capabilities);
     }
 
+    [Theory]
+    [InlineData(BillingType.Subscription)]
+    [InlineData(BillingType.PerpetualPurchase)]
+    public async Task Inqivo_Hub_Only_Plans_Are_Not_Offered_And_Cannot_Issue_Offline_Keys(BillingType billingType)
+    {
+        Guid planId = await SeedPlanAsync("UMBFY.Umbraco.Inqivo", "Inqivo Pro", billingType);
+        Guid starterKitId = await SeedStarterKitPlanAsync();
+        Guid siteTransferId = await SeedPlanAsync("UMBFY.Umbraco.SiteTransfer", "Site Transfer");
+        Guid contentStudioId = await SeedPlanAsync("UMBFY.Umbraco.ContentStudio", "Content Studio");
+        using HttpClient admin = await LoginAsync();
+
+        using HttpResponseMessage listing = await admin.GetAsync("/api/admin/v1/licence-keys");
+        Assert.Equal(HttpStatusCode.OK, listing.StatusCode);
+        using JsonDocument doc = JsonDocument.Parse(await listing.Content.ReadAsStringAsync());
+        Assert.True(doc.RootElement.GetProperty("canIssue").GetBoolean());
+        string[] packageIds = doc.RootElement.GetProperty("catalogPackageIds").EnumerateArray().Select(p => p.GetString()!).ToArray();
+        Assert.Equal(["UMBFY.Umbraco.ContentStudio", "UMBFY.Umbraco.SiteTransfer", "UMBFY.Umbraco.StarterKit"], packageIds);
+        Guid[] planIds = doc.RootElement.GetProperty("plans").EnumerateArray().Select(p => p.GetProperty("planId").GetGuid()).ToArray();
+        Assert.DoesNotContain(planId, planIds);
+        Assert.Contains(starterKitId, planIds);
+        Assert.Contains(siteTransferId, planIds);
+        Assert.Contains(contentStudioId, planIds);
+
+        using HttpResponseMessage attempt = await admin.PostAsJsonAsync("/api/admin/v1/licence-keys", new
+        {
+            planId,
+            domains = new[] { "contoso.com" },
+            expiresUtc = DateTimeOffset.UtcNow.AddYears(1),
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, attempt.StatusCode);
+        Assert.Contains("does not support downloadable offline licence keys", await attempt.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        using IServiceScope scope = _factory.Services.CreateScope();
+        EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+        Assert.False(await db.IssuedLicenceKeys.AnyAsync(x => x.PlanId == planId));
+    }
+
     [Fact]
     public async Task Issuing_Rejects_Development_Hosts_And_Products_Without_A_Feature_Catalogue()
     {
@@ -195,7 +232,7 @@ public sealed class AdminLicenceKeyApiTests : IClassFixture<LicenceSigningApiFac
 
     private Task<Guid> SeedStarterKitPlanAsync() => SeedPlanAsync("UMBFY.Umbraco.StarterKit", "Starter Kit");
 
-    private async Task<Guid> SeedPlanAsync(string packageId, string name)
+    private async Task<Guid> SeedPlanAsync(string packageId, string name, BillingType billingType = BillingType.Subscription)
     {
         using IServiceScope scope = _factory.Services.CreateScope();
         EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
@@ -217,7 +254,12 @@ public sealed class AdminLicenceKeyApiTests : IClassFixture<LicenceSigningApiFac
             ProductId = product.Id,
             Code = "business",
             Name = "Business",
-            EntitlementType = "Subscription",
+            EntitlementType = billingType.ToString(),
+            BillingType = billingType,
+            BillingInterval = billingType == BillingType.PerpetualPurchase ? BillingInterval.None : BillingInterval.Monthly,
+            CapabilitiesJson = packageId == "UMBFY.Umbraco.Inqivo"
+                ? """["inqivo.crm","inqivo.advanced-workflows","inqivo.webhooks","inqivo.analytics"]"""
+                : null,
             InstallationLimit = 2,
             AllowancesJson = """{"test.pages":20}""",
             Status = ProductPlanStatus.Active,

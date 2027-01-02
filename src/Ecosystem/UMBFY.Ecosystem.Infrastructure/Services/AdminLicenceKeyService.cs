@@ -52,7 +52,7 @@ public sealed class AdminLicenceKeyService : IAdminLicenceKeyService
         foreach (var row in plans)
         {
             IReadOnlyList<AdminCapabilityOptionDto> catalog = PackageCapabilityCatalog.For(row.product.PackageId);
-            if (catalog.Count == 0 || row.plan.BillingType == BillingType.Free)
+            if (!PackageCapabilityCatalog.SupportsOfflineKeys(row.product.PackageId) || row.plan.BillingType == BillingType.Free)
             {
                 continue; // offline keys are for paid plans of products that license features per plan
             }
@@ -83,7 +83,7 @@ public sealed class AdminLicenceKeyService : IAdminLicenceKeyService
             KeyId = _signer.Signer?.KeyId,
             SignerDescription = _signer.Description,
             Plans = options,
-            CatalogPackageIds = PackageCapabilityCatalog.PackageIds,
+            CatalogPackageIds = PackageCapabilityCatalog.OfflineKeyPackageIds,
             Issued = await MapAsync(issued, cancellationToken).ConfigureAwait(false),
         };
     }
@@ -95,7 +95,6 @@ public sealed class AdminLicenceKeyService : IAdminLicenceKeyService
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        IUmbfyLicenseSigner signer = _signer.Signer ?? throw new InvalidOperationException(_signer.Problem ?? "Licence signing is not configured.");
 
         ProductPlan plan = await _db.ProductPlans.AsNoTracking().FirstOrDefaultAsync(p => p.Id == request.PlanId, cancellationToken).ConfigureAwait(false)
                            ?? throw new ArgumentException("Choose a plan.", nameof(request));
@@ -106,10 +105,12 @@ public sealed class AdminLicenceKeyService : IAdminLicenceKeyService
         }
 
         IReadOnlyList<AdminCapabilityOptionDto> catalog = PackageCapabilityCatalog.For(product.PackageId);
-        if (catalog.Count == 0 || string.IsNullOrWhiteSpace(product.PackageId))
+        if (!PackageCapabilityCatalog.SupportsOfflineKeys(product.PackageId) || string.IsNullOrWhiteSpace(product.PackageId))
         {
-            throw new ArgumentException("This product does not license features per plan, so it has no offline keys.", nameof(request));
+            throw new ArgumentException("This product does not support downloadable offline licence keys.", nameof(request));
         }
+
+        IUmbfyLicenseSigner signer = _signer.Signer ?? throw new InvalidOperationException(_signer.Problem ?? "Licence signing is not configured.");
 
         string[] domains = request.Domains.Select(UmbfyLicenseHosts.NormalizeDomain).Where(d => d.Length > 0).Distinct().ToArray();
         if (domains.Length == 0 || domains.Any(d => !UmbfyLicenseHosts.IsLicensableDomain(d)))

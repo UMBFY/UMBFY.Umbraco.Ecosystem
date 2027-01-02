@@ -4,7 +4,9 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Catalog;
+using UMBFY.Ecosystem.Application.Contracts;
 using UMBFY.Ecosystem.Domain.Entities;
 using UMBFY.Ecosystem.Domain.Enums;
 using UMBFY.Ecosystem.Infrastructure.Persistence;
@@ -208,6 +210,116 @@ public sealed class AdminCatalogQuickSetupApiTests
         ProductPlan plan = await db.ProductPlans.AsNoTracking().SingleAsync(x => x.Id == planId);
         Assert.NotNull(plan.CapabilitiesJson);
         Assert.Contains(knownKey, plan.CapabilitiesJson);
+    }
+
+    [Theory]
+    [InlineData("Monthly", BillingType.Subscription)]
+    [InlineData("None", BillingType.PerpetualPurchase)]
+    public async Task Inqivo_Pro_Requires_Explicit_Capabilities_In_Both_Billing_Models(string interval, BillingType billingType)
+    {
+        const string packageId = "UMBFY.Umbraco.Inqivo";
+        string[] paid = ["inqivo.crm", "inqivo.advanced-workflows", "inqivo.webhooks", "inqivo.analytics"];
+        using HttpClient authed = await AuthedAsync();
+        string name = $"Inqivo {Guid.NewGuid():N}";
+        object Request(string[]? capabilities) => new
+        {
+            productName = name,
+            packageId,
+            planName = "Pro",
+            installationLimit = 1,
+            amountMinor = 4900,
+            currency = "GBP",
+            billingInterval = interval,
+            capabilities,
+        };
+
+        foreach (string[]? invalid in new string[]?[] { null, [], ["inqivo.crm"], ["*"] })
+        {
+            using HttpResponseMessage rejected = await authed.PostAsJsonAsync("/api/admin/v1/catalog/quick-setup", Request(invalid));
+            Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        }
+
+        using HttpResponseMessage created = await authed.PostAsJsonAsync("/api/admin/v1/catalog/quick-setup", Request(paid));
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        using JsonDocument doc = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        Guid productId = doc.RootElement.GetProperty("productId").GetGuid();
+        Guid planId = doc.RootElement.GetProperty("planId").GetGuid();
+
+        using HttpResponseMessage clear = await authed.PutAsJsonAsync($"/api/admin/v1/plans/{planId:D}/capabilities",
+            new { restrict = false });
+        Assert.Equal(HttpStatusCode.BadRequest, clear.StatusCode);
+
+        // A second paid draft cannot become sellable until its explicit capabilities are saved.
+        using HttpResponseMessage draft = await authed.PostAsJsonAsync($"/api/admin/v1/products/{productId:D}/plans", new
+        {
+            name = "Second Pro plan",
+            code = "second-pro",
+            billingType = billingType.ToString(),
+            billingInterval = interval,
+            trialDays = 0,
+            installationLimit = 1,
+            entitlementType = "Pro",
+            requiresManualProvisioning = true,
+        });
+        Assert.Equal(HttpStatusCode.OK, draft.StatusCode);
+        using JsonDocument draftDoc = JsonDocument.Parse(await draft.Content.ReadAsStringAsync());
+        Guid draftId = draftDoc.RootElement.GetProperty("id").GetGuid();
+        Assert.True(draftDoc.RootElement.GetProperty("requiresExplicitCapabilities").GetBoolean());
+        Assert.Empty(draftDoc.RootElement.GetProperty("capabilities").EnumerateArray());
+
+        using HttpResponseMessage refused = await authed.PostAsJsonAsync($"/api/admin/v1/plans/{draftId:D}/activate", new { });
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+
+        using HttpResponseMessage configured = await authed.PutAsJsonAsync($"/api/admin/v1/plans/{draftId:D}/capabilities",
+            new { restrict = true, capabilities = paid });
+        Assert.Equal(HttpStatusCode.OK, configured.StatusCode);
+        using HttpResponseMessage activated = await authed.PostAsJsonAsync($"/api/admin/v1/plans/{draftId:D}/activate", new { });
+        Assert.Equal(HttpStatusCode.OK, activated.StatusCode);
+
+        using IServiceScope scope = _factory.Services.CreateScope();
+        EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+        ProductPlan plan = await db.ProductPlans.AsNoTracking().SingleAsync(x => x.Id == planId);
+        Assert.Equal(billingType, plan.BillingType);
+        Assert.Equal(paid, JsonSerializer.Deserialize<string[]>(plan.CapabilitiesJson!));
+        Assert.Equal(1, await db.Products.CountAsync(x => x.Name == name));
+        ICatalogService catalog = scope.ServiceProvider.GetRequiredService<ICatalogService>();
+        PortalPlanDto portalPlan = (await catalog.ListPlansAsync(productId)).Single(x => x.Id == planId);
+        Assert.Equal(10, portalPlan.Capabilities.Count);
+        Assert.All(portalPlan.Capabilities, c => Assert.True(c.Included));
+
+        using HttpResponseMessage free = await authed.PostAsJsonAsync($"/api/admin/v1/products/{productId:D}/plans", new
+        {
+            name = "Free",
+            code = "free",
+            billingType = "Free",
+            billingInterval = "None",
+            trialDays = 0,
+            installationLimit = 1,
+            entitlementType = "Free",
+        });
+        Assert.Equal(HttpStatusCode.OK, free.StatusCode);
+        using JsonDocument freeDoc = JsonDocument.Parse(await free.Content.ReadAsStringAsync());
+        Guid freeId = freeDoc.RootElement.GetProperty("id").GetGuid();
+        using HttpResponseMessage freeActivated = await authed.PostAsJsonAsync($"/api/admin/v1/plans/{freeId:D}/activate", new { });
+        Assert.Equal(HttpStatusCode.OK, freeActivated.StatusCode);
+        using HttpResponseMessage freePaid = await authed.PutAsJsonAsync($"/api/admin/v1/plans/{freeId:D}/capabilities",
+            new { restrict = true, capabilities = paid });
+        Assert.Equal(HttpStatusCode.BadRequest, freePaid.StatusCode);
+        PortalPlanDto freePlan = (await catalog.ListPlansAsync(productId)).Single(x => x.Id == freeId);
+        Assert.Equal(10, freePlan.Capabilities.Count);
+        Assert.All(freePlan.Capabilities, c => Assert.Equal(c.Core, c.Included));
+
+        // A legacy/misconfigured active paid row with no explicit grant must not advertise Pro.
+        await db.ProductPlans.Where(x => x.Id == planId).ExecuteUpdateAsync(s => s.SetProperty(x => x.CapabilitiesJson, (string?)null));
+        try
+        {
+            PortalPlanDto legacy = (await catalog.ListPlansAsync(productId)).Single(x => x.Id == planId);
+            Assert.All(legacy.Capabilities, c => Assert.Equal(c.Core, c.Included));
+        }
+        finally
+        {
+            await db.ProductPlans.Where(x => x.Id == planId).ExecuteUpdateAsync(s => s.SetProperty(x => x.CapabilitiesJson, plan.CapabilitiesJson));
+        }
     }
 
     [Fact]

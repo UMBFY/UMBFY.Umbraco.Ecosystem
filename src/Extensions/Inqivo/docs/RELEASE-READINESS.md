@@ -99,13 +99,17 @@ fixture, not authenticated creation, licence enforcement, real customer data or 
 IIS/proxy/load-balancer/production backup evidence. Review all four current matrix results;
 never infer acceptance from the prior SQLite-only PR. See [internal package validation](INTERNAL-PACKAGE.md).
 
+## INQ-09E.3 — Hub-connected commercial catalogue and offline issuance exclusion
+
+Owner approved connected Free/Pro, subscription and perpetual licences, with downloadable offline keys deferred. Embed the package catalogue, require all four paid keys explicitly before a paid plan is active, preserve Free-only null-list behavior, and separate downloadable key eligibility from catalogue availability. Existing offline-enabled packages keep their issuance behavior. Admin quick setup selects the Pro keys explicitly; the plan editor describes the required selection. Both billing models, Free/active-plan capability validation, catalogue parity and excluded offline keys have regression tests. No live product, plan, price, payment, package publication, migration, or change to the permission/entitlement gates. Review the current CI results; actual Sandbox and operational acceptance still remain.
+
 ### Order to finish V1 (owner acceptance record)
 
 1. **Automated internal release gates:** latest unit/architecture, migration, browser and
    packaged-host matrices green, including lifecycle and recovery. Review actual results.
-2. **Commercial catalogue decision:** confirm Hub-connected Free/Pro access, subscription
-   and perpetual grants, and whether offline issuance is excluded (currently unsupported for
-   Inqivo). Do not enable live catalogue, pricing or checkout on the strength of tests.
+2. **Commercial catalogue decision:** owner approved Hub-connected Free/Pro, subscription
+   and perpetual grants, and exclusion of downloadable offline keys. Verify INQ-09E.3 CI.
+   Do not enable live catalogue, pricing or checkout on the strength of tests.
 3. **Actual Sandbox lifecycle:** in an isolated platform, complete recurring subscription
    (payment, cancellation/expiry, renewal/reactivation) and one-time purchase (grant,
    assignment, replay, refund/revocation) using test-mode provider events. Follow the shared

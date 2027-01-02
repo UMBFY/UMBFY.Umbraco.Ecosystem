@@ -88,7 +88,8 @@ public sealed class CatalogService : ICatalogService
                 pricesByPlan.TryGetValue(plan.Id, out List<ProductPrice>? planPrices)
                     ? planPrices
                     : [],
-                capabilityCatalog)).ToList();
+                capabilityCatalog,
+                PackageCapabilityCatalog.RequiresExplicitCapabilities(packageId))).ToList();
     }
 
     public async Task<IReadOnlyList<PortalPriceDto>> ListPricesForPlanAsync(
@@ -166,7 +167,8 @@ public sealed class CatalogService : ICatalogService
     private static PortalPlanDto MapPlan(
         ProductPlan plan,
         IReadOnlyList<ProductPrice> prices,
-        IReadOnlyList<AdminCapabilityOptionDto> capabilityCatalog) => new()
+        IReadOnlyList<AdminCapabilityOptionDto> capabilityCatalog,
+        bool requiresExplicitCapabilities) => new()
     {
         Id = plan.Id,
         ProductId = plan.ProductId,
@@ -182,13 +184,14 @@ public sealed class CatalogService : ICatalogService
         RequiresManualProvisioning = plan.RequiresManualProvisioning,
         Features = DeserializeFeatures(plan.FeaturesJson),
         Prices = prices.Select(p => MapPrice(p, plan)).ToList(),
-        Capabilities = MapCapabilities(plan, capabilityCatalog),
+        Capabilities = MapCapabilities(plan, capabilityCatalog, requiresExplicitCapabilities),
     };
 
-    /// <summary>Every feature of the package and whether the plan includes it (a plan without a list includes all).</summary>
+    /// <summary>Every feature of the package and whether the plan includes it, respecting the package's null-list policy.</summary>
     private static IReadOnlyList<PortalPlanCapabilityDto> MapCapabilities(
         ProductPlan plan,
-        IReadOnlyList<AdminCapabilityOptionDto> capabilityCatalog)
+        IReadOnlyList<AdminCapabilityOptionDto> capabilityCatalog,
+        bool requiresExplicitCapabilities)
     {
         if (capabilityCatalog.Count == 0)
         {
@@ -204,7 +207,8 @@ public sealed class CatalogService : ICatalogService
                 Name = c.Name,
                 Group = c.Group,
                 Core = c.Core,
-                Included = c.Core || included is null || included.Contains(c.Key),
+                Included = c.Core || ((!requiresExplicitCapabilities || plan.BillingType != BillingType.Free)
+                    && (included?.Contains(c.Key) ?? !requiresExplicitCapabilities)),
             })
             .ToList();
     }
