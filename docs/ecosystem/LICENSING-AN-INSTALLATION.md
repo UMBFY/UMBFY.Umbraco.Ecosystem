@@ -92,26 +92,34 @@ created this way can be granted immediately either way.
 Features are not restricted: the plan licenses the whole package. Open the plan afterwards to limit
 it to particular feature keys.
 
-### One-time purchase validation (INQ-09D.5A)
+### One-time purchase validation (INQ-09D.5A–B)
 
-The first perpetual checkout slice is **Test provider only**. Neither Stripe Sandbox nor live
-Stripe can initiate a perpetual purchase yet. No Inqivo catalogue entry, production price or
-offline key is published by this change.
+Perpetual purchase checkout is enabled for the synthetic Test provider and for **Stripe Sandbox only**
+in a Development or Staging host with an existing test key and webhook secret. Production and live
+Stripe keys cannot start or fulfil these purchases. No Inqivo product entry, production price, offline
+key or payment settings are published by this change.
 
-- Only an active positive non-recurring price on a non-manual, non-bundle `PerpetualPurchase` plan
-  is eligible. The pending checkout has a distinct purchase reference and creates no subscription.
-  A trial request on this checkout is rejected rather than converted to a subscription.
-- The signed Test completion must match the persisted checkout, organisation, purchase, provider
-  session, payment and invoice references, currency, and exact paid amount. Payment, invoice,
-  purchase completion, one `Purchase` entitlement and activation outbox message are committed
-  together. Replays cannot create a second grant or rewrite its ledger.
-- The licence has no usage expiry. Assignment and capacity enforcement use the existing entitlement
-  activation flow. The approved plan controls capability keys; support/update eligibility is
-  separate and no new maintenance window or activation limit is introduced.
-- Refund creation and other ledger-event types for these test purchase identities are blocked
-  until the next slice validates refund/revocation. Stripe-specific paid-event verification,
-  async payment handling, reconciliation, chargeback/partial refund policy, customer UX and
-  Inqivo catalogue activation are separate release gates. Do not sell these plans in production.
+- Only an active, positive, non-recurring price on a non-manual, non-bundle `PerpetualPurchase` plan
+  is eligible. Stripe requires exactly one synced Sandbox provider mapping for the product/price;
+  the pending purchase binds that provider price and the checkout session. No subscription or trial.
+- Stripe Sandbox uses a single card Checkout item and an idempotency key. Promotion codes, variable
+  tax, localized pricing and Stripe-generated invoices are not part of this slice. The billing ledger
+  records an internal paid invoice (no fabricated Stripe invoice reference) and the real Sandbox
+  payment-intent reference.
+- The signed Test completion must match all persisted identities, currency and exact paid amount.
+  For Stripe, a fresh signed `checkout.session.completed` or `checkout.session.async_payment_succeeded`
+  event is only a trigger: fetch the session with its line items and payment-intent/latest charge
+  expanded before opening the database transaction. Require a complete, paid Sandbox session,
+  identical identity metadata and exact price/currency/quantity, captured successful payment, and
+  no pre-existing refund or dispute. Unpaid or unrelated events do not grant access. An already paid
+  session can be fulfilled after its original checkout expiry; a delayed webhook is not a new payment.
+- Payment, invoice, purchase completion, one `Purchase` entitlement and activation outbox message
+  are committed together. Replays cannot create a second grant or rewrite its ledger. Usage expiry
+  remains null; assignment and capacity continue through the existing entitlement flow.
+- Operator refunds and post-purchase refund/revocation reconciliation are still blocked/deferred
+  for these new purchase paths. Do not sell them: live payment verification, refund/chargeback
+  policy and reconciliation, manual Sandbox acceptance, customer UX and Inqivo catalogue activation
+  are separate release gates. No live checkout or actual payment was performed by the test suite.
 
 ### The long route: Commerce → Products, then Plans
 
