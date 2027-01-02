@@ -26,7 +26,7 @@ These are **candidate validation bounds**, not a promise about released dependen
 Normal Inqivo packing stays disabled. The isolated internal pack property is required and
 only the current alpha/17 build is accepted.
 
-Each host restores with package-source mapping (all UMBFY packages from the disposable
+Each host in the default internal mode restores with package-source mapping (all UMBFY packages from the disposable
 feed), a fresh package cache and no project references. It publishes, boots, checks the
 registry, compiled Razor form view, real static files, anonymous management denial and
 all migration tables plus the final checkpoint. Both standalone and Starter Kit coexistence
@@ -51,6 +51,15 @@ No node/npm tooling is needed by the consumer itself.
 CI logs only check outcomes and ordinary build output; no package, symbol, consumer
 database, key ring, host log or cache is uploaded. The temporary directory is removed
 on normal completion or failure. Never copy the internal package to an external feed.
+For the manual **published-dependency** variant, use `--dependency-source published` on
+all four channel/provider commands only after the exact Shared and Hub 1.2.0 exist on
+nuget.org. It deliberately does not pack local Shared/Hub, maps those exact package IDs
+to nuget.org, uses a fresh consumer cache without the existing HTTP cache or fallback
+folders, and verifies the restore graph and recorded package source. Inqivo and optional
+Starter Kit remain the internal checkout candidates. This mode is not enabled by default
+in CI and does not publish anything. See [RC1 preparation](RC1-PREPARATION.md) for the
+commands, observed dependency availability and remaining distribution gates.
+
 Actual CI results for all four jobs, authenticated populated-record browser acceptance,
 real Sandbox payment lifecycle, actual production-like deployment and a reviewed
 commercial/distribution decision remain required before any RC or public publication.

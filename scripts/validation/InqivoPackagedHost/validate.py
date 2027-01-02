@@ -28,6 +28,8 @@ HUB = PREFIX + "Hub"
 SHARED = PREFIX + "Shared"
 STARTER = PREFIX + "StarterKit"
 RANGE = "[1.2.0,2.0.0)"
+PUBLIC_SOURCE = "https://api.nuget.org/v3/index.json"
+PUBLIC_DEPENDENCIES = (SHARED, HUB)
 ASSETS = "App_Plugins/UMBFY.Inqivo/"
 FILES = ("umbraco-package.json", "umbfy-inqivo.js", "public-form.css")
 TABLES = {"umbfyInqivo" + name for name in (
@@ -105,7 +107,7 @@ def inspect_package(path, umbraco_range):
                         "Incorrect manifest identity, version or bundle.")
 
 
-def pack_projects(feed, versions):
+def pack_projects(feed, versions, published_dependencies=False):
     # The SDK evaluates the wwwroot Content glob when each project is loaded.
     # Emitting Vite assets from a build target is too late for a cold pack.
     # Follow Pack-Extension.ps1: build every frontend before the first pack
@@ -121,6 +123,8 @@ def pack_projects(feed, versions):
             require(asset.is_file() and asset.stat().st_size > 0,
                     f"Frontend build did not generate {package}/{name}.")
     for package, version in versions.items():
+        if published_dependencies and package in PUBLIC_DEPENDENCIES:
+            continue  # never introduce a same-version local substitute for the public package
         args = ["dotnet", "pack", str(project(package)), "-c", "Release", "-o", str(feed),
                 "-p:UmbracoChannel=17", "-p:SkipClientBuild=true"]
         if package == INQIVO:
@@ -129,7 +133,7 @@ def pack_projects(feed, versions):
         require(pack_file(feed, package, version).is_file(), f"Missing local package {package}.")
 
 
-def pack(feed):
+def pack(feed, published_dependencies=False):
     versions = {p: ET.parse(project(p)).findtext(".//Version") for p in (SHARED, HUB, STARTER, INQIVO)}
     require(versions[INQIVO] == VERSION and versions[SHARED] == versions[HUB] == "1.2.0",
             "Candidate versions changed; review internal contract.")
@@ -153,10 +157,12 @@ def pack(feed):
                 "MSBuild internal-only package guard did not reject the invalid request.")
     lower = ET.parse(ROOT / "Directory.Build.props").findtext(".//Umbraco17HostVersion")
     umbraco_range = f"[{lower},19.0.0)"
-    pack_projects(feed, versions)
+    pack_projects(feed, versions, published_dependencies)
     # Match the repository's existing dependency-rewrite convention, but only in the disposable feed.
     rewrite = [sys.executable, str(ROOT / "scripts/rewrite-nupkg-shared-range.py")]
     for package in (HUB, STARTER, INQIVO):
+        if published_dependencies and package == HUB:
+            continue
         options = []
         if package != HUB:
             options += ["--dep", HUB + "=" + RANGE]
@@ -165,32 +171,62 @@ def pack(feed):
                 options += ["--dep", "Umbraco.Cms." + name + "=" + umbraco_range]
         run(rewrite + options + [RANGE, str(pack_file(feed, package, versions[package]))])
     inspect_package(pack_file(feed, INQIVO, VERSION), umbraco_range)
+    if published_dependencies:
+        require(not any(p.name.lower().startswith(tuple(x.lower() + "." for x in PUBLIC_DEPENDENCIES))
+                        for p in feed.iterdir()),
+                "Published dependency mode must not contain local Shared or Hub packages.")
     print("PASS: internal candidate nuspec, private notice, dependency boundaries and static assets.", flush=True)
     return versions
 
 
-def nuget_config(path, feed):
+def nuget_config(path, feed, published_dependencies=False):
     root = ET.Element("configuration")
     sources = ET.SubElement(root, "packageSources")
     ET.SubElement(sources, "clear")
     ET.SubElement(sources, "add", key="packed", value=str(feed))
-    ET.SubElement(sources, "add", key="nuget.org", value="https://api.nuget.org/v3/index.json")
+    ET.SubElement(sources, "add", key="nuget.org", value=PUBLIC_SOURCE)
     mapping = ET.SubElement(root, "packageSourceMapping")
-    ET.SubElement(ET.SubElement(mapping, "packageSource", key="packed"), "package", pattern="UMBFY.*")
-    ET.SubElement(ET.SubElement(mapping, "packageSource", key="nuget.org"), "package", pattern="*")
+    packed = ET.SubElement(mapping, "packageSource", key="packed")
+    public = ET.SubElement(mapping, "packageSource", key="nuget.org")
+    if published_dependencies:
+        for package in (INQIVO, STARTER):
+            ET.SubElement(packed, "package", pattern=package)
+        for package in PUBLIC_DEPENDENCIES:
+            ET.SubElement(public, "package", pattern=package)
+    else:
+        ET.SubElement(packed, "package", pattern="UMBFY.*")
+    ET.SubElement(public, "package", pattern="*")
     ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
 
 
-def inspect_graph(path, expected):
+def inspect_graph(path, expected, cache=None):
     assets = json.loads(path.read_text())
     libraries = assets["libraries"]
+    if cache is not None:
+        folders = {Path(folder).resolve() for folder in assets.get("packageFolders", {})}
+        require(folders == {cache.resolve()}, "Unexpected consumer package cache or fallback directory.")
     require(not any(v["type"] == "project" for v in libraries.values()), "Consumer has project references.")
     actual = dict(k.split("/", 1) for k, v in libraries.items()
                   if k.startswith("UMBFY.") and v["type"] == "package")
-    require(actual == expected, f"Unexpected local UMBFY package graph: {actual}")
+    require(actual == expected, f"Unexpected UMBFY package graph: {actual}")
 
 
-def publish(site, config, cache, host_version, direct, expected):
+def inspect_public_dependency_origin(cache, expected):
+    # NuGet writes the installation source in the fresh global-packages cache.
+    # A matching version alone is insufficient: a local or fallback package can
+    # have the same ID/version but different contents. Fail closed on no origin.
+    for package in PUBLIC_DEPENDENCIES:
+        version = expected[package]
+        metadata_path = cache / package.lower() / version.lower() / ".nupkg.metadata"
+        try:
+            source = json.loads(metadata_path.read_text(encoding="utf-8")).get("source")
+        except (OSError, ValueError, AttributeError):
+            source = None
+        require(source == PUBLIC_SOURCE,
+                f"Missing verified nuget.org restore origin for {package} {version}.")
+
+
+def publish(site, config, cache, host_version, direct, expected, published_dependencies=False):
     site.mkdir()
     root = ET.Element("Project", Sdk="Microsoft.NET.Sdk.Web")
     props = ET.SubElement(root, "PropertyGroup")
@@ -204,8 +240,16 @@ def publish(site, config, cache, host_version, direct, expected):
     ET.ElementTree(root).write(site / "Site.csproj", encoding="utf-8")
     shutil.copyfile(Path(__file__).with_name("Program.cs"), site / "Program.cs")
     env = {**os.environ, "NUGET_PACKAGES": str(cache)}
-    run(["dotnet", "restore", "Site.csproj", "--configfile", str(config)], site, env)
-    inspect_graph(site / "obj/project.assets.json", expected)
+    restore = ["dotnet", "restore", "Site.csproj", "--configfile", str(config)]
+    if published_dependencies:
+        # Do not reuse a machine-level HTTP cache or fallback package directory.
+        env["NUGET_HTTP_CACHE_PATH"] = str(cache.parent / "http-cache")
+        restore += ["--packages", str(cache), "--no-http-cache", "-p:RestoreFallbackFolders=",
+                    "-p:RestoreAdditionalProjectFallbackFolders="]
+    run(restore, site, env)
+    inspect_graph(site / "obj/project.assets.json", expected, cache if published_dependencies else None)
+    if published_dependencies:
+        inspect_public_dependency_origin(cache, expected)
     out = site / "out"
     run(["dotnet", "publish", "Site.csproj", "-c", "Release", "--no-restore", "-o", str(out)], site, env)
     installed = INQIVO in expected
@@ -311,7 +355,7 @@ def boot(out, database, keyring, host_version, installed, coexist, password):
                     process.wait(timeout=10)
 
 
-def scenario(work, config, cache, versions, host_version, coexist, sql_server):
+def scenario(work, config, cache, versions, host_version, coexist, sql_server, published_dependencies=False):
     work.mkdir()
     database = sql_server.database() if sql_server else SqliteDatabase(work / "site.sqlite")
     keyring = work / "keys"
@@ -321,7 +365,7 @@ def scenario(work, config, cache, versions, host_version, coexist, sql_server):
     if coexist:
         direct[STARTER] = versions[STARTER]
     expected = direct | {HUB: versions[HUB], SHARED: versions[SHARED]}
-    out = publish(work / "installed", config, cache, host_version, direct, expected)
+    out = publish(work / "installed", config, cache, host_version, direct, expected, published_dependencies)
     boot(out, database, keyring, host_version, True, coexist, password)
 
     # Seed only after the owned host exits, then retain exact rows and associations.
@@ -337,12 +381,12 @@ def scenario(work, config, cache, versions, host_version, coexist, sql_server):
     del removed[INQIVO]
     removed[HUB] = versions[HUB]
     removed_expected = {key: value for key, value in expected.items() if key != INQIVO}
-    out = publish(work / "removed", config, cache, host_version, removed, removed_expected)
+    out = publish(work / "removed", config, cache, host_version, removed, removed_expected, published_dependencies)
     boot(out, database, keyring, host_version, False, coexist, password)
     verify_records(database, records)
     print("PASS: uninstall boot, retained migration state, exact fixture rows and remaining package assets.", flush=True)
 
-    out = publish(work / "reinstalled", config, cache, host_version, direct, expected)
+    out = publish(work / "reinstalled", config, cache, host_version, direct, expected, published_dependencies)
     boot(out, database, keyring, host_version, True, coexist, password)
     verify_records(database, records)
     print("PASS: package reinstall, retained migration state and exact fixture rows.", flush=True)
@@ -363,22 +407,27 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--channel", choices=("17", "18"), required=True)
     parser.add_argument("--database", choices=("sqlite", "sqlserver"), default="sqlite")
+    parser.add_argument("--dependency-source", choices=("internal", "published"), default="internal",
+                        help="Use checkout fixtures (default) or require exact Shared/Hub from nuget.org.")
     options = parser.parse_args()
     channel = options.channel
+    published_dependencies = options.dependency_source == "published"
     host_version = ET.parse(ROOT / "Directory.Build.props").findtext(f".//Umbraco{channel}HostVersion")
     with tempfile.TemporaryDirectory(prefix="umbfy-inqivo-package-") as temporary:
         work = Path(temporary).resolve()
         require(not work.is_relative_to(ROOT), "Consumer must be outside source checkout.")
         feed = work / "feed"
         feed.mkdir()
-        versions = pack(feed)
+        versions = pack(feed, published_dependencies)
         config = work / "NuGet.Config"
-        nuget_config(config, feed)
+        nuget_config(config, feed, published_dependencies)
         cache = work / "consumer-cache"
         with database_context(options.database) as sql_server:
             for coexist in (False, True):
                 scenario(work / ("coexist" if coexist else "standalone"), config, cache, versions,
-                         host_version, coexist, sql_server)
+                         host_version, coexist, sql_server, published_dependencies)
+        if published_dependencies:
+            print("PASS: exact published Shared/Hub package source and internal candidate lifecycle.", flush=True)
 
 
 if __name__ == "__main__":

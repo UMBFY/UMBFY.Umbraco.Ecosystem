@@ -2,6 +2,12 @@
 
 ## Unreleased — V1 foundation (0.1.0-alpha.1)
 
+- INQ-09F: prepare RC1 draft metadata and consumer/owner release checklist, with a manual package-only validation mode requiring exact published Shared/Hub artifacts from nuget.org and no local or fallback substitute. The existing default isolated matrix and public pack guard remain unchanged. Real public dependencies, actual Sandbox/host evidence, approved licence/distribution and final release version remain gates.
+
+- INQ-09E.5: add the local isolated Stripe Sandbox setup launcher and operator acceptance guide, using test credentials only; actual provider and connected-host acceptance remains Not run.
+
+- INQ-09E.4: add automated Test-provider commercial lifecycle acceptance for both paid billing models and document the real Sandbox and host evidence still required.
+
 - INQ-09E.3: integrate the Hub-connected Inqivo feature catalogue for subscription and perpetual Pro plans, require explicit paid keys, and reject downloadable offline key issuance while preserving existing packages' key issuance. No live pricing, provider, schema, package version or publication changes.
 
 - INQ-09E.2: extend package-only validation to disposable SQL Server and SQLite on Umbraco 17/18, verifying synthetic populated record preservation through restart, uninstall, reinstall and isolated database recovery, standalone and with Starter Kit. No runtime, schema, entitlement or publishing changes; current CI and real operational/commercial acceptance remain required.
