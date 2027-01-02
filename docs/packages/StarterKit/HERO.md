@@ -29,7 +29,7 @@ Stored on the Heading JSON value (PE alias unchanged):
 | Key | Values | Front-end |
 | --- | --- | --- |
 | `text` | string | Heading copy |
-| `element` | `h1`–`h6` \| `p` | Semantic tag (independent of size) |
+| `element` | `h1`–`h6` \| `p` | Semantic tag (independent of size). A page keeps one `h1`: a Hero that is not the page's first block renders `h2` instead (same size) |
 | `eyebrow` | string | `.umbfy-hero__eyebrow` (hidden when position is `none`) |
 | `eyebrowPosition` | `top` \| `bottom` \| `none` | Order relative to title |
 | `eyebrowAlign` | `start` \| `center` \| `end` | Aligns heading, eyebrow and line |

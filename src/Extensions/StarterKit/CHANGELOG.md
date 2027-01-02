@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Fixed
+
+- **One `h1` per page.** A Hero or Hero Slider that is not the page's first block now renders its heading as `h2` at the
+  same size, because the page's `h1` already comes from the opening Hero or from the page title. Before, a Hero Slider
+  under a Hero (the Blank starter site's Component library page does this) gave the page two `h1` elements, which search
+  engines and screen readers read as two page titles. A Hero that opens the page, and the first slide of a slider that
+  does, keep their `h1`; pages of other document types keep the editor's choice. Found by the rc.6 validation crawl.
+
 ## 1.0.0-rc.6
 
 Sixth and last V1 release candidate. Same requirements as rc.5: UMBFY.Umbraco.Shared 1.2.0, UMBFY.Umbraco.Hub 1.1.1,

@@ -118,9 +118,10 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
         HeadingValue heading = HeadingValue.Read(c, "heading", "headingLevel", defaultElement: "h1", legacyEyebrowAlias: "eyebrow");
         int headingLevel = heading.Level > 0 ? heading.Level : HeadingLevel(PublishedValues.Text(c, "headingLevel"), 1);
 
-        // A page has one h1: only the first slide of a Hero Slider keeps it (the size does not change).
+        // A page has one h1 (search engines, screen readers): only the Hero or Hero Slider that opens the page keeps it,
+        // and of a slider only the first slide. Any other Hero renders h2; the size does not change.
         bool laterSlide = context.EmbeddedIndex > 0;
-        if (laterSlide && headingLevel == 1)
+        if (headingLevel == 1 && !OpensPage(context))
         {
             headingLevel = 2;
         }
@@ -222,6 +223,27 @@ public sealed class HeroBlockMapper : IUmbfyBlockMapper
             "viewport" => "umbfy-hero--height-viewport",
             _ => null,
         };
+
+    /// <summary>
+    /// Whether this Hero may carry the page's h1: it is the page's first block, or the first slide of the Hero Slider
+    /// that is. The layout writes a page title (an h1) only when the page does not open with a Hero or Hero Slider
+    /// (<see cref="UmbfyHtmlHelperExtensions.UmbfyStartsWithHero"/>), so a Hero further down would be a second h1.
+    /// A page without Site Builder blocks (another document type) keeps the editor's choice: its layout is unknown.
+    /// </summary>
+    internal static bool OpensPage(UmbfyBlockContext context)
+    {
+        if (context.EmbeddedIndex > 0)
+        {
+            return false;
+        }
+
+        if (context.Render.CurrentPage?.UmbfyFirstBlockKey() is not { } first)
+        {
+            return true;
+        }
+
+        return first == (context.EmbeddedIn ?? context.BlockKey);
+    }
 
     internal static int HeadingLevel(string? value, int fallback)
     {
