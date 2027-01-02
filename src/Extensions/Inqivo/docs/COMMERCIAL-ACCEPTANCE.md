@@ -23,6 +23,8 @@ The existing Inqivo host suites test database-backed retention and restrictions 
 
 ## Remaining real Sandbox and connected-host acceptance
 
+For a fresh loopback-only Staging API, Admin and Portal on a private development machine, see [INQ-09E.5 local Sandbox setup](SANDBOX-SETUP.md). It isolates platform records and test configuration; it does not run the payment or connected-host acceptance automatically.
+
 Use a disposable API, Admin, Portal, database and two separate disposable Umbraco 17/18 installations or repeat from clean isolated databases. Configure real **test-mode** credentials privately (local secrets or environment only) and never send them in chat or commit them. Follow the [shared Stripe Sandbox purchase acceptance](../../../../docs/ecosystem/STRIPE-SANDBOX-PURCHASE-ACCEPTANCE.md) for the one-time purchase and signed-event proof. No production payment keys, domains, data or real payment methods.
 
 Create a single disposable Inqivo catalogue per isolated environment with a Free plan, a monthly Pro subscription and a one-time perpetual Pro plan; both active paid plans must explicitly select all four Pro capabilities. Publish the two prices in Sandbox only. Use separate customer organizations and test installations so only one paid source is effective at a time. Connect actual Hub credentials using the normal activation journey and verify the production-like canonical application URL is not a local development host. Do not configure localhost, *.local or *.test as the canonical URL for this gate; that would bypass paid restrictions.

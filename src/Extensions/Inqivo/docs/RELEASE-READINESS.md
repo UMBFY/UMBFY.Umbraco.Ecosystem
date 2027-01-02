@@ -109,6 +109,10 @@ The focused API acceptance fixture creates a fresh SQLite platform, publishes an
 
 See [commercial acceptance](COMMERCIAL-ACCEPTANCE.md) for how to run the focused test and record the remaining real Stripe Sandbox and connected-host evidence. Existing Inqivo host tests separately exercise retained CRM/workflow/submission data, Free email and privacy-only deletion across entitlement changes. These are complementary automated checks, not proof of an actual payment, Stripe delivery, network-connected Hub refresh, or operational deployment. Require a green current CI result and the separate manual acceptance evidence before release.
 
+## INQ-09E.5 — local Sandbox setup (operator-run)
+
+See [local Stripe Sandbox setup](SANDBOX-SETUP.md). The offline-tested launcher prepares fresh, loopback-only Staging API, Admin and Portal processes with an isolated SQLite database, ephemeral JWT keys, test-mode Stripe credentials supplied privately at runtime, no copied application settings, no demo seed or SMTP delivery, and bounded readiness checks. The actual Hub-connected host, catalogue creation, provider event/payment journeys and operational evidence remain operator-run. No live activation, publication or deployment. The real Sandbox gate remains Not run until the owner reviews evidence.
+
 ### Order to finish V1 (owner acceptance record)
 
 1. **Automated internal release gates:** latest unit/architecture, migration, browser and
