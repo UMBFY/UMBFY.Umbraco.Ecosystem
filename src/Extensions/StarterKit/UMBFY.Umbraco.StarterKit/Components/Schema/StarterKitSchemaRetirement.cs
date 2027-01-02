@@ -369,6 +369,7 @@ public static class RetiredSchema
     /// <summary>Data types the package created: fixed a1000001 keys, or the per-component Style pickers.</summary>
     public static bool IsPackageDataType(Guid key) =>
         key.ToString().StartsWith("a1000001-", StringComparison.OrdinalIgnoreCase) ||
+        key == SiteBuilderAliases.VariantDataTypeKey(StarterKitConstants.HeroSliderComponentId) ||
         StarterKitComponentSchemaInstaller.ComponentSettings.Any(c => SiteBuilderAliases.VariantDataTypeKey(c.ComponentId) == key);
 
     /// <summary>Fields that nothing renders, removed even when blocks hold a value (0.78).</summary>

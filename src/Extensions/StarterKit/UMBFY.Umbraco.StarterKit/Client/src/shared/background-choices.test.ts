@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BACKGROUND_KINDS, backgroundKindChoices, GRADIENT_DIRECTIONS, HERO_CONTENT_TYPE_KEY, OVERLAY_STOPS, imageReadability, showsContentOverlay } from "./background-choices.js";
+import { BACKGROUND_KINDS, backgroundKindChoices, GRADIENT_DIRECTIONS, CTA_BANNER_CONTENT_TYPE_KEY, HERO_CONTENT_TYPE_KEY, inheritDetail, NEWSLETTER_CONTENT_TYPE_KEY, OVERLAY_STOPS, imageReadability, showsContentOverlay } from "./background-choices.js";
 import { contrastRatio } from "../api/design.api.js";
 import { headingLooks, headingOwnedSettings, TEXT_PRESETS } from "./typography.js";
 
@@ -61,5 +61,14 @@ describe("text on an image (0.105)", () => {
 
   it("knows when no strength can help: text the colour of its overlay", () => {
     expect(imageReadability("#ffffff", "#f8f8f8", 0, contrastRatio).needed).toBeUndefined();
+  });
+});
+
+describe("inheritDetail", () => {
+  it("says what Theme shows for blocks with a brand band of their own", () => {
+    expect(inheritDetail(CTA_BANNER_CONTENT_TYPE_KEY)).toContain("Brand colour");
+    expect(inheritDetail(NEWSLETTER_CONTENT_TYPE_KEY.toUpperCase())).toContain("Banner: brand colour");
+    expect(inheritDetail("a1000001-0006-4000-8000-000000000001")).toBe("Page background");
+    expect(inheritDetail(undefined)).toBe("Page background");
   });
 });

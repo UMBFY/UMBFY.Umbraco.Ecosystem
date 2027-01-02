@@ -17,7 +17,7 @@ UIs with different trust levels.
 | `UMBFY.Ecosystem.Domain` | Entities and rules (organisations, plans, subscriptions, licences, installations, invoices…). No EF Core, no Umbraco. |
 | `UMBFY.Ecosystem.Application` | Use cases, contracts, catalogue and security services. Depends on Domain and Shared. |
 | `UMBFY.Ecosystem.Infrastructure` | EF Core persistence, payments (Stripe + test provider), licence signing, outbox, notifications, backups, seeding. |
-| `UMBFY.Ecosystem.Api` | Minimal-API host. The **only** process that touches the database. Route groups: `/api/ecosystem/v1` (Hub ↔ platform), `/api/portal/v1` (customers), `/api/admin/v1` (operators). |
+| `UMBFY.Ecosystem.Api` | Minimal-API host. The **only** process that touches the database. Route groups: `/api/ecosystem/v1` (Hub ↔ platform), `/api/portal/v1` (customers), `/api/admin/v1` (operators). A fourth, anonymous and read-only group, `/api/public/v1` (public pricing), is added by [ADR-0035](0035-ecosystem-public-pricing-route-group.md). |
 | `UMBFY.Ecosystem.Portal` | Customer Razor Pages app; calls the API over HTTP (`Portal:ApiBaseUrl`, must not be localhost in Production). |
 | `UMBFY.Ecosystem.Admin` | Operator Razor Pages app; calls the API over HTTP. |
 | `UMBFY.Ecosystem.Ui` | Razor class library shared by Portal and Admin: design tokens, light/dark theme, layout shell CSS, icon sprite, `umbfy-ui.js`, and tag helpers (`ui-icon`, `ui-alert`, `ui-empty`, `ui-status`) plus `UiFormat`/`UiStatus`. Presentation only: it references no `UMBFY.*` project, no Umbraco and no EF Core. |

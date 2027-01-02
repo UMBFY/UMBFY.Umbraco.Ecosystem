@@ -22,7 +22,8 @@ public sealed record HeroContent(
     MediaSourceKind MediaKind = MediaSourceKind.None,
     bool HeadingIsParagraph = false,
     string? FormHtml = null,
-    bool EmbedWaitsForConsent = false)
+    bool EmbedWaitsForConsent = false,
+    (int Width, int Height)? MediaSize = null)
 {
     /// <summary>
     /// Split with Form: the embedded Contact Form / Newsletter Signup, already rendered by its own mapper (trusted

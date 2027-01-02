@@ -163,7 +163,7 @@ public sealed class BlockThumbnailTests
             }
         }
 
-        Assert.Equal(24, named.Count);
+        Assert.Equal(25, named.Count);
         string catalog = File.ReadAllText(Path.Combine(schema, "BlockListThumbnails.cs"));
         Assert.All(named, key => Assert.Contains("(" + key + ",", catalog));
     }

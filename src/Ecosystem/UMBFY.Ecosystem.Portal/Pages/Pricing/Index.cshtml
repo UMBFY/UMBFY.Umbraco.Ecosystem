@@ -1,0 +1,158 @@
+@page "/pricing"
+@model UMBFY.Ecosystem.Portal.Pages.Pricing.IndexModel
+@{
+    ViewData["Title"] = "Plans and pricing";
+    Layout = "_PublicLayout";
+}
+
+<section class="pricing-hero">
+    <p class="eyebrow">Plans and pricing</p>
+    <h1>Production-ready Umbraco packages, priced per site</h1>
+    <p class="muted">Start free with no payment details, then upgrade when a site needs more. Licences reach your sites automatically through UMBFY Hub.</p>
+    @if (!Model.SignedIn)
+    {
+        <p class="small-print muted">Already a customer? <a asp-page="/Account/Login" asp-route-returnUrl="/products">Sign in</a></p>
+    }
+</section>
+
+<ui-alert tone="danger" message="@Model.ErrorMessage" />
+
+@if (Model.ErrorMessage is null && Model.Products.Count == 0)
+{
+    <ui-empty icon="gift" title="No plans published yet" message="Plans will appear here as soon as they are available." />
+}
+
+@foreach (var product in Model.Products)
+{
+    string productPath = UMBFY.Ecosystem.Portal.Pages.Pricing.IndexModel.ProductPath(product.Id);
+    string headingId = $"product-{product.Id:N}";
+    <section class="panel pricing-product" aria-labelledby="@headingId">
+        <div class="panel-head">
+            <div>
+                <h2 id="@headingId">@product.Name</h2>
+                @if (!string.IsNullOrWhiteSpace(product.Description))
+                {
+                    <p class="muted">@product.Description</p>
+                }
+            </div>
+            @if (!string.IsNullOrWhiteSpace(product.DocumentationUrl))
+            {
+                <a class="btn btn-ghost" href="@product.DocumentationUrl" rel="noopener">Documentation</a>
+            }
+        </div>
+
+        <div class="plan-grid">
+            @foreach (var plan in product.Plans)
+            {
+                var price = plan.CheckoutPrices.FirstOrDefault();
+                var optional = plan.Capabilities.Where(c => !c.Core).ToList();
+                var includedOptional = optional.Where(c => c.Included).ToList();
+                bool isFree = plan.IsFree;
+                <article class="plan-card">
+                    <div class="card-head">
+                        <h3>@plan.Name</h3>
+                        @if (plan.CanStartTrial)
+                        {
+                            <span class="status-badge status-info">@plan.TrialDays-day trial</span>
+                        }
+                    </div>
+                    <p class="muted">@(plan.Description ?? (isFree ? "For any number of sites." : $"{plan.InstallationLimit} site(s) included"))</p>
+
+                    <p class="plan-price">
+                        @if (isFree)
+                        {
+                            <strong>Free</strong>
+                        }
+                        else if (plan.RequiresManualProvisioning)
+                        {
+                            <strong>Custom</strong>
+                        }
+                        else if (price is not null)
+                        {
+                            <strong>@PortalMoneyDisplay.Format(price.AmountMinorUnits, price.Currency)</strong>
+                            <span>@PortalMoneyDisplay.PriceTerm(price.BillingInterval)</span>
+                        }
+                        else
+                        {
+                            <strong>—</strong>
+                        }
+                    </p>
+                    <p class="item-meta"><ui-icon name="server" /> @(isFree ? "Any number of sites" : $"{plan.InstallationLimit} site{(plan.InstallationLimit == 1 ? "" : "s")} included")</p>
+
+                    @if (optional.Count > 0)
+                    {
+                        <p class="plan-scope">
+                            @(includedOptional.Count == optional.Count
+                                ? "Every feature included"
+                                : $"Basics + {includedOptional.Count} of {optional.Count} features")
+                        </p>
+                        @if (includedOptional.Count < optional.Count && includedOptional.Count > 0)
+                        {
+                            <ul class="feature-list">
+                                @foreach (var capability in includedOptional.Take(6))
+                                {
+                                    <li>@capability.Name</li>
+                                }
+                            </ul>
+                            @if (includedOptional.Count > 6)
+                            {
+                                <p class="small-print muted">+@(includedOptional.Count - 6) more</p>
+                            }
+                        }
+                    }
+                    @if (plan.Features.Count > 0)
+                    {
+                        <ul class="feature-list">
+                            @foreach (var feature in plan.Features)
+                            {
+                                <li>@feature</li>
+                            }
+                        </ul>
+                    }
+
+                    <div class="plan-actions">
+                        @if (plan.RequiresManualProvisioning)
+                        {
+                            <a class="btn btn-primary btn-block" href="mailto:sales@umbfy.com?subject=@Uri.EscapeDataString($"Contact sales: {product.Name} {plan.Name}")">Contact sales</a>
+                        }
+                        else if (Model.SignedIn)
+                        {
+                            <a class="btn btn-primary btn-block" href="@productPath">@(isFree ? "Get started free" : $"Choose {plan.Name}")</a>
+                        }
+                        else
+                        {
+                            <a class="btn btn-primary btn-block" asp-page="/Account/Register" asp-route-returnUrl="@productPath">@(isFree ? "Get started free" : $"Buy {plan.Name}")</a>
+                            @if (plan.CanStartTrial && price is not null)
+                            {
+                                <a class="btn btn-secondary btn-block" asp-page="/Account/Register" asp-route-returnUrl="@productPath">Start @plan.TrialDays-day trial</a>
+                            }
+                        }
+                        @if (isFree)
+                        {
+                            <p class="small-print muted">No payment details. Install the package and connect the site to UMBFY Hub: the free licence starts by itself.</p>
+                        }
+                    </div>
+                </article>
+            }
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(product.PackageId))
+        {
+            string commandId = $"install-{product.Id:N}";
+            <div class="pricing-install">
+                <span class="small-print muted">Install</span>
+                <code id="@commandId">dotnet add package @product.PackageId</code>
+                <button type="button" class="btn btn-ghost btn-sm" data-copy-target="#@commandId"><ui-icon name="copy" /> <span data-copy-label aria-live="polite">Copy</span></button>
+            </div>
+        }
+    </section>
+}
+
+<section class="pricing-steps" aria-labelledby="how-heading">
+    <h2 id="how-heading">How it works</h2>
+    <ol>
+        <li><strong>Create an account.</strong> Free, and no payment details for free plans.</li>
+        <li><strong>Choose a plan.</strong> Pay by card for a paid plan, or start a trial where one is offered.</li>
+        <li><strong>Connect your site.</strong> Install the package; UMBFY Hub links the site to your account and the licence arrives automatically.</li>
+    </ol>
+</section>

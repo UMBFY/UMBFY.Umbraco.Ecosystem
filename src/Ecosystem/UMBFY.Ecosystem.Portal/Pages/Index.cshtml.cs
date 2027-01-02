@@ -14,6 +14,7 @@ public class IndexModel : PageModel
             return RedirectToPage("/Dashboard/Index");
         }
 
-        return RedirectToPage("/Account/Login");
+        // Visitors start on the pricing page, which links to sign-in and sign-up.
+        return RedirectToPage("/Pricing/Index");
     }
 }

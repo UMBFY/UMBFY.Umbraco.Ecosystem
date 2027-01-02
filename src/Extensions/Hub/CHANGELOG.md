@@ -2,7 +2,23 @@
 
 ## Unreleased
 
+### Added
+
 - Add optional package-owned contextual child navigation (`childrenElement` registered `umbfy-…` tag on an item). The Hub supplies the parent address only while active; the child owns scoped loading, and other package items are unchanged.
+
+### Fixed
+
+- **Dashboard and Licences layout at narrower widths.** Their breakpoints measured the browser window instead of the
+  space beside the section tree, so at a window width of about 1100 to 1400px the installed packages table ran under
+  the Account card. The Hub's pages now use container queries: the side column moves below once the page is narrower
+  than 64rem, the packages table scrolls instead of overflowing, and package details stack below 45rem.
+
+### Changed
+
+- **Package icons.** The Packages page, the Dashboard's installed packages and Settings show each package's
+  `IUmbfyPackage.Icon` instead of its initials. Only a plain image path on the site is loaded (`/App_Plugins/…`,
+  `.svg`, `.png` or `.webp`); anything else, or a file that fails to load, falls back to the initials. Every UMBFY
+  package now supplies its brand icon (`assets/package-icon.svg`, from `tools/package-icons`).
 
 ## 1.2.0
 

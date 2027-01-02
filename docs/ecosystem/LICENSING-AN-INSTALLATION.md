@@ -8,6 +8,13 @@ Pair with [PRODUCTION-DEPLOYMENT-IIS.md](./PRODUCTION-DEPLOYMENT-IIS.md) for sta
 up, and [LICENSE-OFFLINE-POLICY.md](./LICENSE-OFFLINE-POLICY.md) for how a licensed site behaves when
 it cannot reach the API.
 
+## Where a customer starts
+
+`portal.umbfy.com` opens on the public pricing page (`/pricing`): every active product with its active plans and
+prices, no account needed. Choosing a plan leads through sign-up (or sign-in) and email verification to that
+product's page, where a free plan, a trial or a paid checkout starts. Publishing a plan in Ops therefore publishes
+its price; changes show on the pricing page within a minute. See [ADR-0035](../architecture/adr/0035-ecosystem-public-pricing-route-group.md).
+
 ## Two licence paths, and which one you want
 
 | | Online entitlement | Signed offline key |
@@ -84,6 +91,89 @@ created this way can be granted immediately either way.
 
 Features are not restricted: the plan licenses the whole package. Open the plan afterwards to limit
 it to particular feature keys.
+
+### One-time purchase validation (INQ-09D.5A–C)
+
+Perpetual purchase checkout is enabled for the synthetic Test provider and for **Stripe Sandbox only**
+in a Development or Staging host with an existing test key and webhook secret. Production and live
+Stripe keys cannot start or fulfil these purchases. No Inqivo product entry, production price, offline
+key or payment settings are published by this change.
+
+- Only an active, positive, non-recurring price on a non-manual, non-bundle `PerpetualPurchase` plan
+  is eligible. Stripe requires exactly one synced Sandbox provider mapping for the product/price;
+  the pending purchase binds that provider price and the checkout session. No subscription or trial.
+- Stripe Sandbox uses a single card Checkout item and an idempotency key. Promotion codes, variable
+  tax, localized pricing and Stripe-generated invoices are not part of this slice. The billing ledger
+  records an internal paid invoice (no fabricated Stripe invoice reference) and the real Sandbox
+  payment-intent reference.
+- The signed Test completion must match all persisted identities, currency and exact paid amount.
+  For Stripe, a fresh signed `checkout.session.completed` or `checkout.session.async_payment_succeeded`
+  event is only a trigger: fetch the session with its line items and payment-intent/latest charge
+  expanded before opening the database transaction. Require a complete, paid Sandbox session,
+  identical identity metadata and exact price/currency/quantity, captured successful payment, and
+  no pre-existing refund or dispute. Unpaid or unrelated events do not grant access. An already paid
+  session can be fulfilled after its original checkout expiry; a delayed webhook is not a new payment.
+- Payment, invoice, purchase completion, one `Purchase` entitlement and activation outbox message
+  are committed together. Replays cannot create a second grant or rewrite its ledger. Usage expiry
+  remains null; assignment and capacity continue through the existing entitlement flow.
+- Finance operators can reserve a full refund for an exact completed Test or Stripe Sandbox
+  purchase payment. Partial refunds are rejected before provider calls; an ambiguous outcome keeps
+  the same pending reservation and provider idempotency key for recovery. Stripe uses a test key
+  and the local purchase/refund identifiers; a fresh signed refund event triggers a GET of the
+  refund to confirm its payment, amount, currency, status and reservation before reconciliation.
+  Pending or failed refunds do not revoke access. Refunds not initiated through UMBFY (including
+  Stripe Dashboard refunds), disputes, partial refunds and live Stripe remain outside this policy.
+- A confirmed full refund atomically marks the purchase and invoice refunded and revokes only
+  the linked purchase entitlement and its licences; unrelated grants, assignments and customer
+  content are retained. Replays cannot grant access again or count the refund twice. Online
+  installation plan resolution treats the revoked entitlement as authoritative. Previously cached
+  or offline validity remains subject to the existing Hub refresh and offline policy.
+- Do not sell these plans yet: live payment verification, external refund and dispute policy,
+  manual Sandbox acceptance, customer UX and Inqivo catalogue activation remain release gates.
+  No live checkout or actual payment is performed by the automated test suite.
+
+### Portal presentation (INQ-09D.6A)
+
+The existing product and installation checkout paths distinguish recurring and one-time prices;
+one-time purchases never offer a trial. Both paths use the existing checkout-return page, which
+reports only that the browser returned (or that Test completion was submitted), never that
+payment or licence activation succeeded. The API remains the authority for catalogue eligibility,
+provider mode, session ownership and confirmed payment.
+
+Plans and purchases uses the existing organization-scoped entitlements and subscription endpoints.
+Issued purchase licences, including revoked ones, are listed separately from recurring subscriptions.
+The invoices page remains the source for billing amounts and refund records. This is not a complete
+purchase ledger: unfulfilled checkout attempts are not listed, and entitlement dates are grant dates,
+not provider transaction dates. Admin plan pricing describes the non-recurring interval, and existing
+refund forms explain full-refund-only purchase policy. No API contract, database, licensing rules,
+permission, catalogue data, price, or live payment configuration changes are made here.
+
+### Purchase management (INQ-09D.6B)
+
+- Customer purchase history is read-only and requires membership of the selected organization:
+  GET `/api/portal/v1/organizations/{orgId}/purchases` and `/{purchaseId}`. Finance operators
+  use GET `/api/admin/v1/finance/purchases` and `/{id}` under the existing finance policy.
+- Lists use stable purchase-ID ordering, 1–100 items per request and bounded skip (0–10,000).
+  Detail checks the exact purchase/checkout/invoice/payment/entitlement links; pending or
+  expired checkout does not establish failed payment. VerifiedLedger reports recorded evidence,
+  not a fresh provider enquiry. Missing or inconsistent completed ledger records require review.
+- Portal details expose no checkout URL, provider reference, refund reason, operator identity or
+  finance refund target. Pending attempts appear without a paid amount, since the pending price
+  is not an immutable transaction receipt. Confirmed ledger supplies the amount and currency,
+  invoice and refund status; linked purchase entitlement supplies access status.
+- Finance detail offers full refund only for a matching completed, unrefunded purchase with
+  a supported Test or Stripe Sandbox provider, no reserved refund and linked entitlement.
+  On submit the Admin page reloads the target and passes the exact full amount to the existing
+  finance refund endpoint, which independently validates and reserves the operation.
+  Pending refund recovery remains through the existing finance workflow; no new refund
+  operation, provider call on read, schema, permissions, or live activation has been added.
+
+### Stripe Sandbox acceptance (INQ-09D.7A)
+
+Use the [operator acceptance runbook and read-only verifier](STRIPE-SANDBOX-PURCHASE-ACCEPTANCE.md)
+to compare actual Sandbox checkout/refund objects with the customer and finance purchase ledger,
+perpetual entitlement and linked licence at each phase. Offline verifier tests do not establish real
+provider acceptance. Keep live purchases disabled and record the real evidence before promotion.
 
 ### The long route: Commerce → Products, then Plans
 

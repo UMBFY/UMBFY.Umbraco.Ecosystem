@@ -34,7 +34,9 @@ public class LoginModel : PageModel
     {
         if (User.Identity?.IsAuthenticated == true)
         {
-            return RedirectToPage("/Dashboard/Index");
+            return SignUpIntent.IsSafeLocalPath(returnUrl)
+                ? LocalRedirect(returnUrl!)
+                : RedirectToPage("/Dashboard/Index");
         }
 
         ReturnUrl = returnUrl;
@@ -63,9 +65,16 @@ public class LoginModel : PageModel
 
             await PortalSignIn.SignInAsync(HttpContext, auth, _session).ConfigureAwait(false);
 
+            // A plan chosen on the pricing page before signing up wins only when the sign-in names no destination.
+            string? intent = SignUpIntent.Take(HttpContext);
             if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
             {
                 return LocalRedirect(returnUrl);
+            }
+
+            if (intent is not null)
+            {
+                return LocalRedirect(intent);
             }
 
             return RedirectToPage("/Dashboard/Index");

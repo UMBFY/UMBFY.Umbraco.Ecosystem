@@ -16,6 +16,7 @@
     var plan = Model.Item;
     bool canEdit = AdminSession.CanMutateFinance && !string.Equals(plan.Status, "Retired", StringComparison.OrdinalIgnoreCase);
     bool isFree = string.Equals(plan.BillingType, "Free", StringComparison.OrdinalIgnoreCase);
+    bool isPurchase = string.Equals(plan.BillingType, "PerpetualPurchase", StringComparison.OrdinalIgnoreCase);
 
     <div class="page-header">
         <div>
@@ -196,7 +197,7 @@
                             <li class="stack-item is-block">
                                 <div class="card-head">
                                     <div>
-                                        <span class="item-title">@UiFormat.Money(price.AmountMinor, price.Currency) <span class="subtle">/ @UiFormat.Humanize(price.BillingInterval).ToLowerInvariant()</span></span>
+                                        <span class="item-title">@UiFormat.Money(price.AmountMinor, price.Currency) <span class="subtle">@(price.BillingInterval == "None" ? "one-time" : $"/ {UiFormat.Humanize(price.BillingInterval).ToLowerInvariant()}")</span></span>
                                         <span class="item-meta">
                                             From @price.EffectiveFromUtc.ToString("d MMM yyyy")@(price.EffectiveUntilUtc is { } until ? $" until {until:d MMM yyyy}" : "")
                                             · <span class="mono">@(price.ProviderPriceReference ?? "not published")</span>
@@ -271,14 +272,17 @@
                             <div class="form-field">
                                 <label for="Amount">Price</label>
                                 <input id="Amount" name="Amount" type="number" min="0" step="0.01" class="form-control" value="@(Model.Amount == 0 ? string.Empty : Model.Amount.ToString("0.00"))" required />
-                                <p class="form-hint">Per site, per interval. Enter 49.00, not 4900.</p>
+                                <p class="form-hint">@(isPurchase ? "One-time price for the plan’s included site capacity. Enter 49.00, not 4900." : "Per site, per interval. Enter 49.00, not 4900.")</p>
                             </div>
                             <div class="form-field">
                                 <label for="BillingInterval">Charged</label>
                                 <select id="BillingInterval" name="BillingInterval" class="form-select" required>
-                                    <option value="Monthly" selected="@(Model.BillingInterval == "Monthly")">Every month</option>
-                                    <option value="Yearly" selected="@(Model.BillingInterval == "Yearly")">Every year</option>
-                                    <option value="None" selected="@(Model.BillingInterval == "None")">Once, owned outright</option>
+                                    @if (!isPurchase)
+                                    {
+                                        <option value="Monthly" selected="@(Model.BillingInterval == "Monthly")">Every month</option>
+                                        <option value="Yearly" selected="@(Model.BillingInterval == "Yearly")">Every year</option>
+                                    }
+                                    <option value="None" selected="@(isPurchase || Model.BillingInterval == "None")">One-time payment</option>
                                 </select>
                             </div>
                         </div>
@@ -292,8 +296,8 @@
             <section class="panel" aria-labelledby="terms-heading">
                 <div class="panel-head"><h2 id="terms-heading">Terms</h2></div>
                 <dl class="kv-list">
-                    <dt>Billing</dt><dd>@UiFormat.Humanize(plan.BillingType) · @UiFormat.Humanize(plan.BillingInterval)</dd>
-                    <dt>Trial</dt><dd>@(plan.TrialDays == 0 ? "None" : $"{plan.TrialDays} day{(plan.TrialDays == 1 ? "" : "s")}")</dd>
+                    <dt>Billing</dt><dd>@(isPurchase ? "One-time purchase (no recurring billing)" : $"{UiFormat.Humanize(plan.BillingType)} · {UiFormat.Humanize(plan.BillingInterval)}")</dd>
+                    <dt>Trial</dt><dd>@(isPurchase || plan.TrialDays == 0 ? "None" : $"{plan.TrialDays} day{(plan.TrialDays == 1 ? "" : "s")}")</dd>
                     <dt>Installations</dt><dd>@(isFree ? "Any number" : plan.InstallationLimit.ToString())</dd>
                     <dt>Entitlement</dt><dd>@UiFormat.Humanize(plan.EntitlementType)</dd>
                     <dt>Provisioning</dt><dd>@(isFree ? "Given to every connected website that has the package" : plan.RequiresManualProvisioning ? "Manual" : "Automatic")</dd>

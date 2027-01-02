@@ -28,8 +28,8 @@ Sections and marketing components get a **Design & Motion** tab on their setting
 | | `radius` (Corners) | Square, Small, Medium, Large |
 | | `shadow` | None, Subtle, Soft, Elevated |
 | Spacing | `margin` | None, Small, Medium, Large (space above and below) |
-| | `density` | Compact, Comfortable, Spacious (padding inside cards and items) |
-| | `columnGap` | Tight, Standard, Loose (space between columns and cards) |
+| | `density` | Compact, Comfortable, Spacious (inside cards, rows and steps, or between the heading, text and buttons) |
+| | `columnGap` | Tight, Standard, Loose (space between columns, cards and items, or between the copy and its picture) |
 | Animation | `animation` (Entrance) | None, Fade in, Slide up, Slide left, Slide right, Grow, Items one by one |
 | | `duration` (Speed) | Fast 350 ms, Normal 600 ms, Slow 900 ms |
 | | `delay` | None, Short 150 ms, Medium 300 ms, Long 600 ms |
@@ -50,6 +50,10 @@ Sections and marketing components get a **Design & Motion** tab on their setting
   top-right. Hero no longer has Design Text Colour / Heading Style / Intro Text Style (use Heading
   Editor + Background). Plain, or Width = Full (`umbfy-width-full`), keeps media on the full section band.
 - Other components: a card sits inside the page width while Background still spans the window.
+- **Card Background** (`cardBackground`, the Background Editor with `scope: "card"`) gives that card a colour scheme,
+  custom colour, gradient, image or video. The block then carries the card's background classes, so its text follows the
+  card, and Background / Section style become `--umbfy-band-paint` around it (`BlockAppearance.Panel.cs`). Without a
+  Panel choice it looks like Card. Not on the Hero.
 - Corners and colours come from the theme's tokens, so a square-cornered theme keeps square cards.
 
 ## 3. How it renders
@@ -58,7 +62,9 @@ Sections and marketing components get a **Design & Motion** tab on their setting
 - `BlockAppearanceMapper` adds `umbfy-cd--{option}-{value}` classes, plus `umbfy-cd--panel` when the
   content is styled as a panel.
 - The classes set `--umbfy-cd-*` variables, `--umbfy-card-padding` (density) and `--umbfy-card-gap`
-  (column gap).
+  (column gap). Components without cards use `--umbfy-cd-inset`, `--umbfy-cd-flow` and `--umbfy-cd-cols`.
+- A choice with nothing to act on is not offered: `ComponentDesign.Unused` and `optionApplies` in
+  `component-design.ts` (`ComponentDesignReachTests` keeps them equal). A saved value keeps its control.
 
 **Motion runtime**
 - `umbfy-motion.js` is about 2.6 KB with no dependencies.

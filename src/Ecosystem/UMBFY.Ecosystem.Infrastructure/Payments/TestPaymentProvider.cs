@@ -128,6 +128,7 @@ public sealed class TestPaymentProvider : IPaymentProvider
             ProviderEventId = payload.EventId,
             InternalEventType = eventType,
             CheckoutSessionId = checkoutSessionId,
+            ProviderCheckoutSessionReference = payload.ProviderCheckoutSessionReference,
             OrgSubscriptionId = orgSubscriptionId,
             OrganizationId = organizationId,
             ProviderSubscriptionReference = payload.ProviderSubscriptionReference ?? payload.SubscriptionId,
@@ -212,6 +213,7 @@ public sealed class TestPaymentProvider : IPaymentProvider
             _ => new ProviderRefundResult
             {
                 ProviderRefundReference = refundRef,
+                ProviderPaymentReference = request.ProviderPaymentReference,
                 Status = "succeeded",
                 AmountMinor = request.AmountMinor,
                 Currency = request.Currency,
@@ -254,6 +256,7 @@ public sealed class TestPaymentProvider : IPaymentProvider
         raw?.Trim().ToLowerInvariant() switch
         {
             "checkout.completed" => PaymentEventType.CheckoutCompleted,
+            "purchase.completed" => PaymentEventType.PurchaseCompleted,
             "subscription.created" => PaymentEventType.SubscriptionCreated,
             "subscription.updated" => PaymentEventType.SubscriptionUpdated,
             "subscription.canceled" or "subscription.cancelled" => PaymentEventType.SubscriptionCanceled,
@@ -274,7 +277,7 @@ public sealed class TestPaymentProvider : IPaymentProvider
     private static string MapProviderInvoiceStatus(PaymentEventType eventType) =>
         eventType switch
         {
-            PaymentEventType.InvoicePaid or PaymentEventType.PaymentSucceeded => "paid",
+            PaymentEventType.InvoicePaid or PaymentEventType.PaymentSucceeded or PaymentEventType.PurchaseCompleted => "paid",
             PaymentEventType.InvoicePaymentFailed or PaymentEventType.PaymentFailed => "open",
             PaymentEventType.InvoiceVoided => "void",
             PaymentEventType.InvoiceFinalized => "open",
@@ -289,6 +292,8 @@ public sealed class TestPaymentProvider : IPaymentProvider
         public string? Type { get; set; }
 
         public string? CheckoutSessionId { get; set; }
+
+        public string? ProviderCheckoutSessionReference { get; set; }
 
         public string? SubscriptionId { get; set; }
 

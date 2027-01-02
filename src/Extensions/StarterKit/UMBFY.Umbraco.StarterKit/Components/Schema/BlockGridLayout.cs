@@ -59,6 +59,7 @@ public static class BlockGridLayout
 
         // Heroes — Heading Editor is Plain.Json; use UFM so labels show text, not [object Object]
         new(ComponentSchemaAliases.HeroContentKey, ComponentSchemaAliases.HeroSettingsKey, WithHeading("Hero"), SiteBuilderAliases.GroupHeroKey, AllowInAreas: false, Thumbnail: "hero"),
+        new(ComponentSchemaAliases.HeroSliderContentKey, ComponentSchemaAliases.HeroSliderSettingsKey, "Hero Slider {=sliderLabel}", SiteBuilderAliases.GroupHeroKey, AllowInAreas: false, EditorSize: "large", Thumbnail: "hero-slider"),
 
         // Content
         new(ComponentSchemaAliases.TextSectionContentKey, ComponentSchemaAliases.TextSectionSettingsKey, WithHeading("Text"), SiteBuilderAliases.GroupContentKey, Thumbnail: "text"),

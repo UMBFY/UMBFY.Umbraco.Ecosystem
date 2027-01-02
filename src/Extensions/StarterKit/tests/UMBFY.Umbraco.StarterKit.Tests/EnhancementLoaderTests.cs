@@ -32,7 +32,7 @@ public sealed class EnhancementLoaderTests
 
         string[] expected =
         [
-            "umbfy-tabs.js", "umbfy-countdown.js", "umbfy-forms.js", "umbfy-hero-video.js", "umbfy-carousel.js", "umbfy-stats.js",
+            "umbfy-tabs.js", "umbfy-countdown.js", "umbfy-forms.js", "umbfy-hero-video.js", "umbfy-hero-slider.js", "umbfy-carousel.js", "umbfy-stats.js",
             "umbfy-lightbox.js", "umbfy-embed.js", "umbfy-code.js", "umbfy-bg-video.js",
         ];
         Assert.Equal(expected.Order(), features.Keys.Order());

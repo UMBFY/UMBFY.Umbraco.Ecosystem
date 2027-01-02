@@ -264,6 +264,8 @@ internal static class ShowcaseDesignSystemPages
     private static JsonObject SiteMap => new()
     {
         ["type"] = "siteMap",
+        // Named: without a start page the block lists the website, which leaves out the showcase.
+        ["startPage"] = BlueprintTokens.Page + IndexRef,
         ["settings"] = new JsonObject { ["variant"] = "tree" },
     };
 

@@ -7,7 +7,7 @@
 <div class="page-header">
     <div>
         <h1>Checkout</h1>
-        <p>@(Model.Message ?? "Processing payment confirmation…")</p>
+        <p>@(Model.Message ?? "Checkout return")</p>
     </div>
 </div>
 
@@ -16,15 +16,18 @@
     <partial name="_ErrorState" model="Model.ErrorMessage" />
 }
 
-<div class="hero-card tone-ok form-narrow-lg">
-    <span class="hero-icon"><ui-icon name="circle-check" /></span>
+@if (!Model.HasError)
+{
+<div class="hero-card form-narrow-lg">
+    <span class="hero-icon"><ui-icon name="key" /></span>
     <div class="hero-body">
         <p class="hero-kicker">Next step</p>
         <h2>@Model.ContinuationTitle</h2>
         <p>@Model.ContinuationDescription</p>
         <div class="btn-row">
             <a class="btn btn-primary btn-sm" href="@Model.ContinuationHref">@Model.ContinuationCta <ui-icon name="arrow-right" /></a>
-            <a class="btn btn-secondary btn-sm" asp-page="/Subscriptions/Index">View subscriptions</a>
+            <a class="btn btn-secondary btn-sm" asp-page="/Subscriptions/Index">View plans and purchases</a>
         </div>
     </div>
 </div>
+}

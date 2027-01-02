@@ -12,7 +12,8 @@ description: Working on the UMBFY commercial platform in src/Ecosystem (API, Por
 - `Portal` (customers) and `Admin` (operators) are Razor Pages apps that call the API via typed HTTP clients
   (`Clients/`), never the database.
 - Route groups: `/api/ecosystem/v1` (Hub ↔ platform: installations, activation, licences, updates, feedback),
-  `/api/portal/v1` (customers, `PortalBearer`), `/api/admin/v1` (operators, `AdminBearer`).
+  `/api/portal/v1` (customers, `PortalBearer`), `/api/admin/v1` (operators, `AdminBearer`), `/api/public/v1`
+  (anonymous, read-only, own contract, rate limited and cached: the public pricing page; ADR-0035).
 - Background services in the API: commercial outbox, dunning, notification scheduler, database backups.
 - `Ui` is the shared presentation library for Portal and Admin (assets under `/_content/UMBFY.Ecosystem.Ui/`).
   It must stay presentation-only (`Ecosystem_Ui_Is_Presentation_Only`).

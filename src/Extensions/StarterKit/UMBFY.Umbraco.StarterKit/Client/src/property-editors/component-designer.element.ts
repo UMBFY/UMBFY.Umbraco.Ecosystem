@@ -6,12 +6,14 @@ import {
   itemDefault,
   ITEM_LOOKS,
   matchStyleLook,
+  optionApplies,
   OVERLAP_OPTIONS,
   STYLE_LOOKS,
   TIMING_OPTIONS,
   type StyleLook,
   type StyleLookId,
 } from "../shared/component-design.js";
+import { UMB_BLOCK_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/block";
 import { designVisual, designVisualStyles } from "../shared/design-visuals.js";
 import { UmbfyChoiceDesignerElement, type ChoiceGroup, type ChoiceOption } from "./choice-designer.base.js";
 
@@ -31,6 +33,16 @@ export class UmbfySkComponentDesignerElement extends UmbfyChoiceDesignerElement 
    * every choice drawn. Values are the same Component Design JSON, so nothing stored changes.
    */
   @state() private _scope: "section" | "item" = "section";
+
+  /** Element type of the block's content: a choice that does nothing on that component is not offered. */
+  @state() private _contentTypeKey?: string;
+
+  constructor() {
+    super();
+    this.consumeContext(UMB_BLOCK_WORKSPACE_CONTEXT, (block) => {
+      if (block) this.observe(block.content.contentTypeId, (id) => (this._contentTypeKey = id ?? undefined), "umbfyBlockContentType");
+    });
+  }
 
   @property({ attribute: false })
   public set config(config: UmbPropertyEditorConfigCollection | undefined) {
@@ -86,8 +98,8 @@ export class UmbfySkComponentDesignerElement extends UmbfyChoiceDesignerElement 
       help: "Space around and inside this block.",
       options: [
         { option: "margin", label: "Space above and below" },
-        { option: "density", label: "Space inside cards" },
-        { option: "columnGap", label: "Space between columns" },
+        { option: "density", label: "Space inside", help: "Inside cards, rows and steps, or between the heading, text and buttons." },
+        { option: "columnGap", label: "Space between columns", help: "Between cards and items, or between the copy and its picture." },
       ],
     },
     {
@@ -149,6 +161,7 @@ export class UmbfySkComponentDesignerElement extends UmbfyChoiceDesignerElement 
   }
 
   protected override optionVisible(option: ChoiceOption, group: ChoiceGroup): boolean {
+    if (this._scope === "section" && !optionApplies(option.option, this._contentTypeKey, this._value[option.option])) return false;
     if ((TIMING_OPTIONS as readonly string[]).includes(option.option)) {
       const anim = this._value.animation;
       return anim != null && anim !== "none";

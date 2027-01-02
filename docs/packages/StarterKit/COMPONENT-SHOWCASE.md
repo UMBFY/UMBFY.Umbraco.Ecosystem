@@ -57,6 +57,23 @@ apply to that component; an empty/optional-content state where the component sup
 copy. Images come from `SvgTemplates`, which are packaged, theme-coloured and offline — no external
 service, no lorem ipsum, no broken image.
 
+## Every option of every component
+
+`UMBFY:StarterKit:Showcase:AllOptions` (default `false`) adds pages under each component's page, one labelled example
+per option, for checking a theme or a release:
+
+| Page | Shows |
+| --- | --- |
+| Backgrounds and looks | The 12 built-in colour schemes, gradients, colours, photo, video and transparent; each panel look on a page, light, dark, brand, gradient, photo and video background |
+| Settings and motion | The component's own settings, then alignment, width, padding, border, corners, shadow, hover, position and animation, one value at a time |
+| Pictures and video (Hero) | Every media style with a picture, a video file, YouTube and Vimeo |
+| Controls and automatic change (Hero Slider) | Every style with each kind of controls, and changing by itself |
+
+About 60 extra pages (four to six minutes to install on SQLite), so it is off on customers' sites. Turn it on and use
+**Install Component Showcase** again: only missing pages are added. Options are shown one at a time, not in every
+combination. Section styles are not included: they belong to a theme and are on the design system's own page.
+`ShowcaseOptionPages` holds the list; `motion.webm` is the package's own clip.
+
 ## Lifecycle
 
 | Path | Behaviour |
@@ -65,7 +82,7 @@ service, no lorem ipsum, no broken image.
 | Package installed into an existing website | Nothing is created. An explicit **Install Component Showcase** action on the Help dashboard |
 | Re-install | Idempotent by key: missing nodes are added, existing nodes are left as the customer edited them |
 | New release with new variants | Only the missing variant blocks are added; edited pages are not rewritten |
-| Remove | Deletes only the keys in that site's ownership record |
+| Remove | Deletes only the keys in that site's ownership record. With Content Guard installed, the dashboard shows the links to the showcase and confirms them (Safe Delete); a Block policy stops it, with Content Guard's reason |
 | Multiple sites | Each site has its own showcase and its own record, generated under its own theme |
 | Restart | Content, so it survives by construction; covered by the clean-host restart pass |
 

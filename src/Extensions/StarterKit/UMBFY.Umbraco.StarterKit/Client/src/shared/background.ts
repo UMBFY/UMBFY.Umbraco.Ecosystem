@@ -1,4 +1,4 @@
-import type { DesignScheme } from "../api/design.api.js";
+import { contrastRatio, type DesignScheme } from "../api/design.api.js";
 import type { BackgroundStyleValue } from "./contracts.js";
 
 export function schemeById(schemes: DesignScheme[], id: string | undefined): DesignScheme | undefined {
@@ -56,8 +56,11 @@ export function previewBackground(value: BackgroundStyleValue, schemes: DesignSc
       const alpha = Math.round(Math.min(Math.max(value.overlayOpacity ?? 0, 0), 0.95) * 255).toString(16).padStart(2, "0");
       return `${base};background:linear-gradient(${overlay}${alpha},${overlay}${alpha}),linear-gradient(135deg,#94a3b8,#475569)${text || ";color:#fff"}`;
     }
-    case "custom":
-      return `${base};background:${value.customColor ?? "#2563eb"}`;
+    case "custom": {
+      // As the website does (ColorMath.IsDark): light text on a dark colour.
+      const colour = value.customColor ?? "#2563eb";
+      return `${base};background:${colour};color:${contrastRatio("#ffffff", colour) > contrastRatio("#111111", colour) ? "#ffffff" : "#111111"}`;
+    }
     case "transparent":
       return `${base};background:repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0/16px 16px`;
     default:

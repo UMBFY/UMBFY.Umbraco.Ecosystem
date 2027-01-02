@@ -193,6 +193,39 @@ public sealed class HeroComponent : IComponentDescriptor
     public int CatalogSortOrder => 5;
 }
 
+/// <summary>Hero Slider: several Hero blocks in one place, one shown at a time.</summary>
+public sealed class HeroSliderComponent : IComponentDescriptor
+{
+    public static HeroSliderComponent Instance { get; } = new();
+    public string Id => StarterKitConstants.HeroSliderComponentId;
+    public string Name => "Hero Slider";
+    public string Category => ComponentCategory.HeroesAndIntroductions.Id;
+    public string Description => "Several heroes in one place, shown one at a time. Every slide is a full Hero with its own style, media and background.";
+    public string Icon => "icon-pictures-alt-2";
+    public IReadOnlyList<string> Keywords { get; } = ["hero", "slider", "carousel", "slideshow", "banner"];
+    public string ContentSchemaReference => "umbfy.content.hero-slider/1";
+    public string AppearanceSettingsSchemaReference => ComponentAppearanceSettings.ExtendedSchemaId;
+    public string ContentElementAlias => ComponentSchemaAliases.HeroSliderContent;
+    public string SettingsElementAlias => ComponentSchemaAliases.HeroSliderSettings;
+    public IReadOnlyList<ComponentVariant> SupportedVariants { get; } =
+    [
+        new("slide", "Slide", "Slides move sideways. Visitors can swipe."),
+        new("fade", "Fade", "Slides fade into each other in place."),
+        new("thumbnails", "Thumbnails", "A strip of preview pictures under the slide. Click one to open that slide."),
+        new("thumbnails-side", "Thumbnails at the Side", "Preview pictures in a column next to the slide; a strip under it on phones and tablets."),
+        new("preview", "Preview", "The previous and next slide show at the sides. Click one to open it."),
+    ];
+    public string DefaultVariantId => "slide";
+    public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;
+    public ComponentCapability Capabilities =>
+        ComponentCapability.SupportsVariants | ComponentCapability.SupportsResponsive |
+        ComponentCapability.SupportsNesting | ComponentCapability.Previewable;
+    public ComponentAppearanceSettings DefaultAppearance => ComponentAppearanceSettings.TextSectionDefaults;
+    public IReadOnlyList<string> RequiredAssetDependencies { get; } = ["theme-css", "component:hero", "component:hero-slider"];
+    public string ViewFolder => "HeroSlider";
+    public int CatalogSortOrder => 7;
+}
+
 /// <summary>SK-06 Section Container.</summary>
 public sealed class SectionContainerComponent : IComponentDescriptor
 {
@@ -360,6 +393,7 @@ public static class FoundationComponentRegistration
         FooterComponent.Instance,
         BrandingComponent.Instance,
         HeroComponent.Instance,
+        HeroSliderComponent.Instance,
         SectionContainerComponent.Instance,
         ColumnsComponent.Instance,
         ButtonGroupComponent.Instance,

@@ -183,6 +183,56 @@
             }
           },
           {
+            "type": "heroSlider",
+            "sliderLabel": "Hero examples",
+            "slides": [
+              {
+                "heading": "Hero slider",
+                "eyebrow": "Slide 1",
+                "description": "Each slide is a full Hero with its own style, media, buttons and background.",
+                "buttons": [
+                  {
+                    "label": "Contact",
+                    "style": "primary",
+                    "page": "contact"
+                  }
+                ],
+                "settings": {
+                  "variant": "centered"
+                }
+              },
+              {
+                "heading": "Mix any styles",
+                "eyebrow": "Slide 2",
+                "description": "Open a slide's Settings to change its Style, Section style, Background or Height.",
+                "settings": {
+                  "variant": "split-left",
+                  "background": {
+                    "kind": "scheme",
+                    "schemeId": "brand"
+                  }
+                }
+              },
+              {
+                "heading": "Visitors stay in control",
+                "eyebrow": "Slide 3",
+                "description": "Arrows, dots and swipe. Automatic change is off unless you turn it on.",
+                "settings": {
+                  "variant": "centered",
+                  "background": {
+                    "kind": "scheme",
+                    "schemeId": "dark"
+                  }
+                }
+              }
+            ],
+            "settings": {
+              "variant": "slide",
+              "autoplay": "off",
+              "controls": "arrows-dots"
+            }
+          },
+          {
             "type": "text",
             "heading": "Text Section",
             "body": "<p>Default and Centered styles are available on Settings › Style.</p>",

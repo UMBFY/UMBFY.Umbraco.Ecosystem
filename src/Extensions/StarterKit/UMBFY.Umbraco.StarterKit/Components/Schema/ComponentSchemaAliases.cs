@@ -14,6 +14,8 @@ public static class ComponentSchemaAliases
 
     // SK-06
     public const string HeroContent = "umbfyHero";
+    public const string HeroSliderContent = "umbfyHeroSlider";
+    public const string HeroSliderSettings = "umbfyHeroSliderSettings";
     public const string HeroSettings = "umbfyHeroSettings";
     public const string HeaderSettings = "umbfyHeaderSettings";
     public const string FooterSettings = "umbfyFooterSettings";
@@ -150,6 +152,8 @@ public static class ComponentSchemaAliases
 
     public static readonly Guid HeroContentKey = Guid.Parse("a1000001-0006-4000-8000-000000000001");
     public static readonly Guid HeroSettingsKey = Guid.Parse("a1000001-0006-4000-8000-000000000002");
+    public static readonly Guid HeroSliderContentKey = Guid.Parse("a1000001-0006-4000-8000-0000000000e1");
+    public static readonly Guid HeroSliderSettingsKey = Guid.Parse("a1000001-0006-4000-8000-0000000000e2");
     public static readonly Guid HeaderSettingsKey = Guid.Parse("a1000001-0006-4000-8000-000000000003");
     public static readonly Guid FooterSettingsKey = Guid.Parse("a1000001-0006-4000-8000-000000000004");
     public static readonly Guid ColumnsSettingsKey = Guid.Parse("a1000001-0006-4000-8000-000000000005");

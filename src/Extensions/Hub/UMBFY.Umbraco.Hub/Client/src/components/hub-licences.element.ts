@@ -167,7 +167,7 @@ export class UmbfyHubLicencesElement extends UmbLitElement {
       clip: rect(0 0 0 0);
       white-space: nowrap;
     }
-    @media (max-width: 1100px) {
+    @container (max-width: 64rem) {
       .columns {
         grid-template-columns: minmax(0, 1fr);
       }

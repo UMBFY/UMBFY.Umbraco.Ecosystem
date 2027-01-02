@@ -7,12 +7,13 @@
 
 <div class="auth-card">
     <h1>Create your account</h1>
-    <p class="muted">Register to access the UMBFY customer portal.</p>
+    <p class="muted">Register to access the UMBFY customer portal. Free plans need no payment details.</p>
 
     <ui-alert tone="danger" message="@Model.ErrorMessage" />
 
     <form method="post" class="form-grid">
         @Html.AntiForgeryToken()
+        <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
         <partial name="_ValidationSummary" />
         <div class="form-field">
             <label for="Input_DisplayName">Display name</label>
@@ -35,6 +36,8 @@
     </form>
 
     <p class="auth-footer muted">
-        Already have an account? <a asp-page="/Account/Login">Log in</a>
+        Already have an account? <a asp-page="/Account/Login" asp-route-returnUrl="@Model.ReturnUrl">Log in</a>
+        |
+        <a asp-page="/Pricing/Index">See plans and pricing</a>
     </p>
 </div>
