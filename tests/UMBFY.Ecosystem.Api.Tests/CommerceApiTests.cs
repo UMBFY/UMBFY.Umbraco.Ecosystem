@@ -13,6 +13,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Contracts;
+using UMBFY.Ecosystem.Application.Security;
 using UMBFY.Ecosystem.Domain.Entities;
 using UMBFY.Ecosystem.Domain.Enums;
 using UMBFY.Ecosystem.Infrastructure.Options;
@@ -482,6 +483,7 @@ public sealed class CommerceApiTests
         Assert.Equal(HttpStatusCode.OK, completedAgain.StatusCode);
 
         Guid entitlementId;
+        Guid purchasePaymentId;
         using (IServiceScope scope = _factory.Services.CreateScope())
         {
             EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
@@ -504,6 +506,7 @@ public sealed class CommerceApiTests
             PaymentRecord payment = await db.PaymentRecords.SingleAsync(x => x.InvoiceId == invoice.Id);
             Assert.Equal(PaymentRecordStatus.Succeeded, payment.Status);
             Assert.Equal(amount, payment.AmountMinor);
+            purchasePaymentId = payment.Id;
             Assert.False(await db.OrgSubscriptions.AnyAsync(x => x.OrganizationId == auth.DefaultOrganizationId));
             Assert.Equal(1, await db.CommercialOutboxMessages.CountAsync(
                 x => x.AggregateId == entitlementId && x.Type == "EntitlementActivated"));
@@ -523,6 +526,53 @@ public sealed class CommerceApiTests
             License license = await db.Licenses.SingleAsync(x => x.Id == assignment.LicenseId);
             Assert.Equal(LicenseStatus.Active, license.Status);
             Assert.Null(license.ValidToUtc);
+        }
+
+        using HttpClient finance = _factory.CreateClient();
+        finance.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await CreateFinanceTokenAsync(_factory.Services, client));
+        string refundPath = $"/api/admin/v1/finance/payments/{purchasePaymentId:D}/refunds";
+        using HttpResponseMessage partial = await finance.PostAsJsonAsync(refundPath,
+            new { amountMinor = amount - 1, reason = "partial not supported" });
+        Assert.Equal(HttpStatusCode.BadRequest, partial.StatusCode);
+        using HttpResponseMessage full = await finance.PostAsJsonAsync(refundPath,
+            new { amountMinor = amount, reason = "full purchase refund" });
+        Assert.Equal(HttpStatusCode.OK, full.StatusCode);
+        AdminRefundSummaryDto? refunded = await full.Content.ReadFromJsonAsync<AdminRefundSummaryDto>(JsonOptions);
+        Assert.NotNull(refunded);
+        Assert.Equal("Succeeded", refunded.Status);
+        string RefundBody(string type, long total, string currency = "GBP") => JsonSerializer.Serialize(new
+        {
+            eventId = $"evt_{Guid.NewGuid():N}",
+            type,
+            providerPaymentReference = paymentRef,
+            providerRefundReference = refunded.ProviderRefundReference,
+            totalMinor = total,
+            currency,
+        });
+        foreach (string body in new[] { RefundBody("refund.succeeded", amount), RefundBody("refund.created", amount) })
+        {
+            using HttpResponseMessage duplicate = await PostWebhookAsync(body, ComputeHmacHex(body, WebhookSecret));
+            Assert.Equal(HttpStatusCode.OK, duplicate.StatusCode);
+        }
+
+        string wrong = RefundBody("refund.succeeded", amount, "USD");
+        using HttpResponseMessage rejectedRefund = await PostWebhookAsync(wrong, ComputeHmacHex(wrong, WebhookSecret));
+        Assert.Equal(HttpStatusCode.Unauthorized, rejectedRefund.StatusCode);
+        string repeatCheckout = PaymentBody($"evt_{Guid.NewGuid():N}", auth.DefaultOrganizationId, amount);
+        using HttpResponseMessage lateCheckout = await PostWebhookAsync(repeatCheckout, ComputeHmacHex(repeatCheckout, WebhookSecret));
+        Assert.Equal(HttpStatusCode.OK, lateCheckout.StatusCode);
+
+        using (IServiceScope scope = _factory.Services.CreateScope())
+        {
+            EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+            Assert.Equal(PurchaseStatus.Refunded, (await db.Purchases.SingleAsync(x => x.Id == purchaseId)).Status);
+            Invoice invoice = await db.Invoices.SingleAsync(x => x.PurchaseId == purchaseId);
+            Assert.Equal(InvoiceStatus.Refunded, invoice.Status);
+            Assert.Equal(amount, invoice.AmountRefundedMinor);
+            Assert.Equal(amount, (await db.PaymentRecords.SingleAsync(x => x.Id == purchasePaymentId)).AmountRefundedMinor);
+            Assert.Equal(EntitlementStatus.Revoked, (await db.Entitlements.SingleAsync(x => x.Id == entitlementId)).Status);
+            Assert.Equal(LicenseStatus.Revoked, (await db.Licenses.SingleAsync(x => x.Id == assignment.LicenseId)).Status);
+            Assert.Single(await db.Refunds.Where(x => x.PaymentId == purchasePaymentId).ToListAsync());
         }
     }
 
@@ -724,6 +774,7 @@ public sealed class CommerceApiTests
 
         Assert.Equal(HttpStatusCode.OK, await SendEventAsync(paidEvent));
         Assert.Equal(HttpStatusCode.OK, await SendEventAsync(handler.Event("paid", "checkout.session.async_payment_succeeded")));
+        Guid purchasePaymentId;
         using (IServiceScope scope = factory.Services.CreateScope())
         {
             EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
@@ -739,10 +790,78 @@ public sealed class CommerceApiTests
             Assert.Equal(InvoiceStatus.Paid, invoice.Status);
             Assert.Equal(SandboxStripeHandler.Amount, invoice.AmountPaidMinor);
             PaymentRecord payment = await db.PaymentRecords.SingleAsync(x => x.InvoiceId == invoice.Id);
+            purchasePaymentId = payment.Id;
             Assert.Equal(SandboxStripeHandler.PaymentIntent, payment.ProviderPaymentReference);
             Assert.Equal(PaymentRecordStatus.Succeeded, payment.Status);
             Assert.False(await db.OrgSubscriptions.AnyAsync(x => x.OrganizationId == auth.DefaultOrganizationId));
         }
+
+        using HttpClient finance = factory.CreateClient();
+        finance.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await CreateFinanceTokenAsync(factory.Services, client));
+        string refundPath = $"/api/admin/v1/finance/payments/{purchasePaymentId:D}/refunds";
+        using HttpResponseMessage partial = await finance.PostAsJsonAsync(refundPath,
+            new { amountMinor = SandboxStripeHandler.Amount - 1, reason = "partial not supported" });
+        Assert.Equal(HttpStatusCode.BadRequest, partial.StatusCode);
+        using HttpResponseMessage full = await finance.PostAsJsonAsync(refundPath,
+            new { amountMinor = SandboxStripeHandler.Amount, reason = "sandbox full refund" });
+        Assert.Equal(HttpStatusCode.OK, full.StatusCode);
+        Assert.Equal(1, handler.RefundPostCount);
+
+        using (IServiceScope scope = factory.Services.CreateScope())
+        {
+            EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+            Assert.Equal(PurchaseStatus.Completed, (await db.Purchases.SingleAsync(x => x.Id == purchaseId)).Status);
+            Assert.Equal(RefundStatus.Pending, (await db.Refunds.SingleAsync(x => x.PaymentId == purchasePaymentId)).Status);
+        }
+
+        handler.RefundState = "succeeded";
+        string refundEvent = handler.RefundEvent();
+        Assert.Equal(HttpStatusCode.Unauthorized, await SendEventAsync(refundEvent, stale: true));
+        Assert.Equal(HttpStatusCode.Unauthorized, await SendEventAsync(refundEvent, badSignature: true));
+        Assert.Equal(HttpStatusCode.OK, await SendEventAsync(refundEvent));
+        Assert.Equal(HttpStatusCode.OK, await SendEventAsync(handler.RefundEvent()));
+        using (IServiceScope scope = factory.Services.CreateScope())
+        {
+            EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+            Assert.Equal(PurchaseStatus.Refunded, (await db.Purchases.SingleAsync(x => x.Id == purchaseId)).Status);
+            Assert.Equal(EntitlementStatus.Revoked, (await db.Entitlements.SingleAsync(x => x.SourceId == purchaseId)).Status);
+            Assert.Equal(InvoiceStatus.Refunded, (await db.Invoices.SingleAsync(x => x.PurchaseId == purchaseId)).Status);
+            Assert.Equal(SandboxStripeHandler.Amount,
+                (await db.PaymentRecords.SingleAsync(x => x.Id == purchasePaymentId)).AmountRefundedMinor);
+            Assert.Equal(RefundStatus.Succeeded, (await db.Refunds.SingleAsync(x => x.PaymentId == purchasePaymentId)).Status);
+        }
+    }
+
+    private static async Task<string> CreateFinanceTokenAsync(IServiceProvider services, HttpClient client)
+    {
+        const string password = "FinancePass12!";
+        string email = $"finance-purchase-{Guid.NewGuid():N}@umbfy.local";
+        using (IServiceScope scope = services.CreateScope())
+        {
+            EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+            ICredentialHasher hasher = scope.ServiceProvider.GetRequiredService<ICredentialHasher>();
+            (string hash, string salt) = hasher.Hash(password);
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            db.UmbfyOperators.Add(new UmbfyOperator
+            {
+                Id = Guid.NewGuid(),
+                Email = email,
+                DisplayName = "Finance",
+                PasswordHash = hash,
+                PasswordSalt = salt,
+                Role = OperatorRole.Finance,
+                Status = OperatorStatus.Active,
+                SecurityStamp = Guid.NewGuid().ToString("N"),
+                CreatedUtc = now,
+                UpdatedUtc = now,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using HttpResponseMessage login = await client.PostAsJsonAsync("/api/admin/v1/auth/login", new { email, password });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        using JsonDocument document = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+        return document.RootElement.GetProperty("accessToken").GetString()!;
     }
 
     private sealed class SandboxStripeHandler : HttpMessageHandler
@@ -754,6 +873,9 @@ public sealed class CommerceApiTests
         private const string SessionId = "cs_test_sandbox_fixture";
 
         public int PostCount { get; private set; }
+        public int RefundPostCount { get; private set; }
+        public string RefundState { get; set; } = "pending";
+        private Dictionary<string, string> RefundForm { get; set; } = [];
         public int GetCount { get; private set; }
         public Dictionary<string, string> Form { get; private set; } = [];
         public string RetrievedPriceReference { get; set; } = PriceReference;
@@ -765,6 +887,23 @@ public sealed class CommerceApiTests
         {
             Assert.NotNull(request.RequestUri);
             Assert.Equal("api.stripe.com", request.RequestUri.Host);
+            if (request.Method == HttpMethod.Post && request.RequestUri.AbsolutePath == "/v1/refunds")
+            {
+                RefundPostCount++;
+                Assert.NotNull(request.Content);
+                RefundForm = QueryHelpers.ParseQuery(await request.Content.ReadAsStringAsync(cancellationToken))
+                    .ToDictionary(pair => pair.Key, pair => pair.Value.ToString(), StringComparer.Ordinal);
+                Assert.Equal(PaymentIntent, RefundForm["payment_intent"]);
+                Assert.Equal(Amount.ToString(System.Globalization.CultureInfo.InvariantCulture), RefundForm["amount"]);
+                Assert.True(request.Headers.Contains("Idempotency-Key"));
+                return JsonResponse(RefundObject());
+            }
+
+            if (request.Method == HttpMethod.Get && request.RequestUri.AbsolutePath == "/v1/refunds/re_sandbox_fixture")
+            {
+                return JsonResponse(RefundObject());
+            }
+
             if (request.Method == HttpMethod.Post)
             {
                 PostCount++;
@@ -791,6 +930,29 @@ public sealed class CommerceApiTests
             livemode = false,
             data = new { @object = Session("complete", paymentStatus, Amount, PriceReference, null, 0, false) },
         });
+
+        public string RefundEvent() => JsonSerializer.Serialize(new
+        {
+            id = $"evt_{Guid.NewGuid():N}",
+            type = "refund.updated",
+            livemode = false,
+            data = new { @object = RefundObject() },
+        });
+
+        private object RefundObject() => new
+        {
+            id = "re_sandbox_fixture",
+            @object = "refund",
+            payment_intent = PaymentIntent,
+            amount = Amount,
+            currency = "gbp",
+            status = RefundState,
+            metadata = new Dictionary<string, string>
+            {
+                ["umbfyPurchaseId"] = RefundForm["metadata[umbfyPurchaseId]"],
+                ["umbfyRefundId"] = RefundForm["metadata[umbfyRefundId]"],
+            },
+        };
 
         private object Session(string status, string paymentStatus, long amount, string price, string? organization,
             long refunded, bool expanded)

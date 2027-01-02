@@ -40,12 +40,24 @@ internal static class InstallationPlanResolver
                 product,
                 plan,
                 isFree = entitlement != null && entitlement.SourceType == EntitlementSourceType.FreePlan,
+                purchaseRevoked = entitlement != null && entitlement.SourceType == EntitlementSourceType.Purchase
+                    && entitlement.Status == EntitlementStatus.Revoked,
                 sites = entitlement == null ? (int?)null : entitlement.InstallationLimit,
             })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        return rows.Select(x => new InstallationLicenseRow(x.license, x.product, x.plan, x.isFree, x.isFree ? null : x.sites)).ToList();
+        return rows.Select(x =>
+        {
+            // The revoked source is authoritative even if a delayed issuance wrote a stale licence.
+            if (x.purchaseRevoked)
+            {
+                x.license.Status = LicenseStatus.Revoked;
+                x.license.GraceUntilUtc = null;
+            }
+
+            return new InstallationLicenseRow(x.license, x.product, x.plan, x.isFree, x.isFree ? null : x.sites);
+        }).ToList();
     }
 
     /// <summary>Drops the licence that does not count, for packages that have both a free and a bought one.</summary>

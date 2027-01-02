@@ -83,6 +83,7 @@ public sealed class RefundService : IRefundService
         // Stable RefundId is chosen once per logical operation (or reused on recovery).
         // It must never be regenerated inside an EF execution-strategy retry delegate.
         Guid refundId = Guid.NewGuid();
+        IPaymentProvider provider = _paymentProviders.Resolve();
         IExecutionStrategy strategy = _db.Database.CreateExecutionStrategy();
         RefundCommit commit = await strategy.ExecuteAsync(async () =>
         {
@@ -100,12 +101,22 @@ public sealed class RefundService : IRefundService
                 throw new InvalidOperationException("Only succeeded payments can be refunded.");
             }
 
-            if (PerpetualPurchaseCheckout.IsPurchaseLedgerReference(null, payment.ProviderPaymentReference)
-                || (payment.Provider == PaymentProviderKind.Stripe && payment.InvoiceId is Guid invoiceId
-                    && await _db.Invoices.AsNoTracking().AnyAsync(
-                        x => x.Id == invoiceId && x.PurchaseId != null, cancellationToken).ConfigureAwait(false)))
+            PurchaseRefundTarget? target = await LoadPurchaseTargetAsync(payment, cancellationToken).ConfigureAwait(false);
+            if (target is not null)
             {
-                throw new InvalidOperationException("One-time purchase refunds are not enabled yet.");
+                if (!((payment.Provider == PaymentProviderKind.Test && provider is TestPaymentProvider
+                    && PerpetualPurchaseCheckout.IsPurchaseLedgerReference(null, payment.ProviderPaymentReference))
+                    || (payment.Provider == PaymentProviderKind.Stripe
+                        && provider is StripePaymentProvider { SupportsSandboxPurchases: true })))
+                {
+                    throw new InvalidOperationException("One-time purchase refund provider is not enabled.");
+                }
+
+                ValidateFullRefund(target, payment, amountMinor);
+            }
+            else if (PerpetualPurchaseCheckout.IsPurchaseLedgerReference(null, payment.ProviderPaymentReference))
+            {
+                throw new InvalidOperationException("Purchase payment is missing its ledger link.");
             }
 
             if (string.IsNullOrWhiteSpace(payment.ProviderPaymentReference))
@@ -138,7 +149,8 @@ public sealed class RefundService : IRefundService
                     payment.ProviderPaymentReference!,
                     resumable.AmountMinor,
                     payment.Currency,
-                    reason);
+                    reason,
+                    target?.Purchase.Id);
             }
 
             // Pending rows reserve refundable balance until they succeed or fail.
@@ -177,11 +189,11 @@ public sealed class RefundService : IRefundService
                 payment.ProviderPaymentReference!,
                 amountMinor,
                 payment.Currency,
-                reason);
+                reason,
+                target?.Purchase.Id);
         }).ConfigureAwait(false);
 
         // External financial side effect — NEVER inside the SQL execution-strategy delegate.
-        IPaymentProvider provider = _paymentProviders.Resolve();
         ProviderRefundResult providerResult;
         try
         {
@@ -193,13 +205,27 @@ public sealed class RefundService : IRefundService
                         Currency = commit.Currency,
                         Reason = commit.Reason,
                         IdempotencyKey = commit.RefundId.ToString("N"),
+                        PurchaseId = commit.PurchaseId,
                     },
                     cancellationToken)
                 .ConfigureAwait(false);
+            if (commit.PurchaseId is not null
+                && (string.IsNullOrWhiteSpace(providerResult.ProviderRefundReference)
+                    || providerResult.ProviderPaymentReference != commit.ProviderPaymentReference
+                    || providerResult.AmountMinor != commit.AmountMinor
+                    || !string.Equals(providerResult.Currency, commit.Currency, StringComparison.OrdinalIgnoreCase)
+                    || providerResult.Status is not ("succeeded" or "pending" or "requires_action" or "failed" or "canceled")))
+            {
+                throw new InvalidOperationException("Provider refund does not match the reservation.");
+            }
         }
         catch (Exception)
         {
-            await MarkRefundFailedAsync(commit.RefundId, cancellationToken).ConfigureAwait(false);
+            // An ambiguous purchase refund must keep its reservation and stable idempotency key.
+            if (commit.PurchaseId is null)
+            {
+                await MarkRefundFailedAsync(commit.RefundId, cancellationToken).ConfigureAwait(false);
+            }
             await _audit.WriteAsync(
                     operatorId,
                     operatorEmail,
@@ -214,7 +240,7 @@ public sealed class RefundService : IRefundService
         }
 
         AdminRefundSummaryDto mapped = await strategy.ExecuteAsync(async () =>
-            await ReconcileProviderRefundAsync(commit.RefundId, providerResult, cancellationToken)
+            await ReconcileProviderRefundAsync(commit.RefundId, providerResult, commit.PurchaseId, cancellationToken)
                 .ConfigureAwait(false)).ConfigureAwait(false);
 
         await _audit.WriteAsync(
@@ -264,6 +290,26 @@ public sealed class RefundService : IRefundService
                         && x.ProviderPaymentReference == result.ProviderPaymentReference,
                     cancellationToken)
                 .ConfigureAwait(false);
+        }
+
+        if (refund is not null && payment is null)
+        {
+            payment = await _db.PaymentRecords.FirstOrDefaultAsync(
+                x => x.Id == refund.PaymentId, cancellationToken).ConfigureAwait(false);
+        }
+
+        PurchaseRefundTarget? target = payment is null ? null
+            : await LoadPurchaseTargetAsync(payment, cancellationToken).ConfigureAwait(false);
+        if (target is not null || result.InternalEventType == PaymentEventType.PurchaseRefundChanged)
+        {
+            if (target is null || payment is null)
+            {
+                throw new InvalidOperationException("Refund is missing a matching purchase payment.");
+            }
+
+            await ApplyPurchaseRefundWebhookAsync(result, provider, payment, target, refund, now, cancellationToken)
+                .ConfigureAwait(false);
+            return;
         }
 
         if (refund is null && payment is not null)
@@ -338,6 +384,7 @@ public sealed class RefundService : IRefundService
     private async Task<AdminRefundSummaryDto> ReconcileProviderRefundAsync(
         Guid refundId,
         ProviderRefundResult providerResult,
+        Guid? purchaseId,
         CancellationToken cancellationToken)
     {
         // Prior failed SaveChanges in this scoped DbContext can leave a stale Succeeded graph
@@ -355,6 +402,20 @@ public sealed class RefundService : IRefundService
 
         if (refund.Status == RefundStatus.Succeeded)
         {
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return Map(refund);
+        }
+
+        if (purchaseId is not null && refund.ProviderRefundReference is not null
+            && refund.ProviderRefundReference != providerResult.ProviderRefundReference)
+        {
+            throw new InvalidOperationException("Refund reference does not match the reservation.");
+        }
+
+        if (purchaseId is not null && refund.Status != RefundStatus.Pending)
+        {
+            // A verified webhook may have reached a terminal state while the HTTP call was in flight.
+            // Do not replace it with an older response.
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             return Map(refund);
         }
@@ -405,6 +466,19 @@ public sealed class RefundService : IRefundService
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
+        PurchaseRefundTarget? target = await LoadPurchaseTargetAsync(payment, cancellationToken).ConfigureAwait(false);
+        if (target is not null)
+        {
+            ValidateFullRefund(target, payment, refund.AmountMinor);
+            payment.AmountRefundedMinor = payment.AmountMinor;
+            payment.UpdatedUtc = now;
+            target.Invoice.AmountRefundedMinor = target.Invoice.AmountPaidMinor;
+            target.Invoice.Status = InvoiceStatus.Refunded;
+            target.Invoice.UpdatedUtc = now;
+            await RevokePurchaseEntitlementAsync(target.Purchase, now, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
         payment.AmountRefundedMinor = Math.Min(
             payment.AmountMinor,
             payment.AmountRefundedMinor + refund.AmountMinor);
@@ -425,56 +499,172 @@ public sealed class RefundService : IRefundService
                     ? InvoiceStatus.Refunded
                     : InvoiceStatus.PartiallyRefunded;
                 invoice.UpdatedUtc = now;
-
-                if (invoice.PurchaseId is Guid purchaseId
-                    && invoice.Status == InvoiceStatus.Refunded)
-                {
-                    await RevokePurchaseEntitlementAsync(purchaseId, now, cancellationToken)
-                        .ConfigureAwait(false);
-                }
             }
         }
     }
 
-    private async Task RevokePurchaseEntitlementAsync(
-        Guid purchaseId,
-        DateTimeOffset now,
-        CancellationToken cancellationToken)
+    private async Task<PurchaseRefundTarget?> LoadPurchaseTargetAsync(
+        PaymentRecord payment, CancellationToken cancellationToken)
     {
-        Purchase? purchase = await _db.Purchases
-            .FirstOrDefaultAsync(x => x.Id == purchaseId, cancellationToken)
-            .ConfigureAwait(false);
-        if (purchase is null)
+        if (payment.InvoiceId is not Guid invoiceId)
+        {
+            return null;
+        }
+
+        Invoice? invoice = await _db.Invoices.FirstOrDefaultAsync(
+            x => x.Id == invoiceId, cancellationToken).ConfigureAwait(false);
+        if (invoice?.PurchaseId is not Guid purchaseId)
+        {
+            return null;
+        }
+
+        Purchase purchase = await _db.Purchases.FirstOrDefaultAsync(
+            x => x.Id == purchaseId, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("Purchase refund ledger is incomplete.");
+        if (purchase.OrganizationId != payment.OrganizationId || invoice.OrganizationId != payment.OrganizationId
+            || purchase.Provider != payment.Provider || invoice.Provider != payment.Provider
+            || payment.SubscriptionId is not null || invoice.SubscriptionId is not null
+            || string.IsNullOrWhiteSpace(payment.ProviderPaymentReference)
+            || purchase.ProviderReference != payment.ProviderPaymentReference
+            || payment.Status != PaymentRecordStatus.Succeeded
+            || payment.AmountMinor <= 0 || payment.AmountMinor != invoice.AmountPaidMinor
+            || !string.Equals(payment.Currency, invoice.Currency, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Refund does not match the purchase ledger.");
+        }
+
+        return new PurchaseRefundTarget(invoice, purchase);
+    }
+
+    private static void ValidateFullRefund(PurchaseRefundTarget target, PaymentRecord payment, long amount)
+    {
+        if (target.Purchase.Status != PurchaseStatus.Completed || target.Invoice.Status != InvoiceStatus.Paid
+            || payment.AmountRefundedMinor != 0 || target.Invoice.AmountRefundedMinor != 0
+            || amount != payment.AmountMinor)
+        {
+            throw new InvalidOperationException("Only a full, unrefunded completed purchase can be refunded.");
+        }
+    }
+
+    private async Task ApplyPurchaseRefundWebhookAsync(
+        PaymentWebhookResult result, PaymentProviderKind provider, PaymentRecord payment,
+        PurchaseRefundTarget target, Refund? refund, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        bool verifiedStripe = provider == PaymentProviderKind.Stripe
+            && result.InternalEventType == PaymentEventType.PurchaseRefundChanged;
+        bool syntheticTest = provider == PaymentProviderKind.Test
+            && PerpetualPurchaseCheckout.IsPurchaseLedgerReference(null, payment.ProviderPaymentReference)
+            && (result.InternalEventType is PaymentEventType.RefundCreated or PaymentEventType.RefundSucceeded or PaymentEventType.RefundFailed);
+        if ((!verifiedStripe && !syntheticTest)
+            || string.IsNullOrWhiteSpace(result.ProviderRefundReference)
+            || result.ProviderPaymentReference != payment.ProviderPaymentReference
+            || result.TotalMinor != payment.AmountMinor
+            || !string.Equals(result.Currency, payment.Currency, StringComparison.OrdinalIgnoreCase)
+            || (result.ProviderPurchaseId is Guid purchaseId && purchaseId != target.Purchase.Id))
+        {
+            throw new InvalidOperationException("Invalid full purchase refund evidence.");
+        }
+
+        Guid? reservationId = result.ProviderRefundReservationId;
+        if (syntheticTest && result.ProviderRefundReference.StartsWith("re_", StringComparison.Ordinal)
+            && Guid.TryParseExact(result.ProviderRefundReference[3..], "N", out Guid testId))
+        {
+            reservationId = testId;
+        }
+
+        // Only a locally reserved full refund is supported. Dashboard-originated refunds and disputes
+        // need an explicit reconciliation policy; they cannot change a purchase in this milestone.
+        if (reservationId is not Guid id)
+        {
+            throw new InvalidOperationException("Purchase refund has no local reservation.");
+        }
+
+        Refund reservation = await _db.Refunds.FirstOrDefaultAsync(
+            x => x.Id == id, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("Purchase refund reservation not found.");
+        if ((refund is not null && refund.Id != reservation.Id)
+            || reservation.PaymentId != payment.Id || reservation.InvoiceId != target.Invoice.Id
+            || reservation.Provider != provider || reservation.OrganizationId != payment.OrganizationId
+            || reservation.AmountMinor != payment.AmountMinor
+            || !string.Equals(reservation.Currency, payment.Currency, StringComparison.OrdinalIgnoreCase)
+            || (reservation.ProviderRefundReference is not null
+                && reservation.ProviderRefundReference != result.ProviderRefundReference))
+        {
+            throw new InvalidOperationException("Purchase refund does not match its reservation.");
+        }
+
+        if (reservation.Status == RefundStatus.Succeeded)
+        {
+            return; // Duplicate or delayed provider notification must not downgrade a refund.
+        }
+
+        ValidateFullRefund(target, payment, reservation.AmountMinor);
+        RefundStatus status = verifiedStripe ? MapRefundStatus(result.ProviderRefundStatus!)
+            : result.InternalEventType switch
+            {
+                PaymentEventType.RefundSucceeded => RefundStatus.Succeeded,
+                PaymentEventType.RefundFailed => RefundStatus.Failed,
+                _ => RefundStatus.Pending,
+            };
+        if (reservation.Status != RefundStatus.Pending && status != RefundStatus.Succeeded)
         {
             return;
         }
 
+        // A late success cannot consume a different locally reserved refund's balance.
+        if (await _db.Refunds.AnyAsync(x => x.PaymentId == payment.Id && x.Id != reservation.Id
+            && (x.Status == RefundStatus.Pending || x.Status == RefundStatus.Succeeded),
+            cancellationToken).ConfigureAwait(false))
+        {
+            throw new InvalidOperationException("Conflicting purchase refund reservation.");
+        }
+
+        reservation.ProviderRefundReference = result.ProviderRefundReference;
+        reservation.Status = status;
+        reservation.UpdatedUtc = now;
+        if (status == RefundStatus.Succeeded)
+        {
+            reservation.CompletedUtc ??= now;
+            await ApplySucceededRefundAsync(payment, reservation, now, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task RevokePurchaseEntitlementAsync(
+        Purchase purchase, DateTimeOffset now, CancellationToken cancellationToken)
+    {
         purchase.Status = PurchaseStatus.Refunded;
         purchase.UpdatedUtc = now;
+        Entitlement entitlement = await _db.Entitlements.FirstOrDefaultAsync(
+            x => x.OrganizationId == purchase.OrganizationId
+                && x.SourceType == EntitlementSourceType.Purchase && x.SourceId == purchase.Id
+                && x.ProductId == purchase.ProductId && x.PlanId == purchase.PlanId
+                && x.ParentEntitlementId == null, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("Purchase entitlement not found.");
 
-        Entitlement? entitlement = await _db.Entitlements
-            .FirstOrDefaultAsync(
-                x => x.SourceType == EntitlementSourceType.Purchase && x.SourceId == purchaseId,
-                cancellationToken)
-            .ConfigureAwait(false);
-        if (entitlement is null)
+        // Purchases currently exclude bundles; revoke any linked purchase children defensively.
+        List<Entitlement> entitlements = await _db.Entitlements.Where(x =>
+            x.OrganizationId == purchase.OrganizationId && x.SourceType == EntitlementSourceType.Purchase
+            && (x.Id == entitlement.Id || x.ParentEntitlementId == entitlement.Id))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        foreach (Entitlement item in entitlements)
         {
-            return;
+            item.Status = EntitlementStatus.Revoked;
+            item.UpdatedUtc = now;
         }
 
-        entitlement.Status = EntitlementStatus.Revoked;
-        entitlement.UpdatedUtc = now;
-
-        List<License> licenses = await _db.Licenses
-            .Where(x => x.EntitlementId == entitlement.Id)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
+        Guid[] entitlementIds = entitlements.Select(x => x.Id).ToArray();
+        List<License> licenses = await _db.Licenses.Where(x => x.OrganizationId == purchase.OrganizationId
+            && x.EntitlementId != null && entitlementIds.Contains(x.EntitlementId.Value))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
         foreach (License license in licenses)
         {
             license.Status = LicenseStatus.Revoked;
+            license.GraceUntilUtc = null;
             license.UpdatedUtc = now;
         }
     }
+
+    private sealed record PurchaseRefundTarget(Invoice Invoice, Purchase Purchase);
 
     private static RefundStatus MapRefundStatus(string status) =>
         status.Trim().ToLowerInvariant() switch
@@ -509,5 +699,6 @@ public sealed class RefundService : IRefundService
         string ProviderPaymentReference,
         long AmountMinor,
         string Currency,
-        string Reason);
+        string Reason,
+        Guid? PurchaseId);
 }
