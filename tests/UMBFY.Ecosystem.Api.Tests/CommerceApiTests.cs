@@ -416,6 +416,34 @@ public sealed class CommerceApiTests
         Assert.NotEqual(Guid.Empty, purchaseId);
         string paymentRef = $"pi_test_purchase_{checkoutId:N}";
         string invoiceRef = $"in_test_purchase_{checkoutId:N}";
+        string purchasesPath = $"/api/portal/v1/organizations/{auth.DefaultOrganizationId}/purchases";
+        string detailPath = $"{purchasesPath}/{purchaseId:D}";
+        using HttpResponseMessage pendingListResponse = await authed.GetAsync(purchasesPath + "?skip=-1&take=500");
+        Assert.Equal(HttpStatusCode.OK, pendingListResponse.StatusCode);
+        PurchasePageDto? pendingList = await pendingListResponse.Content.ReadFromJsonAsync<PurchasePageDto>(JsonOptions);
+        Assert.NotNull(pendingList);
+        Assert.Equal(purchaseId, Assert.Single(pendingList.Items).Id);
+        Assert.Equal("Pending", pendingList.Items[0].Status);
+        PurchaseDetailDto? pendingDetail = await authed.GetFromJsonAsync<PurchaseDetailDto>(detailPath, JsonOptions);
+        Assert.NotNull(pendingDetail);
+        Assert.Equal("NotRecorded", pendingDetail.PaymentVerification);
+        Assert.Equal("Pending", pendingDetail.CheckoutStatus);
+        Assert.Null(pendingDetail.InvoiceId);
+        Assert.Null(pendingDetail.PaidMinor);
+        Assert.Null(pendingDetail.EntitlementId);
+
+        AuthDto outsider = await RegisterVerifyLoginAsync(client,
+            $"foreign-purchase-{Guid.NewGuid():N}@example.com", "Other User", "Other Org", "Password12345!");
+        using HttpClient foreign = CreateAuthedClient(outsider.AccessToken);
+        using HttpResponseMessage forbiddenList = await foreign.GetAsync(purchasesPath);
+        Assert.Equal(HttpStatusCode.Forbidden, forbiddenList.StatusCode);
+        using HttpResponseMessage forbiddenDetail = await foreign.GetAsync(detailPath);
+        Assert.Equal(HttpStatusCode.NotFound, forbiddenDetail.StatusCode);
+        using HttpResponseMessage wrongOrg = await foreign.GetAsync(
+            $"/api/portal/v1/organizations/{outsider.DefaultOrganizationId}/purchases/{purchaseId:D}");
+        Assert.Equal(HttpStatusCode.NotFound, wrongOrg.StatusCode);
+        using HttpResponseMessage noAdmin = await authed.GetAsync($"/api/admin/v1/finance/purchases/{purchaseId:D}");
+        Assert.Equal(HttpStatusCode.Unauthorized, noAdmin.StatusCode);
 
         using (IServiceScope scope = _factory.Services.CreateScope())
         {
@@ -512,6 +540,20 @@ public sealed class CommerceApiTests
                 x => x.AggregateId == entitlementId && x.Type == "EntitlementActivated"));
         }
 
+        using HttpResponseMessage detailResponse = await authed.GetAsync(detailPath);
+        Assert.Equal(HttpStatusCode.OK, detailResponse.StatusCode);
+        string detailJson = await detailResponse.Content.ReadAsStringAsync();
+        Assert.DoesNotContain(paymentRef, detailJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("checkoutUrl", detailJson, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("refundPaymentId", detailJson, StringComparison.OrdinalIgnoreCase);
+        PurchaseDetailDto? confirmedDetail = JsonSerializer.Deserialize<PurchaseDetailDto>(detailJson, JsonOptions);
+        Assert.NotNull(confirmedDetail);
+        Assert.Equal("Completed", confirmedDetail.Purchase.Status);
+        Assert.Equal("VerifiedLedger", confirmedDetail.PaymentVerification);
+        Assert.Equal(amount, confirmedDetail.PaidMinor);
+        Assert.Equal(entitlementId, confirmedDetail.EntitlementId);
+        Assert.Equal("Active", confirmedDetail.EntitlementStatus);
+
         Guid installationId = await RegisterInstallationForOrgAsync(client, auth.DefaultOrganizationId, "Perpetual");
         using HttpResponseMessage assigned = await authed.PostAsJsonAsync(
             $"/api/portal/v1/organizations/{auth.DefaultOrganizationId}/entitlements/{entitlementId}/assignments",
@@ -530,6 +572,20 @@ public sealed class CommerceApiTests
 
         using HttpClient finance = _factory.CreateClient();
         finance.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await CreateFinanceTokenAsync(_factory.Services, client));
+        string financeDetailPath = $"/api/admin/v1/finance/purchases/{purchaseId:D}";
+        AdminPurchaseDetailDto? financeDetail = await finance.GetFromJsonAsync<AdminPurchaseDetailDto>(financeDetailPath, JsonOptions);
+        Assert.NotNull(financeDetail);
+        Assert.True(financeDetail.CanRequestFullRefund);
+        Assert.Equal(purchasePaymentId, financeDetail.RefundPaymentId);
+        Assert.Equal(amount, financeDetail.FullRefundAmountMinor);
+        PurchasePageDto? operatorPurchases = await finance.GetFromJsonAsync<PurchasePageDto>("/api/admin/v1/finance/purchases?take=100", JsonOptions);
+        Assert.NotNull(operatorPurchases);
+        Assert.Contains(operatorPurchases.Items, x => x.Id == purchaseId);
+        using HttpClient support = _factory.CreateClient();
+        support.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
+            await CreateFinanceTokenAsync(_factory.Services, client, OperatorRole.Support));
+        using HttpResponseMessage forbiddenFinance = await support.GetAsync(financeDetailPath);
+        Assert.Equal(HttpStatusCode.Forbidden, forbiddenFinance.StatusCode);
         string refundPath = $"/api/admin/v1/finance/payments/{purchasePaymentId:D}/refunds";
         using HttpResponseMessage partial = await finance.PostAsJsonAsync(refundPath,
             new { amountMinor = amount - 1, reason = "partial not supported" });
@@ -558,6 +614,18 @@ public sealed class CommerceApiTests
         string wrong = RefundBody("refund.succeeded", amount, "USD");
         using HttpResponseMessage rejectedRefund = await PostWebhookAsync(wrong, ComputeHmacHex(wrong, WebhookSecret));
         Assert.Equal(HttpStatusCode.Unauthorized, rejectedRefund.StatusCode);
+        PurchaseDetailDto? refundedDetail = await authed.GetFromJsonAsync<PurchaseDetailDto>(detailPath, JsonOptions);
+        Assert.NotNull(refundedDetail);
+        Assert.Equal("Refunded", refundedDetail.Purchase.Status);
+        Assert.Equal("VerifiedLedger", refundedDetail.PaymentVerification);
+        Assert.Equal("Revoked", refundedDetail.EntitlementStatus);
+        Assert.Equal("Revoked", Assert.Single(refundedDetail.Licenses).Status);
+        Assert.Equal(amount, refundedDetail.RefundedMinor);
+        Assert.Equal("Succeeded", Assert.Single(refundedDetail.Refunds).Status);
+        AdminPurchaseDetailDto? refundedAdmin = await finance.GetFromJsonAsync<AdminPurchaseDetailDto>(financeDetailPath, JsonOptions);
+        Assert.NotNull(refundedAdmin);
+        Assert.False(refundedAdmin.CanRequestFullRefund);
+        Assert.Null(refundedAdmin.RefundPaymentId);
         string repeatCheckout = PaymentBody($"evt_{Guid.NewGuid():N}", auth.DefaultOrganizationId, amount);
         using HttpResponseMessage lateCheckout = await PostWebhookAsync(repeatCheckout, ComputeHmacHex(repeatCheckout, WebhookSecret));
         Assert.Equal(HttpStatusCode.OK, lateCheckout.StatusCode);
@@ -806,6 +874,12 @@ public sealed class CommerceApiTests
             new { amountMinor = SandboxStripeHandler.Amount, reason = "sandbox full refund" });
         Assert.Equal(HttpStatusCode.OK, full.StatusCode);
         Assert.Equal(1, handler.RefundPostCount);
+        AdminPurchaseDetailDto? pendingRefund = await finance.GetFromJsonAsync<AdminPurchaseDetailDto>(
+            $"/api/admin/v1/finance/purchases/{purchaseId:D}", JsonOptions);
+        Assert.NotNull(pendingRefund);
+        Assert.False(pendingRefund.CanRequestFullRefund);
+        Assert.Equal("Pending", Assert.Single(pendingRefund.Detail.Refunds).Status);
+        Assert.Equal("Active", pendingRefund.Detail.EntitlementStatus);
 
         using (IServiceScope scope = factory.Services.CreateScope())
         {
@@ -832,7 +906,8 @@ public sealed class CommerceApiTests
         }
     }
 
-    private static async Task<string> CreateFinanceTokenAsync(IServiceProvider services, HttpClient client)
+    private static async Task<string> CreateFinanceTokenAsync(IServiceProvider services, HttpClient client,
+        OperatorRole role = OperatorRole.Finance)
     {
         const string password = "FinancePass12!";
         string email = $"finance-purchase-{Guid.NewGuid():N}@umbfy.local";
@@ -849,7 +924,7 @@ public sealed class CommerceApiTests
                 DisplayName = "Finance",
                 PasswordHash = hash,
                 PasswordSalt = salt,
-                Role = OperatorRole.Finance,
+                Role = role,
                 Status = OperatorStatus.Active,
                 SecurityStamp = Guid.NewGuid().ToString("N"),
                 CreatedUtc = now,

@@ -148,6 +148,26 @@ not provider transaction dates. Admin plan pricing describes the non-recurring i
 refund forms explain full-refund-only purchase policy. No API contract, database, licensing rules,
 permission, catalogue data, price, or live payment configuration changes are made here.
 
+### Purchase management (INQ-09D.6B)
+
+- Customer purchase history is read-only and requires membership of the selected organization:
+  GET `/api/portal/v1/organizations/{orgId}/purchases` and `/{purchaseId}`. Finance operators
+  use GET `/api/admin/v1/finance/purchases` and `/{id}` under the existing finance policy.
+- Lists use stable purchase-ID ordering, 1–100 items per request and bounded skip (0–10,000).
+  Detail checks the exact purchase/checkout/invoice/payment/entitlement links; pending or
+  expired checkout does not establish failed payment. VerifiedLedger reports recorded evidence,
+  not a fresh provider enquiry. Missing or inconsistent completed ledger records require review.
+- Portal details expose no checkout URL, provider reference, refund reason, operator identity or
+  finance refund target. Pending attempts appear without a paid amount, since the pending price
+  is not an immutable transaction receipt. Confirmed ledger supplies the amount and currency,
+  invoice and refund status; linked purchase entitlement supplies access status.
+- Finance detail offers full refund only for a matching completed, unrefunded purchase with
+  a supported Test or Stripe Sandbox provider, no reserved refund and linked entitlement.
+  On submit the Admin page reloads the target and passes the exact full amount to the existing
+  finance refund endpoint, which independently validates and reserves the operation.
+  Pending refund recovery remains through the existing finance workflow; no new refund
+  operation, provider call on read, schema, permissions, or live activation has been added.
+
 ### The long route: Commerce → Products, then Plans
 
 Each piece separately, which is what you want when editing an existing product:
