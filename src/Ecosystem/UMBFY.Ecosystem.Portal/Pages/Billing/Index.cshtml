@@ -7,7 +7,7 @@
 <div class="page-header">
     <div>
         <h1>Billing</h1>
-        <p>Subscription status, tax details, and payment health.</p>
+        <p>Recurring billing, invoices, tax details and payment health.</p>
     </div>
 </div>
 
@@ -19,7 +19,7 @@
 }
 else if (Model.Overview is null)
 {
-    <ui-empty icon="credit-card" title="No billing profile yet" message="Subscribe to a product to start billing.">
+    <ui-empty icon="credit-card" title="No billing profile yet" message="Choose a product plan to start billing.">
         <a class="btn btn-primary btn-sm" asp-page="/Products/Index">Browse products</a>
     </ui-empty>
 }
@@ -41,7 +41,7 @@ else
     <div class="card-grid">
         <article class="panel">
             <div class="panel-head">
-                <h2><ui-icon name="repeat" /> Subscription</h2>
+                <h2><ui-icon name="repeat" /> Recurring subscription</h2>
                 <partial name="_StatusBadge" model="@(o.SubscriptionStatus ?? "None")" />
             </div>
             <dl class="kv-list">

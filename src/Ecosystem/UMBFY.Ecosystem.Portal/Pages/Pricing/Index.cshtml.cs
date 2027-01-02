@@ -58,6 +58,6 @@ public class IndexModel : PageModel
     public static IReadOnlyList<PortalPlanDto> Order(IEnumerable<PortalPlanDto> plans) =>
         plans
             .OrderByDescending(p => p.IsFree)
-            .ThenBy(p => p.Prices.Count == 0 ? long.MaxValue : p.Prices.Min(x => x.AmountMinorUnits))
+            .ThenBy(p => p.CheckoutPrices.Count == 0 ? long.MaxValue : p.CheckoutPrices.Min(x => x.AmountMinorUnits))
             .ToList();
 }

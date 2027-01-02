@@ -27,7 +27,7 @@ else
         <h2 id="plans-heading" class="section-title">Plans and site capacity</h2>
         @if (Model.Entitlements.Count == 0)
         {
-            <ui-empty icon="gift" title="No plans yet" message="Start a subscription or trial from Products to receive site capacity." level="3">
+            <ui-empty icon="gift" title="No plans yet" message="Choose a subscription, trial or one-time licence from Products to receive site capacity." level="3">
                 <a class="btn btn-primary btn-sm" asp-page="/Products/Index">Browse products</a>
             </ui-empty>
         }
@@ -54,9 +54,18 @@ else
                         <partial name="_StatusBadge" model="@entitlement.Status" />
                     </div>
 
+                    @if (entitlement.IsPurchase)
+                    {
+                        <p class="item-meta">One-time licence · @(entitlement.IsActive ? "No recurring billing" : "Access unavailable")</p>
+                    }
+
                     @if (entitlement.IsFreePlan)
                     {
                         <p>Used on <strong>@sitesActive</strong> site@(sitesActive == 1 ? "" : "s"). Free covers any number of sites, and new sites get it by themselves. A site that is also on a bought plan uses that plan.</p>
+                    }
+                    else if (entitlement.IsPurchase && !entitlement.IsActive)
+                    {
+                        <p class="muted">This licence no longer grants access. Your existing site data is retained.</p>
                     }
                     else
                     {

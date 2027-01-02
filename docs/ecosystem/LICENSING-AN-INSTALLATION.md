@@ -132,6 +132,22 @@ key or payment settings are published by this change.
   manual Sandbox acceptance, customer UX and Inqivo catalogue activation remain release gates.
   No live checkout or actual payment is performed by the automated test suite.
 
+### Portal presentation (INQ-09D.6A)
+
+The existing product and installation checkout paths distinguish recurring and one-time prices;
+one-time purchases never offer a trial. Both paths use the existing checkout-return page, which
+reports only that the browser returned (or that Test completion was submitted), never that
+payment or licence activation succeeded. The API remains the authority for catalogue eligibility,
+provider mode, session ownership and confirmed payment.
+
+Plans and purchases uses the existing organization-scoped entitlements and subscription endpoints.
+Issued purchase licences, including revoked ones, are listed separately from recurring subscriptions.
+The invoices page remains the source for billing amounts and refund records. This is not a complete
+purchase ledger: unfulfilled checkout attempts are not listed, and entitlement dates are grant dates,
+not provider transaction dates. Admin plan pricing describes the non-recurring interval, and existing
+refund forms explain full-refund-only purchase policy. No API contract, database, licensing rules,
+permission, catalogue data, price, or live payment configuration changes are made here.
+
 ### The long route: Commerce → Products, then Plans
 
 Each piece separately, which is what you want when editing an existing product:

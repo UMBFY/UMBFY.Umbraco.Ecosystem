@@ -476,6 +476,19 @@ public sealed class PortalPlanDto
 
     public bool IsFree => string.Equals(BillingType, "Free", StringComparison.Ordinal);
 
+    public bool IsPerpetualPurchase => string.Equals(BillingType, "PerpetualPurchase", StringComparison.Ordinal);
+
+    public bool CanStartTrial => !IsFree && !IsPerpetualPurchase && !RequiresManualProvisioning
+        && TrialDays > 0 && Prices.Count > 0;
+
+    // Presentation-only eligibility. The checkout API still verifies the catalogue and payment provider.
+    public IReadOnlyList<PortalPriceDto> CheckoutPrices => IsPerpetualPurchase
+        ? Prices.Where(p => p.BillingInterval == "None" && p.AmountMinorUnits > 0).ToList()
+        : Prices;
+
+    public bool CanCheckout => !RequiresManualProvisioning && CheckoutPrices.Count > 0
+        && (!IsPerpetualPurchase || (BillingInterval == "None" && InstallationLimit > 0));
+
     public string BillingInterval { get; init; } = string.Empty;
 
     public int TrialDays { get; init; }
@@ -537,6 +550,8 @@ public sealed class PortalCheckoutResultDto
     public bool TrialStarted { get; init; }
 
     public Guid? SubscriptionId { get; init; }
+
+    public Guid? PurchaseId { get; init; }
 }
 
 public sealed class PortalSubscriptionDto
@@ -612,6 +627,10 @@ public sealed class PortalEntitlementDto
 
     /// <summary>Given automatically, on any number of sites. Never something to assign or manage.</summary>
     public bool IsFreePlan => string.Equals(SourceType, "FreePlan", StringComparison.Ordinal);
+
+    public bool IsPurchase => string.Equals(SourceType, "Purchase", StringComparison.Ordinal);
+
+    public bool IsActive => Status is "Active" or "Grace" or "Trial";
 
     /// <summary>A bought plan with room for another site.</summary>
     public bool HasFreeCapacity => !IsFreePlan && (Quantity ?? 0) > AssignedQuantity;
@@ -789,6 +808,15 @@ public sealed class PortalPaymentMethodSessionDto
 public static class PortalMoneyDisplay
 {
     public static string Format(long amountMinor, string currency) => UMBFY.Ecosystem.Ui.UiFormat.Money(amountMinor, currency);
+
+    public static string PriceTerm(string? interval) =>
+        interval?.ToLowerInvariant() switch
+        {
+            "none" => "one-time",
+            "monthly" => "/ month",
+            "yearly" => "/ year",
+            _ => string.Empty,
+        };
 
     public static string IntervalLabel(string? interval) =>
         interval?.ToLowerInvariant() switch

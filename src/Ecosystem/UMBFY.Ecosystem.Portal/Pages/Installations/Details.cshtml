@@ -125,10 +125,7 @@ else
                             {
                                 <span>
                                     from @UiFormat.Money(cheapest.AmountMinorUnits, cheapest.Currency)
-                                    @if (!string.IsNullOrWhiteSpace(cheapest.BillingInterval))
-                                    {
-                                        <span class="muted">/ @cheapest.BillingInterval.ToLowerInvariant()</span>
-                                    }
+                                    <span class="muted">@PortalMoneyDisplay.PriceTerm(cheapest.BillingInterval)</span>
                                 </span>
                             }
                         </p>
@@ -142,16 +139,16 @@ else
                                 <button type="submit" class="btn btn-primary btn-sm"><ui-icon name="key" /> Activate</button>
                             </form>
                         }
-                        else if (buyable?.OnlyPlan is { } onlyPlan && onlyPlan.Prices.Count > 0)
+                        else if (buyable?.OnlyPlan is { } onlyPlan && onlyPlan.CheckoutPrices.Count > 0)
                         {
                             @* One plan, so there is nothing to choose: straight to checkout. *@
                             <form method="post" asp-page-handler="Buy" class="form-inline">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="planId" value="@onlyPlan.Id" />
-                                <input type="hidden" name="priceId" value="@onlyPlan.Prices.OrderBy(p => p.AmountMinorUnits).First().Id" />
+                                <input type="hidden" name="priceId" value="@onlyPlan.CheckoutPrices.OrderBy(p => p.AmountMinorUnits).First().Id" />
                                 <button type="submit" class="btn btn-primary btn-sm">
                                     <ui-icon name="shopping-cart" />
-                                    @(onlyPlan.Prices.Min(p => p.AmountMinorUnits) == 0 ? "Get it free" : "Buy a licence")
+                                    @(onlyPlan.CheckoutPrices.Min(p => p.AmountMinorUnits) == 0 ? "Get it free" : onlyPlan.IsPerpetualPurchase ? "Buy once" : "Subscribe")
                                 </button>
                             </form>
                         }
@@ -164,7 +161,7 @@ else
                             <summary>Choose a plan to buy</summary>
                             @foreach (var plan in buyable.Plans)
                             {
-                                var price = plan.Prices.OrderBy(p => p.AmountMinorUnits).FirstOrDefault();
+                                var price = plan.CheckoutPrices.OrderBy(p => p.AmountMinorUnits).FirstOrDefault();
                                 <div class="plan-choice-row">
                                     <div>
                                         <strong>@plan.Name</strong>
@@ -174,9 +171,9 @@ else
                                                 @(price.AmountMinorUnits == 0
                                                     ? "Free"
                                                     : UiFormat.Money(price.AmountMinorUnits, price.Currency))
-                                                @if (price.AmountMinorUnits > 0 && !string.IsNullOrWhiteSpace(price.BillingInterval))
+                                                @if (price.AmountMinorUnits > 0)
                                                 {
-                                                    <text>/ @price.BillingInterval.ToLowerInvariant()</text>
+                                                    <text>@PortalMoneyDisplay.PriceTerm(price.BillingInterval)</text>
                                                 }
                                             </span>
                                         }
@@ -200,7 +197,7 @@ else
                                             <input type="hidden" name="planId" value="@plan.Id" />
                                             <input type="hidden" name="priceId" value="@price.Id" />
                                             <button type="submit" class="btn btn-primary btn-sm">
-                                                @(price.AmountMinorUnits == 0 ? "Get it free" : "Buy")
+                                                @(price.AmountMinorUnits == 0 ? "Get it free" : plan.IsPerpetualPurchase ? "Buy once" : "Subscribe")
                                             </button>
                                         </form>
                                     }
