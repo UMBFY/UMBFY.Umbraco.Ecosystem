@@ -17,6 +17,7 @@ on:
       - 'LICENSE'
       - 'scripts/rewrite-nupkg-shared-range.py'
       - 'scripts/validation/InqivoPackagedHost/**'
+      - 'scripts/validation/InqivoSandbox/**'
       - '.github/workflows/inqivo-packaged-host.yml'
   workflow_dispatch:
 
@@ -28,6 +29,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  sandbox-tooling:
+    name: Sandbox launcher offline / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test local Sandbox launcher (no credentials or network)
+        run: python -m unittest discover -s scripts/validation/InqivoSandbox -v
+
   packaged-host:
     name: Internal package / Umbraco ${{ matrix.channel }} / ${{ matrix.database }}
     runs-on: ubuntu-latest
