@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Contracts;
@@ -9,7 +11,7 @@ using UMBFY.Ecosystem.Infrastructure.Options;
 
 namespace UMBFY.Ecosystem.Infrastructure.Payments;
 
-public sealed class StripePaymentProvider : IPaymentProvider
+public sealed partial class StripePaymentProvider : IPaymentProvider
 {
     private const string StripeApiBase = "https://api.stripe.com/v1/";
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -19,13 +21,16 @@ public sealed class StripePaymentProvider : IPaymentProvider
 
     private readonly EcosystemCommerceOptions _options;
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IHostEnvironment? _environment;
 
     public StripePaymentProvider(
         IOptions<EcosystemCommerceOptions> options,
-        IHttpClientFactory httpClientFactory)
+        IHttpClientFactory httpClientFactory,
+        IHostEnvironment? environment = null)
     {
         _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
         _httpClientFactory = httpClientFactory ?? throw new ArgumentNullException(nameof(httpClientFactory));
+        _environment = environment;
     }
 
     public string ProviderName => "Stripe";
@@ -36,6 +41,10 @@ public sealed class StripePaymentProvider : IPaymentProvider
     {
         ArgumentNullException.ThrowIfNull(request);
         EnsureConfigured();
+        if (request.PurchaseId is not null)
+        {
+            return await CreateSandboxPurchaseCheckoutAsync(request, cancellationToken).ConfigureAwait(false);
+        }
 
         var form = new Dictionary<string, string>
         {
@@ -103,7 +112,7 @@ public sealed class StripePaymentProvider : IPaymentProvider
         };
     }
 
-    public Task<PaymentWebhookResult> ParseAndValidateWebhookAsync(
+    public async Task<PaymentWebhookResult> ParseAndValidateWebhookAsync(
         PaymentWebhookRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -116,13 +125,20 @@ public sealed class StripePaymentProvider : IPaymentProvider
             || string.IsNullOrWhiteSpace(signatureHeader)
             || !ValidateStripeSignature(body, signatureHeader, _options.StripeWebhookSecret))
         {
-            return Task.FromResult(new PaymentWebhookResult { IsValid = false });
+            return new PaymentWebhookResult { IsValid = false };
+        }
+
+        PaymentWebhookResult? purchaseResult = await TryParseSandboxPurchaseEventAsync(
+            body, signatureHeader, cancellationToken).ConfigureAwait(false);
+        if (purchaseResult is not null)
+        {
+            return purchaseResult;
         }
 
         StripeEventEnvelope? envelope = JsonSerializer.Deserialize<StripeEventEnvelope>(body, JsonOptions);
         if (envelope is null || string.IsNullOrWhiteSpace(envelope.Id))
         {
-            return Task.FromResult(new PaymentWebhookResult { IsValid = false });
+            return new PaymentWebhookResult { IsValid = false };
         }
 
         PaymentEventType eventType = MapStripeEventType(envelope.Type);
@@ -160,7 +176,7 @@ public sealed class StripePaymentProvider : IPaymentProvider
             ? discounts.Sum(x => x.Amount)
             : data?.Discount;
 
-        return Task.FromResult(new PaymentWebhookResult
+        return new PaymentWebhookResult
         {
             IsValid = true,
             ProviderEventId = envelope.Id,
@@ -207,7 +223,7 @@ public sealed class StripePaymentProvider : IPaymentProvider
                     ? DateTimeOffset.FromUnixTimeSeconds(invoiceEnd)
                     : null,
             RawType = envelope.Type,
-        });
+        };
     }
 
     public async Task CancelSubscriptionAsync(
@@ -516,28 +532,55 @@ public sealed class StripePaymentProvider : IPaymentProvider
             _ => PaymentEventType.SubscriptionUpdated,
         };
 
-    private static bool ValidateStripeSignature(string payload, string signatureHeader, string secret)
+    private static bool ValidateStripeSignature(
+        string payload, string signatureHeader, string secret, bool requireFresh = false)
     {
-        Dictionary<string, string> parts = signatureHeader
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(part => part.Split('=', 2))
-            .Where(pair => pair.Length == 2)
-            .ToDictionary(pair => pair[0], pair => pair[1], StringComparer.Ordinal);
+        string? timestamp = null;
+        var signatures = new List<string>();
+        foreach (string part in signatureHeader.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            string[] pair = part.Split('=', 2);
+            if (pair.Length != 2)
+            {
+                continue;
+            }
 
-        if (!parts.TryGetValue("t", out string? timestamp) || !parts.TryGetValue("v1", out string? signature))
+            if (pair[0] == "t")
+            {
+                if (timestamp is not null)
+                {
+                    return false;
+                }
+
+                timestamp = pair[1];
+            }
+            else if (pair[0] == "v1")
+            {
+                signatures.Add(pair[1]);
+            }
+        }
+
+        if (timestamp is null || signatures.Count == 0)
         {
             return false;
         }
 
-        string signedPayload = $"{timestamp}.{payload}";
-        byte[] keyBytes = Encoding.UTF8.GetBytes(secret);
-        byte[] payloadBytes = Encoding.UTF8.GetBytes(signedPayload);
-        byte[] expected = HMACSHA256.HashData(keyBytes, payloadBytes);
-        string expectedHex = Convert.ToHexString(expected).ToLowerInvariant();
+        if (requireFresh)
+        {
+            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            if (!long.TryParse(timestamp, NumberStyles.None, CultureInfo.InvariantCulture, out long signedAt)
+                || signedAt < now - 300 || signedAt > now + 300)
+            {
+                return false;
+            }
+        }
 
-        return CryptographicOperations.FixedTimeEquals(
+        byte[] keyBytes = Encoding.UTF8.GetBytes(secret);
+        byte[] payloadBytes = Encoding.UTF8.GetBytes($"{timestamp}.{payload}");
+        string expectedHex = Convert.ToHexString(HMACSHA256.HashData(keyBytes, payloadBytes));
+        return signatures.Any(signature => CryptographicOperations.FixedTimeEquals(
             Encoding.UTF8.GetBytes(expectedHex),
-            Encoding.UTF8.GetBytes(signature.ToLowerInvariant()));
+            Encoding.UTF8.GetBytes(signature.ToUpperInvariant())));
     }
 
     private sealed class StripeCheckoutSessionResponse

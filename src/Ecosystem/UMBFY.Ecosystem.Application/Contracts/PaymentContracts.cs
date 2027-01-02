@@ -18,6 +18,7 @@ public enum PaymentEventType
     RefundFailed = 13,
     CreditNoteCreated = 14,
     PurchaseCompleted = 15,
+    Ignored = 16,
 }
 
 public sealed class CreateCheckoutSessionRequest
@@ -31,6 +32,8 @@ public sealed class CreateCheckoutSessionRequest
     public required Guid PriceId { get; init; }
 
     public required Guid CheckoutSessionId { get; init; }
+
+    public Guid? PurchaseId { get; init; }
 
     public required string SuccessUrl { get; init; }
 
@@ -75,6 +78,17 @@ public sealed class PaymentWebhookResult
     public Guid? CheckoutSessionId { get; init; }
 
     public string? ProviderCheckoutSessionReference { get; init; }
+
+    // Sandbox checkout evidence obtained from the provider, then matched to persisted purchase facts.
+    public Guid? ProviderPurchaseId { get; init; }
+
+    public Guid? ProviderProductId { get; init; }
+
+    public Guid? ProviderPlanId { get; init; }
+
+    public Guid? ProviderPriceId { get; init; }
+
+    public string? ProviderPriceReference { get; init; }
 
     public Guid? OrganizationId { get; init; }
 

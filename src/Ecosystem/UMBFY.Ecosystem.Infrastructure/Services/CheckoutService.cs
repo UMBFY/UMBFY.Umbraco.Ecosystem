@@ -96,7 +96,25 @@ public sealed class CheckoutService : ICheckoutService
                 throw new InvalidOperationException("Selected one-time purchase plan or price is not available.");
             }
 
-            if (providerKind != PaymentProviderKind.Test
+            string? stripePriceReference = null;
+            if (provider is StripePaymentProvider { SupportsSandboxPurchases: true })
+            {
+                List<string?> mappings = await _db.PaymentProviderCatalogMappings.AsNoTracking()
+                    .Where(x => x.Provider == "Stripe"
+                        && x.ProviderMode == PaymentProviderMode.Test
+                        && x.PriceId == priceId
+                        && x.ProductId == catalog.product.Id
+                        && x.SyncStatus == ProviderCatalogSyncStatus.Synced)
+                    .Select(x => x.ProviderPriceReference)
+                    .Take(2).ToListAsync(cancellationToken).ConfigureAwait(false);
+                if (mappings.Count != 1 || string.IsNullOrWhiteSpace(mappings[0]))
+                {
+                    throw new InvalidOperationException("A synced Stripe Sandbox price is required.");
+                }
+
+                stripePriceReference = mappings[0];
+            }
+            else if (providerKind != PaymentProviderKind.Test
                 || !string.Equals(_commerceOptions.Provider, "Test", StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidOperationException("One-time purchase checkout is not enabled for this payment provider.");
@@ -108,9 +126,9 @@ public sealed class CheckoutService : ICheckoutService
                 throw new InvalidOperationException("One-time bundle purchases are not available.");
             }
 
-            return await StartTestPurchaseAsync(
+            return await StartPurchaseAsync(
                     userId, organizationId, catalog.plan, catalog.product, catalog.price,
-                    provider, successUrl, cancelUrl, now, cancellationToken)
+                    provider, providerKind, stripePriceReference, successUrl, cancelUrl, now, cancellationToken)
                 .ConfigureAwait(false);
         }
 
@@ -191,13 +209,15 @@ public sealed class CheckoutService : ICheckoutService
         };
     }
 
-    private async Task<PortalCheckoutResultDto> StartTestPurchaseAsync(
+    private async Task<PortalCheckoutResultDto> StartPurchaseAsync(
         Guid userId,
         Guid organizationId,
         ProductPlan plan,
         Product product,
         ProductPrice price,
         IPaymentProvider provider,
+        PaymentProviderKind providerKind,
+        string? stripePriceReference,
         string successUrl,
         string cancelUrl,
         DateTimeOffset now,
@@ -205,6 +225,16 @@ public sealed class CheckoutService : ICheckoutService
     {
         Guid checkoutId = Guid.NewGuid();
         Guid purchaseId = Guid.NewGuid();
+        var metadata = new Dictionary<string, string>
+        {
+            ["currency"] = price.Currency,
+            ["amountMinor"] = price.AmountMinor.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        };
+        if (stripePriceReference is not null)
+        {
+            metadata["providerPriceReference"] = stripePriceReference;
+        }
+
         CheckoutSessionResult providerResult = await provider.CreateCheckoutSessionAsync(
             new CreateCheckoutSessionRequest
             {
@@ -213,8 +243,10 @@ public sealed class CheckoutService : ICheckoutService
                 PlanId = plan.Id,
                 PriceId = price.Id,
                 CheckoutSessionId = checkoutId,
+                PurchaseId = purchaseId,
                 SuccessUrl = successUrl,
                 CancelUrl = cancelUrl,
+                Metadata = metadata,
             },
             cancellationToken).ConfigureAwait(false);
 
@@ -226,7 +258,9 @@ public sealed class CheckoutService : ICheckoutService
             PlanId = plan.Id,
             PriceId = price.Id,
             Status = PurchaseStatus.Pending,
-            Provider = PaymentProviderKind.Test,
+            Provider = providerKind,
+            // While pending, bind the immutable provider price; completion replaces it with the payment reference.
+            ProviderReference = stripePriceReference,
             CreatedUtc = now,
             UpdatedUtc = now,
         });
@@ -238,7 +272,7 @@ public sealed class CheckoutService : ICheckoutService
             PlanId = plan.Id,
             PriceId = price.Id,
             UserId = userId,
-            Provider = PaymentProviderKind.Test,
+            Provider = providerKind,
             ProviderSessionReference = providerResult.ProviderSessionReference,
             Status = "Pending",
             ClientReference = PerpetualPurchaseCheckout.Reference(purchaseId),

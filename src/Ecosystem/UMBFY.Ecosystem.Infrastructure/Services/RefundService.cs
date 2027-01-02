@@ -100,7 +100,10 @@ public sealed class RefundService : IRefundService
                 throw new InvalidOperationException("Only succeeded payments can be refunded.");
             }
 
-            if (PerpetualPurchaseCheckout.IsPurchaseLedgerReference(null, payment.ProviderPaymentReference))
+            if (PerpetualPurchaseCheckout.IsPurchaseLedgerReference(null, payment.ProviderPaymentReference)
+                || (payment.Provider == PaymentProviderKind.Stripe && payment.InvoiceId is Guid invoiceId
+                    && await _db.Invoices.AsNoTracking().AnyAsync(
+                        x => x.Id == invoiceId && x.PurchaseId != null, cancellationToken).ConfigureAwait(false)))
             {
                 throw new InvalidOperationException("One-time purchase refunds are not enabled yet.");
             }

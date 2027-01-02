@@ -5,11 +5,18 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using UMBFY.Ecosystem.Application.Abstractions;
+using UMBFY.Ecosystem.Application.Contracts;
 using UMBFY.Ecosystem.Domain.Entities;
 using UMBFY.Ecosystem.Domain.Enums;
+using UMBFY.Ecosystem.Infrastructure.Options;
+using UMBFY.Ecosystem.Infrastructure.Payments;
 using UMBFY.Ecosystem.Infrastructure.Persistence;
 using UMBFY.Ecosystem.Infrastructure.Services;
 using Xunit;
@@ -517,6 +524,347 @@ public sealed class CommerceApiTests
             Assert.Equal(LicenseStatus.Active, license.Status);
             Assert.Null(license.ValidToUtc);
         }
+    }
+
+    [Fact]
+    public async Task StripeSandbox_Purchase_RequiresSyncedPriceAndPaidProviderProof()
+    {
+        using var rootFactory = new PortalApiFactory();
+        var handler = new SandboxStripeHandler();
+        using var factory = rootFactory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.PostConfigure<EcosystemCommerceOptions>(options =>
+            {
+                options.Provider = "Stripe";
+                options.StripeSecretKey = "sk_" + "test_" + "fixture_only";
+                options.StripeWebhookSecret = SandboxStripeHandler.SigningSecret;
+            });
+            services.AddHttpClient(nameof(StripePaymentProvider))
+                .ConfigurePrimaryHttpMessageHandler(() => handler);
+        }));
+        using HttpClient client = factory.CreateClient();
+        using (IServiceScope scope = factory.Services.CreateScope())
+        {
+            var live = new StripePaymentProvider(Options.Create(new EcosystemCommerceOptions
+            {
+                Provider = "Stripe",
+                StripeSecretKey = "sk_" + "live_" + "fixture_only",
+                StripeWebhookSecret = SandboxStripeHandler.SigningSecret,
+            }), scope.ServiceProvider.GetRequiredService<IHttpClientFactory>(),
+                scope.ServiceProvider.GetRequiredService<IHostEnvironment>());
+            Assert.False(live.SupportsSandboxPurchases);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => live.CreateCheckoutSessionAsync(
+                new CreateCheckoutSessionRequest
+                {
+                    CheckoutSessionId = Guid.NewGuid(),
+                    PurchaseId = Guid.NewGuid(),
+                    OrganizationId = Guid.NewGuid(),
+                    ProductId = Guid.NewGuid(),
+                    PlanId = Guid.NewGuid(),
+                    PriceId = Guid.NewGuid(),
+                    SuccessUrl = "https://portal.example.com/checkout-complete",
+                    CancelUrl = "https://portal.example.com/products",
+                }));
+            Assert.Equal(0, handler.PostCount);
+        }
+
+        AuthDto auth = await RegisterVerifyLoginAsync(
+            client, $"stripe-purchase-{Guid.NewGuid():N}@example.com", "Stripe Sandbox", "Stripe Org", "Password12345!");
+        Guid productId = Guid.NewGuid();
+        Guid planId = Guid.NewGuid();
+        Guid priceId = Guid.NewGuid();
+        using (IServiceScope scope = factory.Services.CreateScope())
+        {
+            EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            db.Products.Add(new Product
+            {
+                Id = productId,
+                Code = $"sandbox-{productId:N}",
+                Sku = $"SANDBOX-{productId:N}",
+                Name = "Sandbox test product",
+                PackageId = "UMBFY.Umbraco.ContentGuard",
+                Status = ProductCatalogStatus.Active,
+                CreatedUtc = now,
+                UpdatedUtc = now,
+            });
+            var plan = new ProductPlan
+            {
+                Id = planId,
+                ProductId = productId,
+                Code = "perpetual",
+                Name = "Perpetual test",
+                BillingType = BillingType.PerpetualPurchase,
+                BillingInterval = BillingInterval.None,
+                InstallationLimit = 1,
+                EntitlementType = "content-guard",
+                CreatedUtc = now,
+                UpdatedUtc = now,
+            };
+            plan.ApplyStatus(ProductPlanStatus.Active);
+            db.ProductPlans.Add(plan);
+            db.ProductPrices.Add(new ProductPrice
+            {
+                Id = priceId,
+                PlanId = planId,
+                Currency = "GBP",
+                AmountMinor = SandboxStripeHandler.Amount,
+                BillingInterval = BillingInterval.None,
+                Status = ProductPriceStatus.Active,
+                EffectiveFromUtc = now,
+                CreatedUtc = now,
+                UpdatedUtc = now,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using HttpClient customer = factory.CreateClient();
+        customer.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+        string checkoutPath = $"/api/portal/v1/organizations/{auth.DefaultOrganizationId}/checkout";
+        var checkoutBody = new
+        {
+            planId, priceId,
+            successUrl = "https://portal.example.com/checkout-complete",
+            cancelUrl = "https://portal.example.com/products",
+        };
+        using HttpResponseMessage unsynced = await customer.PostAsJsonAsync(checkoutPath, checkoutBody);
+        Assert.Equal(HttpStatusCode.BadRequest, unsynced.StatusCode);
+        Assert.Equal(0, handler.PostCount);
+
+        using (IServiceScope scope = factory.Services.CreateScope())
+        {
+            EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            db.PaymentProviderCatalogMappings.Add(new PaymentProviderCatalogMapping
+            {
+                Id = Guid.NewGuid(),
+                Provider = "Stripe",
+                ProviderMode = PaymentProviderMode.Test,
+                ProductId = productId,
+                PriceId = priceId,
+                ProviderPriceReference = SandboxStripeHandler.PriceReference,
+                IdempotencyKey = $"stripe-test-{priceId:N}",
+                SyncStatus = ProviderCatalogSyncStatus.Synced,
+                CreatedUtc = now,
+                UpdatedUtc = now,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using HttpResponseMessage started = await customer.PostAsJsonAsync(checkoutPath, checkoutBody);
+        Assert.Equal(HttpStatusCode.OK, started.StatusCode);
+        CheckoutDto? checkout = await started.Content.ReadFromJsonAsync<CheckoutDto>(JsonOptions);
+        Assert.NotNull(checkout);
+        Assert.NotNull(checkout.PurchaseId);
+        Guid purchaseId = checkout.PurchaseId.Value;
+        Assert.Null(checkout.SubscriptionId);
+        Assert.Equal(1, handler.PostCount);
+        Assert.Equal("payment", handler.Form["mode"]);
+        Assert.Equal(SandboxStripeHandler.PriceReference, handler.Form["line_items[0][price]"]);
+        Assert.Equal("card", handler.Form["payment_method_types[0]"]);
+        Assert.Equal(purchaseId.ToString("D"), handler.Form["payment_intent_data[metadata][umbfyPurchaseId]"]);
+        Assert.DoesNotContain(handler.Form.Keys, key => key.Contains("recurring", StringComparison.Ordinal));
+
+        using (IServiceScope scope = factory.Services.CreateScope())
+        {
+            EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+            Purchase purchase = await db.Purchases.SingleAsync(x => x.Id == purchaseId);
+            Assert.Equal(PurchaseStatus.Pending, purchase.Status);
+            Assert.Equal(SandboxStripeHandler.PriceReference, purchase.ProviderReference);
+            Assert.False(await db.Entitlements.AnyAsync(x => x.SourceId == purchaseId));
+            // Provider payment can complete before the local expiry but its signed webhook may arrive later.
+            CheckoutSession session = await db.CheckoutSessions.SingleAsync(x => x.Id == checkout.CheckoutSessionId);
+            session.ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(-1);
+            await db.SaveChangesAsync();
+        }
+
+        using HttpResponseMessage synthetic = await customer.PostAsync(
+            $"{checkoutPath}/{checkout.CheckoutSessionId}/complete-test", null);
+        Assert.Equal(HttpStatusCode.BadRequest, synthetic.StatusCode);
+
+        async Task<HttpStatusCode> SendEventAsync(string body, bool stale = false, bool badSignature = false)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/ecosystem/v1/payments/webhook")
+            {
+                Content = new StringContent(body, Encoding.UTF8, "application/json"),
+            };
+            long timestamp = DateTimeOffset.UtcNow.AddMinutes(stale ? -20 : 0).ToUnixTimeSeconds();
+            string signature = badSignature ? "bad" : ComputeHmacHex($"{timestamp}.{body}", SandboxStripeHandler.SigningSecret);
+            request.Headers.TryAddWithoutValidation("Stripe-Signature", $"t={timestamp},v1=wrong,v1={signature}");
+            using HttpResponseMessage response = await client.SendAsync(request);
+            return response.StatusCode;
+        }
+
+        string paidEvent = handler.Event("paid");
+        Assert.Equal(HttpStatusCode.Unauthorized, await SendEventAsync(paidEvent, badSignature: true));
+        Assert.Equal(HttpStatusCode.Unauthorized, await SendEventAsync(paidEvent, stale: true));
+        Assert.Equal(HttpStatusCode.OK, await SendEventAsync(handler.Event("unpaid")));
+        Assert.Equal(0, handler.GetCount);
+
+        handler.RetrievedAmount = SandboxStripeHandler.Amount - 1;
+        Assert.Equal(HttpStatusCode.Unauthorized, await SendEventAsync(paidEvent));
+        handler.RetrievedAmount = SandboxStripeHandler.Amount;
+        handler.RetrievedPriceReference = "price_incorrect";
+        Assert.Equal(HttpStatusCode.Unauthorized, await SendEventAsync(paidEvent));
+        handler.RetrievedPriceReference = SandboxStripeHandler.PriceReference;
+        handler.RefundedMinor = 1;
+        Assert.Equal(HttpStatusCode.Unauthorized, await SendEventAsync(paidEvent));
+        handler.RefundedMinor = 0;
+        handler.RetrievedOrganization = Guid.NewGuid().ToString("D");
+        Assert.Equal(HttpStatusCode.Unauthorized, await SendEventAsync(paidEvent));
+        handler.RetrievedOrganization = null;
+
+        using (IServiceScope scope = factory.Services.CreateScope())
+        {
+            EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+            Assert.Equal(PurchaseStatus.Pending, (await db.Purchases.SingleAsync(x => x.Id == purchaseId)).Status);
+            Assert.False(await db.Entitlements.AnyAsync(x => x.SourceId == purchaseId));
+            Assert.False(await db.Invoices.AnyAsync(x => x.PurchaseId == purchaseId));
+        }
+
+        Assert.Equal(HttpStatusCode.OK, await SendEventAsync(paidEvent));
+        Assert.Equal(HttpStatusCode.OK, await SendEventAsync(handler.Event("paid", "checkout.session.async_payment_succeeded")));
+        using (IServiceScope scope = factory.Services.CreateScope())
+        {
+            EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+            Purchase purchase = await db.Purchases.SingleAsync(x => x.Id == purchaseId);
+            Assert.Equal(PurchaseStatus.Completed, purchase.Status);
+            Assert.Equal(SandboxStripeHandler.PaymentIntent, purchase.ProviderReference);
+            Entitlement entitlement = await db.Entitlements.SingleAsync(x => x.SourceId == purchaseId);
+            Assert.Equal(EntitlementSourceType.Purchase, entitlement.SourceType);
+            Assert.Equal(EntitlementStatus.Active, entitlement.Status);
+            Assert.Null(entitlement.ValidUntilUtc);
+            Invoice invoice = await db.Invoices.SingleAsync(x => x.PurchaseId == purchaseId);
+            Assert.Null(invoice.ProviderInvoiceReference);
+            Assert.Equal(InvoiceStatus.Paid, invoice.Status);
+            Assert.Equal(SandboxStripeHandler.Amount, invoice.AmountPaidMinor);
+            PaymentRecord payment = await db.PaymentRecords.SingleAsync(x => x.InvoiceId == invoice.Id);
+            Assert.Equal(SandboxStripeHandler.PaymentIntent, payment.ProviderPaymentReference);
+            Assert.Equal(PaymentRecordStatus.Succeeded, payment.Status);
+            Assert.False(await db.OrgSubscriptions.AnyAsync(x => x.OrganizationId == auth.DefaultOrganizationId));
+        }
+    }
+
+    private sealed class SandboxStripeHandler : HttpMessageHandler
+    {
+        public const string SigningSecret = "sandbox-fixture-only-webhook";
+        public const string PriceReference = "price_sandbox_fixture";
+        public const string PaymentIntent = "pi_sandbox_fixture";
+        public const long Amount = 15900;
+        private const string SessionId = "cs_test_sandbox_fixture";
+
+        public int PostCount { get; private set; }
+        public int GetCount { get; private set; }
+        public Dictionary<string, string> Form { get; private set; } = [];
+        public string RetrievedPriceReference { get; set; } = PriceReference;
+        public long RetrievedAmount { get; set; } = Amount;
+        public long RefundedMinor { get; set; }
+        public string? RetrievedOrganization { get; set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Assert.NotNull(request.RequestUri);
+            Assert.Equal("api.stripe.com", request.RequestUri.Host);
+            if (request.Method == HttpMethod.Post)
+            {
+                PostCount++;
+                Assert.Equal("/v1/checkout/sessions", request.RequestUri.AbsolutePath);
+                Assert.NotNull(request.Content);
+                Form = QueryHelpers.ParseQuery(await request.Content.ReadAsStringAsync(cancellationToken))
+                    .ToDictionary(pair => pair.Key, pair => pair.Value.ToString(), StringComparer.Ordinal);
+                Assert.True(request.Headers.Contains("Idempotency-Key"));
+                return JsonResponse(Session("open", "unpaid", Amount, PriceReference, null, 0, false));
+            }
+
+            Assert.Equal(HttpMethod.Get, request.Method);
+            GetCount++;
+            Assert.Equal($"/v1/checkout/sessions/{SessionId}", request.RequestUri.AbsolutePath);
+            Assert.Contains("payment_intent.latest_charge", request.RequestUri.Query, StringComparison.Ordinal);
+            return JsonResponse(Session("complete", "paid", RetrievedAmount, RetrievedPriceReference,
+                RetrievedOrganization, RefundedMinor, true));
+        }
+
+        public string Event(string paymentStatus, string type = "checkout.session.completed") => JsonSerializer.Serialize(new
+        {
+            id = $"evt_{Guid.NewGuid():N}",
+            type,
+            livemode = false,
+            data = new { @object = Session("complete", paymentStatus, Amount, PriceReference, null, 0, false) },
+        });
+
+        private object Session(string status, string paymentStatus, long amount, string price, string? organization,
+            long refunded, bool expanded)
+        {
+            var metadata = new Dictionary<string, string>();
+            foreach (string key in new[] { "checkoutSessionId", "umbfyPurchaseId", "organizationId", "productId", "planId", "priceId" })
+            {
+                metadata[key] = Form[$"metadata[{key}]"];
+            }
+
+            if (organization is not null)
+            {
+                metadata["organizationId"] = organization;
+            }
+
+            object intent = expanded
+                ? new
+                {
+                    id = PaymentIntent,
+                    livemode = false,
+                    status = "succeeded",
+                    amount_received = amount,
+                    currency = "gbp",
+                    latest_charge = new
+                    {
+                        livemode = false,
+                        paid = true,
+                        captured = true,
+                        refunded = false,
+                        disputed = false,
+                        amount_refunded = refunded,
+                        amount,
+                        currency = "gbp",
+                    },
+                }
+                : PaymentIntent;
+            return new
+            {
+                id = SessionId,
+                @object = "checkout.session",
+                mode = "payment",
+                livemode = false,
+                status,
+                payment_status = paymentStatus,
+                client_reference_id = Form["client_reference_id"],
+                metadata,
+                amount_total = amount,
+                amount_subtotal = amount,
+                currency = "gbp",
+                expires_at = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds(),
+                url = "https://checkout.stripe.com/c/pay/test",
+                payment_intent = intent,
+                total_details = new { amount_tax = 0, amount_discount = 0, amount_shipping = 0 },
+                line_items = new
+                {
+                    has_more = false,
+                    data = new[]
+                    {
+                        new
+                        {
+                            quantity = 1,
+                            amount_subtotal = amount,
+                            amount_total = amount,
+                            price = new { id = price, type = "one_time", unit_amount = amount, currency = "gbp" },
+                        },
+                    },
+                },
+            };
+        }
+
+        private static HttpResponseMessage JsonResponse(object content) => new(HttpStatusCode.OK)
+        {
+            Content = new StringContent(JsonSerializer.Serialize(content), Encoding.UTF8, "application/json"),
+        };
     }
 
     [Fact]
