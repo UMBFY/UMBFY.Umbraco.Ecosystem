@@ -43,8 +43,8 @@ Preview slider starts below the header, because the page shows between its slide
 ## Behaviour
 
 - All slides are as high as the tallest. Slides get room at the bottom for the controls.
-- Only the first slide keeps an `h1`; later ones render `h2` at the same size. Only the first slide's image is
-  loaded with priority.
+- Only the first slide keeps an `h1`, and only when the slider opens the page; later slides, and every slide of a
+  slider further down, render `h2` at the same size. Only the first slide's image is loaded with priority.
 - A slide that is hidden (Hide This Block) is left out. One remaining slide renders as a plain hero.
 - Videos play only on the slide that shows (`umbfy:slide` event on the hero).
 - Under a transparent header the header's colours follow the slide that shows.

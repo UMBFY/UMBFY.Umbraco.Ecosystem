@@ -58,6 +58,9 @@ public sealed record UmbfyBlockContext(
     /// <summary>Position among the blocks of the slot it is embedded in (a slide of a Hero Slider); 0 elsewhere.</summary>
     public int EmbeddedIndex { get; init; }
 
+    /// <summary>The key of the block this one is embedded in (the Hero Slider around a slide); null for a block of the page.</summary>
+    public Guid? EmbeddedIn { get; init; }
+
     /// <summary>Short, DOM-safe instance token derived from the block key.</summary>
     public string InstanceId => "b" + BlockKey.ToString("N")[..10];
 

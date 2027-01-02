@@ -159,7 +159,8 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
         IReadOnlyDictionary<string, string> areas,
         UmbfyRenderContext context,
         bool band = false,
-        int embeddedIndex = 0)
+        int embeddedIndex = 0,
+        Guid? embeddedIn = null)
     {
         if (content is null)
         {
@@ -196,7 +197,8 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
                         new Dictionary<string, string>(),
                         context,
                         band && slides,
-                        shown)
+                        shown,
+                        key)
                     .ConfigureAwait(false);
                 if (rendered.Length == 0)
                 {
@@ -224,7 +226,7 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
                 _sections.ContentBand = band && alias != ComponentSchemaAliases.HeroSliderContent;
             }
 
-            view = mapper.Map(new UmbfyBlockContext(content, settings, key, context, areas) { EmbeddedIndex = embeddedIndex });
+            view = mapper.Map(new UmbfyBlockContext(content, settings, key, context, areas) { EmbeddedIndex = embeddedIndex, EmbeddedIn = embeddedIn });
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

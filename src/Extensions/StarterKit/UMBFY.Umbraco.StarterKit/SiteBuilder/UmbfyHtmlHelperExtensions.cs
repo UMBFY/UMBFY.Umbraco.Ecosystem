@@ -454,6 +454,18 @@ public static class UmbfyHtmlHelperExtensions
         };
 
     /// <summary>
+    /// The content key of the page's first block, or null when the page has no Site Builder blocks (another document
+    /// type, or an empty page). The block that opens the page is the one allowed to carry its h1.
+    /// </summary>
+    internal static Guid? UmbfyFirstBlockKey(this IPublishedContent page, string propertyAlias = SiteBuilderAliases.BlocksProperty) =>
+        PublishedValues.Raw(page, propertyAlias) switch
+        {
+            BlockGridModel grid => grid.FirstOrDefault()?.ContentKey ?? Guid.Empty,
+            BlockListModel list => list.FirstOrDefault()?.ContentKey ?? Guid.Empty,
+            _ => null,
+        };
+
+    /// <summary>
     /// True when the layout should write the band carrying this page's title: the page does not open with a
     /// Hero (which brings its own), and its "Show Page Title Banner" switch has not been turned off. The switch
     /// is on unless stored off, so a page saved before it existed renders exactly as before.
