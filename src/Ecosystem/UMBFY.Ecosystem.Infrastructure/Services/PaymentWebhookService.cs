@@ -51,6 +51,9 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
             throw new InvalidOperationException("Invalid payment webhook.");
         }
 
+        // Bind reconciliation and deduplication to the authenticated event identity.
+        string providerEventId = result.ProviderEventId;
+
         if (provider is StripePaymentProvider { SupportsSandboxPurchases: true } stripe
             && stripe.ReadSandboxRefundCandidate(request) is { } candidate
             && (candidate.Marked || (candidate.PaymentReference is not null
@@ -59,6 +62,10 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
                     cancellationToken).ConfigureAwait(false))))
         {
             result = await stripe.VerifySandboxPurchaseRefundAsync(candidate, cancellationToken).ConfigureAwait(false);
+            if (!result.IsValid || result.ProviderEventId != providerEventId)
+            {
+                throw new InvalidOperationException("Refund proof does not match the payment webhook.");
+            }
         }
 
         if (result.InternalEventType == PaymentEventType.Ignored)
@@ -74,7 +81,7 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
                 && PerpetualPurchaseCheckout.IsPurchaseLedgerReference(null, result.ProviderPaymentReference));
         bool alreadyProcessed = await _db.ProcessedPaymentEvents.AsNoTracking()
             .AnyAsync(
-                x => x.Provider == providerKind && x.ProviderEventId == result.ProviderEventId,
+                x => x.Provider == providerKind && x.ProviderEventId == providerEventId,
                 cancellationToken)
             .ConfigureAwait(false);
         if (alreadyProcessed)
@@ -159,7 +166,7 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
             {
                 Id = Guid.NewGuid(),
                 Provider = providerKind,
-                ProviderEventId = result.ProviderEventId,
+                ProviderEventId = providerEventId,
                 EventType = result.RawType ?? result.InternalEventType.ToString(),
                 PayloadHash = ComputePayloadHash(request.Body),
                 ProcessedUtc = now,
