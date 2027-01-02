@@ -25,6 +25,10 @@ without a call home on every request, and without punishing local development or
 - Unlicensed content is **hidden, never deleted**: blocks disappear for visitors and come back when the plan includes
   them; the backoffice stops offering them.
 - The platform's plan capabilities must match the package catalogue; a test regenerates the platform's copy.
+- Owner-approved Inqivo V1 exception (INQ-09E.3): connected Hub subscription and perpetual entitlements only,
+  including the existing bounded cache for usable licences. Downloadable offline keys are deferred. Catalogue
+  presence does not imply signature verification support: issuance requires an explicit package allowlist.
+  Inqivo null/empty capability lists grant Free, and active Pro plans must explicitly select all paid keys.
 
 ## Consequences
 

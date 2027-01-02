@@ -29,8 +29,8 @@ public sealed class ProductPlan
 
     /// <summary>
     /// JSON array of the package feature keys the plan includes (e.g. Starter Kit blocks, modules, looks and kits).
-    /// Null means the plan does not restrict features: the whole package is licensed. Sent to installations with
-    /// their licences and enforced by the package.
+    /// Null means unrestricted for legacy whole-package contracts; packages requiring explicit grants (Inqivo)
+    /// treat null as Free. Sent to installations with their licences and enforced by the package.
     /// </summary>
     public string? CapabilitiesJson { get; set; }
 

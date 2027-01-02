@@ -320,22 +320,13 @@ cannot issue offline keys at all. Signing then reads `Ready` with the key id sho
 packages ship. Picking it is a release decision, not configuration — see
 [the Starter Kit licensing doc](../packages/StarterKit/LICENSING.md).
 
-**2. Have a product whose package id ships a capability catalogue.**
+**2. Have an active paid plan for a package that supports downloadable offline keys.**
 
-A plan is offered in the form only when it is Active *and* its product's package id has a catalogue:
-
-```csharp
-IReadOnlyList<AdminCapabilityOptionDto> catalog = PackageCapabilityCatalog.For(row.product.PackageId);
-if (catalog.Count == 0)
-{
-    continue; // offline keys are for products that license features per plan
-}
-```
-
-Catalogues are embedded resources keyed by exact package id, one per package, under
-`UMBFY.Ecosystem.Application/Catalog/`. Today only `UMBFY.Umbraco.StarterKit` ships one, so a product
-with any other package id will never be offered however many features its plan has. The page lists
-the qualifying package ids rather than leaving it to be guessed.
+A capability catalogue alone is not enough. Both the list and direct issue endpoint use
+`PackageCapabilityCatalog.SupportsOfflineKeys`, requiring an explicit allowlist entry and an embedded
+catalogue. Starter Kit, Site Transfer and Content Studio remain eligible. Inqivo ships a catalogue for
+Hub-connected subscription and perpetual plans only; it is not eligible for downloadable keys.
+The page lists the qualifying package ids rather than leaving it to be guessed.
 
 So: create the product with that package id, activate it, create a plan, activate the plan.
 

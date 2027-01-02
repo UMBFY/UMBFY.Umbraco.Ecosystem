@@ -108,7 +108,7 @@ public sealed class InqivoEntitlementTests
     }
 
     [Fact]
-    public void CandidatePortalCapabilityCatalog_MatchesThePackage()
+    public void PortalCapabilityCatalog_MatchesThePackage()
     {
         string expected = JsonSerializer.Serialize(InqivoFeatures.All.Select(feature =>
             new { key = feature.Key, name = feature.Name, group = feature.Group, core = feature.Core }),
@@ -117,11 +117,18 @@ public sealed class InqivoEntitlementTests
         while (root is not null && !File.Exists(Path.Combine(root.FullName, "LICENSE-COMMERCIAL.txt")))
             root = root.Parent;
         Assert.NotNull(root);
-        string path = Path.Combine(root!.FullName, "src", "Extensions", "Inqivo", "docs",
-            InqivoConstants.PackageId + ".capabilities.json");
-        if (Environment.GetEnvironmentVariable("UMBFY_UPDATE_GENERATED") == "1")
-            File.WriteAllText(path, expected);
-        Assert.Equal(expected.Replace("\r\n", "\n"), File.ReadAllText(path).Replace("\r\n", "\n"));
+        string fileName = InqivoConstants.PackageId + ".capabilities.json";
+        string[] paths =
+        [
+            Path.Combine(root!.FullName, "src", "Extensions", "Inqivo", "docs", fileName),
+            Path.Combine(root.FullName, "src", "Ecosystem", "UMBFY.Ecosystem.Application", "Catalog", fileName),
+        ];
+        foreach (string path in paths)
+        {
+            if (Environment.GetEnvironmentVariable("UMBFY_UPDATE_GENERATED") == "1")
+                File.WriteAllText(path, expected);
+            Assert.Equal(expected.Replace("\r\n", "\n"), File.ReadAllText(path).Replace("\r\n", "\n"));
+        }
         Assert.Equal(InqivoFeatures.All.Count, InqivoFeatures.All.Select(feature => feature.Key).Distinct(StringComparer.OrdinalIgnoreCase).Count());
     }
 

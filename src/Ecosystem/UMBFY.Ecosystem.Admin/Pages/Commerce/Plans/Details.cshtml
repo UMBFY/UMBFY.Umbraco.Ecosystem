@@ -90,8 +90,15 @@
                         @Html.AntiForgeryToken()
                         <fieldset class="capability-mode">
                             <legend class="visually-hidden">Which features</legend>
-                            <label class="check"><input type="radio" name="CapabilityMode" value="all" checked="@(!restricted)" /> Every feature of the product</label>
-                            <label class="check"><input type="radio" name="CapabilityMode" value="selected" checked="@restricted" /> Only the features ticked below</label>
+                            @if (!plan.RequiresExplicitCapabilities)
+                            {
+                                <label class="check"><input type="radio" name="CapabilityMode" value="all" checked="@(!restricted)" /> Every feature of the product</label>
+                            }
+                            else
+                            {
+                                <p class="form-hint">Inqivo Free includes only the always-included features. Both Pro billing models require every paid feature to be selected before activation.</p>
+                            }
+                            <label class="check"><input type="radio" name="CapabilityMode" value="selected" checked="@(restricted || plan.RequiresExplicitCapabilities)" /> Only the features ticked below</label>
                         </fieldset>
                         @if (plan.CapabilityCatalog.Count > 0)
                         {

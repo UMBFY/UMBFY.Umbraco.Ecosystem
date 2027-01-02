@@ -2,6 +2,8 @@
 
 ## Unreleased — V1 foundation (0.1.0-alpha.1)
 
+- INQ-09E.3: integrate the Hub-connected Inqivo feature catalogue for subscription and perpetual Pro plans, require explicit paid keys, and reject downloadable offline key issuance while preserving existing packages' key issuance. No live pricing, provider, schema, package version or publication changes.
+
 - INQ-09E.2: extend package-only validation to disposable SQL Server and SQLite on Umbraco 17/18, verifying synthetic populated record preservation through restart, uninstall, reinstall and isolated database recovery, standalone and with Starter Kit. No runtime, schema, entitlement or publishing changes; current CI and real operational/commercial acceptance remain required.
 
 - INQ-09E.1: opt-in disposable alpha package gate and package-only Umbraco 17/18 SQLite host install/restart/uninstall validation, standalone and with Starter Kit. Default non-packable, no publication, licence, entitlement or runtime policy changes; actual packaged-host CI remains required.

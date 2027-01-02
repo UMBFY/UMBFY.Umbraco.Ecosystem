@@ -99,6 +99,9 @@ public sealed class AdminPlanDetailDto
     /// <summary>Feature keys the plan includes, or null when it licenses the whole package.</summary>
     public IReadOnlyList<string>? Capabilities { get; init; }
 
+    /// <summary>Whether the package requires explicit paid feature keys; a null list is not an unrestricted grant.</summary>
+    public bool RequiresExplicitCapabilities { get; init; }
+
     /// <summary>The features the product's package can licence (empty when the package publishes no catalogue).</summary>
     public IReadOnlyList<AdminCapabilityOptionDto> CapabilityCatalog { get; init; } = [];
 
@@ -395,8 +398,8 @@ public sealed class AdminQuickSetupProductRequest
     public int TrialDays { get; init; }
 
     /// <summary>
-    /// Null or empty licenses the whole package, which is what most plans want. A non-empty list
-    /// restricts the plan to those feature keys, and every key must exist in the package's catalogue.
+    /// Null or empty licenses the whole package for legacy unrestricted packages. Inqivo Pro requires
+    /// all paid feature keys explicitly. A non-empty list restricts the plan to the listed catalogue keys.
     /// </summary>
     public IReadOnlyList<string>? Capabilities { get; init; }
 }
