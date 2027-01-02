@@ -1,0 +1,30 @@
+name: Inqivo and Starter Kit coordinated release QA
+
+on:
+  pull_request:
+    branches: [feature/inqivo, develop, main]
+    paths:
+      - 'src/Extensions/Inqivo/UMBFY.Umbraco.Inqivo/**'
+      - 'scripts/validation/InqivoPackagedHost/**'
+      - '.github/workflows/inqivo-coordinated-release-qa.yml'
+      - '.github/workflows/reusable-self-hosted-starter-kit-qa.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  starter-kit-qa:
+    name: Full Starter Kit QA / Umbraco ${{ matrix.channel }}
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: ['17', '18']
+    uses: ./.github/workflows/reusable-self-hosted-starter-kit-qa.yml
+    with:
+      umbraco_channel: ${{ matrix.channel }}
+      grep: ''

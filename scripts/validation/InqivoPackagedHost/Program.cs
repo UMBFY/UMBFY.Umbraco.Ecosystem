@@ -1,4 +1,6 @@
 using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc.ViewComponents;
 using Microsoft.AspNetCore.Razor.Hosting;
@@ -35,6 +37,34 @@ app.MapGet("/install-check", (IRuntimeState runtime, IUmbracoVersion umbraco,
         FormComponent = form is not null,
         CompiledFormView = form?.TypeInfo.Assembly.GetCustomAttributes<RazorCompiledItemAttribute>()
             .Any(v => v.Identifier == "/Views/Shared/Components/InqivoForm/Default.cshtml") == true,
+    };
+});
+
+// Inspect the native Umbraco schema, without referencing Starter Kit or Inqivo implementations.
+// Only the disposable host can expose these fixed fixture facts; no content or configuration secrets.
+app.MapGet("/starter-schema-check", async (IContentTypeService contentTypes, IDataTypeService dataTypes) =>
+{
+    var grid = await dataTypes.GetAsync(Guid.Parse("a1000001-0005-4000-8000-000000000020"));
+    var picker = await dataTypes.GetAsync(Guid.Parse("63780c56-7d8d-417f-a82c-a5740481a9dd"));
+    JsonArray blocks = grid is not null &&
+        grid.ConfigurationData.TryGetValue("blocks", out object? configuredBlocks) &&
+        configuredBlocks is not null && JsonSerializer.SerializeToNode(configuredBlocks) is JsonArray array
+            ? array
+            : new JsonArray();
+
+    return new
+    {
+        Grid = grid?.Key,
+        Contact = contentTypes.Get("umbfyContactForm")?.Key,
+        ContactSettings = contentTypes.Get("umbfyContactFormSettings")?.Key,
+        Inqivo = contentTypes.Get("umbfyInqivoForm")?.Key,
+        InqivoSettings = contentTypes.Get("umbfyInqivoFormSettings")?.Key,
+        Picker = picker?.Key,
+        Blocks = blocks.Select(block => new
+        {
+            Content = block?["contentElementTypeKey"]?.GetValue<string>(),
+            Settings = block?["settingsElementTypeKey"]?.GetValue<string>(),
+        }).ToArray(),
     };
 });
 

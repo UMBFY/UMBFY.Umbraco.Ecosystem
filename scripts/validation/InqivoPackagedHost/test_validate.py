@@ -314,6 +314,71 @@ class PackagedHostTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             dbf.literal(None)
 
+    def test_starter_schema_requires_legacy_and_optional_grid_entries_exactly_once(self):
+        schema = {"grid": v.STARTER_GRID, "contact": v.CONTACT_BLOCK,
+                  "contactSettings": v.CONTACT_SETTINGS, "inqivo": None,
+                  "inqivoSettings": None, "picker": None,
+                  "blocks": [{"content": v.CONTACT_BLOCK, "settings": v.CONTACT_SETTINGS}]}
+        self.assertEqual({v.CONTACT_BLOCK}, v.verify_starter_schema(schema, installed=False, first_install=True))
+        with self.assertRaisesRegex(RuntimeError, "Missing native optional"):
+            v.verify_starter_schema(schema, installed=True)
+        upgraded = dict(schema, inqivo=v.INQIVO_BLOCK, inqivoSettings=v.INQIVO_SETTINGS,
+                        picker=v.INQIVO_PICKER,
+                        blocks=schema["blocks"] + [{"content": v.INQIVO_BLOCK, "settings": v.INQIVO_SETTINGS}])
+        self.assertEqual({v.CONTACT_BLOCK, v.INQIVO_BLOCK}, v.verify_starter_schema(upgraded, installed=True))
+        # A retained optional element is legal after uninstall, never on a clean Starter Kit-only site.
+        self.assertEqual({v.CONTACT_BLOCK, v.INQIVO_BLOCK}, v.verify_starter_schema(upgraded, installed=False))
+        with self.assertRaisesRegex(RuntimeError, "unexpectedly installed"):
+            v.verify_starter_schema(upgraded, installed=False, first_install=True)
+        with self.assertRaisesRegex(RuntimeError, "Original Contact Form grid entry"):
+            v.verify_starter_schema(dict(upgraded, blocks=upgraded["blocks"][1:]), installed=True)
+        with self.assertRaisesRegex(RuntimeError, "duplicate"):
+            v.verify_starter_schema(dict(upgraded, blocks=upgraded["blocks"] * 2), installed=True)
+        with self.assertRaisesRegex(RuntimeError, "Inqivo Form grid entry"):
+            v.verify_starter_schema(dict(upgraded, blocks=schema["blocks"]), installed=True)
+
+    def test_starter_only_database_rejects_any_premature_inqivo_table(self):
+        db = self.root / "starter.sqlite"
+        with sqlite3.connect(db) as connection:
+            connection.execute("CREATE TABLE umbracoKeyValue (value TEXT)")
+        database = dbf.SqliteDatabase(db)
+        v.verify_no_inqivo_schema(database)
+        with sqlite3.connect(db) as connection:
+            connection.execute("CREATE TABLE umbfyInqivoForm (id INTEGER)")
+        with self.assertRaisesRegex(RuntimeError, "unexpectedly migrated"):
+            v.verify_no_inqivo_schema(database)
+
+    def test_coexistence_scenario_reuses_existing_site_and_retains_cold_case(self):
+        versions = {v.INQIVO: v.VERSION, v.STARTER: "1.0.0-rc.6", v.HUB: "1.2.0", v.SHARED: "1.2.0"}
+        calls = []
+        native = {v.CONTACT_BLOCK, v.INQIVO_BLOCK}
+
+        def publish(site, *_args):
+            out = site / "out"
+            out.mkdir(parents=True)
+            return out
+
+        def boot(out, database, keyring, host_version, installed, coexist, password, *, first_install=False):
+            calls.append((out, database, keyring, installed, first_install))
+            return native if installed else {v.CONTACT_BLOCK}
+
+        with patch("builtins.print"), patch.object(v, "publish", side_effect=publish), \
+                patch.object(v, "boot", side_effect=boot), \
+                patch.object(v, "seed_records"), patch.object(v, "verify_records"), \
+                patch.object(v, "verify_database"), patch.object(dbf.SqliteDatabase, "restore_copy",
+                                                                 return_value=dbf.SqliteDatabase(self.root / "restore.sqlite")):
+            v.scenario(self.root / "coexist", None, None, versions, "18.4.0", True, None)
+        cold = calls[0]
+        self.assertEqual((True, False), cold[3:])
+        starter_first = next(call for call in calls if call[4])
+        self.assertEqual((False, True), starter_first[3:])
+        self.assertIsNot(starter_first[1], cold[1])
+        lifecycle = [call for call in calls if call[1] is starter_first[1]]
+        self.assertEqual([(False, True), (True, False), (False, False), (True, False)],
+                         [call[3:] for call in lifecycle])
+        self.assertTrue(all(call[2] == starter_first[2] for call in lifecycle))
+        self.assertNotEqual(cold[2], starter_first[2])
+
     def test_migration_checkpoint_and_tables(self):
         db = self.root / "site.sqlite"
         with sqlite3.connect(db) as connection:

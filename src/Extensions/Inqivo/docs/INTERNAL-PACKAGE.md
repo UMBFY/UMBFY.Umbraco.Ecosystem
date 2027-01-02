@@ -37,6 +37,20 @@ on a dynamically allocated numeric loopback port, with random credentials and ge
 database names; no external connection setting is accepted. The test waits for native
 unattended migration completion before proceeding.
 
+For the joint release, retain the simultaneous clean coexistence install and additionally
+provision a distinct Starter Kit + Hub-only database and key ring. Assert the native
+Contact Form content/settings identities and single Block Grid entry, no Inqivo table,
+optional element, picker or grid entry. Install Inqivo into that same database with the
+same key ring using the independently published package-only host: assert the optional
+content/settings/picker identities, one Inqivo grid entry, matching cold catalogue and
+all original entries. Check the existing site again after removing and reinstalling Inqivo,
+with exact synthetic rows retained. Separate physical application folders isolate local
+site caches; package removal may retain native optional schema. The cold coexistence
+restart/recovery also verifies the native grid catalogue. No new route exists in a
+shipped package; the schema read endpoint is disposable loopback-only. These checks
+validate native schema and data retention, not a full previous-version Starter Kit
+content upgrade or real authenticated browser journey.
+
 Once a new host has stopped, create synthetic relational migration-fixture records for
 form, version, nonempty submission, consent, contact, lead and source association. Verify
 exact inserted values and counts after restart, uninstall and reinstall. These are direct

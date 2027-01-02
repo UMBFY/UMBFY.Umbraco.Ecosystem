@@ -38,6 +38,12 @@ TABLES = {"umbfyInqivo" + name for name in (
     "LeadActivity", "LeadWork", "LeadNote", "LeadErasure", "WorkflowLeadOrigin",
 )}
 API = "/umbraco/management/api/v1/umbfy/inqivo/status"
+STARTER_GRID = "a1000001-0005-4000-8000-000000000020"
+CONTACT_BLOCK = "a1000001-0008-4000-8000-000000000020"
+CONTACT_SETTINGS = "a1000001-0008-4000-8000-000000000021"
+INQIVO_BLOCK = "a1000001-0007-4000-8000-000000000054"
+INQIVO_SETTINGS = "a1000001-0007-4000-8000-000000000055"
+INQIVO_PICKER = "63780c56-7d8d-417f-a82c-a5740481a9dd"
 
 
 def require(condition, message):
@@ -285,7 +291,34 @@ def verify_database(database):
                            "WHERE [value] = 'inqivo-workflow-lead-origin-v1'")
     require(state > 0, "Migration checkpoint missing.")
 
-def boot(out, database, keyring, host_version, installed, coexist, password):
+def verify_starter_schema(schema, *, installed, first_install=False):
+    require(schema.get("grid") == STARTER_GRID, "Missing Starter Kit Block Grid.")
+    require(schema.get("contact") == CONTACT_BLOCK and schema.get("contactSettings") == CONTACT_SETTINGS,
+            "Original Contact Form element identity changed or is missing.")
+    blocks = schema.get("blocks", [])
+    keys = [block.get("content") for block in blocks]
+    require(all(keys) and len(keys) == len(set(keys)), "Missing or duplicate Starter Kit grid block keys.")
+    contact = [block for block in blocks if block.get("content") == CONTACT_BLOCK]
+    require(len(contact) == 1 and contact[0].get("settings") == CONTACT_SETTINGS,
+            "Original Contact Form grid entry missing, duplicated or changed.")
+    inqivo = [block for block in blocks if block.get("content") == INQIVO_BLOCK]
+    if installed:
+        require(schema.get("inqivo") == INQIVO_BLOCK and schema.get("inqivoSettings") == INQIVO_SETTINGS
+                and schema.get("picker") == INQIVO_PICKER, "Missing native optional Inqivo schema.")
+        require(len(inqivo) == 1 and inqivo[0].get("settings") == INQIVO_SETTINGS,
+                "Inqivo Form grid entry missing, duplicated or changed.")
+    elif first_install:
+        require(not inqivo and all(schema.get(key) is None for key in ("inqivo", "inqivoSettings", "picker")),
+                "Starter Kit alone unexpectedly installed optional Inqivo schema.")
+    # Removal need not remove the optional schema: existing content must remain intact.
+    return set(keys)
+
+
+def verify_no_inqivo_schema(database):
+    require(not (TABLES & database.tables()), "Starter Kit alone unexpectedly migrated Inqivo tables.")
+
+
+def boot(out, database, keyring, host_version, installed, coexist, password, *, first_install=False):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -344,7 +377,25 @@ def boot(out, database, keyring, host_version, installed, coexist, password):
                 else:
                     require(status == 404, f"Asset still served after uninstall: {asset}")
             require(get(url + API)[0] == (401 if installed else 404), "Unexpected anonymous API status.")
-            verify_database(database)
+            if first_install:
+                verify_no_inqivo_schema(database)
+            else:
+                verify_database(database)
+            if coexist:
+                # Starter Kit's provisioning gate normally completes before the first request.
+                # Allow the actual native schema to settle after unattended host migration.
+                schema_deadline = time.monotonic() + 120
+                while time.monotonic() < schema_deadline and process.poll() is None:
+                    try:
+                        status, body = get(url + "/starter-schema-check")
+                        schema = json.loads(body) if status == 200 else {}
+                        if schema.get("grid") == STARTER_GRID and (not installed or schema.get("inqivo") == INQIVO_BLOCK):
+                            return verify_starter_schema(schema, installed=installed, first_install=first_install)
+                    except (OSError, ValueError):
+                        pass
+                    time.sleep(1)
+                raise RuntimeError("Starter Kit native schema did not become ready.")
+            return set()
         finally:
             if process.poll() is None:
                 process.terminate()
@@ -366,13 +417,18 @@ def scenario(work, config, cache, versions, host_version, coexist, sql_server, p
         direct[STARTER] = versions[STARTER]
     expected = direct | {HUB: versions[HUB], SHARED: versions[SHARED]}
     out = publish(work / "installed", config, cache, host_version, direct, expected, published_dependencies)
-    boot(out, database, keyring, host_version, True, coexist, password)
+    # Independent physical application directories avoid leaking local caches between sites.
+    existing_installed_out = work / "starter-first-installed" if coexist else None
+    if existing_installed_out:
+        shutil.copytree(out, existing_installed_out)
+    cold_blocks = boot(out, database, keyring, host_version, True, coexist, password)
 
     # Seed only after the owned host exits, then retain exact rows and associations.
     # These are migration fixtures, not a claim of submission or CRM API operation.
     records = fixture_records()
     seed_records(database, records)
-    boot(out, database, keyring, host_version, True, coexist, password)
+    restarted_blocks = boot(out, database, keyring, host_version, True, coexist, password)
+    require(cold_blocks == restarted_blocks, "Restart changed the Starter Kit grid catalogue.")
     verify_records(database, records)
     print(f"PASS: U{host_version} {database.provider} {'with Starter Kit' if coexist else 'standalone'} install and populated restart.", flush=True)
 
@@ -382,12 +438,42 @@ def scenario(work, config, cache, versions, host_version, coexist, sql_server, p
     removed[HUB] = versions[HUB]
     removed_expected = {key: value for key, value in expected.items() if key != INQIVO}
     out = publish(work / "removed", config, cache, host_version, removed, removed_expected, published_dependencies)
-    boot(out, database, keyring, host_version, False, coexist, password)
+    if coexist:
+        # An independent, already-provisioned Starter Kit+Hub site receives Inqivo later.
+        # Use the exact same consumer publishes as the cold/removed/reinstalled cases.
+        existing_db = sql_server.database() if sql_server else SqliteDatabase(work / "starter-first.sqlite")
+        existing_keys = work / "starter-first-keys"
+        existing_keys.mkdir(mode=0o700)
+        existing_removed_out = work / "starter-first-removed"
+        shutil.copytree(out, existing_removed_out)
+        original_blocks = boot(existing_removed_out, existing_db, existing_keys, host_version, False, True,
+                               password, first_install=True)
+        upgraded_blocks = boot(existing_installed_out, existing_db, existing_keys, host_version, True, True, password)
+        require(original_blocks <= upgraded_blocks and upgraded_blocks == cold_blocks,
+                "Installing Inqivo into Starter Kit lost existing or failed to add expected grid entries.")
+        print("PASS: existing Starter Kit+Hub site accepts Inqivo; original and optional grid schema verified.", flush=True)
+        # Exercise the rest of the populated lifecycle against the upgraded site as well.
+        existing_records = fixture_records()
+        seed_records(existing_db, existing_records)
+        remaining = boot(existing_removed_out, existing_db, existing_keys, host_version, False, True, password)
+        require(original_blocks <= remaining, "Uninstall removed original Starter Kit grid entries.")
+        verify_records(existing_db, existing_records)
+    remaining = boot(out, database, keyring, host_version, False, coexist, password)
+    if coexist:
+        require(cold_blocks - {INQIVO_BLOCK} <= remaining, "Uninstall removed original Starter Kit grid entries.")
     verify_records(database, records)
     print("PASS: uninstall boot, retained migration state, exact fixture rows and remaining package assets.", flush=True)
 
     out = publish(work / "reinstalled", config, cache, host_version, direct, expected, published_dependencies)
-    boot(out, database, keyring, host_version, True, coexist, password)
+    if coexist:
+        existing_reinstalled_out = work / "starter-first-reinstalled"
+        shutil.copytree(out, existing_reinstalled_out)
+    reinstalled_blocks = boot(out, database, keyring, host_version, True, coexist, password)
+    if coexist:
+        require(cold_blocks == reinstalled_blocks, "Reinstall changed the Starter Kit grid catalogue.")
+        existing_reinstalled = boot(existing_reinstalled_out, existing_db, existing_keys, host_version, True, True, password)
+        require(upgraded_blocks == existing_reinstalled, "Reinstall changed the upgraded Starter Kit grid catalogue.")
+        verify_records(existing_db, existing_records)
     verify_records(database, records)
     print("PASS: package reinstall, retained migration state and exact fixture rows.", flush=True)
 
@@ -398,7 +484,8 @@ def scenario(work, config, cache, versions, host_version, coexist, sql_server, p
     shutil.copytree(keyring, restored_keys)
     verify_database(restored)
     verify_records(restored, records)
-    boot(out, restored, restored_keys, host_version, True, coexist, password)
+    restored_blocks = boot(out, restored, restored_keys, host_version, True, coexist, password)
+    require(cold_blocks == restored_blocks, "Restored database changed the Starter Kit grid catalogue.")
     verify_records(restored, records)
     verify_records(database, records)
     print("PASS: restored database and copied private key ring boot, exact fixture rows retained.", flush=True)

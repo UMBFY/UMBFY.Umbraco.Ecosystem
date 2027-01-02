@@ -155,11 +155,52 @@ the consumer just to install Inqivo.
    does not automatically erase data; retain or erase according to approved privacy
    policy and use authorized operations, not ad-hoc schema edits.
 
-## 4. Final owner acceptance record — all gates required
+## 4. Coordinated Starter Kit + Hub + Inqivo release gate
+
+The proposed joint release set is Shared 1.2.0, Hub 1.2.0, Starter Kit 1.0.0-rc.6 (checkout) and
+Inqivo 1.0.0-rc.1 (proposed, **not stamped**). Versions alone are not proof of compatible artifacts.
+
+- Run the `Inqivo and Starter Kit coordinated release QA` workflow with the full, unfiltered
+  Starter Kit QA suite on **both** U17 and U18. It reuses the existing artifact integrity,
+  advisory attribution and browser suite; no existing assertions or timeouts are relaxed.
+  Review both jobs and evidence, including any Component Showcase provisioning/SQLite-lock
+  failure noted by the reusable workflow. This workflow runs for the relevant Inqivo PRs
+  and promotion PRs; dispatch it again on the final approved candidate if necessary.
+- Require all four current internal package-host matrix jobs to pass. In addition to cold
+  standalone/coexistence boots, the package-only consumer provisions a separate Starter Kit
+  + Hub site without Inqivo, validates absence of its tables/optional schema, adds Inqivo
+  against the existing site/database, and checks native Contact Form and Inqivo element
+  identities, picker and Block Grid entries with no duplicates or missing original blocks.
+  Repeat after removal/reinstall and retain synthetic submission/CRM fixture rows.
+- Require the existing Inqivo browser validation, focused Starter Kit integration tests,
+  foundation, migrations and general ecosystem CI on the same candidate. The native
+  Inqivo editor/picker, published form rendering, submission, admin/role and entitlement
+  journeys are complementary to the package-only schema/fixture tests.
+- Run the existing `scripts/Validate-StarterKitFreshInstall.ps1` and
+  `scripts/Validate-StarterKitContentUpgrade.ps1` for both channels using the exact prior
+  published Starter Kit artifact and approved candidate (consult the script arguments).
+  Validate actual existing Starter Kit website content, styles, Contact Form and custom
+  blocks on a disposable site; the new same-version package-install-order test is not a
+  replacement for the prior-release content-upgrade rehearsal.
+- Once Shared and Hub are published through their respective reviewed releases, repeat
+  the exact published-dependency mode across U17/U18 and SQLite/SQL Server. Then repeat
+  all applicable checks on final approved Inqivo and Starter Kit artifacts, including
+  authenticated package consumer browser acceptance and the actual Sandbox/connected
+  host and operations gates below. Do not infer success from internal builds or a clean
+  package install with mock/disabled entitlements.
+
+Record each gate as pass/fail/not run with commit, channel, provider, artifact versions,
+workflow run/evidence and limitations. The newly added checks are **Not run on a real
+host** until their current CI completes. The joint release is blocked if any required
+job or manual acceptance fails or is missing. No package publication is authorized.
+
+## 5. Final owner acceptance record — all gates required
 
 | Gate | Evidence status |
 | --- | --- |
 | Previous current integration gate (#691) | Five workflows passed; repeat after this PR and subsequent changes. |
+| Full Starter Kit browser QA U17/U18 and native package-only install-order lifecycle | **Pending current CI**; inspect both full QA jobs and all four package-matrix results. |
+| Starter Kit prior-release content upgrade and exact joint final artifacts | **Not run**; use actual published previous artifact and approved release candidates. |
 | Public Shared/Hub package-origin lifecycle, both host channels/providers | **Not run**; exact published Hub and Shared need to be available. |
 | Tested production-like host and actual Hub Free/paid/expired/renewed access with retained records | **Not run**; follow [commercial acceptance](COMMERCIAL-ACCEPTANCE.md). |
 | Real Stripe Sandbox: recurring and lifetime, refund/replay, cancellation and renewal | **Not run**; follow [local setup](SANDBOX-SETUP.md). |
