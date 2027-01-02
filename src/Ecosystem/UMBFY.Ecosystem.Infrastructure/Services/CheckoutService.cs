@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Contracts;
+using UMBFY.Ecosystem.Domain.Commerce;
 using UMBFY.Ecosystem.Domain.Entities;
 using UMBFY.Ecosystem.Domain.Enums;
 using UMBFY.Ecosystem.Infrastructure.Options;
@@ -79,6 +80,39 @@ public sealed class CheckoutService : ICheckoutService
         DateTimeOffset now = DateTimeOffset.UtcNow;
         IPaymentProvider provider = _paymentProviders.Resolve();
         PaymentProviderKind providerKind = ResolveProviderKind(provider.ProviderName);
+
+        if (catalog.plan.BillingType == BillingType.PerpetualPurchase)
+        {
+            if (startTrial
+                || catalog.plan.RequiresManualProvisioning
+                || catalog.plan.BillingInterval != BillingInterval.None
+                || catalog.price.BillingInterval != BillingInterval.None
+                || catalog.price.AmountMinor <= 0
+                || !Money.IsSupportedCurrency(catalog.price.Currency)
+                || catalog.plan.InstallationLimit <= 0
+                || catalog.price.EffectiveFromUtc > now
+                || catalog.price.EffectiveUntilUtc <= now)
+            {
+                throw new InvalidOperationException("Selected one-time purchase plan or price is not available.");
+            }
+
+            if (providerKind != PaymentProviderKind.Test
+                || !string.Equals(_commerceOptions.Provider, "Test", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("One-time purchase checkout is not enabled for this payment provider.");
+            }
+
+            if (await _db.PlanBundleItems.AnyAsync(x => x.BundlePlanId == planId, cancellationToken)
+                    .ConfigureAwait(false))
+            {
+                throw new InvalidOperationException("One-time bundle purchases are not available.");
+            }
+
+            return await StartTestPurchaseAsync(
+                    userId, organizationId, catalog.plan, catalog.product, catalog.price,
+                    provider, successUrl, cancelUrl, now, cancellationToken)
+                .ConfigureAwait(false);
+        }
 
         if (startTrial)
         {
@@ -157,6 +191,72 @@ public sealed class CheckoutService : ICheckoutService
         };
     }
 
+    private async Task<PortalCheckoutResultDto> StartTestPurchaseAsync(
+        Guid userId,
+        Guid organizationId,
+        ProductPlan plan,
+        Product product,
+        ProductPrice price,
+        IPaymentProvider provider,
+        string successUrl,
+        string cancelUrl,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        Guid checkoutId = Guid.NewGuid();
+        Guid purchaseId = Guid.NewGuid();
+        CheckoutSessionResult providerResult = await provider.CreateCheckoutSessionAsync(
+            new CreateCheckoutSessionRequest
+            {
+                OrganizationId = organizationId,
+                ProductId = product.Id,
+                PlanId = plan.Id,
+                PriceId = price.Id,
+                CheckoutSessionId = checkoutId,
+                SuccessUrl = successUrl,
+                CancelUrl = cancelUrl,
+            },
+            cancellationToken).ConfigureAwait(false);
+
+        _db.Purchases.Add(new Purchase
+        {
+            Id = purchaseId,
+            OrganizationId = organizationId,
+            ProductId = product.Id,
+            PlanId = plan.Id,
+            PriceId = price.Id,
+            Status = PurchaseStatus.Pending,
+            Provider = PaymentProviderKind.Test,
+            CreatedUtc = now,
+            UpdatedUtc = now,
+        });
+        _db.CheckoutSessions.Add(new CheckoutSession
+        {
+            Id = checkoutId,
+            OrganizationId = organizationId,
+            ProductId = product.Id,
+            PlanId = plan.Id,
+            PriceId = price.Id,
+            UserId = userId,
+            Provider = PaymentProviderKind.Test,
+            ProviderSessionReference = providerResult.ProviderSessionReference,
+            Status = "Pending",
+            ClientReference = PerpetualPurchaseCheckout.Reference(purchaseId),
+            CheckoutUrl = providerResult.CheckoutUrl,
+            CreatedUtc = now,
+            ExpiresUtc = providerResult.ExpiresUtc ?? now.AddHours(1),
+        });
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        return new PortalCheckoutResultDto
+        {
+            CheckoutSessionId = checkoutId,
+            CheckoutUrl = providerResult.CheckoutUrl,
+            ExpiresUtc = providerResult.ExpiresUtc,
+            PurchaseId = purchaseId,
+        };
+    }
+
     public async Task CompleteTestCheckoutAsync(
         Guid userId,
         Guid organizationId,
@@ -187,6 +287,23 @@ public sealed class CheckoutService : ICheckoutService
         }
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
+        if (PerpetualPurchaseCheckout.IsPurchase(session.ClientReference))
+        {
+            if (session.Provider != PaymentProviderKind.Test || session.ExpiresUtc <= now)
+            {
+                throw new InvalidOperationException("Purchase checkout is not available.");
+            }
+
+            ProductPrice price = await _db.ProductPrices.AsNoTracking()
+                .FirstOrDefaultAsync(x => x.Id == session.PriceId && x.PlanId == session.PlanId, cancellationToken)
+                .ConfigureAwait(false)
+                ?? throw new InvalidOperationException("Purchase price not found.");
+            await DispatchTestWebhookAsync(
+                PerpetualPurchaseCheckout.TestPayment(session, price),
+                cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
         string invoiceRef = $"in_test_{checkoutSessionId:N}";
         string paymentRef = $"pi_test_{checkoutSessionId:N}";
         var payload = new
@@ -210,6 +327,11 @@ public sealed class CheckoutService : ICheckoutService
             periodEnd = now.AddMonths(1),
         };
 
+        await DispatchTestWebhookAsync(payload, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task DispatchTestWebhookAsync(object payload, CancellationToken cancellationToken)
+    {
         string body = JsonSerializer.Serialize(payload);
         byte[] bodyBytes = Encoding.UTF8.GetBytes(body);
         byte[] keyBytes = Encoding.UTF8.GetBytes(_commerceOptions.TestWebhookSecret);

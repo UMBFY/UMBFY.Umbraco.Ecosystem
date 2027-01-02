@@ -132,6 +132,7 @@ public sealed class BillingLedgerService : IBillingLedgerService
                 Id = Guid.NewGuid(),
                 OrganizationId = organizationId.Value,
                 SubscriptionId = subscriptionId,
+                PurchaseId = result.VerifiedPurchaseId,
                 Provider = providerKind,
                 ProviderInvoiceReference = result.ProviderInvoiceReference,
                 InvoiceNumber = result.InvoiceNumber ?? $"TMP-{Guid.NewGuid():N}"[..16],

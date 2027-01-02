@@ -17,6 +17,7 @@ public enum PaymentEventType
     RefundSucceeded = 12,
     RefundFailed = 13,
     CreditNoteCreated = 14,
+    PurchaseCompleted = 15,
 }
 
 public sealed class CreateCheckoutSessionRequest
@@ -68,7 +69,12 @@ public sealed class PaymentWebhookResult
 
     public Guid? OrgSubscriptionId { get; init; }
 
+    // Populated by the purchase fulfilment service only after matching a persisted checkout.
+    public Guid? VerifiedPurchaseId { get; init; }
+
     public Guid? CheckoutSessionId { get; init; }
+
+    public string? ProviderCheckoutSessionReference { get; init; }
 
     public Guid? OrganizationId { get; init; }
 

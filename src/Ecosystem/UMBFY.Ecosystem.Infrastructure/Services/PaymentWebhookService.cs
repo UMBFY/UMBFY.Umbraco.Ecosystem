@@ -69,8 +69,29 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
             await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken)
                 .ConfigureAwait(false);
 
+            if (result.InternalEventType != PaymentEventType.PurchaseCompleted
+                && (PerpetualPurchaseCheckout.IsPurchaseLedgerReference(
+                        result.ProviderInvoiceReference, result.ProviderPaymentReference)
+                    || (result.CheckoutSessionId is Guid checkoutId
+                        && await _db.CheckoutSessions.AsNoTracking().AnyAsync(
+                            x => x.Id == checkoutId && x.ClientReference != null
+                                && x.ClientReference.StartsWith("purchase:"),
+                            cancellationToken).ConfigureAwait(false))))
+            {
+                throw new InvalidOperationException("This event cannot fulfil a one-time purchase.");
+            }
+
             switch (result.InternalEventType)
             {
+                case PaymentEventType.PurchaseCompleted:
+                    if (!await FulfillTestPurchaseAsync(result, providerKind, now, cancellationToken)
+                            .ConfigureAwait(false))
+                    {
+                        // The verified purchase is already terminal. Do not replay its ledger or grant.
+                        return;
+                    }
+
+                    break;
                 case PaymentEventType.CheckoutCompleted:
                 case PaymentEventType.SubscriptionCreated:
                 case PaymentEventType.SubscriptionUpdated:
@@ -120,6 +141,155 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
             await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         }).ConfigureAwait(false);
+    }
+
+    private async Task<bool> FulfillTestPurchaseAsync(
+        PaymentWebhookResult result,
+        PaymentProviderKind providerKind,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        if (providerKind != PaymentProviderKind.Test
+            || !string.Equals(_commerceOptions.Provider, "Test", StringComparison.OrdinalIgnoreCase)
+            || result.CheckoutSessionId is not Guid checkoutId
+            || result.OrgSubscriptionId is not null
+            || result.ProviderSubscriptionReference is not null
+            || result.PeriodStart is not null
+            || result.PeriodEnd is not null)
+        {
+            throw new InvalidOperationException("Invalid one-time purchase payment.");
+        }
+
+        CheckoutSession checkout = await _db.CheckoutSessions
+            .FirstOrDefaultAsync(x => x.Id == checkoutId, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("Purchase checkout not found.");
+        if (!PerpetualPurchaseCheckout.TryGetPurchaseId(checkout.ClientReference, out Guid purchaseId)
+            || checkout.Provider != providerKind
+            || checkout.OrganizationId != result.OrganizationId
+            || !string.Equals(checkout.ProviderSessionReference, checkoutId.ToString("N"), StringComparison.Ordinal)
+            || !string.Equals(checkout.ProviderSessionReference, result.ProviderCheckoutSessionReference, StringComparison.Ordinal)
+            || !string.Equals(result.ProviderInvoiceReference, PerpetualPurchaseCheckout.InvoiceReference(checkoutId), StringComparison.Ordinal)
+            || !string.Equals(result.ProviderPaymentReference, PerpetualPurchaseCheckout.PaymentReference(checkoutId), StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("Payment does not match the purchase checkout.");
+        }
+
+        var row = await (
+            from purchase in _db.Purchases.AsNoTracking()
+            join plan in _db.ProductPlans.AsNoTracking() on purchase.PlanId equals plan.Id
+            join price in _db.ProductPrices.AsNoTracking() on purchase.PriceId equals price.Id
+            where purchase.Id == purchaseId
+                && purchase.Provider == providerKind
+                && purchase.OrganizationId == checkout.OrganizationId
+                && purchase.ProductId == checkout.ProductId
+                && purchase.PlanId == checkout.PlanId
+                && purchase.PriceId == checkout.PriceId
+                && plan.ProductId == purchase.ProductId
+                && price.PlanId == purchase.PlanId
+            select new { purchase, plan, price })
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("Purchase checkout does not match the catalogue.");
+
+        if (row.price.AmountMinor <= 0
+            || !string.Equals(result.Currency, row.price.Currency, StringComparison.OrdinalIgnoreCase)
+            || result.SubtotalMinor != row.price.AmountMinor
+            || result.TotalMinor != row.price.AmountMinor
+            || result.AmountPaidMinor != row.price.AmountMinor
+            || result.TaxMinor != 0
+            || result.DiscountMinor != 0)
+        {
+            throw new InvalidOperationException("Payment amount or currency does not match the purchase.");
+        }
+
+        if (row.purchase.Status is PurchaseStatus.Completed or PurchaseStatus.Refunded)
+        {
+            return false;
+        }
+
+        if (row.purchase.Status != PurchaseStatus.Pending
+            || checkout.Status != "Pending"
+            || checkout.ExpiresUtc <= now
+            || row.plan.BillingType != BillingType.PerpetualPurchase
+            || row.plan.BillingInterval != BillingInterval.None
+            || row.plan.RequiresManualProvisioning
+            || row.plan.InstallationLimit <= 0
+            || row.price.BillingInterval != BillingInterval.None
+            || await _db.PlanBundleItems.AnyAsync(x => x.BundlePlanId == row.plan.Id, cancellationToken)
+                .ConfigureAwait(false)
+            || await _db.Invoices.AnyAsync(
+                x => x.Provider == providerKind && x.ProviderInvoiceReference == result.ProviderInvoiceReference,
+                cancellationToken).ConfigureAwait(false)
+            || await _db.PaymentRecords.AnyAsync(
+                x => x.Provider == providerKind && x.ProviderPaymentReference == result.ProviderPaymentReference,
+                cancellationToken).ConfigureAwait(false))
+        {
+            throw new InvalidOperationException("One-time purchase is not eligible for fulfilment.");
+        }
+
+        // Claim the pending purchase in the same transaction as the ledger, entitlement and outbox.
+        // The conditional update prevents two differently identified events from fulfilling one purchase.
+        int claimed = await _db.Purchases
+            .Where(x => x.Id == purchaseId && x.Status == PurchaseStatus.Pending)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(x => x.Status, PurchaseStatus.Completed)
+                .SetProperty(x => x.ProviderReference, result.ProviderPaymentReference)
+                .SetProperty(x => x.PurchasedUtc, (DateTimeOffset?)now)
+                .SetProperty(x => x.UpdatedUtc, now),
+                cancellationToken).ConfigureAwait(false);
+        if (claimed != 1)
+        {
+            return false;
+        }
+
+        checkout.Status = "Completed";
+        checkout.CompletedUtc = now;
+        Guid entitlementId = Guid.NewGuid();
+        _db.Entitlements.Add(new Entitlement
+        {
+            Id = entitlementId,
+            OrganizationId = checkout.OrganizationId,
+            ProductId = checkout.ProductId,
+            PlanId = checkout.PlanId,
+            SourceType = EntitlementSourceType.Purchase,
+            SourceId = purchaseId,
+            Status = EntitlementStatus.Active,
+            ValidFromUtc = now,
+            ValidUntilUtc = null,
+            InstallationLimit = row.plan.InstallationLimit,
+            CreatedUtc = now,
+            UpdatedUtc = now,
+        });
+        CommercialOutboxHelper.EnqueueEntitlementActivated(_db, entitlementId, now);
+
+        // Reuse the ordinary billing ledger, but pass only the verified, server-bound purchase facts.
+        await _ledger.ApplyWebhookAsync(new PaymentWebhookResult
+        {
+            InternalEventType = PaymentEventType.InvoicePaid,
+            VerifiedPurchaseId = purchaseId,
+            OrganizationId = checkout.OrganizationId,
+            ProviderInvoiceReference = result.ProviderInvoiceReference,
+            ProviderPaymentReference = result.ProviderPaymentReference,
+            InvoiceNumber = $"TEST-PURCHASE-{checkoutId:N}",
+            Currency = row.price.Currency,
+            SubtotalMinor = row.price.AmountMinor,
+            TotalMinor = row.price.AmountMinor,
+            AmountPaidMinor = row.price.AmountMinor,
+            TaxMinor = 0,
+            DiscountMinor = 0,
+            LineItems =
+            [
+                new PaymentWebhookLineItem
+                {
+                    Description = row.plan.Name,
+                    ProductId = checkout.ProductId,
+                    PlanId = checkout.PlanId,
+                    UnitAmountMinor = row.price.AmountMinor,
+                    SubtotalMinor = row.price.AmountMinor,
+                    TotalMinor = row.price.AmountMinor,
+                },
+            ],
+        }, providerKind, now, cancellationToken).ConfigureAwait(false);
+        return true;
     }
 
     private async Task OpenDunningIfPossibleAsync(

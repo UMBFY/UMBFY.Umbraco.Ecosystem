@@ -100,6 +100,11 @@ public sealed class RefundService : IRefundService
                 throw new InvalidOperationException("Only succeeded payments can be refunded.");
             }
 
+            if (PerpetualPurchaseCheckout.IsPurchaseLedgerReference(null, payment.ProviderPaymentReference))
+            {
+                throw new InvalidOperationException("One-time purchase refunds are not enabled yet.");
+            }
+
             if (string.IsNullOrWhiteSpace(payment.ProviderPaymentReference))
             {
                 throw new InvalidOperationException("Payment is missing provider reference.");

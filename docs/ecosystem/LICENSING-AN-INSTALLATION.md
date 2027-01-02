@@ -92,6 +92,27 @@ created this way can be granted immediately either way.
 Features are not restricted: the plan licenses the whole package. Open the plan afterwards to limit
 it to particular feature keys.
 
+### One-time purchase validation (INQ-09D.5A)
+
+The first perpetual checkout slice is **Test provider only**. Neither Stripe Sandbox nor live
+Stripe can initiate a perpetual purchase yet. No Inqivo catalogue entry, production price or
+offline key is published by this change.
+
+- Only an active positive non-recurring price on a non-manual, non-bundle `PerpetualPurchase` plan
+  is eligible. The pending checkout has a distinct purchase reference and creates no subscription.
+  A trial request on this checkout is rejected rather than converted to a subscription.
+- The signed Test completion must match the persisted checkout, organisation, purchase, provider
+  session, payment and invoice references, currency, and exact paid amount. Payment, invoice,
+  purchase completion, one `Purchase` entitlement and activation outbox message are committed
+  together. Replays cannot create a second grant or rewrite its ledger.
+- The licence has no usage expiry. Assignment and capacity enforcement use the existing entitlement
+  activation flow. The approved plan controls capability keys; support/update eligibility is
+  separate and no new maintenance window or activation limit is introduced.
+- Refund creation and other ledger-event types for these test purchase identities are blocked
+  until the next slice validates refund/revocation. Stripe-specific paid-event verification,
+  async payment handling, reconciliation, chargeback/partial refund policy, customer UX and
+  Inqivo catalogue activation are separate release gates. Do not sell these plans in production.
+
 ### The long route: Commerce → Products, then Plans
 
 Each piece separately, which is what you want when editing an existing product:
