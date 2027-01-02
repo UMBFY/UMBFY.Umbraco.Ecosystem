@@ -50,6 +50,10 @@
     <BaseOutputPath Condition="'$(MSBuildProjectName)' == 'UMBFY.Umbraco.Web' and '$(IncludeInqivoPreview)' == 'true'">bin/$(UmbracoChannel)/inqivo/</BaseOutputPath>
     <BaseIntermediateOutputPath Condition="'$(MSBuildProjectName)' == 'UMBFY.Umbraco.Web' and '$(IncludeInqivoPreview)' == 'true'">obj/$(UmbracoChannel)/inqivo/</BaseIntermediateOutputPath>
     <NuGetLockFilePath Condition="'$(MSBuildProjectName)' == 'UMBFY.Umbraco.Web' and '$(IncludeInqivoPreview)' == 'true'">$(MSBuildProjectDirectory)/packages.inqivo.$(UmbracoChannel).lock.json</NuGetLockFilePath>
+    <!-- Separate the opt-in Inqivo packaging graph from ordinary host and test restores. -->
+    <BaseOutputPath Condition="'$(MSBuildProjectName)' == 'UMBFY.Umbraco.Inqivo' And '$(InqivoInternalPackageValidation)' == 'true'">bin/$(UmbracoChannel)/internal-pack/</BaseOutputPath>
+    <BaseIntermediateOutputPath Condition="'$(MSBuildProjectName)' == 'UMBFY.Umbraco.Inqivo' And '$(InqivoInternalPackageValidation)' == 'true'">obj/$(UmbracoChannel)/internal-pack/</BaseIntermediateOutputPath>
+    <NuGetLockFilePath Condition="'$(MSBuildProjectName)' == 'UMBFY.Umbraco.Inqivo' And '$(InqivoInternalPackageValidation)' == 'true'">$(MSBuildProjectDirectory)/obj/$(UmbracoChannel)/internal-pack/packages.lock.json</NuGetLockFilePath>
     <!-- Keep transitive Umbraco.* packages on the same channel pin as Directory.Packages.props. -->
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
     <!-- NuGet reads the lock file by path, not as an MSBuild item, so excluding it from the default

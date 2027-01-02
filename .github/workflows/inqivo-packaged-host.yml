@@ -1,0 +1,56 @@
+name: Inqivo internal packaged host
+
+on:
+  pull_request:
+    paths:
+      - 'src/Extensions/Inqivo/**'
+      - 'src/Extensions/Hub/**'
+      - 'src/Extensions/StarterKit/**'
+      - 'src/Shared/**'
+      - 'Directory.Build.props'
+      - 'Directory.Build.targets'
+      - 'Directory.Packages.props'
+      - 'build/ChannelVersions.props'
+      - 'global.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'LICENSE'
+      - 'scripts/rewrite-nupkg-shared-range.py'
+      - 'scripts/validation/InqivoPackagedHost/**'
+      - '.github/workflows/inqivo-packaged-host.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  packaged-host:
+    name: Internal package / Umbraco ${{ matrix.channel }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [17, 18]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test validation tooling offline
+        run: python3 -m unittest discover -s scripts/validation/InqivoPackagedHost -v
+      - run: npm ci
+      - name: Pack and validate disposable consumer sites
+        run: python3 scripts/validation/InqivoPackagedHost/validate.py --channel ${{ matrix.channel }}
+      # Deliberately no package, symbols, databases, key rings, host logs, or consumer cache uploaded.
