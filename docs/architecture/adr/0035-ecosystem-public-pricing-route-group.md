@@ -1,6 +1,6 @@
 # ADR-0035: Ecosystem platform: an anonymous, read-only `/api/public/v1` route group for pricing
 
-- **Status:** Proposed
+- **Status:** Accepted (2027-01-02)
 - **Date:** 2026-12-31
 - **Scope:** Ecosystem platform (API, Portal)
 - **Amends:** [ADR-0007](0007-ecosystem-platform-clean-architecture.md) (adds a fourth route group)
