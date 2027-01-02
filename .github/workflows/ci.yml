@@ -30,6 +30,8 @@ jobs:
           persist-credentials: false
       - name: Self-test the scope rules
         run: bash scripts/ci/impact.test.sh
+      - name: Self-test the Sandbox purchase verifier (offline)
+        run: python3 -m unittest discover -s scripts/validation/EcosystemSandboxPurchase -p 'test_*.py' -v
       - name: Determine validation scope
         id: scope
         shell: bash
