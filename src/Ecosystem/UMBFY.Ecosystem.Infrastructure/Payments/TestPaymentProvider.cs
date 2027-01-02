@@ -213,6 +213,7 @@ public sealed class TestPaymentProvider : IPaymentProvider
             _ => new ProviderRefundResult
             {
                 ProviderRefundReference = refundRef,
+                ProviderPaymentReference = request.ProviderPaymentReference,
                 Status = "succeeded",
                 AmountMinor = request.AmountMinor,
                 Currency = request.Currency,

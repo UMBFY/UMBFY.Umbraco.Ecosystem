@@ -92,7 +92,7 @@ created this way can be granted immediately either way.
 Features are not restricted: the plan licenses the whole package. Open the plan afterwards to limit
 it to particular feature keys.
 
-### One-time purchase validation (INQ-09D.5A–B)
+### One-time purchase validation (INQ-09D.5A–C)
 
 Perpetual purchase checkout is enabled for the synthetic Test provider and for **Stripe Sandbox only**
 in a Development or Staging host with an existing test key and webhook secret. Production and live
@@ -116,10 +116,21 @@ key or payment settings are published by this change.
 - Payment, invoice, purchase completion, one `Purchase` entitlement and activation outbox message
   are committed together. Replays cannot create a second grant or rewrite its ledger. Usage expiry
   remains null; assignment and capacity continue through the existing entitlement flow.
-- Operator refunds and post-purchase refund/revocation reconciliation are still blocked/deferred
-  for these new purchase paths. Do not sell them: live payment verification, refund/chargeback
-  policy and reconciliation, manual Sandbox acceptance, customer UX and Inqivo catalogue activation
-  are separate release gates. No live checkout or actual payment was performed by the test suite.
+- Finance operators can reserve a full refund for an exact completed Test or Stripe Sandbox
+  purchase payment. Partial refunds are rejected before provider calls; an ambiguous outcome keeps
+  the same pending reservation and provider idempotency key for recovery. Stripe uses a test key
+  and the local purchase/refund identifiers; a fresh signed refund event triggers a GET of the
+  refund to confirm its payment, amount, currency, status and reservation before reconciliation.
+  Pending or failed refunds do not revoke access. Refunds not initiated through UMBFY (including
+  Stripe Dashboard refunds), disputes, partial refunds and live Stripe remain outside this policy.
+- A confirmed full refund atomically marks the purchase and invoice refunded and revokes only
+  the linked purchase entitlement and its licences; unrelated grants, assignments and customer
+  content are retained. Replays cannot grant access again or count the refund twice. Online
+  installation plan resolution treats the revoked entitlement as authoritative. Previously cached
+  or offline validity remains subject to the existing Hub refresh and offline policy.
+- Do not sell these plans yet: live payment verification, external refund and dispute policy,
+  manual Sandbox acceptance, customer UX and Inqivo catalogue activation remain release gates.
+  No live checkout or actual payment is performed by the automated test suite.
 
 ### The long route: Commerce → Products, then Plans
 

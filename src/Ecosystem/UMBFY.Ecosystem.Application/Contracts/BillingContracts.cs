@@ -47,11 +47,15 @@ public sealed class ProviderRefundRequest
     public required string Currency { get; init; }
     public string? Reason { get; init; }
     public string? IdempotencyKey { get; init; }
+
+    // Only set for an already persisted, full purchase refund reservation.
+    public Guid? PurchaseId { get; init; }
 }
 
 public sealed class ProviderRefundResult
 {
     public required string ProviderRefundReference { get; init; }
+    public string? ProviderPaymentReference { get; init; }
     public required string Status { get; init; }
     public long AmountMinor { get; init; }
     public string Currency { get; init; } = "GBP";

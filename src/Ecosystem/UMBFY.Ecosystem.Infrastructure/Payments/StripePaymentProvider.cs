@@ -330,6 +330,10 @@ public sealed partial class StripePaymentProvider : IPaymentProvider
     {
         ArgumentNullException.ThrowIfNull(request);
         EnsureConfigured();
+        if (request.PurchaseId is not null)
+        {
+            return await CreateSandboxPurchaseRefundAsync(request, cancellationToken).ConfigureAwait(false);
+        }
 
         var form = new Dictionary<string, string>
         {

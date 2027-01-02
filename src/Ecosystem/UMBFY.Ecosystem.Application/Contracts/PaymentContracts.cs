@@ -19,6 +19,7 @@ public enum PaymentEventType
     CreditNoteCreated = 14,
     PurchaseCompleted = 15,
     Ignored = 16,
+    PurchaseRefundChanged = 17,
 }
 
 public sealed class CreateCheckoutSessionRequest
@@ -101,6 +102,10 @@ public sealed class PaymentWebhookResult
     public string? ProviderPaymentReference { get; init; }
 
     public string? ProviderRefundReference { get; init; }
+
+    public Guid? ProviderRefundReservationId { get; init; }
+
+    public string? ProviderRefundStatus { get; init; }
 
     public string? ProviderCreditNoteReference { get; init; }
 

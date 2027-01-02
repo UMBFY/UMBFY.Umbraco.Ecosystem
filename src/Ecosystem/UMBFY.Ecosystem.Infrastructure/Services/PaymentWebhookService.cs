@@ -51,6 +51,23 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
             throw new InvalidOperationException("Invalid payment webhook.");
         }
 
+        // Bind reconciliation and deduplication to the authenticated event identity.
+        string providerEventId = result.ProviderEventId;
+
+        if (provider is StripePaymentProvider { SupportsSandboxPurchases: true } stripe
+            && stripe.ReadSandboxRefundCandidate(request) is { } candidate
+            && (candidate.Marked || (candidate.PaymentReference is not null
+                && await _db.Purchases.AsNoTracking().AnyAsync(x => x.Provider == PaymentProviderKind.Stripe
+                    && x.Status != PurchaseStatus.Pending && x.ProviderReference == candidate.PaymentReference,
+                    cancellationToken).ConfigureAwait(false))))
+        {
+            result = await stripe.VerifySandboxPurchaseRefundAsync(candidate, cancellationToken).ConfigureAwait(false);
+            if (!result.IsValid || result.ProviderEventId != providerEventId)
+            {
+                throw new InvalidOperationException("Refund proof does not match the payment webhook.");
+            }
+        }
+
         if (result.InternalEventType == PaymentEventType.Ignored)
         {
             return;
@@ -58,9 +75,13 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
 
         PaymentProviderKind providerKind = ResolveProviderKind(provider.ProviderName);
         bool stripeSandbox = provider is StripePaymentProvider { SupportsSandboxPurchases: true };
+        bool purchaseRefund = result.InternalEventType == PaymentEventType.PurchaseRefundChanged
+            || (providerKind == PaymentProviderKind.Test
+                && (result.InternalEventType is PaymentEventType.RefundCreated or PaymentEventType.RefundSucceeded or PaymentEventType.RefundFailed)
+                && PerpetualPurchaseCheckout.IsPurchaseLedgerReference(null, result.ProviderPaymentReference));
         bool alreadyProcessed = await _db.ProcessedPaymentEvents.AsNoTracking()
             .AnyAsync(
-                x => x.Provider == providerKind && x.ProviderEventId == result.ProviderEventId,
+                x => x.Provider == providerKind && x.ProviderEventId == providerEventId,
                 cancellationToken)
             .ConfigureAwait(false);
         if (alreadyProcessed)
@@ -72,10 +93,11 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
         IExecutionStrategy strategy = _db.Database.CreateExecutionStrategy();
         await strategy.ExecuteAsync(async () =>
         {
-            await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken)
-                .ConfigureAwait(false);
+            await using var transaction = purchaseRefund
+                ? await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken).ConfigureAwait(false)
+                : await _db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
 
-            if (result.InternalEventType != PaymentEventType.PurchaseCompleted
+            if (!purchaseRefund && result.InternalEventType != PaymentEventType.PurchaseCompleted
                 && (PerpetualPurchaseCheckout.IsPurchaseLedgerReference(
                         result.ProviderInvoiceReference, result.ProviderPaymentReference)
                     || (result.CheckoutSessionId is Guid checkoutId
@@ -131,6 +153,7 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
                 case PaymentEventType.CreditNoteCreated:
                     await _ledger.ApplyWebhookAsync(result, providerKind, now, cancellationToken).ConfigureAwait(false);
                     break;
+                case PaymentEventType.PurchaseRefundChanged:
                 case PaymentEventType.RefundCreated:
                 case PaymentEventType.RefundSucceeded:
                 case PaymentEventType.RefundFailed:
@@ -143,7 +166,7 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
             {
                 Id = Guid.NewGuid(),
                 Provider = providerKind,
-                ProviderEventId = result.ProviderEventId,
+                ProviderEventId = providerEventId,
                 EventType = result.RawType ?? result.InternalEventType.ToString(),
                 PayloadHash = ComputePayloadHash(request.Body),
                 ProcessedUtc = now,

@@ -24,7 +24,7 @@ public sealed class LicenseIssuanceService : ILicenseIssuanceService
     {
         var row = await (
             from assignment in _db.EntitlementAssignments
-            join entitlement in _db.Entitlements on assignment.EntitlementId equals entitlement.Id
+            join entitlement in _db.Entitlements.AsNoTracking() on assignment.EntitlementId equals entitlement.Id
             join product in _db.Products on entitlement.ProductId equals product.Id
             where assignment.Id == entitlementAssignmentId
             select new { assignment, entitlement, product })
@@ -75,6 +75,15 @@ public sealed class LicenseIssuanceService : ILicenseIssuanceService
 
         bool created = license.CreatedUtc == now;
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        if (row.entitlement.SourceType == EntitlementSourceType.Purchase
+            && await _db.Entitlements.AsNoTracking().AnyAsync(x => x.Id == row.entitlement.Id
+                && x.Status == EntitlementStatus.Revoked, cancellationToken).ConfigureAwait(false))
+        {
+            license.Status = LicenseStatus.Revoked;
+            license.GraceUntilUtc = null;
+            await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         try
         {
             if (created)
