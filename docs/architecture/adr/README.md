@@ -41,8 +41,8 @@ where it came from and what enforces it.
 | [0031](0031-content-studio-ai-routing-and-fallback.md) | AI models for each kind of work, and chosen models that continue when a limit is reached — **Accepted** 2026-12-24 | Content Studio AI family |
 | [0032](0032-environment-manager-publishing-and-access.md) | Site Transfer publishes content and media, with separate read and deploy access and a deploy rule per target — **Proposed** 2026-12-27 | Site Transfer |
 | [0033](0033-environment-manager-renamed-site-transfer.md) | Environment Manager is renamed Site Transfer; stored names and issued licences keep working — **Proposed** 2026-12-27 | Site Transfer |
-| [0034](0034-starter-kit-section-style-beats-older-theme-colour.md) | A coloured Section style replaces the older "Theme colour" background; a band's buttons reach Theme default buttons — **Proposed** 2026-12-30 | Starter Kit |
-| [0035](0035-ecosystem-public-pricing-route-group.md) | An anonymous, read-only `/api/public/v1` route group for the public pricing page — **Proposed** 2026-12-31 | Ecosystem platform |
+| [0034](0034-starter-kit-section-style-beats-older-theme-colour.md) | A coloured Section style replaces the older "Theme colour" background; a band's buttons reach Theme default buttons — **Accepted** 2027-01-02 | Starter Kit |
+| [0035](0035-ecosystem-public-pricing-route-group.md) | An anonymous, read-only `/api/public/v1` route group for the public pricing page — **Accepted** 2027-01-02 | Ecosystem platform |
 
 Content Studio ADRs 0026–0029 were numbered 0019–0022 until that branch met `develop`, and 0024 was 0023.
 

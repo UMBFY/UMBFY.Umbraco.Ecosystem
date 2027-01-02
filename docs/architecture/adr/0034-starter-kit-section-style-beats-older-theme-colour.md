@@ -1,6 +1,6 @@
 # ADR-0034: Starter Kit: a coloured Section style replaces the older "Theme colour" background
 
-- **Status:** Proposed
+- **Status:** Accepted (2027-01-02)
 - **Date:** 2026-12-30
 - **Scope:** Starter Kit
 - **Amends:** [ADR-0022](0022-starterkit-design-resolution.md) (one exception to the level order)
