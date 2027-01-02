@@ -1,0 +1,48 @@
+@page "/finance/purchases"
+@model UMBFY.Ecosystem.Admin.Pages.Finance.Purchases.IndexModel
+@{
+    ViewData["Title"] = "Finance";
+}
+<partial name="_FinanceTabs" model="@("/Finance/Purchases/Index")" />
+<ui-alert tone="danger" message="@Model.ErrorMessage" />
+@if (Model.ErrorMessage is null)
+{
+    <div class="panel panel-flush">
+        @if (Model.Purchases.Items.Count == 0)
+        {
+            <ui-empty icon="key" title="No purchases on this page" message="One-time purchase attempts are listed here." />
+        }
+        else
+        {
+            <div class="list-meta"><span>@Model.Purchases.Items.Count purchase(s)</span></div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead><tr><th scope="col">Organization</th><th scope="col">Product and plan</th><th scope="col">Status</th><th scope="col">Started</th><th scope="col">Purchased</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var purchase in Model.Purchases.Items)
+                        {
+                            <tr>
+                                <td>@purchase.OrganizationName</td>
+                                <td><strong>@purchase.ProductName</strong><span class="cell-sub">@purchase.PlanName</span></td>
+                                <td><ui-status value="@purchase.Status" /></td>
+                                <td>@purchase.CreatedUtc.ToString("d MMM yyyy")</td>
+                                <td>@(purchase.PurchasedUtc?.ToString("d MMM yyyy") ?? "—")</td>
+                                <td><a class="btn btn-secondary btn-sm" asp-page="./Details" asp-route-id="@purchase.Id">Details</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+    <div class="form-actions">
+        @if (Model.Skip > 0)
+        {
+            <a class="btn btn-secondary btn-sm" asp-route-skip="@(Math.Max(0, Model.Skip - UMBFY.Ecosystem.Admin.Pages.Finance.Purchases.IndexModel.PageSize))">Previous</a>
+        }
+        @if (Model.Purchases.HasMore)
+        {
+            <a class="btn btn-secondary btn-sm" asp-route-skip="@(Model.Skip + UMBFY.Ecosystem.Admin.Pages.Finance.Purchases.IndexModel.PageSize)">Next</a>
+        }
+    </div>
+}

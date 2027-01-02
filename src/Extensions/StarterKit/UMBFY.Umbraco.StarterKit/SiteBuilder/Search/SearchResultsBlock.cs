@@ -7,6 +7,7 @@ using UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Extensions;
+using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 
 namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Search;
 
@@ -139,7 +140,7 @@ public static class SearchResultsMarkup
             .Append("<input id=\"").Append(input).Append("\" class=\"umbfy-search-results__input\" type=\"search\" name=\"q\" maxlength=\"")
             .Append(ExamineSiteSearch.MaxQueryLength).Append("\" value=\"").Append(E(model.Query)).Append("\" placeholder=\"").Append(E(model.Placeholder))
             .Append("\" aria-describedby=\"").Append(status).Append("\">")
-            .Append("<button class=\"umbfy-btn umbfy-btn--primary\" type=\"submit\">").Append(VisitorTexts.Html(FormTexts.Search)).Append("</button></form>");
+            .Append("<button class=\"" + StyleRegistry.ThemeDefaultButtonClasses + "\" type=\"submit\">").Append(VisitorTexts.Html(FormTexts.Search)).Append("</button></form>");
 
         sb.Append("<p class=\"umbfy-search-results__status\" id=\"").Append(status).Append("\" role=\"status\">");
         if (model.Query.Length > 0)

@@ -121,6 +121,8 @@ public sealed class PortalCheckoutResultDto
     public bool TrialStarted { get; init; }
 
     public Guid? SubscriptionId { get; init; }
+
+    public Guid? PurchaseId { get; init; }
 }
 
 public sealed class PortalSubscriptionDto

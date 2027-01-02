@@ -4,6 +4,8 @@ import { css } from "@umbraco-cms/backoffice/external/lit";
 export const hubPageStyles = css`
   :host {
     display: block;
+    /* Breakpoints follow the space the view has beside the section tree, not the window. */
+    container-type: inline-size;
   }
 
   .page {

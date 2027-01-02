@@ -31,7 +31,7 @@ else
                 <div class="product-foot">
                     @if (product.FromAmountMinorUnits is long amount && !string.IsNullOrWhiteSpace(product.FromCurrency))
                     {
-                        <span class="price-from">From <strong>@PortalMoneyDisplay.Format(amount, product.FromCurrency)</strong> / @PortalMoneyDisplay.IntervalLabel(product.FromBillingInterval)</span>
+                        <span class="price-from">From <strong>@PortalMoneyDisplay.Format(amount, product.FromCurrency)</strong> @PortalMoneyDisplay.PriceTerm(product.FromBillingInterval)</span>
                     }
                     else
                     {

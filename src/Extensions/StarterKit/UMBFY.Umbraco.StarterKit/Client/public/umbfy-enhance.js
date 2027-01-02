@@ -8,6 +8,7 @@ const features = [
   ["umbfy-countdown.js", "[data-umbfy-countdown]"],
   ["umbfy-forms.js", "form[data-umbfy-contact-form], form[data-umbfy-newsletter]"],
   ["umbfy-hero-video.js", '[data-umbfy-component="hero"]'],
+  ["umbfy-hero-slider.js", "[data-umbfy-hero-slider]"],
   ["umbfy-carousel.js", "[data-umbfy-carousel]"],
   ["umbfy-stats.js", "[data-umbfy-count]"],
   ["umbfy-lightbox.js", "[data-umbfy-lightbox]"],

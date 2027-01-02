@@ -101,8 +101,14 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
     private readonly IComponentRegistry _registry;
     private readonly IStarterSiteCatalog _catalog;
 
-    public ShowcaseBlueprintBuilder(IComponentRegistry registry, IStarterSiteCatalog catalog)
+    private readonly bool _allOptions;
+
+    public ShowcaseBlueprintBuilder(
+        IComponentRegistry registry,
+        IStarterSiteCatalog catalog,
+        Microsoft.Extensions.Options.IOptions<Core.StarterKitOptions>? options = null)
     {
+        _allOptions = options?.Value.Showcase.AllOptions ?? false;
         _registry = registry;
         _catalog = catalog;
     }
@@ -146,7 +152,7 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
             "Every component this website can use, with each of its built-in designs. Open one, see how it is "
             + "built, change it, and rebuild it on a page of your own. These pages are hidden from search engines "
             + "and left out of the sitemap, and you can remove them whenever you like.",
-            [IntroBlock("Every component, every built-in design. Open one to see how it is built."), SiteMapBlock()],
+            [IntroBlock("Every component, every built-in design. Open one to see how it is built."), SiteMapBlock(IndexRef, "2")],
             [ShowcaseDesignSystemPages.Build(mediaRefs), .. categoryPages]);
 
         return new ShowcasePlan([index], Media(mediaRefs), cases);
@@ -159,7 +165,7 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
             Ref("showcase", category),
             CategoryNames.TryGetValue(category, out string? name) ? name : Title(category),
             $"The {(CategoryNames.TryGetValue(category, out string? n) ? n.ToLowerInvariant() : category)} components.",
-            [SiteMapBlock()],
+            [SiteMapBlock(Ref("showcase", category), "all")],
             children);
 
     private BlueprintPage ComponentPage(
@@ -210,7 +216,58 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
             component.Name,
             component.Description,
             blocks,
-            []);
+            _allOptions ? [.. ShowcaseOptionPages.For(component).Select(page => OptionPage(component, page, fixture, storesVariant, mediaRefs))] : []);
+    }
+
+    /// <summary>One example per option, on the component's own demonstration block.</summary>
+    private BlueprintPage OptionPage(
+        IComponentDescriptor component,
+        ShowcaseOptionPage page,
+        JsonObject fixture,
+        bool storesVariant,
+        HashSet<string> mediaRefs)
+    {
+        JsonArray blocks = [IntroBlock(page.Summary)];
+        foreach (ShowcaseExample example in page.Examples)
+        {
+            blocks.Add(new JsonObject
+            {
+                ["type"] = "text",
+                ["heading"] = char.ToUpperInvariant(example.Heading[0]) + example.Heading[1..],
+                ["body"] = "<p>" + example.Where + "</p>",
+                ["settings"] = new JsonObject { ["variant"] = "default" },
+            });
+
+            JsonObject block = VariantBlock(fixture, storesVariant ? example.Variant ?? component.DefaultVariantId : null, mediaRefs, null, component.Id);
+            JsonObject settings = block["settings"]!.AsObject();
+            // A plain start: what the harvested block happened to have would hide or compete with the option.
+            foreach (string own in new[] { "background", "sectionStyle", "spacing", SiteBuilderAliases.ComponentDesign })
+            {
+                settings.Remove(own);
+            }
+
+            if (example.Content?.ContainsKey("mediaSource") == true)
+            {
+                // The harvested Hero carries its photo in the kits' short form; Media Source replaces it.
+                block.Remove("media");
+                block.Remove("mediaAlt");
+            }
+
+            Merge(settings, example.Settings);
+            Merge(block, example.Content);
+            Rewrite(block, mediaRefs);
+            blocks.Add(block);
+        }
+
+        return Page(Ref("showcase", component.Id) + "-" + page.Suffix, component.Name + ": " + page.Name, page.Summary, blocks, []);
+    }
+
+    private static void Merge(JsonObject target, JsonObject? values)
+    {
+        foreach (KeyValuePair<string, JsonNode?> value in values ?? [])
+        {
+            target[value.Key] = value.Value?.DeepClone();
+        }
     }
 
     private static BlueprintPage Page(string pageRef, string name, string summary, JsonArray blocks, IReadOnlyList<BlueprintPage> children) =>
@@ -252,11 +309,16 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
             ["settings"] = new JsonObject { ["variant"] = "default" },
         };
 
-    /// <summary>The site map component, which renders this page's own children as a linked, categorised index.</summary>
-    private static JsonObject SiteMapBlock() =>
+    /// <summary>
+    /// The site map component as a linked index of one showcase page's own children. The page has to be named: without
+    /// a start page the block lists the website, which leaves out the showcase because it is hidden from search.
+    /// </summary>
+    private static JsonObject SiteMapBlock(string pageRef, string depth) =>
         new()
         {
             ["type"] = "siteMap",
+            ["startPage"] = BlueprintTokens.Page + pageRef,
+            ["depth"] = depth,
             ["settings"] = new JsonObject { ["variant"] = "tree" },
         };
 
@@ -492,6 +554,11 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
                     byRef.TryAdd(item.Ref, item);
                 }
             }
+        }
+
+        if (refs.Contains(ShowcaseOptionPages.Clip.Ref))
+        {
+            byRef[ShowcaseOptionPages.Clip.Ref] = ShowcaseOptionPages.Clip;
         }
 
         return byRef.Values.OrderBy(m => m.Ref, StringComparer.Ordinal).ToArray();

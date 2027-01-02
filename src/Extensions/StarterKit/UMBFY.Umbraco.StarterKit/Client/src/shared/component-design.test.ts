@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseChoices } from "./choices.js";
-import { COMPONENT_CHOICES, componentDefault, matchStyleLook } from "./component-design.js";
+import { COMPONENT_CHOICES, componentDefault, matchStyleLook, optionApplies } from "./component-design.js";
 
 describe("component design", () => {
   it("matches the server's choices", () => {
@@ -40,5 +40,15 @@ describe("component design", () => {
     expect(matchStyleLook({ preset: "elevated", radius: "medium", shadow: "elevated" })).toBe("elevated");
     expect(matchStyleLook({ preset: "inverted", radius: "medium" })).toBe("inverted");
     expect(matchStyleLook({ preset: "card", border: "thin" })).toBeNull();
+  });
+});
+
+describe("options a component has nothing for", () => {
+  it("are not offered, unless a saved value needs clearing", () => {
+    const text = "A1000001-0005-4000-8000-000000000001";
+    expect(optionApplies("hover", text)).toBe(false);
+    expect(optionApplies("hover", text, "lift")).toBe(true);
+    expect(optionApplies("density", text)).toBe(true);
+    expect(optionApplies("hover", undefined)).toBe(true);
   });
 });

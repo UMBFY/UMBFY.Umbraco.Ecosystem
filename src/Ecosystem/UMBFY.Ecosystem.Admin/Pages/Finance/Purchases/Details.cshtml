@@ -1,0 +1,118 @@
+@page "/finance/purchases/{id:guid}"
+@model UMBFY.Ecosystem.Admin.Pages.Finance.Purchases.DetailsModel
+@inject AdminSession AdminSession
+@{
+    ViewData["Title"] = "Purchase details";
+}
+<a class="back-link" asp-page="./Index"><ui-icon name="arrow-left" /> Purchases</a>
+<ui-alert tone="success" message="@Model.Banner" />
+<ui-alert tone="danger" message="@Model.ErrorMessage" />
+
+@if (Model.Item is { } item)
+{
+    var d = item.Detail;
+    <div class="page-header">
+        <div>
+            <h2 class="page-heading">@d.Purchase.ProductName · @d.Purchase.PlanName</h2>
+            <p>@d.Purchase.OrganizationName · One-time purchase</p>
+        </div>
+        <ui-status value="@d.Purchase.Status" />
+    </div>
+    <div class="dash-grid">
+        <div>
+            <section class="panel">
+                <div class="panel-head"><h2>Checkout and payment evidence</h2></div>
+                <dl class="kv-list">
+                    <dt>Purchase ID</dt><dd class="mono">@d.Purchase.Id</dd>
+                    <dt>Started</dt><dd>@d.Purchase.CreatedUtc.ToString("u")</dd>
+                    <dt>Completed</dt><dd>@(d.Purchase.PurchasedUtc?.ToString("u") ?? "—")</dd>
+                    <dt>Checkout</dt><dd><ui-status value="@d.CheckoutStatus" /></dd>
+                    <dt>Checkout expiry</dt><dd>@(d.CheckoutExpiresUtc?.ToString("u") ?? "—")</dd>
+                    <dt>Payment evidence</dt><dd>@UiFormat.Humanize(d.PaymentVerification)</dd>
+                    @if (d.PaidMinor is long amount && d.Currency is { } currency)
+                    {
+                        <dt>Paid</dt><dd>@UiFormat.Money(amount, currency)</dd>
+                        <dt>Refunded</dt><dd>@UiFormat.Money(d.RefundedMinor ?? 0, currency)</dd>
+                    }
+                </dl>
+                <p class="form-hint">Evidence is from the persisted ledger; this page does not contact the payment provider.</p>
+                @if (d.InvoiceId is Guid invoiceId)
+                {
+                    <a class="btn btn-secondary btn-sm" asp-page="/Finance/Invoices/Details" asp-route-id="@invoiceId">View invoice</a>
+                }
+            </section>
+            <section class="panel panel-flush section-gap">
+                <div class="panel-head"><h2>Refund history</h2></div>
+                @if (d.Refunds.Count == 0)
+                {
+                    <ui-empty icon="receipt" title="No recorded refunds" level="3" compact="true" />
+                }
+                else
+                {
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead><tr><th scope="col">Requested</th><th scope="col">Status</th><th scope="col">Amount</th><th scope="col">Completed</th></tr></thead>
+                            <tbody>
+                                @foreach (var refund in d.Refunds)
+                                {
+                                    <tr><td>@refund.RequestedUtc.ToString("u")</td><td><ui-status value="@refund.Status" /></td><td>@UiFormat.Money(refund.AmountMinor, refund.Currency)</td><td>@(refund.CompletedUtc?.ToString("u") ?? "—")</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    @if (d.HasMoreRefunds)
+                    {
+                        <p class="form-hint">Up to 100 recorded refunds are shown. See Finance refunds for further review.</p>
+                    }
+                }
+            </section>
+        </div>
+        <aside>
+            <section class="panel">
+                <div class="panel-head"><h2>Licence entitlement</h2></div>
+                @if (d.EntitlementId is Guid grantId)
+                {
+                    <p><ui-status value="@(d.EntitlementStatus ?? "Unknown")" /></p>
+                    <p class="mono">@grantId</p>
+                    @if (d.Licenses.Count > 0)
+                    {
+                        <ul class="assign-list">
+                            @foreach (var licence in d.Licenses)
+                            {
+                                <li><span>@(licence.InstallationName ?? "Site licence")</span><ui-status value="@licence.Status" /></li>
+                            }
+                        </ul>
+                        @if (d.HasMoreLicenses)
+                        {
+                            <p class="form-hint">Up to 100 linked licences are shown.</p>
+                        }
+                    }
+                }
+                else
+                {
+                    <p>No matching purchase entitlement recorded.</p>
+                }
+            </section>
+            <section class="panel section-gap">
+                <div class="panel-head"><h2>Full refund</h2></div>
+                @if (AdminSession.CanMutateFinance && item.CanRequestFullRefund && item.FullRefundAmountMinor is long total && d.Currency is { } refundCurrency)
+                {
+                    <p class="metric-value">@UiFormat.Money(total, refundCurrency)</p>
+                    <p class="form-hint">Only a full refund is available. On confirmed success, the purchased licence is revoked; customer data is retained.</p>
+                    <form method="post" asp-page-handler="Refund" asp-route-id="@d.Purchase.Id" class="form-stack">
+                        @Html.AntiForgeryToken()
+                        <div class="form-field">
+                            <label asp-for="Reason">Reason</label>
+                            <input asp-for="Reason" class="form-control" maxlength="512" required />
+                        </div>
+                        <button type="submit" class="btn btn-primary" data-confirm="Issue the full purchase refund? A confirmed refund revokes the purchased licence.">Request full refund</button>
+                    </form>
+                }
+                else
+                {
+                    <p class="form-hint">No eligible full refund is available. Check payment evidence, pending refund reservations and provider mode.</p>
+                }
+            </section>
+        </aside>
+    </div>
+}

@@ -22,6 +22,9 @@ public interface IUmbfyMediaResolver
 
     /// <summary>Resolves a media item by key (used by the Background editor, which stores keys).</summary>
     string? UrlForKey(Guid mediaKey);
+
+    /// <summary>The pixel size of an image by key, or null when it is not known (an SVG, a file on another site).</summary>
+    (int Width, int Height)? SizeForKey(Guid mediaKey) => null;
 }
 
 public sealed class UmbfyMediaResolver : IUmbfyMediaResolver
@@ -54,6 +57,27 @@ public sealed class UmbfyMediaResolver : IUmbfyMediaResolver
         {
             IPublishedContent? media = _mediaCache.GetByIdAsync(mediaKey).GetAwaiter().GetResult();
             return media is null ? null : Url(media);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return null;
+        }
+    }
+
+    public (int Width, int Height)? SizeForKey(Guid mediaKey)
+    {
+        if (mediaKey == Guid.Empty)
+        {
+            return null;
+        }
+
+        try
+        {
+            return _mediaCache.GetByIdAsync(mediaKey).GetAwaiter().GetResult() is { } media
+                && PublishedValues.Int(media, "umbracoWidth") is > 0 and { } width
+                && PublishedValues.Int(media, "umbracoHeight") is > 0 and { } height
+                    ? (width, height)
+                    : null;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

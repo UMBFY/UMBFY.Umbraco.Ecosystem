@@ -138,6 +138,7 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddScoped<BlockMappingServices>();
         builder.Services.AddScoped<IUmbfyBlockMapper, TextSectionBlockMapper>();
         builder.Services.AddScoped<IUmbfyBlockMapper, HeroBlockMapper>();
+        builder.Services.AddScoped<IUmbfyBlockMapper, HeroSliderBlockMapper>();
         builder.Services.AddScoped<IUmbfyBlockMapper, MarketingBlockMapper>();
         builder.Services.AddScoped<IUmbfyBlockMapper, LayoutBlockMapper>();
         builder.Services.AddScoped<IUmbfyBlockMapper, UtilityBlockMapper>();

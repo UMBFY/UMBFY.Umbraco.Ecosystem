@@ -435,7 +435,7 @@ public static class UmbfyHtmlHelperExtensions
 
     /// <summary>
     /// Progressive-enhancement scripts. Place before &lt;/body&gt;. The header menu and Back to top are on every page;
-    /// 0.105: the rest (tabs, countdown, forms, hero video, carousels, statistics count-up, gallery lightbox,
+    /// 0.105: the rest (tabs, countdown, forms, hero video, hero slider, carousels, statistics count-up, gallery lightbox,
     /// click-to-load maps and embeds, code copy buttons, block video backgrounds) are loaded by umbfy-enhance.js only
     /// on a page that has their markup, so a page no longer downloads twelve scripts whatever it shows.
     /// </summary>
@@ -447,14 +447,14 @@ public static class UmbfyHtmlHelperExtensions
             "<script type=\"module\" src=\"" + StarterKitAssets.Url("umbfy-enhance.js") + "\"></script>\n");
 
     /// <summary>
-    /// True when the page's first block already provides an h1 (a Hero), so the layout does not add
+    /// True when the page's first block already provides an h1 (a Hero or a Hero Slider), so the layout does not add
     /// a visually-hidden page title.
     /// </summary>
     public static bool UmbfyStartsWithHero(this IPublishedContent page, string propertyAlias = SiteBuilderAliases.BlocksProperty) =>
         PublishedValues.Raw(page, propertyAlias) switch
         {
-            BlockGridModel grid => grid.FirstOrDefault()?.Content?.ContentType.Alias == Components.Schema.ComponentSchemaAliases.HeroContent,
-            BlockListModel list => list.FirstOrDefault()?.Content?.ContentType.Alias == Components.Schema.ComponentSchemaAliases.HeroContent,
+            BlockGridModel grid => EmbeddedBlocks.IsBanner(grid.FirstOrDefault()?.Content?.ContentType.Alias),
+            BlockListModel list => EmbeddedBlocks.IsBanner(list.FirstOrDefault()?.Content?.ContentType.Alias),
             _ => false,
         };
 

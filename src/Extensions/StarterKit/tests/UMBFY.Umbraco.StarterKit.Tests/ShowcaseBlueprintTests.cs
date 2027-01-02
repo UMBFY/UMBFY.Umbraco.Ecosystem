@@ -16,12 +16,60 @@ namespace UMBFY.Umbraco.StarterKit.Tests;
 /// </summary>
 public sealed class ShowcaseBlueprintTests
 {
-    private static ShowcasePlan Plan()
+    private static ShowcasePlan Plan(bool allOptions = false)
     {
         ComponentRegistry registry = new();
         FoundationComponentRegistration.RegisterAll(registry);
         MarketingComponentRegistration.RegisterAll(registry);
-        return new ShowcaseBlueprintBuilder(registry, new EmbeddedStarterSiteCatalog()).Build();
+        return new ShowcaseBlueprintBuilder(registry, new EmbeddedStarterSiteCatalog(),
+            Microsoft.Extensions.Options.Options.Create(new Core.StarterKitOptions { Showcase = { AllOptions = allOptions } })).Build();
+    }
+
+    [Fact]
+    public void AllOptions_AddsPagesUnderEveryComponent_AndChangesNothingElse()
+    {
+        static BlueprintPage[] Pages(ShowcasePlan plan) => [.. plan.Pages.SelectMany(p => p.SelfAndDescendants())];
+        ShowcasePlan all = Plan(allOptions: true);
+        BlueprintPage[] plain = Pages(Plan());
+        BlueprintPage[] full = Pages(all);
+
+        // The option pages are extra: every page a website already has keeps its ref and its blocks.
+        Assert.All(plain, p => Assert.Equal(p.Blocks?.ToJsonString(), full.Single(f => f.Ref == p.Ref).Blocks?.ToJsonString()));
+        Assert.Equal(full.Length, full.Select(p => p.Ref).Distinct(StringComparer.Ordinal).Count());
+        Assert.All(full, p => Assert.Equal(true, (bool?)p.Values[SiteBuilderAliases.NoIndex]));
+        foreach (string suffix in new[] { "hero-media", "hero-backgrounds", "hero-settings", "hero-slider-settings", "team-backgrounds", "team-settings" })
+        {
+            Assert.Contains(full, p => p.Ref == "showcase-" + suffix);
+        }
+
+        // Every picture and the video exist, so no example shows an empty frame.
+        HashSet<string> declared = [.. all.Media.Select(m => m.Ref)];
+        Assert.All(MediaTokens(all), token => Assert.Contains(token.Ref, declared));
+        EmbeddedStarterSiteCatalog catalog = new();
+        Assert.All(all.Media, m => Assert.True(((IStarterSiteCatalog)catalog).HasMedia(m.Template), m.Template));
+        Assert.Equal("umbracoMediaVideo", StarterMediaFiles.MediaType("motion.webm"));
+    }
+
+    [Fact]
+    public void TheIndexAndCategoryPages_ListTheirOwnPages_NotTheWebsite()
+    {
+        foreach (BlueprintPage page in Plan().Pages.SelectMany(p => p.SelfAndDescendants()).Where(p => p.Children.Any(c => c.Ref != "showcase-design-system")))
+        {
+            if (page.Blocks?.OfType<JsonObject>().FirstOrDefault(b => (string?)b["type"] == "siteMap") is { } map)
+            {
+                Assert.Equal("$page:" + page.Ref, (string?)map["startPage"]);
+            }
+        }
+    }
+
+    [Fact]
+    public void TheOptionPages_ShowEveryColourScheme_Look_AndSliderStyle()
+    {
+        Dictionary<string, string> text = Plan(allOptions: true).Pages.SelectMany(p => p.SelfAndDescendants())
+            .Where(p => p.Blocks is not null).ToDictionary(p => p.Ref, p => p.Blocks!.ToJsonString());
+        Assert.All(ThemeEngine.Designer.ColorSchemes.BuiltIn, s => Assert.Contains($"\"schemeId\":\"{s.Id}\"", text["showcase-team-backgrounds"], StringComparison.Ordinal));
+        Assert.All(new[] { "card", "outlined", "elevated", "tinted", "inverted" }, l => Assert.Contains($"\"preset\":\"{l}\"", text["showcase-hero-backgrounds"], StringComparison.Ordinal));
+        Assert.All(HeroSliderComponent.Instance.SupportedVariants, v => Assert.Contains($"\"variant\":\"{v.Id}\"", text["showcase-hero-slider-settings"], StringComparison.Ordinal));
     }
 
     /// <summary>Every <c>$media:</c> token anywhere in the plan, with the page it was found on.</summary>

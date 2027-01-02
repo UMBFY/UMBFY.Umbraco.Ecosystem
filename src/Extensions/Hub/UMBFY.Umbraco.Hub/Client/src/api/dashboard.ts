@@ -195,6 +195,27 @@ export function packageInitials(name: string): string {
   return letters.toUpperCase();
 }
 
+/**
+ * A package's icon as an image path the Hub may load, or null to show its initials instead. Only a plain path on
+ * this site is used (`/App_Plugins/...`): no other origin, no protocol-relative or scheme URL, no whitespace or
+ * control characters, and an image extension.
+ */
+export function packageIconSrc(icon: string | null | undefined): string | null {
+  const value = icon?.trim();
+  if (!value || value.length > 512) return null;
+  if (!value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return null;
+  if (/[\s:\\]/.test(value) || hasControlCharacter(value)) return null;
+  return /\.(svg|png|webp)(\?[\w.=&-]*)?$/i.test(value) ? value : null;
+}
+
+function hasControlCharacter(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) return true;
+  }
+  return false;
+}
+
 /** Packages in display order: problems first, then by name; the Hub itself last. */
 export function sortPackages(packages: HubPackageDto[], hubId?: string): HubPackageDto[] {
   const rank = (p: HubPackageDto) => (p.id === hubId ? 3 : p.status === "Error" ? 0 : p.status === "Warning" ? 1 : 2);

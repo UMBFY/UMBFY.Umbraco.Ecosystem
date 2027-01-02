@@ -71,6 +71,29 @@ export const OVERLAP_OPTIONS = ["overlapSize", "overlapMobile"] as const;
 /** Options that only apply with an entrance animation. */
 export const TIMING_OPTIONS = ["duration", "delay", "easing", "trigger"] as const;
 
+const NO_COLUMNS = ["columnGap"] as const;
+const NO_ITEMS = ["columnGap", "hover"] as const;
+
+/**
+ * Choices with nothing to act on, by the block's content type: one film, frame or listing has no columns, and plain
+ * text or a form has no items to point at either. The server keeps the same list for the Component Showcase
+ * (ComponentDesign.Unused); ComponentDesignReachTests compares the two.
+ */
+const UNUSED_OPTIONS: Readonly<Record<string, readonly string[]>> = {
+  "a1000001-0005-4000-8000-000000000001": NO_ITEMS, // Text Section
+  "a1000001-0008-4000-8000-000000000020": NO_ITEMS, // Contact Form
+  "a1000001-0008-4000-8000-000000000022": NO_ITEMS, // Newsletter Signup
+  "a1000001-0007-4000-8000-000000000021": NO_COLUMNS, // Video Embed
+  "a1000001-0007-4000-8000-000000000045": NO_COLUMNS, // Safe Embed
+  "a1000001-0007-4000-8000-000000000047": NO_COLUMNS, // Code Block
+  "a1000001-0007-4000-8000-00000000004c": NO_COLUMNS, // HTML Embed
+};
+
+/** Whether an option does something on this block; a value saved earlier keeps its control, so it can be cleared. */
+export function optionApplies(option: string, contentTypeKey: string | undefined, value?: unknown): boolean {
+  return value != null || !(UNUSED_OPTIONS[contentTypeKey?.toLowerCase() ?? ""] ?? []).includes(option);
+}
+
 /** What Default means for each option. */
 export function componentDefault(option: string): string {
   switch (option) {

@@ -21,11 +21,17 @@ public class RegisterModel : PageModel
 
     public string? ErrorMessage { get; set; }
 
+    /// <summary>Where to go after the account is verified and signed in, e.g. the plan chosen on the pricing page.</summary>
+    [BindProperty(SupportsGet = true)]
+    public string? ReturnUrl { get; set; }
+
     public IActionResult OnGet()
     {
         if (User.Identity?.IsAuthenticated == true)
         {
-            return RedirectToPage("/Dashboard/Index");
+            return SignUpIntent.IsSafeLocalPath(ReturnUrl)
+                ? LocalRedirect(ReturnUrl!)
+                : RedirectToPage("/Dashboard/Index");
         }
 
         return Page();
@@ -55,6 +61,7 @@ public class RegisterModel : PageModel
                 return Page();
             }
 
+            SignUpIntent.Remember(HttpContext, ReturnUrl);
             return RedirectToPage("/Account/VerifyEmail", new { email = result.Email, registered = true });
         }
         catch (PortalApiException ex)

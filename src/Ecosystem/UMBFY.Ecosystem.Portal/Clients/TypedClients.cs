@@ -252,6 +252,9 @@ public interface ICatalogClient
     Task<PortalProductDto?> GetProductAsync(Guid productId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<PortalPlanDto>> ListPlansAsync(Guid productId, CancellationToken cancellationToken = default);
+
+    /// <summary>Every active product with its active plans, as the public pricing page shows them (no sign-in).</summary>
+    Task<IReadOnlyList<PublicPricingProductDto>> GetPublicPricingAsync(CancellationToken cancellationToken = default);
 }
 
 public sealed class CatalogClient(IPortalApiClient api) : ICatalogClient
@@ -264,6 +267,9 @@ public sealed class CatalogClient(IPortalApiClient api) : ICatalogClient
 
     public Task<IReadOnlyList<PortalPlanDto>> ListPlansAsync(Guid productId, CancellationToken cancellationToken = default) =>
         api.ListPlansAsync(productId, cancellationToken);
+
+    public Task<IReadOnlyList<PublicPricingProductDto>> GetPublicPricingAsync(CancellationToken cancellationToken = default) =>
+        api.GetPublicPricingAsync(cancellationToken);
 }
 
 public interface ICommerceClient
@@ -280,6 +286,12 @@ public interface ICommerceClient
     Task CompleteTestCheckoutAsync(
         Guid organizationId,
         Guid checkoutSessionId,
+        CancellationToken cancellationToken = default);
+
+    Task<PortalPurchasePageDto?> ListPurchasesAsync(Guid organizationId, int skip, int take,
+        CancellationToken cancellationToken = default);
+
+    Task<PortalPurchaseDetailDto?> GetPurchaseAsync(Guid organizationId, Guid purchaseId,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<PortalSubscriptionDto>> ListSubscriptionsAsync(
@@ -336,6 +348,14 @@ public sealed class CommerceClient(IPortalApiClient api) : ICommerceClient
         Guid checkoutSessionId,
         CancellationToken cancellationToken = default) =>
         api.CompleteTestCheckoutAsync(organizationId, checkoutSessionId, cancellationToken);
+
+    public Task<PortalPurchasePageDto?> ListPurchasesAsync(Guid organizationId, int skip, int take,
+        CancellationToken cancellationToken = default) =>
+        api.ListPurchasesAsync(organizationId, skip, take, cancellationToken);
+
+    public Task<PortalPurchaseDetailDto?> GetPurchaseAsync(Guid organizationId, Guid purchaseId,
+        CancellationToken cancellationToken = default) =>
+        api.GetPurchaseAsync(organizationId, purchaseId, cancellationToken);
 
     public Task<IReadOnlyList<PortalSubscriptionDto>> ListSubscriptionsAsync(
         Guid organizationId,

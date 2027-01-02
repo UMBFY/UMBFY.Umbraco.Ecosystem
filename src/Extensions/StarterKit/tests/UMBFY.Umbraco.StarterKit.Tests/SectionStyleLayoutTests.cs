@@ -158,7 +158,7 @@ public sealed class SectionStyleLayoutTests
         SectionStyleCatalog.Css(new RecipeSections { NextId = 2, Styles = [style] }.Normalize(), buttons);
 
     [Fact]
-    public void ABandsButtonStyle_RestylesOnlyButtonsWithoutOneOfTheirOwn()
+    public void ABandsButtonStyle_RestylesTheButtonsLeftOnThemeDefault_Only()
     {
         RecipeSectionStyle style = new RecipeSectionStyle
         {
@@ -169,11 +169,10 @@ public sealed class SectionStyleLayoutTests
 
         string css = CssWithButtons(style, null);
 
-        // The same :not guard the colour schemes already use, so a button the editor styled is never overruled.
-        Assert.Contains(
-            ".umbfy-section-style--umbfy-s1 .umbfy-btn:not([class*=\"umbfy-btn--umbfy-b\"]){",
-            css,
-            StringComparison.Ordinal);
+        // ADR-0034: a button on "Theme default" carries the Base Button's class, and that is the one the band
+        // restyles. A style picked on the button (Outline, Secondary, a theme style) is the editor's and stays.
+        Assert.Contains(".umbfy-section-style--umbfy-s1 .umbfy-btn.umbfy-btn--umbfy-button-default{", css, StringComparison.Ordinal);
+        Assert.DoesNotContain(":not([class*=\"umbfy-btn--umbfy-b\"])", css, StringComparison.Ordinal);
     }
 
     [Fact]

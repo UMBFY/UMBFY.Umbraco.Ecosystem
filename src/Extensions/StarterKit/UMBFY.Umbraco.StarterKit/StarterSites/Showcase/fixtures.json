@@ -2,6 +2,49 @@
   "_comment": "Demonstration blocks for components no starter site happens to ship. Same shorthand the kits use, so the same converter validates them. Keep this list as small as it can be: a fixture harvested from a real kit is always better, because it is content someone wrote for a real page.",
   "blocks": [
     {
+      "type": "heroSlider",
+      "sliderLabel": "What a slider can show",
+      "slides": [
+        {
+          "heading": "Every slide is a full Hero",
+          "eyebrow": "Photo behind the text",
+          "description": "This slide uses the Background style with its own picture.",
+          "media": "$media:cover-1",
+          "mediaAlt": "",
+          "settings": {
+            "variant": "background"
+          }
+        },
+        {
+          "heading": "Styles can change per slide",
+          "eyebrow": "Picture beside the text",
+          "description": "Text on the left, picture on the right, on a brand background.",
+          "media": "$media:cover-2",
+          "mediaAlt": "Overlapping circles in the theme's colours",
+          "settings": {
+            "variant": "split-left",
+            "background": {
+              "kind": "scheme",
+              "schemeId": "brand"
+            }
+          }
+        },
+        {
+          "heading": "Visitors stay in control",
+          "eyebrow": "Text only",
+          "description": "Arrows, dots and swipe, and a pause button whenever slides change by themselves.",
+          "settings": {
+            "variant": "centered"
+          }
+        }
+      ],
+      "settings": {
+        "variant": "slide",
+        "autoplay": "off",
+        "controls": "arrows-dots"
+      }
+    },
+    {
       "type": "section",
       "settings": {
         "variant": "default"

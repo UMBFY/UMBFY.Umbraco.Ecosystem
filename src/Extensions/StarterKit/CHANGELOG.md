@@ -4,6 +4,98 @@
 
 - **Optional Inqivo Form block (INQ-08B).** When the Inqivo native renderer is installed, editors can place a published site-scoped form from the Conversion group with standard Intro/Outro and section styling. Existing Contact Form blocks are unchanged. The independent renderer retains its validation and submission boundary; output caching is bypassed while the integration is present.
 
+## 1.0.0-rc.6
+
+Sixth and last V1 release candidate. Same requirements as rc.5: UMBFY.Umbraco.Shared 1.2.0, UMBFY.Umbraco.Hub 1.1.1,
+Umbraco 17 or 18. Install it over rc.5 or any earlier version. It adds the Hero Slider, Card Background and the
+showcase's every-option pages, makes every Design & Motion option act on the components that have it, and gives a
+picked Section style's colours and buttons precedence over the older block colour (ADR-0034). The schema upgrade is
+additive (stamp `starter-kit-site-builder-v66`): new element types, data types and one property; nothing deleted.
+
+### Changed
+
+- **Package icon.** The NuGet icon and the icon on the Hub's Packages page are the UMBFY brand icon (a page built
+  from blocks, in the UMBFY ring). Hub 1.1.1 still shows the initials on its pages; the icon shows from Hub 1.2.
+
+### Added
+
+- **Hero Slider block.** Up to six heroes in one place, shown one at a time. Five styles: Slide, Fade, Thumbnails,
+  Thumbnails at the Side and Preview; a click on a preview picture opens that slide. Every slide is a full Hero
+  block with its own style, image, video, background, Section style, buttons and form. Arrows, dots and swipe; optional
+  automatic change with a pause button. Videos play only on the slide that shows. New element types and data types are
+  added on upgrade (schema stamp `starter-kit-site-builder-v65`, now v66); nothing existing changes. Docs: `docs/packages/StarterKit/HERO-SLIDER.md`.
+
+- **Card Background.** Every block with Design & Motion (except the Hero, whose Background paints its card already) can
+  put its content on a card with its own colour scheme, custom colour, gradient, image or video. Background and Section
+  style show around the card, and text, links and buttons follow the card. Empty keeps today's look. Adds one property
+  and one data type on upgrade (schema stamp `starter-kit-site-builder-v66`). Docs: `docs/packages/StarterKit/COMPONENT-MOTION.md`.
+
+- **Component Showcase: a page for every option.** `UMBFY:StarterKit:Showcase:AllOptions` adds pages under each
+  component with every background, panel look, setting and motion choice. Off by default. Docs:
+  `docs/packages/StarterKit/COMPONENT-SHOWCASE.md`.
+
+### Fixed
+
+- **Design & Motion did nothing on many components.** Space inside had no effect on 24 components, Space between
+  columns on 20 and Hover on 11. Each now reaches what the component has: rows, steps, tabs, a picture beside the copy.
+  The editor hides a choice that has nothing to act on (for example Hover on a Text Section). A block that already has
+  one of these set changes look.
+- **A Background colour, scheme or light gradient did nothing on a Hero with its own photo or video.** It is now the
+  layer over the media: a dark one keeps light text, a light one brings dark text.
+- **Hero Height** Small, Medium and Large looked the same on Centered with a picture; they now set the picture's height.
+- **The Component Showcase could not be removed while Content Guard was installed and something linked to it,** and the
+  message blamed the customer's own pages. The dashboard now shows how many links there are, and removing confirms them.
+  A policy that blocks the delete is respected and explained.
+- **Headings with a colour per level were unreadable** inside a Section Container or Columns on a dark or coloured
+  background, and on the CTA Banner's and Newsletter's own brand band.
+- **Card Grid › Bento:** the picture fills the tall first tile; half of it was empty.
+- **Small text over a bright photo or video:** the default dark layer is 55% (was 45 to 50%), the least that keeps white
+  text at 4.5:1 on a pure white picture. Measurements: `docs/packages/StarterKit/OPTION-EFFECT-2027-01-01.md`.
+- **Headings were invisible on the light panel of a dark Section Container or Columns block** (Card, Elevated or
+  Tinted look): the blocks inside kept the dark section's light heading colour.
+- **A CTA Banner with a Card, Elevated or Tinted look lost its text:** heading, text and outline button were white on
+  the light panel.
+- **The Component Showcase's index and category pages listed the website instead of the showcase's own pages.** A
+  showcase that is already installed keeps its pages: remove it and install it again for the new lists.
+- **Testimonial stars over a photo or video** take the text colour; the theme's amber could disappear.
+- **A Section style's gradient did not show on a Hero.** The band rendered as the gradient's flat first colour in
+  every Hero style, because the Hero's default background reset it. It now shows on the band, or on the panel with
+  Card / Elevated / Inverted. A block's own Background still wins (ADR-0022).
+- **A Hero's own photo or video under a dark Section style was dimmed with black.** It is now tinted with the
+  style's gradient or background colour. An overlay colour picked in Background still wins. The gradient tint needs
+  the theme's stylesheet to be compiled again; until then the style's background colour is used.
+- **The heading of a Card, Elevated or Tinted Hero was invisible on a dark background.** With a dark colour scheme or
+  a dark Section style the panel is painted dark, but its heading and eyebrow took a light panel's dark text (1:1).
+  They are light now, over the Hero's own photo or video too.
+- **A Background gradient hid the Hero's own photo.** It now tints the photo or video, as a Section style's gradient
+  does.
+- **A Background video did not show on a Hero with a panel look,** and a Hero's own video left an empty strip at the
+  panel's start. Both now fill the panel. A tiled Background image also tiles on the panel.
+- **Light text on a light Background:** a photo or video with a light colour scheme, and an Inverted Hero with a
+  light colour of its own, now have dark text. The eyebrow over a photo or video under a light Section style is light.
+- **With a theme that sets its own H1 colour,** the heading of a Hero with its own video kept that colour over the
+  video. It is light now, as over a photo.
+- **A Transparent Background removed the Hero's own photo** and left a grey layer. The photo stays.
+- **A Hero moved when its image loaded:** the image reserved 960 x 640 whatever its size. It now reserves its own.
+- **A Section style picked on a block did not change its colours (CTA Banner and most starter blocks).** The
+  starter sites saved the older "Theme colour" Background on most bands, and a block's own Background beat the
+  style's colours, so the style's spacing applied but its colours never did. A Section style with colours of its
+  own (background, gradient or text colours) now replaces that older colour on every component, on pages already
+  published; a current Background choice (colour scheme, gradient, custom colour, image, video, Transparent)
+  still wins (ADR-0034). The CTA Banner's and the Newsletter banner's built-in brand band steps aside for it.
+- **A Section style's button style missed the buttons left on Theme default, and overruled the ones an editor
+  styled.** It now reaches exactly the Theme default buttons, plus the components' own action buttons (Contact
+  form and Newsletter submit, Search, the Show button of a map, video or embed), which now use the theme's Base
+  Button like them. A button set to Outline, Secondary, Ghost, Text link or a theme style keeps its look.
+- **A Theme default button on the CTA Banner's brand band (or any Brand band) was brand on brand.** It is now
+  inverted like Primary.
+- **A Section style with a dark custom colour did not count as a dark band:** Ghost and Text link buttons on it
+  had white text on a near-white fill. A dark hex background now gives the band light-surface handling, as the
+  built-in dark schemes do.
+- **The Background picker's "Theme" tile said "Page background" on the CTA Banner,** whose default is the brand
+  colour; it now says so (and notes the Banner style on the Newsletter). The note on a block with the older
+  Theme colour says a coloured Section style now replaces it.
+
 ## 1.0.0-rc.5
 
 Fifth V1 release candidate. Same requirements as rc.4: UMBFY.Umbraco.Shared 1.2.0, UMBFY.Umbraco.Hub 1.1.1,

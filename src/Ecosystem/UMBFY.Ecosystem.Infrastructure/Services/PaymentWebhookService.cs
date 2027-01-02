@@ -51,10 +51,37 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
             throw new InvalidOperationException("Invalid payment webhook.");
         }
 
+        // Bind reconciliation and deduplication to the authenticated event identity.
+        string providerEventId = result.ProviderEventId;
+
+        if (provider is StripePaymentProvider { SupportsSandboxPurchases: true } stripe
+            && stripe.ReadSandboxRefundCandidate(request) is { } candidate
+            && (candidate.Marked || (candidate.PaymentReference is not null
+                && await _db.Purchases.AsNoTracking().AnyAsync(x => x.Provider == PaymentProviderKind.Stripe
+                    && x.Status != PurchaseStatus.Pending && x.ProviderReference == candidate.PaymentReference,
+                    cancellationToken).ConfigureAwait(false))))
+        {
+            result = await stripe.VerifySandboxPurchaseRefundAsync(candidate, cancellationToken).ConfigureAwait(false);
+            if (!result.IsValid || result.ProviderEventId != providerEventId)
+            {
+                throw new InvalidOperationException("Refund proof does not match the payment webhook.");
+            }
+        }
+
+        if (result.InternalEventType == PaymentEventType.Ignored)
+        {
+            return;
+        }
+
         PaymentProviderKind providerKind = ResolveProviderKind(provider.ProviderName);
+        bool stripeSandbox = provider is StripePaymentProvider { SupportsSandboxPurchases: true };
+        bool purchaseRefund = result.InternalEventType == PaymentEventType.PurchaseRefundChanged
+            || (providerKind == PaymentProviderKind.Test
+                && (result.InternalEventType is PaymentEventType.RefundCreated or PaymentEventType.RefundSucceeded or PaymentEventType.RefundFailed)
+                && PerpetualPurchaseCheckout.IsPurchaseLedgerReference(null, result.ProviderPaymentReference));
         bool alreadyProcessed = await _db.ProcessedPaymentEvents.AsNoTracking()
             .AnyAsync(
-                x => x.Provider == providerKind && x.ProviderEventId == result.ProviderEventId,
+                x => x.Provider == providerKind && x.ProviderEventId == providerEventId,
                 cancellationToken)
             .ConfigureAwait(false);
         if (alreadyProcessed)
@@ -66,11 +93,39 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
         IExecutionStrategy strategy = _db.Database.CreateExecutionStrategy();
         await strategy.ExecuteAsync(async () =>
         {
-            await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken)
-                .ConfigureAwait(false);
+            await using var transaction = purchaseRefund
+                ? await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken).ConfigureAwait(false)
+                : await _db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+
+            if (!purchaseRefund && result.InternalEventType != PaymentEventType.PurchaseCompleted
+                && (PerpetualPurchaseCheckout.IsPurchaseLedgerReference(
+                        result.ProviderInvoiceReference, result.ProviderPaymentReference)
+                    || (result.CheckoutSessionId is Guid checkoutId
+                        && await _db.CheckoutSessions.AsNoTracking().AnyAsync(
+                            x => x.Id == checkoutId && x.ClientReference != null
+                                && x.ClientReference.StartsWith("purchase:"),
+                            cancellationToken).ConfigureAwait(false))
+                    || (providerKind == PaymentProviderKind.Stripe
+                        && result.ProviderPaymentReference != null
+                        && await _db.Purchases.AsNoTracking().AnyAsync(
+                            x => x.Provider == providerKind && x.Status != PurchaseStatus.Pending
+                                && x.ProviderReference == result.ProviderPaymentReference,
+                            cancellationToken).ConfigureAwait(false))))
+            {
+                throw new InvalidOperationException("This event cannot fulfil a one-time purchase.");
+            }
 
             switch (result.InternalEventType)
             {
+                case PaymentEventType.PurchaseCompleted:
+                    if (!await FulfillPurchaseAsync(result, providerKind, stripeSandbox, now, cancellationToken)
+                            .ConfigureAwait(false))
+                    {
+                        // The verified purchase is already terminal. Do not replay its ledger or grant.
+                        return;
+                    }
+
+                    break;
                 case PaymentEventType.CheckoutCompleted:
                 case PaymentEventType.SubscriptionCreated:
                 case PaymentEventType.SubscriptionUpdated:
@@ -98,6 +153,7 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
                 case PaymentEventType.CreditNoteCreated:
                     await _ledger.ApplyWebhookAsync(result, providerKind, now, cancellationToken).ConfigureAwait(false);
                     break;
+                case PaymentEventType.PurchaseRefundChanged:
                 case PaymentEventType.RefundCreated:
                 case PaymentEventType.RefundSucceeded:
                 case PaymentEventType.RefundFailed:
@@ -110,7 +166,7 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
             {
                 Id = Guid.NewGuid(),
                 Provider = providerKind,
-                ProviderEventId = result.ProviderEventId,
+                ProviderEventId = providerEventId,
                 EventType = result.RawType ?? result.InternalEventType.ToString(),
                 PayloadHash = ComputePayloadHash(request.Body),
                 ProcessedUtc = now,
@@ -120,6 +176,174 @@ public sealed class PaymentWebhookService : IPaymentWebhookService
             await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         }).ConfigureAwait(false);
+    }
+
+    private async Task<bool> FulfillPurchaseAsync(
+        PaymentWebhookResult result,
+        PaymentProviderKind providerKind,
+        bool stripeSandbox,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        bool syntheticTest = providerKind == PaymentProviderKind.Test
+            && string.Equals(_commerceOptions.Provider, "Test", StringComparison.OrdinalIgnoreCase);
+        if ((!syntheticTest && !stripeSandbox)
+            || result.CheckoutSessionId is not Guid checkoutId
+            || result.OrgSubscriptionId is not null
+            || result.ProviderSubscriptionReference is not null
+            || result.PeriodStart is not null
+            || result.PeriodEnd is not null)
+        {
+            throw new InvalidOperationException("Invalid one-time purchase payment.");
+        }
+
+        CheckoutSession checkout = await _db.CheckoutSessions
+            .FirstOrDefaultAsync(x => x.Id == checkoutId, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("Purchase checkout not found.");
+        if (!PerpetualPurchaseCheckout.TryGetPurchaseId(checkout.ClientReference, out Guid purchaseId)
+            || checkout.Provider != providerKind
+            || checkout.OrganizationId != result.OrganizationId
+            || !string.Equals(checkout.ProviderSessionReference, result.ProviderCheckoutSessionReference, StringComparison.Ordinal)
+            || (syntheticTest
+                && (!string.Equals(checkout.ProviderSessionReference, checkoutId.ToString("N"), StringComparison.Ordinal)
+                    || !string.Equals(result.ProviderInvoiceReference, PerpetualPurchaseCheckout.InvoiceReference(checkoutId), StringComparison.Ordinal)
+                    || !string.Equals(result.ProviderPaymentReference, PerpetualPurchaseCheckout.PaymentReference(checkoutId), StringComparison.Ordinal)))
+            || (stripeSandbox
+                && (result.ProviderPurchaseId != purchaseId
+                    || result.ProviderProductId != checkout.ProductId
+                    || result.ProviderPlanId != checkout.PlanId
+                    || result.ProviderPriceId != checkout.PriceId
+                    || string.IsNullOrWhiteSpace(result.ProviderPaymentReference)
+                    || result.ProviderInvoiceReference is not null)))
+        {
+            throw new InvalidOperationException("Payment does not match the purchase checkout.");
+        }
+
+        var row = await (
+            from purchase in _db.Purchases.AsNoTracking()
+            join plan in _db.ProductPlans.AsNoTracking() on purchase.PlanId equals plan.Id
+            join price in _db.ProductPrices.AsNoTracking() on purchase.PriceId equals price.Id
+            where purchase.Id == purchaseId
+                && purchase.Provider == providerKind
+                && purchase.OrganizationId == checkout.OrganizationId
+                && purchase.ProductId == checkout.ProductId
+                && purchase.PlanId == checkout.PlanId
+                && purchase.PriceId == checkout.PriceId
+                && plan.ProductId == purchase.ProductId
+                && price.PlanId == purchase.PlanId
+            select new { purchase, plan, price })
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("Purchase checkout does not match the catalogue.");
+
+        if (row.price.AmountMinor <= 0
+            || !string.Equals(result.Currency, row.price.Currency, StringComparison.OrdinalIgnoreCase)
+            || result.SubtotalMinor != row.price.AmountMinor
+            || result.TotalMinor != row.price.AmountMinor
+            || result.AmountPaidMinor != row.price.AmountMinor
+            || result.TaxMinor != 0
+            || result.DiscountMinor != 0)
+        {
+            throw new InvalidOperationException("Payment amount or currency does not match the purchase.");
+        }
+
+        if (row.purchase.Status is PurchaseStatus.Completed or PurchaseStatus.Refunded)
+        {
+            if (!string.Equals(row.purchase.ProviderReference, result.ProviderPaymentReference, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("Payment does not match the completed purchase.");
+            }
+
+            return false;
+        }
+
+        if (row.purchase.Status != PurchaseStatus.Pending
+            || checkout.Status != "Pending"
+            // The Stripe session is independently verified as paid and complete. Webhook delivery
+            // can be delayed beyond checkout expiry; the synthetic completion path still expires locally.
+            || (syntheticTest && checkout.ExpiresUtc <= now)
+            || (stripeSandbox && (string.IsNullOrWhiteSpace(row.purchase.ProviderReference)
+                || !string.Equals(row.purchase.ProviderReference, result.ProviderPriceReference, StringComparison.Ordinal)))
+            || row.plan.BillingType != BillingType.PerpetualPurchase
+            || row.plan.BillingInterval != BillingInterval.None
+            || row.plan.RequiresManualProvisioning
+            || row.plan.InstallationLimit <= 0
+            || row.price.BillingInterval != BillingInterval.None
+            || await _db.PlanBundleItems.AnyAsync(x => x.BundlePlanId == row.plan.Id, cancellationToken)
+                .ConfigureAwait(false)
+            || (result.ProviderInvoiceReference is not null && await _db.Invoices.AnyAsync(
+                x => x.Provider == providerKind && x.ProviderInvoiceReference == result.ProviderInvoiceReference,
+                cancellationToken).ConfigureAwait(false))
+            || await _db.PaymentRecords.AnyAsync(
+                x => x.Provider == providerKind && x.ProviderPaymentReference == result.ProviderPaymentReference,
+                cancellationToken).ConfigureAwait(false))
+        {
+            throw new InvalidOperationException("One-time purchase is not eligible for fulfilment.");
+        }
+
+        // Claim the pending purchase in the same transaction as the ledger, entitlement and outbox.
+        // The conditional update prevents two differently identified events from fulfilling one purchase.
+        int claimed = await _db.Purchases
+            .Where(x => x.Id == purchaseId && x.Status == PurchaseStatus.Pending)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(x => x.Status, PurchaseStatus.Completed)
+                .SetProperty(x => x.ProviderReference, result.ProviderPaymentReference)
+                .SetProperty(x => x.PurchasedUtc, (DateTimeOffset?)now)
+                .SetProperty(x => x.UpdatedUtc, now),
+                cancellationToken).ConfigureAwait(false);
+        if (claimed != 1)
+        {
+            return false;
+        }
+
+        checkout.Status = "Completed";
+        checkout.CompletedUtc = now;
+        Guid entitlementId = Guid.NewGuid();
+        _db.Entitlements.Add(new Entitlement
+        {
+            Id = entitlementId,
+            OrganizationId = checkout.OrganizationId,
+            ProductId = checkout.ProductId,
+            PlanId = checkout.PlanId,
+            SourceType = EntitlementSourceType.Purchase,
+            SourceId = purchaseId,
+            Status = EntitlementStatus.Active,
+            ValidFromUtc = now,
+            ValidUntilUtc = null,
+            InstallationLimit = row.plan.InstallationLimit,
+            CreatedUtc = now,
+            UpdatedUtc = now,
+        });
+        CommercialOutboxHelper.EnqueueEntitlementActivated(_db, entitlementId, now);
+
+        // Reuse the ordinary billing ledger, but pass only the verified, server-bound purchase facts.
+        await _ledger.ApplyWebhookAsync(new PaymentWebhookResult
+        {
+            InternalEventType = PaymentEventType.InvoicePaid,
+            VerifiedPurchaseId = purchaseId,
+            OrganizationId = checkout.OrganizationId,
+            ProviderInvoiceReference = result.ProviderInvoiceReference,
+            ProviderPaymentReference = result.ProviderPaymentReference,
+            InvoiceNumber = $"TEST-PURCHASE-{checkoutId:N}",
+            Currency = row.price.Currency,
+            SubtotalMinor = row.price.AmountMinor,
+            TotalMinor = row.price.AmountMinor,
+            AmountPaidMinor = row.price.AmountMinor,
+            TaxMinor = 0,
+            DiscountMinor = 0,
+            LineItems =
+            [
+                new PaymentWebhookLineItem
+                {
+                    Description = row.plan.Name,
+                    ProductId = checkout.ProductId,
+                    PlanId = checkout.PlanId,
+                    UnitAmountMinor = row.price.AmountMinor,
+                    SubtotalMinor = row.price.AmountMinor,
+                    TotalMinor = row.price.AmountMinor,
+                },
+            ],
+        }, providerKind, now, cancellationToken).ConfigureAwait(false);
+        return true;
     }
 
     private async Task OpenDunningIfPossibleAsync(
