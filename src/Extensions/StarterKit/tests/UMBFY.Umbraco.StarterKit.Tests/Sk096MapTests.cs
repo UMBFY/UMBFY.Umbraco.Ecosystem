@@ -121,7 +121,7 @@ public sealed class Sk096MapTests
         string outside = Regex.Replace(html, "<template data-umbfy-embed-template>.*?</template>", string.Empty);
         Assert.DoesNotContain("<iframe", outside, StringComparison.Ordinal);
         Assert.Contains("<template data-umbfy-embed-template><iframe class=\"umbfy-map__frame\" src=\"https://www.openstreetmap.org/export/embed.html?bbox=", html, StringComparison.Ordinal);
-        Assert.Contains("<button type=\"button\" class=\"umbfy-btn umbfy-btn--primary\" data-umbfy-embed-load>Show map</button>", html, StringComparison.Ordinal);
+        Assert.Contains("<button type=\"button\" class=\"umbfy-btn umbfy-btn--primary umbfy-btn--umbfy-button-default\" data-umbfy-embed-load>Show map</button>", html, StringComparison.Ordinal);
         Assert.Contains("The map loads from OpenStreetMap when you choose to show it.", html, StringComparison.Ordinal);
         Assert.Contains("<a class=\"umbfy-embed__open\" href=\"https://www.openstreetmap.org/?mlat=51.9225&amp;mlon=4.47917#map=15/51.9225/4.47917\" target=\"_blank\" rel=\"noopener noreferrer\">Open in OpenStreetMap</a>", html, StringComparison.Ordinal);
     }

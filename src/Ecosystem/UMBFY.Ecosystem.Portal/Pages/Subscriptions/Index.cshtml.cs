@@ -17,6 +17,8 @@ public class IndexModel : PortalPageModel
 
     public IReadOnlyList<PortalSubscriptionDto> Subscriptions { get; private set; } = [];
 
+    public IReadOnlyList<PortalEntitlementDto> PurchasedLicenses { get; private set; } = [];
+
     public string? Banner { get; private set; }
 
     public async Task<IActionResult> OnGetAsync(int? trialStarted, string? checkout, CancellationToken cancellationToken)
@@ -27,7 +29,7 @@ public class IndexModel : PortalPageModel
         }
         else if (string.Equals(checkout, "success", StringComparison.OrdinalIgnoreCase))
         {
-            Banner = "Checkout submitted. Subscription activates after payment confirmation.";
+            Banner = "Checkout submitted. Access becomes available only after payment confirmation.";
         }
 
         IActionResult? gate = await EnsureOrganizationAsync(cancellationToken).ConfigureAwait(false);
@@ -45,6 +47,8 @@ public class IndexModel : PortalPageModel
         {
             Subscriptions = await _commerce.ListSubscriptionsAsync(OrganizationId, cancellationToken)
                 .ConfigureAwait(false);
+            PurchasedLicenses = PurchasedLicenseHistory.FromEntitlements(
+                await _commerce.ListEntitlementsAsync(OrganizationId, cancellationToken).ConfigureAwait(false));
         }
         catch (PortalApiException ex)
         {

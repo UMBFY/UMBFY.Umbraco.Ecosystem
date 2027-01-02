@@ -21,3 +21,8 @@ still are. Replacing one: keep the file name, keep it CC0 or owned, and update t
 | `photo-cover-notebook.webp` | Article / card cover | 1200×800 | [pxhere 7630](https://pxhere.com/en/photo/7630) | CC0 1.0 |
 | `photo-cover-skyline.webp` | Article / card cover | 1200×565 | [pxhere 285](https://pxhere.com/en/photo/285) | CC0 1.0 |
 | `photo-cover-bridge.webp` | Article / card cover | 1200×800 | [pxhere 172](https://pxhere.com/en/photo/172) | CC0 1.0 |
+
+## Video
+
+`motion.webm`: a silent 6 second colour gradient generated for this package (CC0, no source material). Only the
+Component Showcase uses it, to show a video background without an outside service.

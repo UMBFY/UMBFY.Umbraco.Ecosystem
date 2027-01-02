@@ -317,6 +317,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
         IDataType newsletterTarget = await EnsureNewsletterElementsAsync(dts, layoutAppearance, created, skipped, cancellationToken).ConfigureAwait(false);
         await EnsureHeroFormAsync(created, skipped, cancellationToken).ConfigureAwait(false);
+        await EnsureHeroSliderAsync(dts, created, skipped, cancellationToken).ConfigureAwait(false);
 
         // 3. Universal settings + variant pickers + icon pickers on existing components ---------
         foreach ((_, Guid settingsKey) in ComponentSettings)
@@ -358,6 +359,18 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 skipped,
                 cancellationToken)
             .ConfigureAwait(false);
+        IDataType cardBackground = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                SiteBuilderAliases.CardBackgroundDataTypeKey,
+                "UMBFY - Card Background",
+                Constants.PropertyEditors.Aliases.PlainJson,
+                PropertyEditorCatalog.BackgroundEditor,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                ValueStorageType.Ntext,
+                new Dictionary<string, object> { ["scope"] = "card" },
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
         foreach (Guid settingsKey in ComponentDesignSettingsKeys)
         {
             if (_contentTypes.Get(settingsKey) is not { } settings)
@@ -365,12 +378,22 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 continue;
             }
 
+            List<SchemaPropertyDefinition> designProps =
+            [
+                Prop(SiteBuilderAliases.ComponentDesign, "Design & Motion", componentDesign, "design", "Design & Motion", 0,
+                    DesignAndMotionHelp) with { LabelOnTop = true },
+            ];
+
+            // A Hero's Background paints its card already.
+            if (settingsKey != ComponentSchemaAliases.HeroSettingsKey)
+            {
+                designProps.Add(Prop(SiteBuilderAliases.CardBackground, "Card Background", cardBackground, "design", "Design & Motion", 1,
+                    CardBackgroundHelp) with { LabelOnTop = true });
+            }
+
             await EnsureMissingPropertiesAsync(
                     settings,
-                    [
-                        Prop(SiteBuilderAliases.ComponentDesign, "Design & Motion", componentDesign, "design", "Design & Motion", 0,
-                            DesignAndMotionHelp) with { LabelOnTop = true },
-                    ],
+                    [.. designProps],
                     cancellationToken)
                 .ConfigureAwait(false);
         }
@@ -580,6 +603,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
     internal static readonly IReadOnlyList<(Guid Key, string Name, string Description, string Icon)> FriendlyElements =
     [
         (ComponentSchemaAliases.HeroContentKey, "Hero", "Big opening banner: heading, short text, buttons and an optional image.", "icon-picture"),
+        (ComponentSchemaAliases.HeroSliderContentKey, "Hero Slider", HeroSliderDescription, "icon-pictures-alt-2"),
         (ComponentSchemaAliases.TextSectionContentKey, "Text", "Heading, formatted text and buttons.", "icon-article"),
         (ComponentSchemaAliases.ContentMediaContentKey, "Text + Image", "Text next to an image — choose image left or right.", "icon-split"),
         (ComponentSchemaAliases.FaqContentKey, "FAQ", "Questions and answers that open when clicked.", "icon-help-alt"),
@@ -671,6 +695,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (SiteBuilderAliases.MenuItemElementKey, "Menu Item"),
         (SiteBuilderAliases.MenuSubItemElementKey, "Menu Link"),
     ];
+
+    internal const string CardBackgroundHelp =
+        "Puts the content on a card with its own colour, gradient, image or video. Background and Section style then show around the card. Its shape and shadow are in Design & Motion.";
 
     /// <summary>Help of the section Design &amp; Motion editor; the editor itself says that Default follows the theme.</summary>
     internal const string DesignAndMotionHelp = "Panel style, borders, corners, shadow, spacing, an entrance animation and hover effects.";

@@ -45,6 +45,20 @@ public static class SectionSurfaceColours
     public static bool IsGenerated(string? value) =>
         value is not null && (value.StartsWith('#') || value.StartsWith("shade:", StringComparison.Ordinal));
 
+    /// <summary>
+    /// Whether the scheme generated for a hex background (<see cref="SchemeId"/> of <c>#1e3a8a</c>) is a dark one,
+    /// read from the colour in its id. False for every other id, whose darkness the built-in list decides.
+    /// </summary>
+    public static bool IsDarkLiteral(string? schemeId)
+    {
+        const string literal = Prefix + "literal-";
+        return schemeId is not null
+            && schemeId.StartsWith(literal, StringComparison.Ordinal)
+            && schemeId.Length == literal.Length + 6
+            && ColorMath.Normalize("#" + schemeId[literal.Length..]) is { } hex
+            && ColorMath.IsDark(hex);
+    }
+
     /// <summary>Only normalized values enter CSS; the reserved prefix is longer than any authored scheme id.</summary>
     public static string SchemeId(string value)
     {

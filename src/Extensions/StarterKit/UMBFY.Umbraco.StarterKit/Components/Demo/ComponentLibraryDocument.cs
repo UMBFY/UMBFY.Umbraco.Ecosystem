@@ -355,6 +355,28 @@ body { margin: 0; font-family: var(--umbfy-font-body, system-ui, sans-serif); ba
             return _foundation.RenderHero(hero);
         }
 
+        if (component.Id == StarterKitConstants.HeroSliderComponentId)
+        {
+            List<string> slides = [];
+            foreach (string style in new[] { "centered", "split-left", "background" })
+            {
+                HeroContent slide = new(
+                    $"Hero Slider · {variant.Name} · {slides.Count + 1}",
+                    Eyebrow: "Component library",
+                    Description: "Every slide is a full Hero.",
+                    MediaUrl: style == "centered" ? null : DemoSvg,
+                    MediaAlt: "Demo",
+                    Buttons: cta,
+                    HeadingLevel: 2);
+                (HeroRenderModel hero, _) = await _foundationRenderer
+                    .BuildHeroAsync(slide, style, ThemeConstants.DefaultSiteScopeId, cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
+                slides.Add(_foundation.RenderHero(hero));
+            }
+
+            return _foundation.RenderHeroSlider(new HeroSliderRenderModel(slides, null, variant.Id, theme, css));
+        }
+
         if (component.Id == StarterKitConstants.TextSectionComponentId)
         {
             string align = variant.Id == "centered" ? "center" : "start";
@@ -593,6 +615,7 @@ body { margin: 0; font-family: var(--umbfy-font-body, system-ui, sans-serif); ba
     private static IEnumerable<IComponentDescriptor> Catalog() =>
     [
         HeroComponent.Instance,
+        HeroSliderComponent.Instance,
         TextSectionComponent.Instance,
         FeatureGridComponent.Instance,
         CardGridComponent.Instance,

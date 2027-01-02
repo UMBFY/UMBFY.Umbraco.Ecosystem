@@ -35,6 +35,7 @@ public class CheckoutCompleteModel : PortalPageModel
     public async Task<IActionResult> OnGetAsync(
         Guid? checkoutSessionId,
         int? testCheckout,
+        Guid? installationId,
         CancellationToken cancellationToken)
     {
         IActionResult? gate = await EnsureOrganizationAsync(cancellationToken).ConfigureAwait(false);
@@ -56,37 +57,31 @@ public class CheckoutCompleteModel : PortalPageModel
             {
                 await _commerce.CompleteTestCheckoutAsync(OrganizationId, sessionId, cancellationToken)
                     .ConfigureAwait(false);
-                return RedirectToPage("/Subscriptions/Index", new { checkout = "success" });
+                Message = "Test checkout submitted. Review your confirmed plans and licences below.";
             }
             catch (PortalApiException ex)
             {
-                Message = ex.Message;
+                ErrorMessage = ex.Message;
                 return Page();
             }
         }
 
-        Message = "Checkout return received. Subscription activates after verified payment confirmation.";
+        Message ??= "Checkout return received. Access becomes available only after verified payment confirmation.";
 
         try
         {
             IReadOnlyList<PortalInstallationDto> installations = await _installations
                 .ListAsync(OrganizationId, cancellationToken)
                 .ConfigureAwait(false);
-            IReadOnlyList<PortalEntitlementDto> entitlements = await _commerce
-                .ListEntitlementsAsync(OrganizationId, cancellationToken)
-                .ConfigureAwait(false);
-
-            PortalEntitlementDto? activatable = entitlements.FirstOrDefault(e =>
-                e.Status is "Active" or "Grace" or "Trial"
-                && e.HasFreeCapacity);
-
-            if (installations.Count > 0 && activatable is not null)
+            // The return URL is navigation, not evidence of an entitlement or purchase.
+            // If checkout started on a site, only offer that site when it belongs to the active organization.
+            PortalInstallationDto? target = installations.FirstOrDefault(i => i.Id == installationId);
+            if (target is not null)
             {
-                ContinuationTitle = "Activate on a connected site";
-                ContinuationDescription =
-                    "You already have an Umbraco site connected. Activate your plan capacity to issue a license.";
-                ContinuationHref = $"/installations/{installations[0].Id:D}?tab=packages";
-                ContinuationCta = "Activate";
+                ContinuationTitle = "Return to your connected site";
+                ContinuationDescription = "Review its packages and activate any confirmed plan capacity.";
+                ContinuationHref = $"/installations/{target.Id:D}?tab=packages";
+                ContinuationCta = "View site packages";
             }
             else if (installations.Count > 0)
             {

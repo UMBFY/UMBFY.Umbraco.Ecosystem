@@ -38,6 +38,8 @@
     <p class="auth-footer muted">
         <a asp-page="/Account/ForgotPassword">Forgot password?</a>
         |
-        New here? <a asp-page="/Account/Register">Create an account</a>
+        New here? <a asp-page="/Account/Register" asp-route-returnUrl="@Model.ReturnUrl">Create an account</a>
+        |
+        <a asp-page="/Pricing/Index">See plans and pricing</a>
     </p>
 </div>

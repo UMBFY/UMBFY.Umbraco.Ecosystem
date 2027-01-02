@@ -7,6 +7,7 @@
  * - Visitors who ask their device for reduced motion get the still poster; they can still press play.
  * - On a website that asks for cookie consent the player waits: nothing is requested from YouTube or Vimeo until the
  *   visitor allows "Marketing" or presses play.
+ * - In a Hero Slider only the slide that shows plays; the others wait, and go on where they were.
  * Without JavaScript the player shows as the browser loads it.
  */
 (() => {
@@ -33,6 +34,9 @@
     const provider = src.includes("youtube") ? "youtube" : src.includes("vimeo") ? "vimeo" : null;
     let unmuted = false;
     let paused = reduceMotion || !loaded;
+    // A slide of a Hero Slider that does not show: held, without touching what the visitor chose.
+    const slide = hero.closest("[data-umbfy-hero-slider] .umbfy-hero-slider__slide");
+    let held = !!slide && !slide.hasAttribute("data-active");
 
     // ------------------------------------------------------------ provider commands
     const send = (message, origins) => {
@@ -49,7 +53,7 @@
     // ------------------------------------------------------------ player state → reveal
     const setPlaying = (playing) => {
       // A reduced-motion visitor keeps the poster even if the provider started before our pause arrived.
-      if (iframe) hero.classList.toggle("umbfy-hero--video-playing", playing && !paused);
+      if (iframe) hero.classList.toggle("umbfy-hero--video-playing", playing && !paused && !held);
     };
     let connect = () => {};
     if (iframe && provider) {
@@ -68,7 +72,7 @@
           if (data.event === "onReady") applyPlayback();
           const state = data.event === "onStateChange" ? data.info : data.info?.playerState;
           if (state === 1) setPlaying(true);
-          else if (state === 0 && startAt > 0 && !paused) {
+          else if (state === 0 && startAt > 0 && !paused && !held) {
             // Loop from the chosen start time, not from 0:00.
             youtube("seekTo", [startAt, true]);
             youtube("playVideo");
@@ -100,17 +104,18 @@
 
     // ------------------------------------------------------------ pause / play
     const applyPlayback = () => {
-      if (!loaded && !paused) {
+      const still = paused || held;
+      if (!loaded && !still) {
         loaded = true;
         iframe.src = waitingSrc;
         connect();
       }
       if (video instanceof HTMLVideoElement) {
-        if (paused) video.pause();
+        if (still) video.pause();
         else void video.play().catch(() => {});
       }
-      if (provider === "youtube") youtube(paused ? "pauseVideo" : "playVideo");
-      if (provider === "vimeo") vimeo(paused ? "pause" : "play");
+      if (provider === "youtube") youtube(still ? "pauseVideo" : "playVideo");
+      if (provider === "vimeo") vimeo(still ? "pause" : "play");
       if (pause) {
         const text = paused ? (texts.playVideo ?? "Play video") : (texts.pauseVideo ?? "Pause video");
         pause.setAttribute("aria-pressed", paused ? "true" : "false");
@@ -148,6 +153,10 @@
       // Consent starts the video as it would have started without the question; reduced motion still waits for play.
       if (loaded || reduceMotion || !event.detail?.marketing) return;
       paused = false;
+      applyPlayback();
+    });
+    hero.addEventListener("umbfy:slide", (event) => {
+      held = !event.detail?.active;
       applyPlayback();
     });
     pause?.addEventListener("click", () => {

@@ -562,6 +562,7 @@ export class UmbfyHubPackageDetailElement extends UmbLitElement {
 
   static override styles = css`
     :host {
+      container-type: inline-size;
       display: block;
     }
 
@@ -666,7 +667,7 @@ export class UmbfyHubPackageDetailElement extends UmbLitElement {
       padding: var(--uui-size-space-2);
     }
 
-    @media (max-width: 720px) {
+    @container (max-width: 45rem) {
       .facts {
         grid-template-columns: 1fr;
       }

@@ -66,7 +66,7 @@ public class DetailsModel : PortalPageModel
             // Free first, then from cheap to expensive; plans without a price ("Custom") last.
             Plans = (await _catalog.ListPlansAsync(id, cancellationToken).ConfigureAwait(false))
                 .OrderByDescending(p => p.IsFree)
-                .ThenBy(p => p.Prices.Count == 0 ? long.MaxValue : p.Prices.Min(x => x.AmountMinorUnits))
+                .ThenBy(p => p.CheckoutPrices.Count == 0 ? long.MaxValue : p.CheckoutPrices.Min(x => x.AmountMinorUnits))
                 .ToList();
             Subscriptions = await _commerce.ListSubscriptionsAsync(OrganizationId, cancellationToken)
                 .ConfigureAwait(false);
@@ -97,12 +97,27 @@ public class DetailsModel : PortalPageModel
             return gate;
         }
 
+        if (HasError)
+        {
+            return Page();
+        }
+
         string baseUrl = $"{Request.Scheme}://{Request.Host}";
         string successUrl = $"{baseUrl}/subscriptions/checkout-complete";
         string cancelUrl = $"{baseUrl}/products/{productId:D}";
 
         try
         {
+            PortalPlanDto? selected = (await _catalog.ListPlansAsync(productId, cancellationToken).ConfigureAwait(false))
+                .FirstOrDefault(p => p.Id == planId);
+            PortalPriceDto? price = selected?.Prices.FirstOrDefault(p => p.Id == priceId);
+            if (selected is null || price is null || !selected.CanCheckout || (startTrial && !selected.CanStartTrial)
+                || (selected.IsPerpetualPurchase && (price.BillingInterval != "None" || price.AmountMinorUnits <= 0)))
+            {
+                ErrorMessage = "The selected plan or price is not available for this checkout.";
+                return await OnGetAsync(productId, cancellationToken).ConfigureAwait(false);
+            }
+
             PortalCheckoutResultDto? result = await _commerce.CreateCheckoutAsync(
                     OrganizationId,
                     planId,
@@ -118,14 +133,15 @@ public class DetailsModel : PortalPageModel
                 return await OnGetAsync(productId, cancellationToken).ConfigureAwait(false);
             }
 
-            if (result.TrialStarted || string.IsNullOrWhiteSpace(result.CheckoutUrl))
+            if (result.TrialStarted)
             {
                 return RedirectToPage("/Subscriptions/Index", new { trialStarted = 1 });
             }
 
-            if (result.CheckoutUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(result.CheckoutUrl))
             {
-                return Redirect(result.CheckoutUrl);
+                ErrorMessage = "Checkout did not return a payment page. Review your plans before trying again.";
+                return await OnGetAsync(productId, cancellationToken).ConfigureAwait(false);
             }
 
             return Redirect(result.CheckoutUrl);
@@ -202,7 +218,7 @@ public class DetailsModel : PortalPageModel
             }
         }
 
-        if (hasSubscription || Entitlements.Any(e => e.ProductId == Product.Id && !e.IsFreePlan))
+        if (hasSubscription || Entitlements.Any(e => e.ProductId == Product.Id && !e.IsFreePlan && e.IsActive))
         {
             PrimaryAction = "Manage";
             return;

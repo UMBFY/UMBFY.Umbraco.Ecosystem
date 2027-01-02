@@ -106,12 +106,18 @@ public static class StarterMediaFiles
 {
     public const string VectorMediaType = "umbracoMediaVectorGraphics";
     public const string ImageMediaType = "Image";
+    public const string VideoMediaType = "umbracoMediaVideo";
 
     public static bool IsPhoto(string template) =>
         template.EndsWith(".webp", StringComparison.OrdinalIgnoreCase)
-        || template.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase);
+        || template.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
+        || IsVideo(template);
 
-    public static string MediaType(string template) => IsPhoto(template) ? ImageMediaType : VectorMediaType;
+    /// <summary>The Component Showcase's background clip: installed as it is, like a photo, as an Umbraco video.</summary>
+    public static bool IsVideo(string template) => template.EndsWith(".webm", StringComparison.OrdinalIgnoreCase);
+
+    public static string MediaType(string template) =>
+        IsVideo(template) ? VideoMediaType : IsPhoto(template) ? ImageMediaType : VectorMediaType;
 
     /// <summary>The stored file name: the blueprint ref with the template's own extension.</summary>
     public static string FileName(string reference, string template) =>

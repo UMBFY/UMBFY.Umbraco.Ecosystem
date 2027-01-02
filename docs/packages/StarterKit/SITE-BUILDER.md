@@ -114,15 +114,22 @@ Sites rendering with Umbraco's own `GetBlockGridHtmlAsync()` also work: the pack
    `Views/Partials/Umbfy/Components/Hero/SplitLeft.cshtml` (one variant) or
    `Views/Partials/Umbfy/Components/FeatureGrid/Default.cshtml` (all variants). The model type is
    declared at the top of each packaged view.
-4. **Shared heading / buttons.** Prefer overriding
-   `Views/Partials/Umbfy/Shared/_Heading.cshtml` or `_Buttons.cshtml` when you want one change to
-   apply to every block that uses the `umbfyBlockHeading` / `umbfyBlockActions` compositions.
-   Packaged component views call `HeadingMarkup` / `IFoundationMarkupRenderer` so eyebrow, weight
-   and line stay consistent on Hero, Text Section and marketing sections.
+4. **Shared heading / buttons.** These have no Razor partial to override: the block heading and buttons
+   (the `umbfyBlockHeading` / `umbfyBlockActions` compositions) are rendered in code by `HeadingMarkup` and
+   `IFoundationMarkupRenderer`, so eyebrow, weight and line stay consistent on Hero, Text Section and the
+   marketing sections. To change them everywhere, use the theme's **Headings** and **Buttons** tabs, or CSS
+   on `.umbfy-heading`, `.umbfy-eyebrow` and `.umbfy-btn`. The old `Views/Partials/Umbfy/Shared/_Heading.cshtml`
+   and `_Buttons.cshtml` were never looked up and were removed; a site file at those paths is ignored. The same
+   holds for `Views/Partials/Umbfy/Components/Header/*` and `Footer/*`: the header and footer render in code,
+   so use the Header and Footer Builders or the theme.
 5. **Layout.** Copy `Views/Umbfy/Layout.cshtml` / `Page.cshtml`, or assign your own template to the
    document type (the controller then uses it).
+6. **A layout of your own.** To add a choice beside the packaged layouts instead of replacing one, register a
+   custom layout: see [CUSTOM-LAYOUTS.md](CUSTOM-LAYOUTS.md). Unlike an override, it keeps receiving the
+   packaged layouts' fixes.
 
-View existence is cached per process: restart the site after adding an override.
+View existence is cached per process: restart the site after adding an override. The step-by-step version of this
+section for site developers is on docs.umbfy.com (Starter Kit, Customise CSS and Views).
 
 > **Settings are drawn, not listed.** Every component setting whose values differ visually uses the Visual
 > Choice editor (`Umbfy.StarterKit.PropertyEditorUi.VisualChoice`): the editor draws each option and names the

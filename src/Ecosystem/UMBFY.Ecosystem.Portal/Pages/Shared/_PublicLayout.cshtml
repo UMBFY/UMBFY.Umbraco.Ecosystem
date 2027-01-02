@@ -1,0 +1,56 @@
+@{
+    bool signedIn = User.Identity?.IsAuthenticated == true;
+}
+<!DOCTYPE html>
+<html lang="en" data-app="portal">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] | UMBFY</title>
+    <meta name="description" content="UMBFY packages for Umbraco: plans, prices and free licences." />
+    <link rel="icon" href="~/_content/UMBFY.Ecosystem.Ui/brand/favicon.svg" type="image/svg+xml" />
+    <script src="~/_content/UMBFY.Ecosystem.Ui/js/umbfy-theme.js" asp-append-version="true"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/_content/UMBFY.Ecosystem.Ui/css/umbfy-ui.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="public-body">
+    <a class="ui-skip-link" href="#main">Skip to content</a>
+    <header class="public-topbar">
+        <a asp-page="/Pricing/Index" class="ui-brand">
+            <span class="ui-brand-logo"><ui-brand-mark /></span>
+            <span class="ui-brand-text">
+                <span class="ui-brand-name">UMBFY</span>
+                <span class="ui-brand-sub">Packages for Umbraco</span>
+            </span>
+        </a>
+        <nav class="public-nav" aria-label="Account">
+            <button type="button" class="ui-icon-btn" data-theme-toggle aria-label="Theme">
+                <ui-icon name="monitor" class="theme-system" />
+                <ui-icon name="sun" class="theme-light" />
+                <ui-icon name="moon" class="theme-dark" />
+            </button>
+            @if (signedIn)
+            {
+                <a class="btn btn-primary" asp-page="/Dashboard/Index">Go to portal</a>
+            }
+            else
+            {
+                <a class="btn btn-ghost" asp-page="/Account/Login">Sign in</a>
+                <a class="btn btn-primary" asp-page="/Account/Register">Create account</a>
+            }
+        </nav>
+    </header>
+    <main id="main" class="public-main">
+        @RenderBody()
+    </main>
+    <footer class="public-foot">
+        <span>&copy; @DateTime.UtcNow.Year UMBFY</span>
+        <a href="https://umbfy.com/">umbfy.com</a>
+        <a href="https://docs.umbfy.com">Documentation</a>
+    </footer>
+    <script src="~/_content/UMBFY.Ecosystem.Ui/js/umbfy-ui.js" asp-append-version="true"></script>
+</body>
+</html>

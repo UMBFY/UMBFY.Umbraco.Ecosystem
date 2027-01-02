@@ -236,6 +236,10 @@ public interface IAdminApiClient
 
     Task<AdminFinanceOverviewDto?> GetFinanceOverviewAsync(CancellationToken cancellationToken = default);
 
+    Task<PurchasePageDto?> ListFinancePurchasesAsync(int skip, int take, CancellationToken cancellationToken = default);
+
+    Task<AdminPurchaseDetailDto?> GetFinancePurchaseAsync(Guid id, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<AdminInvoiceSummaryDto>> ListFinanceInvoicesAsync(
         string? status,
         int skip,
@@ -763,6 +767,13 @@ public sealed class AdminApiClient : IAdminApiClient
 
     public Task<AdminFinanceOverviewDto?> GetFinanceOverviewAsync(CancellationToken cancellationToken = default) =>
         GetAsync<AdminFinanceOverviewDto>("api/admin/v1/finance/overview", cancellationToken);
+
+    public Task<PurchasePageDto?> ListFinancePurchasesAsync(int skip, int take,
+        CancellationToken cancellationToken = default) =>
+        GetAsync<PurchasePageDto>($"api/admin/v1/finance/purchases?skip={skip}&take={take}", cancellationToken);
+
+    public Task<AdminPurchaseDetailDto?> GetFinancePurchaseAsync(Guid id, CancellationToken cancellationToken = default) =>
+        GetAsync<AdminPurchaseDetailDto>($"api/admin/v1/finance/purchases/{id:D}", cancellationToken);
 
     public Task<IReadOnlyList<AdminInvoiceSummaryDto>> ListFinanceInvoicesAsync(
         string? status,

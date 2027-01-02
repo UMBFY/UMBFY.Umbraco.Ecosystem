@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { describeSchemaStatus, runSchemaUpgrade, splitList, type SchemaUpgradeStatus } from "./starter-sites.api.js";
+import { confirmDelete, describeSchemaStatus, fetchDeleteImpact, runSchemaUpgrade, splitList, type SchemaUpgradeStatus } from "./starter-sites.api.js";
 
 describe("splitList", () => {
   it("splits domains on commas, spaces, semicolons and new lines", () => {
@@ -78,5 +78,30 @@ describe("runSchemaUpgrade", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 403 })));
     const run = await runSchemaUpgrade(config as never);
     expect(run.notes[0]).toContain("Only administrators");
+  });
+});
+
+describe("deleting with Content Guard installed", () => {
+  const config = async () => ({ base: "", token: "t" }) as never;
+  const answer = (body: unknown, status = 200) => vi.fn(async () => new Response(JSON.stringify(body), { status }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("reports the links a person must confirm, and asks Content Guard rather than the Starter Kit", async () => {
+    const fetched = answer({ anyBlocked: false, anyRequiresConfirmation: true, targets: [{ fingerprint: "f", visibleDependencyTotal: 3 }] });
+    vi.stubGlobal("fetch", fetched);
+    expect(await fetchDeleteImpact(config, "k")).toEqual({ blocked: false, links: 3, fingerprint: "f" });
+    expect(String((fetched.mock.calls as unknown[][])[0]![0])).toContain("/umbfy/content-guard/safe-delete/evaluate");
+  });
+
+  it("has nothing to confirm when nothing links there, or Content Guard is not installed", async () => {
+    vi.stubGlobal("fetch", answer({ anyBlocked: false, anyRequiresConfirmation: false, targets: [{ fingerprint: "f", visibleDependencyTotal: 0 }] }));
+    expect(await fetchDeleteImpact(config, "k")).toBeNull();
+    vi.stubGlobal("fetch", answer({}, 404));
+    expect(await fetchDeleteImpact(config, "k")).toBeNull();
+  });
+
+  it("does not count a stale confirmation as given", async () => {
+    vi.stubGlobal("fetch", answer({ confirmed: false }, 409));
+    expect(await confirmDelete(config, "k", "old")).toBe(false);
   });
 });

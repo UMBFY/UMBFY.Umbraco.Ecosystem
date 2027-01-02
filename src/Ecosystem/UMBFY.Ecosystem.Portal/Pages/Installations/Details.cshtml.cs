@@ -131,7 +131,7 @@ public class DetailsModel : PortalPageModel
 
             // A plan with no active price cannot be checked out, so offering it would only produce a
             // failure after the click.
-            List<PortalPlanDto> sellable = plans.Where(p => p.Prices.Count > 0).ToList();
+            List<PortalPlanDto> sellable = plans.Where(p => p.CanCheckout).ToList();
             if (sellable.Count == 0)
             {
                 continue;
@@ -171,7 +171,13 @@ public class DetailsModel : PortalPageModel
         }
 
         string baseUrl = $"{Request.Scheme}://{Request.Host}";
+        if (HasError)
+        {
+            return Page();
+        }
+
         string here = $"{baseUrl}/installations/{Id:D}?tab=packages";
+        string success = $"{baseUrl}/subscriptions/checkout-complete?installationId={Id:D}";
 
         try
         {
@@ -181,7 +187,7 @@ public class DetailsModel : PortalPageModel
                     planId,
                     priceId,
                     startTrial: false,
-                    successUrl: here,
+                    successUrl: success,
                     cancelUrl: here,
                     cancellationToken)
                 .ConfigureAwait(false);
@@ -189,6 +195,10 @@ public class DetailsModel : PortalPageModel
             if (result is null)
             {
                 ErrorMessage = "Checkout could not be started.";
+            }
+            else if (result.PurchaseId is not null && string.IsNullOrWhiteSpace(result.CheckoutUrl))
+            {
+                ErrorMessage = "Checkout did not return a payment page. Review your plans before trying again.";
             }
             else if (result.TrialStarted || string.IsNullOrWhiteSpace(result.CheckoutUrl))
             {
@@ -307,10 +317,10 @@ public sealed record PackagePurchaseOption(
 
     /// <summary>The lowest price across every sellable plan, for the "from" hint on the card.</summary>
     public PortalPriceDto? CheapestPrice => Plans
-        .SelectMany(p => p.Prices)
+        .SelectMany(p => p.CheckoutPrices)
         .OrderBy(p => p.AmountMinorUnits)
         .FirstOrDefault();
 
     private static long CheapestMinorUnits(PortalPlanDto plan) =>
-        plan.Prices.Count == 0 ? long.MaxValue : plan.Prices.Min(p => p.AmountMinorUnits);
+        plan.CheckoutPrices.Count == 0 ? long.MaxValue : plan.CheckoutPrices.Min(p => p.AmountMinorUnits);
 }

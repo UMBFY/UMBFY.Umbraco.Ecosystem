@@ -56,6 +56,7 @@ public static class UmbfyFeatureCatalog
         new(KitKey("blank"), "Blank website", GroupBasics, "The blank starter site.", true, []),
 
         // Blocks: sold per plan.
+        Block(StarterKitConstants.HeroSliderComponentId, "Hero Slider", ComponentSchemaAliases.HeroSliderContent),
         Block(StarterKitConstants.FeatureGridComponentId, "Feature Grid", ComponentSchemaAliases.FeatureGridContent),
         Block(StarterKitConstants.CardGridComponentId, "Card Grid", ComponentSchemaAliases.CardGridContent),
         Block(StarterKitConstants.ContentMediaComponentId, "Content + Media", ComponentSchemaAliases.ContentMediaContent),

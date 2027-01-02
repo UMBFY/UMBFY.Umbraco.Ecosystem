@@ -33,6 +33,22 @@ public sealed class PortalSmokeTests : IClassFixture<PortalWebApplicationFactory
     }
 
     [Fact]
+    public async Task Pricing_page_renders_without_signing_in()
+    {
+        HttpClient client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+        });
+
+        // No API runs in this test: the page must still render (with its "can't be loaded" notice), never redirect to login.
+        using HttpResponseMessage response = await client.GetAsync("/pricing");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        string html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("Plans and pricing", html, StringComparison.Ordinal);
+        Assert.Contains("/account/register", html, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task Unauthorized_dashboard_redirects_to_login()
     {
         HttpClient client = _factory.CreateClient(new WebApplicationFactoryClientOptions
@@ -75,7 +91,7 @@ public sealed class PortalSmokeTests : IClassFixture<PortalWebApplicationFactory
     }
 
     [Fact]
-    public async Task Root_anonymous_redirects_to_login()
+    public async Task Root_anonymous_redirects_to_pricing()
     {
         HttpClient client = _factory.CreateClient(new WebApplicationFactoryClientOptions
         {
@@ -85,6 +101,6 @@ public sealed class PortalSmokeTests : IClassFixture<PortalWebApplicationFactory
         using HttpResponseMessage response = await client.GetAsync("/");
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.NotNull(response.Headers.Location);
-        Assert.Contains("/Account/Login", response.Headers.Location!.OriginalString, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("/pricing", response.Headers.Location!.OriginalString, StringComparison.OrdinalIgnoreCase);
     }
 }

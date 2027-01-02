@@ -2,6 +2,7 @@ import { html, css, nothing, customElement, property, state } from "@umbraco-cms
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import "@umbraco-cms/backoffice/media";
 import type { UmbInputMediaElement } from "@umbraco-cms/backoffice/media";
+import type { UmbPropertyEditorConfigCollection } from "@umbraco-cms/backoffice/property-editor";
 import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
 import { SCHEMA_VERSION, type BackgroundKind, type BackgroundStyleValue } from "../shared/contracts.js";
 import { normalizeValue, withSchemaVersion } from "../shared/base-editor.js";
@@ -11,7 +12,7 @@ import { consumeDesignPalette, contrastLabel } from "../shared/design-palette.js
 import { contrastRatio, type DesignPalette, type DesignScheme } from "../api/design.api.js";
 import { backgroundSummary, previewBackground, schemeById } from "../shared/background.js";
 import { fitLabel, normalizePlacement, PLACEMENT_ANCHORS } from "../shared/background-placement.js";
-import { BACKGROUND_REPEATS, backgroundKindChoices, GRADIENT_DIRECTIONS, OVERLAY_STOPS, imageReadability, overlayText, showsContentOverlay } from "../shared/background-choices.js";
+import { BACKGROUND_REPEATS, backgroundKindChoices, CARD_BACKGROUND_KINDS, GRADIENT_DIRECTIONS, OVERLAY_STOPS, imageReadability, inheritDetail, overlayText, showsContentOverlay } from "../shared/background-choices.js";
 import { controlStyles, optionGrid, segmented, stopSlider, swatchPicker } from "../shared/visual-controls.js";
 import { UMB_BLOCK_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/block";
 
@@ -42,6 +43,13 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
   @state() private _palette?: DesignPalette;
   /** Element type of the block's content (in a block's settings), to know whether it is a Hero. */
   @state() private _contentTypeKey?: string;
+  /** `scope: "card"` on the data type: the background of the block's card, not of the band around it. */
+  @state() private _card = false;
+
+  @property({ attribute: false })
+  public set config(config: UmbPropertyEditorConfigCollection | undefined) {
+    this._card = config?.getValueByAlias<string>("scope") === "card";
+  }
 
   constructor() {
     super();
@@ -219,29 +227,35 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
     const v = this._value;
     const kind = (v.kind ?? "inherit") as BackgroundKind;
     const scheme = schemeById(this.#schemes(), v.schemeId ?? (kind === "gradient" ? v.gradient?.from : undefined));
-    const options = backgroundKindChoices(kind).map((k) => ({ ...k, visual: this.#kindVisual(k.value) }));
+    const options = (this._card ? [...CARD_BACKGROUND_KINDS] : backgroundKindChoices(kind)).map((k) => ({ ...k, visual: this.#kindVisual(k.value) }));
     if (kind === "semantic") options.push({ value: "semantic" as never, label: "Theme colour", help: "Older setting", visual: this.#kindVisual("scheme") });
 
     return html`
       <div class="sk-editor">
         <div class="sk-status">
           <span class="sk-badge">${backgroundSummary(v, this.#schemes())}</span>
-          ${kind === "inherit" ? nothing : html`<button type="button" class="sk-btn" ?disabled=${this.readonly} @click=${() => this.#setKind("inherit")}>Reset to theme</button>`}
+          ${kind === "inherit" ? nothing : html`<button type="button" class="sk-btn" ?disabled=${this.readonly} @click=${() => this.#setKind("inherit")}>${this._card ? "Remove" : "Reset to theme"}</button>`}
         </div>
 
         <fieldset class="bg-group" ?disabled=${this.readonly}>
           ${optionGrid({
-            label: "Background",
+            label: this._card ? "Card background" : "Background",
             hideLabel: true,
             value: kind === "inherit" ? null : kind,
             options,
-            inherit: { label: "Theme", detail: "Page background", visual: this.#kindVisual("inherit") },
+            inherit: {
+              label: this._card ? "None" : "Theme",
+              detail: this._card ? "The panel chosen in Design & Motion" : inheritDetail(this._contentTypeKey),
+              visual: this.#kindVisual("inherit"),
+            },
             layout: "tiles",
             onChange: (value) => this.#setKind((value ?? "inherit") as BackgroundKind),
           })}
           <span class="sk-help">
-            ${["scheme", "gradient", "transparent", "custom", "semantic"].includes(kind)
-              ? "This block uses an older colour background, which still works. Colours now come from Settings › Section style: pick one there and choose Theme, Image or Video here."
+            ${this._card
+              ? "Text, links and buttons follow this background. Background and Section style show around the card."
+              : ["scheme", "gradient", "transparent", "custom", "semantic"].includes(kind)
+              ? "This block uses an older colour background, which still works. A Section style with colours of its own (Settings › Section style) now replaces it on the website; choose Theme here to remove it."
               : "Colours come from Settings › Section style. Add a photo or a video behind the text here."}
           </span>
 
@@ -312,7 +326,7 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
                 <p class="sk-help">This older setting keeps working. For matching text, link and border colours, choose a Section style instead.</p>`
             : nothing}
 
-          ${showsContentOverlay(v, this._contentTypeKey)
+          ${!this._card && showsContentOverlay(v, this._contentTypeKey)
             ? html`<details class="sk-field sk-details" ?open=${(v.overlayOpacity ?? 0) > 0}>
                   <summary>Overlay on the Hero's photo or video</summary>
                   <span class="sk-help">For a photo or video set in Content › Media. It sits between the media and the text.</span>
@@ -364,8 +378,8 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
     const light = contrastRatio("#FFFFFF", colour);
     const best = Math.max(dark, light);
     return html`<p class=${best >= 4.5 ? "sk-help" : "sk-warning"} role="status">
-      Text is not adjusted for custom colours. Best text: ${dark >= light ? "dark" : "white"} (${contrastLabel(best)}).
-      ${best >= 4.5 ? "" : "No text colour reaches 4.5:1 on this colour."} A colour scheme does this for you.
+      The text on this colour is ${dark >= light ? "dark" : "light"} (${contrastLabel(best)}).
+      ${best >= 4.5 ? "" : "No text colour reaches 4.5:1 on it: pick a darker or lighter one."}
     </p>`;
   }
 

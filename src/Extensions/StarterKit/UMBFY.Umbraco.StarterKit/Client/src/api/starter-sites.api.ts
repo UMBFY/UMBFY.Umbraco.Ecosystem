@@ -4,6 +4,7 @@ import {
   starterKitFetchRaw,
   type StarterKitAuthConfigProvider,
 } from "./starter-kit.api.js";
+import { STARTER_KIT_API_BASE_PATH } from "../constants.js";
 
 export interface StarterSiteSummary {
   id: string;
@@ -274,6 +275,56 @@ export interface ShowcaseStatus {
   version?: string | null;
   /** Pages an earlier generator made: their content is the customer's, so they are never rewritten. */
   outdatedPages?: number;
+  /** The showcase's own index page. */
+  rootKey?: string | null;
+}
+
+/** What Content Guard's Safe Delete says about deleting one page. Null: not installed, off, or nothing to confirm. */
+export interface DeleteImpact {
+  blocked: boolean;
+  /** Links to the page from other content, as far as this user may see them. */
+  links: number;
+  fingerprint: string;
+}
+
+const SAFE_DELETE_PATH = `${STARTER_KIT_API_BASE_PATH.replace(/starter-kit$/, "content-guard")}/safe-delete`;
+
+async function safeDelete(getConfig: StarterKitAuthConfigProvider, action: string, body: unknown): Promise<Response> {
+  const config = await getConfig();
+  const token = typeof config.token === "function" ? await config.token() : config.token;
+  return fetch(`${config.base ?? ""}${SAFE_DELETE_PATH}/${action}`, {
+    method: "POST",
+    credentials: config.credentials ?? "include",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+/** Asks Content Guard, when it is installed, what depends on a page that is about to be deleted. */
+export async function fetchDeleteImpact(getConfig: StarterKitAuthConfigProvider, targetKey: string): Promise<DeleteImpact | null> {
+  try {
+    const response = await safeDelete(getConfig, "evaluate", { targets: [{ targetKey, targetKind: "content" }] });
+    if (!response.ok) return null;
+    const result = (await response.json()) as {
+      anyBlocked: boolean;
+      anyRequiresConfirmation: boolean;
+      targets: { fingerprint: string; visibleDependencyTotal: number }[];
+    };
+    const target = result.targets?.[0];
+    if (!target || (!result.anyBlocked && !result.anyRequiresConfirmation)) return null;
+    return { blocked: result.anyBlocked, links: target.visibleDependencyTotal, fingerprint: target.fingerprint };
+  } catch {
+    return null;
+  }
+}
+
+/** Tells Content Guard the person has seen the impact and chose to delete. False when it changed in the meantime. */
+export async function confirmDelete(getConfig: StarterKitAuthConfigProvider, targetKey: string, fingerprint: string): Promise<boolean> {
+  try {
+    return (await safeDelete(getConfig, "confirm", { targetKey, targetKind: "content", fingerprint })).ok;
+  } catch {
+    return false;
+  }
 }
 
 export interface ShowcaseInstallResult {

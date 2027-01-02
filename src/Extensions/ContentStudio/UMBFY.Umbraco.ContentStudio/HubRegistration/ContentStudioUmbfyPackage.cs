@@ -13,7 +13,8 @@ public sealed class ContentStudioUmbfyPackage : IUmbfyPackage
 
     public string Version => UmbfyPackageVersion.FromType(typeof(ContentStudioUmbfyPackage));
 
-    public string? Icon => null;
+    /// <summary>The UMBFY brand package icon (tools/package-icons), shown on the Hub's Packages page.</summary>
+    public string? Icon => ContentStudioConstants.StaticAssetsPath + "assets/package-icon.svg";
 
     public string? DocumentationUrl => "https://www.umbfy.com";
 
