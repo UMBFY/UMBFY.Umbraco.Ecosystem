@@ -64,6 +64,12 @@ The existing browser workflow now exercises published **project-reference** Kest
 
 Review the four job results and `summary/inqivo-deployment-results.json` from the same commit. Fixture keys, DB and credential file must stay outside the uploaded evidence. The existing [migration matrix](RELEASE-READINESS.md#inq-09b--multi-node-host-validation) covers SQLite/SQL Server and two independent processes; it is a separate check.
 
+The separate [INQ-09E.2 internal packaged-host matrix](INTERNAL-PACKAGE.md) rehearses
+schema and synthetic row preservation across restart, uninstall, reinstall and database
+backup/restore into a fresh destination, on SQLite and an owned SQL Server 2022 container.
+Review current CI; this does not verify a production backup, restored protected form token,
+IIS or a real multi-node deployment.
+
 ### Manual acceptance record (still required)
 
 In an isolated production-like environment, record commit/build, channel, operating system, hosting model/runtime, database provider, date and operator. Use synthetic data. Each item is pass/fail/not run with evidence; no green inference from CI.
