@@ -45,7 +45,7 @@ A 404 means never published. Compare each against the `<Version>` in its `.cspro
 | 4 | Collaboration | `Collaboration/v1.1.0` | |
 | 5 | Media Order | `MediaOrder/v2.0.0` | 0.1.1 → 2.0.0 is a large jump; see below |
 | — | Site Transfer | — | Release candidate. Do not GA yet |
-| 6 | Starter Kit | `StarterKit/v1.0.0-rc.5` | Needs **Shared 1.2.0** (`Shared/v1.2.0`) and **Hub 1.1.1** (`Hub/v1.1.1`) public first: its nuspec asks for `[1.2.0,2.0.0)` and `[1.1.1,2.0.0)`. Both are on nuget.org already. Package checks for 1.0.0-rc.4 below. (rc.1, rc.2 and rc.3 are on nuget.org as pre-releases; rc.4 carries the fixes from the every-option visual pass) |
+| 6 | Starter Kit | `StarterKit/v1.0.0-rc.6` | Needs **Shared 1.2.0** (`Shared/v1.2.0`) and **Hub 1.1.1** (`Hub/v1.1.1`) public first: its nuspec asks for `[1.2.0,2.0.0)` and `[1.1.1,2.0.0)`. Both are on nuget.org already. Package checks for 1.0.0-rc.4 below. (rc.1, rc.2 and rc.3 are on nuget.org as pre-releases; rc.4 carries the fixes from the every-option visual pass) |
 
 > **Open before the first publication:** the licence each package ships under. An MIT grant on a published
 > version cannot be withdrawn for that version, and three packages gate paid features from inside MIT-licensed
@@ -102,6 +102,10 @@ minute or two; `Validate-ReleaseDependencies.ps1` reads the live feed, so going 
   support reports and usage statistics, so it is contacted by every installation. It degrades
   gracefully, but a dead endpoint is a poor first impression.
 - The release is cut from `main` (the workflow filter is a tag on `main`).
+
+### Starter Kit 1.0.0-rc.6, 2027-01-02 (`release/starterkit-1.0.0-rc.6`)
+
+The last release candidate before 1.0.0: rc.5 with the Hero Slider and Card Background (PR 674), Section style precedence (PR 649, ADR-0034), the brand package icon (PRs 659 and 661) and the Design & Motion, Hero background and readability fixes. Schema stamp v63 to v66, additive. Release notes: `src/Extensions/StarterKit/docs/RELEASE-NOTES-v1.0.0-rc.6.md`.
 
 ### Starter Kit 1.0.0-rc.5, 2026-12-30 (`release/starterkit-1.0.0-rc.5`)
 

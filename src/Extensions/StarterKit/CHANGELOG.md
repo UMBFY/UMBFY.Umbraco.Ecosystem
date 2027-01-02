@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 1.0.0-rc.6
+
+Sixth and last V1 release candidate. Same requirements as rc.5: UMBFY.Umbraco.Shared 1.2.0, UMBFY.Umbraco.Hub 1.1.1,
+Umbraco 17 or 18. Install it over rc.5 or any earlier version. It adds the Hero Slider, Card Background and the
+showcase's every-option pages, makes every Design & Motion option act on the components that have it, and gives a
+picked Section style's colours and buttons precedence over the older block colour (ADR-0034). The schema upgrade is
+additive (stamp `starter-kit-site-builder-v66`): new element types, data types and one property; nothing deleted.
+
+### Changed
+
+- **Package icon.** The NuGet icon and the icon on the Hub's Packages page are the UMBFY brand icon (a page built
+  from blocks, in the UMBFY ring). Hub 1.1.1 still shows the initials on its pages; the icon shows from Hub 1.2.
+
 ### Added
 
 - **Hero Slider block.** Up to six heroes in one place, shown one at a time. Five styles: Slide, Fade, Thumbnails,
