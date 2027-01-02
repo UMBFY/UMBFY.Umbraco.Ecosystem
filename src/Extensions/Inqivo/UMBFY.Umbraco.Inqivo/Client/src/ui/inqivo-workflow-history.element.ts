@@ -134,7 +134,7 @@ export class InqivoWorkflowHistoryElement extends UmbLitElement {
     const busy = this._loading || this._modalOpen;
     const pages = Math.max(1, Math.ceil(this._total / EXECUTION_PAGE_SIZE));
     return html`<section data-testid="inqivo-workflow-history" aria-label="Workflow execution history">
-      <header><div><h2>Execution history</h2><p class="muted">Read-only records for this form. Delivery status is shown per execution.</p></div>
+      <header><div><h2>Execution history</h2><p class="muted">Read-only records for this form allowed by the current licence. Delivery status is shown per execution.</p></div>
         <uui-button label="Refresh execution history" look="secondary" ?disabled=${busy} @click=${() => void this.#load(this._page)}>Refresh</uui-button>
       </header>
       ${this._error ? html`<p role="alert" class="alert">${this._error}</p>` : nothing}

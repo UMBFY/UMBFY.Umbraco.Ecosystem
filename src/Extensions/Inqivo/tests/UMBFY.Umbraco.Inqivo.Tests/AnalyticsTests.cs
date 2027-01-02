@@ -93,6 +93,18 @@ public sealed class AnalyticsTests
             PackageId = InqivoConstants.PackageId,
             State = UmbfyLicenseState.Active,
             IsUsable = true,
+            Capabilities = [InqivoFeatures.Analytics, InqivoFeatures.AdvancedWorkflows, InqivoFeatures.Crm],
+        }, DateTimeOffset.UtcNow);
+        var partial = Assert.IsType<AnalyticsSnapshot>((await analytics.ReadAsync(root, range, default)).Value);
+        Assert.NotNull(partial.Leads);
+        Assert.Null(partial.Workflows);
+        Assert.DoesNotContain("workflows", store.Calls);
+
+        licence.Snapshot = InqivoEntitlementSnapshot.Resolve(false, new UmbfyLicenseInfo
+        {
+            PackageId = InqivoConstants.PackageId,
+            State = UmbfyLicenseState.Active,
+            IsUsable = true,
             ValidUntil = DateTimeOffset.UtcNow.AddDays(30),
             Capabilities = InqivoFeatures.All.Select(feature => feature.Key).ToArray(),
         }, DateTimeOffset.UtcNow);

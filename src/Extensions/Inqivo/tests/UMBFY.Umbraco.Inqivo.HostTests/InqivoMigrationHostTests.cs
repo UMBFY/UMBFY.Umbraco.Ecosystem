@@ -1564,12 +1564,12 @@ public sealed partial class InqivoMigrationHostTests(InqivoMigrationHost host) :
 
         var historical = Assert.IsType<SubmissionReceipt>(accepts.Accept(site, attempt).Receipt);
         AssertNoWorkflowExecution(historical.Id);
-        Assert.Equal(FormOperationStatus.NotFound, configurations.Publish(NewAccess(), attempt.FormId, attempt.FormVersionId, 0, definition).Status);
-        Assert.Equal(FormOperationStatus.Conflict, configurations.Publish(access, attempt.FormId, Guid.NewGuid(), 0, definition).Status);
-        Assert.Equal(FormOperationStatus.Invalid, configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, new([definition.Actions[0] with { Bindings = [] }])).Status);
-        var first = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, definition));
+        Assert.Equal(FormOperationStatus.NotFound, configurations.Publish(NewAccess(), attempt.FormId, attempt.FormVersionId, 0, definition, FullWorkflowLicence).Status);
+        Assert.Equal(FormOperationStatus.Conflict, configurations.Publish(access, attempt.FormId, Guid.NewGuid(), 0, definition, FullWorkflowLicence).Status);
+        Assert.Equal(FormOperationStatus.Invalid, configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, new([definition.Actions[0] with { Bindings = [] }]), FullWorkflowLicence).Status);
+        var first = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, definition, FullWorkflowLicence));
         Assert.Equal(1, first.VersionNumber);
-        Assert.Equal(FormOperationStatus.Conflict, configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, definition).Status);
+        Assert.Equal(FormOperationStatus.Conflict, configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, definition, FullWorkflowLicence).Status);
         Assert.Equal(SubmissionStatus.AlreadyAccepted, accepts.Accept(site, attempt).Status);
         AssertNoWorkflowExecution(historical.Id);
 
@@ -1578,28 +1578,28 @@ public sealed partial class InqivoMigrationHostTests(InqivoMigrationHost host) :
         AssertQueuedWorkflow(queued, first.Id, definition);
 
         var reordered = new WorkflowDefinition(definition.Actions.Reverse().ToArray());
-        var second = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 1, reordered));
+        var second = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 1, reordered, FullWorkflowLicence));
         Assert.Equal(2, second.VersionNumber);
         Assert.Equal(SubmissionStatus.AlreadyAccepted, accepts.Accept(site, queuedAttempt).Status);
         AssertQueuedWorkflow(queued, first.Id, definition);
         var next = Assert.IsType<SubmissionReceipt>(accepts.Accept(site, attempt with { IdempotencyKey = Guid.NewGuid() }).Receipt);
         AssertQueuedWorkflow(next, second.Id, reordered);
 
-        _ = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 2, new([])));
+        _ = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 2, new([]), FullWorkflowLicence));
         var disabled = Assert.IsType<SubmissionReceipt>(accepts.Accept(site, attempt with { IdempotencyKey = Guid.NewGuid() }).Receipt);
         AssertNoWorkflowExecution(disabled.Id);
 
-        _ = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 3, definition));
+        _ = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 3, definition, FullWorkflowLicence));
         using IServiceScope services = host.Services.CreateScope();
         var forms = services.ServiceProvider.GetRequiredService<IFormStore>();
         Assert.Equal(2, Success(forms.GetDraft(access, attempt.FormId)).Summary.Revision);
         _ = Success(forms.Publish(access, attempt.FormId, 2));
         Guid publication = Success(forms.GetVersion(access, attempt.FormId, 2)).Summary.Id;
-        Assert.Equal(FormOperationStatus.Conflict, configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 4, definition).Status);
+        Assert.Equal(FormOperationStatus.Conflict, configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 4, definition, FullWorkflowLicence).Status);
         var newerAttempt = attempt with { FormVersionId = publication, IdempotencyKey = Guid.NewGuid() };
         var notInherited = Assert.IsType<SubmissionReceipt>(accepts.Accept(site, newerAttempt).Receipt);
         AssertNoWorkflowExecution(notInherited.Id);
-        var fifth = Success(configurations.Publish(access, attempt.FormId, publication, 4, definition));
+        var fifth = Success(configurations.Publish(access, attempt.FormId, publication, 4, definition, FullWorkflowLicence));
         var newer = Assert.IsType<SubmissionReceipt>(accepts.Accept(site, newerAttempt with { IdempotencyKey = Guid.NewGuid() }).Receipt);
         AssertQueuedWorkflow(newer, fifth.Id, definition);
 
@@ -1646,7 +1646,7 @@ public sealed partial class InqivoMigrationHostTests(InqivoMigrationHost host) :
         WorkflowDefinition definition = TestWorkflow(form);
         var catalog = TestWorkflowCatalog();
         var configurations = new NPocoWorkflowConfigurationStore(host.Get<IScopeProvider>(), catalog);
-        var version = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, definition));
+        var version = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, definition, FullWorkflowLicence));
 
         using var start = new Barrier(2);
         Task<SubmissionResult> SubmitAsync() => Task.Run(() =>
@@ -1674,7 +1674,7 @@ public sealed partial class InqivoMigrationHostTests(InqivoMigrationHost host) :
         WorkflowDefinition definition = TestWorkflow(form);
         var catalog = TestWorkflowCatalog();
         var configurations = new NPocoWorkflowConfigurationStore(host.Get<IScopeProvider>(), catalog);
-        var version = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, definition));
+        var version = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, definition, FullWorkflowLicence));
         var accepts = new NPocoSubmissionStore(host.Get<IScopeProvider>(), catalog);
         var site = new SubmissionSite(access.SiteRootKey);
         const string trigger = "inqivo_test_fail_workflow_outbox";
@@ -1822,7 +1822,7 @@ WHERE s.formId = @0 AND e.attemptCount = 0 AND e.status = 0 AND q.leaseToken IS 
         _ = Success(forms.Publish(queued.Access, queued.Attempt.FormId, 2));
         Guid publication = Success(forms.GetVersion(queued.Access, queued.Attempt.FormId, 2)).Summary.Id;
         var configurations = new NPocoWorkflowConfigurationStore(host.Get<IScopeProvider>(), queued.Catalog);
-        _ = Success(configurations.Publish(queued.Access, queued.Attempt.FormId, publication, 1, new([])));
+        _ = Success(configurations.Publish(queued.Access, queued.Attempt.FormId, publication, 1, new([]), FullWorkflowLicence));
         _ = Success(forms.Archive(queued.Access, queued.Attempt.FormId, 3));
 
         var observed = new List<WorkflowStepContext>();
@@ -2276,7 +2276,7 @@ WHERE s.formId = @0 AND e.attemptCount = 0 AND e.status = 0 AND q.leaseToken IS 
         ]);
         var catalog = new WorkflowActionCatalog([new ConfirmationEmailWorkflowDescriptor(), new NotificationEmailWorkflowDescriptor()]);
         var configurations = new NPocoWorkflowConfigurationStore(host.Get<IScopeProvider>(), catalog);
-        WorkflowVersionSummary version = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, definition));
+        WorkflowVersionSummary version = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, definition, FullWorkflowLicence));
         var accepts = new NPocoSubmissionStore(host.Get<IScopeProvider>(), catalog);
         SubmissionReceipt receipt = Assert.IsType<SubmissionReceipt>(accepts.Accept(new(access.SiteRootKey), attempt).Receipt);
         Guid executionId = AssertQueuedWorkflow(receipt, version.Id, definition);
@@ -2422,7 +2422,7 @@ WHERE s.formId = @0 AND e.attemptCount = 0 AND e.status = 0 AND q.leaseToken IS 
         var definition = new WorkflowDefinition([new(Guid.NewGuid(), WorkflowWebhookPolicy.Alias, [])]);
         var catalog = new WorkflowActionCatalog([new WebhookWorkflowDescriptor()]);
         var configurations = new NPocoWorkflowConfigurationStore(host.Get<IScopeProvider>(), catalog);
-        WorkflowVersionSummary version = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, definition));
+        WorkflowVersionSummary version = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, definition, FullWorkflowLicence));
         var accepts = new NPocoSubmissionStore(host.Get<IScopeProvider>(), catalog);
         SubmissionReceipt receipt = Assert.IsType<SubmissionReceipt>(accepts.Accept(new(access.SiteRootKey), attempt).Receipt);
         Guid executionId = AssertQueuedWorkflow(receipt, version.Id, definition);
@@ -2693,7 +2693,7 @@ WHERE s.formId = @0 AND e.attemptCount = 0 AND e.status = 0 AND q.leaseToken IS 
         var definition = new WorkflowDefinition([new(Guid.NewGuid(), WorkflowLeadPolicy.Alias, bindings), new(Guid.NewGuid(), WorkflowLeadPolicy.Alias, bindings)]);
         var catalog = new WorkflowActionCatalog([new CreateLeadWorkflowDescriptor(), new TestWorkflowProvider()]);
         var configurations = new NPocoWorkflowConfigurationStore(host.Get<IScopeProvider>(), catalog);
-        WorkflowVersionSummary version = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, definition));
+        WorkflowVersionSummary version = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, definition, FullWorkflowLicence));
         var accepts = new NPocoSubmissionStore(host.Get<IScopeProvider>(), catalog);
         SubmissionReceipt receipt = Assert.IsType<SubmissionReceipt>(accepts.Accept(new(access.SiteRootKey), attempt).Receipt);
         Guid executionId = AssertQueuedWorkflow(receipt, version.Id, definition);
@@ -2711,7 +2711,7 @@ WHERE s.formId = @0 AND e.attemptCount = 0 AND e.status = 0 AND q.leaseToken IS 
         WorkflowDefinition definition = TestWorkflow(form, providerAlias);
         WorkflowActionCatalog catalog = TestWorkflowCatalog(providerAlias);
         var configurations = new NPocoWorkflowConfigurationStore(host.Get<IScopeProvider>(), catalog);
-        WorkflowVersionSummary version = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, definition));
+        WorkflowVersionSummary version = Success(configurations.Publish(access, attempt.FormId, attempt.FormVersionId, 0, definition, FullWorkflowLicence));
         var accepts = new NPocoSubmissionStore(host.Get<IScopeProvider>(), catalog);
         SubmissionReceipt receipt = Assert.IsType<SubmissionReceipt>(accepts.Accept(new(access.SiteRootKey), attempt).Receipt);
         Guid executionId = AssertQueuedWorkflow(receipt, version.Id, definition);
@@ -2979,7 +2979,7 @@ WHERE s.formId = @0 AND e.attemptCount = 0 AND e.status = 0 AND q.leaseToken IS 
         var catalog = new WorkflowActionCatalog([new ConfirmationEmailWorkflowDescriptor(), new CreateLeadWorkflowDescriptor()]);
         var store = new NPocoWorkflowConfigurationStore(host.Get<IScopeProvider>(), catalog);
         var grants = new DesignerGrants { View = access };
-        var service = new WorkflowManagement(grants, store);
+        var service = new WorkflowManagement(grants, store, new WorkerEntitlements(pro: true));
         var initial = Success(await service.GetAsync(access.SiteRootKey, formId, default));
         Assert.False(initial.CanManage);
         Assert.Null(initial.Snapshot.FormVersionId);
@@ -3013,7 +3013,7 @@ WHERE s.formId = @0 AND e.attemptCount = 0 AND e.status = 0 AND q.leaseToken IS 
         Assert.Equal(2, newer.LatestWorkflowVersion);
         Assert.Empty(newer.Definition.Actions);
         Assert.Equal(FormOperationStatus.Conflict, (await service.PublishAsync(access.SiteRootKey, formId, publication, 2, configuration, default)).Status);
-        Assert.Equal(FormOperationStatus.NotFound, store.GetDesigner(NewAccess(), formId).Status);
+        Assert.Equal(FormOperationStatus.NotFound, store.GetDesigner(NewAccess(), formId, FullWorkflowVisibility).Status);
     }
 
     [Fact]
@@ -3045,31 +3045,31 @@ WHERE s.formId = @0 AND e.attemptCount = 0 AND e.status = 0 AND q.leaseToken IS 
         Guid formId = queued.Attempt.FormId;
         var store = new NPocoWorkflowDiagnosticsStore(host.Get<IScopeProvider>(), queued.Catalog);
         var grants = new DiagnosticsGrant();
-        var service = new WorkflowDiagnostics(grants, store);
+        var service = new WorkflowDiagnostics(grants, store, new WorkerEntitlements(pro: true));
         Assert.Equal(FormOperationStatus.Forbidden, (await service.ListAsync(queued.Access.SiteRootKey, formId, new(), default)).Status);
         grants.Access = queued.Access;
         Assert.Equal(FormOperationStatus.Forbidden, (await service.DetailAsync(foreign.Access.SiteRootKey, formId, queued.ExecutionId, default)).Status);
         Assert.Equal(FormOperationStatus.Invalid, (await service.ListAsync(queued.Access.SiteRootKey, formId, new(PageSize: 101), default)).Status);
         Assert.Equal(FormOperationStatus.Invalid, (await service.ListAsync(queued.Access.SiteRootKey, formId, new(State: (WorkflowRunState)99), default)).Status);
-        Assert.Equal(FormOperationStatus.NotFound, store.List(queued.Access, foreign.Attempt.FormId, new()).Status);
-        Assert.Equal(FormOperationStatus.NotFound, store.Detail(queued.Access, formId, foreign.ExecutionId).Status);
-        Assert.Equal(FormOperationStatus.NotFound, store.Detail(foreign.Access, formId, queued.ExecutionId).Status);
+        Assert.Equal(FormOperationStatus.NotFound, store.List(queued.Access, foreign.Attempt.FormId, new(), FullWorkflowVisibility).Status);
+        Assert.Equal(FormOperationStatus.NotFound, store.Detail(queued.Access, formId, foreign.ExecutionId, FullWorkflowVisibility).Status);
+        Assert.Equal(FormOperationStatus.NotFound, store.Detail(foreign.Access, formId, queued.ExecutionId, FullWorkflowVisibility).Status);
 
         WorkflowExecutionSummary pending = Assert.Single(Success(await service.ListAsync(queued.Access.SiteRootKey, formId, new(), default)).Items);
         Assert.Equal(queued.ExecutionId, pending.Id);
         Assert.Equal(WorkflowRunState.Pending, pending.State);
         Assert.Equal(0, pending.AttemptCount);
-        Assert.Empty(Success(store.List(queued.Access, formId, new(State: WorkflowRunState.Succeeded))).Items);
-        Assert.Empty(Success(store.List(queued.Access, formId, new(ExecutionId: Guid.NewGuid()))).Items);
-        Assert.Equal(queued.ExecutionId, Assert.Single(Success(store.List(queued.Access, formId, new(ExecutionId: queued.ExecutionId))).Items).Id);
-        Assert.Empty(Success(store.List(queued.Access, formId, new(Page: 2, PageSize: 1))).Items);
-        Assert.Empty(Success(store.List(queued.Access, formId, new(From: DateOnly.FromDateTime(queued.Receipt.AcceptedUtc).AddDays(1)))).Items);
-        Assert.Equal(2, Success(store.Detail(queued.Access, formId, queued.ExecutionId)).Steps.Count);
+        Assert.Empty(Success(store.List(queued.Access, formId, new(State: WorkflowRunState.Succeeded), FullWorkflowVisibility)).Items);
+        Assert.Empty(Success(store.List(queued.Access, formId, new(ExecutionId: Guid.NewGuid()), FullWorkflowVisibility)).Items);
+        Assert.Equal(queued.ExecutionId, Assert.Single(Success(store.List(queued.Access, formId, new(ExecutionId: queued.ExecutionId), FullWorkflowVisibility)).Items).Id);
+        Assert.Empty(Success(store.List(queued.Access, formId, new(Page: 2, PageSize: 1), FullWorkflowVisibility)).Items);
+        Assert.Empty(Success(store.List(queued.Access, formId, new(From: DateOnly.FromDateTime(queued.Receipt.AcceptedUtc).AddDays(1)), FullWorkflowVisibility)).Items);
+        Assert.Equal(2, Success(store.Detail(queued.Access, formId, queued.ExecutionId, FullWorkflowVisibility)).Steps.Count);
 
         var clock = new ManualWorkflowClock(queued.Receipt.AcceptedUtc);
         var engine = NewEngine(queued, clock);
         WorkflowLease lease = Assert.IsType<WorkflowLease>(engine.TryClaimDue(queued.Access.SiteRootKey));
-        WorkflowExecutionDetail running = Success(store.Detail(queued.Access, formId, queued.ExecutionId));
+        WorkflowExecutionDetail running = Success(store.Detail(queued.Access, formId, queued.ExecutionId, FullWorkflowVisibility));
         Assert.Equal(WorkflowRunState.Running, running.Execution.State);
         Assert.Equal(1, running.Execution.AttemptCount);
         Assert.True(running.ConfigurationAvailable);
@@ -3084,12 +3084,12 @@ WHERE s.formId = @0 AND e.attemptCount = 0 AND e.status = 0 AND q.leaseToken IS 
         Assert.DoesNotContain("Sample", json, StringComparison.OrdinalIgnoreCase);
 
         Assert.Equal(WorkflowProcessResult.RetryScheduled, engine.ProcessClaim(lease, _ => WorkflowStepOutcome.RetryableFailure));
-        WorkflowExecutionDetail retry = Success(store.Detail(queued.Access, formId, queued.ExecutionId));
+        WorkflowExecutionDetail retry = Success(store.Detail(queued.Access, formId, queued.ExecutionId, FullWorkflowVisibility));
         Assert.Equal(WorkflowRunState.Pending, retry.Execution.State);
         Assert.Equal(WorkflowFailureCode.Retryable, retry.Execution.FailureCode);
         clock.Advance(TimeSpan.FromSeconds(30));
         Assert.Equal(WorkflowProcessResult.DeadLettered, engine.ProcessNext(queued.Access.SiteRootKey, _ => WorkflowStepOutcome.PermanentFailure));
-        WorkflowExecutionDetail terminal = Success(store.Detail(queued.Access, formId, queued.ExecutionId));
+        WorkflowExecutionDetail terminal = Success(store.Detail(queued.Access, formId, queued.ExecutionId, FullWorkflowVisibility));
         Assert.Equal(WorkflowRunState.DeadLettered, terminal.Execution.State);
         Assert.Equal(WorkflowFailureCode.Permanent, terminal.Execution.FailureCode);
         Assert.NotNull(terminal.Execution.CompletedUtc);
@@ -3101,7 +3101,7 @@ WHERE s.formId = @0 AND e.attemptCount = 0 AND e.status = 0 AND q.leaseToken IS 
         IFormStore forms = services.ServiceProvider.GetRequiredService<IFormStore>();
         _ = Success(forms.Publish(queued.Access, formId, 2));
         _ = Success(forms.Archive(queued.Access, formId, 3));
-        WorkflowExecutionDetail historical = Success(store.Detail(queued.Access, formId, queued.ExecutionId));
+        WorkflowExecutionDetail historical = Success(store.Detail(queued.Access, formId, queued.ExecutionId, FullWorkflowVisibility));
         Assert.Equal(1, historical.Execution.FormVersionNumber);
         Assert.Equal(1, historical.Execution.WorkflowVersionNumber);
         Assert.True(historical.ConfigurationAvailable);
@@ -3111,8 +3111,8 @@ WHERE s.formId = @0 AND e.attemptCount = 0 AND e.status = 0 AND q.leaseToken IS 
             scope.Database.Execute("UPDATE umbfyInqivoWorkflowExecution SET workflowVersionId = @0 WHERE id = @1", foreign.Version.Id, queued.ExecutionId);
             scope.Complete();
         }
-        Assert.Empty(Success(store.List(queued.Access, formId, new())).Items);
-        Assert.Equal(FormOperationStatus.NotFound, store.Detail(queued.Access, formId, queued.ExecutionId).Status);
+        Assert.Empty(Success(store.List(queued.Access, formId, new(), FullWorkflowVisibility)).Items);
+        Assert.Equal(FormOperationStatus.NotFound, store.Detail(queued.Access, formId, queued.ExecutionId, FullWorkflowVisibility).Status);
         using (IScope scope = host.Get<IScopeProvider>().CreateScope())
         {
             scope.Database.Execute("UPDATE umbfyInqivoWorkflowExecution SET workflowVersionId = @0 WHERE id = @1", queued.Version.Id, queued.ExecutionId);
@@ -3121,9 +3121,9 @@ WHERE s.formId = @0 AND e.attemptCount = 0 AND e.status = 0 AND q.leaseToken IS 
 
         var erases = new NPocoSubmissionErasureStore(host.Get<IScopeProvider>());
         Assert.Equal(FormOperationStatus.Success, erases.Erase(queued.Access, formId, queued.Receipt.Id));
-        Assert.Empty(Success(store.List(queued.Access, formId, new())).Items);
-        Assert.Equal(FormOperationStatus.NotFound, store.Detail(queued.Access, formId, queued.ExecutionId).Status);
-        Assert.Equal(foreign.ExecutionId, Assert.Single(Success(store.List(foreign.Access, foreign.Attempt.FormId, new())).Items).Id);
+        Assert.Empty(Success(store.List(queued.Access, formId, new(), FullWorkflowVisibility)).Items);
+        Assert.Equal(FormOperationStatus.NotFound, store.Detail(queued.Access, formId, queued.ExecutionId, FullWorkflowVisibility).Status);
+        Assert.Equal(foreign.ExecutionId, Assert.Single(Success(store.List(foreign.Access, foreign.Attempt.FormId, new(), FullWorkflowVisibility)).Items).Id);
     }
 
     [Fact]
@@ -3134,13 +3134,13 @@ WHERE s.formId = @0 AND e.attemptCount = 0 AND e.status = 0 AND q.leaseToken IS 
         var engine = NewEngine(queued, new ManualWorkflowClock(queued.Receipt.AcceptedUtc));
         Assert.Equal(WorkflowProcessResult.Advanced, engine.ProcessNext(queued.Access.SiteRootKey, _ => WorkflowStepOutcome.Succeeded));
         Assert.Equal(WorkflowProcessResult.Completed, engine.ProcessNext(queued.Access.SiteRootKey, _ => WorkflowStepOutcome.Succeeded));
-        Assert.Equal(WorkflowRunState.Succeeded, Success(store.Detail(queued.Access, queued.Attempt.FormId, queued.ExecutionId)).Execution.State);
+        Assert.Equal(WorkflowRunState.Succeeded, Success(store.Detail(queued.Access, queued.Attempt.FormId, queued.ExecutionId, FullWorkflowVisibility)).Execution.State);
         using (IScope scope = host.Get<IScopeProvider>().CreateScope())
         {
             scope.Database.Execute("UPDATE umbfyInqivoWorkflowVersion SET definitionJson = @0 WHERE id = @1", "corrupt-private-text", queued.Version.Id);
             scope.Complete();
         }
-        WorkflowExecutionDetail result = Success(store.Detail(queued.Access, queued.Attempt.FormId, queued.ExecutionId));
+        WorkflowExecutionDetail result = Success(store.Detail(queued.Access, queued.Attempt.FormId, queued.ExecutionId, FullWorkflowVisibility));
         Assert.False(result.ConfigurationAvailable);
         Assert.All(result.Steps, step => Assert.Null(step.ProviderAlias));
         Assert.Equal(WorkflowRunState.Succeeded, result.Execution.State);

@@ -30,7 +30,7 @@ export class InqivoWorkflowsElement extends UmbLitElement {
 
   get #dirty() { return !!this._snapshot && workflowDirty(this._actions, this._snapshot.actions); }
   get #ready() {
-    return !!this._snapshot?.canManage && !!this._snapshot.formVersionId && !this._snapshot.archived
+    return !!this._snapshot?.canManage && !this._snapshot.configurationLocked && !!this._snapshot.formVersionId && !this._snapshot.archived
       && !this._blocked && !this._busy && !this._modalOpen;
   }
   override willUpdate(): void {
@@ -85,7 +85,7 @@ export class InqivoWorkflowsElement extends UmbLitElement {
       const snapshot = await api.get(this.root, this.formId, request.signal);
       if (!this.#current(request)) return;
       if (snapshot.formId.toLowerCase() !== this.formId.toLowerCase() || snapshot.siteRootKey.toLowerCase() !== this.root.toLowerCase()
-        || typeof snapshot.deliveryEnabled !== "boolean" || typeof snapshot.leadAutomationEnabled !== "boolean" || typeof snapshot.webhookDeliveryEnabled !== "boolean" || !Array.isArray(snapshot.actions) || !Array.isArray(snapshot.fields) || !Array.isArray(snapshot.providers)) throw new FormsError("failed");
+        || typeof snapshot.configurationLocked !== "boolean" || typeof snapshot.paidActionsRestricted !== "boolean" || typeof snapshot.deliveryEnabled !== "boolean" || typeof snapshot.leadAutomationEnabled !== "boolean" || typeof snapshot.webhookDeliveryEnabled !== "boolean" || !Array.isArray(snapshot.actions) || !Array.isArray(snapshot.fields) || !Array.isArray(snapshot.providers)) throw new FormsError("failed");
       this._snapshot = snapshot;
       this._actions = structuredClone(snapshot.actions);
       this._notice = notice;
@@ -193,6 +193,7 @@ export class InqivoWorkflowsElement extends UmbLitElement {
   }
 
   #status(snapshot: WorkflowDesigner): string {
+    if (snapshot.configurationLocked) return "Pro licence required";
     if (!snapshot.formVersionId) return "Form not published";
     if (!snapshot.hasCurrentConfiguration) return snapshot.latestWorkflowVersion ? "New form version — configure again" : "Not configured";
     return snapshot.actions.length ? `Configured v${snapshot.latestWorkflowVersion}` : `Disabled v${snapshot.latestWorkflowVersion}`;
@@ -227,10 +228,12 @@ export class InqivoWorkflowsElement extends UmbLitElement {
       ${this._notice ? html`<p role="status" class="notice">${this._notice}</p>` : nothing}
       ${this._busy === "loading" ? html`<p role="status"><uui-loader></uui-loader> Loading workflow…</p>` : nothing}
       ${snapshot ? html`
-        <p class="notice">${snapshot.deliveryEnabled ? "Email delivery enabled." : "Delivery disabled."} ${snapshot.leadAutomationEnabled ? "Lead automation enabled." : "Lead automation disabled."} ${snapshot.webhookDeliveryEnabled ? "Webhook delivery enabled." : "Webhook delivery disabled."} Unavailable actions remain queued.</p>
-        ${!snapshot.canManage ? html`<p class="muted">You have view-only workflow access.</p>` : nothing}
+        ${snapshot.paidActionsRestricted ? html`<p class="notice">Standard email workflows are available without Pro. Advanced workflow actions require their applicable paid licence. Unavailable actions remain queued.</p>` : nothing}
+        <p class="notice">${snapshot.deliveryEnabled ? "Email delivery enabled." : "Delivery disabled."} ${!snapshot.paidActionsRestricted ? html`${snapshot.leadAutomationEnabled ? "Lead automation enabled." : "Lead automation disabled."} ${snapshot.webhookDeliveryEnabled ? "Webhook delivery enabled." : "Webhook delivery disabled."}` : nothing} Unavailable actions remain queued.</p>
+        ${!snapshot.canManage && !snapshot.configurationLocked ? html`<p class="muted">You have view-only workflow access.</p>` : nothing}
         ${snapshot.archived ? html`<p class="muted">Archived forms are read-only.</p>` : nothing}
-        ${!snapshot.formVersionId ? html`<uui-box><p>Publish the form fields before configuring its workflow.</p></uui-box>` : html`
+        ${snapshot.configurationLocked ? html`<uui-box><p role="status">This workflow contains unavailable or restricted configuration. Existing actions and history are retained. Restore the applicable licence and refresh to view or edit the configuration.</p></uui-box>`
+          : !snapshot.formVersionId ? html`<uui-box><p>Publish the form fields before configuring its workflow.</p></uui-box>` : html`
           ${snapshot.latestWorkflowVersion && !snapshot.hasCurrentConfiguration ? html`<p class="muted">The previous workflow belongs to an earlier form publication. It is not inherited; configure a new version using the current published fields.</p>` : nothing}
           <div class="flow">
             <uui-box class="trigger"><div class="action-row"><uui-icon name="icon-document"></uui-icon><div><strong>On form submission</strong><p class="muted">Trigger</p></div></div></uui-box>

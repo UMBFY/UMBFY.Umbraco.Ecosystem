@@ -1,6 +1,7 @@
 using UMBFY.Umbraco.Inqivo.Application.Forms;
 using UMBFY.Umbraco.Inqivo.Domain.Workflows;
 using UMBFY.Umbraco.Inqivo.Security;
+using UMBFY.Umbraco.Inqivo.Licensing;
 
 namespace UMBFY.Umbraco.Inqivo.Application.Workflows;
 
@@ -22,27 +23,39 @@ internal sealed record WorkflowExecutionDetail(WorkflowExecutionSummary Executio
 
 internal interface IWorkflowDiagnosticsStore
 {
-    FormResult<FormPage<WorkflowExecutionSummary>> List(FormSiteAccess access, Guid formId, WorkflowExecutionQuery query);
-    FormResult<WorkflowExecutionDetail> Detail(FormSiteAccess access, Guid formId, Guid executionId);
+    FormResult<FormPage<WorkflowExecutionSummary>> List(FormSiteAccess access, Guid formId, WorkflowExecutionQuery query, WorkflowEntitlementAccess visibility);
+    FormResult<WorkflowExecutionDetail> Detail(FormSiteAccess access, Guid formId, Guid executionId, WorkflowEntitlementAccess visibility);
 }
 
-internal sealed class WorkflowDiagnostics(IWorkflowDiagnosticsAccessResolver resolver, IWorkflowDiagnosticsStore store)
+internal sealed class WorkflowDiagnostics(IWorkflowDiagnosticsAccessResolver resolver, IWorkflowDiagnosticsStore store, IInqivoEntitlements entitlements)
 {
     public Task<FormResult<FormPage<WorkflowExecutionSummary>>> ListAsync(Guid root, Guid formId, WorkflowExecutionQuery query, CancellationToken ct) =>
-        Execute<FormPage<WorkflowExecutionSummary>>(root, access => formId == Guid.Empty || !query.IsValid
-            ? new(FormOperationStatus.Invalid) : store.List(access, formId, query), ct);
+        Execute<FormPage<WorkflowExecutionSummary>>(root, (access, visibility) => formId == Guid.Empty || !query.IsValid
+            ? new(FormOperationStatus.Invalid) : store.List(access, formId, query, visibility), ct);
 
     public Task<FormResult<WorkflowExecutionDetail>> DetailAsync(Guid root, Guid formId, Guid executionId, CancellationToken ct) =>
-        Execute<WorkflowExecutionDetail>(root, access => formId == Guid.Empty || executionId == Guid.Empty
-            ? new(FormOperationStatus.Invalid) : store.Detail(access, formId, executionId), ct);
+        Execute<WorkflowExecutionDetail>(root, (access, visibility) => formId == Guid.Empty || executionId == Guid.Empty
+            ? new(FormOperationStatus.Invalid) : store.Detail(access, formId, executionId, visibility), ct);
 
-    private async Task<FormResult<T>> Execute<T>(Guid root, Func<FormSiteAccess, FormResult<T>> operation, CancellationToken ct) where T : class
+    private async Task<FormResult<T>> Execute<T>(Guid root, Func<FormSiteAccess, WorkflowEntitlementAccess, FormResult<T>> operation, CancellationToken ct) where T : class
     {
         ct.ThrowIfCancellationRequested();
         FormSiteAccess? access = await resolver.ResolveAsync(root, ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
         if (access is null || root == Guid.Empty || access.SiteRootKey != root || access.ActorKey == Guid.Empty)
             return new(FormOperationStatus.Forbidden);
-        return operation(access);
+        InqivoEntitlementSnapshot licence = await entitlements.GetAsync(ct).ConfigureAwait(false);
+        if (await resolver.ResolveAsync(root, ct).ConfigureAwait(false) != access)
+            return new(FormOperationStatus.Forbidden);
+        ct.ThrowIfCancellationRequested();
+        WorkflowEntitlementAccess visibility = WorkflowActionEntitlements.Access(licence, DateTimeOffset.UtcNow);
+        var result = operation(access, visibility);
+        InqivoEntitlementSnapshot refreshed = await entitlements.GetAsync(ct).ConfigureAwait(false);
+        if (await resolver.ResolveAsync(root, ct).ConfigureAwait(false) != access
+            || visibility != WorkflowActionEntitlements.Access(refreshed, DateTimeOffset.UtcNow)
+            || visibility != WorkflowActionEntitlements.Access(licence, DateTimeOffset.UtcNow))
+            return new(FormOperationStatus.Forbidden);
+        ct.ThrowIfCancellationRequested();
+        return result;
     }
 }

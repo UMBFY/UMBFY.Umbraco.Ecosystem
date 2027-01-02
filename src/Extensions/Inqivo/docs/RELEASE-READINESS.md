@@ -65,3 +65,7 @@ See [licensing](LICENSING.md#inq-09d2--scheduled-execution-contract). The worker
 ## INQ-09D.3 — CRM entitlement gate and privacy lookup
 
 Ordinary CRM APIs and backoffice browsing require the CRM capability plus existing permissions. Exact-match privacy lookup and erasure remain independently authorized and return only identifiers and concurrency tokens; no expiry-driven data deletion. Verify real-host Free, paid, expired and renewed access and privacy roles before release. Workflow designer/diagnostics enforcement and commerce remain outstanding.
+
+## INQ-09D.4 — workflow designer and diagnostics entitlement gate
+
+The same immutable-version action policy applies to workflow publication, catalogue and diagnostics. Free native emails remain available. Mixed or unavailable configurations are hidden and not editable, including disable/replacement; restricted execution history excludes hidden versions before paging and counting, with a bounded version filter and exact-ID lookup. No expiry-driven data changes. Both provider and channel host tests cover denial, Free email, partial capabilities, retained configurations, historical execution visibility and renewal. Actual CI and production-like Free/paid/expired/renewed browser validation are required before release. Next: platform subscription/perpetual purchase fulfillment and packaged-host validation.

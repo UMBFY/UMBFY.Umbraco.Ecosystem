@@ -15,8 +15,8 @@ One package identity and one catalogue for both billing models. INQ-09D.1 implem
 | inqivo.form-picker | Yes | Yes | No licence dependency |
 | inqivo.privacy | Yes | Yes | Existing independently granted erasure |
 | inqivo.crm | No | Yes | Server-side CRM restrictions and independently authorized privacy lookup/erasure |
-| inqivo.advanced-workflows | No | Yes | Worker enforced; designer and diagnostics pending |
-| inqivo.webhooks | No | Yes | Worker enforced; designer pending |
+| inqivo.advanced-workflows | No | Yes | Worker, designer and diagnostics enforced |
+| inqivo.webhooks | No | Yes | Worker, designer and diagnostics enforced |
 | inqivo.analytics | No | Yes | Server-side analytics access and query gate |
 
 Pro includes all paid keys. When the catalogue is integrated, portal plans must explicitly include the paid keys; null/empty capability lists grant only Free in Inqivo. Unknown keys, wildcard grants, unknown states and other package identities grant no paid access. The runtime does not infer a commercial tier from a display name, payment method or maintenance date.
@@ -57,9 +57,17 @@ For an interactive Development environment with no configured application URL, a
 - Lookup and erasure preserve native section, root and independent deletion grants. Existing revision checks, source ownership and linked-record restrictions still apply; a workflow-owned record must be erased through its authorized source submission. A contact with linked leads requires those leads to be erased first. Explicitly confirm each erasure. An unlicensed note erasure returns 204 with no CRM response. No data is deleted by expiry itself.
 - Refresh the workspace after licence renewal to see retained data again. No new schema, permissions, payment, retention or package publication in this slice.
 
+## INQ-09D.4 — workflow designer and diagnostics
+
+- Reuse the worker's action policy: confirmation/notification email remains Free; any other registered action requires advanced workflows, and lead/webhook actions additionally require CRM/webhooks respectively. Existing native view/manage/diagnostics grants, site scope and provider validation remain independent. Host/site execution opt-ins are not changed.
+- Filter the action catalogue on the server. An existing latest configuration containing any action not entitled (including a mixed or earlier-form-publication version) is hidden as a whole: no action details, IDs, mappings, latest version number or paid host-policy disclosure. It cannot be edited, disabled or replaced by an empty/Free workflow while locked. This protects ordered immutable configuration; after renewal refresh normally. Republishing form fields retains the established non-inheritance rule. A restricted caller also cannot overwrite an undecodable latest configuration.
+- Validate requested actions and the latest existing configuration inside the existing form publication fence. Use a detached licence snapshot, rechecking its known expiry immediately before writing; no network inside the transaction. Re-resolve native access and licence before returning ordinary designer or execution data.
+- Execution history is filtered by each receipt's exact immutable, validated workflow and form publication *before* computing totals or paging. A mixed execution is hidden completely if even one of its actions is unavailable. Exact execution ID searches return no rows for hidden versions; detail returns not found without exposing metadata or checkpoint contents. Unavailable/corrupt definitions cannot prove eligibility on a restricted plan. Full entitlement retains existing redacted diagnostics for unavailable configurations.
+- Without schema/index changes the restricted query decodes at most 128 distinct relevant historical versions (not submissions). If that bound is exceeded, narrow the filters, including a known exact execution ID. The API returns an unavailable/conflict response rather than leaking paid counts or inventing a partial total. The aggregate Analytics workflow panel requires all three workflow-related paid keys because its aggregate cannot exclude mixed versions. Free email execution history remains available.
+- Licence loss does not delete or modify workflow definitions, receipts, steps, queued actions or personal data. Previously downloaded browser contents cannot be retroactively withdrawn; refresh/reopen or the next protected request reevaluates access. Public forms, submission acceptance, worker scheduling and erasure behavior are unchanged.
+
 ## Remaining enforcement before release
 
-- Workflows: the scheduled worker now checks entitlements before claiming, after claiming and at the fenced side-effect boundary. The designer and diagnostics must still hide paid workflow details and refuse paid publishing. Free native email configuration remains a separate designer enforcement concern. See the execution contract above.
 - UI: reflect server decisions with clear Free/Pro messaging; never depend on UI hiding for data access. Recheck renewed entitlements and prove historical data is visible again.
 - Ecosystem checkout: current shared billing type supports PerpetualPurchase, but subscription checkout is not proof of one-time payment fulfillment. Separate reviewed purchase, assignment, refund/revocation and perpetual licence issuance tests are required. No new payment provider or commercial settings in this slice.
 - Validation: unit tests cover known/unknown host, local development without Hub, plan expiry, missing/null/empty capabilities, other products, unavailable Hub, catalogue parity and Analytics denial/no-stage-query/renewal. Complete browser and real host verification for Production-like Free, active, expired and renewed plans before V1 packaging. No release or publication authorization.
